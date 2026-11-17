@@ -121,6 +121,18 @@ export default function PrecoRapidoScreen({ navigation, route }) {
         setSugestoes(sugestoesDeProduto(seg));
         const produto = produtoDoSegmento(seg);
         if (produto && !nomeTocadoRef.current) setNome((atual) => atual || produto);
+        // Veio do "Não sei quanto custa a receita" da Home (início de volta,
+        // 17/11/2026): já abre a montagem com o produto típico do segmento.
+        // Sem produto típico, a pessoa escreve o nome e toca no botão.
+        if (route?.params?.montar) {
+          navigation.setParams({ montar: undefined });
+          if (produto && !nomeTocadoRef.current) {
+            trackEvent('MontarReceitaAbriu', { content_name: 'de_volta' });
+            navigation.navigate('MontarReceita', { nome: produto, segmento: seg, gastoMes: '', vendaMes: '', contaCfg: { lucro: LUCRO_PADRAO, taxasPerc: 0, margemSeguranca: 0 }, montada: null });
+          } else {
+            setAvisoMontar('Escreva o nome do produto no passo 1 e toque em "Não sei. Montar a receita".');
+          }
+        }
       } catch (_) { /* fica sem sugestão do segmento */ }
     })();
     return () => { vivo = false; };

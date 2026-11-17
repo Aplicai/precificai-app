@@ -12,6 +12,7 @@ import { getFinanceiroStatus, montarStatusFinanceiro, textoPendenciaFinanceiro, 
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
 import { etapaEscada, mostrarInicioSimples, mostrarEscadaNoPainel, CHAVE_PAINEL_ESCOLHIDO, LINK_APP } from '../utils/escadaPrecos';
+import { ehVolta, exemploDeVolta } from '../utils/inicioDeVolta';
 import { ehIPhone } from '../utils/navegadorInterno';
 import { resolverMargemMeta, isMargemBaixa, classificarMargem } from '../utils/margemMeta';
 import { avaliarIndicadores, indicadorEmAlerta, CMV_META_PADRAO } from '../utils/painelSaude';
@@ -180,9 +181,55 @@ function CartaoEscada({ feitos, meta, onProximo }) {
   );
 }
 
-function InicioSimples({ nomeNegocio, d, onAcao, onVideo, onPrecoRapido }) {
+/**
+ * Conta vazia que voltou (17/11/2026, src/utils/inicioDeVolta.js): em vez do
+ * mesmo cartão do 1º acesso, um exemplo pronto (o que o app entrega) e o
+ * caminho para quem não sabe o custo da receita.
+ */
+function InicioDeVolta({ nomeNegocio, onPrecoRapido, onNaoSeiCusto, onAcao }) {
+  const ex = exemploDeVolta();
+  return (
+    <View style={inicioStyles.caixa}>
+      <Text style={inicioStyles.ola}>{nomeNegocio ? `Que bom te ver de volta, ${nomeNegocio}!` : 'Que bom te ver de volta!'}</Text>
+      <Text style={inicioStyles.sub}>Veja o que o app faz com 4 números.</Text>
+      <View style={[inicioStyles.cartao, inicioStyles.cartaoRapido]}>
+        <Text style={inicioStyles.exemploRotulo}>EXEMPLO</Text>
+        <Text style={inicioStyles.cartaoTexto}>
+          Uma receita de {formatCurrency(ex.custoReceita)} que rende {ex.rendimento} unidades. O negócio gasta {formatCurrency(ex.gastoMes)} e vende {formatCurrency(ex.vendaMes)} por mês.
+        </Text>
+        <View style={inicioStyles.exemploLinha}>
+          <Text style={inicioStyles.exemploNome}>Custo de cada unidade</Text>
+          <Text style={inicioStyles.exemploValor}>{formatCurrency(ex.custoUnit)}</Text>
+        </View>
+        <View style={[inicioStyles.exemploLinha, inicioStyles.linhaBorda]}>
+          <Text style={inicioStyles.exemploNome}>Preço para ter lucro</Text>
+          <Text style={inicioStyles.exemploPreco}>{formatCurrency(ex.preco)}</Text>
+        </View>
+        <Text style={[inicioStyles.cartaoTexto, { marginTop: spacing.sm }]}>
+          Quem cobra {formatCurrency(ex.ingenuo)} acha que lucra, mas perde {formatCurrency(Math.abs(ex.resultadoIngenuo))} em cada unidade: os gastos do mês também entram no preço.
+        </Text>
+        <TouchableOpacity style={inicioStyles.botao} onPress={onPrecoRapido} activeOpacity={0.8} accessibilityRole="button">
+          <Text style={inicioStyles.botaoTexto}>Calcular com os meus números</Text>
+          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+        </TouchableOpacity>
+        <TouchableOpacity style={inicioStyles.botaoSecundario} onPress={onNaoSeiCusto} activeOpacity={0.8} accessibilityRole="button">
+          <Feather name="list" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+          <Text style={inicioStyles.botaoSecundarioTexto}>Não sei quanto custa a receita</Text>
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity style={inicioStyles.video} onPress={() => onAcao(0)} accessibilityRole="button">
+        <Text style={inicioStyles.manualTexto}>Prefiro cadastrar ingredientes um a um</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function InicioSimples({ nomeNegocio, d, onAcao, onVideo, onPrecoRapido, deVolta, onNaoSeiCusto }) {
   const passo = passoDoComeco(d);
   const produto = d.primeiroSemPreco?.nome;
+  if (passo === 0 && deVolta && d.totalProdutos === 0) {
+    return <InicioDeVolta nomeNegocio={nomeNegocio} onPrecoRapido={onPrecoRapido} onNaoSeiCusto={onNaoSeiCusto} onAcao={onAcao} />;
+  }
   if (passo === 0) {
     // 19/10/2026: o Preço rápido é o caminho padrão (23% dos que pulavam
     // digitavam ~2 ingredientes e paravam). Para o "Pular" não parecer que
@@ -290,6 +337,13 @@ const inicioStyles = StyleSheet.create({
   dica: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: spacing.xs, marginTop: spacing.xs },
   dicaTexto: { flex: 1, fontSize: fonts.tiny + 1, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary },
   cartaoPainel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.lg, padding: spacing.md, marginBottom: spacing.md },
+  exemploRotulo: { fontSize: fonts.tiny, letterSpacing: 1, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: spacing.xs },
+  exemploLinha: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
+  exemploNome: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.medium, color: colors.text, marginRight: spacing.sm },
+  exemploValor: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
+  exemploPreco: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.primary },
+  botaoSecundario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, minHeight: 48, marginTop: spacing.sm },
+  botaoSecundarioTexto: { color: colors.primary, fontSize: fonts.regular, fontFamily: fontFamily.semiBold },
 });
 
 export default function HomeScreen({ navigation }) {
@@ -964,6 +1018,8 @@ export default function HomeScreen({ navigation }) {
           }}
           onVideo={() => navigation.navigate('ComoFunciona')}
           onPrecoRapido={() => navigation.navigate('PrecoRapido')}
+          deVolta={ehVolta(user?.created_at)}
+          onNaoSeiCusto={() => navigation.navigate('PrecoRapido', { montar: true })}
         />
       ) : (<>
       {escadaNoPainel ? (
