@@ -303,4 +303,132 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
   };
 }
 
+/**
+ * Lucro LÍQUIDO de vender `precoVenda` numa plataforma — a mesma conta da
+ * composição de "Simulação no <plataforma>" (SimulacaoProdutoScreen) e a
+ * inversa exata de calcPrecoMesmoLucroReais:
+ *
+ *   lucro = preco − cmv − preco×(fixo% + imposto% + comissão% + online% + outros%) − cupomR$ − freteR$
+ *
+ * Bug 2026-11-11: "Preços do Delivery" mostrava calcResultadoDelivery (sem
+ * custos do mês nem imposto) — hambúrguer a R$ 30 no iFood 27% aparecia com
+ * R$ 5,85 de lucro quando dava −R$ 3,45.
+ *
+ * @param {object} params
+ * @param {number} params.precoVenda
+ * @param {number} params.cmv        - custo no delivery (CMV + embalagem de delivery)
+ * @param {object} params.plat       - row delivery_config
+ * @param {object} params.contexto   - { fixoPerc, impostoPerc } em decimal
+ */
+export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const preco = safe(precoVenda);
+  const custo = safe(cmv);
+  const fixoPerc = safe(contexto?.fixoPerc);
+  const impostoPerc = safe(contexto?.impostoPerc);
+  const comissaoPerc = (safe(plat?.taxa_plataforma) + safe(plat?.comissao_app) + safe(plat?.outros_perc)) / 100;
+  const cupomR = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
+  const freteR = safe(plat?.taxa_entrega);
+
+  if (!(preco > 0)) {
+    return {
+      preco: 0, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, cupomR, freteR,
+      valorFixos: 0, valorImposto: 0, valorComissao: 0,
+      lucro: 0, margem: 0, inviavel: true,
+    };
+  }
+
+  const valorFixos = preco * fixoPerc;
+  const valorImposto = preco * impostoPerc;
+  const valorComissao = preco * comissaoPerc;
+  const lucro = preco - custo - valorFixos - valorImposto - valorComissao - cupomR - freteR;
+  return {
+    preco, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, cupomR, freteR,
+    valorFixos, valorImposto, valorComissao,
+    lucro, margem: lucro / preco,
+    // Inviável = os % sobre o preço já comem 100% dele (nenhum preço resolve).
+    // Prejuízo comum (lucro < 0) NÃO é inviável — a tela mostra o valor em vermelho.
+    inviavel: fixoPerc + impostoPerc + comissaoPerc >= 1,
+  };
+}
+
+/**
+ * Maior comissão da plataforma (taxa_plataforma, em %) que ainda deixa lucro
+ * líquido >= 0 vendendo a `precoVenda` (mesma conta de calcLucroDeliveryLiquido).
+ * Usado na dica "Negocie a taxa". null se preço <= 0; 0 se nem com taxa 0 fecha.
+ */
+export function calcTaxaMaximaPlataforma({ precoVenda, cmv, plat, contexto }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const preco = safe(precoVenda);
+  if (!(preco > 0)) return null;
+  const semTaxa = calcLucroDeliveryLiquido({ precoVenda: preco, cmv, plat: { ...plat, taxa_plataforma: 0 }, contexto });
+  return Math.max(0, (semTaxa.lucro / preco) * 100);
+}
+
+/**
+ * Linhas do "Comparativo Canal vs Delivery" (ComparativoCanaisScreen): balcão +
+ * cada plataforma, todas em lucro LÍQUIDO.
+ *   balcão:   preço − custo − preço×(fixos% + variáveis%)
+ *   delivery: calcLucroDeliveryLiquido no preço que repassa a taxa (calcPrecoBreakEven)
+ * Antes (até 2026-11-11) os dois canais eram lucro bruto (sem custos do mês,
+ * maquininha nem imposto).
+ *
+ * @param {object} params
+ * @param {object} params.item        - { precoVenda, custoUnitario, custoDelivery? }
+ * @param {Array}  params.plataformas - rows delivery_config ativas
+ * @param {object} params.contexto    - { fixoPerc, impostoPerc, variavelPerc } em decimal
+ * @returns {{ canais: Array, melhorIdx:number, piorIdx:number, temPrejuizo:boolean }}
+ */
+export function montarCanaisComparativo({ item, plataformas, contexto }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const custo = safe(item?.custoUnitario);
+  // Plataformas usam o custo NO DELIVERY (ingredientes + embalagem de delivery).
+  const custoDeliveryCanal = safe(item?.custoDelivery ?? item?.custoUnitario);
+  const precoBalcao = safe(item?.precoVenda);
+
+  const canais = [];
+  const lucroBalcao = precoBalcao > 0
+    ? precoBalcao - custo - precoBalcao * (safe(contexto?.fixoPerc) + safe(contexto?.variavelPerc))
+    : 0;
+  canais.push({
+    key: 'balcao',
+    nome: 'Balcão',
+    icon: 'shopping-bag',
+    preco: precoBalcao,
+    lucro: lucroBalcao,
+    margem: precoBalcao > 0 ? (lucroBalcao / precoBalcao) * 100 : 0,
+    inviavel: precoBalcao <= 0,
+  });
+
+  for (const plat of plataformas || []) {
+    const precoSugerido = calcPrecoBreakEven(precoBalcao, plat);
+    const inviavelPreco = precoSugerido === null || !(precoSugerido > 0);
+    const preco = inviavelPreco ? 0 : precoSugerido;
+    const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: custoDeliveryCanal, plat, contexto });
+    const inviavel = inviavelPreco || r.inviavel;
+    canais.push({
+      key: `plat-${plat.id}`,
+      nome: plat.plataforma,
+      icon: 'smartphone',
+      preco,
+      lucro: inviavel ? 0 : r.lucro,
+      margem: inviavel ? 0 : r.margem * 100,
+      inviavel,
+    });
+  }
+
+  // Melhor / pior margem (ignora inviáveis)
+  let melhorIdx = -1;
+  let piorIdx = -1;
+  let melhorMargem = -Infinity;
+  let piorMargem = Infinity;
+  canais.forEach((c, i) => {
+    if (c.inviavel) return;
+    if (c.margem > melhorMargem) { melhorMargem = c.margem; melhorIdx = i; }
+    if (c.margem < piorMargem) { piorMargem = c.margem; piorIdx = i; }
+  });
+  const temPrejuizo = canais.some(c => !c.inviavel && c.lucro < 0);
+  return { canais, melhorIdx, piorIdx, temPrejuizo };
+}
+
 export const compararDeliveryVsBalcao = _engCompara;
