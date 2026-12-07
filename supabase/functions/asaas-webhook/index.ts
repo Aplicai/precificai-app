@@ -46,6 +46,7 @@ import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ehCartao, silenciarAvisosCartao } from './avisosCartao.ts';
 import { sendMetaPurchase } from './metaCompra.ts';
+import { avisarCobrancaVencida } from './cobrancaVencida.ts';
 
 // === Matriz de preços — fonte da verdade: src/config/plans.js, espelhada em
 // asaas-create-checkout/index.ts (PRICING). Mantida duplicada porque cada edge
@@ -427,6 +428,18 @@ serve(async (req) => {
     if (isGrant && payment?.customer && ehCartao(payment, ciclo)) {
       const apiKey = (Deno.env.get('ASAAS_API_KEY') || '').trim().replace(/^["']|["']$/g, '');
       if (apiKey) await silenciarAvisosCartao(asaasBaseUrl(apiKey), apiKey, String(payment.customer));
+    }
+
+    // Cobrança vencida: e-mail nosso com o link da fatura (cobrancaVencida.ts).
+    // A chave de idempotência acima garante um e-mail por cobrança.
+    if (event === 'PAYMENT_OVERDUE' && payment?.id) {
+      const apiKey = (Deno.env.get('ASAAS_API_KEY') || '').trim().replace(/^["']|["']$/g, '');
+      if (apiKey) {
+        const r = await avisarCobrancaVencida(supabase, {
+          userId, paymentId: String(payment.id), apiKey, baseUrl: asaasBaseUrl(apiKey), plano, ciclo, cartao: ehCartao(payment, ciclo),
+        });
+        console.log('[asaas-webhook] e-mail de cobrança vencida:', payment.id, r);
+      }
     }
 
     // Só depois de gravar o vínculo novo: o Asaas vai responder a esta remoção
