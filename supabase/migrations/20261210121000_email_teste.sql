@@ -26,16 +26,18 @@ as $$
        and not exists (select 1 from email_envios e where e.user_id = u.id and e.campanha = p_etapa)
   )
   select id, email, fim
-    from base
+    from base b
    where case p_etapa
            when 'teste_d5' then created_at >= timestamptz '2026-12-10 16:00:00-03'
                             and now() >= fim - interval '2 days' and now() < fim
-           when 'teste_fim' then now() >= fim and now() < fim + interval '3 days'
+           when 'teste_fim' then now() >= fim and now() < fim + interval '7 days'
            when 'aviso-teste-2026-12' then created_at < timestamptz '2026-12-10 16:00:00-03'
                             and now() < fim
            else false
          end
-   order by fim;
+   -- Quem usou o app mais recentemente primeiro (a fila respeita o limite diário do Resend).
+   order by (select max(a.aberto_em) from app_aberturas a where a.user_id = b.id) desc nulls last,
+            b.created_at desc;
 $$;
 revoke all on function public.email_teste_candidatos(text) from public, anon, authenticated;
 grant execute on function public.email_teste_candidatos(text) to service_role;
