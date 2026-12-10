@@ -25,6 +25,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Precificaí usa suas fotos para ler o cardápio ou a nota de compra que você escolher.",
+          "cameraPermission": "O Precificaí usa a câmera para fotografar o cardápio ou a nota de compra."
+        }
+      ]
+    ]
   }
 }

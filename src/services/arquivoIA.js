@@ -251,14 +251,25 @@ async function escolherNoCelular(aceitar, fonte) {
     ? await ImagePicker.requestCameraPermissionsAsync()
     : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm || !perm.granted) throw erroArquivo('permissao', camera ? 'camera' : 'galeria');
-  const opcoes = { mediaTypes: ['images'], quality: QUALIDADE_NATIVO, base64: true, allowsEditing: false, exif: false };
+  const opcoes = { mediaTypes: ['images'], quality: 1, base64: false, allowsEditing: false, exif: false };
   const r = camera ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
   if (!r || r.canceled || !Array.isArray(r.assets) || !r.assets[0]) return null;
   const a = r.assets[0];
-  const b64 = semPrefixoDataUrl(a.base64 || '');
+  // Foto de celular (12 MP ou mais) passaria do limite: reduz o lado maior
+  // para LADO_MAX e recomprime em JPEG antes de enviar (também tira o EXIF/GPS).
+  const ImageManipulator = require('expo-image-manipulator'); // eslint-disable-line global-require
+  const largura = Number(a.width) || 0;
+  const altura = Number(a.height) || 0;
+  const acoes = Math.max(largura, altura) > LADO_MAX
+    ? [{ resize: largura >= altura ? { width: LADO_MAX } : { height: LADO_MAX } }]
+    : [];
+  const reduzida = await ImageManipulator.manipulateAsync(a.uri, acoes, {
+    compress: QUALIDADE_NATIVO, format: ImageManipulator.SaveFormat.JPEG, base64: true,
+  });
+  const b64 = semPrefixoDataUrl((reduzida && reduzida.base64) || '');
   if (!b64) throw erroArquivo('arquivo', 'Imagem sem dados');
   if (b64.length > LIMITE_BASE64) throw erroArquivo('arquivo', 'Imagem grande demais');
-  const mime = mimePelaAssinatura(b64) || mimeDoArquivo(a.fileName, a.mimeType) || 'image/jpeg';
+  const mime = mimePelaAssinatura(b64) || 'image/jpeg';
   if (!MIMES.imagem.includes(mime)) throw erroArquivo('arquivo', 'Formato não aceito');
   return { base64: b64, mime, nome: a.fileName || (camera ? 'foto.jpg' : 'imagem.jpg') };
 }
