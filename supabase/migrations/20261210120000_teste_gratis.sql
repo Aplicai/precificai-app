@@ -31,7 +31,7 @@ RETURNS timestamptz
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_catalog
 AS $$
-  SELECT greatest(u.created_at, timestamptz '2026-12-11 00:00:00-03') + interval '7 days'
+  SELECT greatest(u.created_at, timestamptz '2026-12-10 16:00:00-03') + interval '7 days'
     FROM auth.users u
    WHERE u.id = uid
      AND (auth.uid() IS NULL OR uid = auth.uid());

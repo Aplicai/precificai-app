@@ -28,10 +28,10 @@ as $$
   select id, email, fim
     from base
    where case p_etapa
-           when 'teste_d5' then created_at >= timestamptz '2026-12-11 00:00:00-03'
+           when 'teste_d5' then created_at >= timestamptz '2026-12-10 16:00:00-03'
                             and now() >= fim - interval '2 days' and now() < fim
            when 'teste_fim' then now() >= fim and now() < fim + interval '3 days'
-           when 'aviso-teste-2026-12' then created_at < timestamptz '2026-12-11 00:00:00-03'
+           when 'aviso-teste-2026-12' then created_at < timestamptz '2026-12-10 16:00:00-03'
                             and now() < fim
            else false
          end
