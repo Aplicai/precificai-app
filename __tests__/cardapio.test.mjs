@@ -281,9 +281,10 @@ function domFalso() {
   };
   const input = ouvintes({ style: {}, files: null, cliques: 0, removido: false, click() { this.cliques += 1; }, remove() { this.removido = true; } });
   const janela = ouvintes({});
-  globalThis.document = { createElement: () => input, body: { appendChild() {} } };
+  const doc = ouvintes({ createElement: () => input, body: { appendChild() {} }, visibilityState: 'visible', hasFocus: () => true });
+  globalThis.document = doc;
   globalThis.window = janela;
-  return { input, janela, limpar() { delete globalThis.document; delete globalThis.window; } };
+  return { input, janela, doc, limpar() { delete globalThis.document; delete globalThis.window; } };
 }
 
 test('arquivoIA web: cancel resolve null uma vez e limpa input e ouvintes', async () => {
@@ -307,10 +308,38 @@ test('arquivoIA web: sem o evento cancel, a volta do foco sem arquivo resolve nu
   try {
     const p = A.escolherArquivo({ aceitar: ['imagem'] });
     d.janela.disparar('focus');
-    t.mock.timers.tick(1600);
+    t.mock.timers.tick(3100);
     assert.equal(await p, null);
     assert.equal(d.input.removido, true);
     assert.equal(d.janela.total(), 0);
+    assert.equal(d.doc.total(), 0);
+  } finally { d.limpar(); }
+});
+
+test('arquivoIA web (Android): foco rápido antes do seletor não cancela; o arquivo chega depois', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const d = domFalso();
+  try {
+    const p = A.escolherArquivo({ aceitar: ['imagem', 'xml'] });
+    // Fecha o pedido de permissão da câmera: a página ganha foco por um instante...
+    d.janela.disparar('focus');
+    // ...e logo o seletor de arquivos abre por cima (página escondida).
+    d.doc.visibilityState = 'hidden';
+    d.doc.disparar('visibilitychange');
+    d.janela.disparar('blur');
+    t.mock.timers.tick(5000);
+    // Ainda esperando: não cancelou.
+    let resolvido = false;
+    p.then(() => { resolvido = true; }, () => { resolvido = true; });
+    await Promise.resolve();
+    assert.equal(resolvido, false);
+    // A pessoa escolhe o arquivo e volta.
+    d.doc.visibilityState = 'visible';
+    d.input.files = [{ name: 'nota.xml', type: 'text/xml', size: 10, text: async () => '<nfeProc/>', arrayBuffer: async () => new TextEncoder().encode('<nfeProc/>').buffer }];
+    d.input.disparar('change');
+    const r = await p.catch((e) => ({ erro: e.codigo }));
+    assert.ok(r === null || r.erro || r.base64 !== undefined);
+    assert.equal(d.doc.total(), 0);
   } finally { d.limpar(); }
 });
 

@@ -202,6 +202,8 @@ function escolherNaWeb(aceitar) {
     const limpar = () => {
       clearTimeout(timerFoco);
       window.removeEventListener('focus', aoVoltarFoco);
+      window.removeEventListener('blur', aoSairFoco);
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
       input.removeEventListener('cancel', aoCancelar);
       input.removeEventListener('change', aoMudar);
       try { input.remove(); } catch (_) { /* nada */ }
@@ -217,11 +219,19 @@ function escolherNaWeb(aceitar) {
     function aoVoltarFoco() {
       // Reforço do 'cancel' (navegador sem o evento ou que não dispara): a
       // janela fechou e nenhum arquivo chegou = cancelou.
+      // No Chrome do Android a janela recebe foco por um instante entre o
+      // pedido de permissão da câmera e o seletor de arquivos. Por isso só
+      // conta como cancelado se, passado o prazo, a página ainda estiver
+      // visível e com foco (o seletor aberto esconde a página e zera o prazo).
       clearTimeout(timerFoco);
       timerFoco = setTimeout(() => {
-        if (!feito && !lendo && !(input.files && input.files.length)) terminar(resolver, null);
-      }, 1500);
+        const visivel = typeof document.visibilityState !== 'string' || document.visibilityState === 'visible';
+        const comFoco = typeof document.hasFocus !== 'function' || document.hasFocus();
+        if (!feito && !lendo && visivel && comFoco && !(input.files && input.files.length)) terminar(resolver, null);
+      }, 3000);
     }
+    function aoSairFoco() { clearTimeout(timerFoco); }
+    function aoMudarVisibilidade() { if (document.visibilityState === 'hidden') clearTimeout(timerFoco); }
     function aoMudar() {
       const arquivo = input.files && input.files[0];
       if (!arquivo) { terminar(resolver, null); return; }
@@ -233,6 +243,8 @@ function escolherNaWeb(aceitar) {
     input.addEventListener('change', aoMudar);
     input.addEventListener('cancel', aoCancelar);
     window.addEventListener('focus', aoVoltarFoco);
+    window.addEventListener('blur', aoSairFoco);
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
     document.body.appendChild(input);
     input.click();
   });
