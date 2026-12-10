@@ -1,0 +1,226 @@
+/**
+ * Jornada de missões (novo onboarding, contrato docs/onboarding/contrato-v2.md).
+ *
+ * Progresso por conta, na tabela `jornada_missoes` (migration
+ * 20261210150000_jornada_missoes.sql), lida e gravada direto pelo client do
+ * Supabase. Nada aqui lança: falha de rede/RLS devolve vazio (a Home e a
+ * Entrada nunca quebram por causa da jornada).
+ *
+ * Missões, em ordem: 'entrada' (1º preço), 'tres_precos', 'conferir_precos',
+ * 'delivery', 'negocio_whatsapp', 'lista_compras'.
+ *
+ * `missoesDerivadas(db)` marca como feitas as missões que os dados da conta já
+ * provam (contas antigas veem o progresso certo sem gravar nada).
+ */
+import { supabase } from '../config/supabase';
+import { isErrorResult } from '../database/dbResult';
+import { MARCA_VALOR_ESTIMADO } from '../utils/insumoDisplay';
+import { digitosTelefone } from '../utils/telefoneBR';
+
+const TABELA = 'jornada_missoes';
+
+export const MISSOES = ['entrada', 'tres_precos', 'conferir_precos', 'delivery', 'negocio_whatsapp', 'lista_compras'];
+
+function vazia(erro = false) {
+  return { concluidas: new Set(), entrada: null, dados: {}, temLinhaEntrada: false, erro };
+}
+
+async function usuarioId() {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.user?.id || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function objeto(v) {
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+}
+
+/**
+ * → { concluidas: Set<string>, entrada: { fase, estado, adiada_em } | null,
+ *     dados: { [missao]: object }, temLinhaEntrada: boolean, erro: boolean }
+ * `entrada` só vem enquanto a 1ª entrada não foi concluída (é de onde ela continua).
+ * `erro: true` = não deu para ler (sem sessão, rede, tabela ausente): quem chama
+ * não deve gravar nem concluir nada com base neste resultado vazio.
+ */
+export async function lerJornada() {
+  try {
+    const uid = await usuarioId();
+    if (!uid) return vazia(true);
+    const { data, error } = await supabase
+      .from(TABELA)
+      .select('missao, concluida_em, dados')
+      .eq('user_id', uid);
+    if (error || !Array.isArray(data)) return vazia(true);
+    const out = vazia(false);
+    for (const row of data) {
+      if (!row || !row.missao) continue;
+      out.dados[row.missao] = objeto(row.dados);
+      if (row.concluida_em) out.concluidas.add(row.missao);
+    }
+    const dEntrada = out.dados.entrada;
+    if (!out.concluidas.has('entrada') && dEntrada
+      && (dEntrada.fase != null || dEntrada.estado != null || dEntrada.adiada_em != null)) {
+      out.entrada = { fase: dEntrada.fase ?? null, estado: dEntrada.estado ?? null, adiada_em: dEntrada.adiada_em ?? null };
+    }
+    // Linha 'entrada' existir (mesmo sem concluir) = conta passou pela entrada nova.
+    out.temLinhaEntrada = Object.prototype.hasOwnProperty.call(out.dados, 'entrada');
+    return out;
+  } catch (_) {
+    return vazia(true);
+  }
+}
+
+async function lerLinha(uid, missao) {
+  const { data, error } = await supabase
+    .from(TABELA)
+    .select('missao, concluida_em, dados')
+    .eq('user_id', uid)
+    .eq('missao', missao)
+    .maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+
+async function gravar(uid, missao, campos) {
+  const { error } = await supabase
+    .from(TABELA)
+    .upsert(
+      { user_id: uid, missao, ...campos, atualizado_em: new Date().toISOString() },
+      { onConflict: 'user_id,missao' },
+    );
+  if (error) throw error;
+}
+
+/**
+ * Guarda em que fase a pessoa parou na 1ª entrada (missao='entrada').
+ * O upsert NUNCA leva `concluida_em`: linha nova nasce sem conclusão (null) e
+ * uma gravação parcial atrasada não desfaz uma entrada já concluída.
+ * `dados` é mesclado: chaves já gravadas (ex.: `adiada_em`, `celebrada_em`)
+ * ficam; `extra` (opcional, ex.: { adiada_em }) entra junto.
+ * → true se gravou.
+ */
+export async function salvarEntradaParcial(fase, estado, extra) {
+  try {
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const atual = await lerLinha(uid, 'entrada');
+    const dados = { ...objeto(atual?.dados), ...objeto(extra), fase: fase ?? null, estado: estado ?? null };
+    await gravar(uid, 'entrada', { dados });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Marca a missão como feita (concluida_em = agora). Já feita: mantém a data
+ * original. `extra` (opcional) entra em `dados` (ex.: { produtoId, preco }).
+ * → true se ficou marcada.
+ */
+export async function concluirMissao(chave, extra) {
+  try {
+    if (!MISSOES.includes(chave)) return false;
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const atual = await lerLinha(uid, chave);
+    if (atual?.concluida_em && !extra) return true;
+    await gravar(uid, chave, {
+      concluida_em: atual?.concluida_em || new Date().toISOString(),
+      dados: { ...objeto(atual?.dados), ...objeto(extra) },
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Confete já mostrado para estas missões (uma vez por missão, em qualquer
+ * aparelho). Missão derivada dos dados e sem linha ainda: grava a linha já
+ * concluída, com `dados.celebrada_em`.
+ */
+export async function marcarCelebradas(chaves) {
+  const lista = (chaves || []).filter((c) => MISSOES.includes(c));
+  if (!lista.length) return false;
+  try {
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const agora = new Date().toISOString();
+    for (const chave of lista) {
+      const atual = await lerLinha(uid, chave);
+      await gravar(uid, chave, {
+        concluida_em: atual?.concluida_em || agora,
+        dados: { ...objeto(atual?.dados), celebrada_em: agora },
+      });
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function linhas(rows) {
+  return Array.isArray(rows) && !isErrorResult(rows) ? rows : null;
+}
+
+async function tentar(db, sql) {
+  try {
+    return linhas(await db.getAllAsync(sql));
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Missões que os dados da conta já provam (Set). Leitura com erro nunca marca
+ * nada (erro do wrapper vem como `[]`, que não pode virar "feito").
+ * - ≥ 1 produto com preço → 'entrada'; ≥ 3 → 'tres_precos'
+ * - algum preço de delivery → 'delivery'
+ * - nome do negócio + telefone (DDD + número) no perfil → 'negocio_whatsapp'
+ * - `opts.conferirPeloDado`: todos os ingredientes com preço próprio (nenhum
+ *   zerado ou estimado do Kit) → 'conferir_precos'. Só para quem NÃO passou
+ *   pela entrada nova: lá os preços vêm da média do mercado e precisam ser
+ *   conferidos de verdade.
+ */
+export async function missoesDerivadas(db, opts = {}) {
+  const feitas = new Set();
+  if (!db) return feitas;
+  try {
+    const [produtos, precosDelivery, prodsDelivery, perfil, insumos] = await Promise.all([
+      tentar(db, 'SELECT id, preco_venda FROM produtos'),
+      tentar(db, 'SELECT preco_venda FROM produto_preco_delivery'),
+      tentar(db, 'SELECT preco_venda FROM delivery_produtos'),
+      tentar(db, 'SELECT nome_negocio, telefone FROM perfil LIMIT 1'),
+      opts.conferirPeloDado ? tentar(db, 'SELECT valor_pago, marca FROM materias_primas') : Promise.resolve(null),
+    ]);
+
+    const comPreco = (produtos || []).filter((p) => Number(p?.preco_venda) > 0).length;
+    if (comPreco >= 1) feitas.add('entrada');
+    if (comPreco >= 3) feitas.add('tres_precos');
+
+    const temDelivery = [...(precosDelivery || []), ...(prodsDelivery || [])]
+      .some((r) => Number(r?.preco_venda) > 0);
+    if (temDelivery) feitas.add('delivery');
+
+    const p = (perfil || [])[0];
+    if (p && String(p.nome_negocio || '').trim() && digitosTelefone(p.telefone).length >= 10) {
+      feitas.add('negocio_whatsapp');
+    }
+
+    if (opts.conferirPeloDado && insumos && insumos.length > 0) {
+      const todosConferidos = insumos.every((r) => Number(r?.valor_pago) > 0 && r?.marca !== MARCA_VALOR_ESTIMADO);
+      if (todosConferidos) feitas.add('conferir_precos');
+    }
+  } catch (_) { /* nada derivado */ }
+  return feitas;
+}
+
+/** Progresso para a Home: { feitas, total, proxima } (proxima = 1ª não feita, ou null). */
+export function progressoJornada(concluidas) {
+  const set = concluidas instanceof Set ? concluidas : new Set(concluidas || []);
+  const feitas = MISSOES.filter((m) => set.has(m)).length;
+  return { feitas, total: MISSOES.length, proxima: MISSOES.find((m) => !set.has(m)) || null };
+}

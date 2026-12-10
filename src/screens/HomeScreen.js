@@ -11,9 +11,7 @@ import { calcSobraMes } from '../utils/breakeven';
 import { getFinanceiroStatus, montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
-import { etapaEscada, mostrarInicioSimples, mostrarEscadaNoPainel, CHAVE_PAINEL_ESCOLHIDO, LINK_APP } from '../utils/escadaPrecos';
-import { ehVolta, exemploDeVolta } from '../utils/inicioDeVolta';
-import { ehIPhone } from '../utils/navegadorInterno';
+import { mostrarInicioSimples, CHAVE_PAINEL_ESCOLHIDO } from '../utils/escadaPrecos';
 import { resolverMargemMeta, isMargemBaixa, classificarMargem } from '../utils/margemMeta';
 import { avaliarIndicadores, indicadorEmAlerta, CMV_META_PADRAO } from '../utils/painelSaude';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
@@ -21,15 +19,13 @@ import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { rowsOrThrow, countOrThrow } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import Loader from '../components/Loader';
-import MobileOnboardingOverlay from '../components/MobileOnboardingOverlay';
 import TutorialHomeCard from '../components/TutorialHomeCard';
-import OnboardingChecklist from '../components/OnboardingChecklist';
+import Jornada from '../components/Jornada';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
 import AcessoAviso from '../components/AcessoAviso';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
-import { useAuth } from '../contexts/AuthContext';
 import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
 
@@ -86,265 +82,17 @@ function montarSetup(etapas) {
   };
 }
 
-const PASSOS_COMECO = ['Ingrediente', 'Produto', 'Preço'];
-
-/** Próximo passo da conta nova: 0 ingrediente, 1 produto, 2 preço. */
-function passoDoComeco(d) {
-  if (d.totalInsumos === 0) return 0;
-  if (d.totalProdutos === 0) return 1;
-  return 2;
-}
-
-/** Celular de verdade: app nativo ou navegador de iPhone/Android em tela estreita. */
-function ehCelular(isMobile) {
-  if (Platform.OS !== 'web') return true;
-  let ua = '';
-  try { ua = (typeof navigator !== 'undefined' && navigator.userAgent) || ''; } catch (_) {}
-  return isMobile && (ehIPhone(ua) || /Android/i.test(ua));
-}
-
-/** "1 de 3": um degrau por preço, o último é a tabela de preços. */
-function DegrausEscada({ feitos, meta }) {
-  return (
-    <View style={inicioStyles.passos}>
-      {Array.from({ length: meta }, (_, i) => {
-        const feito = i < feitos;
-        const atual = i === feitos;
-        const nome = i === meta - 1 ? 'Tabela' : `${i + 1}º preço`;
-        return (
-          <View key={nome} style={[inicioStyles.passo, feito && inicioStyles.passoFeito, atual && inicioStyles.passoAtual]}>
-            {feito ? <Feather name="check" size={13} color="#fff" style={{ marginRight: 4 }} /> : null}
-            <Text style={[inicioStyles.passoTexto, (feito || atual) && { color: atual ? colors.primary : '#fff' }]}>{nome}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 /**
- * Escada dos 3 preços (17/10/2026): com 1 ou 2 produtos com preço, a Home
- * simples mostra os preços feitos e UM botão para o próximo Preço rápido.
- * No 3º, a tabela de preços para o WhatsApp (src/utils/escadaPrecos.js).
+ * Novo onboarding (10/12/2026): a Jornada (src/components/Jornada.js) é o
+ * ÚNICO "o que fazer agora" da Home. Saíram InicioSimples, EscadaSimples,
+ * OnboardingChecklist, MobileOnboardingOverlay e o "Como começar a precificar".
  */
-function EscadaSimples({ nomeNegocio, produtos, onProximo, onPainel, celular }) {
-  const { feitos, meta } = etapaEscada(produtos.length);
-  const faltam = meta - feitos;
-  return (
-    <View style={inicioStyles.caixa}>
-      <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text>
-      <Text style={inicioStyles.sub}>
-        {faltam === 1 ? 'Falta 1 preço para sua tabela de preços.' : `Faltam ${faltam} preços para sua tabela de preços.`}
-      </Text>
-      <DegrausEscada feitos={feitos} meta={meta} />
-      <Text style={inicioStyles.contagem}>{feitos} de {meta}</Text>
-      <View style={[inicioStyles.cartao, { marginBottom: spacing.sm + 4 }]}>
-        {produtos.map((p, i) => (
-          <View key={p.id} style={[inicioStyles.linha, i > 0 && inicioStyles.linhaBorda]}>
-            <Feather name="check-circle" size={16} color={colors.success} style={{ marginRight: 8 }} />
-            <Text style={inicioStyles.linhaNome} numberOfLines={2}>{p.nome}</Text>
-            <Text style={inicioStyles.linhaPreco}>{formatCurrency(p.preco)}</Text>
-          </View>
-        ))}
-      </View>
-      <View style={inicioStyles.cartao}>
-        <Text style={inicioStyles.cartaoTitulo}>Calcule o próximo produto</Text>
-        <Text style={inicioStyles.cartaoTexto}>Seus números do mês já estão salvos. Com {meta} produtos com preço, você ganha uma tabela de preços pronta para enviar no WhatsApp.</Text>
-        <TouchableOpacity style={inicioStyles.botao} onPress={onProximo} activeOpacity={0.8} accessibilityRole="button">
-          <Text style={inicioStyles.botaoTexto}>Calcular o próximo produto (15 s)</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity style={inicioStyles.video} onPress={onPainel} accessibilityRole="button">
-        <Text style={inicioStyles.videoTexto}>Ver painel completo</Text>
-      </TouchableOpacity>
-      {celular ? (
-        <View style={inicioStyles.dica}>
-          <Feather name="monitor" size={14} color={colors.textSecondary} style={{ marginRight: 6, marginTop: 2 }} />
-          <Text style={inicioStyles.dicaTexto}>Dica: no computador o app é mais completo. Entre com o mesmo e-mail em {LINK_APP.replace('https://', '')}.</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Escolheu o painel com 1 ou 2 preços: a escada num card no topo. */
-function CartaoEscada({ feitos, meta, onProximo }) {
-  return (
-    <View style={inicioStyles.cartaoPainel}>
-      <Text style={inicioStyles.cartaoTitulo}>Sua tabela de preços: {feitos} de {meta}</Text>
-      <DegrausEscada feitos={feitos} meta={meta} />
-      <TouchableOpacity style={inicioStyles.botao} onPress={onProximo} activeOpacity={0.8} accessibilityRole="button">
-        <Text style={inicioStyles.botaoTexto}>Calcular o próximo produto (15 s)</Text>
-        <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-/**
- * Conta vazia que voltou (17/11/2026, src/utils/inicioDeVolta.js): em vez do
- * mesmo cartão do 1º acesso, um exemplo pronto (o que o app entrega) e o
- * caminho para quem não sabe o custo da receita.
- */
-function InicioDeVolta({ nomeNegocio, onPrecoRapido, onNaoSeiCusto, onAcao }) {
-  const ex = exemploDeVolta();
-  return (
-    <View style={inicioStyles.caixa}>
-      <Text style={inicioStyles.ola}>{nomeNegocio ? `Que bom te ver de volta, ${nomeNegocio}!` : 'Que bom te ver de volta!'}</Text>
-      <Text style={inicioStyles.sub}>Veja o que o app faz com 4 números.</Text>
-      <View style={[inicioStyles.cartao, inicioStyles.cartaoRapido]}>
-        <Text style={inicioStyles.exemploRotulo}>EXEMPLO</Text>
-        <Text style={inicioStyles.cartaoTexto}>
-          Uma receita de {formatCurrency(ex.custoReceita)} que rende {ex.rendimento} unidades. O negócio gasta {formatCurrency(ex.gastoMes)} e vende {formatCurrency(ex.vendaMes)} por mês.
-        </Text>
-        <View style={inicioStyles.exemploLinha}>
-          <Text style={inicioStyles.exemploNome}>Custo de cada unidade</Text>
-          <Text style={inicioStyles.exemploValor}>{formatCurrency(ex.custoUnit)}</Text>
-        </View>
-        <View style={[inicioStyles.exemploLinha, inicioStyles.linhaBorda]}>
-          <Text style={inicioStyles.exemploNome}>Preço para ter lucro</Text>
-          <Text style={inicioStyles.exemploPreco}>{formatCurrency(ex.preco)}</Text>
-        </View>
-        <Text style={[inicioStyles.cartaoTexto, { marginTop: spacing.sm }]}>
-          Quem cobra {formatCurrency(ex.ingenuo)} acha que lucra, mas perde {formatCurrency(Math.abs(ex.resultadoIngenuo))} em cada unidade: os gastos do mês também entram no preço.
-        </Text>
-        <TouchableOpacity style={inicioStyles.botao} onPress={onPrecoRapido} activeOpacity={0.8} accessibilityRole="button">
-          <Text style={inicioStyles.botaoTexto}>Calcular com os meus números</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
-        </TouchableOpacity>
-        <TouchableOpacity style={inicioStyles.botaoSecundario} onPress={onNaoSeiCusto} activeOpacity={0.8} accessibilityRole="button">
-          <Feather name="list" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-          <Text style={inicioStyles.botaoSecundarioTexto}>Não sei quanto custa a receita</Text>
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity style={inicioStyles.video} onPress={() => onAcao(0)} accessibilityRole="button">
-        <Text style={inicioStyles.manualTexto}>Prefiro cadastrar ingredientes um a um</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-function InicioSimples({ nomeNegocio, d, onAcao, onVideo, onPrecoRapido, deVolta, onNaoSeiCusto }) {
-  const passo = passoDoComeco(d);
-  const produto = d.primeiroSemPreco?.nome;
-  if (passo === 0 && deVolta && d.totalProdutos === 0) {
-    return <InicioDeVolta nomeNegocio={nomeNegocio} onPrecoRapido={onPrecoRapido} onNaoSeiCusto={onNaoSeiCusto} onAcao={onAcao} />;
-  }
-  if (passo === 0) {
-    // 19/10/2026: o Preço rápido é o caminho padrão (23% dos que pulavam
-    // digitavam ~2 ingredientes e paravam). Para o "Pular" não parecer que
-    // voltou à mesma tela (16/10), aqui é um cartão só, sem formulário nem a
-    // trilha de 3 passos; o caminho à mão vira um link.
-    return (
-      <View style={inicioStyles.caixa}>
-        <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text>
-        <Text style={inicioStyles.sub}>Quando quiser, seu primeiro preço sai em 30 segundos.</Text>
-        <View style={[inicioStyles.cartao, inicioStyles.cartaoRapido]}>
-          <View style={inicioStyles.icone}>
-            <Feather name="zap" size={22} color={colors.primary} />
-          </View>
-          <Text style={inicioStyles.cartaoTitulo}>Descubra quanto cobrar</Text>
-          <Text style={inicioStyles.cartaoTexto}>Sem cadastrar ingredientes: só o custo da receita, quanto ela rende e seus gastos e vendas do mês.</Text>
-          <TouchableOpacity style={inicioStyles.botao} onPress={onPrecoRapido} activeOpacity={0.8} accessibilityRole="button">
-            <Text style={inicioStyles.botaoTexto}>Calcular meu primeiro preço (30 s)</Text>
-            <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity style={inicioStyles.video} onPress={() => onAcao(0)} accessibilityRole="button">
-          <Text style={inicioStyles.manualTexto}>Prefiro cadastrar ingredientes um a um</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={inicioStyles.videoSemTopo} onPress={onVideo} accessibilityRole="button">
-          <Feather name="play-circle" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-          <Text style={inicioStyles.videoTexto}>Ver o vídeo de 1 minuto</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-  const conteudo = [
-    {
-      titulo: 'Cadastre seu primeiro ingrediente',
-      texto: 'Do jeito que você compra: "Comprei 5 kg de farinha por R$ 25". O app calcula o preço por kg.',
-      botao: 'Cadastrar ingrediente',
-    },
-    {
-      titulo: 'Monte seu primeiro produto',
-      texto: 'Escolha os ingredientes da receita e diga quanto ela rende. O custo aparece na hora.',
-      botao: 'Montar produto',
-    },
-    {
-      titulo: produto ? `Coloque o preço do ${produto}` : 'Coloque o preço do seu produto',
-      texto: 'O app sugere um preço com base no custo dos ingredientes. Confira se eles estão com o valor que você paga.',
-      botao: 'Colocar o preço',
-    },
-  ][passo];
-  return (
-    <View style={inicioStyles.caixa}>
-      <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text>
-      <Text style={inicioStyles.sub}>Vamos ao seu primeiro preço.</Text>
-      <View style={inicioStyles.passos}>
-        {PASSOS_COMECO.map((nome, i) => {
-          const feito = i < passo;
-          const atual = i === passo;
-          return (
-            <View key={nome} style={[inicioStyles.passo, feito && inicioStyles.passoFeito, atual && inicioStyles.passoAtual]}>
-              {feito ? <Feather name="check" size={13} color="#fff" style={{ marginRight: 4 }} /> : null}
-              <Text style={[inicioStyles.passoTexto, (feito || atual) && { color: atual ? colors.primary : '#fff' }]}>{i + 1}. {nome}</Text>
-            </View>
-          );
-        })}
-      </View>
-      <View style={inicioStyles.cartao}>
-        <Text style={inicioStyles.cartaoTitulo}>{conteudo.titulo}</Text>
-        <Text style={inicioStyles.cartaoTexto}>{conteudo.texto}</Text>
-        <TouchableOpacity style={inicioStyles.botao} onPress={() => onAcao(passo)} activeOpacity={0.8} accessibilityRole="button">
-          <Text style={inicioStyles.botaoTexto}>{conteudo.botao}</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity style={inicioStyles.video} onPress={onVideo} accessibilityRole="button">
-        <Feather name="play-circle" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-        <Text style={inicioStyles.videoTexto}>Ver o vídeo de 1 minuto</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
 
 const inicioStyles = StyleSheet.create({
   caixa: { maxWidth: 560, width: '100%', alignSelf: 'center', paddingTop: spacing.md },
-  ola: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text },
-  sub: { fontSize: fonts.regular, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
-  passos: { flexDirection: 'row', gap: spacing.xs + 2, marginBottom: spacing.md },
-  passo: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: borderRadius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  passoFeito: { backgroundColor: colors.success, borderColor: colors.success },
-  passoAtual: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.surface },
-  passoTexto: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
-  cartao: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: spacing.md },
-  cartaoTitulo: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.xs },
-  cartaoTexto: { fontSize: fonts.small + 1, lineHeight: 21, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: spacing.md },
-  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 50 },
-  botaoTexto: { color: '#fff', fontSize: fonts.medium, fontFamily: fontFamily.bold },
+  ola: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.md },
   video: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md },
-  videoTexto: { color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
-  videoSemTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingBottom: spacing.md },
   manualTexto: { color: colors.textSecondary, fontSize: fonts.small, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
-  cartaoRapido: { borderColor: colors.primary, borderWidth: 2 },
-  icone: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  contagem: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginTop: -spacing.sm, marginBottom: spacing.sm },
-  linha: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  linhaBorda: { borderTopWidth: 1, borderTopColor: colors.border },
-  linhaNome: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.medium, color: colors.text, marginRight: spacing.sm },
-  linhaPreco: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary },
-  dica: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: spacing.xs, marginTop: spacing.xs },
-  dicaTexto: { flex: 1, fontSize: fonts.tiny + 1, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  cartaoPainel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.lg, padding: spacing.md, marginBottom: spacing.md },
-  exemploRotulo: { fontSize: fonts.tiny, letterSpacing: 1, fontFamily: fontFamily.bold, color: colors.textSecondary, marginBottom: spacing.xs },
-  exemploLinha: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  exemploNome: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.medium, color: colors.text, marginRight: spacing.sm },
-  exemploValor: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
-  exemploPreco: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.primary },
-  botaoSecundario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, minHeight: 48, marginTop: spacing.sm },
-  botaoSecundarioTexto: { color: colors.primary, fontSize: fonts.regular, fontFamily: fontFamily.semiBold },
 });
 
 export default function HomeScreen({ navigation }) {
@@ -360,12 +108,11 @@ export default function HomeScreen({ navigation }) {
   const kpiCardWidth = width <= 360 ? '100%' : '48%';
   // Sessão 28.6 — densidade aplicada em cards e títulos da Home
   const { isCompact, cardPadding, sectionGap } = useListDensity();
-  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [d, setD] = useState({
     totalInsumos: 0, totalEmbalagens: 0, totalPreparos: 0, totalProdutos: 0,
     margemMedia: 0, custoTotal: 0, impactoDelivery: 0, resultadoFinanceiro: 0, sobraSoFixas: true,
-    produtosMargBaixa: [], produtosSemPreco: [], prodsComPreco: 0, produtosComPreco: [],
+    produtosMargBaixa: [], produtosSemPreco: [], prodsComPreco: 0,
     // Meta de margem = lucro_desejado do Financeiro (src/utils/margemMeta.js).
     margemMeta: resolverMargemMeta(null),
     cmvPercent: 0, pontoEquilibrio: 0, fatMedio: 0,
@@ -392,6 +139,12 @@ export default function HomeScreen({ navigation }) {
   const [loadError, setLoadError] = useState(null);
   // Escada dos 3 preços: tocou em "Ver painel completo" antes do 3º preço.
   const [escolheuPainel, setEscolheuPainel] = useState(false);
+  // Jornada (novo onboarding) ainda na tela? Enquanto estiver, nenhuma outra
+  // lista de passos aparece. Começa "não completa" para nada piscar.
+  // Leitura da jornada com erro (rede, tabela ainda não criada): o banner de
+  // configuração volta a aparecer em vez de sumir para sempre.
+  const [setupLiberado, setSetupLiberado] = useState(false);
+  const atualizarJornada = useCallback(({ completa, erro }) => setSetupLiberado(!!completa || !!erro), []);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   // Sessão 26 — flags escondem etapas/CTAs de Delivery e BCG até user habilitar
@@ -539,8 +292,6 @@ export default function HomeScreen({ navigation }) {
       let somaMargens = 0, somaCustos = 0, somaPrecos = 0, prodsComPreco = 0;
       const produtosMargBaixa = [];
       const produtosSemPreco = [];
-      const produtosComPreco = [];
-      let primeiroSemPreco = null;
 
       for (const p of prodsR) {
         const ings = ingsByProd[p.id] || [];
@@ -568,11 +319,9 @@ export default function HomeScreen({ navigation }) {
           const margem = calcMargemLiquida(p.preco_venda, custoUnit, despFixasVal, despVarVal);
           somaMargens += margem;
           prodsComPreco++;
-          produtosComPreco.push({ id: p.id, nome: p.nome, preco: p.preco_venda });
           if (isMargemBaixa(margem, margemMeta)) produtosMargBaixa.push({ id: p.id, nome: p.nome, margem });
         } else {
           produtosSemPreco.push(p.nome);
-          if (!primeiroSemPreco) primeiroSemPreco = { id: p.id, nome: p.nome };
         }
       }
 
@@ -728,8 +477,7 @@ export default function HomeScreen({ navigation }) {
       // quem instala volta 4x mais (Rodada 1: 38% contra 10%).
       if (prodsComPreco >= 1) liberarAvisoInstalar();
       setEscolheuPainel(painelEscolhido);
-      produtosComPreco.sort((a, b) => a.id - b.id);
-      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, produtosMargBaixa: uniqueProds, produtosSemPreco, primeiroSemPreco, prodsComPreco, produtosComPreco, margemMeta, cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery });
+      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta, cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery });
       // Não sobrescreve o que a pessoa está digitando no modal da meta.
       if (!showMargemMetaRef.current) setMargemMetaValue(textoMeta(margemMeta * 100));
       setAlertas(pendencias);
@@ -755,6 +503,8 @@ export default function HomeScreen({ navigation }) {
       return;
     }
     if (tab === 'Onboarding') { navigation.getParent()?.navigate('Onboarding'); return; }
+    // Novo onboarding: rota raiz da 1ª entrada (src/screens/onboarding/EntradaScreen.js).
+    if (tab === 'Entrada') { navigation.navigate('Entrada'); return; }
     if (tab === 'NovoIngrediente') { navigation.getParent()?.navigate('Insumos', { screen: 'MateriaPrimaForm' }); return; }
     const ferramentasScreens = ['Financeiro', 'BCG', 'Delivery', 'AtualizarPrecos', 'ListaCompras'];
     const screenMap = { 'Financeiro': 'FinanceiroMain', 'BCG': 'MatrizBCG', 'Delivery': 'DeliveryHub', 'AtualizarPrecos': 'AtualizarPrecos', 'ListaCompras': 'ListaCompras' };
@@ -784,13 +534,9 @@ export default function HomeScreen({ navigation }) {
   const semPrimeiroPreco = !loading && !loadError
     && (d.totalProdutos === 0 || d.produtosSemPreco.length >= d.totalProdutos);
   const financeiroNaFrente = pendente && !semPrimeiroPreco;
-  // Escada dos 3 preços (17/10/2026): Home simples até 3 produtos com preço,
-  // a menos que a pessoa tenha escolhido o painel (aí a escada vira card).
-  const escadaArgs = { dadosOk: !loading && !loadError, prodsComPreco: d.prodsComPreco, escolheuPainel };
-  const modoComeco = mostrarInicioSimples(escadaArgs);
-  const escadaNoPainel = mostrarEscadaNoPainel(escadaArgs);
-  const celular = ehCelular(isMobile);
-  const irProximoPreco = () => navigation.navigate('PrecoRapido', { proximo: true });
+  // Home simples (só saudação + Jornada) até 3 produtos com preço, a menos
+  // que a pessoa tenha escolhido o painel completo.
+  const modoComeco = mostrarInicioSimples({ dadosOk: !loading && !loadError, prodsComPreco: d.prodsComPreco, escolheuPainel });
   const escolherPainel = () => {
     setEscolheuPainel(true);
     AsyncStorage.setItem(CHAVE_PAINEL_ESCOLHIDO, 'true').catch(() => {});
@@ -799,13 +545,9 @@ export default function HomeScreen({ navigation }) {
   // falta etapa de núcleo. Só opcionais (Delivery, Preparos, Embalagens)
   // pendentes = sem banner, senão ele nunca chega a 100% pra quem não usa delivery.
   const emSetup = setupStatus && !setupStatus.completo && !setupStatus.soFaltamOpcionais;
-  // UX audit 09/09 (Fase B, item 5): só UMA lista de passos por vez. Quando o
-  // bloco "Como começar a precificar" (com contagens) está visível, o
-  // OnboardingChecklist não renderiza — eram dois checklists quase iguais empilhados.
   // Com erro de carga os totais ficam em 0 por falta de dados, não por conta
   // nova: nenhum estado de "comece aqui" é mostrado enquanto houver loadError.
   const dadosOk = !loading && !loadError;
-  const mostrarComoComecar = (d.totalProdutos === 0 || d.totalInsumos === 0) && dadosOk;
   // Saúde da Precificação: cards, veredito e insights leem as MESMAS cores
   // (src/utils/painelSaude.js). Antes dava "Operação saudável" com o CMV vermelho.
   const cmvParsed = parseDecimalBR(cmvMetaValue);
@@ -888,6 +630,7 @@ export default function HomeScreen({ navigation }) {
   // CTA
   let ctaLabel = null, ctaAction = null;
   if (financeiroNaFrente) { ctaLabel = 'Configurar Financeiro'; ctaAction = 'Financeiro'; }
+  else if (d.totalInsumos === 0 && d.totalProdutos === 0) { ctaLabel = 'Calcular meu primeiro preço'; ctaAction = 'Entrada'; }
   else if (d.totalInsumos === 0) { ctaLabel = 'Cadastre seu primeiro ingrediente'; ctaAction = 'NovoIngrediente'; }
   // UX audit 09/09 (Fase B, item 6): vazio com exemplo concreto.
   else if (d.totalProdutos === 0) { ctaLabel = 'Monte seu primeiro produto, ex.: Bolo de cenoura'; ctaAction = 'Produtos'; }
@@ -997,52 +740,28 @@ export default function HomeScreen({ navigation }) {
       {/* 10/12/2026: "Teste grátis: faltam N dias" (os 2 últimos viram faixa global). */}
       <AcessoAviso modo="chip" />
 
-      {/* Home simples até o primeiro produto com preço (16/10/2026): no celular
-          a conta nova via 10 blocos, 3 levando ao mesmo lugar e 4 números
-          vazios. Agora: saudação, 3 passos e UM próximo passo. Com 1 ou 2
-          preços, a escada dos 3 preços (17/10/2026); depois, a Home completa. */}
-      {modoComeco && d.prodsComPreco > 0 ? (
-        <EscadaSimples
-          nomeNegocio={nomeNegocio}
-          produtos={d.produtosComPreco}
-          onProximo={irProximoPreco}
-          onPainel={escolherPainel}
-          celular={celular}
-        />
-      ) : modoComeco ? (
-        <InicioSimples
-          nomeNegocio={nomeNegocio}
-          d={d}
-          onAcao={(passo) => {
-            if (passo === 0) nav('NovoIngrediente');
-            else if (passo === 1) nav('ProdutoFormHome');
-            else if (d.primeiroSemPreco) navigation.getParent()?.navigate('Produtos', { screen: 'ProdutosList', params: { openProductEdit: d.primeiroSemPreco.id } });
-            else nav('Produtos');
-          }}
-          onVideo={() => navigation.navigate('ComoFunciona')}
-          onPrecoRapido={() => navigation.navigate('PrecoRapido')}
-          deVolta={ehVolta(user?.created_at)}
-          onNaoSeiCusto={() => navigation.navigate('PrecoRapido', { montar: true })}
-        />
+      {/* Home simples até 3 produtos com preço: saudação + Jornada (o único
+          "o que fazer agora"). Depois, ou se a pessoa escolher, a Home completa
+          com a Jornada no topo até ela terminar. */}
+      {modoComeco ? (
+        <View style={inicioStyles.caixa}>
+          <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text>
+          <Jornada onEstado={atualizarJornada} />
+          <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
+            <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
+          </TouchableOpacity>
+        </View>
       ) : (<>
-      {escadaNoPainel ? (
-        <CartaoEscada {...etapaEscada(d.prodsComPreco)} onProximo={irProximoPreco} />
-      ) : null}
+      {dadosOk ? <Jornada onEstado={atualizarJornada} /> : null}
       <PrecosZeradosBanner />
 
       {/* HomeInstallBanner: movido pra depois de "Ações Rápidas" (UX walkthrough —
           no desktop ocupava o slot mais nobre, acima da saudação). */}
 
-      {/* Mobile-only onboarding overlay — explica a ordem correta de uso
-          (Financeiro → Insumos → Preparos → Embalagens → Produtos → Análise).
-          O componente decide internamente quando aparecer (flag dismiss +
-          contador de aberturas) e filtra mobile via useResponsiveLayout. */}
       {/* Sem produto ainda: o vídeo de primeiros passos ocupa o lugar do
           "Por onde começar?" (mesmo papel, agora mostrando em vez de listar). */}
       {/* Só decide depois de carregar, senão um pisca no lugar do outro. */}
-      {!dadosOk ? null : d.totalProdutos === 0
-        ? <TutorialHomeCard />
-        : <MobileOnboardingOverlay navigation={navigation} />}
+      {dadosOk && d.totalProdutos === 0 ? <TutorialHomeCard /> : null}
 
       {/* UX audit 09/09: removidos MobileDesktopHint ("use no computador") e o
           2º banner de instalação. A Home mobile chegava a 5 avisos antes do
@@ -1075,92 +794,9 @@ export default function HomeScreen({ navigation }) {
         </View>
       )}
 
-      {/* Checklist guiado de onboarding (não-bloqueante). Orienta a ordem
-          ideal Financeiro → Insumos → Preparos → Produtos. Some sozinho
-          quando os 4 passos estão completos, ou se o usuário ocultar.
-          Reusa os dados já carregados por loadAll (zero queries extras).
-          Não renderiza junto com "Como começar a precificar" (item 5 da auditoria). */}
-      {/* Financeiro pendente: o card de status abaixo é o ÚNICO aviso (antes
-          checklist, "Configuração do app", status e a faixa global empilhavam
-          4 avisos com contagens diferentes). */}
-      {dadosOk && !mostrarComoComecar && !financeiroNaFrente && (
-        <OnboardingChecklist
-          financeiroCompleto={!!(finStatus && finStatus.completo)}
-          totalInsumos={d.totalInsumos}
-          totalPreparos={d.totalPreparos}
-          totalProdutos={d.totalProdutos}
-          onNavigate={nav}
-        />
-      )}
-
-      {/* Conta vazia: o primeiro passo é UM ingrediente (16/10/2026). Antes
-          oferecia o Kit de Início (~90 ingredientes sem preço), que continua
-          em Configurações para quem quiser. */}
-      {d.totalInsumos === 0 && d.totalProdutos === 0 && dadosOk && (
-        <TouchableOpacity
-          style={[styles.setupBanner, { backgroundColor: colors.primary + '08', borderColor: colors.primary + '30' }]}
-          activeOpacity={0.7}
-          onPress={() => nav('NovoIngrediente')}
-          accessibilityRole="button"
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <View style={[styles.setupIconCircle, { backgroundColor: colors.primary + '20' }]}>
-              <Feather name="shopping-bag" size={20} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.setupBannerTitle, { fontSize: fonts.medium }]}>Cadastre seu primeiro ingrediente</Text>
-              <Text style={styles.setupBannerDetail}>
-                Do jeito que você compra: "Comprei 5 kg de farinha por R$ 25". O app calcula o resto.
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={20} color={colors.primary} />
-          </View>
-        </TouchableOpacity>
-      )}
-
-      {/* Step-by-step guide for new users */}
-      {mostrarComoComecar && (
-        <View style={styles.setupBanner}>
-          <Text style={[styles.setupBannerTitle, { fontSize: fonts.medium, marginBottom: spacing.md }]}>
-            Como começar a precificar
-          </Text>
-          {[
-            { step: 1, label: 'Cadastre seus ingredientes', desc: 'Tudo que você compra para produzir', icon: 'package', tab: 'Insumos', done: d.totalInsumos > 0, count: d.totalInsumos },
-            { step: 2, label: 'Cadastre suas embalagens', desc: 'Caixas, potes, sacos, etc', icon: 'box', tab: 'Embalagens', done: d.totalEmbalagens > 0, count: d.totalEmbalagens },
-            { step: 3, label: 'Crie suas receitas base', desc: 'Receitas base com ingredientes', icon: 'layers', tab: 'Preparos', done: d.totalPreparos > 0, count: d.totalPreparos, optional: true },
-            { step: 4, label: 'Monte seus produtos', desc: 'Combine tudo e defina preços', icon: 'shopping-bag', tab: 'Produtos', done: d.totalProdutos > 0, count: d.totalProdutos },
-          ].map((s, i) => {
-            const isNext = !s.done && (i === 0 || [d.totalInsumos > 0, d.totalEmbalagens > 0, d.totalPreparos > 0 || true, d.totalProdutos > 0][i - 1]);
-            return (
-              <TouchableOpacity
-                key={s.step}
-                style={[styles.stepItem, isNext && styles.stepItemActive]}
-                activeOpacity={0.7}
-                onPress={() => navigation.getParent()?.navigate(s.tab)}
-                accessibilityRole="button"
-                accessibilityLabel={`Passo ${s.step}: ${s.label}${s.done ? ` — ${s.count} cadastrado${s.count !== 1 ? 's' : ''}` : ''}`}
-              >
-                <View style={[styles.stepNumber, s.done && styles.stepNumberDone, isNext && styles.stepNumberActive]}>
-                  {s.done ? <Feather name="check" size={14} color="#fff" /> : <Text style={[styles.stepNumberText, isNext && { color: '#fff' }]}>{s.step}</Text>}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text style={[styles.stepLabel, s.done && styles.stepLabelDone]}>{s.label}</Text>
-                    {s.optional && <Text style={{ fontSize: fonts.tiny, color: colors.disabled }}>(opcional)</Text>}
-                  </View>
-                  <Text style={styles.stepDesc}>{s.done ? `${s.count} cadastrado${s.count !== 1 ? 's' : ''}` : s.desc}</Text>
-                </View>
-                {isNext && <Feather name="arrow-right" size={16} color={colors.primary} />}
-                {s.done && <Feather name="check-circle" size={16} color={colors.success} />}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      )}
-
       {/* Setup progress banner */}
-      {/* Não empilha com o checklist "Como começar" (mesma informação). */}
-      {emSetup && setupStatus && dadosOk && !mostrarComoComecar && !financeiroNaFrente && (
+      {/* Só depois da Jornada: enquanto ela estiver na tela, é a única lista de passos. */}
+      {emSetup && setupStatus && dadosOk && setupLiberado && !financeiroNaFrente && (
         <TouchableOpacity style={styles.setupBanner} activeOpacity={0.7} onPress={() => nav('Onboarding')}>
           <View style={styles.setupBannerTop}>
             <View style={styles.setupBannerLeft}>
@@ -1710,27 +1346,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm, flexDirection: 'row', alignItems: 'center',
   },
   setupFinAlertText: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.primary, flex: 1 },
-
-  // Step-by-step guide
-  stepItem: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: spacing.sm + 2, borderBottomWidth: 1, borderBottomColor: colors.border + '40',
-  },
-  stepItemActive: {
-    backgroundColor: colors.primary + '06', marginHorizontal: -spacing.md,
-    paddingHorizontal: spacing.md, borderRadius: borderRadius.sm,
-    borderBottomWidth: 0,
-  },
-  stepNumber: {
-    width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  stepNumberDone: { backgroundColor: colors.success, borderColor: colors.success },
-  stepNumberActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  stepNumberText: { fontSize: fonts.small, fontWeight: '700', color: colors.textSecondary },
-  stepLabel: { fontSize: fonts.small, fontWeight: '600', color: colors.text, fontFamily: fontFamily.semiBold },
-  stepLabelDone: { color: colors.textSecondary, textDecorationLine: 'line-through' },
-  stepDesc: { fontSize: fonts.tiny, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 1 },
 
   // Status — refinamento visual 09/09: sem sombra, borda 1px (regra: sombra só em modal/FAB).
   statusCard: {

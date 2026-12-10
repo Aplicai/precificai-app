@@ -1,0 +1,378 @@
+/**
+ * Jornada (novo onboarding, docs/onboarding/contrato-v2.md): o ÚNICO
+ * "o que fazer agora" da Home. Substitui InicioSimples, EscadaSimples,
+ * OnboardingChecklist, MobileOnboardingOverlay e o "Como começar a precificar".
+ *
+ * - Anel "X de 6", lista das 6 missões com selo nas feitas.
+ * - A próxima missão em destaque, com UM botão.
+ * - Confete uma vez por missão nova (marcado em `jornada_missoes.dados`).
+ * - Sem castigo: nada trava, nada some por falta de uso.
+ * - Jornada completa: não renderiza nada (a Home volta ao painel normal).
+ *
+ * Progresso = linhas de `jornada_missoes` ∪ o que os dados da conta já provam
+ * (missoesDerivadas), então contas antigas veem o progresso certo.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, Easing, Platform } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Feather } from '@expo/vector-icons';
+import Svg, { Circle } from 'react-native-svg';
+import { getDatabase } from '../database/database';
+import {
+  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada,
+} from '../services/jornada';
+import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+
+// Copy: PT-BR, "você", sem travessão, sem jargão.
+const COPY = {
+  entrada: {
+    titulo: 'Seu primeiro preço',
+    texto: 'Escreva o que você vende e o app monta o preço com tudo dentro.',
+    botao: 'Calcular meu primeiro preço',
+    selo: 'Primeiro preço',
+    icone: 'tag',
+  },
+  tres_precos: {
+    titulo: '3 preços prontos',
+    texto: 'Mais 2 produtos e você ganha uma tabela de preços para mandar no WhatsApp.',
+    botao: 'Calcular o próximo produto',
+    selo: 'Cardápio na mão',
+    icone: 'list',
+  },
+  conferir_precos: {
+    titulo: 'Conferir os preços dos ingredientes',
+    texto: 'Alguns preços são a média do mercado. Troque pelo que você paga e o seu preço fica exato.',
+    botao: 'Conferir ingredientes',
+    secundario: 'Já conferi',
+    selo: 'Preço exato',
+    icone: 'check-square',
+  },
+  delivery: {
+    titulo: 'Preço no delivery',
+    texto: 'Veja quanto cobrar no iFood e em outros apps para as taxas não comerem o seu lucro.',
+    botao: 'Ver preço do delivery',
+    selo: 'Delivery sem prejuízo',
+    icone: 'truck',
+  },
+  negocio_whatsapp: {
+    titulo: 'Nome do negócio e WhatsApp',
+    texto: 'Coloque o nome do seu negócio e o seu WhatsApp. A sua tabela de preços sai com o seu nome.',
+    botao: 'Completar meu perfil',
+    selo: 'Negócio com nome',
+    icone: 'message-circle',
+  },
+  lista_compras: {
+    titulo: 'Lista de compras',
+    texto: 'Veja quanto comprar de cada ingrediente e quanto você vai gastar.',
+    botao: 'Ver minha lista de compras',
+    selo: 'Compra certa',
+    icone: 'shopping-cart',
+  },
+};
+
+// Celebrações já mostradas nesta sessão do app: se a gravação falhar (rede,
+// tabela ainda não criada), o confete não repete a cada volta à Home.
+const celebradasNaSessao = new Set();
+
+const USA_DRIVER_NATIVO = Platform.OS !== 'web';
+
+function AnelProgresso({ feitas, total, tamanho = 64 }) {
+  const traco = 6;
+  const raio = (tamanho - traco) / 2;
+  const circ = 2 * Math.PI * raio;
+  const frac = total > 0 ? Math.min(1, feitas / total) : 0;
+  return (
+    <View style={{ width: tamanho, height: tamanho }} accessible accessibilityLabel={`${feitas} de ${total} missões feitas`}>
+      <Svg width={tamanho} height={tamanho}>
+        <Circle cx={tamanho / 2} cy={tamanho / 2} r={raio} stroke={colors.border} strokeWidth={traco} fill="none" />
+        <Circle
+          cx={tamanho / 2}
+          cy={tamanho / 2}
+          r={raio}
+          stroke={colors.success}
+          strokeWidth={traco}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${circ} ${circ}`}
+          strokeDashoffset={circ * (1 - frac)}
+          transform={`rotate(-90 ${tamanho / 2} ${tamanho / 2})`}
+        />
+      </Svg>
+      <View style={styles.anelCentro} pointerEvents="none">
+        <Text style={styles.anelNumero}>{feitas} de {total}</Text>
+      </View>
+    </View>
+  );
+}
+
+const CORES_CONFETE = [colors.primary, colors.success, colors.yellow, colors.coral, colors.primarySoft];
+
+/** Confete leve (Animated, sem lib), uma rajada de ~1,6 s. */
+function Confete({ chave }) {
+  const pecas = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
+    x: Math.random(),
+    atraso: Math.random() * 250,
+    giro: (Math.random() - 0.5) * 720,
+    cor: CORES_CONFETE[i % CORES_CONFETE.length],
+    larg: 6 + Math.round(Math.random() * 4),
+    anim: new Animated.Value(0),
+  })), [chave]);
+  const [visivel, setVisivel] = useState(true);
+  useEffect(() => {
+    setVisivel(true);
+    Animated.parallel(pecas.map((p) => Animated.timing(p.anim, {
+      toValue: 1,
+      duration: 1400,
+      delay: p.atraso,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: USA_DRIVER_NATIVO,
+    }))).start(() => setVisivel(false));
+  }, [pecas]);
+  if (!visivel) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {pecas.map((p, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            position: 'absolute',
+            top: -10,
+            left: `${Math.round(p.x * 96)}%`,
+            width: p.larg,
+            height: p.larg * 1.6,
+            borderRadius: 2,
+            backgroundColor: p.cor,
+            opacity: p.anim.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateY: p.anim.interpolate({ inputRange: [0, 1], outputRange: [0, 260] }) },
+              { rotate: p.anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.giro}deg`] }) },
+            ],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {(estado: { completa: boolean, feitas: number, total: number, erro: boolean }) => void} [props.onEstado]
+ */
+export default function Jornada({ onEstado }) {
+  const navigation = useNavigation();
+  const [estado, setEstado] = useState(null); // { concluidas: Set }
+  const [celebracao, setCelebracao] = useState(null); // { chave, texto }
+  const seqRef = useRef(0);
+  const onEstadoRef = useRef(onEstado);
+  onEstadoRef.current = onEstado;
+
+  const carregar = useCallback(async () => {
+    const seq = ++seqRef.current;
+    const jornada = await lerJornada();
+    let derivadas = new Set();
+    try {
+      // 'conferir_precos' pelo dado só com leitura OK e conta sem linha
+      // 'entrada' (contas antigas). Quem passou pela Entrada tem preços médios
+      // do mercado com valor_pago > 0: precisa tocar em "Já conferi".
+      derivadas = await missoesDerivadas(await getDatabase(), {
+        conferirPeloDado: !jornada.erro && !jornada.temLinhaEntrada,
+      });
+    } catch (_) { /* só o que está gravado */ }
+    if (seq !== seqRef.current) return;
+    const concluidas = new Set([...jornada.concluidas, ...derivadas]);
+    setEstado({ concluidas });
+    const prog = progressoJornada(concluidas);
+    try {
+      onEstadoRef.current && onEstadoRef.current({
+        completa: !prog.proxima, feitas: prog.feitas, total: prog.total, erro: !!jornada.erro,
+      });
+    } catch (_) {}
+
+    // Leitura com erro: não sabemos o que já foi comemorado nem dá para gravar.
+    // Nada de confete nem de marcarCelebradas (tenta de novo na próxima volta).
+    if (jornada.erro) {
+      setCelebracao(null);
+      return;
+    }
+
+    // 'entrada' concluída pela tela da Entrada já teve a comemoração lá.
+    const novas = MISSOES.filter((m) => concluidas.has(m)
+      && !(jornada.dados[m] && jornada.dados[m].celebrada_em)
+      && !(m === 'entrada' && jornada.concluidas.has('entrada'))
+      && !celebradasNaSessao.has(m));
+    if (!novas.length) {
+      setCelebracao(null);
+    } else {
+      novas.forEach((m) => celebradasNaSessao.add(m));
+      setCelebracao({
+        chave: novas.join(','),
+        texto: novas.length === 1 ? `Missão feita: ${COPY[novas[0]].titulo}!` : `${novas.length} missões feitas!`,
+      });
+      // Grava também as derivadas como concluídas (progresso vai junto para outro aparelho).
+      marcarCelebradas(novas);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
+
+  if (!estado) return null;
+  const { feitas, total, proxima } = progressoJornada(estado.concluidas);
+  if (!proxima) return null;
+
+  function irPara(chave) {
+    try {
+      switch (chave) {
+        case 'entrada': navigation.navigate('Entrada'); break;
+        case 'tres_precos': navigation.navigate('Entrada', { modo: 'proximo' }); break;
+        case 'conferir_precos': navigation.navigate('Insumos', { screen: 'MateriasPrimas' }); break;
+        case 'delivery': navigation.navigate('Mais', { screen: 'DeliveryHub' }); break;
+        case 'negocio_whatsapp': navigation.navigate('Perfil'); break;
+        case 'lista_compras':
+          // Ver a lista é a própria missão.
+          concluirMissao('lista_compras');
+          navigation.navigate('Mais', { screen: 'ListaCompras' });
+          break;
+        default: break;
+      }
+    } catch (_) { /* rota indisponível: fica na Home */ }
+  }
+
+  async function jaConferi() {
+    await concluirMissao('conferir_precos');
+    carregar();
+  }
+
+  const subtitulo = feitas === 0
+    ? 'Uma coisa de cada vez. Comece pelo seu primeiro preço.'
+    : `Próxima: ${COPY[proxima].titulo.toLowerCase()}.`;
+
+  return (
+    <View style={styles.cartao}>
+      <View style={styles.topo}>
+        <AnelProgresso feitas={feitas} total={total} />
+        <View style={{ flex: 1, marginLeft: spacing.md }}>
+          <Text style={styles.titulo}>Sua jornada</Text>
+          <Text style={styles.sub}>{subtitulo}</Text>
+        </View>
+      </View>
+
+      {celebracao ? (
+        <View style={styles.celebracao} accessibilityLiveRegion="polite">
+          <Feather name="award" size={16} color={colors.success} style={{ marginRight: 6 }} />
+          <Text style={styles.celebracaoTexto}>{celebracao.texto}</Text>
+        </View>
+      ) : null}
+
+      {MISSOES.map((chave, i) => {
+        const c = COPY[chave];
+        const feita = estado.concluidas.has(chave);
+        const atual = chave === proxima;
+        if (atual) {
+          return (
+            <View key={chave} style={[styles.missao, styles.missaoAtual]}>
+              <View style={styles.missaoLinha}>
+                <View style={[styles.bolinha, styles.bolinhaAtual]}>
+                  <Feather name={c.icone} size={14} color="#fff" />
+                </View>
+                <Text style={[styles.missaoTitulo, { color: colors.primary }]}>{c.titulo}</Text>
+              </View>
+              <Text style={styles.missaoTexto}>{c.texto}</Text>
+              <TouchableOpacity
+                style={styles.botao}
+                onPress={() => irPara(chave)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={c.botao}
+              >
+                <Text style={styles.botaoTexto}>{c.botao}</Text>
+                <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+              </TouchableOpacity>
+              {c.secundario ? (
+                <TouchableOpacity onPress={jaConferi} style={styles.secundario} accessibilityRole="button">
+                  <Text style={styles.secundarioTexto}>{c.secundario}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          );
+        }
+        return (
+          <View key={chave} style={[styles.missao, styles.missaoLinha]}>
+            {feita ? (
+              <View style={[styles.bolinha, styles.bolinhaFeita]}>
+                <Feather name="award" size={13} color="#fff" />
+              </View>
+            ) : (
+              <View style={styles.bolinha}>
+                <Text style={styles.bolinhaNumero}>{i + 1}</Text>
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.missaoTitulo, feita && styles.missaoTituloFeita]}>{c.titulo}</Text>
+              {feita ? <Text style={styles.selo}>Selo: {c.selo}</Text> : null}
+            </View>
+            {feita && chave === 'tres_precos' ? (
+              <TouchableOpacity onPress={() => { try { navigation.navigate('TabelaPrecos'); } catch (_) {} }} accessibilityRole="button">
+                <Text style={styles.link}>Ver tabela</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        );
+      })}
+
+      {celebracao ? <Confete chave={celebracao.chave} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  cartao: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    overflow: 'hidden',
+    maxWidth: 560,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  topo: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
+  anelCentro: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  anelNumero: { fontSize: fonts.tiny, fontFamily: fontFamily.bold, color: colors.text },
+  titulo: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },
+  sub: { fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  celebracao: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.success + '14',
+    borderRadius: borderRadius.sm, paddingVertical: 8, paddingHorizontal: spacing.sm, marginBottom: spacing.sm,
+  },
+  celebracaoTexto: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.success },
+  missao: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
+  missaoLinha: { flexDirection: 'row', alignItems: 'center' },
+  missaoAtual: {
+    borderTopWidth: 0, borderWidth: 2, borderColor: colors.primary, borderRadius: borderRadius.md,
+    padding: spacing.sm + 4, marginVertical: spacing.xs,
+  },
+  bolinha: {
+    width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center', marginRight: spacing.sm, backgroundColor: colors.surface,
+  },
+  bolinhaFeita: { backgroundColor: colors.success, borderColor: colors.success },
+  bolinhaAtual: { backgroundColor: colors.primary, borderColor: colors.primary },
+  bolinhaNumero: { fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
+  missaoTitulo: { flex: 1, fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, color: colors.text },
+  missaoTituloFeita: { color: colors.textSecondary },
+  selo: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.success, marginTop: 1 },
+  missaoTexto: {
+    fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary,
+    marginTop: spacing.xs, marginBottom: spacing.sm,
+  },
+  botao: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 48, paddingHorizontal: spacing.md,
+  },
+  botaoTexto: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold },
+  secundario: { alignItems: 'center', paddingTop: spacing.sm },
+  secundarioTexto: { color: colors.textSecondary, fontSize: fonts.small, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
+  link: { color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
+});

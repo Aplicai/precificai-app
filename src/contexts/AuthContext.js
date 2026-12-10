@@ -419,6 +419,10 @@ export function AuthProvider({ children }) {
           'deliveryComboDraft',
           'reopenPreparoFormAfterEdit',
           'segmento_negocio',
+          // Onboarding v2: flags do aparelho, não da conta. Sem limpar, a 2ª
+          // conta no mesmo navegador pulava a Entrada.
+          'entrada_adiada',
+          'onboarding_done',
         ]);
       } catch {}
     } catch (err) {

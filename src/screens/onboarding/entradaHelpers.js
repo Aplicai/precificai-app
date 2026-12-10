@@ -1,0 +1,467 @@
+/**
+ * Regras puras da tela de entrada (EntradaScreen, onboarding v2).
+ * Contrato: docs/onboarding/contrato-v2.md. Sem React/RN: testado em
+ * __tests__/entradaHelpers.test.mjs.
+ *
+ * O cálculo do preço é do front 1 (src/utils/onboardingV2.js: pilhaDoPreco,
+ * custoUnitario). Aqui ficam só a ordem das telas, a conversão da sugestão
+ * de receita (buscarSugestao) para o estado do contrato, os cartões de
+ * "Confira os preços" e a leitura do Financeiro para o 2º produto.
+ */
+
+/** Fases na ordem do contrato (FASES de onboardingV2 tem os mesmos `chave`). */
+export const FASES_ENTRADA = [
+  { chave: 'receita', titulo: 'Receita' },
+  { chave: 'salario', titulo: 'Seu salário' },
+  { chave: 'contas', titulo: 'Contas do mês' },
+  { chave: 'vendas', titulo: 'Vendas e taxas' },
+  { chave: 'lucro', titulo: 'Perdas e lucro' },
+];
+
+/** Passo (uma pergunta por tela) → fase. */
+const FASE_DO_PASSO = {
+  pedido: 'receita',
+  buscando: 'receita',
+  receita: 'receita',
+  custo: 'receita',
+  rende: 'receita',
+  precos: 'receita',
+  salario: 'salario',
+  contas: 'contas',
+  mei: 'contas',
+  faturamento: 'vendas',
+  pagamento: 'vendas',
+  imposto: 'vendas',
+  perdas: 'lucro',
+  lucro: 'lucro',
+  resultado: 'lucro',
+};
+
+/** Frase curta de incentivo quando a fase termina (estrela na pilha). */
+export const FRASE_DA_FASE = {
+  receita: 'Receita pronta! O custo já entrou no preço.',
+  salario: 'Seu salário entrou no preço.',
+  contas: 'Contas do mês no lugar.',
+  vendas: 'Taxas e impostos incluídos.',
+  lucro: 'Lucro garantido. Preço completo!',
+};
+
+export function faseDoPasso(passo) {
+  return FASE_DO_PASSO[passo] || 'receita';
+}
+
+/** 1 a 5. */
+export function numeroDaFase(chave) {
+  const i = FASES_ENTRADA.findIndex((f) => f.chave === chave);
+  return i >= 0 ? i + 1 : 1;
+}
+
+/**
+ * Sequência de telas. `semReceita` = a pessoa preferiu digitar o custo da
+ * receita (tela 'custo' no lugar de 'receita'). Imposto só para quem tem
+ * empresa e não é MEI (MEI paga o DAS fixo; sem CNPJ não paga imposto).
+ * Modo 'proximo' (2º e 3º produto): só a receita e o resultado.
+ */
+export function passosDoFluxo(estado, modo) {
+  const ui = estado?._ui || {};
+  const receita = ['pedido', ui.semReceita ? 'custo' : 'receita', 'rende', 'precos'];
+  if (modo === 'proximo') return [...receita, 'resultado'];
+  const vendas = ['faturamento', 'pagamento'];
+  if (ui.cnpj === 'empresa') vendas.push('imposto');
+  return [...receita, 'salario', 'contas', 'mei', ...vendas, 'perdas', 'lucro', 'resultado'];
+}
+
+/** Próximo passo depois de `passo` (null = acabou). */
+export function proximoPasso(passo, estado, modo) {
+  const l = passosDoFluxo(estado, modo);
+  if (passo === 'buscando') return l[1];
+  const i = l.indexOf(passo);
+  return i >= 0 && i < l.length - 1 ? l[i + 1] : null;
+}
+
+/** Passo anterior (null = é o primeiro). 'buscando' volta ao pedido. */
+export function passoAnterior(passo, estado, modo) {
+  if (passo === 'buscando') return 'pedido';
+  const l = passosDoFluxo(estado, modo);
+  const i = l.indexOf(passo);
+  return i > 0 ? l[i - 1] : null;
+}
+
+// ── Receita ─────────────────────────────────────────────────────────────
+
+const UN_COMPRA = { g: 'kg', ml: 'L', un: 'un' };
+
+/**
+ * Item da sugestão (montarSugestao: preco por kg / L / un, null = a base não
+ * conhece) → ingrediente do contrato. `medio` guarda o preço sugerido para o
+ * aviso de valor fora da média.
+ */
+export function itemDaSugestao(it) {
+  const un = it?.un === 'ml' || it?.un === 'un' ? it.un : 'g';
+  const preco = Number(it?.preco) > 0 ? Math.round(Number(it.preco) * 100) / 100 : null;
+  return {
+    nome: String(it?.nome || '').trim(),
+    quantidade: Number(it?.q) > 0 ? Number(it.q) : 0,
+    unidade: un,
+    precoCompra: preco,
+    qtdCompra: 1,
+    unidadeCompra: UN_COMPRA[un],
+    fonte: it?.contaId ? 'usuario' : 'mercado',
+    medio: preco,
+    contaId: it?.contaId || null,
+    contaTabela: it?.contaTabela || null,
+  };
+}
+
+/** Embalagem da sugestão (1 por porção) → { nome, preco por unidade, quantidade: 1 }. */
+export function embalagemDaSugestao(it) {
+  if (!it || !it.nome) return null;
+  const preco = Number(it.preco) > 0 ? Math.round(Number(it.preco) * 100) / 100 : null;
+  return { nome: String(it.nome).trim(), preco, quantidade: 1, medio: preco, contaId: it.contaId || null, contaTabela: it.contaTabela || null };
+}
+
+/** Sugestão inteira → { ingredientes, embalagem }. */
+export function receitaDaSugestao(s) {
+  const itens = Array.isArray(s?.itens) ? s.itens : [];
+  const emb = itens.find((i) => i && i.emb);
+  return {
+    ingredientes: itens.filter((i) => i && !i.emb && i.nome).map(itemDaSugestao),
+    embalagem: embalagemDaSugestao(emb),
+  };
+}
+
+/** Ingrediente único "custo da receita" (a pessoa digitou quanto gasta). */
+export function ingredienteDeCusto(produto, custo) {
+  const nome = `Receita de ${String(produto || 'produto').trim().toLowerCase()} (custo)`;
+  return { nome, quantidade: 1, unidade: 'un', precoCompra: Number(custo) > 0 ? Number(custo) : null, qtdCompra: 1, unidadeCompra: 'un', fonte: 'usuario', medio: null, contaId: null, contaTabela: null };
+}
+
+const FATOR = { kg: 1000, g: 1, L: 1000, l: 1000, ml: 1, un: 1 };
+
+/** R$ por g, ml ou un (unidade da receita). null sem preço. */
+export function precoPorBase(ing) {
+  const p = Number(ing?.precoCompra);
+  const q = Number(ing?.qtdCompra) > 0 ? Number(ing.qtdCompra) : 1;
+  const f = FATOR[ing?.unidadeCompra] || 1;
+  if (!(p > 0)) return null;
+  return p / (q * f);
+}
+
+/** R$ por kg, L ou un: o número que a pessoa vê e compara com a média. */
+export function precoPorKg(ing) {
+  const b = precoPorBase(ing);
+  if (b == null) return null;
+  return ing?.unidade === 'un' ? b : b * 1000;
+}
+
+/** Custo do ingrediente na receita inteira (R$). Sem preço = 0. */
+export function custoIngrediente(ing) {
+  const b = precoPorBase(ing);
+  const q = Number(ing?.quantidade);
+  return b != null && q > 0 ? b * q : 0;
+}
+
+/**
+ * Cartões de "Confira os preços": os 3 ingredientes que mais pesam, depois
+ * os que estão sem preço (até 3, para nada ficar de fora em silêncio), depois
+ * a embalagem. Cada cartão: { tipo: 'ingrediente', indice } | { tipo: 'embalagem' }.
+ */
+export function cartoesDePreco(receita) {
+  const ings = Array.isArray(receita?.ingredientes) ? receita.ingredientes : [];
+  const comCusto = ings
+    .map((ing, indice) => ({ indice, custo: custoIngrediente(ing) }))
+    .filter((x) => x.custo > 0)
+    .sort((a, b) => b.custo - a.custo)
+    .slice(0, 3);
+  const semPreco = ings
+    .map((ing, indice) => ({ indice, ing }))
+    .filter((x) => !(Number(x.ing.precoCompra) > 0) && Number(x.ing.quantidade) > 0)
+    .slice(0, 3);
+  const cartoes = [...comCusto, ...semPreco].map((x) => ({ tipo: 'ingrediente', indice: x.indice }));
+  if (receita?.embalagem) cartoes.push({ tipo: 'embalagem' });
+  return cartoes;
+}
+
+/** Fatia (0 a 1) do custo da receita que o ingrediente representa. */
+export function pesoNoCusto(receita, indice) {
+  const ings = Array.isArray(receita?.ingredientes) ? receita.ingredientes : [];
+  const total = ings.reduce((a, i) => a + custoIngrediente(i), 0);
+  return total > 0 ? custoIngrediente(ings[indice]) / total : 0;
+}
+
+/** Valor digitado muito longe da média (mais de 3x ou menos de 1/3). */
+export function foraDaMedia(valor, medio) {
+  const v = Number(valor);
+  const m = Number(medio);
+  if (!(v > 0) || !(m > 0)) return false;
+  return v > m * 3 || v < m / 3;
+}
+
+/** Peso (g ou ml) de cada porção, quando a receita é toda em g/ml. */
+export function pesoDaPorcao(receita, rende) {
+  const ings = Array.isArray(receita?.ingredientes) ? receita.ingredientes : [];
+  const r = Math.round(Number(rende) || 0);
+  if (!ings.length || !(r > 0) || ings.some((i) => i.unidade === 'un')) return null;
+  const total = ings.reduce((a, i) => a + (Number(i.quantidade) || 0), 0);
+  const un = ings.every((i) => i.unidade === 'ml') ? 'ml' : 'g';
+  return total > 0 ? { valor: Math.round(total / r), unidade: un } : null;
+}
+
+// ── Opções ──────────────────────────────────────────────────────────────
+
+/**
+ * Normaliza as opções de valoresPadrao (número ou { valor, rotulo }).
+ * fracao: percentuais viram fração (15 → 0,15). Vazio ou inválido: fallback.
+ */
+export function normOpcoes(lista, fallback, { fracao = false } = {}) {
+  const fonte = Array.isArray(lista) && lista.length ? lista : fallback;
+  const out = [];
+  for (const o of fonte || []) {
+    const bruto = typeof o === 'object' && o !== null ? (o.valor ?? o.value) : o;
+    let valor = Number(bruto);
+    if (!Number.isFinite(valor) || valor < 0) continue;
+    if (fracao && valor > 1) valor /= 100;
+    const rotulo = typeof o === 'object' && o !== null ? (o.rotulo || o.label || null) : null;
+    if (!out.some((x) => Math.abs(x.valor - valor) < 1e-9)) out.push({ valor, rotulo });
+  }
+  return out.length ? out : (fallback || []).map((v) => ({ valor: fracao && v > 1 ? v / 100 : v, rotulo: null }));
+}
+
+/** Percentual como fração (6 → 0,06; 0,06 fica). */
+export function comoFracao(v, padrao) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return padrao;
+  return n > 1 ? n / 100 : n;
+}
+
+export const SALARIO_MINIMO = 1621;
+
+export const PADROES = {
+  salarioOpcoes: [1000, SALARIO_MINIMO, 2000, 3000],
+  contas: { aluguel: 0, energia: 120, agua: 50, gas: 60, internet: 80 },
+  das: 82,
+  faturamentoOpcoes: [2000, 4000, 6000, 10000, 15000],
+  taxaCartao: 0.035,
+  impostoSimples: 0.06,
+  perdasOpcoes: [0, 0.05, 0.1],
+  lucroOpcoes: [0.1, 0.15, 0.2, 0.3],
+};
+
+/** Contas da Fase 3, na ordem das telas. */
+export const CONTAS = [
+  { chave: 'aluguel', titulo: 'Aluguel do espaço', pergunta: 'Você paga aluguel do espaço?', dica: 'Se trabalha em casa e não paga aluguel à parte, toque em "Não tenho".', icone: 'home' },
+  { chave: 'energia', titulo: 'Energia', pergunta: 'Quanto da conta de luz é do negócio?', dica: 'Forno, geladeira e freezer gastam. Uma parte da conta já serve.', icone: 'zap' },
+  { chave: 'agua', titulo: 'Água', pergunta: 'E da conta de água?', dica: 'Só a parte que vai para a produção e a limpeza.', icone: 'droplet' },
+  { chave: 'gas', titulo: 'Gás', pergunta: 'Quanto gasta de gás por mês?', dica: 'Botijão ou encanado, só o que usa para produzir.', icone: 'thermometer' },
+  { chave: 'internet', titulo: 'Internet e celular', pergunta: 'E a internet e o celular do negócio?', dica: 'O plano que você usa para atender e vender.', icone: 'smartphone' },
+];
+
+// ── Formatação ──────────────────────────────────────────────────────────
+
+const milhar = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/** "R$ 1.621" (inteiro) ou "R$ 7,50". */
+export function fmtReais(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 'R$ 0';
+  const r = Math.round(n * 100) / 100;
+  if (Math.abs(r - Math.round(r)) < 0.005) return `R$ ${milhar(String(Math.round(r)))}`;
+  const [i, d] = r.toFixed(2).split('.');
+  return `R$ ${milhar(i)},${d}`;
+}
+
+/** Fração → "3,5%". */
+export function fmtPerc(f) {
+  const n = Math.round((Number(f) || 0) * 1000) / 10;
+  return `${String(n).replace('.', ',')}%`;
+}
+
+/** Quantidade da receita: "395 g", "1,2 kg", "1,5 L", "3 un". */
+export function fmtQtd(q, un) {
+  const n = Number(q) || 0;
+  const br = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+  if (un === 'g' && n >= 1000) return `${br(n / 1000)} kg`;
+  if (un === 'ml' && n >= 1000) return `${br(n / 1000)} L`;
+  return `${br(n)} ${un === 'un' ? (n === 1 ? 'unidade' : 'unidades') : un}`;
+}
+
+/** Rótulo da unidade de compra: "kg", "litro", "unidade". */
+export function rotuloCompra(unidade) {
+  return unidade === 'un' ? 'unidade' : unidade === 'ml' ? 'litro' : 'kg';
+}
+
+// ── Financeiro que a conta já tem (financeiroParaEstado, front 1) ──────
+
+/**
+ * A conta já tem Financeiro de verdade? (resultado de financeiroParaEstado).
+ * Lucro e perdas não contam: a conta nova já nasce com a linha de
+ * configuracao (lucro 15%, perdas 0) pelo trigger handle_new_user.
+ */
+export function financeiroTemRespostas(fin) {
+  if (!fin || typeof fin !== 'object') return false;
+  const contas = fin.contas && Object.values(fin.contas).some((v) => v != null);
+  return fin.salario != null || !!contas || Number(fin.das) > 0 || Number(fin.faturamento) > 0
+    || fin.taxaCartao != null || fin.impostoPerc != null
+    || Number(fin.outrosFixos) > 0 || Number(fin.outrosVariaveis) > 0 || Number(fin.gastosEstimados) > 0;
+}
+
+/**
+ * 2º produto (Financeiro completo): financeiroParaEstado → estado com TUDO
+ * respondido, para a pilha somar exatamente as linhas do banco, como a
+ * gravação (buildPricingConfig). Nulo vira 0 (sem linha = não pesa); lucro
+ * vazio = 15% (igual buildPricingConfig); o "Gastos do mês (estimativa)"
+ * antigo continua no banco nesse caso, então entra em outrosFixos.
+ */
+export function estadoParaProximo(fin) {
+  const f = fin || {};
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  const c = f.contas || {};
+  const das = n(f.das);
+  return {
+    salario: n(f.salario),
+    contas: { aluguel: n(c.aluguel), energia: n(c.energia), agua: n(c.agua), gas: n(c.gas), internet: n(c.internet) },
+    mei: das > 0,
+    das: das > 0 ? das : null,
+    faturamento: n(f.faturamento),
+    taxaCartao: n(f.taxaCartao),
+    impostoPerc: n(f.impostoPerc),
+    perdas: n(f.perdas),
+    lucro: n(f.lucro) || 0.15,
+    outrosFixos: n(f.outrosFixos) + n(f.gastosEstimados),
+    outrosVariaveis: n(f.outrosVariaveis),
+  };
+}
+
+/** Só as partes que a pilha soma além das perguntas (fluxo completo com Financeiro). */
+export function outrosDoFinanceiro(fin) {
+  const n = (v) => (Number(v) > 0 ? Number(v) : 0);
+  return { outrosFixos: n(fin?.outrosFixos), outrosVariaveis: n(fin?.outrosVariaveis) };
+}
+
+/**
+ * Camadas do resultado somando exatamente o preço gravado: tira as pendentes
+ * e as zeradas, e a diferença de centavos (preço gravado x pilha) vai para a
+ * maior camada.
+ */
+export function camadasDoPreco(camadas, preco) {
+  const lista = (camadas || []).filter((c) => c && !c.pendente && Number(c.valor) > 0).map((c) => ({ ...c }));
+  const alvo = Math.round((Number(preco) || 0) * 100);
+  if (!lista.length || !(alvo > 0)) return lista;
+  const soma = lista.reduce((a, c) => a + Math.round(Number(c.valor) * 100), 0);
+  const dif = alvo - soma;
+  if (dif !== 0) {
+    const maior = lista.reduce((m, c) => (Number(c.valor) > Number(m.valor) ? c : m), lista[0]);
+    maior.valor = Math.round(Number(maior.valor) * 100 + dif) / 100;
+  }
+  for (const c of lista) c.valor = Math.round(Number(c.valor) * 100) / 100;
+  return lista;
+}
+
+/** Garante que o valor atual da pessoa está entre as opções (no começo). */
+export function opcoesComAtual(opcoes, atual) {
+  const lista = Array.isArray(opcoes) ? opcoes : [];
+  if (atual == null || !Number.isFinite(Number(atual))) return lista;
+  if (lista.some((o) => Math.abs(o.valor - Number(atual)) < 1e-9)) return lista;
+  return [{ valor: Number(atual), rotulo: null }, ...lista];
+}
+
+// ── Casos especiais do Financeiro (financeiroParaEstado, rodada 2) ─────
+// Leitura defensiva: aceita os nomes de campo prováveis, para a tela não
+// quebrar se o formato mudar um pouco.
+
+/** Meses com vendas diferentes (sazonal)? */
+export function faturamentoSazonal(fin) {
+  if (!fin || typeof fin !== 'object') return false;
+  if (fin.faturamentoVaria === true || fin.sazonal === true || fin.mesesDiferentes === true) return true;
+  const lista = Array.isArray(fin.faturamentoMeses) ? fin.faturamentoMeses : Array.isArray(fin.meses) ? fin.meses : null;
+  if (!lista) return false;
+  const vals = lista.map((m) => Number(typeof m === 'object' && m ? m.valor : m)).filter((v) => v > 0);
+  return new Set(vals.map((v) => Math.round(v * 100))).size > 1;
+}
+
+/** Conta que já está dentro de uma linha combinada ("Água e luz") → { descricao, valor } | null. */
+export function contaCombinada(fin, chave) {
+  // financeiroParaEstado: linhasCombinadas [{ descricao, valor, contas }] e
+  // contasCombinadas ['agua', 'energia'].
+  const linhas = [
+    ...(Array.isArray(fin?.linhasCombinadas) ? fin.linhasCombinadas : []),
+    ...(Array.isArray(fin?.contasCombinadas) ? fin.contasCombinadas.filter((c) => c && typeof c === 'object') : []),
+  ];
+  for (const c of linhas) {
+    const chaves = c?.contas || c?.chaves || [];
+    if (Array.isArray(chaves) && chaves.includes(chave)) return { descricao: String(c.descricao || '').trim(), valor: Number(c.valor) || 0 };
+  }
+  const soChaves = Array.isArray(fin?.contasCombinadas) ? fin.contasCombinadas.filter((c) => typeof c === 'string') : [];
+  return soChaves.includes(chave) ? { descricao: '', valor: 0 } : null;
+}
+
+const nomeTaxa = (d) => String(d || '').trim().replace(/^taxas?\s+(da|de|do)?\s*/i, '').toLowerCase() || 'taxa';
+
+/** Mais de uma taxa de cartão → { itens: [{ nome, percentual }], total } | null. */
+export function taxasDuplicadas(fin) {
+  const bruto = fin?.duplicados?.taxaCartao;
+  const lista = Array.isArray(bruto) ? bruto : Array.isArray(bruto?.itens) ? bruto.itens : Array.isArray(bruto?.linhas) ? bruto.linhas : null;
+  if (!lista || lista.length < 2) return null;
+  const itens = lista.map((l) => ({ nome: nomeTaxa(l?.descricao), percentual: Math.max(0, Number(l?.percentual ?? l?.valor) || 0) }));
+  const total = Number.isFinite(Number(bruto?.total)) ? Number(bruto.total) : itens.reduce((a, i) => a + i.percentual, 0);
+  return { itens, total };
+}
+
+/** "Hoje você tem 2 taxas: crédito 4% e débito 2% (total 6%)." */
+export function textoTaxasDuplicadas(dup) {
+  if (!dup) return '';
+  const partes = dup.itens.map((i) => `${i.nome} ${fmtPerc(i.percentual)}`);
+  const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
+  return `Hoje você tem ${dup.itens.length} taxas: ${lista} (total ${fmtPerc(dup.total)}).`;
+}
+
+/** Estado vazio do contrato (+ _ui da tela). */
+export function estadoInicial() {
+  return {
+    pedido: '',
+    nicho: null,
+    produto: '',
+    receita: { rende: 1, ingredientes: [], embalagem: null },
+    salario: null,
+    contas: null,
+    mei: null,
+    das: null,
+    faturamento: null,
+    taxaCartao: null,
+    impostoPerc: null,
+    perdas: null,
+    lucro: null,
+    _ui: { passo: 'pedido', porcao: ['unidade', 'unidades'], fonte: null, parecida: null },
+  };
+}
+
+/**
+ * Retomada (lerJornada().entrada) → { passo, estado } ou null.
+ * Passo salvo em estado._ui.passo; sem ele, o 1º passo da fase salva
+ * (`fase` pode vir como chave ou número 1-5). Nunca retoma em 'buscando'
+ * nem em 'resultado' (a gravação final não aconteceu).
+ */
+export function retomada(entrada) {
+  const estado = entrada?.estado;
+  if (!estado || typeof estado !== 'object') return null;
+  const base = estadoInicial();
+  const e = { ...base, ...estado, receita: { ...base.receita, ...(estado.receita || {}) }, _ui: { ...base._ui, ...(estado._ui || {}) } };
+  let passo = estado._ui?.passo;
+  const validos = passosDoFluxo(e, 'completo');
+  if (!validos.includes(passo) || passo === 'resultado') {
+    let fase = entrada.fase;
+    if (typeof fase === 'number') fase = FASES_ENTRADA[fase - 1]?.chave;
+    passo = validos.find((p) => faseDoPasso(p) === fase && p !== 'pedido') || 'pedido';
+    if (passo === 'resultado') passo = 'lucro';
+  }
+  // Sem receita montada não dá para seguir: volta ao pedido.
+  if (!e.receita.ingredientes?.length && !['pedido'].includes(passo)) passo = 'pedido';
+  return { passo, estado: { ...e, _ui: { ...e._ui, passo } } };
+}
+
+/** Texto de um aviso de pilhaDoPreco (string ou objeto). */
+export function textoDoAviso(a) {
+  if (!a) return '';
+  if (typeof a === 'string') return a;
+  return String(a.texto || a.mensagem || a.message || '');
+}

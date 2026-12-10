@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSetupStatus } from './setupStatus';
-import { CHAVE_PERFIL_SETUP, rotaInicialDoPerfil } from './perfilSetup';
+import { rotaInicialEntrada, temFinanceiro, CHAVE_ENTRADA_ADIADA } from './perfilSetup';
+import { estaSomenteLeitura } from './somenteLeitura';
 import { isDbErrorResult } from '../database/supabaseDb';
 
 /** Marcado pela ComoFuncionaScreen (vídeo de 1 min). */
@@ -8,50 +9,65 @@ export const CHAVE_COMO_FUNCIONA = 'como_funciona_visto';
 /** Marcado pela PrecoRapidoScreen: aparece sozinho uma vez só. */
 export const CHAVE_PRECO_RAPIDO = 'preco_rapido_visto';
 
-async function flagVista(chave) {
-  try {
-    return (await AsyncStorage.getItem(chave)) === 'true';
-  } catch (_) {
-    return false;
-  }
-}
-
 /**
- * Perfil + ingrediente → rota, pela regra pura `rotaInicialDoPerfil`
- * (31/10/2026: a tela de perfil só aparece para conta sem segmento, sem nome
- * e que nunca a viu; "Continuar"/"Pular" marcam `perfil_setup_visto`).
- * Perfil pronto e nenhum ingrediente (16/10/2026): Preço rápido uma vez,
- * depois Home (que oferece de novo). Nunca mais a tela "Configure seu app"
- * com o Financeiro na frente, onde quem caía não cadastrava nada.
+ * Ingrediente + jornada + Financeiro → rota (onboarding v2, 10/12/2026),
+ * pela regra pura `rotaInicialEntrada`: só a conta nova de verdade (sem
+ * ingrediente, sem Financeiro, sem ter adiado nem concluído a entrada, e que
+ * não está só para leitura) vai sozinha para a Entrada; o resto, MainTabs.
  * Devolve null quando a leitura falhou (quem chama decide: MainTabs).
  */
 async function rotaPeloPerfil(db) {
-  const perfilRows = await db.getAllAsync('SELECT * FROM perfil LIMIT 1');
-  if (isDbErrorResult(perfilRows)) return null;
   const insumos = await db.getAllAsync('SELECT id FROM materias_primas LIMIT 1');
   if (isDbErrorResult(insumos)) return null;
   const temIngredientes = Array.isArray(insumos) && insumos.length > 0;
-  if (temIngredientes) await AsyncStorage.setItem('onboarding_done', 'true');
-  return rotaInicialDoPerfil({
-    perfil: perfilRows?.[0] || null,
+  if (temIngredientes) {
+    await AsyncStorage.setItem('onboarding_done', 'true');
+    return 'MainTabs';
+  }
+  const [fixas, vars, fat] = await Promise.all([
+    db.getAllAsync('SELECT id FROM despesas_fixas LIMIT 1'),
+    db.getAllAsync('SELECT id FROM despesas_variaveis LIMIT 1'),
+    db.getAllAsync('SELECT valor FROM faturamento_mensal'),
+  ]);
+  if ([fixas, vars, fat].some((r) => isDbErrorResult(r))) return null;
+  let adiada = false;
+  try { adiada = !!(await AsyncStorage.getItem(CHAVE_ENTRADA_ADIADA)); } catch (_) { /* segue */ }
+  let entradaConcluida = false;
+  try {
+    const { lerJornada } = require('../services/jornada');
+    const j = await lerJornada();
+    // j.erro = leitura falhou: desconhecido. Decide pelo resto: a entrada
+    // concluída grava ingrediente e Financeiro, que já mandam para MainTabs.
+    if (!j?.erro) {
+      entradaConcluida = !!j?.concluidas?.has?.('entrada');
+      if (j?.dados?.entrada?.adiada_em || j?.entrada?.adiada_em) adiada = true;
+    }
+  } catch (_) {
+    // Sem a jornada: decide pelo resto.
+  }
+  let somenteLeitura = false;
+  // Na abertura o acesso pode ainda ser 'legado' (desconhecido): segue para a
+  // Entrada, que espera a assinatura (syncPlanFromServer) e bloqueia na hora.
+  try { somenteLeitura = estaSomenteLeitura(); } catch (_) { /* desconhecido: segue */ }
+  return rotaInicialEntrada({
     temIngredientes,
-    setupVisto: await flagVista(CHAVE_PERFIL_SETUP),
-    precoRapidoVisto: await flagVista(CHAVE_PRECO_RAPIDO),
+    entradaConcluida,
+    adiada,
+    financeiro: temFinanceiro({ fixas, vars, fat }),
+    somenteLeitura,
   });
 }
 
 /**
  * Determina a rota inicial do RootStack para usuários autenticados.
  *
- * Fluxo (31/10/2026, sem o tour de boas-vindas: conta nova vai direto ao
- * "O que você vende?"):
- *  1. MainTabs — `onboarding_done` ou já tem ingrediente
- *  2. ProfileSetup — conta sem segmento, sem nome e que nunca viu o setup
- *  3. PrecoRapido uma vez, depois MainTabs
+ * Fluxo (onboarding v2, 10/12/2026):
+ *  1. MainTabs — `onboarding_done`, ingrediente, Financeiro, entrada feita ou adiada, só leitura
+ *  2. Entrada — conta nova de verdade (retoma da fase salva)
  *
  * `skipWelcomeTour` é aceito por compatibilidade (WelcomeTourScreen) e ignorado.
  *
- * @returns {Promise<'ProfileSetup'|'PrecoRapido'|'MainTabs'>}
+ * @returns {Promise<'Entrada'|'ProfileSetup'|'MainTabs'>}
  */
 export async function determineInitialRoute() {
   try {
@@ -83,7 +99,7 @@ export async function determineInitialRoute() {
  * silencioso/vazio. Mantém compat: rota fallback continua sendo
  * `ProfileSetup` em caso de erro.
  *
- * @returns {Promise<{route: 'ProfileSetup'|'PrecoRapido'|'MainTabs', routeError: Error|null}>}
+ * @returns {Promise<{route: 'Entrada'|'ProfileSetup'|'MainTabs', routeError: Error|null}>}
  */
 export async function determineInitialRouteWithError() {
   try {
@@ -117,8 +133,7 @@ export async function determineInitialRouteSafe() {
     const { getDatabase } = require('../database/database');
     const db = await getDatabase();
 
-    // 31/10/2026: sem tour de boas-vindas. Conta nova cai direto no
-    // "O que você vende?" (ProfileSetup) e dali no Preço rápido.
+    // Onboarding v2 (10/12/2026): conta nova ou vazia cai na Entrada.
     const rota = await rotaPeloPerfil(db);
     if (rota === null || rota === 'MainTabs' || rota === 'ProfileSetup') {
       return { route: rota || 'MainTabs', routeError: null };

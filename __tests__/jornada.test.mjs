@@ -1,0 +1,173 @@
+/**
+ * Testes — src/services/jornada.js (jornada de missões, contrato v2).
+ * O client do Supabase é um stub em memória (globalThis.__supabaseStub, ver loader.mjs).
+ */
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+const UID = 'u-1';
+let tabela; // Map "user:missao" → row
+let sessao;
+let falhar;
+let upserts;
+
+function builder() {
+  const filtros = {};
+  const q = {
+    _op: 'select',
+    select() { return q; },
+    eq(col, val) { filtros[col] = val; return q; },
+    upsert(row) {
+      if (falhar) return Promise.resolve({ error: new Error('rede') });
+      upserts.push(row);
+      // Como o PostgREST: conflito atualiza só as colunas enviadas.
+      const k = `${row.user_id}:${row.missao}`;
+      tabela.set(k, { concluida_em: null, ...(tabela.get(k) || {}), ...row });
+      return Promise.resolve({ error: null });
+    },
+    maybeSingle() {
+      if (falhar) return Promise.resolve({ data: null, error: new Error('rede') });
+      const row = tabela.get(`${filtros.user_id}:${filtros.missao}`) || null;
+      return Promise.resolve({ data: row, error: null });
+    },
+    then(res, rej) {
+      if (falhar) return Promise.resolve({ data: null, error: new Error('rede') }).then(res, rej);
+      const data = [...tabela.values()].filter((r) => r.user_id === filtros.user_id);
+      return Promise.resolve({ data, error: null }).then(res, rej);
+    },
+  };
+  return q;
+}
+
+globalThis.__supabaseStub = {
+  auth: { getSession: async () => ({ data: { session: sessao } }) },
+  from: () => builder(),
+};
+
+const {
+  lerJornada, salvarEntradaParcial, concluirMissao, marcarCelebradas, missoesDerivadas, progressoJornada, MISSOES,
+} = await import('../src/services/jornada.js');
+
+beforeEach(() => {
+  tabela = new Map();
+  sessao = { user: { id: UID } };
+  falhar = false;
+  upserts = [];
+});
+
+test('MISSOES: 6 chaves do contrato, em ordem', () => {
+  assert.deepEqual(MISSOES, ['entrada', 'tres_precos', 'conferir_precos', 'delivery', 'negocio_whatsapp', 'lista_compras']);
+});
+
+test('salvarEntradaParcial grava fase/estado sem concluir; lerJornada devolve para continuar', async () => {
+  const estado = { pedido: 'brigadeiro 25 g', salario: null, _ui: { passo: 2 } };
+  assert.equal(await salvarEntradaParcial('salario', estado), true);
+  const j = await lerJornada();
+  assert.equal(j.concluidas.has('entrada'), false);
+  assert.deepEqual(j.entrada, { fase: 'salario', estado, adiada_em: null });
+  assert.equal(j.temLinhaEntrada, true);
+  assert.equal(j.erro, false);
+});
+
+test('salvarEntradaParcial nunca manda concluida_em e mantém chaves de dados (adiada_em)', async () => {
+  await salvarEntradaParcial('receita', { pedido: 'a' }, { adiada_em: '2026-12-10T12:00:00Z' });
+  await salvarEntradaParcial('contas', { pedido: 'b' });
+  assert.ok(upserts.length === 2 && upserts.every((u) => !('concluida_em' in u)));
+  const j = await lerJornada();
+  assert.equal(j.entrada.fase, 'contas');
+  assert.equal(j.entrada.adiada_em, '2026-12-10T12:00:00Z');
+  assert.equal(j.dados.entrada.adiada_em, '2026-12-10T12:00:00Z');
+});
+
+test('concluirMissao marca feita; entrada concluída não volta a parcial', async () => {
+  await salvarEntradaParcial('lucro', { pedido: 'x' });
+  assert.equal(await concluirMissao('entrada'), true);
+  const data1 = tabela.get(`${UID}:entrada`).concluida_em;
+  assert.ok(data1);
+  await salvarEntradaParcial('receita', { pedido: 'y' });
+  const j = await lerJornada();
+  assert.equal(j.concluidas.has('entrada'), true);
+  assert.equal(j.entrada, null);
+  assert.equal(tabela.get(`${UID}:entrada`).concluida_em, data1);
+});
+
+test('concluirMissao: chave inválida não grava', async () => {
+  assert.equal(await concluirMissao('qualquer'), false);
+  assert.equal(tabela.size, 0);
+});
+
+test('marcarCelebradas grava a missão derivada como concluída e celebrada', async () => {
+  await marcarCelebradas(['tres_precos']);
+  const j = await lerJornada();
+  assert.equal(j.concluidas.has('tres_precos'), true);
+  assert.ok(j.dados.tres_precos.celebrada_em);
+});
+
+test('falhas nunca lançam: sem sessão ou erro de rede devolve vazio/false', async () => {
+  sessao = null;
+  const j = await lerJornada();
+  assert.equal(j.concluidas.size, 0);
+  assert.equal(j.entrada, null);
+  assert.equal(j.erro, true);
+  assert.equal(j.temLinhaEntrada, false);
+  assert.equal(await concluirMissao('entrada'), false);
+  sessao = { user: { id: UID } };
+  falhar = true;
+  const comErro = await lerJornada();
+  assert.equal(comErro.concluidas.size, 0);
+  assert.equal(comErro.erro, true);
+  assert.equal(await salvarEntradaParcial('receita', {}), false);
+  assert.equal(await concluirMissao('delivery'), false);
+});
+
+function fakeDb(t) {
+  return {
+    async getAllAsync(sql) {
+      if (sql.includes('FROM produtos')) return t.produtos || [];
+      if (sql.includes('produto_preco_delivery')) return t.precosDelivery || [];
+      if (sql.includes('delivery_produtos')) return t.deliveryProdutos || [];
+      if (sql.includes('FROM perfil')) return t.perfil || [];
+      if (sql.includes('materias_primas')) return t.insumos || [];
+      return [];
+    },
+  };
+}
+
+test('missoesDerivadas: produtos com preço, delivery e perfil', async () => {
+  const um = await missoesDerivadas(fakeDb({ produtos: [{ id: 1, preco_venda: 2 }, { id: 2, preco_venda: 0 }] }));
+  assert.deepEqual([...um], ['entrada']);
+
+  const tudo = await missoesDerivadas(fakeDb({
+    produtos: [{ id: 1, preco_venda: 2 }, { id: 2, preco_venda: 3 }, { id: 3, preco_venda: 4 }],
+    precosDelivery: [{ preco_venda: 5.5 }],
+    perfil: [{ nome_negocio: 'Doces da Ana', telefone: '(11) 99999-1234' }],
+  }));
+  assert.ok(tudo.has('entrada') && tudo.has('tres_precos') && tudo.has('delivery') && tudo.has('negocio_whatsapp'));
+  assert.equal(tudo.has('conferir_precos'), false);
+  assert.equal(tudo.has('lista_compras'), false);
+
+  const semTelefone = await missoesDerivadas(fakeDb({ perfil: [{ nome_negocio: 'Doces', telefone: '' }] }));
+  assert.equal(semTelefone.has('negocio_whatsapp'), false);
+});
+
+test('missoesDerivadas: conferir_precos só pelo dado quando pedido, e sem preço estimado/zerado', async () => {
+  const insumos = [{ valor_pago: 10, marca: '' }, { valor_pago: 5, marca: 'Nestlé' }];
+  assert.equal((await missoesDerivadas(fakeDb({ insumos }))).has('conferir_precos'), false);
+  assert.equal((await missoesDerivadas(fakeDb({ insumos }), { conferirPeloDado: true })).has('conferir_precos'), true);
+  const comEstimado = [...insumos, { valor_pago: 8, marca: '__VALOR_ESTIMADO_KIT__' }];
+  assert.equal((await missoesDerivadas(fakeDb({ insumos: comEstimado }), { conferirPeloDado: true })).has('conferir_precos'), false);
+  const comZerado = [...insumos, { valor_pago: 0, marca: '' }];
+  assert.equal((await missoesDerivadas(fakeDb({ insumos: comZerado }), { conferirPeloDado: true })).has('conferir_precos'), false);
+});
+
+test('missoesDerivadas: leitura com erro não marca nada', async () => {
+  const db = { async getAllAsync() { throw new Error('rede'); } };
+  assert.equal((await missoesDerivadas(db, { conferirPeloDado: true })).size, 0);
+  assert.equal((await missoesDerivadas(null)).size, 0);
+});
+
+test('progressoJornada: X de 6 e a próxima', () => {
+  assert.deepEqual(progressoJornada(new Set()), { feitas: 0, total: 6, proxima: 'entrada' });
+  assert.deepEqual(progressoJornada(new Set(['entrada', 'delivery'])), { feitas: 2, total: 6, proxima: 'tres_precos' });
+  assert.equal(progressoJornada(new Set(MISSOES)).proxima, null);
+});

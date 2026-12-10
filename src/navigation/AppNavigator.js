@@ -90,6 +90,7 @@ const PrecoRapidoScreen = lazyScreen(() => import('../screens/PrecoRapidoScreen'
 const TabelaPrecosScreen = lazyScreen(() => import('../screens/TabelaPrecosScreen'));
 const PrimeiroPrecoScreen = lazyScreen(() => import('../screens/PrimeiroPrecoScreen'));
 const MontarReceitaScreen = lazyScreen(() => import('../screens/MontarReceitaScreen'));
+const EntradaScreen = lazyScreen(() => import('../screens/onboarding/EntradaScreen'));
 const SimuladorScreen = lazyScreen(() => import('../screens/SimuladorScreen'));
 const SimuladorLoteScreen = lazyScreen(() => import('../screens/SimuladorLoteScreen'));
 const FluxoCaixaDREScreen = lazyScreen(() => import('../screens/FluxoCaixaDREScreen'));
@@ -758,6 +759,8 @@ function AppContent() {
       <RootStack.Screen name="PrimeiroPreco" component={PrimeiroPrecoScreen} options={{ headerShown: false, title: 'Preço salvo' }} />
       {/* Montar a receita tocando nos ingredientes, aberta pelo Preço rápido (21/10/2026). */}
       <RootStack.Screen name="MontarReceita" component={MontarReceitaScreen} options={{ headerShown: false, title: 'Montar a receita' }} />
+      {/* Onboarding v2 (10/12/2026): conta nova ou vazia começa aqui; 2º/3º produto com { modo: 'proximo' }. */}
+      <RootStack.Screen name="Entrada" component={EntradaScreen} options={{ headerShown: false, title: 'Seu primeiro preço' }} />
       <RootStack.Screen name="MainTabs" component={MainTabs} initialParams={{ initialTab: savedTab }} />
       {initialRoute === 'MainTabs' && (
         <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={{

@@ -21,7 +21,10 @@ if (isMainThread) {
 
 // `calculations.js` importa `getDatabase` (expo/supabase) sem usar em Node;
 // stub evita carregar o runtime do Expo nos testes unitários.
-const STUB_DB = 'data:text/javascript,export async function getDatabase(){ throw new Error("stub getDatabase"); }';
+// `supabase` (config/supabase): delega para `globalThis.__supabaseStub`, que o
+// teste injeta (ex.: __tests__/jornada.test.mjs); sem stub, propriedades undefined.
+const STUB_DB = 'data:text/javascript,export async function getDatabase(){ throw new Error("stub getDatabase"); }'
+  + ' export const supabase = new Proxy({}, { get: (_, k) => (globalThis.__supabaseStub || {})[k] });';
 
 export async function resolve(specifier, context, nextResolve) {
   if (

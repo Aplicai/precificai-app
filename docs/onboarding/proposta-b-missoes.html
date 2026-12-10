@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precificaí · Proposta B: Missões (protótipo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --verde:#004d47; --verde-esc:#003833; --menta:#00c9a7; --menta-claro:#e3f8f3;
+    --amarelo:#e3b842; --amarelo-claro:#fbf3dc; --fundo:#f4f6f5; --texto:#1a1a2e;
+    --texto2:#5b6472; --borda:#e2e7e5; --branco:#fff; --vermelho:#c8483a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'DM Sans',system-ui,-apple-system,sans-serif;color:var(--texto);
+    background:radial-gradient(1200px 600px at 20% 0%,#e6efec 0%,#d9e3e0 45%,#cfd9d6 100%);
+    display:flex;align-items:center;justify-content:center;gap:40px;padding:28px;min-height:100vh}
+  button{font-family:inherit;border:0;background:none;cursor:pointer;color:inherit}
+  input{font-family:inherit}
+
+  /* ---------- painel lateral ---------- */
+  .painel{width:280px;align-self:center}
+  .painel h1{font-size:20px;line-height:1.25;color:var(--verde-esc);margin-bottom:6px}
+  .painel p{font-size:13px;color:var(--texto2);line-height:1.5;margin-bottom:16px}
+  .painel .grupo{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--texto2);margin:14px 0 6px}
+  .painel .ir{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 12px;border-radius:10px;
+    font-size:13.5px;font-weight:600;color:var(--verde-esc);background:rgba(255,255,255,.55);margin-bottom:6px;transition:.15s}
+  .painel .ir:hover{background:#fff}
+  .painel .ir.ativo{background:var(--verde);color:#fff}
+  .painel .ir small{font-weight:500;opacity:.7;margin-left:auto;font-size:11.5px}
+  .painel .nota{font-size:12px;color:var(--texto2);margin-top:14px;line-height:1.5;border-top:1px solid rgba(0,0,0,.08);padding-top:12px}
+  @media (max-width:820px){body{flex-direction:column-reverse}.painel{width:390px}}
+
+  /* ---------- celular ---------- */
+  .celular{width:390px;height:844px;border-radius:52px;background:#0d0f0f;padding:11px;flex-shrink:0;
+    box-shadow:0 40px 80px -20px rgba(0,40,35,.45),0 0 0 2px #2a2e2e inset}
+  .tela{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:var(--fundo)}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:44px;z-index:30;display:flex;align-items:center;
+    justify-content:space-between;padding:0 26px 0 30px;font-size:14px;font-weight:700;pointer-events:none;background:var(--fundo)}
+  .statusbar .ic{display:flex;gap:5px;align-items:center}
+  .statusbar.claro{color:#fff}
+  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:110px;height:30px;border-radius:20px;background:#0d0f0f;z-index:31}
+
+  .view{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;background:var(--fundo);
+    transform:translateX(24px);transition:opacity .28s ease,transform .28s ease}
+  .view.on{opacity:1;pointer-events:auto;transform:none}
+  .view.sai{transform:translateX(-24px)}
+  .rolar{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+  .rolar::-webkit-scrollbar{display:none}
+
+  /* ---------- Home ---------- */
+  .topo{padding:4px 20px 0;display:flex;align-items:center;gap:10px}
+  .marca{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;color:var(--verde-esc);letter-spacing:-.01em}
+  .marca i{width:28px;height:28px;border-radius:8px;background:var(--verde);display:grid;place-items:center}
+  .chip-teste{margin-left:auto;font-size:12px;font-weight:600;padding:6px 10px;border-radius:20px;background:#fff;
+    color:var(--verde);border:1px solid var(--borda);display:flex;align-items:center;gap:6px}
+  .chip-teste.alerta{background:var(--amarelo-claro);border-color:#efd99a;color:#7a5a00}
+  .avatar{width:34px;height:34px;border-radius:50%;background:var(--menta-claro);color:var(--verde);font-weight:700;
+    display:grid;place-items:center;font-size:14px}
+  .ola{padding:18px 20px 0}
+  .ola h2{font-size:25px;line-height:1.2;letter-spacing:-.02em}
+  .ola p{color:var(--texto2);font-size:14.5px;margin-top:4px}
+
+  .nivel{margin:16px 16px 0;border-radius:22px;padding:16px;color:#fff;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#00594f 0%,var(--verde) 45%,var(--verde-esc) 100%)}
+  .nivel:after{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;
+    background:radial-gradient(circle,rgba(0,201,167,.35),transparent 70%)}
+  .nivel-linha{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+  .anel{position:relative;width:72px;height:72px;flex-shrink:0}
+  .anel svg{transform:rotate(-90deg)}
+  .anel .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1}
+  .anel .num b{font-size:26px;font-weight:800;display:block}
+  .anel .num small{font-size:9.5px;letter-spacing:.08em;opacity:.8;font-weight:700}
+  .anel circle.prog{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+  .nivel h3{font-size:18px;letter-spacing:-.01em}
+  .nivel .meta{font-size:13px;opacity:.85;margin-top:2px}
+  .nivel .barra-mini{height:6px;border-radius:6px;background:rgba(255,255,255,.18);margin-top:8px;overflow:hidden}
+  .nivel .barra-mini i{display:block;height:100%;background:var(--menta);border-radius:6px;transition:width 1.2s}
+  .dias{position:relative;z-index:1;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
+  .dias>span{font-size:12.5px;opacity:.85;display:flex;justify-content:space-between}
+  .dias>span em{font-style:normal;opacity:.75}
+  .bolinhas{display:flex;justify-content:space-between;margin-top:8px}
+  .bol{width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);display:grid;place-items:center;
+    font-size:11.5px;font-weight:700;color:rgba(255,255,255,.6)}
+  .bol.feito{background:var(--menta);border-color:var(--menta);color:var(--verde-esc)}
+  .bol.hoje{border-color:#fff;color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.15)}
+
+  .secao{padding:20px 20px 8px;display:flex;align-items:baseline;justify-content:space-between}
+  .secao h4{font-size:13px;letter-spacing:.06em;color:var(--texto2);font-weight:700;text-transform:uppercase}
+  .secao span{font-size:12.5px;color:var(--texto2)}
+
+  .heroi{margin:0 16px;background:#fff;border-radius:22px;padding:18px;border:2px solid var(--menta);
+    box-shadow:0 10px 28px -14px rgba(0,77,71,.35);position:relative}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.07em;
+    color:var(--verde);background:var(--menta-claro);padding:5px 9px;border-radius:8px}
+  .heroi h3{font-size:21px;line-height:1.2;letter-spacing:-.02em;margin:10px 0 6px}
+  .heroi p{color:var(--texto2);font-size:14.5px;line-height:1.45}
+  .ganha{display:flex;gap:10px;align-items:center;margin:14px 0;padding:10px 12px;border-radius:12px;background:var(--fundo);font-size:13px}
+  .ganha b{display:block;font-size:13.5px}
+  .ganha small{color:var(--texto2)}
+  .botao{width:100%;height:54px;border-radius:15px;background:var(--verde);color:#fff;font-size:16.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .1s,background .2s;
+    box-shadow:0 8px 18px -8px rgba(0,77,71,.6)}
+  .botao:active{transform:scale(.98)}
+  .botao:hover{background:#005a53}
+  .botao.menta{background:var(--menta);color:var(--verde-esc);box-shadow:0 8px 18px -8px rgba(0,201,167,.7)}
+  .botao.claro{background:#fff;color:var(--verde);border:1.5px solid var(--borda);box-shadow:none}
+  .botao[disabled]{opacity:.45;pointer-events:none}
+  .tempo{font-size:12.5px;color:var(--texto2);text-align:center;margin-top:8px}
+  .progresso-m{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:12.5px;color:var(--texto2);font-weight:600}
+  .progresso-m .trilho{flex:1;height:8px;border-radius:8px;background:var(--fundo);overflow:hidden}
+  .progresso-m .trilho i{display:block;height:100%;background:var(--menta);border-radius:8px}
+
+  .trilha{margin:0 16px;position:relative;padding-bottom:8px}
+  .item{display:flex;gap:12px;padding:12px 12px 12px 4px;position:relative}
+  .item .linha{position:absolute;left:23px;top:52px;bottom:-12px;width:2px;background:var(--borda)}
+  .item:last-child .linha{display:none}
+  .item .ico{width:40px;height:40px;border-radius:13px;flex-shrink:0;display:grid;place-items:center;background:#fff;
+    border:1.5px solid var(--borda);color:#9aa4ad;position:relative;z-index:1}
+  .item.feito .ico{background:var(--menta);border-color:var(--menta);color:var(--verde-esc)}
+  .item.feito .linha{background:var(--menta)}
+  .item.atual .ico{border-color:var(--verde);color:var(--verde);background:var(--menta-claro)}
+  .item .txt{flex:1;min-width:0}
+  .item .t{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+  .item .dia{font-size:11px;font-weight:700;color:var(--texto2);background:#fff;border:1px solid var(--borda);
+    padding:2px 7px;border-radius:6px;margin-left:auto;white-space:nowrap}
+  .item .s{font-size:13px;color:var(--texto2);margin-top:2px;line-height:1.4}
+  .item .r{font-size:12.5px;margin-top:6px;display:inline-flex;align-items:center;gap:5px;color:#8a6a10;
+    background:var(--amarelo-claro);padding:3px 8px;border-radius:7px;font-weight:600}
+  .item.feito .r{background:var(--menta-claro);color:var(--verde)}
+  .item.bloq .t{color:#7b8590}
+
+  .selos{display:flex;gap:10px;overflow-x:auto;padding:4px 20px 6px;scrollbar-width:none}
+  .selos::-webkit-scrollbar{display:none}
+  .selo{flex-shrink:0;width:74px;text-align:center;font-size:11px;font-weight:600;color:var(--texto2);line-height:1.25}
+  .selo .med{width:58px;height:58px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;
+    background:#e9eeec;color:#b4bdc3;border:2px dashed #cfd7d4}
+  .selo.ganho{color:var(--texto)}
+  .selo.ganho .med{background:radial-gradient(circle at 35% 30%,#ffe9a6,var(--amarelo) 60%,#b98d1c);border:3px solid #fff;
+    color:#5a4000;box-shadow:0 6px 14px -6px rgba(150,110,0,.6)}
+
+  .aviso-teste{margin:14px 16px 0;padding:16px;border-radius:18px;background:var(--amarelo-claro);border:1px solid #efd99a}
+  .aviso-teste h5{font-size:15.5px;margin-bottom:4px}
+  .aviso-teste p{font-size:13.5px;color:#5c4a12;line-height:1.45;margin-bottom:12px}
+  .aviso-teste .botao{height:46px;font-size:15px}
+
+  .tabbar{height:78px;background:#fff;border-top:1px solid var(--borda);display:flex;padding:8px 8px 22px;flex-shrink:0}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:#97a1aa}
+  .tab.on{color:var(--verde)}
+
+  .toast{position:absolute;left:16px;right:16px;top:54px;z-index:40;opacity:0;background:var(--verde-esc);color:#fff;border-radius:16px;
+    padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:14px;transform:translateY(-200px);transition:transform .45s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
+  .toast.on{transform:none;opacity:1}
+  .toast b{color:var(--menta)}
+
+  /* ---------- Missão (telas) ---------- */
+  .mhead{padding:50px 16px 10px;background:var(--fundo);display:flex;align-items:center;gap:10px}
+  .voltar{width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--borda);display:grid;place-items:center}
+  .mhead .info{flex:1}
+  .mhead .info small{font-size:12px;font-weight:700;color:var(--texto2);letter-spacing:.03em}
+  .passos{display:flex;gap:5px;margin-top:6px}
+  .passos i{flex:1;height:5px;border-radius:5px;background:var(--borda)}
+  .passos i.ok{background:var(--menta)}
+  .fechar{font-size:13px;font-weight:600;color:var(--texto2);padding:8px}
+  .mcorpo{padding:10px 20px 20px}
+  .mcorpo h2{font-size:26px;line-height:1.18;letter-spacing:-.02em}
+  .mcorpo .sub{font-size:15px;color:var(--texto2);margin-top:6px;line-height:1.45}
+  .rodape{padding:12px 20px 26px;background:linear-gradient(to top,var(--fundo) 75%,rgba(244,246,245,0));flex-shrink:0}
+
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  .chipp{padding:14px 16px;border-radius:16px;background:#fff;border:1.5px solid var(--borda);font-size:15.5px;font-weight:600;
+    display:flex;align-items:center;gap:10px;transition:.15s}
+  .chipp .emo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--fundo);font-size:18px}
+  .chipp.on{border-color:var(--verde);background:var(--menta-claro);box-shadow:0 0 0 3px rgba(0,201,167,.18)}
+  .chipp.larga{width:100%}
+  .chipp .sel{margin-left:auto;width:22px;height:22px;border-radius:50%;border:2px solid var(--borda);display:grid;place-items:center}
+  .chipp.on .sel{background:var(--verde);border-color:var(--verde)}
+  .dica{display:flex;gap:10px;margin-top:18px;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid var(--borda);font-size:13.5px;color:var(--texto2);line-height:1.45}
+
+  /* carregando */
+  .carreg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 34px;text-align:center}
+  .pote{width:112px;height:112px;border-radius:50%;background:var(--menta-claro);display:grid;place-items:center;position:relative;margin-bottom:26px}
+  .pote:before{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid transparent;border-top-color:var(--menta);animation:gira 1s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  .carreg h3{font-size:21px;letter-spacing:-.01em}
+  .carreg p{font-size:14px;color:var(--texto2);margin-top:6px;line-height:1.45}
+  .etapas{margin-top:24px;text-align:left;width:100%}
+  .etapa{display:flex;gap:10px;align-items:center;padding:9px 0;font-size:14.5px;color:#a3acb4;transition:color .3s}
+  .etapa .b{width:24px;height:24px;border-radius:50%;border:2px solid var(--borda);display:grid;place-items:center;flex-shrink:0;transition:.3s}
+  .etapa.ok{color:var(--texto)}
+  .etapa.ok .b{background:var(--menta);border-color:var(--menta)}
+
+  /* receita */
+  .rende{margin-top:18px;background:#fff;border-radius:18px;border:1px solid var(--borda);padding:14px 16px;display:flex;align-items:center;gap:12px}
+  .rende .l{flex:1;font-size:14px;color:var(--texto2)}
+  .rende .l b{display:block;color:var(--texto);font-size:15.5px}
+  .passo-btn{width:40px;height:40px;border-radius:12px;background:var(--fundo);font-size:22px;font-weight:600;color:var(--verde);display:grid;place-items:center}
+  .rende .v{min-width:44px;text-align:center;font-size:22px;font-weight:800}
+  .bloco-t{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:15px;font-weight:700}
+  .bloco-t .nb{font-size:11px;font-weight:800;color:#7a5a00;background:var(--amarelo-claro);padding:3px 8px;border-radius:7px;letter-spacing:.04em}
+  .ing{background:#fff;border-radius:16px;border:1px solid var(--borda);padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+  .ing .nome{flex:1;min-width:0}
+  .ing .nome b{font-size:15px;display:block}
+  .ing .nome small{font-size:12.5px;color:var(--texto2)}
+  .preco-ed{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .preco-ed .val{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:10px;background:var(--fundo)}
+  .preco-ed small{font-size:11.5px;color:var(--texto2)}
+  .preco-ed input{width:82px;font-size:15.5px;font-weight:700;border:2px solid var(--menta);border-radius:10px;padding:5px 8px;text-align:right;outline:none;color:var(--texto)}
+  .ing .mudou{font-size:11px;color:var(--verde);font-weight:700}
+  .mais-itens{width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px dashed #cdd6d3;font-size:14px;color:var(--texto2);font-weight:600;display:flex;align-items:center;gap:8px}
+  .custo-bar{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--texto2);margin-bottom:10px}
+  .custo-bar b{color:var(--texto);font-size:15px}
+
+  /* preço */
+  .preco-card{margin-top:16px;border-radius:24px;padding:22px 20px 18px;color:#fff;text-align:center;position:relative;overflow:hidden;
+    background:linear-gradient(160deg,#00675d 0%,var(--verde) 50%,var(--verde-esc) 100%)}
+  .preco-card .rot{font-size:13.5px;opacity:.85;font-weight:600}
+  .preco-card .grande{font-size:58px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:4px 0 2px}
+  .preco-card .grande small{font-size:26px;font-weight:700;vertical-align:top;margin-right:4px;position:relative;top:10px}
+  .preco-card .por{font-size:15px;opacity:.9}
+  .provis{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:12px;font-weight:700;background:rgba(227,184,66,.22);
+    color:#ffe39a;padding:5px 10px;border-radius:20px;border:1px solid rgba(227,184,66,.45)}
+  .salvo{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:var(--verde);font-weight:600;margin-top:10px}
+  .compo{margin-top:16px;background:#fff;border-radius:18px;border:1px solid var(--borda);padding:14px 16px}
+  .compo h5{font-size:14px;margin-bottom:10px}
+  .barra3{display:flex;height:14px;border-radius:8px;overflow:hidden;gap:2px}
+  .barra3 i{display:block;height:100%}
+  .leg{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+  .leg div{display:flex;align-items:center;gap:8px;font-size:14px}
+  .leg div b{margin-left:auto}
+  .leg .q{width:10px;height:10px;border-radius:3px}
+  .por-que{margin-top:12px;padding:14px;border-radius:16px;background:var(--amarelo-claro);border:1px solid #efd99a;font-size:13.5px;line-height:1.5;color:#5c4a12}
+  .por-que b{color:#3f3200}
+  .hoje{margin-top:16px}
+  .hoje h5{font-size:15px}
+  .hoje small{font-size:12.5px;color:var(--texto2)}
+  .hoje .row{display:flex;gap:8px;margin-top:10px}
+  .hoje .row button{flex:1;padding:11px 0;border-radius:12px;background:#fff;border:1.5px solid var(--borda);font-weight:700;font-size:14.5px}
+  .hoje .row button.on{border-color:var(--verde);background:var(--menta-claro)}
+  .resp{margin-top:10px;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.45;display:none}
+  .resp.on{display:block}
+  .resp.ruim{background:#fdecea;color:#7c261c}
+  .resp.bom{background:var(--menta-claro);color:var(--verde-esc)}
+
+  /* celebração */
+  .cele{position:absolute;inset:0;z-index:50;background:rgba(0,40,36,.72);backdrop-filter:blur(3px);display:flex;align-items:flex-end;
+    opacity:0;pointer-events:none;transition:opacity .3s}
+  .cele.on{opacity:1;pointer-events:auto}
+  .cele-card{width:100%;background:#fff;border-radius:30px 30px 0 0;padding:26px 22px 30px;text-align:center;transform:translateY(100%);
+    transition:transform .5s cubic-bezier(.2,.9,.3,1.1);position:relative;z-index:1}
+  .cele.on .cele-card{transform:none}
+  .medalha{width:124px;height:124px;margin:-86px auto 10px;position:relative}
+  .medalha .disco{width:124px;height:124px;border-radius:50%;display:grid;place-items:center;border:6px solid #fff;
+    background:radial-gradient(circle at 35% 30%,#fff0bf,var(--amarelo) 55%,#a87c12);box-shadow:0 14px 30px -10px rgba(120,90,0,.7);
+    animation:pula .9s cubic-bezier(.2,1.4,.4,1) both .2s}
+  @keyframes pula{0%{transform:scale(.2) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+  .medalha .brilho{position:absolute;inset:-26px;border-radius:50%;background:conic-gradient(from 0deg,transparent,rgba(227,184,66,.35),transparent 30%,rgba(0,201,167,.3),transparent 60%,rgba(227,184,66,.35),transparent 90%);
+    animation:gira 6s linear infinite;z-index:-1}
+  .cele-card h3{font-size:25px;letter-spacing:-.02em}
+  .cele-card .p1{color:var(--texto2);font-size:15px;margin-top:4px}
+  .sobe{margin:16px auto 0;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-radius:16px;background:var(--fundo)}
+  .sobe .n{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:17px}
+  .sobe .n.a{background:#e3e8e6;color:#7b8590}
+  .sobe .n.b{background:var(--verde);color:#fff;box-shadow:0 0 0 4px var(--menta-claro)}
+  .sobe .tx{text-align:left;font-size:13px;color:var(--texto2)}
+  .sobe .tx b{display:block;color:var(--texto);font-size:15px}
+  .lembrete{margin-top:14px;text-align:left;padding:14px;border-radius:16px;border:1.5px solid var(--borda);display:flex;gap:12px;align-items:center}
+  .lembrete .t{flex:1;font-size:13.5px;line-height:1.4;color:var(--texto2)}
+  .lembrete .t b{color:var(--texto);display:block;font-size:14.5px}
+  .sw{width:48px;height:28px;border-radius:20px;background:#d5dcda;position:relative;transition:.2s;flex-shrink:0}
+  .sw:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .sw.on{background:var(--menta)}
+  .sw.on:after{left:23px}
+  .confete{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+  .confete i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;opacity:.95;animation:cai linear forwards}
+  @keyframes cai{to{transform:translateY(900px) rotate(720deg);opacity:.9}}
+
+  /* missão 2 / 3 */
+  .zap{margin-top:16px;border-radius:18px;background:#e7ddd3;padding:14px;position:relative}
+  .bolha{background:#dcf8c6;border-radius:12px 12px 4px 12px;padding:10px 12px 18px;font-size:14px;line-height:1.5;max-width:92%;margin-left:auto;position:relative;box-shadow:0 1px 1px rgba(0,0,0,.1)}
+  .bolha .hr{position:absolute;right:8px;bottom:3px;font-size:10.5px;color:#6b7c6b}
+  .trava{position:absolute;inset:0;border-radius:18px;backdrop-filter:blur(3.5px);background:rgba(244,246,245,.4);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--verde-esc);font-size:14.5px;text-align:center;padding:20px}
+  .trava small{font-weight:500;color:var(--texto2);font-size:13px}
+  .lista-feitos{margin-top:16px;background:#fff;border-radius:18px;border:1px solid var(--borda)}
+  .lista-feitos .lf{display:flex;align-items:center;gap:10px;padding:13px 14px;font-size:15px}
+  .lista-feitos .lf+.lf{border-top:1px solid var(--borda)}
+  .lista-feitos .lf b{margin-left:auto}
+  .lista-feitos .lf.vazio{color:var(--texto2)}
+  .lf .circ{width:22px;height:22px;border-radius:50%;border:2px dashed #c3ccc9}
+  .campo{margin-top:22px;background:#fff;border-radius:18px;border:2px solid var(--menta);padding:14px 16px;display:flex;align-items:center;gap:6px}
+  .campo span{font-size:26px;font-weight:700;color:var(--texto2)}
+  .campo input{border:0;outline:none;font-size:32px;font-weight:800;width:100%;color:var(--texto);background:transparent}
+  .sug{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .sug button{padding:9px 13px;border-radius:12px;background:#fff;border:1.5px solid var(--borda);font-weight:600;font-size:14px}
+  .sug button.on{border-color:var(--verde);background:var(--menta-claro)}
+  .antes-depois{margin-top:16px;background:#fff;border-radius:18px;border:1px solid var(--borda);overflow:hidden}
+  .ad{display:flex;align-items:center;gap:8px;padding:13px 14px;font-size:15px}
+  .ad+.ad{border-top:1px solid var(--borda)}
+  .ad .velho{margin-left:auto;color:#9aa4ad;text-decoration:line-through;font-size:13.5px}
+  .ad .novo{font-weight:800;color:var(--verde)}
+  .exato{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--verde);background:var(--menta-claro);padding:5px 10px;border-radius:20px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<aside class="painel">
+  <h1>Proposta B: Missões</h1>
+  <p>Protótipo clicável da jornada de 7 dias. Use o celular como no app, ou pule para uma parte abaixo. Dados de exemplo: confeitaria "Doces da Ana".</p>
+  <div class="grupo">ROTEIRO</div>
+  <button class="ir" data-ir="home1">1. Home no dia 1 <small>jornada</small></button>
+  <button class="ir" data-ir="m1a">2. Missão 1: produto <small>tela 1</small></button>
+  <button class="ir" data-ir="m1c">3. Missão 1: receita da IA <small>tela 2</small></button>
+  <button class="ir" data-ir="m1d">4. Missão 1: seu preço <small>tela 3</small></button>
+  <button class="ir" data-ir="cele">5. Celebração + selo</button>
+  <button class="ir" data-ir="home2">6. Home depois da missão</button>
+  <div class="grupo">PRÓXIMAS MISSÕES</div>
+  <button class="ir" data-ir="m2">7. Missão 2: tabela de preços</button>
+  <button class="ir" data-ir="m3a">8. Missão 3: números do mês</button>
+  <button class="ir" data-ir="home5">9. Home no dia 5 <small>fim do teste</small></button>
+  <div class="nota">Toques até o 1º preço: <b>5 toques, 0 números</b> (segmento, Continuar, Começar missão, Montar a receita, Ver meu preço). Hoje: ~8 toques + 5 números obrigatórios.<br><br>Os preços da receita podem ser mudados na tela 2: o preço final recalcula.</div>
+</aside>
+
+<div class="celular"><div class="tela" id="tela">
+  <div class="notch"></div>
+  <div class="statusbar" id="sb"><span>9:41</span><span class="ic">
+    <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+    <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".5" y=".5" width="20" height="11" rx="3" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.5" fill="currentColor"/><rect x="21.5" y="4" width="1.8" height="4" rx=".9" fill="currentColor" opacity=".5"/></svg>
+  </span></div>
+
+  <div class="toast" id="toast"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00c9a7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M8.2 13.4 7 22l5-3 5 3-1.2-8.6"/></svg><span id="toastTxt"></span></div>
+
+  <!-- ================= HOME (renderizada por JS) ================= -->
+  <section class="view" id="v-home">
+    <div style="height:48px;flex-shrink:0"></div><div class="rolar" id="homeRolar"></div>
+    <nav class="tabbar">
+      <div class="tab on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</div>
+      <div class="tab"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg>Produtos</div>
+      <div class="tab"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>Insumos</div>
+      <div class="tab"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Mais</div>
+    </nav>
+  </section>
+
+  <!-- ================= MISSÃO 1 · TELA 1 ================= -->
+  <section class="view" id="v-m1a">
+    <div class="mhead">
+      <button class="voltar" data-ir="home1" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 1 · PASSO 1 DE 3</small><div class="passos"><i class="ok"></i><i></i><i></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2>Qual produto vamos precificar?</h2>
+      <p class="sub">Comece pelo que você mais vende. Depois você faz os outros.</p>
+      <div class="chips" id="chipsProd"></div>
+      <div class="dica"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00a88c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span>Você não precisa saber o custo. A gente monta a receita com preços do mercado e você só confere.</span></div>
+    </div></div>
+    <div class="rodape"><button class="botao" id="btnMontar">Montar a receita
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+  </section>
+
+  <!-- ================= MISSÃO 1 · CARREGANDO ================= -->
+  <section class="view" id="v-m1b">
+    <div class="carreg">
+      <div class="pote"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#004d47" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg></div>
+      <h3 id="carregTit">Montando sua receita de brigadeiro</h3>
+      <p>Usamos preços médios do mercado. Você confere em seguida.</p>
+      <div class="etapas">
+        <div class="etapa" data-e="0"><span class="b"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>Achando a receita</div>
+        <div class="etapa" data-e="1"><span class="b"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>Buscando preços médios do mercado</div>
+        <div class="etapa" data-e="2"><span class="b"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>Calculando o custo de cada unidade</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MISSÃO 1 · TELA 2 (receita) ================= -->
+  <section class="view" id="v-m1c">
+    <div class="mhead">
+      <button class="voltar" data-ir="m1a" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 1 · PASSO 2 DE 3</small><div class="passos"><i class="ok"></i><i class="ok"></i><i></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2 id="recTit">Sua receita de brigadeiro</h2>
+      <p class="sub">Montada com preços médios do mercado. Confira os que mais pesam no custo.</p>
+      <div class="rende">
+        <div class="l">Essa receita rende<b id="rendeTxt">25 unidades</b></div>
+        <button class="passo-btn" id="rMenos" aria-label="Menos">−</button>
+        <div class="v" id="rendeV">25</div>
+        <button class="passo-btn" id="rMais" aria-label="Mais">+</button>
+      </div>
+      <div class="bloco-t">Confira os 3 preços que mais pesam <span class="nb">CONFIRA</span></div>
+      <div id="ingPrincipais"></div>
+      <div id="ingOutros" style="display:none"></div>
+      <button class="mais-itens" id="btnMaisItens"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Mais 2 itens com preço médio (manteiga, forminhas)</span></button>
+    </div></div>
+    <div class="rodape">
+      <div class="custo-bar"><span>Custo da receita <b id="custoRec">R$ 17,10</b></span><span><b id="custoUn">R$ 0,68</b> cada</span></div>
+      <button class="botao" id="btnVerPreco">Ver meu preço
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+  </section>
+
+  <!-- ================= MISSÃO 1 · TELA 3 (preço) ================= -->
+  <section class="view" id="v-m1d">
+    <div class="mhead">
+      <button class="voltar" data-ir="m1c" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 1 · PASSO 3 DE 3</small><div class="passos"><i class="ok"></i><i class="ok"></i><i class="ok"></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2>Seu preço está pronto</h2>
+      <div class="preco-card">
+        <div class="rot">Cobre pelo menos</div>
+        <div class="grande"><small>R$</small><span id="precoGrande">1,14</span></div>
+        <div class="por">por <span id="porNome">brigadeiro</span></div>
+        <div class="provis"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Provisório</div>
+      </div>
+      <div class="salvo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Salvo em Produtos, com a receita</div>
+      <div class="compo">
+        <h5>O que esse preço paga</h5>
+        <div class="barra3" id="barra3"></div>
+        <div class="leg" id="leg"></div>
+      </div>
+      <div class="por-que"><b>Por que provisório?</b> Ainda não sabemos seus gastos do mês. Usamos uma estimativa: 25% do que você vende vai para aluguel, gás, luz e o seu salário. Na missão 3 você troca pelo seu número e o preço fica exato.</div>
+      <div class="hoje">
+        <h5>Quanto você cobra hoje?</h5>
+        <small>Opcional. Mostra se você está ganhando.</small>
+        <div class="row" id="hojeRow"></div>
+        <div class="resp" id="hojeResp"></div>
+      </div>
+    </div></div>
+    <div class="rodape"><button class="botao menta" id="btnSelo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M8.2 13.4 7 22l5-3 5 3-1.2-8.6"/></svg>Pegar meu selo</button></div>
+  </section>
+
+  <!-- ================= MISSÃO 2 (prévia) ================= -->
+  <section class="view" id="v-m2">
+    <div class="mhead">
+      <button class="voltar" data-ir="home2" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 2 · 1 DE 3 PREÇOS</small><div class="passos"><i class="ok"></i><i></i><i></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2>Sua tabela de preços</h2>
+      <p class="sub">Faltam 2 produtos. Cada um leva uns 40 segundos: a receita vem pronta.</p>
+      <div class="lista-feitos">
+        <div class="lf"><svg width="22" height="22" viewBox="0 0 24 24" fill="#00c9a7"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#003833" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Brigadeiro<b id="m2Brig">R$ 1,14</b></div>
+        <div class="lf vazio"><span class="circ"></span>2º produto</div>
+        <div class="lf vazio"><span class="circ"></span>3º produto</div>
+      </div>
+      <div class="bloco-t" style="margin-top:20px">Qual é o próximo?</div>
+      <div class="chips" style="margin-top:0">
+        <button class="chipp on"><span class="emo">🍫</span>Bolo de pote</button>
+        <button class="chipp"><span class="emo">🥥</span>Beijinho</button>
+        <button class="chipp"><span class="emo">🟫</span>Brownie</button>
+        <button class="chipp"><span class="emo">✏️</span>Outro</button>
+      </div>
+      <div class="bloco-t" style="margin-top:22px">O que você ganha</div>
+      <div class="zap">
+        <div class="bolha"><b>Doces da Ana</b><br>Tabela de preços<br><br>Brigadeiro: <span id="m2Brig2">R$ 1,14</span><br>Bolo de pote: R$ 8,77<br>Beijinho: R$ 1,03<span class="hr">10:02 ✓✓</span></div>
+        <div class="trava"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Libera com 3 preços<small>Pronta para mandar aos clientes no WhatsApp</small></div>
+      </div>
+    </div></div>
+    <div class="rodape"><button class="botao" data-toast="Na versão real, abre a receita do bolo de pote (mesma tela 2 da missão 1)">Montar a receita do bolo de pote</button></div>
+  </section>
+
+  <!-- ================= MISSÃO 3 · TELA 1 ================= -->
+  <section class="view" id="v-m3a">
+    <div class="mhead">
+      <button class="voltar" data-ir="home5" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 3 · PERGUNTA 1 DE 2</small><div class="passos"><i class="ok"></i><i></i><i></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2>Quanto você vende por mês, mais ou menos?</h2>
+      <p class="sub">Some tudo o que entra num mês comum. Não precisa ser exato.</p>
+      <div class="campo"><span>R$</span><input id="inVende" inputmode="numeric" value="6.000"></div>
+      <div class="sug" data-alvo="inVende"><button>3.000</button><button class="on">6.000</button><button>10.000</button><button>15.000</button></div>
+    </div></div>
+    <div class="rodape"><button class="botao" data-ir="m3b">Próxima pergunta</button></div>
+  </section>
+
+  <!-- ================= MISSÃO 3 · TELA 2 ================= -->
+  <section class="view" id="v-m3b">
+    <div class="mhead">
+      <button class="voltar" data-ir="m3a" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 3 · PERGUNTA 2 DE 2</small><div class="passos"><i class="ok"></i><i class="ok"></i><i></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2>Quanto você gasta por mês para funcionar?</h2>
+      <p class="sub">Aluguel, gás, luz, internet e o seu salário. O que você paga mesmo sem vender.</p>
+      <div class="campo"><span>R$</span><input id="inGasta" inputmode="numeric" value="1.800"></div>
+      <div class="sug" data-alvo="inGasta"><button>800</button><button>1.200</button><button class="on">1.800</button><button>2.500</button></div>
+    </div></div>
+    <div class="rodape"><button class="botao" id="btnM3">Ver meus preços exatos</button></div>
+  </section>
+
+  <!-- ================= MISSÃO 3 · TELA 3 ================= -->
+  <section class="view" id="v-m3c">
+    <div class="mhead">
+      <button class="voltar" data-ir="m3b" aria-label="Voltar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="info"><small>MISSÃO 3 · PRONTO</small><div class="passos"><i class="ok"></i><i class="ok"></i><i class="ok"></i></div></div>
+    </div>
+    <div class="rolar"><div class="mcorpo">
+      <h2>Seus preços agora são exatos</h2>
+      <p class="sub" id="m3Sub">Seus gastos são 30% do que você vende. A estimativa era 25%.</p>
+      <div class="antes-depois" id="m3Lista"></div>
+      <div class="exato"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Sem "provisório" nos 3 produtos</div>
+      <div class="dica">Todo preço novo já usa esses números. Mudou o aluguel? Ajuste em Mais › Financeiro.</div>
+    </div></div>
+    <div class="rodape"><button class="botao menta" data-toast="Selo &quot;Conta certa&quot; + Nível 3: Dono do preço">Pegar meu selo</button></div>
+  </section>
+
+  <!-- ================= CELEBRAÇÃO ================= -->
+  <div class="cele" id="cele">
+    <div class="confete" id="confete"></div>
+    <div class="cele-card">
+      <div class="medalha"><div class="brilho"></div><div class="disco">
+        <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#4a3500" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.6" fill="#4a3500"/></svg>
+      </div></div>
+      <h3>Missão cumprida!</h3>
+      <p class="p1">Você ganhou o selo <b>Primeiro preço</b></p>
+      <div class="sobe">
+        <div class="n a">1</div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00c9a7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <div class="n b">2</div>
+        <div class="tx">Subiu de nível<b>Precificador</b></div>
+      </div>
+      <div class="lembrete">
+        <div class="t"><b>Lembrete da missão 2 amanhã?</b>Às 10h: mais 2 preços e sua tabela vai pro WhatsApp.</div>
+        <button class="sw on" id="sw" aria-label="Lembrete"></button>
+      </div>
+      <button class="botao" style="margin-top:16px" id="btnIrJornada">Ver minha jornada</button>
+    </div>
+  </div>
+</div></div>
+
+<script>
+/* ========== dados ========== */
+const fmt = (n) => 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmtN = (n) => n.toFixed(2).replace('.', ',');
+const LUCRO = 0.15, GASTOS_PADRAO = 0.25;
+
+const MISSOES = [
+  { id:'primeiro_preco', t:'Seu primeiro preço em 2 minutos', s:'A gente monta a receita. Você só confere 3 preços.', r:'Selo Primeiro preço', dia:'Dia 1', min:'~2 min',
+    ico:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/>' },
+  { id:'tabela', t:'Sua tabela de preços', s:'Mais 2 produtos e ela vai pro WhatsApp.', r:'Tabela para o WhatsApp', dia:'Dia 1-2', min:'~2 min',
+    ico:'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>' },
+  { id:'numeros_mes', t:'Deixe o preço exato', s:'2 perguntas sobre o seu mês.', r:'Preço sem "provisório"', dia:'Dia 2', min:'~1 min',
+    ico:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/>' },
+  { id:'lucro', t:'Quanto você quer ganhar', s:'1 pergunta. Veja o lucro em reais.', r:'Seu lucro do mês', dia:'Dia 3', min:'~30 s',
+    ico:'<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
+  { id:'delivery', t:'Preço do delivery', s:'Quanto cobrar no iFood sem prejuízo.', r:'Preços para o app', dia:'Dia 4', min:'~1 min',
+    ico:'<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-8h-3M15 9h3l3 8"/>' },
+  { id:'lista', t:'Lista de compras da semana', s:'O que comprar e quanto vai gastar.', r:'Lista para compartilhar', dia:'Dia 5', min:'~1 min',
+    ico:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>' },
+  { id:'raio_x', t:'Raio-x dos seus preços', s:'Quanto você cobra hoje e quanto deveria.', r:'Quanto você deixa na mesa', dia:'Dia 6', min:'~1 min',
+    ico:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>' },
+];
+const NIVEIS = [ {min:0,n:'Começando'}, {min:1,n:'Precificador'}, {min:3,n:'Dono do preço'}, {min:5,n:'Estrategista'}, {min:7,n:'Mestre do lucro'} ];
+const SELOS = ['Primeiro preço','Cardápio na mão','Conta certa','Lucro no bolso','Delivery sem prejuízo','Compra certa','Olho no lucro'];
+
+const ing = [
+  { nome:'Leite condensado', usa:395, un:'g', pacote:395, pacTxt:'lata 395 g', preco:8.49, top:true },
+  { nome:'Chocolate granulado', usa:80, un:'g', pacote:150, pacTxt:'pacote 150 g', preco:6.50, top:true },
+  { nome:'Chocolate em pó 50%', usa:40, un:'g', pacote:200, pacTxt:'pacote 200 g', preco:11.90, top:true },
+  { nome:'Manteiga sem sal', usa:15, un:'g', pacote:200, pacTxt:'tablete 200 g', preco:13.90 },
+  { nome:'Forminha nº 5', usa:25, un:'un', pacote:100, pacTxt:'pacote 100 un', preco:6.90, segueRende:true },
+];
+const S = { produto:'Brigadeiro', rende:25, cobraHoje:null, m3:null };
+
+function custoReceita(){ return ing.reduce((a,i)=> a + i.preco * ((i.segueRende ? S.rende : i.usa) / i.pacote), 0); }
+function calc(gp = GASTOS_PADRAO, lucro = LUCRO){
+  const c = custoReceita(), u = c / S.rende, preco = u / (1 - gp - lucro);
+  return { c, u, preco, gastos: preco*gp, lucro: preco*lucro };
+}
+
+/* ========== navegação ========== */
+let atual = null;
+function ir(id){
+  const cel = document.getElementById('cele');
+  if (id === 'cele'){ if (atual !== 'm1d'){ mostrar('m1d', true); renderPreco(); } abrirCele(); marcar('cele'); return; }
+  cel.classList.remove('on');
+  if (id.startsWith('home')) { renderHome(id); mostrar('home'); }
+  else mostrar(id);
+  marcar(id);
+  if (id === 'm1b') carregar();
+  if (id === 'm1c') renderReceita();
+  if (id === 'm1d') renderPreco();
+  if (id === 'm2') ['m2Brig','m2Brig2'].forEach(k => document.getElementById(k).textContent = fmt(calc().preco));
+}
+function mostrar(v, semAnim){
+  const novo = document.getElementById('v-' + v);
+  document.querySelectorAll('.view.on').forEach(el => { if (el !== novo){ el.classList.remove('on'); el.classList.add('sai'); setTimeout(()=>el.classList.remove('sai'), 300); } });
+  novo.classList.add('on');
+  novo.querySelectorAll('.rolar').forEach(r => r.scrollTop = 0);
+  atual = v;
+  document.getElementById('sb').classList.toggle('claro', false);
+}
+function marcar(id){ document.querySelectorAll('.painel .ir').forEach(b => b.classList.toggle('ativo', b.dataset.ir === id)); }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ir]'); if (b) { ir(b.dataset.ir); return; }
+  const t = e.target.closest('[data-toast]'); if (t) toast(t.dataset.toast);
+});
+let tt;
+function toast(msg){ const el = document.getElementById('toast'); document.getElementById('toastTxt').innerHTML = msg; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>el.classList.remove('on'), 2600); }
+
+/* ========== HOME ========== */
+function svgIco(p, cor='currentColor', w=20){ return `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; }
+const CHECK = '<path d="M5 12l5 5L20 7"/>';
+const CADEADO = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
+
+function renderHome(estado){
+  const cfg = {
+    home1:{ feitas:0, dia:1, diasUso:[1], testeDias:7 },
+    home2:{ feitas:1, dia:1, diasUso:[1], testeDias:7 },
+    home5:{ feitas:3, dia:5, diasUso:[1,2,3,5], testeDias:2 },
+  }[estado];
+  const f = cfg.feitas;
+  const nivelIdx = NIVEIS.reduce((a,n,i)=> f >= n.min ? i : a, 0);
+  const prox = NIVEIS[nivelIdx+1];
+  const faltam = prox ? prox.min - f : 0;
+  const R = 31, C = 2*Math.PI*R;
+  const pct = f / 7;
+  const precoB = calc().preco;
+  const precoBx = calc(0.30).preco;
+  const resultado = {
+    primeiro_preco: f >= 3 ? `Brigadeiro: ${fmt(precoBx)}` : `Brigadeiro: ${fmt(precoB)} (provisório)`,
+    tabela: '3 preços na tabela',
+    numeros_mes: 'Gastos: 30% das vendas',
+  };
+  const m = MISSOES[f];
+  let heroi = '';
+  if (f === 0){
+    heroi = `<div class="heroi"><span class="tag">${svgIco('<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>','currentColor',13)} MISSÃO 1 · COMECE AQUI</span>
+      <h3>${m.t}</h3><p>Escolha um produto. A gente monta a receita com preços do mercado e você só confere 3 preços.</p>
+      <div class="ganha">${seloMini()}<div><b>Ganha: selo Primeiro preço</b><small>e sobe para o Nível 2: Precificador</small></div></div>
+      <button class="botao" data-ir="m1a">Começar missão ${svgIco('<path d="M5 12h14M13 6l6 6-6 6"/>','currentColor',20)}</button>
+      <div class="tempo">Leva uns 2 minutos. Sem digitar números.</div></div>`;
+  } else if (f === 1){
+    heroi = `<div class="heroi"><span class="tag">${svgIco('<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>','currentColor',13)} MISSÃO 2 · PRÓXIMA</span>
+      <h3>Sua tabela de preços</h3><p>Mais 2 produtos e você ganha uma tabela pronta para mandar aos clientes no WhatsApp.</p>
+      <div class="progresso-m"><div class="trilho"><i style="width:33%"></i></div>1 de 3 preços</div>
+      <div class="ganha">${seloMini()}<div><b>Ganha: tabela para o WhatsApp</b><small>e o selo Cardápio na mão</small></div></div>
+      <button class="botao" data-ir="m2">Calcular o próximo (40 s) ${svgIco('<path d="M5 12h14M13 6l6 6-6 6"/>','currentColor',20)}</button></div>`;
+  } else {
+    heroi = `<div class="heroi"><span class="tag">${svgIco('<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>','currentColor',13)} MISSÃO 4 · PRÓXIMA</span>
+      <h3>Quanto você quer ganhar</h3><p>Uma pergunta: de cada R$ 100 que você vende, quanto quer que sobre pra você?</p>
+      <div class="ganha">${seloMini()}<div><b>Ganha: seu lucro do mês em reais</b><small>"Em 100 brigadeiros, sobram R$ 17 pra você"</small></div></div>
+      <button class="botao" data-toast="Missão 4: 1 tela com chips 10% / 15% / 20% / 30% (copy do wizardSteps)">Começar missão ${svgIco('<path d="M5 12h14M13 6l6 6-6 6"/>','currentColor',20)}</button>
+      <div class="tempo">Leva uns 30 segundos.</div></div>`;
+  }
+
+  const itens = MISSOES.map((ms, i) => {
+    const feito = i < f, cur = i === f;
+    const cls = feito ? 'feito' : cur ? 'atual' : 'bloq';
+    const ico = feito ? svgIco(CHECK,'currentColor',20) : (i > f ? svgIco(CADEADO,'currentColor',18) : svgIco(ms.ico,'currentColor',20));
+    const r = feito ? `<span class="r">${svgIco(CHECK,'currentColor',12)} ${resultado[ms.id] || 'Feito'}</span>` : `<span class="r">${svgIco('<circle cx="12" cy="8" r="6"/><path d="M8.2 13.4 7 22l5-3 5 3-1.2-8.6"/>','currentColor',12)} ${ms.r}</span>`;
+    const sub = i > f + 0 && !cur ? 'Libera ao concluir a anterior.' : ms.s;
+    return `<div class="item ${cls}"><div class="linha"></div><div class="ico">${ico}</div><div class="txt">
+      <div class="t">${i+1}. ${ms.t}<span class="dia">${ms.dia}</span></div><div class="s">${feito ? ms.s : sub}</div>${r}</div></div>`;
+  }).join('');
+
+  const bolinhas = Array.from({length:7}, (_,i) => {
+    const d = i+1, feito = cfg.diasUso.includes(d), hoje = d === cfg.dia;
+    return `<span class="bol ${feito?'feito':''} ${hoje?'hoje':''}">${feito ? svgIco(CHECK,'#003833',12).replace('stroke-width="2.1"','stroke-width="3.4"') : d}</span>`;
+  }).join('');
+
+  const selos = SELOS.map((s,i) => `<div class="selo ${i < f ? 'ganho' : ''}"><div class="med">${i < f ? svgIco(MISSOES[i].ico,'#5a4000',24) : svgIco(CADEADO,'#b4bdc3',18)}</div>${s}</div>`).join('');
+
+  const avisoTeste = cfg.testeDias <= 2 ? `<div class="aviso-teste"><h5>Seu teste grátis termina em ${cfg.testeDias} dias</h5>
+      <p>Tudo o que você fez fica salvo: preços, receitas e selos. Para continuar criando e mudando preços, assine o Pro por R$ 29,90/mês.</p>
+      <button class="botao claro" data-toast="Abre a tela de planos (Pro mensal R$ 29,90 ou anual R$ 322,90)">Ver planos</button></div>` : '';
+
+  document.getElementById('homeRolar').innerHTML = `
+    <div class="topo"><div class="marca"><i>${svgIco('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/>','#00c9a7',16)}</i>Precificaí</div>
+      <span class="chip-teste ${cfg.testeDias<=2?'alerta':''}">${svgIco('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>','currentColor',13)} Teste grátis · ${cfg.testeDias} dias</span>
+      <span class="avatar">A</span></div>
+    <div class="ola"><h2>Olá, Doces da Ana!</h2><p>${f===0 ? 'Sua jornada: 7 missões curtas para precificar tudo.' : f===1 ? 'Primeiro preço feito. Bora para a tabela?' : 'Você está indo muito bem. Faltam 4 missões.'}</p></div>
+    <div class="nivel"><div class="nivel-linha">
+      <div class="anel"><svg width="72" height="72"><circle cx="36" cy="36" r="${R}" stroke="rgba(255,255,255,.16)" stroke-width="7" fill="none"/>
+        <circle class="prog" cx="36" cy="36" r="${R}" stroke="#00c9a7" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-alvo="${C*(1-pct)}"/></svg>
+        <div class="num"><div><small>NÍVEL</small><b>${nivelIdx+1}</b></div></div></div>
+      <div style="flex:1"><h3>${NIVEIS[nivelIdx].n}</h3><div class="meta">${f} de 7 missões</div>
+        <div class="barra-mini"><i style="width:0" data-w="${pct*100}%"></i></div>
+        <div class="meta" style="font-size:12px;margin-top:6px">${prox ? `${faltam===1?'Falta':'Faltam'} ${faltam} ${faltam===1?'missão':'missões'} para <b>${prox.n}</b>` : 'Nível máximo'}</div></div>
+    </div>
+    <div class="dias"><span>Dias de uso: ${cfg.diasUso.length} de 7<em>sem pressa, nada se perde</em></span><div class="bolinhas">${bolinhas}</div></div></div>
+    <div class="secao"><h4>${f===0?'Comece aqui':'Missão de agora'}</h4><span>${m.min}</span></div>
+    ${heroi}
+    <div class="secao"><h4>Sua jornada</h4><span>7 dias</span></div>
+    <div class="trilha">${itens}</div>
+    <div class="secao"><h4>Seus selos</h4><span>${f} de 7</span></div>
+    <div class="selos">${selos}</div>
+    ${avisoTeste}
+    <div style="height:24px"></div>`;
+
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const c = document.querySelector('#homeRolar circle.prog'); if (c) c.style.strokeDashoffset = c.dataset.alvo;
+    const b = document.querySelector('#homeRolar .barra-mini i'); if (b) b.style.width = b.dataset.w;
+  }));
+  if (estado === 'home2' && voltouDaMissao){ voltouDaMissao = false; setTimeout(()=>toast('Selo <b>Primeiro preço</b> guardado. Nível 2!'), 500); }
+}
+function seloMini(){ return `<div style="width:38px;height:38px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#ffe9a6,#e3b842 60%,#b98d1c);border:2px solid #fff;box-shadow:0 3px 8px -3px rgba(150,110,0,.6)">${svgIco('<circle cx="12" cy="8" r="6"/><path d="M8.2 13.4 7 22l5-3 5 3-1.2-8.6"/>','#5a4000',18)}</div>`; }
+
+/* ========== MISSÃO 1 · tela 1 ========== */
+const PRODUTOS = [['🍫','Brigadeiro'],['🍰','Bolo de pote'],['🎂','Bolo de chocolate'],['🥥','Beijinho'],['🟫','Brownie'],['✏️','Outro']];
+function renderChips(){
+  const box = document.getElementById('chipsProd');
+  box.innerHTML = PRODUTOS.map(([e,n]) => `<button class="chipp larga ${n===S.produto?'on':''}" data-p="${n}"><span class="emo">${e}</span>${n}${n==='Brigadeiro'?'<small style="font-weight:500;color:#5b6472;font-size:12.5px">o mais vendido em confeitaria</small>':''}<span class="sel">${svgIco(CHECK,'#fff',13).replace('stroke-width="2.1"','stroke-width="3.4"')}</span></button>`).join('');
+  box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    if (b.dataset.p !== 'Brigadeiro'){ toast('No protótipo só o brigadeiro tem receita. Na versão real, qualquer produto.'); return; }
+    S.produto = b.dataset.p; renderChips();
+  });
+}
+document.getElementById('btnMontar').onclick = () => ir('m1b');
+
+/* ========== carregando ========== */
+let carregT = [];
+function carregar(){
+  carregT.forEach(clearTimeout); carregT = [];
+  const es = document.querySelectorAll('.etapa'); es.forEach(e => e.classList.remove('ok'));
+  es.forEach((e,i) => carregT.push(setTimeout(()=>e.classList.add('ok'), 600 + i*650)));
+  carregT.push(setTimeout(()=>{ if (atual === 'm1b') ir('m1c'); }, 2700));
+}
+
+/* ========== MISSÃO 1 · tela 2 ========== */
+let outrosAbertos = false;
+function linhaIng(it, idx){
+  const usa = it.segueRende ? S.rende : it.usa;
+  const custo = it.preco * (usa / it.pacote);
+  return `<div class="ing"><div class="nome"><b>${it.nome}</b><small>Usa ${usa} ${it.un} · ${fmt(custo)} na receita</small>${it.mudou?'<div class="mudou">Preço seu ✓</div>':''}</div>
+    <div class="preco-ed" data-i="${idx}"><button class="val">${fmt(it.preco)} ${svgIco('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>','#5b6472',14)}</button><small>${it.pacTxt}</small></div></div>`;
+}
+function renderReceita(){
+  document.getElementById('rendeV').textContent = S.rende;
+  document.getElementById('rendeTxt').textContent = S.rende + ' unidades';
+  document.getElementById('ingPrincipais').innerHTML = ing.map((it,i)=> it.top ? linhaIng(it,i) : '').join('');
+  const out = document.getElementById('ingOutros');
+  out.innerHTML = ing.map((it,i)=> !it.top ? linhaIng(it,i) : '').join('');
+  out.style.display = outrosAbertos ? 'block' : 'none';
+  document.getElementById('btnMaisItens').style.display = outrosAbertos ? 'none' : 'flex';
+  const r = calc();
+  document.getElementById('custoRec').textContent = fmt(r.c);
+  document.getElementById('custoUn').textContent = fmt(r.u);
+  document.querySelectorAll('#v-m1c .preco-ed .val').forEach(btn => btn.onclick = () => editar(btn.parentElement));
+}
+function editar(box){
+  const i = +box.dataset.i, it = ing[i];
+  box.innerHTML = `<input value="${fmtN(it.preco)}" inputmode="decimal"><small>${it.pacTxt}</small>`;
+  const inp = box.querySelector('input'); inp.focus(); inp.select();
+  const ok = () => { const v = parseFloat(inp.value.replace(/\./g,'').replace(',','.')); if (v > 0 && Math.abs(v - it.preco) > 0.001){ it.preco = v; it.mudou = true; } renderReceita(); };
+  inp.onblur = ok; inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); };
+}
+document.getElementById('btnMaisItens').onclick = () => { outrosAbertos = true; renderReceita(); };
+document.getElementById('rMenos').onclick = () => { if (S.rende > 1){ S.rende--; renderReceita(); } };
+document.getElementById('rMais').onclick = () => { if (S.rende < 200){ S.rende++; renderReceita(); } };
+document.getElementById('btnVerPreco').onclick = () => ir('m1d');
+
+/* ========== MISSÃO 1 · tela 3 ========== */
+function renderPreco(){
+  const r = calc();
+  document.getElementById('precoGrande').textContent = fmtN(r.preco);
+  const partes = [ ['Custo de fazer', r.u, '#9fb3ae'], ['Gastos do mês (estimativa)', r.gastos, '#e3b842'], ['Seu lucro (15%)', r.lucro, '#00c9a7'] ];
+  document.getElementById('barra3').innerHTML = partes.map(p => `<i style="flex:${p[1]};background:${p[2]}"></i>`).join('');
+  document.getElementById('leg').innerHTML = partes.map(p => `<div><span class="q" style="background:${p[2]}"></span>${p[0]}<b>${fmt(p[1])}</b></div>`).join('');
+  const row = document.getElementById('hojeRow');
+  row.innerHTML = [1.00,1.50,2.00].map(v => `<button data-v="${v}" class="${S.cobraHoje===v?'on':''}">${fmt(v)}</button>`).join('') + `<button data-v="outro">Outro</button>`;
+  row.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.dataset.v === 'outro'){ toast('Abre o teclado numérico'); return; }
+    S.cobraHoje = +b.dataset.v; renderPreco();
+  });
+  const resp = document.getElementById('hojeResp');
+  if (S.cobraHoje){
+    const sobra = S.cobraHoje - r.u - S.cobraHoje * GASTOS_PADRAO;
+    const pct = sobra / S.cobraHoje;
+    resp.className = 'resp on ' + (pct < LUCRO ? 'ruim' : 'bom');
+    resp.innerHTML = sobra < 0
+      ? `A ${fmt(S.cobraHoje)} você <b>perde ${fmt(-sobra)}</b> em cada brigadeiro.`
+      : pct < LUCRO
+        ? `A ${fmt(S.cobraHoje)} sobram só <b>${fmt(sobra)}</b> por brigadeiro. Em 100 vendidos, ${fmt(sobra*100)}.`
+        : `Boa notícia: a ${fmt(S.cobraHoje)} sobram <b>${fmt(sobra)}</b> por brigadeiro. Em 100 vendidos, ${fmt(sobra*100)} pra você.`;
+  } else resp.className = 'resp';
+}
+document.getElementById('btnSelo').onclick = () => ir('cele');
+
+/* ========== celebração ========== */
+let voltouDaMissao = false;
+function abrirCele(){
+  document.getElementById('cele').classList.add('on');
+  const cf = document.getElementById('confete'); cf.innerHTML = '';
+  const cores = ['#00c9a7','#e3b842','#004d47','#ffffff','#7fe3cf','#f2d27a'];
+  for (let i=0;i<70;i++){
+    const p = document.createElement('i');
+    p.style.left = Math.random()*100 + '%';
+    p.style.background = cores[i % cores.length];
+    p.style.animationDuration = (1.6 + Math.random()*1.6) + 's';
+    p.style.animationDelay = (Math.random()*0.5) + 's';
+    p.style.transform = `rotate(${Math.random()*360}deg)`;
+    if (i % 3 === 0){ p.style.width = '7px'; p.style.height = '7px'; p.style.borderRadius = '50%'; }
+    cf.appendChild(p);
+  }
+  if (navigator.vibrate) try { navigator.vibrate(40); } catch(_){}
+}
+document.getElementById('sw').onclick = (e) => e.currentTarget.classList.toggle('on');
+document.getElementById('btnIrJornada').onclick = () => { voltouDaMissao = true; ir('home2'); };
+
+/* ========== missão 3 ========== */
+document.querySelectorAll('.sug').forEach(box => box.querySelectorAll('button').forEach(b => b.onclick = () => {
+  box.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  document.getElementById(box.dataset.alvo).value = b.textContent;
+}));
+const numBR = (s) => parseFloat(String(s).replace(/\./g,'').replace(',','.')) || 0;
+document.getElementById('btnM3').onclick = () => {
+  const vende = numBR(document.getElementById('inVende').value), gasta = numBR(document.getElementById('inGasta').value);
+  let gp = vende > 0 ? gasta / vende : GASTOS_PADRAO;
+  if (gp > 0.7) gp = 0.7;
+  const pctTxt = Math.round(gp*100);
+  document.getElementById('m3Sub').textContent = `Seus gastos são ${pctTxt}% do que você vende. A estimativa era 25%.`;
+  const prods = [ ['Brigadeiro', calc().u], ['Bolo de pote', 5.26], ['Beijinho', 0.62] ];
+  document.getElementById('m3Lista').innerHTML = prods.map(([n,u]) => {
+    const antes = u / (1 - GASTOS_PADRAO - LUCRO), depois = u / (1 - gp - LUCRO);
+    return `<div class="ad">${n}<span class="velho">${fmt(antes)}</span>${svgIco('<path d="M5 12h14M13 6l6 6-6 6"/>','#00c9a7',16)}<span class="novo">${fmt(depois)}</span></div>`;
+  }).join('');
+  ir('m3c');
+};
+
+/* ========== início ========== */
+renderChips();
+ir('home1');
+</script>
+</body>
+</html>

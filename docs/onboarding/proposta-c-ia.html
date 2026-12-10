@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precificaí · Proposta C: A IA monta para você</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --verde:#004d47; --verde2:#003833; --menta:#00c9a7; --amarelo:#e3b842; --fundo:#f4f6f5; --texto:#1a1a2e;
+  --cinza:#5d6673; --cinza2:#8a929c; --linha:#e2e8e6; --menta-cl:#e3f8f4; --amarelo-cl:#fbf4df; --verm:#c4432b; --verm-cl:#fdecea;
+  --raio:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'DM Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--texto);background:
+  radial-gradient(1200px 600px at 80% -10%,#d7efe9 0,transparent 60%),
+  radial-gradient(900px 500px at -10% 110%,#efe6c9 0,transparent 60%),#e8eeec;min-height:100vh}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,textarea{font-family:inherit;color:inherit}
+.stage{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:48px;padding:28px 20px}
+
+/* Roteiro lateral */
+.roteiro{width:300px;flex:none;align-self:center}
+.roteiro .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--verde);background:#fff;border:1px solid var(--linha);padding:5px 10px;border-radius:99px}
+.roteiro h1{font-size:28px;line-height:1.15;margin:14px 0 8px;color:var(--verde2);font-weight:800}
+.roteiro p{font-size:14px;line-height:1.5;color:var(--cinza)}
+.roteiro h2{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--cinza2);margin:22px 0 8px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav button{display:flex;align-items:center;gap:10px;text-align:left;font-size:14px;padding:8px 10px;border-radius:10px;color:var(--texto)}
+.nav button:hover{background:#ffffffaa}
+.nav button.on{background:#fff;box-shadow:0 1px 3px #0001;font-weight:700}
+.nav b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;background:var(--verde);color:#fff;font-size:11px;flex:none}
+.nav .f b{background:var(--amarelo);color:var(--verde2)}
+.roteiro .dica{margin-top:18px;font-size:12.5px;color:var(--cinza);background:#ffffff99;border:1px dashed #c9d3d0;border-radius:12px;padding:10px 12px;line-height:1.45}
+@media (max-width:860px){.roteiro{display:none}.stage{padding:0}}
+
+/* Celular */
+.phone{position:relative;width:390px;height:844px;flex:none;border-radius:54px;background:#0e1414;padding:12px;box-shadow:0 30px 80px #00383340,0 0 0 2px #2a3434 inset}
+.tela{position:relative;width:100%;height:100%;border-radius:43px;overflow:hidden;background:var(--fundo);display:flex;flex-direction:column}
+.status{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 28px 0 32px;font-size:15px;font-weight:700;z-index:5}
+.status .ic{display:flex;gap:6px;align-items:center}
+.ilha{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:118px;height:33px;background:#000;border-radius:20px;z-index:6}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#1a1a2e;opacity:.85;z-index:9}
+@media (max-width:420px){.phone{width:100vw;height:100vh;border-radius:0;padding:0;box-shadow:none}.tela{border-radius:0}.ilha{display:none}}
+
+#app{flex:1;display:flex;flex-direction:column;min-height:0}
+.rolar{flex:1;overflow-y:auto;padding:4px 20px 20px;scrollbar-width:none}
+.rolar::-webkit-scrollbar{display:none}
+.rodape{flex:none;padding:12px 20px 30px;background:linear-gradient(to top,var(--fundo) 75%,#f4f6f500)}
+.entra{animation:entra .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* Topo do app */
+.topo{display:flex;align-items:center;gap:10px;padding:4px 16px 10px;flex:none}
+.voltar{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--verde)}
+.voltar:hover{background:#0000000a}
+.topo .t{flex:1;font-size:13px;font-weight:600;color:var(--cinza)}
+.marca{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--verde);font-size:16px}
+.marca i{width:26px;height:26px;border-radius:8px;background:var(--verde);display:flex;align-items:center;justify-content:center;color:var(--menta);font-style:normal;font-size:15px}
+.passos{display:flex;gap:4px;width:110px}
+.passos span{flex:1;height:5px;border-radius:3px;background:#d6dedb}
+.passos span.ok{background:var(--menta)}
+.passos span.at{background:var(--verde)}
+
+/* Tipografia */
+.h1{font-size:27px;line-height:1.15;font-weight:800;color:var(--verde2);letter-spacing:-.01em}
+.sub{font-size:15.5px;line-height:1.45;color:var(--cinza);margin-top:8px}
+.rot{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--cinza2)}
+
+/* Botões */
+.btn{width:100%;height:56px;border-radius:16px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .08s,opacity .2s}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--verde);color:#fff;box-shadow:0 6px 18px #004d4733}
+.btn.pri:disabled{opacity:.35;box-shadow:none;cursor:default}
+.btn.sec{background:#fff;color:var(--verde);border:1.5px solid #cfdcd8}
+.btn.menta{background:var(--menta);color:var(--verde2)}
+.link{display:block;margin:12px auto 0;font-size:14.5px;font-weight:600;color:var(--verde);text-decoration:underline;text-underline-offset:3px}
+
+/* Tela 1: pedido */
+.caixa{position:relative;margin-top:20px;background:#fff;border-radius:20px;border:2px solid var(--linha);padding:16px 16px 56px;transition:border-color .2s,box-shadow .2s}
+.caixa.foco{border-color:var(--menta);box-shadow:0 0 0 4px #00c9a722}
+.caixa textarea{width:100%;border:0;outline:0;resize:none;font-size:20px;line-height:1.35;font-weight:600;height:84px;background:transparent}
+.caixa textarea::placeholder{color:#b3bbc2;font-weight:500}
+.mic{position:absolute;right:12px;bottom:10px;height:40px;padding:0 14px 0 10px;border-radius:99px;background:var(--menta-cl);color:var(--verde);font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+.mic small{font-weight:500;color:var(--cinza);font-size:11.5px}
+.cont{position:absolute;left:16px;bottom:18px;font-size:12px;color:var(--cinza2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{padding:10px 14px;border-radius:99px;background:#fff;border:1.5px solid var(--linha);font-size:14.5px;font-weight:600;color:var(--texto)}
+.chip:hover{border-color:var(--menta)}
+.privado{display:flex;gap:10px;align-items:flex-start;margin-top:22px;font-size:13px;line-height:1.45;color:var(--cinza)}
+.privado svg{flex:none;margin-top:1px;color:var(--verde)}
+.ouvindo{position:absolute;inset:0;background:#003833ee;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:20;animation:entra .2s}
+.ondas{display:flex;gap:6px;height:56px;align-items:center}
+.ondas span{width:7px;border-radius:4px;background:var(--menta);animation:onda 1s infinite ease-in-out}
+.ondas span:nth-child(2){animation-delay:.12s}.ondas span:nth-child(3){animation-delay:.24s}.ondas span:nth-child(4){animation-delay:.36s}.ondas span:nth-child(5){animation-delay:.48s}
+@keyframes onda{0%,100%{height:12px}50%{height:52px}}
+
+/* Tela 2: pensando */
+.orbe{width:120px;height:120px;border-radius:50%;margin:34px auto 22px;position:relative;background:radial-gradient(circle at 35% 30%,#7ff0dc,#00c9a7 45%,#004d47 100%);box-shadow:0 18px 50px #00c9a755;animation:pulsa 1.6s infinite ease-in-out}
+.orbe:after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid #00c9a755;animation:anel 1.6s infinite}
+.orbe svg{position:absolute;inset:0;margin:auto;color:#fff}
+@keyframes pulsa{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes anel{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
+.etapas{margin-top:26px;display:flex;flex-direction:column;gap:14px}
+.etapa{display:flex;gap:12px;align-items:flex-start;font-size:15.5px;color:#a7b0b8;transition:color .3s}
+.etapa .bola{width:26px;height:26px;border-radius:50%;border:2px solid #d3dbd8;flex:none;display:flex;align-items:center;justify-content:center;transition:all .3s}
+.etapa.at{color:var(--texto);font-weight:600}
+.etapa.at .bola{border-color:var(--menta);border-top-color:transparent;animation:gira .8s linear infinite}
+.etapa.ok{color:var(--texto)}
+.etapa.ok .bola{background:var(--menta);border-color:var(--menta);color:var(--verde2)}
+@keyframes gira{to{transform:rotate(360deg)}}
+.entendi{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.entendi span{font-size:12.5px;font-weight:700;background:var(--menta-cl);color:var(--verde);padding:5px 10px;border-radius:99px}
+.lento{margin-top:22px;font-size:13.5px;color:var(--cinza);background:#fff;border-radius:12px;padding:12px 14px;border:1px solid var(--linha);display:none}
+
+/* Tela 3: receita */
+.cab-receita{background:var(--verde);color:#fff;border-radius:22px;padding:18px 18px 16px;margin-top:6px;position:relative;overflow:hidden}
+.cab-receita:after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:#00c9a722}
+.fonte{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;background:#ffffff1f;padding:5px 10px;border-radius:99px;color:#bff3e9}
+.cab-receita h2{font-size:23px;line-height:1.15;margin:10px 0 4px;font-weight:800}
+.cab-receita .sub2{font-size:13.5px;color:#cde3df}
+.rende{display:flex;align-items:center;gap:10px;margin-top:14px;background:#ffffff14;border-radius:14px;padding:8px 8px 8px 14px}
+.rende .tx{flex:1;font-size:14px}
+.rende .tx b{font-size:18px}
+.pm{width:36px;height:36px;border-radius:10px;background:#ffffff22;color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lista{margin-top:14px;background:#fff;border-radius:20px;border:1px solid var(--linha);overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;padding:12px 10px 12px 16px;border-bottom:1px solid #eef2f0}
+.item:last-child{border-bottom:0}
+.item .nm{flex:1;min-width:0}
+.item .nm b{display:block;font-size:15px;font-weight:700}
+.item .nm small{font-size:12.5px;color:var(--cinza)}
+.item .vl{text-align:right;font-size:15px;font-weight:700}
+.item .vl small{display:block;font-size:11px;font-weight:700;color:var(--cinza2);text-transform:uppercase;letter-spacing:.04em}
+.item .vl small.meu{color:#0a8f78}
+.tirar{width:30px;height:30px;border-radius:9px;color:#9aa3ab;display:flex;align-items:center;justify-content:center;flex:none}
+.tirar:hover{background:var(--verm-cl);color:var(--verm)}
+.total{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#f8faf9;font-size:15px}
+.total b{font-size:18px}
+.conferido{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--cinza)}
+.conferido svg{color:#0a8f78;flex:none}
+.mais{display:flex;align-items:center;gap:8px;padding:13px 16px;font-size:14.5px;font-weight:700;color:var(--verde);border-top:1px solid #eef2f0;width:100%}
+
+/* Tela 4: conferir preços */
+.pontos{display:flex;gap:6px;margin-top:4px}
+.pontos span{height:6px;flex:1;border-radius:3px;background:#d6dedb}
+.pontos span.ok{background:var(--menta)}.pontos span.at{background:var(--verde)}
+.cartao{margin-top:18px;background:#fff;border-radius:26px;padding:22px 20px 20px;box-shadow:0 12px 40px #00383314;border:1px solid var(--linha)}
+.cartao .emoji{width:56px;height:56px;border-radius:16px;background:var(--amarelo-cl);display:flex;align-items:center;justify-content:center;color:#a17d12}
+.cartao h3{font-size:24px;font-weight:800;margin-top:14px;color:var(--verde2)}
+.cartao .uso{font-size:14px;color:var(--cinza);margin-top:4px}
+.peso{margin-top:12px;height:8px;border-radius:4px;background:#eef2f0;overflow:hidden}
+.peso i{display:block;height:100%;background:var(--amarelo);border-radius:4px}
+.peso-tx{font-size:12.5px;color:var(--cinza);margin-top:6px}
+.preco-grande{margin-top:18px;padding:16px;border-radius:18px;background:var(--fundo)}
+.preco-grande .v{font-size:40px;font-weight:800;letter-spacing:-.02em;color:var(--texto)}
+.preco-grande .q{font-size:14.5px;color:var(--cinza);margin-top:2px}
+.selo{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:12px;font-weight:700;color:#7a5d07;background:var(--amarelo-cl);padding:5px 9px;border-radius:8px}
+.campo-preco{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--menta);border-radius:16px;padding:6px 14px;margin-top:6px}
+.campo-preco span{font-size:26px;font-weight:800;color:var(--cinza2)}
+.campo-preco input{border:0;outline:0;font-size:34px;font-weight:800;width:100%;background:transparent}
+.aviso{margin-top:10px;font-size:13.5px;line-height:1.4;border-radius:12px;padding:10px 12px;display:flex;gap:8px}
+.aviso.am{background:var(--amarelo-cl);color:#6b5208}
+.aviso svg{flex:none;margin-top:1px}
+.botoes2{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.mini-custo{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:14px;color:var(--cinza);padding:0 4px}
+.mini-custo b{color:var(--texto);font-size:16px;transition:color .3s}
+.mini-custo b.pisca{color:#0a8f78}
+.anotado{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--verde2);color:#fff;font-weight:700;padding:14px 20px;border-radius:16px;display:flex;align-items:center;gap:8px;z-index:30;animation:anotado .9s forwards;pointer-events:none}
+@keyframes anotado{0%{opacity:0;transform:translate(-50%,-40%) scale(.9)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0}}
+
+/* Tela 5: preço */
+.salvo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0a8f78;background:var(--menta-cl);padding:5px 10px;border-radius:99px}
+.preco-card{margin-top:12px;border-radius:26px;padding:22px 20px;background:linear-gradient(150deg,#005a53,#003833);color:#fff;position:relative;overflow:hidden}
+.preco-card:before{content:"";position:absolute;width:220px;height:220px;right:-80px;top:-90px;border-radius:50%;background:#00c9a71f}
+.preco-card .l{font-size:14px;color:#bfe0da;font-weight:600}
+.preco-card .p{font-size:58px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:4px}
+.preco-card .p small{font-size:26px;font-weight:700;margin-right:4px}
+.preco-card .u{font-size:15px;color:#d8ece8}
+.barra{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:18px;background:#ffffff22}
+.barra i{display:block;height:100%}
+.partes{margin-top:14px;display:flex;flex-direction:column;gap:9px}
+.parte{display:flex;align-items:center;gap:10px;font-size:14.5px}
+.parte .c{width:12px;height:12px;border-radius:4px;flex:none}
+.parte .t{flex:1;color:#e3f1ee}
+.parte b{font-size:15px}
+.nota{margin-top:14px;background:var(--amarelo-cl);border-radius:16px;padding:13px 14px;font-size:13.5px;line-height:1.45;color:#5c4a12;display:flex;gap:10px}
+.nota svg{flex:none;margin-top:2px;color:#a17d12}
+.nota a{color:var(--verde);font-weight:700}
+.compara{margin-top:14px;background:#fff;border:1px solid var(--linha);border-radius:18px;padding:14px 16px}
+.compara label{font-size:14.5px;font-weight:700;display:block}
+.compara label small{font-weight:500;color:var(--cinza2)}
+.compara .lin{display:flex;align-items:center;gap:8px;margin-top:8px}
+.compara .lin span{font-weight:700;color:var(--cinza2)}
+.compara input{flex:1;height:44px;border-radius:12px;border:1.5px solid var(--linha);padding:0 12px;font-size:18px;font-weight:700;outline:0}
+.compara input:focus{border-color:var(--menta)}
+.compara .res{margin-top:10px;font-size:14px;line-height:1.45;display:none}
+.compara .res.ruim{display:block;color:var(--verm)}
+.compara .res.bom{display:block;color:#0a7a66}
+.lote{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lote div{background:#fff;border:1px solid var(--linha);border-radius:16px;padding:12px 14px}
+.lote small{font-size:12.5px;color:var(--cinza)}
+.lote b{display:block;font-size:19px;margin-top:2px}
+
+/* Comemoração */
+.festa{position:absolute;inset:0;z-index:40;background:#003833f2;color:#fff;display:flex;flex-direction:column;padding:70px 26px 34px;animation:entra .35s}
+.festa .trofeu{width:96px;height:96px;border-radius:30px;background:var(--amarelo);display:flex;align-items:center;justify-content:center;color:var(--verde2);margin:16px auto 22px;box-shadow:0 14px 40px #e3b84255;animation:pula .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pula{from{transform:scale(.3) rotate(-15deg)}to{transform:none}}
+.festa h2{font-size:30px;line-height:1.15;text-align:center;font-weight:800}
+.festa .pp{text-align:center;margin-top:10px;font-size:17px;color:#bfe0da}
+.festa .pp b{color:#fff}
+.escada{margin-top:30px;background:#ffffff12;border-radius:20px;padding:16px}
+.escada .slots{display:flex;gap:8px}
+.escada .slot{flex:1;height:64px;border-radius:14px;border:2px dashed #ffffff44;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;color:#ffffff99;text-align:center;padding:4px}
+.escada .slot.ok{border:0;background:var(--menta);color:var(--verde2);font-weight:700}
+.escada .slot.ok b{font-size:15px}
+.escada p{font-size:14px;margin-top:12px;color:#d8ece8;line-height:1.45}
+.teste{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:13px;color:#cfe3df;background:#ffffff0d;padding:10px 12px;border-radius:12px;line-height:1.4}
+.teste svg{flex:none;color:var(--amarelo)}
+.festa .esp{flex:1}
+.festa .link{color:#bff3e9}
+#confete{position:absolute;inset:0;pointer-events:none;z-index:50}
+
+/* Próximo */
+.reuso{margin-top:16px;background:#fff;border:1px solid var(--linha);border-radius:16px;padding:12px 14px;display:flex;gap:10px;font-size:13.5px;color:var(--cinza);line-height:1.45}
+.reuso svg{flex:none;color:#0a8f78;margin-top:1px}
+
+/* Tabela */
+.tabela{margin-top:14px;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 14px 40px #0038331a;border:1px solid var(--linha)}
+.tabela .th{background:var(--verde);color:#fff;padding:18px 18px 16px;position:relative}
+.tabela .th small{font-size:12px;color:#bfe0da;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.tabela .th input{display:block;width:100%;background:transparent;border:0;outline:0;color:#fff;font-size:23px;font-weight:800;margin-top:4px;border-bottom:1.5px dashed #ffffff55;padding-bottom:2px}
+.tabela .th .data{font-size:13px;color:#cde3df;margin-top:6px}
+.tl{display:flex;align-items:center;padding:14px 18px;border-bottom:1px dashed #e3e9e7}
+.tl:last-of-type{border-bottom:0}
+.tl .n{flex:1}
+.tl .n b{display:block;font-size:16px}
+.tl .n small{font-size:13px;color:var(--cinza)}
+.tl .pr{font-size:20px;font-weight:800;color:var(--verde)}
+.tabela .tf{background:#f6f9f8;padding:10px 18px;font-size:12px;color:var(--cinza2);display:flex;justify-content:space-between}
+.chave{display:flex;align-items:center;justify-content:space-between;margin-top:14px;background:#fff;border:1px solid var(--linha);border-radius:16px;padding:12px 14px;font-size:14.5px;font-weight:600}
+.chave small{display:block;font-weight:500;color:var(--cinza);font-size:12.5px}
+.sw{width:48px;height:28px;border-radius:14px;background:#cfd8d5;position:relative;transition:background .2s;flex:none}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .2s}
+.sw.on{background:var(--menta)}.sw.on:after{left:23px}
+.missoes{margin-top:18px}
+.missao{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--linha);border-radius:16px;padding:12px 14px;margin-top:8px}
+.missao .ico{width:38px;height:38px;border-radius:12px;background:var(--menta-cl);color:var(--verde);display:flex;align-items:center;justify-content:center;flex:none}
+.missao div{flex:1;font-size:14.5px;font-weight:700}
+.missao small{display:block;font-weight:500;color:var(--cinza);font-size:12.5px}
+.teste-cl{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:13px;color:var(--cinza);background:#fff;border:1px solid var(--linha);padding:10px 12px;border-radius:12px;line-height:1.4}
+.teste-cl svg{flex:none;color:#a17d12}
+.zap{background:#128c4a !important;box-shadow:0 6px 18px #128c4a33 !important}
+
+/* Falha */
+.falha-ico{width:64px;height:64px;border-radius:20px;background:var(--amarelo-cl);color:#a17d12;display:flex;align-items:center;justify-content:center;margin-top:12px}
+.opcao{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:1.5px solid var(--linha);border-radius:20px;padding:16px;margin-top:10px}
+.opcao:hover{border-color:var(--menta)}
+.opcao .ico{width:42px;height:42px;border-radius:13px;background:var(--menta-cl);color:var(--verde);display:flex;align-items:center;justify-content:center;flex:none}
+.opcao b{font-size:16px;display:block}
+.opcao small{font-size:13.5px;color:var(--cinza);line-height:1.4;display:block;margin-top:2px}
+.opcao .chips{margin-top:10px}
+.opcao .chip{padding:7px 12px;font-size:13.5px}
+.reco{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#0a8f78;margin-left:6px}
+
+#toast{position:absolute;left:20px;right:20px;bottom:96px;background:var(--texto);color:#fff;font-size:14px;line-height:1.4;padding:12px 14px;border-radius:14px;z-index:60;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="roteiro">
+    <span class="tag">Proposta C</span>
+    <h1>A IA monta para você</h1>
+    <p>A pessoa escreve o que vende do jeito dela. O app monta a receita, põe preços de mercado e pede só para conferir os 3 itens que mais pesam. Primeiro preço sem digitar nenhum número.</p>
+    <h2>Telas</h2>
+    <div class="nav" id="nav">
+      <button data-ir="pedido"><b>1</b>O que você vende?</button>
+      <button data-ir="pensando"><b>2</b>Pensando</button>
+      <button data-ir="receita"><b>3</b>Receita montada</button>
+      <button data-ir="precos"><b>4</b>Conferir 3 preços</button>
+      <button data-ir="resultado"><b>5</b>Seu preço</button>
+      <button data-ir="festa"><b>6</b>Comemoração</button>
+      <button data-ir="proximo"><b>7</b>Agora o próximo</button>
+      <button data-ir="tabela"><b>8</b>Tabela pronta (3 preços)</button>
+      <button data-ir="falha" class="f"><b>F</b>IA não respondeu</button>
+      <button data-ir="limite" class="f"><b>F</b>Limite do dia</button>
+    </div>
+    <div class="dica">Caminho feliz: toque no exemplo "Brigadeiro gourmet de 25 g" e siga. Os números são de verdade: preços médios da base do app e a mesma conta do Preço rápido (gastos estimados em 25% e lucro de 15%). Escrever outra coisa leva à tela de falha.</div>
+  </aside>
+
+  <div class="phone">
+    <div class="tela">
+      <div class="ilha"></div>
+      <div class="status"><span>9:41</span><span class="ic">
+        <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#1a1a2e"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1a1a2e"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#1a1a2e"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1a1a2e"/></svg>
+        <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="#1a1a2e" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="2" fill="#1a1a2e"/><rect x="24" y="4" width="1.6" height="4" rx=".8" fill="#1a1a2e" opacity=".4"/></svg>
+      </span></div>
+      <div id="app"></div>
+      <div id="toast"></div>
+      <canvas id="confete"></canvas>
+      <div class="homebar"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Dados fictícios (preços médios da base do app) ---------- */
+const GASTOS = 0.25, LUCRO = 0.15; // mesmo exemplo do Preço rápido: 2.000 de gastos / 8.000 de venda = 25%
+const FIM_TESTE = '17/12';
+
+// q = quanto vai na receita; bq/bp = como se compra (quantidade e preço); emb = 1 por porção
+const RECEITAS = {
+  brigadeiro: { nome:'Brigadeiro gourmet', tam:'25 g', porUm:'por brigadeiro de 25 g', un:'brigadeiro', uns:'brigadeiros', rende:22, fonte:'biblioteca',
+    fonteTx:'Receita comum, ajustada para 25 g', entendi:['Brigadeiro gourmet','Confeitaria','Unidade de 25 g'], icone:'doce',
+    itens:[
+      {n:'Leite condensado', qt:'1 lata (395 g)', q:395, bq:395, bp:7.50, bl:'a lata de 395 g'},
+      {n:'Chocolate meio amargo', qt:'100 g', q:100, bq:1000, bp:55.00, bl:'a barra de 1 kg'},
+      {n:'Creme de leite', qt:'meia caixinha (100 g)', q:100, bq:200, bp:5.00, bl:'a caixinha de 200 g'},
+      {n:'Chocolate granulado', qt:'80 g', q:80, bq:500, bp:18.00, bl:'o pacote de 500 g'},
+      {n:'Manteiga sem sal', qt:'1 colher de sopa (15 g)', q:15, bq:500, bp:28.00, bl:'o pote de 500 g'},
+      {n:'Forminha 4 pétalas', qt:'1 por doce', emb:1, bq:100, bp:12.00, bl:'o pacote com 100'}
+    ]},
+  bolo: { nome:'Bolo de pote ninho com morango', tam:'250 ml', porUm:'por pote de 250 ml', un:'pote', uns:'potes', rende:10, fonte:'ia',
+    fonteTx:'Montada pela IA para pote de 250 ml', entendi:['Bolo de pote','Confeitaria','Pote de 250 ml'], icone:'doce',
+    itens:[
+      {n:'Leite condensado', qt:'1 lata (395 g)', q:395, bq:395, bp:7.50, bl:'a lata de 395 g'},
+      {n:'Morango', qt:'300 g', q:300, bq:250, bp:6.00, bl:'a caixinha de 250 g'},
+      {n:'Pote 250 ml com tampa', qt:'1 por pote', emb:1, bq:25, bp:16.25, bl:'o pacote com 25'},
+      {n:'Leite Ninho', qt:'100 g', q:100, bq:800, bp:50.00, bl:'o pacote de 800 g'},
+      {n:'Creme de leite', qt:'1 caixinha (200 g)', q:200, bq:200, bp:5.00, bl:'a caixinha de 200 g'},
+      {n:'Ovos', qt:'3 ovos', q:3, bq:12, bp:9.60, bl:'a dúzia'},
+      {n:'Farinha de trigo', qt:'200 g', q:200, bq:1000, bp:5.50, bl:'o pacote de 1 kg'},
+      {n:'Leite integral', qt:'120 ml', q:120, bq:1000, bp:5.50, bl:'a caixa de 1 L'},
+      {n:'Açúcar refinado', qt:'150 g', q:150, bq:1000, bp:4.50, bl:'o pacote de 1 kg'}
+    ]},
+  brownie: { nome:'Brownie', tam:'60 g', porUm:'por brownie de 60 g', un:'brownie', uns:'brownies', rende:12, fonte:'biblioteca',
+    fonteTx:'Receita comum, ajustada para 60 g', entendi:['Brownie','Confeitaria','Pedaço de 60 g'], icone:'doce',
+    itens:[
+      {n:'Chocolate meio amargo', qt:'200 g', q:200, bq:1000, bp:55.00, bl:'a barra de 1 kg'},
+      {n:'Manteiga sem sal', qt:'150 g', q:150, bq:500, bp:28.00, bl:'o pote de 500 g'},
+      {n:'Saquinho para brownie', qt:'1 por pedaço', emb:1, bq:50, bp:15.00, bl:'o pacote com 50'},
+      {n:'Ovos', qt:'3 ovos', q:3, bq:12, bp:9.60, bl:'a dúzia'},
+      {n:'Chocolate em pó 50%', qt:'30 g', q:30, bq:200, bp:7.00, bl:'o pacote de 200 g'},
+      {n:'Açúcar refinado', qt:'200 g', q:200, bq:1000, bp:4.50, bl:'o pacote de 1 kg'},
+      {n:'Farinha de trigo', qt:'100 g', q:100, bq:1000, bp:5.50, bl:'o pacote de 1 kg'}
+    ]},
+  acai: { nome:'Açaí no copo', tam:'500 ml', porUm:'por copo de 500 ml', un:'copo', uns:'copos', rende:1, fonte:'ia',
+    fonteTx:'Montada pela IA: 500 ml com 3 acompanhamentos', entendi:['Açaí no copo','Açaí e sorvetes','Copo de 500 ml','3 acompanhamentos'], icone:'copo',
+    itens:[
+      {n:'Açaí batido', qt:'400 ml', q:400, bq:10000, bp:180.00, bl:'o balde de 10 L'},
+      {n:'Granola', qt:'30 g', q:30, bq:1000, bp:28.00, bl:'o pacote de 1 kg'},
+      {n:'Leite em pó', qt:'20 g', q:20, bq:800, bp:32.00, bl:'o pacote de 800 g'},
+      {n:'Copo 500 ml com tampa', qt:'1 por copo', emb:1, bq:50, bp:35.00, bl:'o pacote com 50'},
+      {n:'Banana', qt:'meia banana (60 g)', q:60, bq:1000, bp:5.00, bl:'o kg'},
+      {n:'Colher descartável', qt:'1 por copo', emb:1, bq:50, bp:4.00, bl:'o pacote com 50'}
+    ]},
+  marmita: { nome:'Marmita fitness', tam:'400 g', porUm:'por marmita de 400 g', un:'marmita', uns:'marmitas', rende:10, fonte:'ia',
+    fonteTx:'Montada pela IA para marmita de 400 g', entendi:['Marmita fitness','Marmitas','Marmita de 400 g'], icone:'prato',
+    itens:[
+      {n:'Peito de frango', qt:'1,2 kg', q:1200, bq:1000, bp:22.00, bl:'o kg'},
+      {n:'Brócolis', qt:'800 g', q:800, bq:1000, bp:14.00, bl:'o kg'},
+      {n:'Marmita 750 ml com tampa', qt:'1 por marmita', emb:1, bq:100, bp:85.00, bl:'o pacote com 100'},
+      {n:'Batata-doce', qt:'1 kg', q:1000, bq:1000, bp:6.00, bl:'o kg'},
+      {n:'Arroz integral', qt:'600 g', q:600, bq:1000, bp:9.00, bl:'o pacote de 1 kg'},
+      {n:'Azeite', qt:'4 colheres (60 ml)', q:60, bq:500, bp:40.00, bl:'a garrafa de 500 ml'},
+      {n:'Cenoura', qt:'300 g', q:300, bq:1000, bp:5.00, bl:'o kg'},
+      {n:'Alho', qt:'4 dentes (20 g)', q:20, bq:1000, bp:30.00, bl:'o kg'}
+    ]}
+};
+
+const EXEMPLOS = [['brigadeiro','Brigadeiro gourmet de 25 g'],['marmita','Marmita fitness 400 g'],['acai','Açaí 500 ml com 3 acompanhamentos'],['bolo','Bolo de pote 250 ml']];
+const TEXTO_EXEMPLO = {brigadeiro:'Brigadeiro gourmet de 25 g',marmita:'Marmita fitness 400 g',acai:'Açaí 500 ml com 3 acompanhamentos',bolo:'Bolo de pote ninho com morango 250 ml',brownie:'Brownie 60 g'};
+
+/* ---------- Estado ---------- */
+let S;
+function novo(){ S = { tela:'pedido', texto:'', chave:null, rec:null, meus:{}, fila:[], pos:0, editando:false, feitos:[], cobra:'', arred:true, loja:'Doces da Bia', falha:'lenta', festaFinal:false }; }
+novo();
+
+/* ---------- Utilidades ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const brl = v => 'R$ ' + (Math.round(v*100)/100).toFixed(2).replace('.', ',');
+const num = v => (Math.round(v*100)/100).toFixed(2).replace('.', ',');
+const r2 = v => Math.round(v*100 + 1e-7)/100;
+const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function entender(t){ t = norm(t);
+  if (/brig/.test(t)) return 'brigadeiro'; if (/acai/.test(t)) return 'acai'; if (/marmit|fitness/.test(t)) return 'marmita';
+  if (/bolo de pote|pote|ninho/.test(t)) return 'bolo'; if (/brown/.test(t)) return 'brownie'; return null; }
+function clonar(k){ const r = JSON.parse(JSON.stringify(RECEITAS[k])); r.chave = k; return r; }
+function precoItem(it){ const m = S.meus[it.n]; return m ? m : it.bp; }
+function qItem(it, rec){ return it.emb ? it.emb * rec.rende : it.q; }
+function custoItem(it, rec){ return precoItem(it) * qItem(it, rec) / it.bq; }
+function custoTotal(rec){ return rec.itens.reduce((a,it)=>a+custoItem(it,rec),0); }
+function calc(rec){
+  const custoUn = custoTotal(rec) / rec.rende;
+  const preco = r2(custoUn / (1 - GASTOS - LUCRO));
+  const custo = r2(custoUn), gastos = r2(preco*GASTOS), lucro = r2(preco - custo - gastos);
+  return { custoUn, preco, custo, gastos, lucro };
+}
+// Cartões: os itens que mais pesam até somar 3/4 do custo, no máximo 3; os que já têm o seu preço não viram cartão
+function montarFila(rec){
+  const tot = custoTotal(rec); const ord = rec.itens.slice().sort((a,b)=>custoItem(b,rec)-custoItem(a,rec));
+  const pegos = []; let soma = 0;
+  for (const it of ord){ if (pegos.length>=3 || soma/tot>=0.75) break; pegos.push(it); soma += custoItem(it,rec); }
+  return pegos.filter(it=>!S.meus[it.n]).map(it=>it.n);
+}
+function faltamConferir(){ const s=new Set(); S.feitos.forEach(f=>RECEITAS[f.chave].itens.forEach(it=>{ if(!S.meus[it.n]) s.add(it.n); })); return s.size; }
+const pelo = t => t.replace(/^a /,'pela ').replace(/^o /,'pelo ');
+const doDa = t => t.replace(/^a /,'da ').replace(/^o /,'do ');
+function arred(v){ return Math.ceil(v*10 - 1e-9)/10; }
+
+/* ---------- Ícones ---------- */
+const P = {
+  voltar:'<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+  check:'<polyline points="20 6 9 17 4 12"/>', x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  mic:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>',
+  brilho:'<path d="M12 2l2.2 6.3L20.5 10.5 14.2 12.7 12 19l-2.2-6.3L3.5 10.5l6.3-2.2z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
+  cadeado:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  livro:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  alerta:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+  relogio:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  mais:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  lista:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+  calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/>',
+  envio:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  baixar:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  presente:'<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+  trofeu:'<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/>',
+  carrinho:'<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
+  semnet:'<line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+  lapis:'<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+  grafico:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
+};
+const ic = (n, s=20, w=2.2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+
+function topo({voltar=true, titulo='', passo=0}={}){
+  const passos = passo ? `<div class="passos">${[1,2,3,4].map(i=>`<span class="${i<passo?'ok':i===passo?'at':''}"></span>`).join('')}</div>` : '';
+  return `<div class="topo">${voltar?`<button class="voltar" data-a="voltar" aria-label="Voltar">${ic('voltar',22)}</button>`:`<div class="marca"><i>P</i>Precificaí</div>`}<div class="t">${titulo}</div>${passos}</div>`;
+}
+const ordinal = () => `${S.feitos.length+1}º`;
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),2600); }
+
+/* ---------- Telas ---------- */
+const T = {};
+
+T.pedido = () => {
+  const prox = S.feitos.length>0;
+  const feitosK = S.feitos.map(f=>f.chave);
+  const ex = prox ? Object.keys(TEXTO_EXEMPLO).filter(k=>!feitosK.includes(k)).map(k=>[k,TEXTO_EXEMPLO[k]]) : EXEMPLOS;
+  return `${topo({voltar:prox, titulo: prox?`Seu ${ordinal()} preço`:'', passo:1})}
+  <div class="rolar entra">
+    <div class="h1">${prox?'Qual o próximo produto?':'O que você vende?'}</div>
+    <div class="sub">${prox?'Escreva do seu jeito. Leva uns 15 segundos.':'Escreva do seu jeito, com o tamanho se souber. A gente monta a receita e acha o preço.'}</div>
+    <div class="caixa" id="caixa">
+      <textarea id="txt" maxlength="80" placeholder="Ex.: brigadeiro gourmet de 25 g">${S.texto}</textarea>
+      <span class="cont" id="cont">${S.texto.length}/80</span>
+      <button class="mic" data-a="falar">${ic('mic',16)}Falar <small>(opcional)</small></button>
+    </div>
+    <div class="rot" style="margin-top:20px">${prox?'Sugestões para você':'Ou toque num exemplo'}</div>
+    <div class="chips">${ex.map(([k,t])=>`<button class="chip" data-a="exemplo" data-k="${k}">${t}</button>`).join('')}</div>
+    ${prox ? `<div class="reuso">${ic('check',18,2.6)}<div>Os preços que você conferiu já estão guardados. Se a receita usar algum deles, a gente nem pergunta de novo.</div></div>`
+           : `<div class="privado">${ic('cadeado',16)}<div>Para montar a receita, só o nome do produto vai para a IA. Seu nome, e-mail e telefone não saem do app.</div></div>`}
+  </div>
+  <div class="rodape">
+    <button class="btn pri" data-a="montar" id="montar" ${S.texto.trim().length<2?'disabled':''}>${ic('brilho',20)}Montar minha receita</button>
+    ${prox?'':'<button class="link" data-a="manual">Prefiro pôr o custo da receita eu mesmo</button>'}
+  </div>`;
+};
+
+T.pensando = () => `${topo({titulo:'', passo:1})}
+  <div class="rolar entra" style="text-align:left">
+    <div class="orbe">${ic('brilho',46,1.8)}</div>
+    <div class="h1" style="text-align:center;font-size:24px">Montando sua receita</div>
+    <div class="sub" style="text-align:center">"${S.texto.trim()}"</div>
+    <div class="etapas">
+      <div class="etapa" id="e1"><span class="bola"></span><div>Entendendo o que você vende<div class="entendi" id="ent"></div></div></div>
+      <div class="etapa" id="e2"><span class="bola"></span><div>Montando a receita e quanto rende</div></div>
+      <div class="etapa" id="e3"><span class="bola"></span><div>Buscando preços de mercado</div></div>
+    </div>
+    <div class="lento" id="lento">${ic('relogio',15)} Está demorando um pouco mais. A internet pode estar lenta. Em alguns segundos mostramos outros caminhos.</div>
+  </div>
+  <div class="rodape"><button class="link" data-a="cancelar" style="margin-top:0">Cancelar</button></div>`;
+
+T.receita = () => {
+  const r = S.rec, tot = custoTotal(r);
+  const linhas = r.itens.map((it,i)=>{
+    const c = custoItem(it,r), meu = !!S.meus[it.n];
+    const qt = it.emb ? `${qItem(it,r)} un · ${it.qt}` : it.qt;
+    return `<div class="item"><div class="nm"><b>${it.n}</b><small>${qt}</small></div>
+      <div class="vl">${brl(c)}<small class="${meu?'meu':''}">${meu?'seu preço':'mercado'}</small></div>
+      <button class="tirar" data-a="tirar" data-i="${i}" aria-label="Tirar ${it.n}">${ic('x',16)}</button></div>`;
+  }).join('');
+  return `${topo({titulo:`Seu ${ordinal()} preço`, passo:2})}
+  <div class="rolar entra">
+    <div class="cab-receita">
+      <span class="fonte">${ic(r.fonte==='ia'?'brilho':'livro',13)}${r.fonteTx}</span>
+      <h2>${r.nome}</h2>
+      <div class="sub2">A receita inteira. Mude o que for diferente da sua.</div>
+      <div class="rende"><div class="tx">Rende <b id="rendeN">${r.rende}</b> ${r.rende===1?r.un:r.uns} de ${r.tam}</div>
+        <button class="pm" data-a="rende" data-d="-1" aria-label="Menos">−</button><button class="pm" data-a="rende" data-d="1" aria-label="Mais">+</button></div>
+    </div>
+    <div class="lista">${linhas}
+      <button class="mais" data-a="addIng">${ic('mais',18)}Pôr outro ingrediente</button>
+      <div class="total"><span>Custo da receita inteira</span><b>${brl(tot)}</b></div>
+    </div>
+    <div class="conferido">${ic('check',16,2.6)}Conferido: as quantidades batem com ${r.rende} ${r.rende===1?r.un:r.uns} de ${r.tam}.</div>
+  </div>
+  <div class="rodape"><button class="btn pri" data-a="conferir">Está parecida. Conferir preços</button></div>`;
+};
+
+T.precos = () => {
+  const r = S.rec, n = S.fila[S.pos], it = r.itens.find(x=>x.n===n);
+  const tot = custoTotal(r), c = custoItem(it,r), pct = Math.round(c/tot*100);
+  const pontos = S.fila.map((_,i)=>`<span class="${i<S.pos?'ok':i===S.pos?'at':''}"></span>`).join('');
+  const ed = S.editando;
+  return `${topo({titulo:`Preço ${S.pos+1} de ${S.fila.length}`, passo:3})}
+  <div class="rolar entra" id="cartaoWrap">
+    <div class="pontos">${pontos}</div>
+    <div class="sub" style="margin-top:12px">Confira só ${S.fila.length===1?'o item que mais pesa':`os ${S.fila.length} itens que mais pesam`} no custo. Quanto você paga?</div>
+    <div class="cartao">
+      <div class="emoji">${ic('carrinho',26)}</div>
+      <h3>${it.n}</h3>
+      <div class="uso">Na receita: ${it.emb?`${qItem(it,r)} un (${it.qt})`:it.qt}</div>
+      <div class="peso"><i style="width:${pct}%"></i></div>
+      <div class="peso-tx">${pct}% do custo da receita</div>
+      ${ed ? `
+        <div class="rot" style="margin-top:18px">Quanto você paga ${pelo(it.bl)}?</div>
+        <div class="campo-preco"><span>R$</span><input id="novoPreco" inputmode="decimal" placeholder="${num(it.bp)}" autocomplete="off"></div>
+        <div id="avisoPreco"></div>
+        <div class="botoes2"><button class="btn pri" data-a="salvarPreco">Usar este preço</button><button class="btn sec" data-a="cancelarEd">Voltar</button></div>`
+      : `
+        <div class="preco-grande"><div class="v">${brl(precoItem(it))}</div><div class="q">${it.bl}</div>
+          <span class="selo">${ic('grafico',13)}Preço de mercado (média)</span></div>
+        <div class="botoes2"><button class="btn pri" data-a="okPreco">${ic('check',20,2.6)}Pago isso mesmo</button><button class="btn sec" data-a="editarPreco">Pago outro valor</button></div>`}
+    </div>
+    <div class="mini-custo"><span>Custo da receita</span><b id="miniCusto">${brl(tot)}</b></div>
+  </div>
+  <div class="rodape" style="padding-top:4px"><button class="link" data-a="pularPrecos" style="margin-top:0">Pular e usar o preço de mercado</button></div>`;
+};
+
+T.resultado = () => {
+  const r = S.rec, k = calc(r);
+  const pc = v => (v/k.preco*100).toFixed(1)+'%';
+  const usou = Object.keys(S.meus).filter(n=>r.itens.some(it=>it.n===n)).length;
+  return `${topo({titulo:`Seu ${S.feitos.length}º preço`, passo:4})}
+  <div class="rolar entra">
+    <span class="salvo">${ic('check',14,2.8)}Salvo no app</span>
+    <div class="preco-card">
+      <div class="l">${r.nome}: venda por</div>
+      <div class="p"><small>R$</small>${num(k.preco)}</div>
+      <div class="u">${r.porUm}</div>
+      <div class="barra"><i style="width:${pc(k.custo)};background:#e3b842"></i><i style="width:${pc(k.gastos)};background:#7fd8c8"></i><i style="width:${pc(k.lucro)};background:#00c9a7"></i></div>
+      <div class="partes">
+        <div class="parte"><span class="c" style="background:#e3b842"></span><span class="t">Paga os ingredientes e a embalagem</span><b>${brl(k.custo)}</b></div>
+        <div class="parte"><span class="c" style="background:#7fd8c8"></span><span class="t">Paga gás, luz, entrega e o resto do mês</span><b>${brl(k.gastos)}</b></div>
+        <div class="parte"><span class="c" style="background:#00c9a7"></span><span class="t">Fica para você: o lucro</span><b>${brl(k.lucro)}</b></div>
+      </div>
+    </div>
+    <div class="nota">${ic('alerta',18)}<div>Os gastos do mês ainda são uma estimativa (25% do que você vende). Quando puser os seus, o preço se ajusta sozinho. <a href="#" data-a="gastos">Pôr meus gastos (2 min)</a></div></div>
+    <div class="compara">
+      <label>Quanto você cobra hoje? <small>(opcional)</small></label>
+      <div class="lin"><span>R$</span><input id="cobra" inputmode="decimal" placeholder="ex.: 2,50" value="${S.cobra}"></div>
+      <div class="res" id="cobraRes"></div>
+    </div>
+    <div class="lote">
+      <div><small>Vendendo as ${r.rende} ${r.rende===1?r.un:r.uns}</small><b>${brl(k.preco*r.rende)}</b></div>
+      <div><small>Seu lucro na receita</small><b style="color:#0a8f78">${brl(k.lucro*r.rende)}</b></div>
+    </div>
+    <div class="conferido" style="margin-top:14px">${ic('check',16,2.6)}${usou?`${usou} ${usou===1?'preço conferido':'preços conferidos'} por você, o resto com preço de mercado. Dá para mudar tudo depois.`:'Todos com preço de mercado. Dá para mudar tudo depois.'}</div>
+  </div>
+  <div class="rodape"><button class="btn pri" data-a="continuar">Continuar</button></div>`;
+};
+
+T.festa = () => {
+  const n = S.feitos.length, ult = S.feitos[n-1];
+  const slots = [0,1,2].map(i=>{ const f=S.feitos[i];
+    return f?`<div class="slot ok"><b>${brl(f.preco)}</b>${f.nome.split(' ').slice(0,2).join(' ')}</div>`:`<div class="slot">${i+1}º preço</div>`; }).join('');
+  const titulo = n===1?'Seu primeiro preço está pronto!':n===2?'Mais um! Falta só 1':'Sua tabela está pronta!';
+  const texto = n===1?'Com 3 preços, sua tabela fica pronta para mandar no WhatsApp. Faltam 2.':n===2?'O próximo fecha sua tabela de preços.':'3 preços feitos. Agora é só mandar para os clientes.';
+  return `<div class="festa">
+    <div class="trofeu">${ic('trofeu',48,2)}</div>
+    <h2>${titulo}</h2>
+    <div class="pp">${ult.nome}: <b>${brl(ult.preco)}</b> ${ult.porUm}</div>
+    <div class="escada"><div class="slots">${slots}</div><p>${texto}</p></div>
+    ${n===1?`<div class="teste">${ic('presente',18)}<div>Você está no teste grátis: tudo liberado até ${FIM_TESTE}.</div></div>`:''}
+    <div class="esp"></div>
+    <button class="btn menta" data-a="${n>=3?'verTabela':'proximo'}">${n>=3?'Ver minha tabela':'Agora o próximo (15 s)'}</button>
+    <button class="link" data-a="irApp">Ver o app primeiro</button>
+  </div>`;
+};
+
+T.tabela = () => {
+  const linhas = S.feitos.map(f=>`<div class="tl"><div class="n"><b>${f.nome}</b><small>${f.porUm.replace('por ','')}</small></div><div class="pr">${brl(S.arred?arred(f.preco):f.preco)}</div></div>`).join('');
+  return `${topo({titulo:'Tabela de preços'})}
+  <div class="rolar entra">
+    <div class="h1" style="font-size:24px">Pronta para mandar</div>
+    <div class="sub">Toque no nome para pôr o do seu negócio.</div>
+    <div class="tabela">
+      <div class="th"><small>Tabela de preços</small><input id="loja" value="${S.loja}" aria-label="Nome do negócio"><div class="data">Dezembro de 2026</div></div>
+      ${linhas}
+      <div class="tf"><span>Encomendas pelo WhatsApp</span><span>feito no Precificaí</span></div>
+    </div>
+    <div class="chave"><div>Arredondar para cima<small>Fica mais fácil de cobrar: ${brl(S.feitos[0].preco)} vira ${brl(arred(S.feitos[0].preco))}</small></div><button class="sw ${S.arred?'on':''}" data-a="arred" aria-label="Arredondar"></button></div>
+    <div class="missoes"><div class="rot">Para deixar seus preços exatos</div>
+      <div class="missao"><span class="ico">${ic('calc',19)}</span><div>Pôr meus gastos do mês<small>Troca a estimativa de 25% pelos seus números · 2 min</small></div></div>
+      <div class="missao"><span class="ico">${ic('carrinho',19)}</span><div>Conferir os outros preços<small>${faltamConferir()} itens ainda com preço de mercado</small></div></div>
+    </div>
+    <div class="teste-cl">${ic('presente',18)}<div>Teste grátis até ${FIM_TESTE}. Depois, seus preços continuam aqui para ver. Para criar e mudar, é o Pro.</div></div>
+  </div>
+  <div class="rodape"><button class="btn pri zap" data-a="zap">${ic('envio',19)}Mandar no WhatsApp</button><button class="link" data-a="baixar">Baixar como imagem</button></div>`;
+};
+
+T.falha = () => {
+  const lim = S.falha==='limite';
+  const t = (S.texto||'torta capixaba da vó').trim();
+  return `${topo({titulo:'', passo:1})}
+  <div class="rolar entra">
+    <div class="falha-ico">${ic(lim?'relogio':'semnet',30)}</div>
+    <div class="h1" style="margin-top:14px;font-size:25px">${lim?'A IA já montou 10 receitas para você hoje':'A IA não respondeu a tempo'}</div>
+    <div class="sub">${lim?'Amanhã ela volta. Até lá, seu preço sai por um destes caminhos:':`Sem problema. Seu preço de "${t}" sai por um destes caminhos:`}</div>
+    <div class="opcao" data-a="parecida"><span class="ico">${ic('livro',20)}</span><div><b>Começar de uma receita parecida <span class="reco">mais rápido</span></b><small>Receitas prontas do app, com preços de mercado. Você ajusta.</small>
+      <div class="chips"><span class="chip" data-a="parecida" data-k="brigadeiro">Brigadeiro gourmet</span><span class="chip" data-a="parecida" data-k="bolo">Bolo de pote</span><span class="chip" data-a="parecida" data-k="brownie">Brownie</span></div></div></div>
+    <button class="opcao" data-a="lista"><span class="ico">${ic('lista',20)}</span><div><b>Tocar nos ingredientes que você usa</b><small>Lista dos ingredientes mais comuns de confeitaria, já com preço.</small></div></button>
+    <button class="opcao" data-a="manual"><span class="ico">${ic('calc',20)}</span><div><b>Já sei quanto gasto na receita</b><small>Dois números: quanto custa a receita e quantas ela rende.</small></div></button>
+  </div>
+  <div class="rodape">${lim?'<button class="btn sec" data-a="voltarPedido">Escrever outro produto</button>':'<button class="btn sec" data-a="tentar">Tentar de novo</button>'}</div>`;
+};
+T.limite = T.falha;
+
+/* ---------- Render e eventos ---------- */
+const app = $('#app');
+function ir(tela){
+  S.tela = tela; app.innerHTML = T[tela]();
+  const marcado = tela==='falha' ? (S.falha==='limite'?'limite':'falha') : (tela==='pedido' && S.feitos.length ? 'proximo' : tela);
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.ir===marcado));
+  const rol = $('.rolar', app); if (rol) rol.scrollTop = 0;
+  if (tela==='pedido') ligarPedido();
+  if (tela==='pensando') animarPensando();
+  if (tela==='precos' && S.editando) ligarPreco();
+  if (tela==='resultado') ligarCobra();
+  if (tela==='tabela') { const l=$('#loja'); l.addEventListener('input',()=>S.loja=l.value); }
+}
+
+function ligarPedido(){
+  const t = $('#txt'), cx = $('#caixa'), b = $('#montar');
+  t.addEventListener('focus',()=>cx.classList.add('foco')); t.addEventListener('blur',()=>cx.classList.remove('foco'));
+  t.addEventListener('input',()=>{ S.texto = t.value; $('#cont').textContent = `${t.value.length}/80`; b.disabled = t.value.trim().length<2; });
+  t.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); if(!b.disabled) acao('montar'); }});
+}
+
+let timers = [];
+function limparTimers(){ timers.forEach(clearTimeout); timers=[]; }
+function animarPensando(){
+  limparTimers();
+  const k = entender(S.texto); const falhar = !k;
+  const e = i => $('#e'+i);
+  const passo = (ms, f) => timers.push(setTimeout(f, ms));
+  passo(50, ()=>e(1).classList.add('at'));
+  passo(900, ()=>{ e(1).classList.replace('at','ok'); e(1).querySelector('.bola').innerHTML = ic('check',14,3);
+    if (k) $('#ent').innerHTML = RECEITAS[k].entendi.map(x=>`<span>${x}</span>`).join(''); e(2).classList.add('at'); });
+  if (falhar){
+    passo(2200, ()=>{ $('#lento').style.display='block'; });
+    passo(4200, ()=>{ S.falha='lenta'; ir('falha'); });
+    return;
+  }
+  passo(1900, ()=>{ e(2).classList.replace('at','ok'); e(2).querySelector('.bola').innerHTML = ic('check',14,3); e(3).classList.add('at'); });
+  passo(2700, ()=>{ e(3).classList.replace('at','ok'); e(3).querySelector('.bola').innerHTML = ic('check',14,3); });
+  passo(3150, ()=>{ S.chave=k; S.rec=clonar(k); ir('receita'); });
+}
+
+function ligarPreco(){
+  const inp = $('#novoPreco'); setTimeout(()=>inp.focus(), 60);
+  const it = S.rec.itens.find(x=>x.n===S.fila[S.pos]);
+  inp.addEventListener('input', ()=>{
+    const v = parseFloat(inp.value.replace(/\./g,'').replace(',','.'));
+    const av = $('#avisoPreco');
+    if (v>0 && (v > it.bp*3 || v < it.bp/3)) av.innerHTML = `<div class="aviso am">${ic('alerta',16)}<div>${v>it.bp?'Bem acima':'Bem abaixo'} do comum (${brl(it.bp)} ${it.bl}). Confira se é o preço ${doDa(it.bl)}.</div></div>`;
+    else av.innerHTML = '';
+  });
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') acao('salvarPreco'); });
+}
+
+function ligarCobra(){
+  const inp = $('#cobra'), res = $('#cobraRes'), k = calc(S.rec), r = S.rec;
+  const at = ()=>{ S.cobra = inp.value; const v = parseFloat(inp.value.replace(',','.'));
+    if (!(v>0)) { res.className='res'; return; }
+    const d = v - k.preco;
+    if (d < -0.004){ res.className='res ruim'; res.innerHTML = `Cobrando ${brl(v)}, falta ${brl(-d)} em cada ${r.un}. Na receita inteira, são ${brl(-d*r.rende)} a menos para você.`; }
+    else { res.className='res bom'; res.innerHTML = `Cobrando ${brl(v)}, você cobre tudo${d>0.004?` e ganha ${brl(d)} a mais em cada ${r.un}`:''}. Bom preço.`; }
+  };
+  inp.addEventListener('input', at); at();
+}
+
+function anotado(txt){ const d=document.createElement('div'); d.className='anotado'; d.innerHTML=ic('check',18,3)+txt; $('.tela').appendChild(d); setTimeout(()=>d.remove(),900); }
+
+function proximoCartao(){
+  S.editando=false;
+  if (S.pos < S.fila.length-1){ S.pos++; ir('precos'); }
+  else finalizarProduto();
+}
+function finalizarProduto(){
+  const k = calc(S.rec);
+  S.feitos = S.feitos.filter(f=>f.chave!==S.rec.chave);
+  S.feitos.push({chave:S.rec.chave, nome:S.rec.nome, porUm:S.rec.porUm, preco:k.preco});
+  S.cobra='';
+  ir('resultado');
+}
+
+function acao(a, el){
+  switch(a){
+    case 'exemplo': S.texto = TEXTO_EXEMPLO[el.dataset.k]; ir('pedido'); setTimeout(()=>{ const b=$('#montar'); if (b) b.animate([{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}],{duration:350}); },50); break;
+    case 'falar': {
+      const d=document.createElement('div'); d.className='ouvindo';
+      d.innerHTML=`<div class="ondas"><span></span><span></span><span></span><span></span><span></span></div><div style="font-size:20px;font-weight:700">Pode falar…</div><div style="font-size:14px;color:#bfe0da">Ex.: "brigadeiro gourmet de 25 gramas"</div>`;
+      $('.tela').appendChild(d);
+      setTimeout(()=>{ d.remove(); S.texto='Brigadeiro gourmet de 25 g'; ir('pedido'); toast('Entendi assim. Se não for isso, é só corrigir.'); }, 1900);
+      break; }
+    case 'montar': if (S.texto.trim().length>=2) ir('pensando'); break;
+    case 'cancelar': limparTimers(); ir('pedido'); break;
+    case 'voltar':
+      limparTimers();
+      if (S.tela==='precos' && S.editando) { S.editando=false; ir('precos'); break; }
+      if (S.tela==='precos' && S.pos>0) { S.pos--; ir('precos'); break; }
+      ir({pensando:'pedido',receita:'pedido',precos:'receita',tabela:'pedido',falha:'pedido'}[S.tela] || 'pedido');
+      break;
+    case 'rende': { const r=S.rec; r.rende=Math.max(1,Math.min(200,r.rende+Number(el.dataset.d))); ir('receita'); break; }
+    case 'tirar': { if (S.rec.itens.length<=1) { toast('A receita precisa de pelo menos 1 ingrediente.'); break; } const n=S.rec.itens[+el.dataset.i].n; S.rec.itens.splice(+el.dataset.i,1); ir('receita'); toast(`${n} saiu da receita.`); break; }
+    case 'addIng': toast('No app: busca com 1.800 ingredientes da base, já com preço de mercado.'); break;
+    case 'conferir': S.fila = montarFila(S.rec); S.pos=0; S.editando=false; if (!S.fila.length) { anotado('Já com os seus preços'); finalizarProduto(); } else ir('precos'); break;
+    case 'okPreco': { const n=S.fila[S.pos], it=S.rec.itens.find(x=>x.n===n); S.meus[n]=precoItem(it); anotado('Anotado'); setTimeout(proximoCartao, 380); break; }
+    case 'editarPreco': S.editando=true; ir('precos'); break;
+    case 'cancelarEd': S.editando=false; ir('precos'); break;
+    case 'salvarPreco': {
+      const v = parseFloat(($('#novoPreco').value||'').replace(/\./g,'').replace(',','.'));
+      if (!(v>0)) { toast('Digite quanto você paga. Ex.: 6,99'); break; }
+      const n=S.fila[S.pos]; S.meus[n]=v; anotado('Seu preço anotado'); setTimeout(proximoCartao, 380); break; }
+    case 'pularPrecos': S.editando=false; finalizarProduto(); break;
+    case 'gastos': toast('No app: abre "Gastos do mês" com 3 perguntas. O preço muda na hora.'); break;
+    case 'continuar': ir('festa'); confete(); break;
+    case 'proximo': S.texto=''; S.rec=null; ir('pedido'); break;
+    case 'verTabela': ir('tabela'); break;
+    case 'irApp': toast('No app: vai para o Início, com o cartão "Seu 2º preço" no topo.'); break;
+    case 'arred': S.arred=!S.arred; ir('tabela'); break;
+    case 'zap': toast('No app: abre o WhatsApp com a imagem da tabela e o texto pronto.'); break;
+    case 'baixar': toast('No app: salva a tabela como imagem na galeria.'); break;
+    case 'parecida': { const k = el.dataset.k || 'brigadeiro'; S.texto = TEXTO_EXEMPLO[k]; S.chave=k; S.rec=clonar(k); S.rec.fonteTx='Receita pronta do app'; S.rec.fonte='biblioteca'; ir('receita'); break; }
+    case 'lista': toast('No app: a lista do ramo (tela Montar receita de hoje), com preço de mercado em cada item.'); break;
+    case 'manual': toast('No app: Preço rápido só com 2 números (custo e rendimento). Os gastos do mês ficam para depois.'); break;
+    case 'tentar': ir('pensando'); break;
+    case 'voltarPedido': S.texto=''; ir('pedido'); break;
+  }
+}
+app.addEventListener('click', e=>{ const el = e.target.closest('[data-a]'); if (!el) return; e.preventDefault(); e.stopPropagation(); acao(el.dataset.a, el); });
+
+/* Roteiro: pular para qualquer tela com dados prontos */
+function prepararAte(tela){
+  limparTimers();
+  const base = () => { novo(); S.texto='Brigadeiro gourmet de 25 g'; S.chave='brigadeiro'; S.rec=clonar('brigadeiro'); };
+  const fazer = (k) => { S.rec=clonar(k); S.fila=montarFila(S.rec); S.fila.forEach(n=>{ const it=S.rec.itens.find(x=>x.n===n); S.meus[n]=precoItem(it); }); const c=calc(S.rec); S.feitos.push({chave:k,nome:S.rec.nome,porUm:S.rec.porUm,preco:c.preco}); };
+  switch(tela){
+    case 'pedido': novo(); ir('pedido'); break;
+    case 'pensando': base(); ir('pensando'); break;
+    case 'receita': base(); ir('receita'); break;
+    case 'precos': base(); S.fila=montarFila(S.rec); S.pos=0; ir('precos'); break;
+    case 'resultado': base(); fazer('brigadeiro'); S.rec=clonar('brigadeiro'); ir('resultado'); break;
+    case 'festa': base(); fazer('brigadeiro'); ir('festa'); confete(); break;
+    case 'proximo': base(); fazer('brigadeiro'); S.texto=''; ir('pedido'); break;
+    case 'tabela': base(); fazer('brigadeiro'); fazer('bolo'); fazer('brownie'); ir('tabela'); break;
+    case 'falha': novo(); S.texto='Torta capixaba da vó'; S.falha='lenta'; ir('falha'); break;
+    case 'limite': novo(); S.texto='Torta capixaba da vó'; S.falha='limite'; ir('falha'); break;
+  }
+}
+document.getElementById('nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if (b) prepararAte(b.dataset.ir); });
+
+
+/* ---------- Confete ---------- */
+function confete(){
+  const cv = $('#confete'), tela = $('.tela'); cv.width = tela.clientWidth; cv.height = tela.clientHeight;
+  const g = cv.getContext('2d'); const cores = ['#00c9a7','#e3b842','#ffffff','#7fd8c8','#f2d67a'];
+  const ps = Array.from({length:140},()=>({x:cv.width/2+(Math.random()-.5)*80, y:cv.height*0.28, vx:(Math.random()-.5)*11, vy:-Math.random()*11-3, r:Math.random()*6+4, a:Math.random()*6, va:(Math.random()-.5)*.3, c:cores[Math.random()*cores.length|0]}));
+  let f=0; (function loop(){ g.clearRect(0,0,cv.width,cv.height);
+    ps.forEach(p=>{ p.vy+=.32; p.vx*=.99; p.x+=p.vx; p.y+=p.vy; p.a+=p.va; g.save(); g.translate(p.x,p.y); g.rotate(p.a); g.fillStyle=p.c; g.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); g.restore(); });
+    if (++f<170) requestAnimationFrame(loop); else g.clearRect(0,0,cv.width,cv.height); })();
+}
+
+ir('pedido');
+</script>
+</body>
+</html>

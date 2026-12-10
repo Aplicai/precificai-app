@@ -56,3 +56,35 @@ export function rotaInicialDoPerfil({ perfil, temIngredientes, setupVisto, preco
   if (!temSegmento && !temNome && !setupVisto) return 'ProfileSetup';
   return precoRapidoVisto ? 'MainTabs' : 'PrecoRapido';
 }
+
+/** AsyncStorage: a pessoa adiou a Entrada ("Sair por agora" ou saiu sem terminar). Data ISO. */
+export const CHAVE_ENTRADA_ADIADA = 'entrada_adiada';
+
+/**
+ * Financeiro já preenchido? Conta nova já nasce com 1 linha de
+ * `configuracao` (trigger handle_new_user), então ela não conta: vale
+ * custo fixo, custo por venda ou mês com faturamento.
+ */
+export function temFinanceiro({ fixas, vars, fat } = {}) {
+  return (Array.isArray(fixas) && fixas.length > 0)
+    || (Array.isArray(vars) && vars.length > 0)
+    || (Array.isArray(fat) && fat.some((f) => Number(f?.valor) > 0));
+}
+
+/**
+ * Rota inicial do onboarding v2 (10/12/2026, docs/onboarding/contrato-v2.md).
+ * Vai sozinha para a Entrada só a conta nova de verdade:
+ *  - sem ingrediente, sem a missão 'entrada' concluída,
+ *  - que não adiou a Entrada ("Sair por agora"),
+ *  - sem Financeiro preenchido (quem já tem começa pelo app; a Jornada da
+ *    Home abre a Entrada com os valores dela),
+ *  - e que não está só para leitura (desconhecido = segue).
+ * Senão MainTabs. A tela de perfil e o Preço rápido saem do caminho da conta
+ * nova (continuam abertos pelo app). `rotaInicialDoPerfil` fica para quem a usa.
+ *
+ * @returns {'Entrada'|'MainTabs'}
+ */
+export function rotaInicialEntrada({ temIngredientes, entradaConcluida, adiada = false, financeiro = false, somenteLeitura = false }) {
+  if (temIngredientes || entradaConcluida || adiada || financeiro || somenteLeitura) return 'MainTabs';
+  return 'Entrada';
+}

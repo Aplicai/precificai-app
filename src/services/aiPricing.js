@@ -2,8 +2,10 @@
  * pricingSuggestion service (M1-23 — versão local sem IA)
  *
  * Sugestão de preço 100% local, sem chamada externa, sem custo.
- * Usa fórmula clássica de markup:
- *   preço = CMV / (1 − despVar% − despFix% − margem_alvo)
+ * Mesma conta do resto do app (calculations.buildPricingConfig +
+ * calcPrecoSugerido):
+ *   preço = CMV × (1 + margem_seguranca) / (1 − despVar% − despFix% − margem_alvo)
+ * Lucro padrão 15% (não 30%). Soma ≥ 100% → erro claro, sem preço enganoso.
  *
  * Também devolve:
  *   - preço psicológico (arredondado pra ,90 / ,99)
@@ -15,7 +17,17 @@
  * Mantém a mesma assinatura do antigo wrapper IA pra UI não precisar mudar.
  */
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
-import { formatPercentBR } from '../utils/calculations';
+import {
+  formatPercentBR, buildPricingConfig, calcMarkup, calcPrecoSugerido,
+} from '../utils/calculations';
+
+// Mesmo padrão de buildPricingConfig (lucro_desejado vazio → 15%).
+const LUCRO_PADRAO = 0.15;
+export const MSG_SOMA_INVIAVEL =
+  'A soma de gastos, taxas e lucro passou de 100% do preço. Revise o Financeiro.';
+const CONTEXTO_VAZIO = Object.freeze({
+  despesas_fixas_pct: 0, despesas_variaveis_pct: 0, margem_alvo: LUCRO_PADRAO, margem_seguranca: 0,
+});
 
 /**
  * Coleta contexto financeiro do usuário (despesas, lucro alvo).
@@ -23,7 +35,7 @@ import { formatPercentBR } from '../utils/calculations';
  * 15% se vazio) — usada só pro alerta de "margem baixa".
  */
 export async function gatherFinancialContext(db) {
-  if (!db) return { despesas_fixas_pct: 0, despesas_variaveis_pct: 0, margem_alvo: 0.3 };
+  if (!db) return { ...CONTEXTO_VAZIO };
 
   try {
     const [config, fixas, variaveis, fatRows] = await Promise.all([
@@ -33,31 +45,26 @@ export async function gatherFinancialContext(db) {
       db.getAllAsync('SELECT valor FROM faturamento_mensal').catch(() => []),
     ]);
 
-    const margem_alvo = Number(config?.lucro_desejado) || 0.3;
-    const totalFixas = (fixas || []).reduce((s, f) => s + (Number(f.valor) || 0), 0);
-    // Sessão 28.72 — AUDITORIA: o faturamento NÃO está em `configuracao` (coluna
-    // sempre null) — mora na TABELA `faturamento_mensal` (12 linhas). Usamos a
-    // MÉDIA dos meses preenchidos (>0), idêntico a FinanceiroConfigScreen:473 e
-    // HomeScreen. Antes: faturamento=0 → despesas_fixas_pct=0 → preço sugerido
-    // nunca cobria os custos fixos.
-    const mesesComFat = (fatRows || []).filter((f) => Number(f.valor) > 0);
-    const faturamento = mesesComFat.length > 0
-      ? mesesComFat.reduce((s, f) => s + Number(f.valor), 0) / mesesComFat.length
-      : 0;
-    const despesas_fixas_pct = faturamento > 0 ? totalFixas / faturamento : 0;
-    const despesas_variaveis_pct = (variaveis || []).reduce(
-      (s, v) => s + (Number(v.percentual) || 0),
-      0,
-    );
+    // Fonte única: buildPricingConfig (faturamento = média dos meses > 0,
+    // fixos% = total fixas / faturamento, lucro vazio → 15%, margem de
+    // segurança da configuracao). Sem clamp em 95%: soma ≥ 100% é tratada em
+    // suggestPrice com aviso, nunca escondendo custo.
+    const cfg = buildPricingConfig({
+      cfgs: config ? [config] : [],
+      fixas: Array.isArray(fixas) ? fixas : [],
+      vars: Array.isArray(variaveis) ? variaveis : [],
+      fat: Array.isArray(fatRows) ? fatRows : [],
+    });
 
     return {
-      margem_alvo: clamp(margem_alvo, 0, 0.95),
+      margem_alvo: cfg.lucroDesejado,
       margem_meta: resolverMargemMeta(config?.lucro_desejado),
-      despesas_fixas_pct: clamp(despesas_fixas_pct, 0, 0.95),
-      despesas_variaveis_pct: clamp(despesas_variaveis_pct, 0, 0.95),
+      margem_seguranca: Math.max(0, cfg.margemSeguranca || 0),
+      despesas_fixas_pct: Math.max(0, cfg.despFixasPerc || 0),
+      despesas_variaveis_pct: Math.max(0, cfg.despVarPerc || 0),
     };
   } catch {
-    return { despesas_fixas_pct: 0, despesas_variaveis_pct: 0, margem_alvo: 0.3 };
+    return { ...CONTEXTO_VAZIO };
   }
 }
 
@@ -107,14 +114,16 @@ export async function getHistoricoVendas(db, produtoId) {
 /**
  * Sugere preço de venda usando fórmula local (sem IA, sem chamada externa).
  *
- * Fórmula: preço = CMV / (1 − despVar% − despFix% − margem_alvo)
+ * Fórmula (igual a calcPrecoSugerido): preço = CMV × (1 + margem_seguranca) /
+ *   (1 − despVar% − despFix% − margem_alvo). Soma ≥ 100% → throw MSG_SOMA_INVIAVEL.
  *
  * @param {Object} input
  * @param {string} input.produto_nome
  * @param {string} [input.categoria]
  * @param {number} input.cmv
  * @param {number} [input.preco_atual]
- * @param {number} [input.margem_alvo]            (0..1, ex: 0.3 = 30%)
+ * @param {number} [input.margem_alvo]            (0..1, ex: 0.15 = 15%); vazio → 15%
+ * @param {number} [input.margem_seguranca]       (0..1) perdas, infla o CMV (configuracao.margem_seguranca)
  * @param {number} [input.margem_meta]            meta de margem da conta (0..1); vazio → 15%
  * @param {number} [input.despesas_fixas_pct]     (0..1)
  * @param {number} [input.despesas_variaveis_pct] (0..1)
@@ -124,9 +133,10 @@ export async function getHistoricoVendas(db, produtoId) {
  */
 export async function suggestPrice(input) {
   const cmv = Math.max(0, Number(input?.cmv) || 0);
-  const despVar = clamp(Number(input?.despesas_variaveis_pct) || 0, 0, 0.95);
-  const despFix = clamp(Number(input?.despesas_fixas_pct) || 0, 0, 0.95);
-  const margemAlvo = clamp(Number(input?.margem_alvo) || 0.3, 0, 0.9);
+  const despVar = Math.max(0, finite(input?.despesas_variaveis_pct));
+  const despFix = Math.max(0, finite(input?.despesas_fixas_pct));
+  const margemAlvo = clamp(Number(input?.margem_alvo) || LUCRO_PADRAO, 0, 0.9);
+  const margemSeg = Math.max(0, finite(input?.margem_seguranca));
   const precoMedioCat = Number(input?.preco_medio_categoria) || 0;
   const precoAtual = Number(input?.preco_atual) || 0;
   const nome = (input?.produto_nome || 'este produto').trim();
@@ -139,26 +149,23 @@ export async function suggestPrice(input) {
     throw new Error('Adicione o custo do produto (CMV) antes de calcular a sugestão.');
   }
 
-  // Denominador da fórmula de markup
-  const denom = 1 - despVar - despFix - margemAlvo;
-
-  let precoSugerido;
-  let margemResultante;
-
-  if (denom <= 0.05) {
-    // Margem alvo + despesas consomem ≥95% do preço — fórmula instável.
-    // Cai pro break-even × (1 + margem_alvo) como fallback razoável.
-    const piso = cmv / Math.max(0.05, 1 - despVar - despFix);
-    precoSugerido = piso * (1 + margemAlvo);
-    margemResultante = (precoSugerido - cmv - (despVar + despFix) * precoSugerido) / precoSugerido;
-    alertas.push(
-      `Suas despesas (${pct(despVar + despFix)}) somadas à margem alvo (${pct(margemAlvo)}) ` +
-      `passam de 95% do preço. Considere reduzir despesas ou margem alvo pra um cálculo mais firme.`,
-    );
-  } else {
-    precoSugerido = cmv / denom;
-    margemResultante = margemAlvo; // por construção
+  // Mesma conta do app: calcMarkup devolve 0 quando gastos + taxas + lucro
+  // somam 100% ou mais. Nesse caso não existe preço que cubra tudo: avisamos
+  // em vez de inventar um número que esconde custo.
+  const markup = calcMarkup(despFix, despVar, margemAlvo);
+  if (!(markup > 0)) {
+    throw new Error(MSG_SOMA_INVIAVEL);
   }
+  const somaPerc = despVar + despFix + margemAlvo;
+  if (somaPerc >= 0.7) {
+    alertas.push(
+      `Gastos, taxas e lucro somam ${pct(somaPerc)} do preço. ` +
+      'Sobra pouco para pagar os ingredientes. Vale revisar o Financeiro.',
+    );
+  }
+
+  const cmvProtegido = cmv * (1 + margemSeg);
+  let precoSugerido = calcPrecoSugerido(cmv, markup, margemSeg);
 
   // Arredondamento — preço comercial em centavos
   precoSugerido = Math.round(precoSugerido * 100) / 100;
@@ -170,9 +177,10 @@ export async function suggestPrice(input) {
   const faixaMin = Math.round(precoSugerido * 0.9 * 100) / 100;
   const faixaMax = Math.round(precoSugerido * 1.1 * 100) / 100;
 
-  // Recalcula margem resultante (caso tenha caído no fallback)
+  // Margem resultante sobre o preço arredondado (custo já com a margem de
+  // segurança, como no resto do app).
   const margemFinal =
-    (precoSugerido - cmv - (despVar + despFix) * precoSugerido) / precoSugerido;
+    (precoSugerido - cmvProtegido - (despVar + despFix) * precoSugerido) / precoSugerido;
 
   // Racional em pt-BR
   const racional = montarRacional({
@@ -182,6 +190,7 @@ export async function suggestPrice(input) {
     despVar,
     despFix,
     margemAlvo,
+    margemSeg,
     precoSugerido,
     margemFinal,
   });
@@ -190,13 +199,13 @@ export async function suggestPrice(input) {
   // "Margem baixa" = abaixo da meta da conta (fonte única: utils/margemMeta).
   if (isMargemBaixa(margemFinal, input?.margem_meta)) {
     alertas.push(
-      `Margem real de ${pct(margemFinal)} — pouca folga pra imprevistos. ` +
+      `Margem real de ${pct(margemFinal)}: pouca folga pra imprevistos. ` +
       `Considere subir a margem alvo ou reduzir custos.`,
     );
   }
   if (margemAlvo > 0.5) {
     alertas.push(
-      `Margem alvo alta (${pct(margemAlvo)}) — confirme se o mercado aceita esse preço.`,
+      `Margem alvo alta (${pct(margemAlvo)}). Confirme se o mercado aceita esse preço.`,
     );
   }
   if (precoMedioCat > 0) {
@@ -235,6 +244,11 @@ export async function suggestPrice(input) {
 }
 
 // === Helpers ==============================================================
+
+function finite(n) {
+  const v = Number(n);
+  return Number.isFinite(v) ? v : 0;
+}
 
 function clamp(n, lo, hi) {
   if (!Number.isFinite(n)) return lo;
@@ -276,14 +290,15 @@ function psyco(preco) {
   return Math.round(melhor * 100) / 100;
 }
 
-function montarRacional({ nome, categoria, cmv, despVar, despFix, margemAlvo, precoSugerido, margemFinal }) {
+function montarRacional({ nome, categoria, cmv, despVar, despFix, margemAlvo, margemSeg = 0, precoSugerido, margemFinal }) {
   const partes = [];
   partes.push(
     `Pra ${nome}${categoria ? ` (${categoria})` : ''} com custo de ${formatBRL(cmv)}, ` +
     `o preço sugerido é ${formatBRL(precoSugerido)}.`,
   );
   partes.push(
-    `Cálculo: CMV ÷ (1 − despesas variáveis ${pct(despVar)} − ` +
+    (margemSeg > 0 ? `Cálculo: CMV + ${pct(margemSeg)} de perdas, ` : 'Cálculo: CMV ') +
+    `÷ (1 − despesas variáveis ${pct(despVar)} − ` +
     `despesas fixas ${pct(despFix)} − margem alvo ${pct(margemAlvo)}).`,
   );
   partes.push(

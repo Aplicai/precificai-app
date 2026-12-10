@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precificaí · Onboarding Proposta A: Conversa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --verde:#004d47; --verde-esc:#003833; --menta:#00c9a7; --amarelo:#e3b842;
+    --fundo:#f4f6f5; --texto:#1a1a2e; --cinza:#5f6b6a; --cinza2:#8a9593; --linha:#e2e8e6;
+    --menta-claro:#e3f8f3; --verde-claro:#e8f1f0; --amarelo-claro:#fbf4df; --vermelho:#c2410c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--texto);
+    background:radial-gradient(1200px 700px at 70% 10%,#dff3ee 0,#eef2f1 45%,#e6ebea 100%);
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input{font-family:inherit}
+  .stage{display:flex;gap:40px;align-items:center}
+
+  /* Painel lateral */
+  .panel{width:300px;align-self:stretch;display:flex;flex-direction:column;gap:14px;padding-top:8px}
+  .panel h1{font-size:20px;font-weight:800;color:var(--verde-esc);line-height:1.2}
+  .panel .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--verde);background:#d4efe8;padding:4px 8px;border-radius:999px;margin-bottom:8px}
+  .panel p.lead{font-size:13.5px;color:var(--cinza);line-height:1.45}
+  .card-p{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,56,51,.06)}
+  .card-p h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--cinza2);margin-bottom:8px}
+  .jump{display:flex;flex-direction:column;gap:2px}
+  .jump button{text-align:left;font-size:13.5px;padding:7px 10px;border-radius:10px;color:var(--texto);display:flex;gap:8px;align-items:center}
+  .jump button:hover{background:var(--fundo)}
+  .jump button.on{background:var(--verde-claro);color:var(--verde);font-weight:700}
+  .jump .n{width:20px;height:20px;border-radius:50%;background:var(--fundo);font-size:11px;display:grid;place-items:center;font-weight:700;color:var(--cinza)}
+  .jump button.on .n{background:var(--verde);color:#fff}
+  .note-t{font-size:14px;font-weight:700;margin-bottom:6px;color:var(--verde-esc)}
+  .note-b{font-size:13px;line-height:1.5;color:var(--cinza)}
+  .note-b b{color:var(--texto)}
+  .note-db{margin-top:10px;font-size:12px;line-height:1.5;background:var(--fundo);border-radius:10px;padding:8px 10px;color:var(--cinza)}
+  .note-db code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--verde)}
+  .toggles{display:flex;flex-direction:column;gap:8px;font-size:13px}
+  .toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+  .toggles input{accent-color:var(--verde);width:16px;height:16px}
+  .reset{font-size:13px;font-weight:600;color:var(--verde);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
+
+  /* Telefone */
+  .phone{width:414px;height:868px;border-radius:60px;background:#0d1413;padding:12px;position:relative;
+    box-shadow:0 0 0 2px #2b3533,0 30px 80px rgba(0,40,36,.28),0 8px 24px rgba(0,0,0,.18);flex-shrink:0}
+  .screen{width:390px;height:844px;border-radius:48px;overflow:hidden;background:var(--fundo);position:relative}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:30}
+  .status{position:absolute;top:0;left:0;right:0;height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0 38px;font-size:15px;font-weight:700;z-index:20;color:var(--texto)}
+  .status .ic{display:flex;gap:6px;align-items:center}
+  #app{position:absolute;top:50px;left:0;right:0;bottom:0}
+  canvas#confete{position:absolute;inset:0;pointer-events:none;z-index:40}
+
+  .view{position:absolute;inset:0;display:flex;flex-direction:column}
+  .view.in{animation:entra .36s cubic-bezier(.2,.8,.2,1)}
+  .view.volta{animation:volta .32s cubic-bezier(.2,.8,.2,1)}
+  @keyframes entra{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+  @keyframes volta{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+
+  .top{display:flex;align-items:center;gap:12px;padding:8px 16px 6px}
+  .back{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--verde);flex-shrink:0}
+  .back:hover{background:#e7ecea}
+  .back[disabled]{opacity:0;pointer-events:none}
+  .prog{flex:1;display:flex;flex-direction:column;gap:6px}
+  .bars{display:flex;gap:5px}
+  .bars i{flex:1;height:6px;border-radius:6px;background:#dbe3e1;overflow:hidden;position:relative}
+  .bars i.f::after{content:"";position:absolute;inset:0;background:var(--menta);border-radius:6px}
+  .bars i.c::after{content:"";position:absolute;inset:0;background:var(--menta);border-radius:6px;animation:enche .5s ease-out both}
+  @keyframes enche{from{transform:translateX(-100%)}to{transform:none}}
+  .prog span{font-size:12px;font-weight:600;color:var(--cinza2)}
+  .skip{width:40px}
+
+  .body{flex:1;overflow-y:auto;padding:6px 22px 18px;scrollbar-width:none}
+  .body::-webkit-scrollbar{display:none}
+  .foot{padding:10px 20px 30px;background:linear-gradient(to top,var(--fundo) 75%,rgba(244,246,245,0));display:flex;flex-direction:column;gap:6px}
+  .cta{height:58px;border-radius:18px;background:var(--verde);color:#fff;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;
+    box-shadow:0 6px 16px rgba(0,77,71,.28);transition:transform .12s,background .2s,box-shadow .2s;width:100%}
+  .cta:active{transform:scale(.98)}
+  .cta[disabled]{background:#b9c7c4;box-shadow:none;cursor:not-allowed}
+  .ghost{height:48px;border-radius:14px;color:var(--verde);font-size:15.5px;font-weight:700;width:100%}
+  .ghost:hover{background:#e7ecea}
+
+  /* Conversa */
+  .who{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
+  .av{width:32px;height:32px;border-radius:11px;background:var(--verde);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;position:relative;flex-shrink:0}
+  .av::after{content:"";position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:var(--menta);border:2px solid var(--fundo)}
+  .who span{font-size:13px;font-weight:700;color:var(--verde)}
+  h1.q{font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:var(--texto);margin-bottom:8px}
+  p.sub{font-size:15.5px;line-height:1.45;color:var(--cinza);margin-bottom:18px}
+  .trail{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}
+  .me{align-self:flex-end;background:var(--verde);color:#fff;padding:9px 14px;border-radius:18px 18px 4px 18px;font-size:14.5px;font-weight:600;max-width:80%}
+  .bot{display:flex;gap:8px;align-items:flex-end;max-width:92%}
+  .bot .av{width:26px;height:26px;border-radius:9px;font-size:12px}
+  .bot .av::after{width:8px;height:8px}
+  .bot p{background:#fff;padding:10px 14px;border-radius:18px 18px 18px 4px;font-size:14.5px;line-height:1.4;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .fb{min-height:0}
+  .fb .bot{margin-top:14px;animation:pop .35s cubic-bezier(.2,1.4,.4,1) both}
+  .fb .bot p{background:var(--menta-claro);color:var(--verde-esc);font-weight:600}
+  @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+  .typing{display:inline-flex;gap:4px;padding:12px 14px;background:#fff;border-radius:18px 18px 18px 4px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--cinza2);animation:dot 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes dot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+
+  /* Chips */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chip{min-height:62px;border-radius:16px;background:#fff;border:1.5px solid var(--linha);display:flex;align-items:center;gap:10px;padding:10px 12px;text-align:left;font-size:15px;font-weight:600;
+    transition:border-color .15s,background .15s,transform .1s;position:relative}
+  .chip:hover{border-color:#b8cbc7}
+  .chip:active{transform:scale(.98)}
+  .chip .e{font-size:24px;width:30px;text-align:center;flex-shrink:0}
+  .chip.sel{border-color:var(--verde);background:var(--verde-claro);color:var(--verde-esc)}
+  .chip.sel::after{content:"";position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--verde) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/11px no-repeat}
+  .field{width:100%;height:56px;border-radius:16px;border:1.5px solid var(--linha);background:#fff;padding:0 16px;font-size:16px;color:var(--texto);outline:none;transition:border-color .15s}
+  .field:focus{border-color:var(--verde)}
+  .field-l{font-size:13px;font-weight:600;color:var(--cinza);margin:16px 0 6px}
+
+  /* Pensando */
+  .think{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 30px 80px;text-align:center}
+  .orb{width:92px;height:92px;border-radius:30px;background:var(--verde);display:grid;place-items:center;color:#fff;font-weight:800;font-size:38px;position:relative;margin-bottom:28px;animation:respira 1.6s ease-in-out infinite}
+  .orb::before{content:"";position:absolute;inset:-10px;border-radius:38px;border:2px solid var(--menta);opacity:.5;animation:onda 1.6s ease-out infinite}
+  @keyframes respira{50%{transform:scale(1.05)}}
+  @keyframes onda{from{transform:scale(.9);opacity:.7}to{transform:scale(1.25);opacity:0}}
+  .think h2{font-size:23px;font-weight:800;line-height:1.2;margin-bottom:24px;letter-spacing:-.01em}
+  .steps{display:flex;flex-direction:column;gap:14px;width:100%;max-width:290px}
+  .stp{display:flex;align-items:center;gap:12px;font-size:15.5px;font-weight:600;color:var(--cinza2);transition:color .3s}
+  .stp .ck{width:26px;height:26px;border-radius:50%;border:2px solid #cdd8d5;display:grid;place-items:center;flex-shrink:0;transition:all .3s}
+  .stp.run{color:var(--texto)}
+  .stp.run .ck{border-color:var(--menta);border-top-color:transparent;animation:gira .8s linear infinite}
+  .stp.ok{color:var(--texto)}
+  .stp.ok .ck{background:var(--menta);border-color:var(--menta)}
+  .stp.warn{color:#8a6500}
+  .stp.warn .ck{background:var(--amarelo);border-color:var(--amarelo)}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  .think small{margin-top:26px;font-size:13px;color:var(--cinza2)}
+
+  /* Receita */
+  .list{background:#fff;border-radius:20px;padding:4px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #eef2f1}
+  .row:last-child{border-bottom:none}
+  .dot{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex-shrink:0;background:var(--fundo)}
+  .row .nm{flex:1;font-size:15.5px;font-weight:600;line-height:1.25}
+  .row .nm small{display:block;font-size:12.5px;color:var(--cinza2);font-weight:500;margin-top:2px}
+  .row .qt{font-size:15px;font-weight:700;color:var(--verde-esc);white-space:nowrap}
+  .stepper{display:flex;align-items:center;gap:4px}
+  .stepper button{width:32px;height:32px;border-radius:10px;background:var(--fundo);font-size:18px;font-weight:700;color:var(--verde)}
+  .stepper span{min-width:58px;text-align:center;font-weight:700;font-size:14px}
+  .list.ed .dot{display:none}
+  .list.ed .row{gap:8px}
+  .rm{width:30px;height:30px;border-radius:10px;color:#a3aead;display:grid;place-items:center}
+  .rm:hover{background:#fdecec;color:var(--vermelho)}
+  .add{display:flex;align-items:center;gap:8px;padding:14px 16px;color:var(--verde);font-weight:700;font-size:15px;width:100%}
+  .sugs{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+  .sugs button{padding:8px 12px;border-radius:999px;border:1.5px dashed #b8cbc7;font-size:13.5px;font-weight:600;color:var(--verde-esc)}
+  .banner{display:flex;gap:10px;background:var(--amarelo-claro);border:1px solid #f0dfa8;color:#6b5200;border-radius:14px;padding:11px 13px;font-size:13.5px;line-height:1.4;margin-bottom:14px}
+  .hint{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--cinza);margin-top:12px}
+
+  /* Rende */
+  .big-step{display:flex;align-items:center;justify-content:center;gap:22px;background:#fff;border-radius:24px;padding:26px 10px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .big-step button{width:58px;height:58px;border-radius:18px;background:var(--verde-claro);color:var(--verde);font-size:28px;font-weight:700}
+  .big-step button:active{transform:scale(.95)}
+  .big-num{text-align:center;min-width:110px}
+  .big-num b{display:block;font-size:56px;font-weight:800;line-height:1;letter-spacing:-.03em;color:var(--verde-esc)}
+  .big-num span{font-size:14px;color:var(--cinza);font-weight:600}
+  .peso{text-align:center;margin-top:14px;font-size:15px;color:var(--texto);font-weight:600}
+  .peso em{font-style:normal;color:var(--cinza);font-weight:500;display:block;font-size:13.5px;margin-top:2px}
+  .tam{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .tam button{height:52px;border-radius:14px;background:#fff;border:1.5px solid var(--linha);font-weight:700;font-size:15px}
+  .tam button.sel{border-color:var(--verde);background:var(--verde-claro);color:var(--verde-esc)}
+  .tam-l{font-size:13px;font-weight:600;color:var(--cinza);margin-top:22px}
+
+  /* Preços */
+  .pr{background:#fff;border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:10px;border:1.5px solid transparent;transition:border-color .2s}
+  .pr.foco{border-color:var(--verde)}
+  .pr .nm{flex:1;font-size:15.5px;font-weight:700;line-height:1.25}
+  .pr .nm small{display:block;font-size:12.5px;color:var(--cinza2);font-weight:500;margin-top:2px}
+  .pin{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+  .money{display:flex;align-items:center;height:46px;border-radius:12px;background:var(--fundo);padding:0 10px;border:1.5px solid transparent;width:118px}
+  .money:focus-within{border-color:var(--verde);background:#fff}
+  .money.err{border-color:var(--vermelho);background:#fff5f2}
+  .money span{font-size:14px;color:var(--cinza);font-weight:600;margin-right:4px}
+  .money input{border:none;background:transparent;outline:none;width:100%;font-size:18px;font-weight:700;color:var(--texto);text-align:right}
+  .selo{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#eef1f0;color:var(--cinza)}
+  .selo.seu{background:var(--menta-claro);color:#00796a}
+  .outros{font-size:13.5px;color:var(--cinza);line-height:1.45;padding:4px 4px 0}
+  .outros button{color:var(--verde);font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:13.5px}
+  .outros ul{list-style:none;margin-top:8px;display:flex;flex-direction:column;gap:4px}
+  .outros li{display:flex;justify-content:space-between;background:#fff;border-radius:10px;padding:8px 12px}
+  .custo{display:flex;justify-content:space-between;align-items:center;background:var(--verde-esc);color:#fff;border-radius:16px;padding:12px 16px;margin-bottom:4px}
+  .custo span{font-size:13.5px;opacity:.85}
+  .custo b{font-size:20px;font-weight:800}
+  .custo b.bump{animation:bump .35s}
+  @keyframes bump{40%{transform:scale(1.12);color:var(--menta)}}
+
+  /* Preço final */
+  .res{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:6px}
+  .badge{display:inline-flex;align-items:center;gap:7px;background:var(--amarelo);color:#3b2d00;font-weight:800;font-size:14px;padding:8px 14px;border-radius:999px;animation:badge .6s cubic-bezier(.2,1.6,.4,1) both .15s}
+  @keyframes badge{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+  .res .prod{margin-top:16px;font-size:16px;font-weight:600;color:var(--cinza)}
+  .res .valor{font-size:64px;font-weight:800;letter-spacing:-.04em;color:var(--verde-esc);line-height:1.05;margin-top:2px}
+  .res .valor small{font-size:28px;letter-spacing:-.01em;margin-right:4px}
+  .res .un{font-size:15px;color:var(--cinza);font-weight:600}
+  .cento{margin-top:10px;font-size:14px;background:#fff;border-radius:999px;padding:7px 14px;font-weight:600}
+  .cento b{color:var(--verde)}
+  .salvo{margin-top:10px;display:flex;align-items:center;gap:6px;font-size:13px;color:#00796a;font-weight:700}
+  .blk{background:#fff;border-radius:20px;padding:16px;margin-top:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .blk h4{font-size:14.5px;font-weight:800;margin-bottom:12px}
+  .stack{display:flex;height:14px;border-radius:8px;overflow:hidden;gap:2px}
+  .stack i{display:block;height:100%;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .leg{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .leg div{display:flex;align-items:center;gap:8px;font-size:14px}
+  .leg i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+  .leg span{flex:1;color:var(--cinza)}
+  .leg b{font-weight:700}
+  .seg{display:flex;background:var(--fundo);border-radius:14px;padding:4px;gap:4px}
+  .seg button{flex:1;height:42px;border-radius:11px;font-weight:700;font-size:15px;color:var(--cinza)}
+  .seg button.sel{background:#fff;color:var(--verde-esc);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .seg-h{font-size:12.5px;color:var(--cinza2);margin-top:8px;text-align:center}
+  .honesta{display:flex;gap:10px;background:var(--amarelo-claro);border-radius:16px;padding:13px;margin-top:16px;font-size:13.5px;line-height:1.45;color:#5c4700}
+  .honesta button{display:block;margin-top:6px;color:var(--verde);font-weight:800;font-size:13.5px}
+  .cmp{margin-top:10px;font-size:14px;line-height:1.45;border-radius:12px;padding:10px 12px;display:none}
+  .cmp.ok{display:block;background:var(--menta-claro);color:#005c50}
+  .cmp.ruim{display:block;background:#fff1eb;color:#9a3412}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--verde);background:var(--verde-claro);padding:6px 12px;border-radius:999px}
+  .center{text-align:center;margin-top:16px}
+
+  /* Início */
+  .home-top{padding:10px 20px 4px;display:flex;justify-content:space-between;align-items:center}
+  .home-top h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .home-top p{font-size:13.5px;color:var(--cinza)}
+  .ladder{background:var(--verde);color:#fff;border-radius:22px;padding:18px;margin-top:10px;position:relative;overflow:hidden}
+  .ladder::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:rgba(0,201,167,.18)}
+  .ladder h4{font-size:13px;font-weight:700;opacity:.8;text-transform:uppercase;letter-spacing:.06em}
+  .ladder h3{font-size:20px;font-weight:800;margin:4px 0 14px;line-height:1.2}
+  .rungs{display:flex;align-items:center;gap:0}
+  .rung{display:flex;flex-direction:column;align-items:center;gap:6px;width:72px;font-size:11.5px;font-weight:600;text-align:center;line-height:1.2;position:relative;z-index:1}
+  .rung b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);font-size:15px;border:2px solid rgba(255,255,255,.3)}
+  .rung.done b{background:var(--menta);border-color:var(--menta);color:var(--verde-esc)}
+  .rung.next b{background:#fff;color:var(--verde);border-color:#fff}
+  .line{flex:1;height:3px;background:rgba(255,255,255,.25);margin-top:-22px;border-radius:2px}
+  .line.done{background:var(--menta)}
+  .ladder .cta{margin-top:16px;background:#fff;color:var(--verde);box-shadow:none;height:52px}
+  .sec{font-size:13px;font-weight:700;color:var(--cinza2);text-transform:uppercase;letter-spacing:.06em;margin:20px 0 8px}
+  .mis{display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:13px 14px;margin-bottom:8px;width:100%;text-align:left}
+  .mis .dot{background:var(--verde-claro)}
+  .mis .nm{flex:1;font-size:15px;font-weight:700;line-height:1.25}
+  .mis .nm small{display:block;font-size:12.5px;font-weight:500;color:var(--cinza2);margin-top:2px}
+  .mis.done .nm{color:var(--cinza2);text-decoration:line-through}
+  .mis .chev{color:#b5c1bf}
+  .xp{font-size:11.5px;font-weight:800;color:#8a6500;background:var(--amarelo-claro);border-radius:999px;padding:3px 8px;white-space:nowrap}
+  .tabs{display:flex;justify-content:space-around;padding:8px 10px 26px;background:#fff;border-top:1px solid #e9eeed}
+  .tabs div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:#9aa5a3}
+  .tabs div.on{color:var(--verde)}
+  .prodrow{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:16px;padding:13px 14px}
+  .prodrow b{color:var(--verde-esc);font-size:17px}
+
+  /* Folha e toast */
+  .sheet-bg{position:absolute;inset:0;background:rgba(10,30,28,.42);z-index:50;display:flex;align-items:flex-end;animation:fade .25s}
+  @keyframes fade{from{opacity:0}}
+  .sheet{background:#fff;width:100%;border-radius:28px 28px 0 0;padding:10px 22px 32px;animation:sobe .35s cubic-bezier(.2,.8,.2,1)}
+  @keyframes sobe{from{transform:translateY(100%)}}
+  .grab{width:40px;height:5px;border-radius:3px;background:#dde3e2;margin:0 auto 16px}
+  .sheet h3{font-size:22px;font-weight:800;line-height:1.2;margin:10px 0 6px;letter-spacing:-.01em}
+  .sheet p{font-size:14.5px;color:var(--cinza);line-height:1.45;margin-bottom:14px}
+  .sheet .lgpd{font-size:12px;color:var(--cinza2);margin:10px 0 14px}
+  .toast{position:absolute;left:16px;right:16px;bottom:110px;background:var(--texto);color:#fff;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.4;z-index:60;animation:pop .3s both;display:flex;gap:10px;align-items:flex-start}
+
+  @media (max-width:820px){.panel{display:none}body{padding:0}.stage{gap:0}}
+  @media (max-height:900px) and (min-width:821px){.phone{transform:scale(.9);transform-origin:center}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="panel">
+    <div>
+      <span class="tag">Proposta A · Conversa</span>
+      <h1>Primeiro preço em menos de 2 minutos</h1>
+    </div>
+    <p class="lead">Uma pergunta por tela. A IA monta a receita, você só confere 3 preços. 5 toques até o preço, nenhum número obrigatório.</p>
+    <div class="card-p">
+      <h3>Telas</h3>
+      <div class="jump" id="jump"></div>
+    </div>
+    <div class="card-p" id="nota"></div>
+    <div class="card-p">
+      <h3>Simular</h3>
+      <div class="toggles">
+        <label><input type="checkbox" id="tgIA"> A IA falhou (usa receita parecida)</label>
+      </div>
+    </div>
+    <button class="reset" id="reset">Recomeçar do início</button>
+  </aside>
+
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="island"></div>
+      <div class="status">
+        <span>9:41</span>
+        <span class="ic">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#1a1a2e"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#1a1a2e"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#1a1a2e"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1a1a2e"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0L8 11.5Zm-4.2-4.3L2.4 5.8a8 8 0 0 1 11.2 0l-1.4 1.4a6 6 0 0 0-8.4 0ZM.9 4.3-.5 2.9a12 12 0 0 1 17 0l-1.4 1.4a10 10 0 0 0-14.2 0Z" fill="#1a1a2e"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#1a1a2e" opacity=".4" fill="none"/><rect x="2" y="2" width="17" height="9" rx="2" fill="#1a1a2e"/><rect x="24.5" y="4.5" width="2" height="4" rx="1" fill="#1a1a2e" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div id="app"></div>
+      <canvas id="confete" width="390" height="844"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- Dados ----------
+  const RAMOS = [
+    { k: 'Confeitaria', e: '🧁', n: 'doce', fb: 'Confeitaria! Doce com preço certo vende o ano todo.' },
+    { k: 'Salgados', e: '🥟', n: 'salgado', fb: 'Salgados! Com preço certo, cada cento de festa vira lucro.' },
+    { k: 'Marmitas', e: '🍱', n: 'marmita', fb: 'Marmitas! Centavos por marmita viram reais no fim do mês.' },
+    { k: 'Lanches', e: '🥪', n: 'lanche', fb: 'Lanches! Vamos fazer o lanche pagar o pão, o recheio e você.' },
+    { k: 'Hamburgueria', e: '🍔', n: 'hambúrguer', fb: 'Hambúrguer! Com o preço certo, até o delivery fica no lucro.' },
+    { k: 'Pizzaria', e: '🍕', n: 'pizza', fb: 'Pizza! Queijo pesa no custo. Vamos fazer essa conta direito.' },
+    { k: 'Padaria', e: '🥖', n: 'produto', fb: 'Padaria! Pão de cada dia, lucro de cada dia.' },
+    { k: 'Açaí e sorvetes', e: '🍧', n: 'copo', fb: 'Açaí! Copo bem precificado aguenta até os adicionais.' },
+    { k: 'Bebidas', e: '🥤', n: 'bebida', fb: 'Bebidas! Vamos ver quanto cada copo custa de verdade.' },
+    { k: 'Outro', e: '✨', n: 'produto', fb: 'Anotado! Vamos achar o preço certo do seu produto.' },
+  ];
+  const PRODUTOS = {
+    Confeitaria: [['🍫', 'Brigadeiro gourmet'], ['🍮', 'Bolo de pote'], ['🟫', 'Brownie'], ['🎂', 'Bolo de chocolate'], ['🍬', 'Trufa'], ['🎉', 'Cento de docinhos']],
+    Salgados: [['🍗', 'Coxinha'], ['🥙', 'Esfiha'], ['🥧', 'Empada'], ['🥟', 'Pastel'], ['🧆', 'Kibe'], ['🎉', 'Cento de salgados']],
+    Marmitas: [['🍗', 'Marmita de frango'], ['🥗', 'Marmita fit'], ['🫘', 'Feijoada'], ['🍲', 'Strogonoff'], ['🧀', 'Parmegiana'], ['🥔', 'Escondidinho']],
+    _: [['🍔', 'Hambúrguer artesanal'], ['🍕', 'Pizza calabresa'], ['🥪', 'Misto quente'], ['🍧', 'Açaí 500 ml'], ['🧀', 'Pão de queijo'], ['🥤', 'Suco natural']],
+  };
+  const ITENS_BASE = [
+    { id: 'lc', e: '🥫', nome: 'Leite condensado', q: 395, un: 'g', pacote: 'Lata 395 g', pq: 395, medio: 7.50 },
+    { id: 'cr', e: '🥛', nome: 'Creme de leite', q: 100, un: 'g', pacote: 'Caixinha 200 g', pq: 200, medio: 5.00 },
+    { id: 'ch', e: '🍫', nome: 'Chocolate meio amargo', q: 100, un: 'g', pacote: 'Barra 1 kg', pq: 1000, medio: 55.00 },
+    { id: 'mt', e: '🧈', nome: 'Manteiga sem sal', q: 15, un: 'g', pacote: 'Pote 500 g', pq: 500, medio: 28.00 },
+    { id: 'gr', e: '✨', nome: 'Chocolate granulado', q: 80, un: 'g', pacote: 'Pacote 500 g', pq: 500, medio: 18.00, cobertura: true },
+    { id: 'fm', e: '🌸', nome: 'Forminha 4 pétalas', q: 1, un: 'un', pacote: 'Por unidade', pq: 1, medio: 0.12, emb: true },
+  ];
+  const SUGESTOES_ADD = [
+    { id: 'cc', e: '🟤', nome: 'Cacau em pó 100%', q: 20, un: 'g', pacote: 'Pacote 500 g', pq: 500, medio: 50.00 },
+    { id: 'gl', e: '🍯', nome: 'Glucose de milho', q: 30, un: 'g', pacote: 'Pote 500 g', pq: 500, medio: 16.00 },
+    { id: 'eb', e: '🌿', nome: 'Essência de baunilha', q: 5, un: 'ml', pacote: 'Frasco 30 ml', pq: 30, medio: 9.00 },
+  ];
+  const GASTOS_PERC = 0.25; // estimativa (mesma da tela de receita de hoje)
+  const ORDEM = ['segmento', 'produto', 'pensando', 'receita', 'rende', 'precos', 'preco', 'segundo', 'inicio'];
+  const PASSO = { segmento: 1, produto: 2, pensando: 3, receita: 3, rende: 4, precos: 5, preco: 6 };
+  const NOMES = {
+    segmento: 'O que você vende?', produto: 'Qual produto?', pensando: 'IA montando a receita', receita: 'Receita pronta: confere',
+    rende: 'Rende quantos?', precos: 'Confira 3 preços', preco: 'Seu primeiro preço!', segundo: '2º preço', inicio: 'Início com a escada',
+  };
+  const NOTAS = {
+    segmento: ['1 toque, avança sozinho', 'Chips grandes com ícone. <b>Açaí e sorvetes</b> entrou. Tocar avança em 0,9 s, com uma frase do Precificaí sobre o ramo. Nome do negócio <b>não</b> é pedido aqui.', 'UPDATE <code>perfil.segmento</code>'],
+    produto: ['1 toque', 'A palavra muda pelo ramo ("doce", "marmita"). Os 6 chips são receitas da biblioteca: <b>sem IA, instantâneo, offline</b>. "Outro" chama a IA.', 'nada (rascunho local <code>onb_rascunho</code> para retomar)'],
+    pensando: ['Automático, 1,8 a 13 s', 'Mostra o trabalho sendo feito: dá confiança. Biblioteca responde na hora; a IA (Gemini, 10/dia) só para nomes novos. Ligue "A IA falhou" no painel para ver o plano B.', 'nada (a edge function conta 1 uso só se for chamada)'],
+    receita: ['1 toque', 'Lista com quantidades da receita inteira. "Quero mudar algo" edita na mesma tela (− / +, tirar, adicionar). Sem jargão: nada de "rendimento" ou "fator de correção".', 'nada'],
+    rende: ['1 toque (se o número estiver certo)', 'Contador grande, já com o "rende" da receita. Quem pensa em gramas escolhe pelo tamanho (15, 20, 25, 30 g) e o app calcula.', 'nada'],
+    precos: ['1 toque, 0 a 3 edições', 'Só os 3 itens que mais pesam no custo (73% aqui). Preço <b>da embalagem</b>, como na nota do mercado. Os outros usam o preço médio, à vista e trocável. Custo ao vivo embaixo.', 'nada'],
+    preco: ['A celebração', 'Confete, preço contando, selo. Lucro de 15% visível e trocável. Nota honesta sobre a estimativa de gastos do mês. Comparação opcional com o preço de hoje. Uma ação principal só.', '<code>salvarPrecoMontado</code>: configuracao, faturamento_mensal, despesas_fixas (estimativa marcada), despesas_variaveis, materias_primas ×5, embalagens ×1, produtos ×1, produto_ingredientes ×5, produto_embalagens ×1'],
+    segundo: ['2º preço ≈ 3 toques', 'Começa no produto. Os preços já conferidos são reaproveitados. O 3º preço libera a tabela no WhatsApp e só aí pedimos o nome do negócio.', 'igual ao passo 6, reaproveitando materias_primas'],
+    inicio: ['Depois do 1º preço', 'Escada 1 de 3, missões numa lista só (substitui as 5 listas de hoje), "Dia 1 de 7" discreto. WhatsApp aparece uma vez, como lembrete com motivo.', 'WhatsApp: <code>perfil.telefone</code> + <code>perfil.whatsapp_lembretes</code> (só com aceite)'],
+  };
+
+  // ---------- Estado ----------
+  function novoEstado() {
+    return {
+      step: 'segmento', ramo: null, produto: null, outro: '', outroRamo: '',
+      itens: ITENS_BASE.map((i) => ({ ...i, preco: i.medio, seu: false })),
+      rende: 22, lucro: 0.15, cobra: '', edit: false, addOpen: false, verOutros: false,
+      sheet: null, celebrou: false, segundo: null, feitos: 1, whatsVisto: false, aiFail: document.getElementById('tgIA').checked,
+    };
+  }
+  let S;
+
+  // ---------- Contas ----------
+  const brl = (n) => 'R$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const num2 = (n) => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  function parseBR(t) {
+    let s = String(t || '').replace(/R\$\s*/i, '').trim();
+    if (!s) return NaN;
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '');
+    s = s.replace(',', '.');
+    return /^\d*\.?\d*$/.test(s) ? parseFloat(s) : NaN;
+  }
+  const custoItem = (i) => (i.emb ? i.preco * S.rende : (i.q / i.pq) * (Number.isFinite(i.preco) ? i.preco : 0));
+  const custoUnit = () => S.itens.reduce((a, i) => a + (i.emb ? (Number.isFinite(i.preco) ? i.preco : 0) : custoItem(i) / S.rende), 0);
+  const massa = () => S.itens.filter((i) => !i.emb && !i.cobertura && i.un !== 'un').reduce((a, i) => a + i.q, 0) * 0.9;
+  const gramas = () => Math.round(massa() / S.rende);
+  const preco = (l = S.lucro) => Math.round((custoUnit() / (1 - GASTOS_PERC - l)) * 100) / 100;
+  const top3 = () => [...S.itens].sort((a, b) => custoItem(b) - custoItem(a)).slice(0, 3);
+  const nomeProd = () => S.produto || (S.outro.trim() ? S.outro.trim().charAt(0).toUpperCase() + S.outro.trim().slice(1) : 'Brigadeiro gourmet');
+  const plural = () => (nomeProd().toLowerCase().startsWith('brigadeiro') ? 'brigadeiros' : 'unidades');
+  const ramoInfo = () => RAMOS.find((r) => r.k === S.ramo) || RAMOS[0];
+  const qtTxt = (i) => (i.emb ? '1 por ' + (plural() === 'brigadeiros' ? 'brigadeiro' : 'unidade') : i.q + ' ' + i.un);
+
+  // ---------- Pedaços de UI ----------
+  const ICON = {
+    back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+    arrow: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+    check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    checkV: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    info: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    star: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7z"/></svg>',
+  };
+  function top(n, opts = {}) {
+    let bars = '';
+    for (let i = 1; i <= 6; i++) bars += `<i class="${i < n ? 'f' : i === n ? 'c' : ''}"></i>`;
+    return `<div class="top"><button class="back" data-a="back" ${opts.noBack ? 'disabled' : ''} aria-label="Voltar">${ICON.back}</button>
+      <div class="prog"><div class="bars">${bars}</div><span>${opts.label || 'Passo ' + n + ' de 6'}</span></div><div class="skip"></div></div>`;
+  }
+  const who = () => '<div class="who"><div class="av">P</div><span>Precificaí</span></div>';
+  const bot = (t) => `<div class="bot"><div class="av">P</div><p>${t}</p></div>`;
+  const me = (t) => `<div class="me">${t}</div>`;
+
+  // ---------- Telas ----------
+  const V = {};
+
+  V.segmento = () => `
+    ${top(1, { noBack: true })}
+    <div class="body">
+      <div class="trail">${bot('Oi, Ana! Eu sou o Precificaí. São 4 perguntas rápidas e você sai daqui com o preço certo do seu produto.')}</div>
+      <h1 class="q" style="margin-top:14px">O que você vende?</h1>
+      <p class="sub">Em 2 minutos você vai ter seu primeiro preço.</p>
+      <div class="grid">${RAMOS.map((r) => `<button class="chip ${S.ramo === r.k ? 'sel' : ''}" data-a="ramo" data-v="${r.k}"><span class="e">${r.e}</span>${r.k}</button>`).join('')}</div>
+      ${S.ramo === 'Outro' ? `<div class="field-l">Conte em poucas palavras</div><input class="field" data-in="outroRamo" placeholder="Ex.: tapioca, espetinho" value="${S.outroRamo}">` : ''}
+      <div class="fb" id="fb">${S.ramo ? bot(ramoInfo().fb) : ''}</div>
+    </div>
+    <div class="foot"><button class="cta" data-a="next" ${S.ramo ? '' : 'disabled'}>Continuar ${ICON.arrow}</button></div>`;
+
+  V.produto = () => {
+    const lista = PRODUTOS[S.ramo] || PRODUTOS._;
+    const n = ramoInfo().n;
+    const ok = !!(S.produto || S.outro.trim().length >= 2);
+    const fbTxt = S.produto && S.produto.startsWith('Brigadeiro') ? 'Boa! Brigadeiro é campeão de vendas em festa.' : 'Boa escolha para começar!';
+    return `
+    ${top(2)}
+    <div class="body">
+      <div class="trail">${me(S.ramo === 'Outro' && S.outroRamo ? S.outroRamo : S.ramo || 'Confeitaria')}${bot(ramoInfo().fb)}</div>
+      ${who()}
+      <h1 class="q">Qual ${n} você quer precificar primeiro?</h1>
+      <p class="sub">Escolha um. Os próximos ficam bem mais rápidos.</p>
+      <div class="grid">${lista.map(([e, p]) => `<button class="chip ${S.produto === p ? 'sel' : ''}" data-a="prod" data-v="${p}"><span class="e">${e}</span>${p}</button>`).join('')}</div>
+      <div class="field-l">Outro ${n}</div>
+      <input class="field" data-in="outro" placeholder="Digite o nome, ex.: pão de mel" value="${S.outro}">
+      <div class="fb" id="fb">${S.produto ? bot(fbTxt) : ''}</div>
+    </div>
+    <div class="foot"><button class="cta" data-a="next" id="ctaProd" ${ok ? '' : 'disabled'}>Continuar ${ICON.arrow}</button></div>`;
+  };
+
+  V.pensando = () => {
+    const ia = !!S.outro && !S.produto;
+    const l1 = ia ? 'Perguntando para a IA' : 'Separando os ingredientes';
+    return `
+    ${top(3)}
+    <div class="think">
+      <div class="orb">P</div>
+      <h2>Montando sua receita de ${nomeProd().toLowerCase()}</h2>
+      <div class="steps">
+        <div class="stp" id="s1"><span class="ck">${ICON.check}</span>${l1}</div>
+        <div class="stp" id="s2"><span class="ck">${ICON.check}</span><span id="s2t">Pesando as quantidades</span></div>
+        <div class="stp" id="s3"><span class="ck">${ICON.check}</span>Buscando preços do mercado</div>
+      </div>
+      <small>Leva só alguns segundos</small>
+    </div>`;
+  };
+
+  V.receita = () => {
+    const rows = S.itens.map((i) => `
+      <div class="row">
+        <div class="dot">${i.e}</div>
+        <div class="nm">${i.nome}${i.emb ? '<small>Embalagem</small>' : ''}</div>
+        ${S.edit && !i.emb
+          ? `<div class="stepper"><button data-a="qmenos" data-v="${i.id}">−</button><span>${i.q} ${i.un}</span><button data-a="qmais" data-v="${i.id}">+</button></div>
+             <button class="rm" data-a="rm" data-v="${i.id}" aria-label="Tirar">${ICON.x}</button>`
+          : `<div class="qt">${qtTxt(i)}</div>`}
+      </div>`).join('');
+    const disponiveis = SUGESTOES_ADD.filter((s) => !S.itens.some((i) => i.id === s.id));
+    return `
+    ${top(3)}
+    <div class="body">
+      <div class="trail">${me(nomeProd())}</div>
+      ${S.aiFail ? `<div class="banner">${ICON.info}<div>Não consegui montar do zero agora. Usei uma receita parecida da nossa biblioteca. Confira.</div></div>` : ''}
+      ${who()}
+      <h1 class="q" style="font-size:25px">${S.edit ? 'Deixe do seu jeito' : S.aiFail ? `Essa receita parecida serve para o seu ${nomeProd().toLowerCase()}?` : `Montei uma receita de ${nomeProd().toLowerCase()}. Parece com a sua?`}</h1>
+      <p class="sub">${S.edit ? 'Mude as quantidades, tire ou adicione. É a receita inteira, de uma panela.' : 'Não precisa ser igual. Dá pra ajustar depois.'}</p>
+      <div class="list ${S.edit ? 'ed' : ''}">${rows}
+        ${S.edit ? `<button class="add" data-a="addOpen">${ICON.plus} Adicionar ingrediente</button>
+          ${S.addOpen ? `<div class="sugs">${disponiveis.map((s) => `<button data-a="add" data-v="${s.id}">+ ${s.nome}</button>`).join('') || '<span style="font-size:13px;color:#8a9593">No app, aqui tem a busca completa.</span>'}</div>` : ''}` : ''}
+      </div>
+    </div>
+    <div class="foot">
+      <button class="cta" data-a="${S.edit ? 'editOk' : 'next'}" ${S.itens.filter((i) => !i.emb).length ? '' : 'disabled'}>${S.edit ? 'Pronto' : 'Sim, é parecida'} ${ICON.arrow}</button>
+      ${S.edit ? '' : '<button class="ghost" data-a="edit">Quero mudar algo</button>'}
+    </div>`;
+  };
+
+  function fraseTamanho(g) {
+    if (g < 15) return 'Bem pequeno, tamanho de bombom.';
+    if (g <= 30) return 'Tamanho clássico de festa.';
+    return 'Tamanho grande, de vitrine.';
+  }
+  V.rende = () => {
+    const g = gramas();
+    return `
+    ${top(4)}
+    <div class="body">
+      <div class="trail">${me(S.edit ? 'Pronto' : 'Sim, é parecida')}${bot('Perfeito. Agora só falta saber quanto rende.')}</div>
+      ${who()}
+      <h1 class="q">Essa receita rende quantos ${plural()}?</h1>
+      <p class="sub">Uma panela inteira, com tudo da lista.</p>
+      <div class="big-step">
+        <button data-a="rmenos" aria-label="Menos">−</button>
+        <div class="big-num"><b id="rendeN">${S.rende}</b><span>${plural()}</span></div>
+        <button data-a="rmais" aria-label="Mais">+</button>
+      </div>
+      <div class="peso" id="peso">Cada um fica com uns ${g} g<em>${fraseTamanho(g)}</em></div>
+      <div class="tam-l">Ou escolha pelo tamanho de cada um:</div>
+      <div class="tam">${[15, 20, 25, 30].map((x) => `<button class="${g === x ? 'sel' : ''}" data-a="tam" data-v="${x}">${x} g</button>`).join('')}</div>
+    </div>
+    <div class="foot"><button class="cta" data-a="next" ${S.rende >= 1 ? '' : 'disabled'}>Continuar ${ICON.arrow}</button></div>`;
+  };
+
+  V.precos = () => {
+    const t = top3();
+    const ids = t.map((i) => i.id);
+    const outros = S.itens.filter((i) => !ids.includes(i.id));
+    const rows = t.map((i) => `
+      <div class="pr" id="pr-${i.id}">
+        <div class="dot">${i.e}</div>
+        <div class="nm">${i.nome}<small>${i.pacote}</small></div>
+        <div class="pin">
+          <label class="money ${Number.isFinite(i.preco) && i.preco > 0 ? '' : 'err'}" id="m-${i.id}"><span>R$</span><input inputmode="decimal" data-in="preco" data-v="${i.id}" value="${Number.isFinite(i.preco) ? num2(i.preco) : ''}" aria-label="Preço de ${i.nome}"></label>
+          <span class="selo ${i.seu ? 'seu' : ''}" id="sl-${i.id}">${i.seu ? 'seu preço' : 'preço médio'}</span>
+        </div>
+      </div>`).join('');
+    return `
+    ${top(5)}
+    <div class="body">
+      <div class="trail">${me(S.rende + ' ' + plural())}${bot('Ótimo. Agora os preços, e acabou.')}</div>
+      ${who()}
+      <h1 class="q">Confira 3 preços</h1>
+      <p class="sub">São os que mais pesam no custo. Coloquei o preço médio do mercado. Se você paga diferente, toque e troque.</p>
+      ${rows}
+      <div class="fb" id="fb"></div>
+      <div class="outros">Os outros ${outros.length} itens usam o preço médio. Você troca quando quiser.
+        <button data-a="verOutros">${S.verOutros ? 'Esconder' : 'Ver quais'}</button>
+        ${S.verOutros ? `<ul>${outros.map((i) => `<li><span>${i.nome} · ${i.pacote}</span><b>${brl(i.preco)}</b></li>`).join('')}</ul>` : ''}
+      </div>
+    </div>
+    <div class="foot">
+      <div class="custo"><span>Custo para fazer 1 ${plural() === 'brigadeiros' ? 'brigadeiro' : 'unidade'}</span><b id="custoU">${brl(custoUnit())}</b></div>
+      <button class="cta" data-a="next" id="ctaPreco">Ver meu preço ${ICON.arrow}</button>
+    </div>`;
+  };
+
+  function partes() {
+    const p = preco();
+    const c = Math.round(custoUnit() * 100) / 100;
+    const g = Math.round(p * GASTOS_PERC * 100) / 100;
+    return { p, c, g, l: Math.max(0, Math.round((p - c - g) * 100) / 100) };
+  }
+  V.preco = () => {
+    const { p, c, g, l } = partes();
+    const docinho = plural() === 'brigadeiros';
+    return `
+    ${top(7, { label: 'Pronto!' })}
+    <div class="body">
+      <div class="res">
+        <span class="badge">${ICON.star} Seu primeiro preço!</span>
+        <div class="prod">${nomeProd()}</div>
+        <div class="valor" id="valor"><small>R$</small><span id="valorN">${S.celebrou ? num2(p) : '0,00'}</span></div>
+        <div class="un">por unidade</div>
+        ${docinho ? `<div class="cento">Cento: <b id="cento">${brl(p * 100)}</b></div>` : ''}
+        <div class="salvo">${ICON.checkV} Salvo nos seus produtos</div>
+      </div>
+
+      <div class="blk">
+        <h4>De onde vem esse preço</h4>
+        <div class="stack"><i id="bc" style="width:${(c / p) * 100}%;background:var(--verde)"></i><i id="bg" style="width:${(g / p) * 100}%;background:var(--amarelo)"></i><i id="bl" style="width:${(l / p) * 100}%;background:var(--menta)"></i></div>
+        <div class="leg">
+          <div><i style="background:var(--verde)"></i><span>Custo para fazer</span><b id="lc">${brl(c)}</b></div>
+          <div><i style="background:var(--amarelo)"></i><span>Gastos do mês (estimativa)</span><b id="lg">${brl(g)}</b></div>
+          <div><i style="background:var(--menta)"></i><span>Seu lucro</span><b id="ll">${brl(l)}</b></div>
+        </div>
+      </div>
+
+      <div class="blk">
+        <h4>Quanto quer lucrar?</h4>
+        <div class="seg">${[0.15, 0.2, 0.3].map((x) => `<button class="${S.lucro === x ? 'sel' : ''}" data-a="lucro" data-v="${x}">${Math.round(x * 100)}%</button>`).join('')}</div>
+        <div class="seg-h" id="segh">De cada R$ 100 que você vende, sobram R$ ${Math.round(S.lucro * 100)} pra você.</div>
+      </div>
+
+      <div class="honesta">${ICON.info}<div>Usei uma estimativa para os gastos do mês (gás, luz, internet): 25% do que você vende. Coloque os seus em 1 minuto e o preço fica exato.<button data-a="toast" data-v="No app: abre o passo a passo dos gastos do mês, uma pergunta por tela.">Ajustar meus gastos</button></div></div>
+
+      <div class="blk">
+        <h4>Você cobra quanto hoje? <span style="font-weight:500;color:var(--cinza2)">(opcional)</span></h4>
+        <label class="money" style="width:100%;height:52px"><span>R$</span><input inputmode="decimal" data-in="cobra" placeholder="Ex.: 2,50" value="${S.cobra}" style="text-align:left"></label>
+        <div class="cmp" id="cmp"></div>
+      </div>
+
+      <div class="center"><span class="pill">Teste grátis: 7 dias com tudo liberado</span></div>
+    </div>
+    <div class="foot">
+      <button class="cta" data-a="go" data-v="segundo">Fazer o 2º preço (15 s) ${ICON.arrow}</button>
+      <button class="ghost" data-a="go" data-v="inicio">Ir para o início</button>
+    </div>`;
+  };
+
+  V.segundo = () => {
+    const lista = (PRODUTOS[S.ramo] || PRODUTOS.Confeitaria).filter(([, p]) => p !== nomeProd());
+    return `
+    ${top(2, { label: (S.feitos + 1) + 'º preço · faltam ' + (3 - S.feitos) + ' para a tabela' })}
+    <div class="body">
+      <div class="trail">${bot(S.feitos >= 2 ? 'Só mais 1 e eu monto sua tabela de preços para mandar no WhatsApp.' : 'Mais 2 preços e eu monto sua tabela de preços para mandar no WhatsApp.')}</div>
+      ${who()}
+      <h1 class="q">Qual o ${S.feitos + 1}º ${ramoInfo().n}?</h1>
+      <p class="sub">Os preços que você já conferiu ficam salvos. Agora vai mais rápido.</p>
+      <div class="grid">${lista.map(([e, p]) => `<button class="chip ${S.segundo === p ? 'sel' : ''}" data-a="seg2" data-v="${p}"><span class="e">${e}</span>${p}</button>`).join('')}</div>
+      <div class="fb" id="fb">${S.segundo ? bot(S.segundo + '! Leite condensado e creme de leite você já conferiu. Faltam só os outros.') : ''}</div>
+    </div>
+    <div class="foot"><button class="cta" data-a="seg2ok" ${S.segundo ? '' : 'disabled'}>Continuar ${ICON.arrow}</button></div>`;
+  };
+
+  V.inicio = () => `
+    <div class="body" style="padding-top:0">
+      <div class="home-top" style="padding:10px 0 4px">
+        <div><p>Boa tarde</p><h2>Oi, Ana</h2></div>
+        <span class="pill">Dia 1 de 7 · tudo liberado</span>
+      </div>
+      <div class="ladder">
+        <h4>Sua escada de preços</h4>
+        <h3>${S.feitos >= 2 ? '2 de 3 feitos. Mais 1 e sua tabela vai pro WhatsApp.' : '1 de 3 feito. Mais 2 e sua tabela vai pro WhatsApp.'}</h3>
+        <div class="rungs">
+          <div class="rung done"><b>${ICON.checkV}</b>1º preço</div><div class="line done"></div>
+          <div class="rung ${S.feitos >= 2 ? 'done' : 'next'}"><b>${S.feitos >= 2 ? ICON.checkV : '2'}</b>2º preço</div><div class="line ${S.feitos >= 2 ? 'done' : ''}"></div>
+          <div class="rung ${S.feitos >= 2 ? 'next' : ''}"><b>3</b>3º preço</div><div class="line"></div>
+          <div class="rung"><b>💬</b>Tabela no WhatsApp</div>
+        </div>
+        <button class="cta" data-a="go" data-v="segundo">${S.feitos >= 2 ? 'Fazer o 3º preço' : 'Fazer o 2º preço (15 s)'}</button>
+      </div>
+      <div class="sec">Seus preços</div>
+      <div class="prodrow"><span style="display:flex;gap:10px;align-items:center;font-weight:700"><span class="dot">🍫</span>${nomeProd()}</span><b>${brl(preco())}</b></div>
+      <div class="sec">Próximas missões</div>
+      <div class="mis done"><span class="dot">✅</span><span class="nm">Fazer o primeiro preço<small>Feito em 1 min 40 s</small></span></div>
+      <button class="mis" data-a="toast" data-v="No app: abre o passo a passo dos gastos do mês. Depois, todos os preços se atualizam."><span class="dot">🧾</span><span class="nm">Colocar seus gastos do mês<small>1 min · deixa seu preço exato</small></span><span class="xp">importante</span><span class="chev">${ICON.chev}</span></button>
+      <button class="mis" data-a="go" data-v="segundo"><span class="dot">📋</span><span class="nm">Mais 2 preços<small>Libera a tabela para o WhatsApp</small></span><span class="chev">${ICON.chev}</span></button>
+      <button class="mis" data-a="toast" data-v="No app: vídeo curto mostrando o app por dentro."><span class="dot">▶️</span><span class="nm">Ver como o app funciona<small>Vídeo de 2 min</small></span><span class="chev">${ICON.chev}</span></button>
+    </div>
+    <div class="tabs">
+      <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Início</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Produtos</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12l-1 7H7z"/><path d="M7 9v11a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9"/></svg>Insumos</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>Mais</div>
+    </div>
+    ${S.sheet === 'whats' ? `
+    <div class="sheet-bg" data-a="fecharSheet">
+      <div class="sheet" data-stop="1">
+        <div class="grab"></div>
+        <span class="pill">Opcional</span>
+        <h3>Quer um lembrete amanhã para fazer o 2º preço?</h3>
+        <p>Mando uma mensagem só, no seu WhatsApp. Você pode parar quando quiser.</p>
+        <label class="money" style="width:100%;height:56px"><span>📱</span><input inputmode="tel" placeholder="(11) 98765-4321" style="text-align:left;font-size:17px"></label>
+        <div class="lgpd">Ao tocar em "Quero o lembrete", você aceita receber mensagens do Precificaí no WhatsApp.</div>
+        <button class="cta" data-a="whatsOk">Quero o lembrete</button>
+        <button class="ghost" data-a="fecharSheet" style="margin-top:4px">Agora não</button>
+      </div>
+    </div>` : ''}`;
+
+  // ---------- Render ----------
+  const app = document.getElementById('app');
+  let timers = [];
+  function limparTimers() { timers.forEach(clearTimeout); timers = []; }
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+
+  function render(dir) {
+    app.innerHTML = `<div class="view ${dir === 'back' ? 'volta' : dir === 'none' ? '' : 'in'}">${V[S.step]()}</div>`;
+    painel();
+    if (S.step === 'pensando') rodarPensando();
+    if (S.step === 'preco') rodarCelebracao();
+    if (S.step === 'preco') atualizarCmp();
+  }
+  function rerender() {
+    const body = app.querySelector('.body');
+    const y = body ? body.scrollTop : 0;
+    render('none');
+    const b2 = app.querySelector('.body');
+    if (b2) b2.scrollTop = y;
+  }
+  function ir(step, dir) {
+    limparTimers();
+    S.step = step;
+    render(dir || 'fwd');
+  }
+  function proximo() {
+    const flux = { segmento: 'produto', produto: 'pensando', pensando: 'receita', receita: 'rende', rende: 'precos', precos: 'preco' };
+    if (S.step === 'produto' && !S.produto && S.outro.trim()) {
+      // "Outro": no app chama a IA. O protótipo mostra a receita de exemplo.
+      toast('Protótipo: aqui a IA monta a receita do produto digitado. Os ingredientes mostrados são do exemplo.');
+    }
+    if (flux[S.step]) ir(flux[S.step]);
+  }
+  function voltar() {
+    const flux = { produto: 'segmento', receita: 'produto', pensando: 'produto', rende: 'receita', precos: 'rende', preco: 'precos', segundo: 'preco', inicio: 'preco' };
+    if (S.step === 'receita' && S.edit) { S.edit = false; S.addOpen = false; return rerender(); }
+    if (flux[S.step]) ir(flux[S.step], 'back');
+  }
+
+  function rodarPensando() {
+    const set = (id, cls) => { const el = document.getElementById(id); if (el) el.className = 'stp ' + cls; };
+    set('s1', 'run');
+    later(() => { set('s1', 'ok'); set('s2', 'run'); }, 750);
+    later(() => {
+      if (S.aiFail) {
+        set('s2', 'warn');
+        const t = document.getElementById('s2t');
+        if (t) t.textContent = 'A IA demorou. Usando receita parecida';
+      } else set('s2', 'ok');
+      set('s3', 'run');
+    }, S.aiFail ? 1900 : 1450);
+    later(() => set('s3', 'ok'), S.aiFail ? 2500 : 2050);
+    later(() => ir('receita'), S.aiFail ? 3100 : 2550);
+  }
+
+  function contar(el, de, ate, ms) {
+    const t0 = performance.now();
+    function f(t) {
+      const k = Math.min(1, (t - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      el.textContent = num2(de + (ate - de) * e);
+      if (k < 1) requestAnimationFrame(f);
+    }
+    requestAnimationFrame(f);
+  }
+  function rodarCelebracao() {
+    if (S.celebrou) return;
+    S.celebrou = true;
+    const el = document.getElementById('valorN');
+    if (el) later(() => contar(el, 0, preco(), 1100), 250);
+    later(confete, 200);
+  }
+  function atualizarPreco() {
+    const { p, c, g, l } = partes();
+    const v = document.getElementById('valorN'); if (v) contar(v, parseBR(v.textContent) || 0, p, 450);
+    const ce = document.getElementById('cento'); if (ce) ce.textContent = brl(p * 100);
+    document.getElementById('bc').style.width = (c / p) * 100 + '%';
+    document.getElementById('bg').style.width = (g / p) * 100 + '%';
+    document.getElementById('bl').style.width = (l / p) * 100 + '%';
+    document.getElementById('lc').textContent = brl(c);
+    document.getElementById('lg').textContent = brl(g);
+    document.getElementById('ll').textContent = brl(l);
+    document.getElementById('segh').textContent = `De cada R$ 100 que você vende, sobram R$ ${Math.round(S.lucro * 100)} pra você.`;
+    app.querySelectorAll('[data-a="lucro"]').forEach((b) => b.classList.toggle('sel', Number(b.dataset.v) === S.lucro));
+    atualizarCmp();
+  }
+  function atualizarCmp() {
+    const el = document.getElementById('cmp');
+    if (!el) return;
+    const h = parseBR(S.cobra);
+    const p = preco();
+    if (!(h > 0)) { el.className = 'cmp'; el.textContent = ''; return; }
+    const d = Math.abs(h - p);
+    if (h + 0.005 < p) {
+      el.className = 'cmp ruim';
+      el.textContent = `Cobrando ${brl(h)}, você deixa ${brl(d)} na mesa em cada ${plural() === 'brigadeiros' ? 'brigadeiro' : 'unidade'}. Num cento, são ${brl(d * 100)}.`;
+    } else {
+      el.className = 'cmp ok';
+      el.textContent = `Seu preço de hoje cobre tudo e ainda sobram ${brl(d)} a mais de lucro por ${plural() === 'brigadeiros' ? 'brigadeiro' : 'unidade'}. Muito bem!`;
+    }
+  }
+
+  function feedback(txt) {
+    const fb = document.getElementById('fb');
+    if (!fb) return;
+    fb.innerHTML = `<div class="bot"><div class="av">P</div><p>${txt}</p></div>`;
+    const body = app.querySelector('.body');
+    if (body) body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+  }
+  function toast(txt) {
+    const old = document.querySelector('.toast'); if (old) old.remove();
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<span style="opacity:.7">ⓘ</span><span>${txt}</span>`;
+    document.getElementById('screen').appendChild(t);
+    setTimeout(() => t.remove(), 3200);
+  }
+
+  // ---------- Ações ----------
+  const A = {
+    back: voltar,
+    next: proximo,
+    ramo(v) {
+      S.ramo = v;
+      app.querySelectorAll('[data-a="ramo"]').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+      if (v === 'Outro') { rerender(); feedback(ramoInfo().fb); const i = app.querySelector('[data-in="outroRamo"]'); if (i) i.focus(); return; }
+      if (app.querySelector('[data-in="outroRamo"]')) rerender();
+      feedback(ramoInfo().fb);
+      app.querySelector('.cta').disabled = false;
+      limparTimers();
+      later(() => { if (S.step === 'segmento') ir('produto'); }, 950);
+    },
+    prod(v) {
+      S.produto = v; S.outro = '';
+      const inp = app.querySelector('[data-in="outro"]'); if (inp) inp.value = '';
+      app.querySelectorAll('[data-a="prod"]').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+      feedback(v.startsWith('Brigadeiro') ? 'Boa! Brigadeiro é campeão de vendas em festa.' : 'Boa escolha para começar!');
+      document.getElementById('ctaProd').disabled = false;
+      limparTimers();
+      later(() => {
+        if (S.step !== 'produto') return;
+        if (!v.startsWith('Brigadeiro')) toast('Protótipo: o exemplo completo usa brigadeiro gourmet. No app, cada produto tem a sua receita.');
+        ir('pensando');
+      }, 1000);
+    },
+    edit() { S.edit = true; rerender(); },
+    editOk() { S.edit = false; S.addOpen = false; ir('rende'); },
+    qmenos(id) { const i = S.itens.find((x) => x.id === id); const p = i.un === 'un' ? 1 : i.q <= 30 ? 1 : i.q < 200 ? 5 : 10; i.q = Math.max(1, i.q - p); rerender(); },
+    qmais(id) { const i = S.itens.find((x) => x.id === id); const p = i.un === 'un' ? 1 : i.q < 30 ? 1 : i.q < 200 ? 5 : 10; i.q += p; rerender(); },
+    rm(id) { S.itens = S.itens.filter((x) => x.id !== id); rerender(); },
+    addOpen() { S.addOpen = !S.addOpen; rerender(); },
+    add(id) { const s = SUGESTOES_ADD.find((x) => x.id === id); S.itens.splice(S.itens.length - 1, 0, { ...s, preco: s.medio, seu: false }); rerender(); },
+    rmenos() { S.rende = Math.max(1, S.rende - 1); rerender(); },
+    rmais() { S.rende = Math.min(1000, S.rende + 1); rerender(); },
+    tam(g) { S.rende = Math.max(1, Math.round(massa() / Number(g))); rerender(); },
+    verOutros() { S.verOutros = !S.verOutros; rerender(); },
+    lucro(v) { S.lucro = Number(v); atualizarPreco(); },
+    go(v) {
+      if (v === 'inicio') { S.sheet = S.whatsVisto ? null : 'whats'; S.whatsVisto = true; ir('inicio'); return; }
+      if (v === 'segundo') { S.segundo = null; ir('segundo'); }
+    },
+    seg2(v) {
+      S.segundo = v;
+      app.querySelectorAll('[data-a="seg2"]').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+      feedback(v + '! Leite condensado e creme de leite você já conferiu. Faltam só os outros.');
+      app.querySelector('.cta').disabled = false;
+    },
+    seg2ok() { S.feitos = Math.min(2, S.feitos + 1); S.sheet = S.whatsVisto ? null : 'whats'; S.whatsVisto = true; ir('inicio'); toast('No app: o 2º preço segue os passos 3 a 6, só com os preços que faltam. Cerca de 3 toques.'); },
+    fecharSheet() { S.sheet = null; rerender(); },
+    whatsOk() { S.sheet = null; rerender(); toast('Combinado! Amanhã às 10h chega o lembrete no seu WhatsApp.'); },
+    toast(v) { toast(v); },
+  };
+
+  app.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-a]');
+    if (!el) return;
+    if (el.dataset.a === 'fecharSheet' && ev.target.closest('[data-stop]') && !ev.target.closest('.ghost')) return;
+    const f = A[el.dataset.a];
+    if (f) f(el.dataset.v);
+  });
+
+  app.addEventListener('input', (ev) => {
+    const el = ev.target;
+    const k = el.dataset && el.dataset.in;
+    if (!k) return;
+    if (k === 'outroRamo') { S.outroRamo = el.value; return; }
+    if (k === 'outro') {
+      S.outro = el.value;
+      if (el.value.trim()) {
+        S.produto = null;
+        app.querySelectorAll('[data-a="prod"]').forEach((b) => b.classList.remove('sel'));
+        const fb = document.getElementById('fb'); if (fb) fb.innerHTML = '';
+      }
+      document.getElementById('ctaProd').disabled = !(S.produto || S.outro.trim().length >= 2);
+      return;
+    }
+    if (k === 'cobra') { S.cobra = el.value; atualizarCmp(); return; }
+    if (k === 'preco') {
+      const i = S.itens.find((x) => x.id === el.dataset.v);
+      const v = parseBR(el.value);
+      i.preco = v; i.seu = true;
+      const ok = Number.isFinite(v) && v > 0;
+      document.getElementById('m-' + i.id).classList.toggle('err', !ok);
+      const sl = document.getElementById('sl-' + i.id); sl.textContent = 'seu preço'; sl.classList.add('seu');
+      const allOk = top3().every((x) => Number.isFinite(x.preco) && x.preco > 0);
+      document.getElementById('ctaPreco').disabled = !allOk;
+      const cu = document.getElementById('custoU');
+      if (ok) { cu.textContent = brl(custoUnit()); cu.classList.remove('bump'); void cu.offsetWidth; cu.classList.add('bump'); }
+      clearTimeout(A._fbT);
+      A._fbT = setTimeout(() => {
+        if (S.step !== 'precos') return;
+        if (!ok) feedback('Digite o preço da embalagem, por exemplo 7,49.');
+        else feedback(`Anotado: ${brl(v)} ${i.pacote.toLowerCase().startsWith('por') ? 'cada' : 'na ' + i.pacote.split(' ')[0].toLowerCase()}. Agora o custo é o seu.`);
+      }, 600);
+    }
+  });
+  app.addEventListener('focusin', (ev) => {
+    const pr = ev.target.closest && ev.target.closest('.pr'); if (pr) pr.classList.add('foco');
+    if (ev.target.dataset && ev.target.dataset.in === 'preco') ev.target.select();
+  });
+  app.addEventListener('focusout', (ev) => {
+    const pr = ev.target.closest && ev.target.closest('.pr'); if (pr) pr.classList.remove('foco');
+    if (ev.target.dataset && ev.target.dataset.in === 'preco') {
+      const i = S.itens.find((x) => x.id === ev.target.dataset.v);
+      if (Number.isFinite(i.preco) && i.preco > 0) ev.target.value = num2(i.preco);
+    }
+  });
+
+  // ---------- Confete ----------
+  function confete() {
+    const cv = document.getElementById('confete');
+    const ctx = cv.getContext('2d');
+    const cores = ['#00c9a7', '#e3b842', '#004d47', '#ffffff', '#7fe3d0', '#f4a261'];
+    const ps = [];
+    for (let i = 0; i < 150; i++) {
+      const lado = i % 2 ? 1 : -1;
+      ps.push({
+        x: 195 + lado * (40 + Math.random() * 60), y: 300 + Math.random() * 40,
+        vx: lado * (1 + Math.random() * 5) + (Math.random() - 0.5) * 3, vy: -8 - Math.random() * 8,
+        w: 6 + Math.random() * 6, h: 8 + Math.random() * 10, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3,
+        c: cores[(Math.random() * cores.length) | 0], o: 1,
+      });
+    }
+    const t0 = performance.now();
+    function f(t) {
+      const dt = t - t0;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ps.forEach((p) => {
+        p.vy += 0.32; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        if (dt > 1800) p.o = Math.max(0, p.o - 0.025);
+        ctx.save(); ctx.globalAlpha = p.o; ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 2);
+        ctx.restore();
+      });
+      if (dt < 3200) requestAnimationFrame(f); else ctx.clearRect(0, 0, cv.width, cv.height);
+    }
+    requestAnimationFrame(f);
+  }
+
+  // ---------- Painel ----------
+  const jump = document.getElementById('jump');
+  function painel() {
+    jump.innerHTML = ORDEM.map((s, i) => `<button class="${S.step === s ? 'on' : ''}" data-j="${s}"><span class="n">${i + 1}</span>${NOMES[s]}</button>`).join('');
+    const n = NOTAS[S.step];
+    document.getElementById('nota').innerHTML = `<h3>Nesta tela</h3><div class="note-t">${n[0]}</div><div class="note-b">${n[1]}</div><div class="note-db"><b>Grava:</b> ${n[2]}</div>`;
+  }
+  jump.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-j]'); if (!b) return;
+    const s = b.dataset.j;
+    if (!S.ramo) S.ramo = 'Confeitaria';
+    if (['pensando', 'receita', 'rende', 'precos', 'preco', 'segundo', 'inicio'].includes(s) && !S.produto && !S.outro) S.produto = 'Brigadeiro gourmet';
+    if (s === 'preco') S.celebrou = false;
+    S.edit = false;
+    S.sheet = s === 'inicio' ? 'whats' : null;
+    ir(s);
+  });
+  document.getElementById('tgIA').addEventListener('change', (e) => { S.aiFail = e.target.checked; if (S.step === 'receita') rerender(); });
+  document.getElementById('reset').addEventListener('click', () => { limparTimers(); S = novoEstado(); render(); });
+
+  S = novoEstado();
+  render();
+})();
+</script>
+</body>
+</html>

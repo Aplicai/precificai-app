@@ -734,6 +734,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         margem_meta: ctx.margem_meta,
         despesas_fixas_pct: ctx.despesas_fixas_pct,
         despesas_variaveis_pct: ctx.despesas_variaveis_pct,
+        margem_seguranca: ctx.margem_seguranca,
         preco_atual: precoAtualNum > 0 ? precoAtualNum : undefined,
         preco_medio_categoria: precoMedioCat || undefined,
         historico,

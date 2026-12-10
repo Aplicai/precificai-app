@@ -1408,6 +1408,24 @@ export default function EntityCreateModal({
                     preenchido), deixamos claro que falta incluir os custos
                     fixos, sem travar o fluxo. Tocar leva ao Financeiro pra
                     refinar — mas é opcional, o preço já está calculado. */}
+                {somaPercInviavel && (
+                  <TouchableOpacity
+                    style={styles.analiseHint}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      try { onClose && onClose(); } catch {}
+                      try { navigation.navigate('Mais', { screen: 'FinanceiroMain' }); } catch {}
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="A soma de gastos, taxas e lucro passou de 100% do preço. Revise o Financeiro."
+                  >
+                    <Feather name="alert-triangle" size={11} color={colors.error} />
+                    <Text style={styles.analiseHintText}>
+                      <Text>A soma de gastos, taxas e lucro passou de 100% do preço. </Text>
+                      <Text style={{ color: colors.primary }}>Revise o Financeiro.</Text>
+                    </Text>
+                  </TouchableOpacity>
+                )}
                 {sugeridoSemFixos && (
                   <TouchableOpacity
                     style={styles.analiseHint}
@@ -1647,13 +1665,13 @@ export default function EntityCreateModal({
   const markupConta = temMargemPropria
     ? calcMarkup(pc.despFixasPerc, pc.despVarPerc, lucroAlvoEfetivo)
     : pc.markup;
-  // Markup usado quando o Financeiro NÃO está preenchido: fixos forçados a 0.
-  const markupSemFixos = isProduto
-    ? calcMarkup(0, pc.despVarPerc, lucroAlvoEfetivo)
-    : 0;
-  const markupParaSugerido = isProduto
-    ? (markupConta > 0 ? markupConta : markupSemFixos)
-    : 0;
+  // Sem Financeiro, despFixasPerc já é 0, então markupConta É a estimativa
+  // sem fixos. Com Financeiro, markupConta = 0 significa que gastos do mês +
+  // taxas + lucro somam 100% ou mais do preço: NÃO caímos mais num markup sem
+  // os fixos (isso escondia custo em silêncio e mostrava um sugerido baixo
+  // demais). Nesse caso não há sugerido e mostramos o aviso abaixo.
+  const somaPercInviavel = isProduto && pricingPronto && !(markupConta > 0);
+  const markupParaSugerido = isProduto && !somaPercInviavel ? markupConta : 0;
   const precoSugerido = isProduto && pricingPronto && markupParaSugerido > 0
     ? calcPrecoSugerido(cmvUnitario, markupParaSugerido, pc.margemSeguranca || 0)
     : 0;

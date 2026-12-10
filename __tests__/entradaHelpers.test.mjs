@@ -1,0 +1,302 @@
+/**
+ * Tela de entrada do onboarding v2 (src/screens/onboarding/entradaHelpers.js):
+ * ordem das telas, sugestão de receita → estado do contrato, cartões de
+ * "Confira os preços", Financeiro → estado do 2º produto, retomada e a rota
+ * inicial da conta nova (src/utils/perfilSetup.js: rotaInicialEntrada).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const H = await import('../src/screens/onboarding/entradaHelpers.js');
+const { rotaInicialEntrada, temFinanceiro, CHAVE_ENTRADA_ADIADA } = await import('../src/utils/perfilSetup.js');
+const { buscarSugestao } = await import('../src/services/montarReceitaService.js');
+const V2 = await import('../src/utils/onboardingV2.js');
+
+const perto = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
+
+// ── Rota inicial ─────────────────────────────────────────────────────────
+
+test('rota: conta sem ingrediente e sem a entrada feita → Entrada', () => {
+  assert.equal(rotaInicialEntrada({ temIngredientes: false, entradaConcluida: false }), 'Entrada');
+});
+
+test('rota: adiou, já tem Financeiro ou está só para leitura → MainTabs', () => {
+  const base = { temIngredientes: false, entradaConcluida: false };
+  assert.equal(rotaInicialEntrada({ ...base, adiada: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ ...base, financeiro: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ ...base, somenteLeitura: true }), 'MainTabs');
+});
+
+test('temFinanceiro: configuracao sozinha (trigger da conta nova) e meses em 0 não contam', () => {
+  assert.equal(temFinanceiro({ fixas: [], vars: [], fat: [{ valor: 0 }] }), false);
+  assert.equal(temFinanceiro({}), false);
+  assert.equal(temFinanceiro({ fixas: [{ id: 1 }], vars: [], fat: [] }), true);
+  assert.equal(temFinanceiro({ fixas: [], vars: [{ id: 1 }], fat: [] }), true);
+  assert.equal(temFinanceiro({ fixas: [], vars: [], fat: [{ valor: 100 }] }), true);
+  assert.equal(CHAVE_ENTRADA_ADIADA, 'entrada_adiada');
+});
+
+test('rota: conta com ingrediente ou com a entrada feita → MainTabs (contas antigas não mudam)', () => {
+  assert.equal(rotaInicialEntrada({ temIngredientes: true, entradaConcluida: false }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ temIngredientes: false, entradaConcluida: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ temIngredientes: true, entradaConcluida: true }), 'MainTabs');
+});
+
+// ── Ordem das telas ──────────────────────────────────────────────────────
+
+test('fluxo completo: 5 fases na ordem, imposto só para empresa que não é MEI', () => {
+  const e = H.estadoInicial();
+  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['pedido', 'receita', 'rende', 'precos', 'salario', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado']);
+  const emp = { ...e, _ui: { ...e._ui, cnpj: 'empresa' } };
+  assert.ok(H.passosDoFluxo(emp, 'completo').includes('imposto'));
+  const mei = { ...e, _ui: { ...e._ui, cnpj: 'mei' } };
+  assert.ok(!H.passosDoFluxo(mei, 'completo').includes('imposto'));
+  const fases = H.passosDoFluxo(emp, 'completo').filter((p) => p !== 'resultado').map(H.faseDoPasso);
+  assert.deepEqual([...new Set(fases)], ['receita', 'salario', 'contas', 'vendas', 'lucro']);
+});
+
+test('fluxo próximo produto: só a receita e o resultado', () => {
+  assert.deepEqual(H.passosDoFluxo(H.estadoInicial(), 'proximo'), ['pedido', 'receita', 'rende', 'precos', 'resultado']);
+  assert.equal(H.proximoPasso('precos', H.estadoInicial(), 'proximo'), 'resultado');
+});
+
+test('digitar o custo troca a tela da receita; buscando volta ao pedido', () => {
+  const e = { ...H.estadoInicial(), _ui: { ...H.estadoInicial()._ui, semReceita: true } };
+  assert.equal(H.proximoPasso('buscando', e, 'completo'), 'custo');
+  assert.equal(H.proximoPasso('custo', e, 'completo'), 'rende');
+  assert.equal(H.passoAnterior('buscando', e, 'completo'), 'pedido');
+  assert.equal(H.passoAnterior('pedido', e, 'completo'), null);
+  assert.equal(H.numeroDaFase('vendas'), 4);
+});
+
+// ── Sugestão → estado ────────────────────────────────────────────────────
+
+test('sugestão da biblioteca (brigadeiro 25 g) vira ingredientes do contrato + embalagem', async () => {
+  const s = await buscarSugestao({ db: null, nomeProduto: 'Brigadeiro gourmet de 25 g', segmento: '', invocar: null });
+  const r = H.receitaDaSugestao(s);
+  assert.ok(r.ingredientes.length >= 3);
+  const leite = r.ingredientes.find((i) => i.nome === 'Leite condensado');
+  assert.equal(leite.unidade, 'g');
+  assert.equal(leite.unidadeCompra, 'kg');
+  assert.equal(leite.qtdCompra, 1);
+  assert.ok(leite.precoCompra > 0);
+  assert.equal(leite.fonte, 'mercado');
+  assert.ok(r.embalagem && r.embalagem.quantidade === 1 && r.embalagem.preco > 0);
+  // Custo da linha: preço do kg × gramas / 1000.
+  perto(H.custoIngrediente(leite), (leite.precoCompra * leite.quantidade) / 1000);
+});
+
+test('ml compra em litro, un compra em unidade; sem preço fica null', () => {
+  const ml = H.itemDaSugestao({ nome: 'Leite', q: 500, un: 'ml', preco: 5 });
+  assert.equal(ml.unidadeCompra, 'L');
+  perto(H.custoIngrediente(ml), 2.5);
+  const un = H.itemDaSugestao({ nome: 'Ovos', q: 3, un: 'un', preco: 0.8 });
+  assert.equal(un.unidadeCompra, 'un');
+  perto(H.custoIngrediente(un), 2.4);
+  const sem = H.itemDaSugestao({ nome: 'Pó mágico', q: 10, un: 'g', preco: null });
+  assert.equal(sem.precoCompra, null);
+  assert.equal(H.custoIngrediente(sem), 0);
+});
+
+test('preço digitado por pacote: R$ 7,50 a lata de 395 g = R$ 18,99 o kg', () => {
+  const ing = { nome: 'Leite condensado', quantidade: 395, unidade: 'g', precoCompra: 7.5, qtdCompra: 395, unidadeCompra: 'g' };
+  perto(H.precoPorKg(ing), 7.5 / 395 * 1000);
+  perto(H.custoIngrediente(ing), 7.5);
+});
+
+test('custo digitado: um ingrediente "un" com o valor da receita', () => {
+  const i = H.ingredienteDeCusto('Bolo de pote', 42);
+  assert.equal(i.unidade, 'un');
+  assert.equal(i.quantidade, 1);
+  assert.equal(H.custoIngrediente(i), 42);
+  assert.match(i.nome, /^Receita de bolo de pote \(custo\)$/);
+});
+
+// ── Confira os preços ────────────────────────────────────────────────────
+
+test('cartões: 3 que mais pesam, depois os sem preço, depois a embalagem', () => {
+  const ing = (nome, q, preco) => ({ nome, quantidade: q, unidade: 'g', precoCompra: preco, qtdCompra: 1, unidadeCompra: 'kg' });
+  const receita = {
+    ingredientes: [ing('A', 100, 10), ing('B', 100, 50), ing('C', 100, 30), ing('D', 100, 5), ing('E', 50, null)],
+    embalagem: { nome: 'Pote', preco: 1, quantidade: 1 },
+  };
+  assert.deepEqual(H.cartoesDePreco(receita), [
+    { tipo: 'ingrediente', indice: 1 },
+    { tipo: 'ingrediente', indice: 2 },
+    { tipo: 'ingrediente', indice: 0 },
+    { tipo: 'ingrediente', indice: 4 },
+    { tipo: 'embalagem' },
+  ]);
+  perto(H.pesoNoCusto(receita, 1), 5 / 9.5);
+});
+
+test('aviso fora da média: mais de 3x ou menos de 1/3', () => {
+  assert.equal(H.foraDaMedia(20, 18.99), false);
+  assert.equal(H.foraDaMedia(80, 18.99), true);
+  assert.equal(H.foraDaMedia(5, 18.99), true);
+  assert.equal(H.foraDaMedia(5, null), false);
+});
+
+test('peso da porção: total da receita / rende (só g ou só ml)', () => {
+  const r = { ingredientes: [{ quantidade: 400, unidade: 'g' }, { quantidade: 150, unidade: 'g' }] };
+  assert.deepEqual(H.pesoDaPorcao(r, 22), { valor: 25, unidade: 'g' });
+  assert.equal(H.pesoDaPorcao({ ingredientes: [{ quantidade: 3, unidade: 'un' }] }, 2), null);
+});
+
+// ── Opções e formatação ──────────────────────────────────────────────────
+
+test('normOpcoes: números ou { valor, rotulo }; percentual vira fração', () => {
+  assert.deepEqual(H.normOpcoes([10, 15], [1]), [{ valor: 10, rotulo: null }, { valor: 15, rotulo: null }]);
+  assert.deepEqual(H.normOpcoes([{ valor: 5, rotulo: 'Um pouco' }], [], { fracao: true }), [{ valor: 0.05, rotulo: 'Um pouco' }]);
+  assert.deepEqual(H.normOpcoes(null, [0.1]), [{ valor: 0.1, rotulo: null }]);
+  assert.equal(H.comoFracao(6, 0), 0.06);
+  assert.equal(H.comoFracao(0.035, 0), 0.035);
+});
+
+test('formatação sem jargão: R$ 1.621, 3,5%, 1,2 kg', () => {
+  assert.equal(H.fmtReais(1621), 'R$ 1.621');
+  assert.equal(H.fmtReais(7.5), 'R$ 7,50');
+  assert.equal(H.fmtPerc(0.035), '3,5%');
+  assert.equal(H.fmtQtd(1200, 'g'), '1,2 kg');
+  assert.equal(H.fmtQtd(395, 'g'), '395 g');
+  assert.equal(H.fmtQtd(1, 'un'), '1 unidade');
+});
+
+test('copy das contas: sem travessão', () => {
+  for (const c of H.CONTAS) assert.ok(!/—/.test(c.pergunta + c.dica), c.chave);
+  for (const t of Object.values(H.FRASE_DA_FASE)) assert.ok(!/—/.test(t));
+});
+
+// ── 2º produto: Financeiro → estado (a pilha bate com o preço gravado) ──
+
+function estadoCompleto() {
+  return {
+    pedido: 'brigadeiro', nicho: 'confeitaria', produto: 'Brigadeiro',
+    receita: {
+      rende: 25,
+      ingredientes: [
+        { nome: 'Leite condensado', quantidade: 395, unidade: 'g', precoCompra: 18.99, qtdCompra: 1, unidadeCompra: 'kg', fonte: 'mercado' },
+        { nome: 'Chocolate', quantidade: 100, unidade: 'g', precoCompra: 55, qtdCompra: 1, unidadeCompra: 'kg', fonte: 'mercado' },
+      ],
+      embalagem: { nome: 'Forminha', preco: 0.12, quantidade: 1 },
+    },
+    salario: 2000,
+    contas: { aluguel: 0, energia: 120, agua: 50, gas: 60, internet: 80 },
+    mei: true, das: 82,
+    faturamento: 6000, taxaCartao: 0.035, impostoPerc: 0, perdas: 0.05, lucro: 0.15,
+  };
+}
+
+const { buildPricingConfig, calcPrecoSugerido } = await import('../src/utils/calculations.js');
+
+/** Preço que salvarEntrada grava no 2º produto: buildPricingConfig das linhas do banco. */
+function precoDoBanco(e, rows) {
+  const cfg = buildPricingConfig({ cfgs: rows.configuracao, fixas: rows.despesasFixas, vars: rows.despesasVariaveis, fat: rows.faturamentoMensal });
+  const cu = V2.custoUnitario(e);
+  return Math.round(calcPrecoSugerido(cu.ingredientes + cu.embalagem, cfg.markup, cfg.margemSeguranca) * 100) / 100;
+}
+const meses = (v) => Array.from({ length: 12 }, (_, i) => ({ id: i + 1, mes: V2.MESES ? V2.MESES[i] : String(i + 1), valor: v }));
+
+test('2º produto: a pilha bate com o preço gravado (MEI + taxa do iFood + linha extra)', () => {
+  const rows = {
+    despesasFixas: [
+      { id: 1, descricao: 'Seu salário', valor: 2000 },
+      { id: 2, descricao: 'Energia', valor: 120 },
+      { id: 3, descricao: 'MEI (DAS)', valor: 82 },
+      { id: 4, descricao: 'Salário da ajudante', valor: 800 },
+    ],
+    despesasVariaveis: [
+      { id: 1, descricao: 'Taxa da maquininha', percentual: 0.035 },
+      { id: 2, descricao: 'Taxa iFood', percentual: 0.12 },
+    ],
+    faturamentoMensal: meses(9000),
+    configuracao: [{ lucro_desejado: 0.15, margem_seguranca: 0.05 }],
+  };
+  const e = { ...estadoCompleto(), ...H.estadoParaProximo(V2.financeiroParaEstado(rows)) };
+  const p = V2.pilhaDoPreco(e);
+  assert.ok(p.preco > 0);
+  assert.equal(p.preco, precoDoBanco(e, rows));
+  assert.ok(p.camadas.every((c) => !c.pendente), 'nenhuma camada "falta" no 2º produto');
+});
+
+test('2º produto: Financeiro antigo do Preço rápido ("Gastos do mês (estimativa)") também bate', () => {
+  const rows = {
+    despesasFixas: [{ id: 1, descricao: 'Gastos do mês (estimativa)', valor: 2000 }],
+    despesasVariaveis: [{ id: 1, descricao: 'Taxas por venda (ajuste depois)', percentual: 0 }],
+    faturamentoMensal: [{ valor: 8000 }, { valor: 0 }],
+    configuracao: [{ lucro_desejado: 0.2, margem_seguranca: 0 }],
+  };
+  const fin = V2.financeiroParaEstado(rows);
+  const prox = H.estadoParaProximo(fin);
+  assert.equal(prox.outrosFixos, 2000);
+  assert.equal(prox.lucro, 0.2);
+  assert.equal(prox.das, null);
+  const e = { ...estadoCompleto(), ...prox };
+  assert.equal(V2.pilhaDoPreco(e).preco, precoDoBanco(e, rows));
+});
+
+test('financeiroTemRespostas: a linha de configuracao da conta nova não conta', () => {
+  const nova = V2.financeiroParaEstado({ despesasFixas: [], despesasVariaveis: [], faturamentoMensal: [], configuracao: [{ lucro_desejado: 0.15, margem_seguranca: 0 }] });
+  assert.equal(H.financeiroTemRespostas(nova), false);
+  assert.equal(H.financeiroTemRespostas(null), false);
+  assert.equal(H.financeiroTemRespostas({ ...nova, faturamento: 5000 }), true);
+  assert.equal(H.financeiroTemRespostas({ ...nova, outrosFixos: 300 }), true);
+});
+
+test('camadasDoPreco: só camadas com valor e a soma é o preço gravado', () => {
+  const camadas = [
+    { chave: 'ingredientes', valor: 0.5, pendente: false },
+    { chave: 'embalagem', valor: 0.1, pendente: false },
+    { chave: 'perdas', valor: 0, pendente: false },
+    { chave: 'lucro', valor: 0.2, pendente: true },
+    { chave: 'salario', valor: 0.31, pendente: false },
+  ];
+  const r = H.camadasDoPreco(camadas, 0.92);
+  assert.deepEqual(r.map((c) => c.chave), ['ingredientes', 'embalagem', 'salario']);
+  assert.equal(Math.round(r.reduce((a, c) => a + c.valor, 0) * 100), 92);
+});
+
+test('opcoesComAtual: o valor da conta entra primeiro, sem repetir', () => {
+  const ops = [{ valor: 2000, rotulo: null }, { valor: 3000, rotulo: null }];
+  assert.deepEqual(H.opcoesComAtual(ops, 2500).map((o) => o.valor), [2500, 2000, 3000]);
+  assert.equal(H.opcoesComAtual(ops, 2000).length, 2);
+  assert.equal(H.opcoesComAtual(ops, null), ops);
+});
+
+test('rodada 2: meses diferentes, conta combinada e taxas de cartão repetidas', () => {
+  assert.equal(H.faturamentoSazonal({ faturamentoVaria: true }), true);
+  assert.equal(H.faturamentoSazonal({ faturamentoMeses: [{ valor: 5000 }, { valor: 8000 }, { valor: 0 }] }), true);
+  assert.equal(H.faturamentoSazonal({ faturamentoMeses: [6000, 6000] }), false);
+  assert.equal(H.faturamentoSazonal(null), false);
+  // Formato real de financeiroParaEstado (rodada 2).
+  const fin = V2.financeiroParaEstado({
+    despesasFixas: [{ id: 1, descricao: 'Água e luz', valor: 300 }],
+    despesasVariaveis: [{ id: 1, descricao: 'Taxa crédito', percentual: 0.04 }, { id: 2, descricao: 'Taxa de débito', percentual: 0.02 }],
+    faturamentoMensal: [], configuracao: [],
+  });
+  assert.deepEqual(H.contaCombinada(fin, 'energia'), { descricao: 'Água e luz', valor: 300 });
+  assert.equal(H.contaCombinada(fin, 'gas'), null);
+  const dup = H.taxasDuplicadas(fin);
+  perto(dup.total, 0.06);
+  assert.equal(H.textoTaxasDuplicadas(dup), 'Hoje você tem 2 taxas: crédito 4% e débito 2% (total 6%).');
+  assert.equal(H.taxasDuplicadas({ duplicados: { taxaCartao: [{ descricao: 'Taxa', percentual: 0.03 }] } }), null);
+});
+
+// ── Retomada ─────────────────────────────────────────────────────────────
+
+test('retomada: volta ao passo salvo; sem receita volta ao pedido; nunca no resultado', () => {
+  assert.equal(H.retomada(null), null);
+  const e = estadoCompleto();
+  assert.equal(H.retomada({ fase: 'vendas', estado: { ...e, _ui: { passo: 'pagamento' } } }).passo, 'pagamento');
+  assert.equal(H.retomada({ fase: 'contas', estado: { ...e, _ui: { passo: 'xyz' } } }).passo, 'contas');
+  assert.equal(H.retomada({ fase: 3, estado: { ...e, _ui: {} } }).passo, 'contas');
+  assert.equal(H.retomada({ fase: 'lucro', estado: { ...e, _ui: { passo: 'resultado' } } }).passo, 'perdas');
+  const vazio = { ...e, receita: { rende: 1, ingredientes: [], embalagem: null }, _ui: { passo: 'salario' } };
+  assert.equal(H.retomada({ fase: 'salario', estado: vazio }).passo, 'pedido');
+});
+
+test('textoDoAviso: string ou objeto', () => {
+  assert.equal(H.textoDoAviso('a'), 'a');
+  assert.equal(H.textoDoAviso({ texto: 'b' }), 'b');
+  assert.equal(H.textoDoAviso(null), '');
+});
