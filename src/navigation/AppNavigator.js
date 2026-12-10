@@ -91,6 +91,7 @@ const TabelaPrecosScreen = lazyScreen(() => import('../screens/TabelaPrecosScree
 const PrimeiroPrecoScreen = lazyScreen(() => import('../screens/PrimeiroPrecoScreen'));
 const MontarReceitaScreen = lazyScreen(() => import('../screens/MontarReceitaScreen'));
 const EntradaScreen = lazyScreen(() => import('../screens/onboarding/EntradaScreen'));
+const ImportarNotaScreen = lazyScreen(() => import('../screens/ImportarNotaScreen'));
 const SimuladorScreen = lazyScreen(() => import('../screens/SimuladorScreen'));
 const SimuladorLoteScreen = lazyScreen(() => import('../screens/SimuladorLoteScreen'));
 const FluxoCaixaDREScreen = lazyScreen(() => import('../screens/FluxoCaixaDREScreen'));
@@ -761,6 +762,8 @@ function AppContent() {
       <RootStack.Screen name="MontarReceita" component={MontarReceitaScreen} options={{ headerShown: false, title: 'Montar a receita' }} />
       {/* Onboarding v2 (10/12/2026): conta nova ou vazia começa aqui; 2º/3º produto com { modo: 'proximo' }. */}
       <RootStack.Screen name="Entrada" component={EntradaScreen} options={{ headerShown: false, title: 'Seu primeiro preço' }} />
+      {/* Importar nota fiscal com IA (10/12/2026): Ingredientes, Embalagens e a jornada. */}
+      <RootStack.Screen name="ImportarNota" component={ImportarNotaScreen} options={{ headerShown: false, title: 'Importar nota' }} />
       <RootStack.Screen name="MainTabs" component={MainTabs} initialParams={{ initialTab: savedTab }} />
       {initialRoute === 'MainTabs' && (
         <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={{

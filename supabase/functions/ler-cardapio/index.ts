@@ -1,0 +1,199 @@
+// ler-cardapio — lê a foto, o print ou o PDF do cardápio com IA e devolve os
+// itens (nome, tamanho, preço atual, categoria) e o ramo do negócio
+// (10/12/2026). Contrato: docs/ia-importar/contrato.md
+//
+// Regras:
+//   - exige o JWT do usuário (auth.getUser; o gateway aceita a anon key);
+//   - para o Google vai SÓ o arquivo e o pedido fixo abaixo. Nunca nome,
+//     e-mail, telefone ou ID da pessoa. O arquivo não é guardado: só passa;
+//   - limite: 5 por conta e 200 no projeto por dia (public.ia_uso_reservar,
+//     migration 20261211120000), contado ANTES de chamar o Google, só
+//     com e-mail confirmado (senão 401 { error: 'unauthorized', motivo: 'confirmar_email' });
+//     devolvido (ia_uso_devolver) se o Google falhar em todas as tentativas;
+//   - 40 s no total, 25 s por tentativa; se o modelo falhar, tenta o reserva;
+//   - toda resposta passa por posCardapio (sanitizar.ts): tira CPF, CNPJ,
+//     telefone, e-mail, CEP, sites e @perfis; converte preço; corta em 80.
+//
+// Corpo: { arquivo: '<base64 sem data:>', mime: 'image/jpeg'|'image/png'|'image/webp'|'application/pdf' }
+// Respostas: { ok: true, itens: [{ nome, tamanho, preco, categoria }], nicho }
+//          | { ok: false, error: 'unauthorized' | 'arquivo' | 'limite' | 'ia' | 'erro' }
+//
+// Secrets: GEMINI_API_KEY (obrigatório); GEMINI_MODEL_LEITURA ou GEMINI_MODEL
+// (opcional, padrão gemini-3.5-flash-lite); GEMINI_MODEL_RESERVA (padrão
+// gemini-flash-lite-latest). SUPABASE_URL / SUPABASE_ANON_KEY /
+// SUPABASE_SERVICE_ROLE_KEY (automáticos; service role só para devolver a cota).
+// Deploy: supabase functions deploy ler-cardapio --no-verify-jwt
+
+import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { lerCorpoLimitado, NICHOS, posCardapio, validarArquivo } from './sanitizar.ts';
+
+const TIPO = 'cardapio';
+const MAX_POR_CONTA = 5;
+const MAX_PROJETO = 200;
+// O app desiste em 45 s. Imagem demora mais que texto: 25 s por tentativa.
+const PRAZO_TOTAL_MS = 40000;
+const PRAZO_TENTATIVA_MS = 25000;
+const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const MAX_CORPO = 6_000_000;
+
+const ALLOWED_ORIGINS = new Set<string>([
+  'https://app.precificaiapp.com',
+  'https://precificaiapp.com',
+  'http://localhost:8081',
+  'http://localhost:8084',
+  'http://localhost:19006',
+]);
+
+function corsHeaders(req?: Request): Record<string, string> {
+  const origin = req?.headers.get('Origin') || '';
+  const allow = ALLOWED_ORIGINS.has(origin) ? origin : 'https://app.precificaiapp.com';
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  };
+}
+
+const json = (body: unknown, status: number, req: Request) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders(req) },
+  });
+
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    itens: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          nome: { type: 'STRING' },
+          tamanho: { type: 'STRING', nullable: true },
+          preco: { type: 'NUMBER', nullable: true },
+          categoria: { type: 'STRING', nullable: true },
+        },
+        required: ['nome'],
+      },
+    },
+    nicho: { type: 'STRING', enum: NICHOS, nullable: true },
+  },
+  required: ['itens'],
+};
+
+const PEDIDO = [
+  'Você recebe a foto, o print ou o PDF do cardápio de um pequeno negócio de comida no Brasil.',
+  'Liste os produtos à venda, na ordem em que aparecem. Para cada um:',
+  '"nome": o nome do produto como está no cardápio, sem o preço;',
+  '"tamanho": tamanho, peso, volume ou porção, se houver (ex.: "fatia", "500 ml", "cento", "P", "G", "broto", "8 pedaços"), senão null;',
+  '"preco": o preço em reais como número (ex.: 12.5), ou null se não tiver preço;',
+  '"categoria": a seção do cardápio (ex.: "Bolos", "Bebidas"), ou null.',
+  'Se o mesmo produto tem vários tamanhos com preços diferentes, faça um item para cada tamanho.',
+  'Ignore taxa de entrega, formas de pagamento, horários, endereço, telefone, WhatsApp, redes sociais, site,',
+  'CPF, CNPJ e nomes de pessoas. Não invente itens nem preços. No máximo 80 itens.',
+  'Em "nicho", o ramo principal do negócio: confeitaria (doces e bolos), salgados, marmitas (refeições),',
+  'hamburgueria (lanches), pizzaria, padaria, acai_sorvete, bebidas, petiscos (porções de bar e espetinhos), ou null se não der para saber.',
+  'Se a imagem não for um cardápio, devolva itens vazio.',
+].join(' ');
+
+async function chamarGemini(arq: { base64: string; mime: string }, chave: string, modelo: string, sinal: AbortSignal): Promise<Response> {
+  return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+    method: 'POST',
+    signal: sinal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: arq.mime, data: arq.base64 } }, { text: PEDIDO }] }],
+      generationConfig: { temperature: 0.1, responseMimeType: 'application/json', responseSchema: SCHEMA },
+    }),
+  });
+}
+
+serve(async (req) => {
+  const tReq = Date.now();
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
+  if (req.method !== 'POST') return json({ ok: false, error: 'erro' }, 405, req);
+
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!jwt) return json({ ok: false, error: 'unauthorized' }, 401, req);
+
+  // Cliente com o JWT da pessoa: auth.uid() no ia_uso_reservar.
+  const cliente = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: u, error: uErr } = await cliente.auth.getUser(jwt);
+  if (uErr || !u?.user) return json({ ok: false, error: 'unauthorized' }, 401, req);
+
+  // Teto de 6 MB lendo o stream (não confia só no Content-Length).
+  const corpo = await lerCorpoLimitado(req, MAX_CORPO);
+  if (!corpo) return json({ ok: false, error: 'arquivo' }, 400, req);
+  const arq = validarArquivo(corpo.arquivo, corpo.mime, MIMES);
+  if (!arq) return json({ ok: false, error: 'arquivo' }, 400, req);
+
+  const chave = Deno.env.get('GEMINI_API_KEY');
+  if (!chave) { console.error('[ler-cardapio] sem GEMINI_API_KEY'); return json({ ok: false, error: 'ia' }, 502, req); }
+  const modelos = [
+    Deno.env.get('GEMINI_MODEL_LEITURA') || Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
+    Deno.env.get('GEMINI_MODEL_RESERVA') || 'gemini-flash-lite-latest',
+  ];
+
+  // Cota só para e-mail confirmado (conta de teste descartável não gasta a
+  // cota do projeto). Login Google já vem confirmado.
+  if (!u.user.email_confirmed_at) return json({ ok: false, error: 'unauthorized', motivo: 'confirmar_email' }, 401, req);
+
+  // Conta antes de chamar o Google (conta da pessoa e teto do projeto).
+  const reserva = await cliente.rpc('ia_uso_reservar', { p_tipo: TIPO, p_limite_conta: MAX_POR_CONTA, p_limite_projeto: MAX_PROJETO });
+  if (reserva.error) { console.error('[ler-cardapio] limite', reserva.error.message); return json({ ok: false, error: 'erro' }, 500, req); }
+  if (reserva.data !== true) return json({ ok: false, error: 'limite' }, 429, req);
+
+  // Log sem conteúdo: só tamanho, tipo e tempos.
+  console.log(JSON.stringify({ ev: 'antes_da_ia', mime: arq.mime, kb: Math.round(arq.base64.length * 0.75 / 1024), ms: Date.now() - tReq }));
+  let ultimoStatus = 0;
+  // Devolve a cota só se TODAS as tentativas falharam do lado do Google
+  // (5xx, 429, prazo, rede). Resposta 200 inútil ou 4xx (arquivo ruim) conta.
+  let falhaDoGoogle = true;
+  for (const modelo of modelos) {
+    const resta = PRAZO_TOTAL_MS - (Date.now() - tReq);
+    if (resta < 5000) break;
+    const controle = new AbortController();
+    const prazo = setTimeout(() => controle.abort(), Math.min(PRAZO_TENTATIVA_MS, resta));
+    const t0 = Date.now();
+    try {
+      const r = await chamarGemini(arq, chave, modelo, controle.signal);
+      ultimoStatus = r.status;
+      if (!r.ok) {
+        if (!(r.status === 429 || r.status >= 500)) falhaDoGoogle = false;
+        console.log(JSON.stringify({ ev: 'gemini', modelo, status: r.status, ms: Date.now() - t0 }));
+        continue;
+      }
+      const d = await r.json();
+      const partes = d?.candidates?.[0]?.content?.parts;
+      const textoIA = Array.isArray(partes) ? partes.map((p: { text?: string }) => p?.text ?? '').join('') : '';
+      let bruto: unknown = null;
+      try { bruto = JSON.parse(textoIA); } catch (_) { bruto = null; }
+      console.log(JSON.stringify({ ev: 'gemini', modelo, status: 200, ms: Date.now() - t0, ok: !!bruto }));
+      falhaDoGoogle = false; // respondeu 200: o arquivo foi processado
+      if (bruto && typeof bruto === 'object') {
+        const { itens, nicho } = posCardapio(bruto);
+        console.log(JSON.stringify({ ev: 'resultado', itens: itens.length, nicho }));
+        return json({ ok: true, itens, nicho }, 200, req);
+      }
+    } catch (e) {
+      ultimoStatus = (e as Error)?.name === 'AbortError' ? 504 : 0;
+      console.log(JSON.stringify({ ev: 'gemini', modelo, erro: (e as Error)?.name === 'AbortError' ? 'prazo' : (e as Error)?.message, ms: Date.now() - t0 }));
+    } finally {
+      clearTimeout(prazo);
+    }
+  }
+  if (falhaDoGoogle) {
+    // Só a service role devolve (o app não pode devolver a própria cota).
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const dev = await admin.rpc('ia_uso_devolver', { p_tipo: TIPO, p_user_id: u.user.id });
+    if (dev.error) console.error(`[${TIPO}] devolver`, dev.error.message);
+  }
+  return json({ ok: false, error: ultimoStatus === 429 ? 'limite' : 'ia' }, ultimoStatus === 429 ? 429 : 502, req);
+});

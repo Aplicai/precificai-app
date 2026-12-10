@@ -1,0 +1,359 @@
+/**
+ * arquivoIA: escolher um arquivo (foto, PDF, XML) e mandar para uma edge
+ * function de IA (contrato docs/ia-importar/contrato.md).
+ *
+ * Usado pelo cardápio (EntradaScreen, frente B) e pela nota fiscal
+ * (ImportarNotaScreen, frente C).
+ *
+ * escolherArquivo({ aceitar, fonte }) → { base64, mime, nome } | null
+ *   - null = a pessoa cancelou.
+ *   - Problema com o arquivo LANÇA um Error com `codigo`:
+ *       'arquivo'   = formato não aceito, arquivo grande demais ou ilegível;
+ *       'permissao' = sem acesso à câmera ou à galeria (celular).
+ *   - Web: <input type=file> criado na hora. Imagens passam por um canvas
+ *     (lado máx. 2000 px, JPEG 0,8), o que também tira os dados EXIF (GPS).
+ *     IMPORTANTE: chame direto no toque do botão (o navegador só abre a janela
+ *     de arquivo com um gesto da pessoa). Nada de await antes.
+ *   - Celular: expo-image-picker (câmera ou galeria, quality 0,7, base64).
+ *     PDF e XML no celular só com expo-document-picker, que não está
+ *     instalado: no celular, só imagem.
+ *
+ * chamarFuncaoIA(nome, { arquivo, mime }) → JSON da função, sempre com `ok`.
+ *   Erros normalizados: { ok: false, error: 'unauthorized'|'arquivo'|'limite'|'ia'|'erro'|'rede', motivo? }.
+ *   `motivo` vem da função quando ela manda (ex.: 'confirmar_email' no 401 de
+ *   e-mail não confirmado).
+ *   Nunca lança. Prazo de 45 s (passou disso = 'rede').
+ *
+ * Sem dependência nova. Sem import de react-native no topo (o módulo roda
+ * nos testes em Node).
+ */
+import { supabase } from '../config/supabase';
+
+/** Tamanho máximo do base64 (igual ao MAX_BASE64 das funções ler-cardapio/ler-nota). */
+export const LIMITE_BASE64 = 5500000;
+export const PRAZO_FUNCAO_MS = 45000;
+const LADO_MAX = 2000;
+const QUALIDADE_JPEG = 0.8;
+const QUALIDADE_NATIVO = 0.7;
+// Arquivo bruto acima disso nem é lido (foto de 40 MB travaria o navegador).
+const LIMITE_BRUTO_IMAGEM = 30 * 1024 * 1024;
+
+export const ERROS_IA = ['unauthorized', 'arquivo', 'limite', 'ia', 'erro', 'rede'];
+
+const MIMES = {
+  imagem: ['image/jpeg', 'image/png', 'image/webp'],
+  pdf: ['application/pdf'],
+  xml: ['application/xml', 'text/xml'],
+};
+
+const ACCEPT_WEB = {
+  imagem: 'image/*',
+  pdf: 'application/pdf,.pdf',
+  xml: '.xml,application/xml,text/xml',
+};
+
+/** Error com `codigo` ('arquivo' | 'permissao'). */
+export function erroArquivo(codigo, mensagem) {
+  const e = new Error(mensagem || codigo);
+  e.codigo = codigo;
+  return e;
+}
+
+function ehWeb() {
+  return typeof document !== 'undefined' && typeof document.createElement === 'function';
+}
+
+/** `accept` do <input type=file> para a lista `aceitar`. */
+export function acceptWeb(aceitar) {
+  const lista = Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
+  return lista.map((t) => ACCEPT_WEB[t]).filter(Boolean).join(',');
+}
+
+/** Mime pelo tipo informado e, se vier vazio, pela extensão do nome. */
+export function mimeDoArquivo(nome, tipo) {
+  let t = String(tipo || '').trim().toLowerCase();
+  if (t === 'image/jpg' || t === 'image/pjpeg') t = 'image/jpeg';
+  // Tipo vazio ou genérico (Windows/Android às vezes mandam assim): vale a extensão.
+  if (t && t !== 'application/octet-stream') return t;
+  const ext = String(nome || '').toLowerCase().split('.').pop();
+  return {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+    heic: 'image/heic', heif: 'image/heif', gif: 'image/gif',
+    pdf: 'application/pdf', xml: 'application/xml',
+  }[ext] || '';
+}
+
+/** 'imagem' | 'pdf' | 'xml' | null, conforme o mime e o que foi aceito. */
+export function tipoAceito(mime, aceitar) {
+  const m = String(mime || '').toLowerCase();
+  const lista = Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
+  if (lista.includes('imagem') && m.startsWith('image/')) return 'imagem';
+  if (lista.includes('pdf') && MIMES.pdf.includes(m)) return 'pdf';
+  if (lista.includes('xml') && MIMES.xml.includes(m)) return 'xml';
+  return null;
+}
+
+/** Mime pelo começo do base64 (o servidor confere a assinatura do arquivo). */
+export function mimePelaAssinatura(b64) {
+  const s = String(b64 || '');
+  if (s.startsWith('/9j/')) return 'image/jpeg';
+  if (s.startsWith('iVBORw0KGgo')) return 'image/png';
+  if (s.startsWith('UklGR')) return 'image/webp';
+  if (s.startsWith('JVBER')) return 'application/pdf';
+  return null;
+}
+
+/** Tira o prefixo "data:...;base64," de um data URL. */
+export function semPrefixoDataUrl(s) {
+  return String(s || '').replace(/^data:[^,]*,/, '');
+}
+
+// ── Web ────────────────────────────────────────────────────────────────
+
+function lerComoDataUrl(arquivo) {
+  return new Promise((ok, falha) => {
+    const leitor = new FileReader();
+    leitor.onload = () => ok(String(leitor.result || ''));
+    leitor.onerror = () => falha(erroArquivo('arquivo', 'Não consegui ler o arquivo'));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+function carregarImagem(url) {
+  return new Promise((ok, falha) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => falha(erroArquivo('arquivo', 'Imagem ilegível'));
+    img.src = url;
+  });
+}
+
+/** Imagem → JPEG pelo canvas (lado máx. 2000 px). → base64 sem prefixo. */
+async function comprimirNoCanvas(arquivo) {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = await carregarImagem(url);
+    const w0 = img.naturalWidth || img.width;
+    const h0 = img.naturalHeight || img.height;
+    if (!(w0 > 0 && h0 > 0)) throw erroArquivo('arquivo', 'Imagem vazia');
+    const escala = Math.min(1, LADO_MAX / Math.max(w0, h0));
+    const w = Math.max(1, Math.round(w0 * escala));
+    const h = Math.max(1, Math.round(h0 * escala));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw erroArquivo('arquivo', 'Sem canvas');
+    // PNG com fundo transparente: fundo branco (senão vira preto no JPEG).
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/jpeg', QUALIDADE_JPEG);
+    const b64 = semPrefixoDataUrl(dataUrl);
+    if (!b64 || mimePelaAssinatura(b64) !== 'image/jpeg') throw erroArquivo('arquivo', 'Falha ao comprimir');
+    return b64;
+  } finally {
+    try { URL.revokeObjectURL(url); } catch (_) { /* nada */ }
+  }
+}
+
+async function prepararArquivoWeb(arquivo, aceitar) {
+  const nome = String(arquivo?.name || 'arquivo');
+  const mime = mimeDoArquivo(nome, arquivo?.type);
+  const tipo = tipoAceito(mime, aceitar);
+  if (!tipo) throw erroArquivo('arquivo', 'Formato não aceito');
+
+  if (tipo === 'imagem') {
+    if (Number(arquivo.size) > LIMITE_BRUTO_IMAGEM) throw erroArquivo('arquivo', 'Imagem grande demais');
+    let b64 = null;
+    try {
+      b64 = await comprimirNoCanvas(arquivo);
+    } catch (_) {
+      // Navegador não abre esse formato no canvas: manda como veio, se o servidor aceita.
+      if (MIMES.imagem.includes(mime)) b64 = semPrefixoDataUrl(await lerComoDataUrl(arquivo));
+    }
+    if (!b64) throw erroArquivo('arquivo', 'Imagem ilegível');
+    if (b64.length > LIMITE_BASE64) throw erroArquivo('arquivo', 'Arquivo grande demais');
+    return { base64: b64, mime: mimePelaAssinatura(b64) || 'image/jpeg', nome };
+  }
+
+  // PDF / XML: vai como está.
+  if (Number(arquivo.size) * 1.37 > LIMITE_BASE64) throw erroArquivo('arquivo', 'Arquivo grande demais');
+  const b64 = semPrefixoDataUrl(await lerComoDataUrl(arquivo));
+  if (!b64) throw erroArquivo('arquivo', 'Arquivo vazio');
+  if (b64.length > LIMITE_BASE64) throw erroArquivo('arquivo', 'Arquivo grande demais');
+  return { base64: b64, mime: tipo === 'pdf' ? 'application/pdf' : (mime === 'text/xml' ? 'text/xml' : 'application/xml'), nome };
+}
+
+/**
+ * Abre a janela de arquivo do navegador. Cria e clica no <input> de forma
+ * síncrona (o navegador exige o gesto da pessoa).
+ */
+function escolherNaWeb(aceitar) {
+  return new Promise((resolver, rejeitar) => {
+    let feito = false;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = acceptWeb(aceitar);
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.opacity = '0';
+    let timerFoco = null;
+    const limpar = () => {
+      clearTimeout(timerFoco);
+      window.removeEventListener('focus', aoVoltarFoco);
+      input.removeEventListener('cancel', aoCancelar);
+      input.removeEventListener('change', aoMudar);
+      try { input.remove(); } catch (_) { /* nada */ }
+    };
+    const terminar = (fn, v) => {
+      if (feito) return;
+      feito = true;
+      limpar();
+      fn(v);
+    };
+    let lendo = false;
+    function aoCancelar() { if (!lendo) terminar(resolver, null); }
+    function aoVoltarFoco() {
+      // Reforço do 'cancel' (navegador sem o evento ou que não dispara): a
+      // janela fechou e nenhum arquivo chegou = cancelou.
+      clearTimeout(timerFoco);
+      timerFoco = setTimeout(() => {
+        if (!feito && !lendo && !(input.files && input.files.length)) terminar(resolver, null);
+      }, 1500);
+    }
+    function aoMudar() {
+      const arquivo = input.files && input.files[0];
+      if (!arquivo) { terminar(resolver, null); return; }
+      lendo = true;
+      prepararArquivoWeb(arquivo, aceitar)
+        .then((r) => terminar(resolver, r))
+        .catch((e) => terminar(rejeitar, e && e.codigo ? e : erroArquivo('arquivo', e?.message)));
+    }
+    input.addEventListener('change', aoMudar);
+    input.addEventListener('cancel', aoCancelar);
+    window.addEventListener('focus', aoVoltarFoco);
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+// ── Celular ────────────────────────────────────────────────────────────
+
+async function escolherNoCelular(aceitar, fonte) {
+  const lista = Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
+  // Sem expo-document-picker: PDF e XML não são oferecidos no celular.
+  if (!lista.includes('imagem')) throw erroArquivo('arquivo', 'Formato não aceito no celular');
+  // require tardio: o módulo também roda na web e nos testes em Node.
+  const ImagePicker = require('expo-image-picker'); // eslint-disable-line global-require
+  const camera = fonte === 'camera';
+  const perm = camera
+    ? await ImagePicker.requestCameraPermissionsAsync()
+    : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm || !perm.granted) throw erroArquivo('permissao', camera ? 'camera' : 'galeria');
+  const opcoes = { mediaTypes: ['images'], quality: QUALIDADE_NATIVO, base64: true, allowsEditing: false, exif: false };
+  const r = camera ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
+  if (!r || r.canceled || !Array.isArray(r.assets) || !r.assets[0]) return null;
+  const a = r.assets[0];
+  const b64 = semPrefixoDataUrl(a.base64 || '');
+  if (!b64) throw erroArquivo('arquivo', 'Imagem sem dados');
+  if (b64.length > LIMITE_BASE64) throw erroArquivo('arquivo', 'Imagem grande demais');
+  const mime = mimePelaAssinatura(b64) || mimeDoArquivo(a.fileName, a.mimeType) || 'image/jpeg';
+  if (!MIMES.imagem.includes(mime)) throw erroArquivo('arquivo', 'Formato não aceito');
+  return { base64: b64, mime, nome: a.fileName || (camera ? 'foto.jpg' : 'imagem.jpg') };
+}
+
+/**
+ * @param {{ aceitar?: Array<'imagem'|'pdf'|'xml'>, fonte?: 'camera'|'galeria'|'arquivo' }} [opts]
+ * @returns {Promise<{ base64: string, mime: string, nome: string } | null>}
+ */
+export function escolherArquivo(opts = {}) {
+  const aceitar = Array.isArray(opts.aceitar) && opts.aceitar.length ? opts.aceitar : ['imagem'];
+  if (ehWeb()) return escolherNaWeb(aceitar);
+  return escolherNoCelular(aceitar, opts.fonte === 'camera' ? 'camera' : 'galeria');
+}
+
+/** Formatos que dá para escolher nesta plataforma (o celular não lê PDF/XML hoje). */
+export function formatosDisponiveis(aceitar) {
+  const lista = Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
+  return ehWeb() ? lista : lista.filter((t) => t === 'imagem');
+}
+
+// ── Chamada da função ──────────────────────────────────────────────────
+
+/**
+ * Erro HTTP/rede → { ok: false, error }. O corpo `{ ok:false, error }` da
+ * função vale mais que o status.
+ */
+export function normalizarErroFuncao({ status, corpo, tipo } = {}) {
+  if (corpo && typeof corpo === 'object' && ERROS_IA.includes(corpo.error)) {
+    // `motivo` detalha o erro (ex.: 401 { error:'unauthorized', motivo:'confirmar_email' }).
+    const motivo = typeof corpo.motivo === 'string' && corpo.motivo.length <= 40 ? corpo.motivo : null;
+    return motivo ? { ok: false, error: corpo.error, motivo } : { ok: false, error: corpo.error };
+  }
+  if (tipo === 'FunctionsFetchError' || tipo === 'FunctionsRelayError' || !Number(status)) return { ok: false, error: 'rede' };
+  const s = Number(status);
+  if (s === 401 || s === 403) return { ok: false, error: 'unauthorized' };
+  if (s === 400 || s === 413 || s === 415 || s === 422) return { ok: false, error: 'arquivo' };
+  if (s === 429) return { ok: false, error: 'limite' };
+  if (s === 502 || s === 503 || s === 504 || s === 546) return { ok: false, error: 'ia' };
+  return { ok: false, error: 'erro' };
+}
+
+/** Resposta 2xx → objeto com `ok`. Formato estranho = 'erro'. */
+export function normalizarRespostaFuncao(data) {
+  let d = data;
+  if (typeof d === 'string') {
+    try { d = JSON.parse(d); } catch (_) { return { ok: false, error: 'erro' }; }
+  }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, error: 'erro' };
+  if (d.ok === true) return d;
+  if (d.ok === false) return { ...d, error: ERROS_IA.includes(d.error) ? d.error : 'erro' };
+  return { ok: false, error: 'erro' };
+}
+
+async function corpoDoErro(contexto) {
+  if (!contexto || typeof contexto !== 'object') return null;
+  try {
+    const r = typeof contexto.clone === 'function' ? contexto.clone() : contexto;
+    if (typeof r.text === 'function') {
+      const t = await r.text();
+      return t ? JSON.parse(t) : null;
+    }
+    if (typeof r.json === 'function') return await r.json();
+  } catch (_) { /* corpo não é JSON */ }
+  return null;
+}
+
+/**
+ * @param {string} nome 'ler-cardapio' | 'ler-nota'
+ * @param {{ arquivo: string, mime: string }} payload
+ * @param {{ prazoMs?: number }} [opts]
+ */
+export async function chamarFuncaoIA(nome, payload, opts = {}) {
+  const prazoMs = Number(opts.prazoMs) > 0 ? Number(opts.prazoMs) : PRAZO_FUNCAO_MS;
+  let timer = null;
+  try {
+    const invocacao = Promise.resolve().then(() => supabase.functions.invoke(nome, {
+      body: { arquivo: payload?.arquivo, mime: payload?.mime },
+      timeout: prazoMs,
+    }));
+    // Garantia extra se o client não respeitar `timeout`.
+    const prazo = new Promise((ok) => {
+      timer = setTimeout(() => ok({ data: null, error: { name: 'FunctionsFetchError', message: 'prazo' } }), prazoMs + 1000);
+    });
+    const res = (await Promise.race([invocacao, prazo])) || {};
+    if (res.error) {
+      const err = res.error;
+      const contexto = err.context || res.response || null;
+      const status = contexto && typeof contexto === 'object' ? contexto.status : undefined;
+      const corpo = err.name === 'FunctionsHttpError' ? await corpoDoErro(contexto) : null;
+      return normalizarErroFuncao({ status, corpo, tipo: err.name });
+    }
+    return normalizarRespostaFuncao(res.data);
+  } catch (_) {
+    return { ok: false, error: 'rede' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}

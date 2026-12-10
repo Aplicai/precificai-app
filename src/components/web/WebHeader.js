@@ -15,6 +15,7 @@ export const ROUTE_TITLES = {
   'PrimeiroPreco': 'Preço salvo',
   'MontarReceita': 'Montar a receita',
   'Entrada': 'Seu primeiro preço',
+  'ImportarNota': 'Importar nota',
   'Início': 'Painel Geral',
   'HomeMain': 'Painel Geral',
   'Insumos': 'Ingredientes',

@@ -677,6 +677,16 @@ export default function EmbalagensScreen({ navigation }) {
           </View>
           {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
         </View>
+        {/* Importar nota fiscal (10/12/2026): entrada secundária; o "+" segue indo direto ao cadastro. */}
+        <TouchableOpacity
+          style={styles.importarNotaBtn}
+          onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }}
+          accessibilityRole="button"
+          accessibilityLabel="Importar nota fiscal"
+        >
+          <Feather name="file-text" size={14} color={colors.primary} />
+          <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
+        </TouchableOpacity>
       </View>
 
       {/* UX audit 09/09: barra tracejada "Nova Embalagem" removida — CTA duplicada com o FAB. */}
@@ -689,7 +699,7 @@ export default function EmbalagensScreen({ navigation }) {
               {loading ? (
                 <Skeleton.List count={6} />
               ) : visibleSections.length === 0 ? (
-                loadError ? null : <EmptyState {...emptyProps} />
+                loadError ? null : <View><EmptyState {...emptyProps} />{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Feather name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
               ) : (
                 <View style={styles.desktopGrid}>
                   {visibleSections.map((section, catIdx) => (
@@ -800,7 +810,7 @@ export default function EmbalagensScreen({ navigation }) {
             loading ? (
               <Skeleton.List count={6} />
             ) : loadError ? null : (
-              <EmptyState {...emptyProps} />
+              <View><EmptyState {...emptyProps} />{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Feather name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
             )
           }
           renderSectionHeader={({ section }) => {
@@ -1042,6 +1052,12 @@ export default function EmbalagensScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  importarNotaBtn: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6,
+    minHeight: 36, paddingHorizontal: 12, marginTop: spacing.sm,
+    borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, backgroundColor: colors.surface,
+  },
+  importarNotaTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
   container: { flex: 1, backgroundColor: colors.background },
 
   // Header

@@ -224,3 +224,80 @@ export function progressoJornada(concluidas) {
   const feitas = MISSOES.filter((m) => set.has(m)).length;
   return { feitas, total: MISSOES.length, proxima: MISSOES.find((m) => !set.has(m)) || null };
 }
+
+// ── Fila do cardápio (docs/ia-importar/contrato.md) ─────────────────────
+// Linha missao='cardapio', dados = { itens: [{ id, nome, tamanho, preco,
+// categoria, pedido }], feitos: [id] }. NÃO é uma das 6 missões: nunca recebe
+// concluida_em e não conta no progresso.
+
+const FILA = 'cardapio';
+
+function itemDaFila(it) {
+  if (!it || typeof it !== 'object' || !it.id || !it.pedido) return null;
+  const preco = Number(it.preco);
+  return {
+    id: String(it.id),
+    nome: String(it.nome || it.pedido),
+    tamanho: it.tamanho ?? null,
+    preco: Number.isFinite(preco) && preco > 0 ? preco : null,
+    categoria: it.categoria ?? null,
+    pedido: String(it.pedido),
+  };
+}
+
+/** `dados` da linha 'cardapio' (ex.: lerJornada().dados.cardapio) → { itens, feitos: Set }. */
+export function filaDoCardapio(dados) {
+  const d = objeto(dados);
+  const itens = (Array.isArray(d.itens) ? d.itens : []).map(itemDaFila).filter(Boolean);
+  const feitos = new Set((Array.isArray(d.feitos) ? d.feitos : []).map(String));
+  return { itens, feitos };
+}
+
+/**
+ * Grava a fila (substitui a anterior; quem chama junta com a antiga se quiser,
+ * ver juntarFila em src/utils/cardapio.js). `feitos` recomeça vazio.
+ * → true se gravou.
+ */
+export async function salvarFilaCardapio(itens) {
+  try {
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const lista = (Array.isArray(itens) ? itens : []).map(itemDaFila).filter(Boolean).slice(0, 80);
+    const atual = await lerLinha(uid, FILA);
+    await gravar(uid, FILA, { dados: { ...objeto(atual?.dados), itens: lista, feitos: [] } });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** → { itens, feitos: Set<id>, erro: boolean }. Nunca lança. */
+export async function lerFilaCardapio() {
+  try {
+    const uid = await usuarioId();
+    if (!uid) return { itens: [], feitos: new Set(), erro: true };
+    const linha = await lerLinha(uid, FILA);
+    return { ...filaDoCardapio(linha?.dados), erro: false };
+  } catch (_) {
+    return { itens: [], feitos: new Set(), erro: true };
+  }
+}
+
+/** Marca o item da fila como calculado. → true se gravou. */
+export async function marcarItemCardapioFeito(id) {
+  try {
+    if (!id) return false;
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const atual = await lerLinha(uid, FILA);
+    if (!atual) return false;
+    const dados = objeto(atual.dados);
+    const feitos = new Set((Array.isArray(dados.feitos) ? dados.feitos : []).map(String));
+    if (feitos.has(String(id))) return true;
+    feitos.add(String(id));
+    await gravar(uid, FILA, { dados: { ...dados, feitos: [...feitos] } });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

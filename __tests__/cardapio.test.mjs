@@ -1,0 +1,326 @@
+/**
+ * Testes: src/utils/cardapio.js (cardápio lido pela IA) e as partes puras de
+ * src/services/arquivoIA.js (erros da função, mime pela assinatura).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const C = await import('../src/utils/cardapio.js');
+const { entenderPedido } = await import('../src/utils/onboardingV2.js');
+
+test('normalizarItensCardapio: monta pedido com tamanho, mantém preço e categoria', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Brigadeiro', tamanho: '25g', preco: 2.5, categoria: 'Doces' },
+    { nome: 'Marmita', tamanho: '400 G', preco: '18,90', categoria: null },
+    { nome: 'Açaí', tamanho: '500ML', preco: 15, categoria: 'Açaí' },
+    { nome: 'Pizza', tamanho: 'Grande', preco: 49.9, categoria: 'Pizzas' },
+  ]);
+  assert.deepEqual(r.map((i) => i.pedido), ['Brigadeiro 25 g', 'Marmita 400 g', 'Açaí 500 ml', 'Pizza Grande']);
+  assert.deepEqual(r.map((i) => i.preco), [2.5, 18.9, 15, 49.9]);
+  assert.equal(r[0].categoria, 'Doces');
+  assert.equal(r[1].categoria, null);
+  assert.ok(r.every((i) => typeof i.id === 'string' && i.id.length > 0));
+  assert.equal(new Set(r.map((i) => i.id)).size, r.length);
+});
+
+test('normalizarItensCardapio: pedido funciona no entenderPedido', () => {
+  const [b, m] = C.normalizarItensCardapio([
+    { nome: 'Brigadeiro', tamanho: '25 g', preco: 2 },
+    { nome: 'Marmita', tamanho: '400g', preco: 20 },
+  ]);
+  assert.deepEqual(entenderPedido(b.pedido).porcao, { valor: 25, unidade: 'g' });
+  assert.equal(entenderPedido(b.pedido).produto, 'Brigadeiro');
+  assert.deepEqual(entenderPedido(m.pedido).porcao, { valor: 400, unidade: 'g' });
+});
+
+test('normalizarItensCardapio: tamanho dentro do nome vira tamanho', () => {
+  const [a] = C.normalizarItensCardapio([{ nome: 'Coxinha 50g', tamanho: null, preco: null }]);
+  assert.equal(a.nome, 'Coxinha');
+  assert.equal(a.tamanho, '50 g');
+  assert.equal(a.pedido, 'Coxinha 50 g');
+  assert.equal(a.preco, null);
+});
+
+test('normalizarItensCardapio: trims, marcadores, preço no nome e pontilhado', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: '  1. bolo de pote   ', tamanho: ' ', preco: 'R$ 12,00' },
+    { nome: '• Pudim ........ 8,00', preco: 8 },
+    { nome: 'Esfiha R$ 5,00', preco: null },
+  ]);
+  assert.deepEqual(r.map((i) => i.nome), ['Bolo de pote', 'Pudim', 'Esfiha']);
+  assert.equal(r[0].preco, 12);
+  assert.equal(r[0].tamanho, null);
+});
+
+test('normalizarItensCardapio: deduplica (fica o primeiro, ganha o preço do repetido)', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Brigadeiro', tamanho: '25 g', preco: null },
+    { nome: 'brigadeiro', tamanho: '25g', preco: 2.5 },
+    { nome: 'Brigadeiro', tamanho: '50 g', preco: 4 },
+  ]);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].preco, 2.5);
+  assert.equal(r[1].tamanho, '50 g');
+});
+
+test('normalizarItensCardapio: descarta lixo e marca genérico como duvidoso', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'WhatsApp (11) 98888-7777' },
+    { nome: '@doces.da.ana' },
+    { nome: 'Taxa de entrega', preco: 5 },
+    { nome: '---' },
+    { nome: '' },
+    null,
+    'texto solto',
+    { nome: 'Combo do dia', preco: null },
+    { nome: 'Menu executivo', preco: 25 },
+    { nome: 'Brownie', preco: 7 },
+  ]);
+  assert.deepEqual(r.map((i) => i.nome), ['Combo do dia', 'Menu executivo', 'Brownie']);
+  assert.equal(r[0].duvidoso, true);
+  assert.equal(r[2].duvidoso, false);
+});
+
+test('normalizarItensCardapio: entrada inválida e limite de 80', () => {
+  assert.deepEqual(C.normalizarItensCardapio(null), []);
+  assert.deepEqual(C.normalizarItensCardapio({}), []);
+  const muitos = Array.from({ length: 120 }, (_, i) => ({ nome: `Doce ${String.fromCharCode(65 + (i % 26))}${i}`, preco: 1 }));
+  assert.equal(C.normalizarItensCardapio(muitos).length, 80);
+});
+
+test('lerPreco: formatos BR e lixo', () => {
+  assert.equal(C.lerPreco('R$ 1.234,90'), 1234.9);
+  assert.equal(C.lerPreco('2.50'), 2.5);
+  assert.equal(C.lerPreco('1.000'), 1000);
+  assert.equal(C.lerPreco(0), null);
+  assert.equal(C.lerPreco(-3), null);
+  assert.equal(C.lerPreco('grátis'), null);
+  assert.equal(C.lerPreco(NaN), null);
+});
+
+test('textoComparacao: perde, ganha, igual e sem preço', () => {
+  assert.equal(C.textoComparacao(1.2, 1.49), 'Hoje você cobra R$ 1,20. O preço certo é R$ 1,49: você perde R$ 0,29 em cada venda.');
+  assert.equal(C.textoComparacao(2, 1.49), 'Hoje você cobra R$ 2,00. O preço certo é R$ 1,49: você ganha R$ 0,51 a mais em cada venda.');
+  assert.equal(C.textoComparacao(1.49, 1.494), 'Hoje você cobra R$ 1,49. É o preço certo. Continue assim.');
+  assert.equal(C.textoComparacao(null, 1.49), '');
+  assert.equal(C.textoComparacao(1, 0), '');
+  assert.equal(C.textoComparacao(1000, 1234.5), 'Hoje você cobra R$ 1.000,00. O preço certo é R$ 1.234,50: você perde R$ 234,50 em cada venda.');
+  assert.ok(!/[—]/.test(C.textoComparacao(1, 2)));
+  assert.deepEqual(C.resumoComparacao(1.2, 1.49), { tipo: 'perde', diferenca: 0.29 });
+});
+
+test('pacoteDoTamanho e medidaDoTamanho', () => {
+  assert.deepEqual(C.pacoteDoTamanho('cento'), { n: 100, rotulo: 'cento' });
+  assert.deepEqual(C.pacoteDoTamanho('Dúzia'), { n: 12, rotulo: 'dúzia' });
+  assert.deepEqual(C.pacoteDoTamanho('meia dúzia'), { n: 6, rotulo: 'meia dúzia' });
+  assert.equal(C.pacoteDoTamanho('c/ 50').n, 50);
+  assert.equal(C.pacoteDoTamanho('Kit com 6').n, 6);
+  assert.equal(C.pacoteDoTamanho('caixa com 4').n, 4);
+  assert.equal(C.pacoteDoTamanho('25 unidades').n, 25);
+  assert.equal(C.pacoteDoTamanho('pote 500 ml'), null);
+  assert.equal(C.pacoteDoTamanho('500 g'), null);
+  assert.equal(C.pacoteDoTamanho('Grande'), null);
+  assert.equal(C.pacoteDoTamanho('1 un'), null);
+  assert.deepEqual(C.medidaDoTamanho('1 kg'), { valor: 1000, unidade: 'g' });
+  assert.deepEqual(C.medidaDoTamanho('1,5 L'), { valor: 1500, unidade: 'ml' });
+  assert.deepEqual(C.medidaDoTamanho('Brigadeiro 25 g'), { valor: 25, unidade: 'g' });
+  assert.equal(C.medidaDoTamanho('Grande'), null);
+});
+
+test('comparacaoDoCardapio: cento vira preço por unidade', () => {
+  const c = C.comparacaoDoCardapio({ precoAtual: 90, tamanho: 'cento', nome: 'Coxinha', pedido: 'Coxinha cento' }, 1.49);
+  assert.equal(c.tipo, 'perde');
+  assert.equal(c.diferenca, 0.59);
+  assert.equal(c.texto, 'Hoje você cobra R$ 0,90 por unidade (cento R$ 90,00). O preço certo é R$ 1,49: você perde R$ 0,59 em cada venda.');
+  // Nome com o pacote e sem tamanho.
+  const d = C.comparacaoDoCardapio({ precoAtual: 30, nome: 'Brigadeiro (dúzia)', pedido: 'Brigadeiro (dúzia)' }, 2);
+  assert.equal(d.texto, 'Hoje você cobra R$ 2,50 por unidade (dúzia R$ 30,00). O preço certo é R$ 2,00: você ganha R$ 0,50 a mais em cada venda.');
+});
+
+test('comparacaoDoCardapio: peso diferente da porção não compara', () => {
+  // Bolo de 1 kg no cardápio, porção calculada de 120 g (fatia).
+  assert.equal(C.comparacaoDoCardapio({ precoAtual: 60, tamanho: '1 kg', nome: 'Bolo', pedido: 'Bolo 1 kg' }, 8, null), null);
+  assert.equal(C.comparacaoDoCardapio({ precoAtual: 60, tamanho: '1 kg', nome: 'Bolo', pedido: 'Bolo 1 kg', pesoPorcao: { valor: 120, unidade: 'g' } }, 8), null);
+  // Peso da porção desconhecido: não arrisca.
+  assert.equal(C.comparacaoDoCardapio({ precoAtual: 20, tamanho: '400 g', pedido: 'Marmita 400 g' }, 22), null);
+  // Unidade diferente (ml x g): não compara.
+  assert.equal(C.comparacaoDoCardapio({ precoAtual: 15, tamanho: '500 ml', pedido: 'Açaí 500 ml', pesoPorcao: { valor: 500, unidade: 'g' } }, 14), null);
+  // Porção com o mesmo peso (até 25%): compara.
+  const ok = C.comparacaoDoCardapio({ precoAtual: 1.2, tamanho: '25 g', pedido: 'Brigadeiro 25 g', pesoPorcao: { valor: 27, unidade: 'g' } }, 1.49);
+  assert.equal(ok.texto, 'Hoje você cobra R$ 1,20. O preço certo é R$ 1,49: você perde R$ 0,29 em cada venda.');
+  // Sem medida ("Grande"): compara como está.
+  assert.equal(C.comparacaoDoCardapio({ precoAtual: 50, tamanho: 'Grande', pedido: 'Pizza Grande' }, 55).tipo, 'perde');
+  assert.equal(C.comparacaoDoCardapio({ precoAtual: null, pedido: 'X' }, 5), null);
+  assert.equal(C.comparacaoDoCardapio(null, 5), null);
+});
+
+test('mensagemErroCardapio: textos do contrato', () => {
+  assert.equal(C.mensagemErroCardapio('limite'), 'Você já leu 5 cardápios hoje. Tente amanhã ou escreva o produto.');
+  assert.equal(C.mensagemErroCardapio('ia'), 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.');
+  assert.equal(C.mensagemErroCardapio('rede'), C.mensagemErroCardapio('ia'));
+  assert.equal(C.mensagemErroCardapio('arquivo'), 'Arquivo muito grande ou formato não aceito.');
+  assert.equal(C.mensagemErroCardapio('unauthorized', 'confirmar_email'), 'Confirme seu e-mail para usar a leitura do cardápio. Enquanto isso, escreva o produto.');
+  assert.equal(C.mensagemErroCardapio('unauthorized'), 'Sua sessão expirou. Entre de novo para ler o cardápio.');
+});
+
+test('pendentesDaFila e juntarFila', () => {
+  const fila = {
+    itens: [
+      { id: 'a', nome: 'A', pedido: 'Brigadeiro 25 g', preco: 2 },
+      { id: 'b', nome: 'B', pedido: 'Beijinho 25 g', preco: 2 },
+      { id: 'c', nome: 'C', pedido: 'Bolo de pote', preco: null },
+    ],
+    feitos: new Set(['a']),
+  };
+  assert.deepEqual(C.pendentesDaFila(fila).map((i) => i.id), ['b', 'c']);
+  assert.deepEqual(C.pendentesDaFila({ itens: fila.itens, feitos: ['a', 'b'] }).map((i) => i.id), ['c']);
+  assert.deepEqual(C.pendentesDaFila(null), []);
+
+  const novos = [
+    { id: 'x', nome: 'Coxinha', pedido: 'Coxinha 50 g', preco: 6 },
+    { id: 'b2', nome: 'Beijinho', pedido: 'beijinho 25 g', preco: 2.5 },
+  ];
+  const j = C.juntarFila(fila, novos, [{ pedido: 'Bolo de pote' }]);
+  assert.deepEqual(j.map((i) => i.pedido), ['Coxinha 50 g', 'beijinho 25 g']);
+  assert.equal(j[1].preco, 2.5);
+  assert.ok(j.every((i) => !('duvidoso' in i)));
+});
+
+// ── arquivoIA (partes puras) ────────────────────────────────────────────
+
+const A = await import('../src/services/arquivoIA.js');
+
+test('arquivoIA: normalizarErroFuncao usa o corpo antes do status', () => {
+  assert.deepEqual(A.normalizarErroFuncao({ status: 429, corpo: { ok: false, error: 'limite' } }), { ok: false, error: 'limite' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 500, corpo: { ok: false, error: 'ia' } }), { ok: false, error: 'ia' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 429 }), { ok: false, error: 'limite' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 401, corpo: { ok: false, error: 'unauthorized', motivo: 'confirmar_email' } }), { ok: false, error: 'unauthorized', motivo: 'confirmar_email' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 401 }), { ok: false, error: 'unauthorized' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 400 }), { ok: false, error: 'arquivo' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 502 }), { ok: false, error: 'ia' });
+  assert.deepEqual(A.normalizarErroFuncao({ status: 500 }), { ok: false, error: 'erro' });
+  assert.deepEqual(A.normalizarErroFuncao({ tipo: 'FunctionsFetchError' }), { ok: false, error: 'rede' });
+  assert.deepEqual(A.normalizarErroFuncao({}), { ok: false, error: 'rede' });
+});
+
+test('arquivoIA: normalizarRespostaFuncao', () => {
+  assert.deepEqual(A.normalizarRespostaFuncao({ ok: true, itens: [] }), { ok: true, itens: [] });
+  assert.deepEqual(A.normalizarRespostaFuncao('{"ok":true,"itens":[1]}'), { ok: true, itens: [1] });
+  assert.deepEqual(A.normalizarRespostaFuncao({ ok: false, error: 'xpto' }), { ok: false, error: 'erro' });
+  assert.deepEqual(A.normalizarRespostaFuncao({ ok: false, error: 'unauthorized', motivo: 'confirmar_email' }), { ok: false, error: 'unauthorized', motivo: 'confirmar_email' });
+  assert.deepEqual(A.normalizarRespostaFuncao('<html>'), { ok: false, error: 'erro' });
+  assert.deepEqual(A.normalizarRespostaFuncao(null), { ok: false, error: 'erro' });
+});
+
+test('arquivoIA: mime pela assinatura, pelo nome e tipo aceito', () => {
+  assert.equal(A.mimePelaAssinatura('/9j/4AAQ'), 'image/jpeg');
+  assert.equal(A.mimePelaAssinatura('iVBORw0KGgoAAA'), 'image/png');
+  assert.equal(A.mimePelaAssinatura('UklGRiQAAABXRUJQ'), 'image/webp');
+  assert.equal(A.mimePelaAssinatura('JVBERi0xLjQ'), 'application/pdf');
+  assert.equal(A.mimePelaAssinatura('xxxx'), null);
+  assert.equal(A.mimeDoArquivo('NOTA.XML', ''), 'application/xml');
+  assert.equal(A.mimeDoArquivo('foto.jpg', 'image/jpg'), 'image/jpeg');
+  assert.equal(A.mimeDoArquivo('cardapio.pdf', 'application/octet-stream'), 'application/pdf');
+  assert.equal(A.mimeDoArquivo('nota.xml', 'application/octet-stream'), 'application/xml');
+  assert.equal(A.mimeDoArquivo('sem-extensao', 'application/octet-stream'), '');
+  assert.equal(A.mimeDoArquivo('x.png', ''), 'image/png');
+  assert.equal(A.tipoAceito('application/pdf', ['imagem']), null);
+  assert.equal(A.tipoAceito('application/pdf', ['imagem', 'pdf']), 'pdf');
+  assert.equal(A.tipoAceito('text/xml', ['xml']), 'xml');
+  assert.equal(A.tipoAceito('image/heic', ['imagem']), 'imagem');
+  assert.equal(A.acceptWeb(['imagem', 'pdf']), 'image/*,application/pdf,.pdf');
+  assert.equal(A.semPrefixoDataUrl('data:image/jpeg;base64,/9j/AA'), '/9j/AA');
+});
+
+test('arquivoIA: chamarFuncaoIA com o client (stub): ok, erro HTTP com corpo, rede e prazo', async () => {
+  const chamadas = [];
+  globalThis.__supabaseStub = {
+    functions: {
+      invoke: async (nome, opts) => {
+        chamadas.push([nome, opts]);
+        if (opts.body.mime === 'ok') return { data: { ok: true, itens: [{ nome: 'Brigadeiro' }], nicho: null }, error: null };
+        if (opts.body.mime === 'limite') {
+          const ctx = { status: 429, clone() { return this; }, text: async () => '{"ok":false,"error":"limite"}' };
+          return { data: null, error: { name: 'FunctionsHttpError', context: ctx } };
+        }
+        if (opts.body.mime === 'email') {
+          const ctx = { status: 401, clone() { return this; }, text: async () => '{"ok":false,"error":"unauthorized","motivo":"confirmar_email"}' };
+          return { data: null, error: { name: 'FunctionsHttpError', context: ctx } };
+        }
+        if (opts.body.mime === 'rede') return { data: null, error: { name: 'FunctionsFetchError' } };
+        if (opts.body.mime === 'lanca') throw new Error('boom');
+        return new Promise(() => {}); // nunca responde
+      },
+    },
+  };
+  try {
+    const ok = await A.chamarFuncaoIA('ler-cardapio', { arquivo: 'AAAA', mime: 'ok' });
+    assert.equal(ok.ok, true);
+    assert.equal(chamadas[0][0], 'ler-cardapio');
+    assert.deepEqual(chamadas[0][1].body, { arquivo: 'AAAA', mime: 'ok' });
+    assert.equal(chamadas[0][1].timeout, A.PRAZO_FUNCAO_MS);
+    assert.deepEqual(await A.chamarFuncaoIA('ler-cardapio', { arquivo: 'A', mime: 'limite' }), { ok: false, error: 'limite' });
+    assert.deepEqual(await A.chamarFuncaoIA('ler-cardapio', { arquivo: 'A', mime: 'rede' }), { ok: false, error: 'rede' });
+    assert.deepEqual(await A.chamarFuncaoIA('ler-cardapio', { arquivo: 'A', mime: 'email' }), { ok: false, error: 'unauthorized', motivo: 'confirmar_email' });
+    assert.deepEqual(await A.chamarFuncaoIA('ler-cardapio', { arquivo: 'A', mime: 'lanca' }), { ok: false, error: 'rede' });
+    assert.deepEqual(await A.chamarFuncaoIA('ler-cardapio', { arquivo: 'A', mime: 'trava' }, { prazoMs: 10 }), { ok: false, error: 'rede' });
+  } finally {
+    delete globalThis.__supabaseStub;
+  }
+});
+
+// ── arquivoIA: janela de arquivo da web (DOM falso) ───────────────────────
+function domFalso() {
+  const ouvintes = (alvo) => {
+    const m = new Map();
+    alvo.addEventListener = (t, fn) => { if (!m.has(t)) m.set(t, new Set()); m.get(t).add(fn); };
+    alvo.removeEventListener = (t, fn) => { m.get(t)?.delete(fn); };
+    alvo.disparar = (t) => { [...(m.get(t) || [])].forEach((fn) => fn()); };
+    alvo.total = () => [...m.values()].reduce((a, s) => a + s.size, 0);
+    return alvo;
+  };
+  const input = ouvintes({ style: {}, files: null, cliques: 0, removido: false, click() { this.cliques += 1; }, remove() { this.removido = true; } });
+  const janela = ouvintes({});
+  globalThis.document = { createElement: () => input, body: { appendChild() {} } };
+  globalThis.window = janela;
+  return { input, janela, limpar() { delete globalThis.document; delete globalThis.window; } };
+}
+
+test('arquivoIA web: cancel resolve null uma vez e limpa input e ouvintes', async () => {
+  const d = domFalso();
+  try {
+    const p = A.escolherArquivo({ aceitar: ['imagem', 'pdf'] });
+    assert.equal(d.input.cliques, 1);
+    assert.equal(d.input.accept, 'image/*,application/pdf,.pdf');
+    d.input.disparar('cancel');
+    d.input.disparar('cancel');
+    assert.equal(await p, null);
+    assert.equal(d.input.removido, true);
+    assert.equal(d.input.total(), 0);
+    assert.equal(d.janela.total(), 0);
+  } finally { d.limpar(); }
+});
+
+test('arquivoIA web: sem o evento cancel, a volta do foco sem arquivo resolve null', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const d = domFalso();
+  try {
+    const p = A.escolherArquivo({ aceitar: ['imagem'] });
+    d.janela.disparar('focus');
+    t.mock.timers.tick(1600);
+    assert.equal(await p, null);
+    assert.equal(d.input.removido, true);
+    assert.equal(d.janela.total(), 0);
+  } finally { d.limpar(); }
+});
+
+test('arquivoIA web: formato não aceito rejeita com codigo arquivo', async () => {
+  const d = domFalso();
+  try {
+    const p = A.escolherArquivo({ aceitar: ['imagem'] });
+    d.input.files = [{ name: 'planilha.xlsx', type: 'application/octet-stream', size: 10 }];
+    d.input.disparar('change');
+    await assert.rejects(p, (e) => e.codigo === 'arquivo');
+    assert.equal(d.input.total(), 0);
+  } finally { d.limpar(); }
+});

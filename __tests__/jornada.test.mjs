@@ -171,3 +171,46 @@ test('progressoJornada: X de 6 e a próxima', () => {
   assert.deepEqual(progressoJornada(new Set(['entrada', 'delivery'])), { feitas: 2, total: 6, proxima: 'tres_precos' });
   assert.equal(progressoJornada(new Set(MISSOES)).proxima, null);
 });
+
+// ── Fila do cardápio (missao='cardapio') ─────────────────────────────────
+const { salvarFilaCardapio, lerFilaCardapio, marcarItemCardapioFeito, filaDoCardapio } = await import('../src/services/jornada.js');
+
+test('fila do cardápio: salvar, ler, marcar feito; nunca conclui nem entra no progresso', async () => {
+  const itens = [
+    { id: 'brigadeiro-25-g', nome: 'Brigadeiro', tamanho: '25 g', preco: 2.5, categoria: 'Doces', pedido: 'Brigadeiro 25 g', duvidoso: false },
+    { id: 'coxinha', nome: 'Coxinha', tamanho: null, preco: null, categoria: null, pedido: 'Coxinha' },
+    { id: 'sem-pedido', nome: 'X' },
+  ];
+  assert.equal(await salvarFilaCardapio(itens), true);
+  let f = await lerFilaCardapio();
+  assert.equal(f.erro, false);
+  assert.deepEqual(f.itens.map((i) => i.id), ['brigadeiro-25-g', 'coxinha']);
+  assert.ok(!('duvidoso' in f.itens[0]));
+  assert.equal(f.feitos.size, 0);
+  assert.equal(await marcarItemCardapioFeito('coxinha'), true);
+  assert.equal(await marcarItemCardapioFeito('coxinha'), true);
+  f = await lerFilaCardapio();
+  assert.deepEqual([...f.feitos], ['coxinha']);
+  assert.ok(upserts.every((u) => !('concluida_em' in u)));
+  const j = await lerJornada();
+  assert.equal(j.concluidas.has('cardapio'), false);
+  assert.deepEqual(filaDoCardapio(j.dados.cardapio).itens.length, 2);
+  // Nova fila recomeça os feitos.
+  await salvarFilaCardapio([itens[1]]);
+  f = await lerFilaCardapio();
+  assert.equal(f.feitos.size, 0);
+  assert.equal(f.itens.length, 1);
+});
+
+test('fila do cardápio: sem sessão ou rede caída não lança', async () => {
+  sessao = null;
+  assert.equal(await salvarFilaCardapio([{ id: 'a', pedido: 'A' }]), false);
+  assert.equal((await lerFilaCardapio()).erro, true);
+  assert.equal(await marcarItemCardapioFeito('a'), false);
+  sessao = { user: { id: UID } };
+  falhar = true;
+  assert.equal(await salvarFilaCardapio([{ id: 'a', pedido: 'A' }]), false);
+  assert.equal((await lerFilaCardapio()).erro, true);
+  assert.equal(await marcarItemCardapioFeito('a'), false);
+  assert.deepEqual(filaDoCardapio(null), { itens: [], feitos: new Set() });
+});

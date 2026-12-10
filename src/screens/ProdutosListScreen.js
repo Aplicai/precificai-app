@@ -159,6 +159,11 @@ export default function ProdutosListScreen({ navigation }) {
     setShowCreateModal(true);
   }
   function abrirEdicao(id) { setEditingId(id); setShowCreateModal(true); }
+  // Cardápio com IA (docs/ia-importar/contrato.md): a Entrada abre já na escolha do arquivo.
+  function importarCardapio() {
+    if (!exigirEscrita()) return;
+    try { navigation.navigate('Entrada', { modo: 'proximo', abrirCardapio: true, k: Date.now() }); } catch (_) { /* rota indisponível */ }
+  }
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -898,6 +903,15 @@ export default function ProdutosListScreen({ navigation }) {
           onPress: () => { setFiltroLucro(null); setFiltroCategoria(null); },
         };
 
+  // Conta sem produto nenhum: "Importar cardápio" logo abaixo do "Criar produto".
+  const vazioDeVerdade = !busca.trim() && totalProdutos === 0;
+  const botaoImportarVazio = (
+    <TouchableOpacity style={styles.importarVazio} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
+      <Feather name="book-open" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+      <Text style={styles.importarTexto}>Importar cardápio</Text>
+    </TouchableOpacity>
+  );
+
   // P3-B Stats summary
   const visibleItems = visibleSections.flatMap((s) => s.data);
   const visCount = visibleItems.length;
@@ -951,7 +965,8 @@ export default function ProdutosListScreen({ navigation }) {
           <View style={!isDesktop ? { width: '100%' } : { flex: 1 }}>
             <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar..." />
           </View>
-          <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile]}>
+          <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile, styles.sortImportarLinha]}>
+            <View style={!isDesktop ? { flex: 1 } : null}>
             <SortMenu
               value={sortBy}
               onChange={setSortBy}
@@ -968,6 +983,13 @@ export default function ProdutosListScreen({ navigation }) {
                 { key: 'margem_asc', label: 'Menor margem', icon: 'alert-triangle' },
               ]}
             />
+            </View>
+            {totalProdutos > 0 ? (
+              <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
+                <Feather name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+                <Text style={styles.importarChipTexto} numberOfLines={1}>Importar cardápio</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
           {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
         </View>
@@ -1061,7 +1083,10 @@ export default function ProdutosListScreen({ navigation }) {
                 loading ? (
                   <Skeleton.List count={6} />
                 ) : loadError ? null : (
-                  <EmptyState {...emptyProps} />
+                  <>
+                    <EmptyState {...emptyProps} />
+                    {vazioDeVerdade ? botaoImportarVazio : null}
+                  </>
                 )
               ) : (
                 renderDesktopGrid()
@@ -1093,7 +1118,10 @@ export default function ProdutosListScreen({ navigation }) {
             loading ? (
               <Skeleton.List count={6} />
             ) : loadError ? null : (
-              <EmptyState {...emptyProps} />
+              <>
+                <EmptyState {...emptyProps} />
+                {vazioDeVerdade ? botaoImportarVazio : null}
+              </>
             )
           }
           renderSectionHeader={({ section }) => {
@@ -1434,6 +1462,18 @@ const styles = StyleSheet.create({
   sortMenuWrap: {
     paddingTop: spacing.xs,
   },
+  sortImportarLinha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  importarChip: {
+    flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: spacing.sm + 2,
+    borderRadius: borderRadius.full || 999, borderWidth: 1, borderColor: colors.primary + '55', backgroundColor: colors.surface,
+  },
+  importarChipTexto: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.semiBold, color: colors.primary },
+  importarVazio: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'center',
+    minHeight: 44, paddingHorizontal: spacing.md, marginTop: -spacing.lg, marginBottom: spacing.lg,
+    borderRadius: borderRadius.md, borderWidth: 1.5, borderColor: colors.primary,
+  },
+  importarTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
   sortMenuWrapMobile: {
     paddingTop: 0,
     paddingHorizontal: spacing.md,

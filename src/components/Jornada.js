@@ -19,8 +19,9 @@ import { Feather } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { getDatabase } from '../database/database';
 import {
-  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada,
+  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio,
 } from '../services/jornada';
+import { pendentesDaFila } from '../utils/cardapio';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Copy: PT-BR, "você", sem travessão, sem jargão.
@@ -155,12 +156,47 @@ function Confete({ chave }) {
 }
 
 /**
+ * Produtos do cardápio que ainda esperam preço (fila em jornada_missoes,
+ * linha 'cardapio'). Um toque abre a Entrada já com o próximo item.
+ */
+function FilaCardapio({ pendentes, onCalcular, sozinha }) {
+  const n = pendentes.length;
+  const proximo = pendentes[0];
+  return (
+    <View style={[styles.fila, sozinha && styles.filaSozinha]}>
+      <View style={styles.missaoLinha}>
+        <View style={[styles.bolinha, styles.bolinhaFila]}>
+          <Feather name="book-open" size={13} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.missaoTitulo}>
+            {n === 1 ? '1 produto do seu cardápio esperando preço' : `${n} produtos do seu cardápio esperando preço`}
+          </Text>
+          <Text style={styles.filaProximo} numberOfLines={1}>Próximo: {proximo.nome}{proximo.tamanho && !String(proximo.nome).includes(proximo.tamanho) ? ` ${proximo.tamanho}` : ''}</Text>
+        </View>
+      </View>
+      <TouchableOpacity
+        style={styles.filaBotao}
+        onPress={onCalcular}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`Calcular o próximo: ${proximo.nome}`}
+      >
+        <Text style={styles.filaBotaoTexto}>Calcular o próximo</Text>
+        <Feather name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+/**
  * @param {object} props
  * @param {(estado: { completa: boolean, feitas: number, total: number, erro: boolean }) => void} [props.onEstado]
  */
 export default function Jornada({ onEstado }) {
   const navigation = useNavigation();
   const [estado, setEstado] = useState(null); // { concluidas: Set }
+  const [pendentesCardapio, setPendentesCardapio] = useState([]);
   const [celebracao, setCelebracao] = useState(null); // { chave, texto }
   const seqRef = useRef(0);
   const onEstadoRef = useRef(onEstado);
@@ -181,6 +217,8 @@ export default function Jornada({ onEstado }) {
     if (seq !== seqRef.current) return;
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
     setEstado({ concluidas });
+    // Fila do cardápio: só depois do 1º preço (antes, a Entrada em andamento já tem o item escolhido).
+    setPendentesCardapio(!jornada.erro && concluidas.has('entrada') ? pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)) : []);
     const prog = progressoJornada(concluidas);
     try {
       onEstadoRef.current && onEstadoRef.current({
@@ -217,7 +255,19 @@ export default function Jornada({ onEstado }) {
 
   if (!estado) return null;
   const { feitas, total, proxima } = progressoJornada(estado.concluidas);
-  if (!proxima) return null;
+
+  function calcularProximoDoCardapio() {
+    const item = pendentesCardapio[0];
+    if (!item) return;
+    try { navigation.navigate('Entrada', { modo: 'proximo', itemCardapio: item, k: Date.now() }); } catch (_) { /* fica na Home */ }
+  }
+
+  // Jornada completa: só a fila do cardápio, se tiver.
+  if (!proxima) {
+    return pendentesCardapio.length
+      ? <View style={styles.cartao}><FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} sozinha /></View>
+      : null;
+  }
 
   function irPara(chave) {
     try {
@@ -292,6 +342,11 @@ export default function Jornada({ onEstado }) {
                   <Text style={styles.secundarioTexto}>{c.secundario}</Text>
                 </TouchableOpacity>
               ) : null}
+              {chave === 'conferir_precos' ? (
+                <TouchableOpacity onPress={() => { try { navigation.navigate('ImportarNota'); } catch (_) {} }} style={styles.secundario} accessibilityRole="button">
+                  <Text style={styles.link}>Subir uma nota de compra</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           );
         }
@@ -318,6 +373,8 @@ export default function Jornada({ onEstado }) {
           </View>
         );
       })}
+
+      {pendentesCardapio.length ? <FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} /> : null}
 
       {celebracao ? <Confete chave={celebracao.chave} /> : null}
     </View>
@@ -374,5 +431,14 @@ const styles = StyleSheet.create({
   botaoTexto: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold },
   secundario: { alignItems: 'center', paddingTop: spacing.sm },
   secundarioTexto: { color: colors.textSecondary, fontSize: fonts.small, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
+  fila: { paddingTop: spacing.sm, marginTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
+  filaSozinha: { paddingTop: 0, marginTop: 0, borderTopWidth: 0 },
+  bolinhaFila: { backgroundColor: colors.primary + '14', borderColor: colors.primary + '40' },
+  filaProximo: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
+  filaBotao: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44,
+    borderWidth: 1.5, borderColor: colors.primary, borderRadius: borderRadius.md, marginTop: spacing.sm, paddingHorizontal: spacing.md,
+  },
+  filaBotaoTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.bold },
   link: { color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
 });
