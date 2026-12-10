@@ -5,6 +5,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
 import FAB from '../components/FAB';
+import { exigirEscrita } from '../utils/somenteLeitura';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric } from '../utils/theme';
 import { formatCurrency, normalizeSearch } from '../utils/calculations';
@@ -297,7 +298,14 @@ export default function EmbalagensScreen({ navigation }) {
     }
   }
 
+  // Só leitura: criar/duplicar/editar abre a assinatura (exigirEscrita).
+  function novaEmbalagem() {
+    if (!exigirEscrita()) return;
+    navigation.navigate('EmbalagemForm', {});
+  }
+
   async function duplicarEmbalagem(item) {
+    if (!exigirEscrita()) return;
     try {
       const db = await getDatabase();
       const result = await db.runAsync(
@@ -397,6 +405,7 @@ export default function EmbalagensScreen({ navigation }) {
     const ids = Array.from(bulk.selectedIds);
     setShowMoveModal(false);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const placeholders = ids.map(() => '?').join(',');
     await db.runAsync(
@@ -411,6 +420,7 @@ export default function EmbalagensScreen({ navigation }) {
   async function duplicarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const placeholders = ids.map(() => '?').join(',');
     const itens = await db.getAllAsync(
@@ -473,6 +483,7 @@ export default function EmbalagensScreen({ navigation }) {
   async function favoritarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const itens = visibleItems.filter((i) => bulk.isSelected(i.id));
     const allFav = itens.every((i) => Number(i.favorito) === 1);
@@ -492,6 +503,7 @@ export default function EmbalagensScreen({ navigation }) {
 
   async function toggleFavoritoSingular(item) {
     if (!item) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const novo = Number(item.favorito) === 1 ? 0 : 1;
     await db.runAsync('UPDATE embalagens SET favorito = ? WHERE id = ?', [novo, item.id]);
@@ -583,7 +595,7 @@ export default function EmbalagensScreen({ navigation }) {
         title: 'Nenhuma embalagem ainda',
         description: 'Cadastre a primeira — ex.: Caixa para bolo, R$ 2,50',
         ctaLabel: 'Cadastrar embalagem',
-        onPress: () => navigation.navigate('EmbalagemForm', {}),
+        onPress: novaEmbalagem,
       };
 
   // P3-B Stats summary
@@ -639,7 +651,7 @@ export default function EmbalagensScreen({ navigation }) {
               </TouchableOpacity>
             );
           })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => setModalVisible(true)}>
+          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
             <Feather name="plus" size={14} color={colors.primary} />
           </TouchableOpacity>
         </ScrollView>
@@ -899,7 +911,7 @@ export default function EmbalagensScreen({ navigation }) {
       )}
 
       {!bulk.active && (
-        <FAB onPress={() => navigation.navigate('EmbalagemForm', {})} label={isDesktop ? 'Nova Embalagem' : undefined} />
+        <FAB onPress={novaEmbalagem} label={isDesktop ? 'Nova Embalagem' : undefined} />
       )}
 
       <BulkActionBar
@@ -915,13 +927,13 @@ export default function EmbalagensScreen({ navigation }) {
             const item = visibleItems.find((i) => i.id === onlyId);
             if (item) setPreviewItem(item);
           } }] : []),
-          { icon: 'folder', label: 'Mover', onPress: () => setShowMoveModal(true) },
+          { icon: 'folder', label: 'Mover', onPress: () => { if (exigirEscrita()) setShowMoveModal(true); } },
           { icon: 'copy', label: 'Duplicar', onPress: duplicarEmMassa },
           { icon: 'star', label: (() => {
             const sel = visibleItems.filter((i) => bulk.isSelected(i.id));
             return sel.length > 0 && sel.every((i) => Number(i.favorito) === 1) ? 'Desfavoritar' : 'Favoritar';
           })(), onPress: favoritarEmMassa },
-          { icon: 'trending-up', label: 'Reajustar', onPress: () => setShowPriceModal(true) },
+          { icon: 'trending-up', label: 'Reajustar', onPress: () => { if (exigirEscrita()) setShowPriceModal(true); } },
           ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
         ]}
       />

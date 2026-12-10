@@ -7,6 +7,7 @@ import { supabase } from '../config/supabase';
 import { parseWhereSimple, parseValue, applyWhere, matchesConditions, parseOrderBy, parseSelectColumns } from './sqlParse';
 import { markErrorResult, isErrorResult, getErrorInfo, unwrapErrorResult } from './dbResult';
 import { isPlanRejection, planRejectionError } from '../utils/planGate';
+import { erroSeSomenteLeitura } from '../utils/somenteLeitura';
 
 let currentUserId = null;
 
@@ -185,6 +186,10 @@ export function createSupabaseDb(userId) {
       return null;
     }),
     runAsync: (sql, params = []) => {
+      // Só leitura (teste acabou / pagamento vencido): barra antes de ir ao
+      // servidor, abre a janela de assinatura e não suja o Sentry.
+      const bloqueio = erroSeSomenteLeitura(sql);
+      if (bloqueio) return Promise.reject(bloqueio);
       // Extract table name for targeted cache invalidation
       const tblMatch = sql.match(/(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(\w+)/i);
       invalidateCache(tblMatch ? tblMatch[1] : null);

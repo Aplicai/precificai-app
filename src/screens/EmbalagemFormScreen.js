@@ -7,6 +7,9 @@ import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import SaveStatus from '../components/SaveStatus';
 import ModalFormWrapper from '../components/ModalFormWrapper';
+import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
+import usePlan from '../hooks/usePlan';
+import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -38,6 +41,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const defaultCategoriaId = route.params?.defaultCategoriaId;
   const isFocused = useIsFocused();
   const { isDesktop, isMobile } = useResponsiveLayout();
+  // Só leitura (fim do teste / pagamento vencido): consulta sim, autosave não.
+  const { acesso } = usePlan();
+  const somenteLeitura = acesso?.modo === 'leitura';
   const { isCompact, buttonHeight } = useListDensity();
   // Sessão Forms-Mobile — agrupamentos 2-col viram coluna no mobile p/ não
   // espremer os inputs e respeitar o padrão de 1-campo-por-linha.
@@ -163,9 +169,10 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     return unsubscribe;
   }, [navigation, editId]);
 
-  // Auto-save: debounce 600ms após mudança no form (só no modo edição)
+  // Auto-save: debounce 600ms após mudança no form (só no modo edição).
+  // No só leitura não agenda nada (o efeito dispara ao abrir, mesmo sem mudança).
   useEffect(() => {
-    if (!editId || !loaded) return;
+    if (!editId || !loaded || somenteLeitura) return;
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
 
@@ -177,7 +184,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [form, loaded]);
+  }, [form, loaded, somenteLeitura]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -247,6 +254,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
   // Auto-save para modo edição
   async function autoSave() {
+    if (estaSomenteLeitura()) return; // só leitura: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return; // não salva sem nome
 
@@ -485,6 +493,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   return (
     <ModalFormWrapper title={formTitle} onClose={goBack}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <SomenteLeituraFaixa />
 
         {/* Nome da embalagem */}
         <InputField
@@ -744,6 +753,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         {editId && (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md, marginTop: spacing.sm }}>
             {isFormComplete(form) && <TouchableOpacity style={[styles.btnDelete, { borderColor: colors.primary + '30' }]} onPress={async () => {
+              if (!exigirEscrita()) return; // só leitura: abre a assinatura
               const f = formRef.current;
               try { await autoSave(); } catch(e) { console.error('[EmbalagemForm.duplicate.autoSave]', e); }
               try {
@@ -778,6 +788,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
             </View>
           )}
           <TouchableOpacity style={styles.saveBackBtn} onPress={async () => {
+            // Só leitura: o autosave não grava (e o toast "salva" mentiria).
+            if (!exigirEscrita()) return;
             allowExit.current = true;
             // FK-fix (Sentry): NÃO grava mais em historico_precos. Aqui o INSERT usava
             // materia_prima_id = id de EMBALAGEM, mas a coluna tem FK NOT NULL →

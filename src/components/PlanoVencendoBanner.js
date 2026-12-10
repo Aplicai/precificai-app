@@ -2,8 +2,8 @@
  * PlanoVencendoBanner — lembrete de renovação do plano anual (Pix).
  *
  * No mensal o cartão renova sozinho. No anual não há débito automático: o Asaas
- * envia a cobrança por e-mail e SMS e, se o cliente não pagar, o plano cai para
- * o grátis no vencimento. Este aviso aparece nos 15 dias anteriores e abre a
+ * envia a cobrança por e-mail e SMS e, se o cliente não pagar, a conta fica só
+ * para leitura no vencimento. Este aviso aparece nos 15 dias anteriores e abre a
  * escolha de plano: renovar o anual no Pix ou passar para o mensal no cartão.
  *
  * A cobrança é criada na hora do clique. A primeira versão procurava a fatura
@@ -38,7 +38,7 @@ export default function PlanoVencendoBanner() {
       <View style={styles.body}>
         <Text style={styles.title}>Seu plano anual {textoPrazo(aviso.dias)} ({data})</Text>
         <Text style={styles.desc}>
-          Ele não renova sozinho. Sem o pagamento, a conta volta para o plano grátis. Os dias que faltam não são perdidos ao renovar agora.
+          Ele não renova sozinho. Sem o pagamento, a conta fica só para leitura. Os dias que faltam não são perdidos ao renovar agora.
         </Text>
       </View>
       <TouchableOpacity

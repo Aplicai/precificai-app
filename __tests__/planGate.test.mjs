@@ -31,10 +31,11 @@ test('isPlanRejection: outros erros NÃO viram mensagem de plano', () => {
   assert.equal(isPlanRejection({ code: 'PGRST116', message: 'JSON object requested' }), false);
 });
 
-test('planRejectionMessage: produtos/combos = limite do Grátis; resto = recurso Pro', () => {
-  assert.match(planRejectionMessage('produtos'), /limite de produtos do plano Grátis/);
-  assert.match(planRejectionMessage('delivery_combos'), /limite de combos do plano Grátis/);
+test('planRejectionMessage: desde 10/12/2026 toda recusa = conta só leitura', () => {
+  assert.match(planRejectionMessage('produtos'), /só para leitura/);
+  assert.match(planRejectionMessage('delivery_combos'), /só para leitura/);
   assert.equal(planRejectionMessage('delivery_config'), MSG_RECURSO_PRO);
+  assert.equal(isPlanRejection({ code: 'P0001', message: 'somente_leitura: assine para voltar a cadastrar produtos' }), true);
   assert.equal(planRejectionMessage('produto_preco_delivery'), MSG_RECURSO_PRO);
   // Nunca vaza texto técnico
   for (const t of ['produtos', 'delivery_config']) {
@@ -52,7 +53,7 @@ test('planRejectionError: marca planRejected e continua reconhecível', () => {
 });
 
 test('mensagemErroSalvar: plano → mensagem amigável; outro erro → fallback da tela', () => {
-  assert.match(mensagemErroSalvar(planRejectionError('produtos'), 'x'), /limite de produtos/);
+  assert.match(mensagemErroSalvar(planRejectionError('produtos'), 'x'), /só para leitura/);
   // Erro cru (sem passar pelo wrapper) ainda vira mensagem de plano
   assert.equal(mensagemErroSalvar({ code: '42501', message: 'new row violates row-level security policy' }, 'x'), MSG_RECURSO_PRO);
   assert.equal(mensagemErroSalvar(new Error('Failed to fetch'), 'Não foi possível salvar.'), 'Não foi possível salvar.');

@@ -16,6 +16,9 @@ import SaveStatus from '../components/SaveStatus';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import InfoTooltip from '../components/InfoTooltip';
 import ModalFormWrapper from '../components/ModalFormWrapper';
+import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
+import usePlan from '../hooks/usePlan';
+import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -110,6 +113,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     }
   }
   const isFocused = useIsFocused();
+  // Só leitura (fim do teste / pagamento vencido): consulta sim, autosave não.
+  const { acesso } = usePlan();
+  const somenteLeitura = acesso?.modo === 'leitura';
   const [form, setForm] = useState({
     nome: '', marca: '', categoria_id: null,
     quantidade_bruta: '', quantidade_liquida: '',
@@ -219,9 +225,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     return unsubscribe;
   }, [navigation, editId]);
 
-  // Auto-save: debounce 600ms após mudança no form (só no modo edição)
+  // Auto-save: debounce 600ms após mudança no form (só no modo edição).
+  // No só leitura não agenda nada (o efeito dispara ao abrir, mesmo sem mudança).
   useEffect(() => {
-    if (!editId || !loaded) return;
+    if (!editId || !loaded || somenteLeitura) return;
 
     // Limpa timer anterior
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -234,7 +241,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [form, loaded]);
+  }, [form, loaded, somenteLeitura]);
 
   // Sessão 28.30 BUG FIX: cleanup ao DESMONTAR a tela.
   // Antes: clearTimeout no unmount → autoSave pendente NUNCA disparava se user
@@ -249,7 +256,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
         // Audit: `loaded` aqui era o valor capturado no mount (false) → flush nunca rodava.
-        if (editId && loadedRef.current) {
+        if (editId && loadedRef.current && !estaSomenteLeitura()) {
           // dispara autoSave imediatamente (best-effort — se promise não completar
           // o app já está unmounting, mas o UPDATE chega no DB).
           try { autoSave(); } catch {}
@@ -266,7 +273,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     if (!saveTimerRef.current) return;
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = null;
-    if (editId && loaded) {
+    if (editId && loaded && !estaSomenteLeitura()) {
       try { autoSave(); } catch {}
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -383,6 +390,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
 
   // Auto-save para modo edição
   async function autoSave() {
+    if (estaSomenteLeitura()) return; // só leitura: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return; // não salva sem nome
 
@@ -875,6 +883,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View>
+        <SomenteLeituraFaixa />
 
         {/* Nome do insumo */}
         <InputField
@@ -1337,6 +1346,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {/* Salvar (edição) */}
         {editId && (
           <TouchableOpacity style={styles.btnSaveEdit} onPress={async () => {
+            // Só leitura: o autosave não grava, então "Salvar" abre a assinatura.
+            if (!exigirEscrita()) return;
             // Audit (e2e A8): "Salvar e voltar" clicado dentro dos 600ms do debounce
             // DESCARTAVA a edição — o botão nunca salvava por conta própria e o flush
             // do unmount usava `loaded` capturado como false. Agora salva explicitamente.
@@ -1399,6 +1410,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {editId && (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md, marginTop: spacing.sm }}>
             {isFormComplete(form) && <TouchableOpacity style={[styles.btnDelete, { borderColor: colors.primary + '30' }]} onPress={async () => {
+              if (!exigirEscrita()) return; // só leitura: abre a assinatura
               const f = formRef.current;
               // Salva o item atual antes de duplicar
               // F2-J2-03: catch antes era silencioso — log do erro de auto-save

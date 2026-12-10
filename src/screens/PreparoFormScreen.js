@@ -13,6 +13,9 @@ import InfoTooltip from '../components/InfoTooltip';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import SaveStatus from '../components/SaveStatus';
 import ModalFormWrapper from '../components/ModalFormWrapper';
+import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
+import usePlan from '../hooks/usePlan';
+import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -47,6 +50,9 @@ function calcCustoEmbalagensPreparo(lista) {
 export default function PreparoFormScreen({ route, navigation }) {
   const editId = route.params?.id;
   const isFocused = useIsFocused();
+  // Só leitura (fim do teste / pagamento vencido): consulta sim, autosave não.
+  const { acesso } = usePlan();
+  const somenteLeitura = acesso?.modo === 'leitura';
   const { isDesktop, isMobile } = useResponsiveLayout();
   const { isCompact, buttonHeight } = useListDensity();
   // Sessão Forms-Mobile — agrupamentos 2-col viram coluna no mobile p/ não
@@ -163,9 +169,10 @@ export default function PreparoFormScreen({ route, navigation }) {
     return unsubscribe;
   }, [navigation, editId]);
 
-  // Auto-save: debounce 600ms após mudança no form (só no modo edição)
+  // Auto-save: debounce 600ms após mudança no form (só no modo edição).
+  // No só leitura não agenda nada (o efeito dispara ao abrir, mesmo sem mudança).
   useEffect(() => {
-    if (!editId || !loaded) return;
+    if (!editId || !loaded || somenteLeitura) return;
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
 
@@ -177,7 +184,7 @@ export default function PreparoFormScreen({ route, navigation }) {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [form, ingredientes, preparoEmbalagens, subpreparos, loaded]);
+  }, [form, ingredientes, preparoEmbalagens, subpreparos, loaded, somenteLeitura]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -473,6 +480,7 @@ export default function PreparoFormScreen({ route, navigation }) {
   // (utils/gravacaoSegura): nunca em paralelo, e o pedido feito durante uma
   // gravação roda uma vez depois, lendo o estado mais recente dos refs.
   function autoSave() {
+    if (estaSomenteLeitura()) return Promise.resolve(); // só leitura: nada é gravado
     if (!podeGravarComposicao(erroCargaRef.current)) return Promise.resolve(); // carga falhou (ver loadItem)
     if (!formRef.current.nome.trim()) return Promise.resolve(); // não salva sem nome
     return serializarSalvamento(`preparo:${editId}`, autoSaveImpl);
@@ -734,6 +742,7 @@ export default function PreparoFormScreen({ route, navigation }) {
           mensagem={erroCarga ? 'Não conseguimos carregar esta receita base. Salvar fica bloqueado até carregar — nada foi apagado.' : null}
           onRetry={loadItem}
         />
+        <SomenteLeituraFaixa />
 
         {/* Bloco 1 — Dados do Preparo */}
         <Card title="Dados da Receita base">
@@ -1141,6 +1150,7 @@ export default function PreparoFormScreen({ route, navigation }) {
         {editId && (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md, marginTop: spacing.sm }}>
             {isFormComplete(form) && <TouchableOpacity style={[styles.btnDelete, { borderColor: colors.primary + '30' }]} onPress={async () => {
+              if (!exigirEscrita()) return; // só leitura: abre a assinatura
               const f = formRef.current;
               // CR-5: catch antes era silencioso — log do erro de auto-save antes de duplicar
               try { await autoSave(); } catch(e) {
@@ -1202,6 +1212,8 @@ export default function PreparoFormScreen({ route, navigation }) {
             </View>
           )}
           <TouchableOpacity style={styles.saveBackBtn} onPress={async () => {
+            // Só leitura: o autosave não grava (e o toast "salva" mentiria).
+            if (!exigirEscrita()) return;
             if (!podeGravarComposicao(erroCargaRef.current)) {
               Alert.alert('Não dá pra salvar ainda', 'Não conseguimos carregar esta receita base. Toque em "Tentar novamente" no topo da tela — nada foi apagado.');
               return;

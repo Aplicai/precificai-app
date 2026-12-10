@@ -53,6 +53,8 @@ import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
 // empilhado (igual o nested preparo), reaproveitando os formulários completos
 // via shim ScreenInModal em vez de navegar pra tela cheia.
 import ScreenInModal from './ScreenInModal';
+import SomenteLeituraFaixa from './SomenteLeituraFaixa';
+import { exigirEscrita } from '../utils/somenteLeitura';
 import { defaultQtyForUnidade, stepForUnidade, somarQtd, formatQtdBR } from '../utils/itemQuantityDefaults';
 import { categoriaFilhoDefault, resolveCategoriaId } from '../utils/categoriaValida';
 import MateriaPrimaFormScreen from '../screens/MateriaPrimaFormScreen';
@@ -1676,6 +1678,8 @@ export default function EntityCreateModal({
 
   // Salvar
   async function salvar() {
+    // Só leitura (fim do teste / pagamento vencido): abre a assinatura.
+    if (!exigirEscrita()) return;
     if (salvandoRef.current) return;
     salvandoRef.current = true;
     try {
@@ -2246,6 +2250,7 @@ export default function EntityCreateModal({
           >
             {/* Coluna esquerda — Form */}
             <View style={isDesktop ? styles.colLeft : null}>
+              <SomenteLeituraFaixa />
               <InputField
                 label={isProduto ? 'Nome do produto' : 'Nome da receita base'}
                 value={nome}

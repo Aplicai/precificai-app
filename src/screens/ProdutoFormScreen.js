@@ -38,9 +38,10 @@ import { custoDelivery, embalagensDeliveryDoProduto, normalizarEmbalagensDeliver
 import ScreenInModal from '../components/ScreenInModal';
 import { defaultQtyForUnidade, somarQtd } from '../utils/itemQuantityDefaults';
 import EmbalagemFormScreen from './EmbalagemFormScreen';
-import { getPlan } from '../hooks/usePlan';
-import { limitFor as limitForPlan, PLAN_LABELS } from '../config/plans';
+import usePlan from '../hooks/usePlan';
 import { mensagemErroSalvar } from '../utils/planGate';
+import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
+import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 
 const UNIDADES_TEMPO = [
   { label: 'Minutos', value: 'Minutos' },
@@ -73,6 +74,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const isFocused = useIsFocused();
   const { isDesktop } = useResponsiveLayout();
   const { isCompact, buttonHeight } = useListDensity();
+  // Só leitura (fim do teste / pagamento vencido): o form abre para consulta,
+  // mas o autosave fica desligado (o banco recusaria a gravação).
+  const { acesso } = usePlan();
+  const somenteLeitura = acesso?.modo === 'leitura';
   const editId = route.params?.id;
   const defaultCategoriaId = route.params?.categoriaId || null;
   const [form, setForm] = useState({
@@ -425,9 +430,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
     return unsubscribe;
   }, [navigation, editId]);
 
-  // Auto-save: debounce 600ms após mudança no form (só no modo edição)
+  // Auto-save: debounce 600ms após mudança no form (só no modo edição).
+  // No só leitura não agenda nada (o efeito dispara ao abrir, mesmo sem mudança).
   useEffect(() => {
-    if (!editId || !loaded) return;
+    if (!editId || !loaded || somenteLeitura) return;
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
 
@@ -439,7 +445,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [form, loaded, deliveryOn, embalagensDelivery]);
+  }, [form, loaded, deliveryOn, embalagensDelivery, somenteLeitura]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -918,6 +924,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // tomaria o lugar do salvar agendado.
   async function autoSave() {
     if (savingRef.current) return;
+    if (estaSomenteLeitura()) return; // só leitura: nada é gravado
     // Produto não carregou: o form vazio sobrescreveria o produto. (Só a
     // composição falhou → segue: o autosave grava apenas a linha de produtos.)
     if (!podeGravarRegistro(erroCargaRef.current)) return;
@@ -975,6 +982,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   async function salvar() {
     if (savingRef.current) return;
+    // Só leitura: abre a assinatura em vez de tentar gravar.
+    if (!exigirEscrita()) return;
     savingRef.current = true;
     setSaving(true);
     // Autosave agendado (debounce) é coberto por este salvar.
@@ -1208,6 +1217,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           mensagem={erroCarga ? 'Não conseguimos carregar a ficha deste produto. Salvar fica bloqueado até carregar — nada foi apagado.' : null}
           onRetry={loadProduto}
         />
+        <SomenteLeituraFaixa />
         <View style={isDesktop ? styles.desktopRow : undefined}>
         <View style={isDesktop ? styles.desktopLeftCol : undefined}>
         {/* Bloco 1: Informações do Produto */}
@@ -2042,23 +2052,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
         {editId && (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md, marginTop: spacing.sm }}>
             {isFormComplete(form) && <TouchableOpacity style={[styles.deleteProductBtn, { borderColor: colors.primary + '30' }]} onPress={async () => {
+              // Só leitura: abre a assinatura em vez de duplicar.
+              if (!exigirEscrita()) return;
               const f = formRef.current;
               try { await autoSave(); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.preDuplicate.autoSave]', e); }
               const db = await getDatabase();
-              // Duplicar também respeita o limite do plano (tutorial 05: passava do 5º
-              // produto no Grátis). Se a contagem falhar, o servidor ainda barra.
-              const limiteProdutos = limitForPlan(getPlan(), 'produtos');
-              if (Number.isFinite(limiteProdutos)) {
-                const cnt = await db.getFirstAsync('SELECT COUNT(*) as n FROM produtos');
-                const totalAtual = Number(cnt?.n);
-                if (Number.isFinite(totalAtual) && totalAtual >= limiteProdutos) {
-                  Alert.alert(
-                    'Você atingiu o limite de produtos',
-                    `No plano ${PLAN_LABELS[getPlan()] || 'Grátis'} você cadastra até ${limiteProdutos} produtos. Assine o Pro para duplicar e cadastrar sem limite.`
-                  );
-                  return;
-                }
-              }
               try {
                 // Lê a composição ANTES de criar a cópia: o wrapper devolve [] em
                 // erro de leitura e a cópia saía vazia. rowsOrThrow aborta sem criar nada.

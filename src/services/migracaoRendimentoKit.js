@@ -9,6 +9,7 @@
  * Falha de leitura ([] marcado como erro pelo wrapper) ou de gravação → não
  * marca a flag; tenta de novo no próximo login.
  */
+import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { isErrorResult } from '../database/dbResult';
 import { cascadeFromPreparo } from './cascadeRecalc';
 import {
@@ -26,6 +27,8 @@ const placeholders = (n) => Array.from({ length: n }, () => '?').join(',');
 let emVoo = null;
 
 export function migrarRendimentoKit(args) {
+  // Só leitura: deixa para quando assinar (a flag não é marcada, então roda depois).
+  if (estaSomenteLeitura()) return Promise.resolve(null);
   if (emVoo) return emVoo;
   emVoo = _migrar(args).finally(() => { emVoo = null; });
   return emVoo;

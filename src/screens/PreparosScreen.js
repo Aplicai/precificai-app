@@ -26,6 +26,7 @@ import BulkPriceAdjustModal from '../components/BulkPriceAdjustModal';
 import { exportToCSV, isCsvExportSupported } from '../utils/exportCsv';
 import ItemPreviewModal from '../components/ItemPreviewModal';
 import EntityCreateModal from '../components/EntityCreateModal';
+import { exigirEscrita } from '../utils/somenteLeitura';
 import { formatTimeAgo } from '../utils/timeAgo';
 import ViewModeToggle from '../components/ViewModeToggle';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -186,7 +187,12 @@ export default function PreparosScreen({ navigation }) {
   // Sessão 28.9 — modal popup pra Novo / Editar Preparo
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  function abrirCriacao() { setEditingId(null); setShowCreateModal(true); }
+  // Só leitura: criar/duplicar/editar abre a assinatura (exigirEscrita).
+  function abrirCriacao() {
+    if (!exigirEscrita()) return;
+    setEditingId(null);
+    setShowCreateModal(true);
+  }
   function abrirEdicao(id) { setEditingId(id); setShowCreateModal(true); }
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
@@ -287,9 +293,8 @@ export default function PreparosScreen({ navigation }) {
   useEffect(() => {
     const novo = currentRoute?.params?.abrirNovoPreparo;
     if (novo) {
-      setEditingId(null);
-      setShowCreateModal(true);
       try { navigation.setParams({ abrirNovoPreparo: undefined }); } catch {}
+      abrirCriacao();
     }
   }, [currentRoute?.params?.abrirNovoPreparo, navigation]);
 
@@ -379,6 +384,7 @@ export default function PreparosScreen({ navigation }) {
   }
 
   async function duplicarPreparo(item) {
+    if (!exigirEscrita()) return;
     try {
       const db = await getDatabase();
       const result = await db.runAsync(
@@ -486,6 +492,7 @@ export default function PreparosScreen({ navigation }) {
     const ids = Array.from(bulk.selectedIds);
     setShowMoveModal(false);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const placeholders = ids.map(() => '?').join(',');
     await db.runAsync(
@@ -500,6 +507,7 @@ export default function PreparosScreen({ navigation }) {
   async function duplicarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const placeholders = ids.map(() => '?').join(',');
     const itens = await db.getAllAsync(
@@ -566,6 +574,7 @@ export default function PreparosScreen({ navigation }) {
   async function favoritarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const itens = visibleItems.filter((i) => bulk.isSelected(i.id));
     const allFav = itens.every((i) => Number(i.favorito) === 1);
     const novoVal = allFav ? 0 : 1;
@@ -584,6 +593,7 @@ export default function PreparosScreen({ navigation }) {
   }
 
   async function toggleFavoritoSingular(item) {
+    if (!exigirEscrita()) return;
     const novo = Number(item.favorito) === 1 ? 0 : 1;
     const db = await getDatabase();
     await db.runAsync('UPDATE preparos SET favorito = ? WHERE id = ?', [novo, item.id]);
@@ -816,7 +826,7 @@ export default function PreparosScreen({ navigation }) {
               </TouchableOpacity>
             );
           })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => setModalVisible(true)}>
+          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
             <Feather name="plus" size={14} color={colors.primary} />
           </TouchableOpacity>
         </ScrollView>
@@ -1011,7 +1021,7 @@ export default function PreparosScreen({ navigation }) {
             const item = visibleItems.find((i) => i.id === onlyId);
             if (item) setPreviewItem(item);
           } }] : []),
-          { icon: 'folder', label: 'Mover', onPress: () => setShowMoveModal(true) },
+          { icon: 'folder', label: 'Mover', onPress: () => { if (exigirEscrita()) setShowMoveModal(true); } },
           { icon: 'copy', label: 'Duplicar', onPress: duplicarEmMassa },
           {
             icon: 'star',
@@ -1022,7 +1032,7 @@ export default function PreparosScreen({ navigation }) {
             })(),
             onPress: favoritarEmMassa,
           },
-          { icon: 'trending-up', label: 'Reajustar', onPress: () => setShowPriceModal(true) },
+          { icon: 'trending-up', label: 'Reajustar', onPress: () => { if (exigirEscrita()) setShowPriceModal(true); } },
           ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
         ]}
       />

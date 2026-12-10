@@ -32,11 +32,8 @@ import ViewModeToggle from '../components/ViewModeToggle';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useUndoableDelete from '../hooks/useUndoableDelete';
 import useBulkSelection from '../hooks/useBulkSelection';
-import usePlan, { getPlan } from '../hooks/usePlan';
-import UpgradeModal from '../components/UpgradeModal';
-import { PLAN_LABELS, UPGRADE_HIGHLIGHTS, limitFor as limitForPlan, vagasRestantes } from '../config/plans';
 import { mensagemErroSalvar } from '../utils/planGate';
-import { showToast } from '../utils/toastBus';
+import { exigirEscrita } from '../utils/somenteLeitura';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 // Para produtos, o blocker crítico é "vendas registradas" — aviso de soft-delete recomendado.
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
@@ -76,16 +73,6 @@ const HEALTH = {
 function getHealthColor(margem, meta) { return HEALTH[getMargemClass(margem, meta)].cor; }
 function getHealthBgColor(margem, meta) { return HEALTH[getMargemClass(margem, meta)].bg; }
 function getHealthBorderColor(margem, meta) { return HEALTH[getMargemClass(margem, meta)].borda; }
-
-// Planos: aviso "falta 1 pro teto" aparece UMA vez por sessão.
-let _avisoLimiteMostrado = false;
-function avisarLimiteProximo(total) {
-  if (_avisoLimiteMostrado) return;
-  const limite = limitForPlan(getPlan(), 'produtos');
-  if (!Number.isFinite(limite) || total !== limite - 1) return;
-  _avisoLimiteMostrado = true;
-  showToast('Mais 1 e o plano Grátis enche. No Pro é ilimitado.', 'info', 4000);
-}
 
 // Ordenação da lista (P1-22). Module-level pra rodar também na renderização:
 // trocar pra "Menor margem" reordena na hora, sem esperar o loadData (que é
@@ -163,34 +150,11 @@ export default function ProdutosListScreen({ navigation }) {
   // Sessão 28.9 — modal popup pra Novo / Editar Produto (substitui navegação à tela cheia)
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  // Planos (Fase 0) — gate de limite de produtos por plano.
-  const { limitFor, plano, upgradeTo } = usePlan();
-  const [upgradeModal, setUpgradeModal] = useState(null);
-  // Badge "3 de 5 no Grátis" no cabeçalho: só faz sentido com teto finito.
-  const limiteProdutos = limitFor('produtos');
-  // Some durante o carregamento: antes mostrava "0 de 5" até a lista chegar.
-  const mostraLimite = Number.isFinite(limiteProdutos) && !loading;
-  // Último total carregado — pra avisar quando a pessoa chega a 1 do teto.
-  const ultimoTotalRef = useRef(null);
-  // Bloqueia criar `novos` produtos acima do limite do plano → popup de upgrade.
-  // Vale pra cadastro E duplicação (tutorial 05: duplicar passava do 5º produto).
-  // Devolve true quando bloqueou.
-  function bloqueiaPeloLimite(novos = 1) {
-    if (vagasRestantes(plano, 'produtos', totalProdutos) >= novos) return false;
-    const next = upgradeTo || 'pro';
-    const vagas = vagasRestantes(plano, 'produtos', totalProdutos);
-    setUpgradeModal({
-      requiredPlan: next,
-      title: 'Você atingiu o limite de produtos',
-      message: novos > 1 && vagas > 0
-        ? `No plano ${PLAN_LABELS[plano]} você cadastra até ${limitFor('produtos')} produtos — cabem só mais ${vagas}. Selecione menos produtos ou faça upgrade:`
-        : `No plano ${PLAN_LABELS[plano]} você cadastra até ${limitFor('produtos')} produtos. Faça upgrade pra continuar cadastrando:`,
-      highlights: UPGRADE_HIGHLIGHTS,
-    });
-    return true;
-  }
+  // Teste grátis / só leitura (10/12/2026): não há mais teto de produtos. No
+  // só leitura, criar/duplicar/editar abre a janela de assinatura
+  // (exigirEscrita); excluir continua liberado.
   function abrirCriacao() {
-    if (bloqueiaPeloLimite(1)) return;
+    if (!exigirEscrita()) return;
     setEditingId(null);
     setShowCreateModal(true);
   }
@@ -419,14 +383,6 @@ export default function ProdutosListScreen({ navigation }) {
       result.push({ ...p, custoTotal: custoUn, precoVenda, lucro, cmv, despFixasVal, despVarVal, margem, embDeliveryCusto, temEmbDelivery });
     }
 
-    // Aviso suave ao ficar a 1 produto do teto do plano (só quando o total SOBE,
-    // nunca na primeira carga). getPlan() em vez do hook: loadData roda dentro
-    // de closures antigas (useFocusEffect) e o plano pode ter mudado depois.
-    const totalAnterior = ultimoTotalRef.current;
-    ultimoTotalRef.current = result.length;
-    if (totalAnterior !== null && result.length > totalAnterior) {
-      avisarLimiteProximo(result.length);
-    }
     setTotalProdutos(result.length);
     checkPrimeiroPreco(supabase);
     checkActivation(supabase);
@@ -573,6 +529,7 @@ export default function ProdutosListScreen({ navigation }) {
     const ids = Array.from(bulk.selectedIds);
     setShowMoveModal(false);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     try {
       const db = await getDatabase();
       const placeholders = ids.map(() => '?').join(',');
@@ -593,7 +550,7 @@ export default function ProdutosListScreen({ navigation }) {
   async function duplicarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
-    if (bloqueiaPeloLimite(ids.length)) return;
+    if (!exigirEscrita()) return;
     try {
       const db = await getDatabase();
       const placeholders = ids.map(() => '?').join(',');
@@ -678,6 +635,7 @@ export default function ProdutosListScreen({ navigation }) {
   async function favoritarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const itens = visibleItems.filter((i) => bulk.isSelected(i.id));
     const allFav = itens.every((i) => Number(i.favorito) === 1);
     const novoVal = allFav ? 0 : 1;
@@ -696,6 +654,7 @@ export default function ProdutosListScreen({ navigation }) {
   }
 
   async function toggleFavoritoSingular(item) {
+    if (!exigirEscrita()) return;
     const novo = Number(item.favorito) === 1 ? 0 : 1;
     const db = await getDatabase();
     await db.runAsync('UPDATE produtos SET favorito = ? WHERE id = ?', [novo, item.id]);
@@ -741,7 +700,7 @@ export default function ProdutosListScreen({ navigation }) {
   }
 
   async function duplicarProduto(produto) {
-    if (bloqueiaPeloLimite(1)) return;
+    if (!exigirEscrita()) return;
     try {
       const db = await getDatabase();
       // Composição lida ANTES de criar a cópia (rowsOrThrow): erro de leitura
@@ -984,7 +943,7 @@ export default function ProdutosListScreen({ navigation }) {
               </TouchableOpacity>
             );
           })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => setModalVisible(true)}>
+          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
             <Feather name="plus" size={14} color={colors.primary} />
           </TouchableOpacity>
         </ScrollView>
@@ -1010,18 +969,6 @@ export default function ProdutosListScreen({ navigation }) {
               ]}
             />
           </View>
-          {/* Planos: quanto do teto do Grátis já foi usado (some no Pro). */}
-          {mostraLimite && (
-            <View
-              style={[styles.planLimitBadge, !isDesktop && { alignSelf: 'flex-end' }, totalProdutos >= limiteProdutos && styles.planLimitBadgeFull]}
-              accessibilityRole="text"
-              accessibilityLabel={`${totalProdutos} de ${limiteProdutos} produtos no plano ${PLAN_LABELS[plano]}`}
-            >
-              <Text style={[styles.planLimitText, totalProdutos >= limiteProdutos && styles.planLimitTextFull]}>
-                {totalProdutos} de {limiteProdutos} no {PLAN_LABELS[plano]}
-              </Text>
-            </View>
-          )}
           {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
         </View>
         {/* Chips clicáveis de filtro por faixa de lucro (substituem a legenda passiva).
@@ -1283,7 +1230,7 @@ export default function ProdutosListScreen({ navigation }) {
             const item = visibleItems.find((i) => i.id === onlyId);
             if (item) setPreviewItem(item);
           } }] : []),
-          { icon: 'folder', label: 'Mover', onPress: () => setShowMoveModal(true) },
+          { icon: 'folder', label: 'Mover', onPress: () => { if (exigirEscrita()) setShowMoveModal(true); } },
           { icon: 'copy', label: 'Duplicar', onPress: duplicarEmMassa },
           {
             icon: 'star',
@@ -1294,7 +1241,7 @@ export default function ProdutosListScreen({ navigation }) {
             })(),
             onPress: favoritarEmMassa,
           },
-          { icon: 'trending-up', label: 'Reajustar', onPress: () => setShowPriceModal(true) },
+          { icon: 'trending-up', label: 'Reajustar', onPress: () => { if (exigirEscrita()) setShowPriceModal(true); } },
           ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
         ]}
       />
@@ -1366,16 +1313,6 @@ export default function ProdutosListScreen({ navigation }) {
           // microtask: deixa o modal de edit fechar antes de abrir o confirm
           setTimeout(() => { solicitarExclusao(id, nome); }, 50);
         }}
-      />
-
-      {/* Planos (Fase 0) — popup de upgrade ao bater o limite de produtos */}
-      <UpgradeModal
-        visible={!!upgradeModal}
-        onClose={() => setUpgradeModal(null)}
-        requiredPlan={upgradeModal?.requiredPlan}
-        title={upgradeModal?.title}
-        message={upgradeModal?.message}
-        highlights={upgradeModal?.highlights || []}
       />
 
       {/* Modal nova categoria */}
@@ -1497,14 +1434,6 @@ const styles = StyleSheet.create({
   sortMenuWrap: {
     paddingTop: spacing.xs,
   },
-  // Planos: badge "3 de 5 no Grátis" ao lado da busca/ordenação.
-  planLimitBadge: {
-    backgroundColor: colors.primary + '10', borderWidth: 1, borderColor: colors.primary + '35',
-    borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginLeft: spacing.xs,
-  },
-  planLimitBadgeFull: { backgroundColor: '#FEF3C7', borderColor: '#FCD34D' },
-  planLimitText: { fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.primary },
-  planLimitTextFull: { color: '#92400E' },
   sortMenuWrapMobile: {
     paddingTop: 0,
     paddingHorizontal: spacing.md,

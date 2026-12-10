@@ -20,7 +20,7 @@ const RESUMO = [
   { icon: 'briefcase', texto: `O Precificaí é oferecido pela ${EMPRESA_IDENTIFICACAO}.` },
   { icon: 'database', texto: 'Os dados que você cadastra (ingredientes, receitas, preços, custos) são seus.' },
   { icon: 'info', texto: 'Os preços sugeridos são cálculos a partir do que você informa. A decisão final de preço é sua.' },
-  { icon: 'credit-card', texto: 'O plano grátis tem limite de produtos e combos; o plano Pro libera tudo. Você pode cancelar quando quiser e mantém o acesso até o fim do período pago.' },
+  { icon: 'credit-card', texto: 'Toda conta nova tem 7 dias de teste com tudo liberado. Depois, a conta fica só para leitura até a assinatura do plano Pro, e os dados não são apagados. Você pode cancelar quando quiser e mantém o acesso até o fim do período pago.' },
   { icon: 'mail', texto: `Suporte e pedidos sobre a conta: ${EMPRESA.email}.` },
 ];
 

@@ -27,6 +27,7 @@ import OnboardingChecklist from '../components/OnboardingChecklist';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
+import AcessoAviso from '../components/AcessoAviso';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { useAuth } from '../contexts/AuthContext';
 import useFeatureFlag from '../hooks/useFeatureFlag';
@@ -993,6 +994,8 @@ export default function HomeScreen({ navigation }) {
       {/* UX audit 09/09: aviso de preços estimados vive aqui (abaixo do header),
           só em Início e Insumos — antes era global e ficava acima do header. */}
       <PlanoVencendoBanner />
+      {/* 10/12/2026: "Teste grátis: faltam N dias" (os 2 últimos viram faixa global). */}
+      <AcessoAviso modo="chip" />
 
       {/* Home simples até o primeiro produto com preço (16/10/2026): no celular
           a conta nova via 10 blocos, 3 levando ao mesmo lugar e 4 números

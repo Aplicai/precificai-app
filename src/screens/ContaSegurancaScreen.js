@@ -45,12 +45,26 @@ function formatDateBR(iso) {
   return d.toLocaleDateString('pt-BR');
 }
 
+// Data do fim do teste em DD/MM; null/ inválida → null.
+function formatDiaMes(d) {
+  const dt = d instanceof Date ? d : (d ? new Date(d) : null);
+  if (!dt || isNaN(dt.getTime())) return null;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`;
+}
+
 // Rótulo do ciclo de cobrança.
 const CICLO_LABELS = { mensal: 'Mensal', anual: 'Anual' };
 
 export default function ContaSegurancaScreen({ navigation }) {
   const { user } = useAuth();
-  const { plano, planStatus, planExpiresAt, planCiclo } = usePlan();
+  const { plano, planStatus, planExpiresAt, planCiclo, acesso } = usePlan();
+  // Teste grátis (10/12/2026): no teste o plano efetivo é 'pro', mas a pessoa
+  // NÃO paga. Card pago, "Acesso vitalício" e "Cancelar plano" só para quem paga.
+  // Modo 'legado' (servidor ainda sem a regra / sem resposta) mantém a regra
+  // antiga pelo plano, para quem paga não ver o card grátis piscar na carga.
+  const modoAcesso = acesso?.modo;
+  const ehPagante = modoAcesso === 'pago' || (modoAcesso === 'legado' && !!plano && plano !== 'free');
   const { isCompact, buttonHeight } = useListDensity();
   const [section, setSection] = useState(null); // 'email' | 'senha' | null
   const [cancelling, setCancelling] = useState(false);
@@ -326,17 +340,75 @@ export default function ContaSegurancaScreen({ navigation }) {
       <BackToSettings navigation={navigation} />
 
       {/* Fase 2 — "Meu Plano": status da assinatura no topo da tela.
-          Free → CTA upgrade (abre UpgradeModal). Pago → ciclo + renovação.
+          Teste / só leitura / grátis → CTA (abre UpgradeModal). Pago → ciclo + renovação.
           Cancelado-mas-válido → aviso de acesso até a data.
           Cancelamento continua DISCRETO (link no rodapé) — sem botão aqui. */}
       {(() => {
-        const isPaid = plano && plano !== 'free';
         const venc = formatDateBR(planExpiresAt);
         const cicloLabel = CICLO_LABELS[planCiclo] || null;
-        const isCanceledValid = isPaid && planStatus === 'canceled';
+        const isCanceledValid = ehPagante && planStatus === 'canceled';
 
-        // Plano grátis → comunica limite + CTA de upgrade.
-        if (!isPaid) {
+        // Teste grátis de 7 dias: tudo liberado até a data do fim.
+        if (modoAcesso === 'teste') {
+          const ate = formatDiaMes(acesso?.testeAte);
+          return (
+            <View style={[styles.planCard, { borderColor: colors.border }]}>
+              <View style={styles.planHeader}>
+                <View style={[styles.iconBox, { backgroundColor: colors.primary + '12' }]}>
+                  <Feather name="clock" size={18} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.planTitle}>Teste grátis</Text>
+                  <Text style={styles.planSubtitle}>{ate ? `Tudo liberado até ${ate}` : 'Tudo liberado'}</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.planCtaBtn}
+                onPress={() => setShowUpgrade(true)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Ver planos"
+              >
+                <Feather name="arrow-up-circle" size={16} color="#fff" />
+                <Text style={styles.planCtaText}>Ver planos</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        }
+
+        // Só leitura: o teste acabou ou o pagamento não passou.
+        if (modoAcesso === 'leitura') {
+          return (
+            <View style={[styles.planCard, { borderColor: '#FDA29B' }]}>
+              <View style={styles.planHeader}>
+                <View style={[styles.iconBox, { backgroundColor: '#FEE4E2' }]}>
+                  <Feather name="lock" size={18} color="#B42318" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.planTitle}>Só leitura</Text>
+                  <Text style={styles.planSubtitle}>
+                    {acesso?.motivo === 'pagamento_falhou'
+                      ? 'Seu pagamento não passou. Assine para voltar a editar.'
+                      : 'Seu teste acabou. Assine para voltar a editar.'}
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.planCtaBtn}
+                onPress={() => setShowUpgrade(true)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Assinar o Pro"
+              >
+                <Feather name="arrow-up-circle" size={16} color="#fff" />
+                <Text style={styles.planCtaText}>Assinar</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        }
+
+        // Conta antiga no grátis (modo legado) → CTA de upgrade.
+        if (!ehPagante) {
           return (
             <View style={[styles.planCard, { borderColor: colors.border }]}>
               <View style={styles.planHeader}>
@@ -345,7 +417,6 @@ export default function ContaSegurancaScreen({ navigation }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.planTitle}>Plano Grátis</Text>
-                  <Text style={styles.planSubtitle}>5 produtos e 5 combos</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -513,7 +584,7 @@ export default function ContaSegurancaScreen({ navigation }) {
 
       {/* Cancelar plano — discreto, só pra quem tem plano pago.
           Acesso continua até o fim do período já pago (sem novas cobranças). */}
-      {plano && plano !== 'free' && (
+      {ehPagante && (
         <TouchableOpacity
           style={{ marginTop: 32, alignItems: 'center', padding: 8 }}
           onPress={handleCancelPlan}
@@ -540,7 +611,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         <Text style={{ fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2, textAlign: 'center' }}>Seus dados serão retidos por 30 dias e depois excluídos permanentemente (LGPD)</Text>
       </TouchableOpacity>
 
-      {/* Fase 2 — popup de upgrade (acionado pelo card "Plano Grátis").
+      {/* Fase 2 — popup de upgrade (acionado pelo card do teste, só leitura ou grátis).
           O próprio modal cuida do checkout (Asaas). */}
       <UpgradeModal
         visible={showUpgrade}

@@ -8,6 +8,7 @@ import FAB from '../components/FAB';
 // Sprint 4 F1 — FABMenu expõe "Lançar compra" / "Ajustar saldo" quando
 // modo_avancado_estoque on; antes estavam escondidos dentro dos cards a 15px.
 import FABMenu from '../components/FABMenu';
+import { exigirEscrita } from '../utils/somenteLeitura';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric } from '../utils/theme';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcPrecoBase } from '../utils/calculations';
@@ -362,7 +363,14 @@ export default function MateriasPrimasScreen({ navigation }) {
     }
   }
 
+  // Só leitura: criar/duplicar/editar abre a assinatura (exigirEscrita).
+  function novoIngrediente() {
+    if (!exigirEscrita()) return;
+    navigation.navigate('MateriaPrimaForm', {});
+  }
+
   async function duplicarInsumo(item) {
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const result = await db.runAsync(
       'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
@@ -444,6 +452,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     const ids = Array.from(bulk.selectedIds);
     setShowMoveModal(false);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const placeholders = ids.map(() => '?').join(',');
     await db.runAsync(
@@ -458,6 +467,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   async function duplicarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const placeholders = ids.map(() => '?').join(',');
     const itens = await db.getAllAsync(
@@ -518,6 +528,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   async function favoritarEmMassa() {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const itens = visibleItems.filter((i) => bulk.isSelected(i.id));
     // Se TODOS os selecionados já são favoritos, desfavorita; senão, favorita todos
@@ -538,6 +549,7 @@ export default function MateriasPrimasScreen({ navigation }) {
 
   async function toggleFavoritoSingular(item) {
     if (!item) return;
+    if (!exigirEscrita()) return;
     const db = await getDatabase();
     const novo = Number(item.favorito) === 1 ? 0 : 1;
     await db.runAsync('UPDATE materias_primas SET favorito = ? WHERE id = ?', [novo, item.id]);
@@ -630,7 +642,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           title: 'Nenhum ingrediente ainda',
           description: 'Cadastre o primeiro — ex.: Farinha de trigo, 1 kg, R$ 5,90',
           ctaLabel: 'Cadastrar ingrediente',
-          onPress: () => navigation.navigate('MateriaPrimaForm', {}),
+          onPress: novoIngrediente,
         }
       : {
           icon: 'filter',
@@ -690,7 +702,7 @@ export default function MateriasPrimasScreen({ navigation }) {
               </TouchableOpacity>
             );
           })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => setModalVisible(true)}>
+          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
             <Feather name="plus" size={12} color={colors.primary} />
           </TouchableOpacity>
           {/* UX audit 09/09 (item 12): filtro discreto em vez de alerta em cada linha */}
@@ -1038,25 +1050,25 @@ export default function MateriasPrimasScreen({ navigation }) {
             primary={{
               label: 'Novo Ingrediente',
               icon: 'plus',
-              onPress: () => navigation.navigate('MateriaPrimaForm', {}),
+              onPress: novoIngrediente,
             }}
             actions={[
               {
                 key: 'compra',
                 label: 'Lançar compra',
                 icon: 'shopping-bag',
-                onPress: () => navigation.navigate('EntradaEstoque', { returnTo: { tab: 'Insumos', screen: 'MateriasPrimas' } }),
+                onPress: () => { if (exigirEscrita()) navigation.navigate('EntradaEstoque', { returnTo: { tab: 'Insumos', screen: 'MateriasPrimas' } }); },
               },
               {
                 key: 'ajuste',
                 label: 'Ajustar saldo',
                 icon: 'sliders',
-                onPress: () => navigation.navigate('AjusteEstoque', { returnTo: { tab: 'Insumos', screen: 'MateriasPrimas' } }),
+                onPress: () => { if (exigirEscrita()) navigation.navigate('AjusteEstoque', { returnTo: { tab: 'Insumos', screen: 'MateriasPrimas' } }); },
               },
             ]}
           />
         ) : (
-          <FAB onPress={() => navigation.navigate('MateriaPrimaForm', {})} label={isDesktop ? 'Novo Ingrediente' : undefined} />
+          <FAB onPress={novoIngrediente} label={isDesktop ? 'Novo Ingrediente' : undefined} />
         )
       )}
 
@@ -1123,13 +1135,13 @@ export default function MateriasPrimasScreen({ navigation }) {
             const item = visibleItems.find((i) => i.id === onlyId);
             if (item) setPreviewItem(item);
           } }] : []),
-          { icon: 'folder', label: 'Mover', onPress: () => setShowMoveModal(true) },
+          { icon: 'folder', label: 'Mover', onPress: () => { if (exigirEscrita()) setShowMoveModal(true); } },
           { icon: 'copy', label: 'Duplicar', onPress: duplicarEmMassa },
           { icon: 'star', label: (() => {
             const sel = visibleItems.filter((i) => bulk.isSelected(i.id));
             return sel.length > 0 && sel.every((i) => Number(i.favorito) === 1) ? 'Desfavoritar' : 'Favoritar';
           })(), onPress: favoritarEmMassa },
-          { icon: 'trending-up', label: 'Reajustar', onPress: () => setShowPriceModal(true) },
+          { icon: 'trending-up', label: 'Reajustar', onPress: () => { if (exigirEscrita()) setShowPriceModal(true); } },
           ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
         ]}
       />

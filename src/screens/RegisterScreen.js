@@ -359,7 +359,7 @@ export default function RegisterScreen({ navigation }) {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={styles.primaryBtnText}>Criar Conta Grátis</Text>
+                <Text style={styles.primaryBtnText}>Criar conta: 7 dias grátis</Text>
                 <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
               </View>
             )}

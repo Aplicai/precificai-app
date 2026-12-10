@@ -24,6 +24,7 @@ import { avisoApagarKit } from '../utils/kitInicioAviso';
 import { getFatorCorrecaoReferencia, estimarQuantidadeLiquida } from '../data/fatoresCorrecao';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import BackToSettings from '../components/BackToSettings';
+import { exigirEscrita } from '../utils/somenteLeitura';
 
 // APP-14: marcador no campo `marca` pra UI mostrar badge "valor estimado".
 // Usar uma string única que o usuário não digitaria por acidente.
@@ -292,6 +293,11 @@ export default function KitInicioScreen({ navigation, route }) {
       }
       return;
     }
+
+    // Só leitura (fim do teste / pagamento vencido): aplicar o kit CRIA dados
+    // (grava direto via supabase.from, sem passar pela trava do supabaseDb).
+    // "Começar do zero" acima só apaga, por isso continua liberado.
+    if (!exigirEscrita()) return;
 
     // Sessão 28.16: UX simplificada — checkbox `sobrescrever` decide o comportamento.
     // Substitui o fluxo confuso de "Adicionar/Substituir tudo" + dupla confirmação.

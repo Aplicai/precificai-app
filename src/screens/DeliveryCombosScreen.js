@@ -44,10 +44,9 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useKeyboardInset from '../hooks/useKeyboardInset';
 import { calcSheetMaxHeight } from '../utils/keyboardInset';
 import usePersistedState from '../hooks/usePersistedState';
-import usePlan from '../hooks/usePlan';
-import UpgradeModal from '../components/UpgradeModal';
 import { mensagemErroSalvar } from '../utils/planGate';
-import { PLAN_LABELS, UPGRADE_HIGHLIGHTS } from '../config/plans';
+import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
+import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -97,9 +96,6 @@ export default function DeliveryCombosScreen() {
     keyboardInset,
   );
   const [combos, setCombos] = useState([]);
-  // Planos (Fase 0) — gate de limite de combos por plano.
-  const { canAdd, limitFor, plano, upgradeTo } = usePlan();
-  const [upgradeModal, setUpgradeModal] = useState(null);
   // APP-22: contexto financeiro pra alimentar a fórmula completa do combo
   const [contextoFin, setContextoFin] = useState({ lucroPerc: 0.15, fixoPerc: 0, variavelPerc: 0, margemSegurancaPerc: 0 });
   const [busca, setBusca] = usePersistedState('deliveryCombos.busca', '');
@@ -394,17 +390,8 @@ export default function DeliveryCombosScreen() {
 
   // Open modal for creating
   async function abrirCriarCombo() {
-    // Planos (Fase 0) — bloqueia criar combo acima do limite do plano.
-    if (!canAdd('combos', combos.length)) {
-      const next = upgradeTo || 'pro';
-      setUpgradeModal({
-        requiredPlan: next,
-        title: 'Você atingiu o limite de combos',
-        message: `No plano ${PLAN_LABELS[plano]} você cria até ${limitFor('combos')} combos. Faça upgrade pra montar mais:`,
-        highlights: UPGRADE_HIGHLIGHTS,
-      });
-      return;
-    }
+    // Só leitura (fim do teste / pagamento vencido): abre a assinatura.
+    if (!exigirEscrita()) return;
     setEditingCombo(null);
     setBuscaItem('');
     setEmbDeliveryAberto(false);
@@ -542,6 +529,8 @@ export default function DeliveryCombosScreen() {
   // tempo, e um pedido feito durante uma gravação roda UMA vez depois, com o
   // estado mais recente (ver utils/gravacaoSegura).
   function salvarComboEditado(combo, data, origem) {
+    // Só leitura: autosave/flush não gravam (o banco recusaria).
+    if (estaSomenteLeitura()) return Promise.resolve();
     // Base do autosave = o que foi mandado gravar (no pedido, não no fim:
     // desfazer a edição durante a gravação também precisa ser gravado).
     if (editingComboRef.current?.id === combo.id) {
@@ -761,18 +750,8 @@ export default function DeliveryCombosScreen() {
   }
 
   async function duplicarCombo(combo) {
-    // 🔧 Sessão 28.73 — duplicar também conta pro limite de combos do plano
-    // (antes bypassava o gate da criação).
-    if (!canAdd('combos', combos.length)) {
-      const next = upgradeTo || 'pro';
-      setUpgradeModal({
-        requiredPlan: next,
-        title: 'Você atingiu o limite de combos',
-        message: `No plano ${PLAN_LABELS[plano]} você cria até ${limitFor('combos')} combos. Faça upgrade pra montar mais:`,
-        highlights: UPGRADE_HIGHLIGHTS,
-      });
-      return;
-    }
+    // Só leitura: abre a assinatura em vez de duplicar.
+    if (!exigirEscrita()) return;
     try {
       const db = await getDatabase();
       // Lê os itens ANTES de criar a cópia e depois da gravação em andamento
@@ -1160,18 +1139,6 @@ export default function DeliveryCombosScreen() {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={styles.screenHeaderTitle}>Combos / Kits</Text>
-              {/* Planos: quanto do teto do Grátis já foi usado (some no Pro). */}
-              {Number.isFinite(limitFor('combos')) && (
-                <View
-                  style={[styles.planLimitBadge, totalCombos >= limitFor('combos') && styles.planLimitBadgeFull]}
-                  accessibilityRole="text"
-                  accessibilityLabel={`${totalCombos} de ${limitFor('combos')} combos no plano ${PLAN_LABELS[plano]}`}
-                >
-                  <Text style={[styles.planLimitText, totalCombos >= limitFor('combos') && styles.planLimitTextFull]}>
-                    {totalCombos} de {limitFor('combos')} no {PLAN_LABELS[plano]}
-                  </Text>
-                </View>
-              )}
             </View>
             <Text style={styles.screenHeaderSubtitle} numberOfLines={1}>
               {totalCombos === 0
@@ -1282,16 +1249,6 @@ export default function DeliveryCombosScreen() {
         confirmLabel="Remover"
       />
 
-      {/* Planos (Fase 0) — popup de upgrade ao bater o limite de combos */}
-      <UpgradeModal
-        visible={!!upgradeModal}
-        onClose={() => setUpgradeModal(null)}
-        requiredPlan={upgradeModal?.requiredPlan}
-        title={upgradeModal?.title}
-        message={upgradeModal?.message}
-        highlights={upgradeModal?.highlights || []}
-      />
-
       {/* Create / Edit modal — Sessão 28.8: full-sheet mobile, 2 colunas desktop */}
       <Modal
         visible={showComboModal && isFocused}
@@ -1347,6 +1304,7 @@ export default function DeliveryCombosScreen() {
                 ]}
               >
               <View style={isDesktop ? styles.modalColLeft : null}>
+              <SomenteLeituraFaixa />
               <InputField
                 label="Nome do combo"
                 value={novoCombo.nome}
@@ -1880,6 +1838,8 @@ export default function DeliveryCombosScreen() {
                     <TouchableOpacity
                       style={styles.saveBackBtn}
                       onPress={async () => {
+                        // Só leitura: o autosave não grava, então abre a assinatura.
+                        if (!exigirEscrita()) return;
                         try { await autoSaveImmediate(); } catch(e) { console.error('[DeliveryCombosScreen.saveBackBtn]', e); }
                         handleCloseModal();
                       }}
@@ -2043,14 +2003,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     lineHeight: 20,
   },
-  // Planos: badge "3 de 5 no Grátis" ao lado do título.
-  planLimitBadge: {
-    backgroundColor: colors.primary + '10', borderWidth: 1, borderColor: colors.primary + '35',
-    borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2,
-  },
-  planLimitBadgeFull: { backgroundColor: '#FEF3C7', borderColor: '#FCD34D' },
-  planLimitText: { fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.primary },
-  planLimitTextFull: { color: '#92400E' },
   screenHeaderSubtitle: {
     fontSize: fonts.tiny,
     fontFamily: fontFamily.regular,

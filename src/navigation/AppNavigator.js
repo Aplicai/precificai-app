@@ -14,6 +14,7 @@ import { syncPlanFromServer } from '../hooks/usePlan';
 import useListDensity from '../hooks/useListDensity';
 import WebLayout from '../components/web/WebLayout';
 import FinanceiroPendenteBanner from '../components/FinanceiroPendenteBanner';
+import AcessoAviso from '../components/AcessoAviso';
 import { getFinanceiroStatus, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getSetupStatus } from '../utils/setupStatus';
 import { determineInitialRoute, determineInitialRouteSafe } from '../utils/initialRoute';
@@ -214,6 +215,8 @@ function TabIcon({ label, focused, badge, baseSize }) {
 function StackWithBanner({ children, ocultarBannerEm = null }) {
   return (
     <View style={{ flex: 1 }}>
+      {/* 10/12/2026: teste grátis acabando / só leitura / cobrança vencida. */}
+      <AcessoAviso modo="faixa" />
       <FinanceiroPendenteBanner ocultarNaTela={ocultarBannerEm} />
       {children}
     </View>
@@ -606,14 +609,18 @@ function MainTabs({ route }) {
     </Tab.Navigator>
   );
 
+  // Janela de assinatura (só leitura, pagamento vencido, tentativa de gravar):
+  // uma instância só, fora das stacks.
+  const popupPagamento = <AcessoAviso modo="popup" />;
+
   if (isDesktop) {
     // UX audit 09/09: até o Tab.Navigator publicar seu estado no pai, WebHeader e
     // Sidebar não sabem qual aba está focada (fallback "Painel Geral" com conteúdo
     // de outra aba após restaurar LAST_TAB_KEY). A aba inicial resolve o 1º frame.
-    return <WebLayout initialTab={initialTabName}>{tabNavigator}</WebLayout>;
+    return <WebLayout initialTab={initialTabName}>{tabNavigator}{popupPagamento}</WebLayout>;
   }
 
-  return tabNavigator;
+  return <>{tabNavigator}{popupPagamento}</>;
 }
 
 const AuthStack = createNativeStackNavigator();

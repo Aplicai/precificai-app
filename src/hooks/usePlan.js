@@ -8,6 +8,8 @@ import {
   limitFor as limitForPlan,
   nextPlan,
 } from '../config/plans';
+import { calcAcesso } from '../utils/acesso';
+import { registrarAcesso } from '../utils/somenteLeitura';
 
 /**
  * usePlan — plano de assinatura GLOBAL do usuário (Fase 0).
@@ -40,7 +42,25 @@ let _loadingPromise = null;
 // Diferente de `_plan` (entitlement efetivo): aqui guardamos o estado bruto do
 // servidor (status, vencimento, ciclo) pra renderizar o card sem refetch.
 let _sub = { status: null, expiresAt: null, ciclo: null };
+// Teste grátis de 7 dias (10/12/2026): o que o servidor diz em meu_acesso().
+// _testeAte === undefined = regra ainda não existe no servidor ou não respondeu
+// (modo 'legado', nada bloqueado). _pago = tem plano pago de verdade.
+let _pago = false;
+let _testeAte;
 const _listeners = new Set();
+
+/** Lê a função RPC meu_acesso (migration 20261210120000_teste_gratis.sql). */
+async function _lerAcessoServidor() {
+  try {
+    const { data, error } = await supabase.rpc('meu_acesso');
+    if (error) return undefined;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return undefined;
+    return { pago: !!row.pago, testeAte: row.teste_ate || null };
+  } catch {
+    return undefined;
+  }
+}
 
 function _notify() {
   for (const fn of _listeners) {
@@ -162,12 +182,15 @@ export async function syncPlanFromServer() {
       _notify();
       return _plan;
     }
+    const acessoServidor = await _lerAcessoServidor();
     if (!data) {
       _zerarTentativas();
       // Usuário logado SEM linha em `subscriptions` = grátis (fail-closed).
       // Não confia no cache local: ele é só cache, nunca entitlement.
       _sub = { status: null, expiresAt: null, ciclo: null };
-      await _setPlanLocal('free');
+      _pago = false;
+      _testeAte = acessoServidor ? acessoServidor.testeAte : _testeAte; // sem resposta: mantém o último
+      await _setPlanLocal(_emTeste() ? 'pro' : 'free');
       _notify();
       return _plan;
     }
@@ -187,7 +210,11 @@ export async function syncPlanFromServer() {
     } else {
       entitled = false;
     }
-    const serverPlan = entitled ? normalizePlan(data.plan) : 'free';
+    const planoPago = entitled ? normalizePlan(data.plan) : 'free';
+    _pago = planoPago !== 'free' || !!acessoServidor?.pago;
+    _testeAte = acessoServidor ? acessoServidor.testeAte : _testeAte; // sem resposta: mantém o último
+    // No teste grátis tudo fica liberado como no Pro (hasFeature/limites).
+    const serverPlan = planoPago !== 'free' ? planoPago : (_emTeste() ? 'pro' : 'free');
     _zerarTentativas();
     await _setPlanLocal(serverPlan);
     // Notifica sempre: o plano efetivo pode não mudar, mas os detalhes (_sub)
@@ -209,6 +236,8 @@ try {
       _plan = 'free';
       _cacheAt = 0;
       _sub = { status: null, expiresAt: null, ciclo: null };
+      _pago = false;
+      _testeAte = undefined;
       AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
       _notify();
     }
@@ -240,6 +269,22 @@ export async function setPlan(next) {
 /** Leitura síncrona fora de componente (ex.: guards imperativos). */
 export function getPlan() {
   return _plan;
+}
+
+function _emTeste() {
+  return calcAcesso({ pago: false, testeAte: _testeAte }).modo === 'teste';
+}
+
+/** Situação de acesso agora: pago | teste | leitura | legado (src/utils/acesso.js). */
+export function getAcesso() {
+  return calcAcesso({ pago: _pago, testeAte: _testeAte, status: _sub.status });
+}
+
+registrarAcesso(() => getAcesso());
+
+/** A conta está só para leitura? (guard imperativo do supabaseDb) */
+export function getSomenteLeitura() {
+  return getAcesso().modo === 'leitura';
 }
 
 /** Detalhes brutos da assinatura (status/vencimento/ciclo) p/ leitura síncrona. */
@@ -293,5 +338,7 @@ export default function usePlan() {
     planStatus: sub.status,
     planExpiresAt: sub.expiresAt,
     planCiclo: sub.ciclo,
+    // Teste grátis / só leitura: { modo, diasRestantes, motivo, testeAte }.
+    acesso: calcAcesso({ pago: _pago, testeAte: _testeAte, status: sub.status }),
   };
 }

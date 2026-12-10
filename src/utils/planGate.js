@@ -3,7 +3,8 @@
  *
  * Desde 2026-10-16 o Postgres também confere o plano (migration
  * 20261016120000_plano_no_servidor.sql): gravar no módulo Delivery exige Pro,
- * e passar de 5 produtos/combos no Grátis é recusado. A recusa chega como erro
+ * e passar de 5 produtos/combos no Grátis era recusado. Desde 10/12/2026 a
+ * recusa significa conta só leitura (fim do teste grátis ou pagamento vencido). A recusa chega como erro
  * 42501 ("new row violates row-level security policy" ou "limite_do_plano").
  *
  * O app já bloqueia antes com o popup de upgrade; isto só cobre o caso em que
@@ -12,21 +13,15 @@
  * delivery_config: new row violates…", a pessoa lê o motivo real.
  */
 
-// Tabelas em que a recusa significa "limite do Grátis", não "recurso Pro".
-const TABELAS_COM_LIMITE = {
-  produtos: 'produtos',
-  delivery_combos: 'combos',
-};
+// Desde 10/12/2026 não existe mais plano Grátis: depois do teste de 7 dias a
+// conta fica só leitura (migration 20261210120000_teste_gratis.sql). Recusa
+// do servidor = conta só leitura, em qualquer tabela.
+export const MSG_SOMENTE_LEITURA =
+  'Sua conta está só para leitura. Assine o Pro para voltar a editar '
+  + '(se já assinou, atualize a página).';
 
-export const MSG_RECURSO_PRO =
-  'Isso faz parte do plano Pro e sua assinatura não está ativa. '
-  + 'Assine o Pro para salvar (se já assinou, atualize a página).';
-
-export function msgLimitePlano(entidade) {
-  const nome = entidade === 'combos' ? 'combos' : 'produtos';
-  return `Você atingiu o limite de ${nome} do plano Grátis. `
-    + 'Assine o Pro para cadastrar sem limite (se já assinou, atualize a página).';
-}
+// Nome antigo mantido para quem já importava.
+export const MSG_RECURSO_PRO = MSG_SOMENTE_LEITURA;
 
 /** O erro (do PostgREST ou já traduzido pelo wrapper) é recusa por plano? */
 export function isPlanRejection(err) {
@@ -34,13 +29,12 @@ export function isPlanRejection(err) {
   if (err.planRejected === true) return true;
   if (String(err.code || '') === '42501') return true;
   const msg = String(err.message || '');
-  return /row-level security|limite_do_plano/i.test(msg);
+  return /row-level security|limite_do_plano|somente_leitura/i.test(msg);
 }
 
 /** Mensagem amigável pra recusa por plano ao gravar em `table`. */
-export function planRejectionMessage(table) {
-  const entidade = TABELAS_COM_LIMITE[table];
-  return entidade ? msgLimitePlano(entidade) : MSG_RECURSO_PRO;
+export function planRejectionMessage(_table) {
+  return MSG_SOMENTE_LEITURA;
 }
 
 /** Erro pronto pra lançar: mensagem amigável + marca `planRejected`. */

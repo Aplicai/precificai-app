@@ -21,6 +21,7 @@
  * o cache de `custo_por_kg` (preparo) ou `custo` (combo) esteja stale.
  */
 
+import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, calcCustoPorKgPreparo, calcCustosPreparos, custoPreparoDifere } from '../utils/calculations';
 import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
 import { isErrorResult } from '../database/dbResult';
@@ -292,6 +293,8 @@ let _syncEmVoo = null;
  * `alterados` = quantas receitas foram regravadas (a Home recarrega se > 0).
  */
 export function sincronizarCustosPreparos(db) {
+  // Só leitura (teste acabou): abrir uma tela não pode tentar regravar custos.
+  if (estaSomenteLeitura()) return Promise.resolve(null);
   if (_syncEmVoo) return _syncEmVoo;
   _syncEmVoo = _sincronizarCustosPreparos(db).finally(() => { _syncEmVoo = null; });
   return _syncEmVoo;
