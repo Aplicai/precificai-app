@@ -11,9 +11,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
-  ActivityIndicator, Alert, Platform, KeyboardAvoidingView,
+  ActivityIndicator, Alert, Platform,
 } from 'react-native';
 import { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import { parseQuantidadeBR } from '../utils/calculations';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
@@ -23,9 +24,11 @@ import PickerSelect from '../components/PickerSelect';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import useListDensity from '../hooks/useListDensity';
 
+// Auditoria pré-Play: `Number(s.replace(',', '.'))` lia "1.000" como 1 e
+// "1.000,5" como NaN. Quantidade com a regra de milhar (parseQuantidadeBR).
 function parseNum(s) {
-  if (s === null || s === undefined || s === '') return null;
-  const n = Number(String(s).replace(',', '.'));
+  if (s === null || s === undefined || String(s).trim() === '') return null;
+  const n = parseQuantidadeBR(s);
   return Number.isFinite(n) ? n : null;
 }
 
@@ -207,7 +210,8 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
 
   return (
     <ModalFormWrapper title="Ajuste de Estoque" onClose={() => voltar()}>
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* O ModalFormWrapper já afasta o teclado (KeyboardAvoidingView de fora). */}
+      <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         {loadError && (
           <View style={styles.errorBanner}>
@@ -358,7 +362,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
           inventário ou correções de saldo.
         </Text>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </ModalFormWrapper>
   );
 }
