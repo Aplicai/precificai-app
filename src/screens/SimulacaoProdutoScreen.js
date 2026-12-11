@@ -29,6 +29,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { upsertPrecoDelivery } from '../services/precoDeliveryService';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const safe = (v) => {
   const n = Number(v);
@@ -252,9 +253,14 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   const lucroLiquido = precoValido ? numEscolhido - totalGastos : 0;
   const margemLiquida = precoValido && numEscolhido > 0 ? lucroLiquido / numEscolhido : 0;
 
+  // Auditoria Play 12/2026: no app instalado o teclado cobria o campo de preço.
+  // Na janela (isPopup) quem cuida é o TecladoNoModal do Simulador; na tela, o
+  // TelaComTeclado (os dois juntos empurrariam em dobro).
+  const Teclado = isPopup ? React.Fragment : TelaComTeclado;
   return (
     <View style={styles.container}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
+      <Teclado>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         <View style={styles.header}>
           <Text style={styles.title}>{prod.nome}</Text>
           <Text style={styles.subtitle}>Simulação no <Text style={{ fontFamily: fontFamily.bold, color: colors.text }}>{plat.plataforma}</Text></Text>
@@ -425,6 +431,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
 
         <View style={{ height: 60 }} />
       </ScrollView>
+      </Teclado>
       <UpgradeModal
         visible={!!upgradeModal}
         onClose={() => setUpgradeModal(null)}
