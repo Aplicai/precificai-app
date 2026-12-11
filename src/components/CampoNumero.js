@@ -78,11 +78,12 @@ function CampoNumero({
   selecionarTudo = true, onFocus, onBlur, keyboardType = 'decimal-pad', ...rest
 }, ref) {
   // No web o "selecionar tudo" é um onFocus; compõe com o nosso.
-  const sel = selecionarTudo ? selecionarTudoAoFocarProps(Platform.OS) : {};
+  // No nativo vem a prop de selecionar ao focar; repassada no spread abaixo.
+  const { onFocus: selOnFocus, ...selResto } = selecionarTudo ? selecionarTudoAoFocarProps(Platform.OS) : {};
   const onFocusComposto = useCallback((e) => {
-    if (sel.onFocus) sel.onFocus(e);
+    if (selOnFocus) selOnFocus(e);
     if (onFocus) onFocus(e);
-  }, [sel.onFocus, onFocus]);
+  }, [selOnFocus, onFocus]);
   const campo = useCampoNumero({
     valor, tipo, onChange, onConfirmar, vazio, mostrarZero, onFocus: onFocusComposto, onBlur,
   });
@@ -90,7 +91,7 @@ function CampoNumero({
     <TextInput
       ref={ref}
       keyboardType={keyboardType}
-      selectTextOnFocus={sel.selectTextOnFocus}
+      {...selResto}
       {...rest}
       value={campo.value}
       onChangeText={campo.onChangeText}
