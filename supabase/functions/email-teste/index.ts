@@ -17,6 +17,7 @@
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { segredoConfere } from '../_shared/segredo.ts';
 import { montarEmailTeste } from './textos.ts';
 import type { Etapa } from './textos.ts';
 
@@ -87,7 +88,7 @@ async function enviarEtapa(supabase: any, etapa: Etapa, limite: number) {
 
 serve(async (req) => {
   if (req.method !== 'POST') return new Response('Not found', { status: 404 });
-  if (req.headers.get('x-cron-secret') !== Deno.env.get('EMAIL_CRON_SECRET')) {
+  if (!(await segredoConfere(req.headers.get('x-cron-secret'), Deno.env.get('EMAIL_CRON_SECRET')))) {
     return json({ ok: false, error: 'unauthorized' }, 401);
   }
   const body = await req.json().catch(() => ({}));
