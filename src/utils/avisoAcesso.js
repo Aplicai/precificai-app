@@ -9,6 +9,18 @@
 import { DIAS_AVISO_FORTE, textoDiasRestantes } from './acesso';
 import { calcPagamentoFalhou, textosPagamentoFalhou } from './pagamentoFalhou';
 import { AVISO_EM_BREVE } from './vendaNoAppRegras';
+import { EMPRESA } from '../config/empresa';
+
+/**
+ * Caminho neutro para quem está no app instalado com o pagamento recusado ou o
+ * plano anual vencendo: falar com o suporte por e-mail (sem preço nem link de
+ * pagamento — permitido pela loja). Os avisos com `suporte: true` mostram o
+ * botão "Falar com o suporte".
+ */
+export const ROTULO_SUPORTE = 'Falar com o suporte';
+export function urlSuporte(assunto = 'Ajuda com minha conta') {
+  return `mailto:${EMPRESA.email}?subject=${encodeURIComponent(assunto)}`;
+}
 
 /** Textos e cor do aviso para a situação atual; null = nada a avisar. */
 export function montarAviso(acesso, planStatus, planExpiresAt, vende = true) {
@@ -19,8 +31,10 @@ export function montarAviso(acesso, planStatus, planExpiresAt, vende = true) {
           tom: 'erro',
           faixa: 'Seu pagamento não passou. A conta está só para leitura.',
           titulo: 'Seu pagamento não passou',
-          mensagem: 'A conta está só para leitura. Seus produtos e preços continuam salvos e você pode consultá-los.',
+          mensagem: 'A conta está só para leitura. Seus produtos e preços continuam salvos e você pode consultá-los. Se precisar de ajuda, fale com o suporte.',
           popupDiario: false,
+          suporte: true,
+          assuntoSuporte: 'Meu pagamento não passou',
         };
       }
       const t = textosPagamentoFalhou({ expirou: true, venc: '' });
@@ -64,7 +78,7 @@ export function montarAviso(acesso, planStatus, planExpiresAt, vende = true) {
     const venc = pf.venceEm ? pf.venceEm.toLocaleDateString('pt-BR') : '';
     if (!vende) {
       const faixa = `Seu pagamento não passou. O plano Pro continua${venc ? ` até ${venc}` : ' por poucos dias'}.`;
-      return { tom: 'erro', faixa, titulo: 'Seu pagamento não passou', mensagem: faixa, popupDiario: false };
+      return { tom: 'erro', faixa, titulo: 'Seu pagamento não passou', mensagem: faixa, popupDiario: false, suporte: true, assuntoSuporte: 'Meu pagamento não passou' };
     }
     const t = textosPagamentoFalhou({ expirou: false, venc });
     return { tom: 'erro', faixa: t.faixa, titulo: t.titulo, mensagem: t.mensagem, popupDiario: true };

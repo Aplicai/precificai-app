@@ -15,13 +15,14 @@
  * que ver o aviso por alguns dias, e ele some sozinho quando o pagamento entra.
  */
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import usePlan from '../hooks/usePlan';
 import { calcAvisoVencimento, textoPrazo } from '../utils/avisoVencimento';
 import UpgradeModal from './UpgradeModal';
 import { UPGRADE_HIGHLIGHTS } from '../config/plans';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
+import { urlSuporte, ROTULO_SUPORTE } from '../utils/avisoAcesso';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 export default function PlanoVencendoBanner() {
@@ -43,7 +44,7 @@ export default function PlanoVencendoBanner() {
         <Text style={styles.desc}>
           {vende
             ? 'Ele não renova sozinho. Sem o pagamento, a conta fica só para leitura. Os dias que faltam não são perdidos ao renovar agora.'
-            : 'Ele não renova sozinho. Sem a renovação, a conta fica só para leitura.'}
+            : 'Ele não renova sozinho. Sem a renovação, a conta fica só para leitura. Dúvidas? Fale com o suporte.'}
         </Text>
       </View>
       {vende && (
@@ -55,6 +56,18 @@ export default function PlanoVencendoBanner() {
         accessibilityLabel="Renovar plano"
       >
         <Text style={styles.btnText}>Renovar plano</Text>
+      </TouchableOpacity>
+      )}
+      {/* App instalado: caminho neutro (sem preço nem link de pagamento). */}
+      {!vende && (
+      <TouchableOpacity
+        style={styles.btnNeutro}
+        onPress={() => { Linking.openURL(urlSuporte('Renovação do plano anual')).catch(() => {}); }}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={ROTULO_SUPORTE}
+      >
+        <Text style={styles.btnNeutroText}>{ROTULO_SUPORTE}</Text>
       </TouchableOpacity>
       )}
 
@@ -94,4 +107,11 @@ const styles = StyleSheet.create({
     minHeight: 40, alignItems: 'center', justifyContent: 'center',
   },
   btnText: { color: '#fff', fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700' },
+  btnNeutro: {
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#B45309',
+    borderRadius: borderRadius.sm,
+    paddingVertical: 10, paddingHorizontal: spacing.md,
+    minHeight: 44, alignItems: 'center', justifyContent: 'center',
+  },
+  btnNeutroText: { color: '#92400E', fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700' },
 });
