@@ -35,13 +35,13 @@ async function openExternal(url, onError) {
 // Meta de Faturamento (tela órfã removida na Fase A1).
 const FEATURES_ESSENCIAIS = [
   { icon: 'file-text', label: 'Cadastro completo', desc: 'Ingredientes, receitas base, embalagens e produtos' },
-  { icon: 'dollar-sign', label: 'Custo dos ingredientes (CMV) automático', desc: 'CMV e preço sugerido com markup e margem' },
+  { icon: 'dollar-sign', label: 'Custo de cada receita, automático', desc: 'Quanto custa fazer cada produto e o preço sugerido para ter lucro' },
   { icon: 'sliders', label: 'Configuração financeira completa', desc: 'Margem, custos do mês e por venda, faturamento' },
   { icon: 'shopping-cart', label: 'Lista de Compras automática', desc: 'Consolidação de ingredientes por produção (plano Pro)' },
   { icon: 'printer', label: 'Exportar Fichas Técnicas em PDF', desc: 'Produtos e receitas base para impressão (plano Pro)' },
   { icon: 'book-open', label: 'Relatório', desc: 'Seus números em linguagem simples' },
   { icon: 'trending-up', label: 'Histórico de preços com gráfico', desc: 'Acompanhe a evolução dos custos' },
-  { icon: 'alert-triangle', label: 'Alerta de erosão de margem', desc: 'Notificação quando margens caem' },
+  { icon: 'alert-triangle', label: 'Aviso de lucro caindo', desc: 'Mostra quando um produto passa a dar menos lucro' },
   { icon: 'activity', label: 'Semáforo de saúde por produto', desc: 'Visual rápido da saúde financeira' },
   { icon: 'zap', label: 'Simulador de Impacto', desc: 'Disponível direto na Ficha Técnica do produto' },
   { icon: 'copy', label: 'Duplicar receitas e produtos', desc: 'Clone e adapte rapidamente' },
@@ -174,25 +174,25 @@ export default function SobreScreen() {
         <Text style={styles.cardTitle}>Termos e privacidade</Text>
         <TouchableOpacity
           style={styles.linkRow}
-          onPress={() => handleLink('https://www.precificaiapp.com/termos')}
+          onPress={() => navigation.navigate('Termos')}
           activeOpacity={0.6}
-          accessibilityRole="link"
+          accessibilityRole="button"
           accessibilityLabel="Abrir Termos de Uso"
         >
           <Feather name="file-text" size={16} color={colors.primary} />
           <Text style={styles.linkText}>Termos de Uso</Text>
-          <Feather name="external-link" size={14} color={colors.disabled} />
+          <Feather name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.linkRow}
-          onPress={() => handleLink('https://www.precificaiapp.com/privacidade')}
+          onPress={() => navigation.navigate('Privacidade')}
           activeOpacity={0.6}
-          accessibilityRole="link"
+          accessibilityRole="button"
           accessibilityLabel="Abrir Política de Privacidade"
         >
           <Feather name="shield" size={16} color={colors.primary} />
           <Text style={styles.linkText}>Política de Privacidade</Text>
-          <Feather name="external-link" size={14} color={colors.disabled} />
+          <Feather name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
       </View>
 

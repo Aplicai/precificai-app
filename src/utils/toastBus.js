@@ -16,8 +16,32 @@
 
 const listeners = new Set();
 
-export function showToast(message, icon = 'check-circle', durationMs = 2500) {
-  const payload = { message, icon, durationMs, id: Date.now() + Math.random() };
+/**
+ * Monta o payload do toast. Aceita a forma posicional
+ * `showToast(msg, icon, durationMs)` e, por tolerância, também um objeto
+ * `showToast({ message, icon, durationMs })` — antes, o objeto ia parar no
+ * `message` e o InfoToast quebrava ao tentar renderizá-lo como texto.
+ */
+export function montarPayloadToast(message, icon, durationMs) {
+  let msg = message;
+  let ic = icon;
+  let dur = durationMs;
+  if (msg && typeof msg === 'object') {
+    ic = ic ?? msg.icon;
+    dur = dur ?? msg.durationMs;
+    msg = msg.message;
+  }
+  if (msg == null) msg = '';
+  else if (typeof msg !== 'string') msg = String(msg);
+  return {
+    message: msg,
+    icon: typeof ic === 'string' && ic ? ic : 'check-circle',
+    durationMs: typeof dur === 'number' && dur > 0 ? dur : 2500,
+  };
+}
+
+export function showToast(message, icon, durationMs) {
+  const payload = { ...montarPayloadToast(message, icon, durationMs), id: Date.now() + Math.random() };
   listeners.forEach((fn) => {
     try { fn(payload); } catch (_) {}
   });

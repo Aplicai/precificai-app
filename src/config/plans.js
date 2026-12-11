@@ -50,7 +50,7 @@ export const PLAN_BENEFITS = {
     'Módulo Delivery completo (iFood, Rappi, próprio)',
     'Lista de compras automática',
     'Relatório de ingredientes + Exportação de fichas em PDF',
-    'Ranking de Produtos · Engenharia de Cardápio (Matriz BCG)',
+    'Ranking de produtos: quais vendem mais e dão mais lucro',
   ],
   // Legado — ver nota no topo. Mantido só pra quem já está nessa linha.
   ilimitado: [
@@ -65,7 +65,7 @@ export const PLAN_BENEFITS = {
 export const UPGRADE_HIGHLIGHTS = [
   'Produtos e combos ilimitados',
   'Delivery, Lista de compras, Relatórios e PDF',
-  'Ranking de Produtos (Matriz BCG)',
+  'Ranking de produtos',
 ];
 
 // Ranking pra comparar planos (quanto maior, mais inclui).

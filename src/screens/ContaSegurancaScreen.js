@@ -18,7 +18,8 @@ import { validatePassword } from '../utils/passwordPolicy';
 import { captureException } from '../utils/errorReporter';
 import { textoValidadePlano } from '../utils/avisoVencimento';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
-import TecladoNoModal from '../components/TecladoNoModal';
+import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import { contaTemSenha, sessaoRecente } from '../utils/contaProvedor';
 
 // Mapeia mensagens cruas do Supabase auth para textos amigáveis (sem expor stack/tokens)
 function mapAuthError(rawMsg) {
@@ -59,7 +60,11 @@ function formatDiaMes(d) {
 const CICLO_LABELS = { mensal: 'Mensal', anual: 'Anual' };
 
 export default function ContaSegurancaScreen({ navigation }) {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
+  // Conta criada só com o Google não tem senha: "Alterar senha" vira explicação
+  // e a exclusão confirma com EXCLUIR + login recente (exigência da Play: excluir
+  // a conta tem que ser possível dentro do app).
+  const temSenha = contaTemSenha(user);
   const { plano, planStatus, planExpiresAt, planCiclo, acesso } = usePlan();
   // Teste grátis (10/12/2026): no teste o plano efetivo é 'pro', mas a pessoa
   // NÃO paga. Card pago, "Acesso vitalício" e "Cancelar plano" só para quem paga.
@@ -226,20 +231,44 @@ export default function ContaSegurancaScreen({ navigation }) {
     // Sprint 2 S13 — reauth obrigatório (requer a senha atual antes de qualquer DELETE).
     // Defesa contra: sessão sequestrada (token vazado em log/cookie), descuido em
     // máquina compartilhada, e cumprimento de "session age" recomendado para ações destrutivas.
-    if (!deleteReauthPass || deleteReauthPass.length < 6) {
+    // Conta só Google (sem senha): a prova é o login recente com o Google.
+    if (temSenha && (!deleteReauthPass || deleteReauthPass.length < 6)) {
       Alert.alert(t.alertAttention, 'Para excluir a conta, digite sua senha atual.');
       return;
     }
     setDeleting(true);
     try {
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: deleteReauthPass,
-      });
-      if (reauthError) {
-        Alert.alert(t.alertError, 'Senha incorreta. Tente novamente.');
-        setDeleting(false);
-        return;
+      if (temSenha) {
+        const { error: reauthError } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: deleteReauthPass,
+        });
+        if (reauthError) {
+          Alert.alert(t.alertError, 'Senha incorreta. Tente novamente.');
+          setDeleting(false);
+          return;
+        }
+      } else {
+        // Dados frescos do servidor (last_sign_in_at só muda quando a pessoa entra).
+        let atual = user;
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user) atual = data.user;
+        } catch (_) {}
+        if (!sessaoRecente(atual)) {
+          setDeleting(false);
+          setShowDeleteModal(false);
+          setDeleteConfirmText('');
+          Alert.alert(
+            'Entre de novo para confirmar',
+            'Por segurança, para excluir a conta você precisa ter entrado há poucos minutos. Toque em "Sair agora", entre de novo com o Google e volte aqui em Configurações > Senha, plano e excluir conta.',
+            [
+              { text: 'Agora não', style: 'cancel' },
+              { text: 'Sair agora', onPress: () => { Promise.resolve(signOut && signOut()).catch(() => {}); } },
+            ],
+          );
+          return;
+        }
       }
       // Sprint 2 S14 — LGPD-compliant: marca a SOLICITAÇÃO de exclusão (não deleta agora).
       // O hard-delete real deve rodar em job server-side após 30 dias (TODO: criar Edge Function
@@ -339,8 +368,11 @@ export default function ContaSegurancaScreen({ navigation }) {
     }
   }
 
+  const podeConfirmarExclusao = deleteConfirmText === 'EXCLUIR' && (!temSenha || deleteReauthPass.length >= 6);
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <TelaComTeclado>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
       {/* APP-13: Botão voltar pra Configurações sempre visível no topo */}
       <BackToSettings navigation={navigation} />
 
@@ -496,7 +528,19 @@ export default function ContaSegurancaScreen({ navigation }) {
       {/* Sessão 28.50: "Alterar E-mail" REMOVIDO a pedido do user.
           Somente "E-mail atual" (read-only acima) + "Alterar Senha" abaixo. */}
 
+      {/* Conta só Google: não há senha para trocar. */}
+      {!temSenha && (
+        <View style={styles.infoCard}>
+          <Feather name="key" size={18} color={colors.textSecondary} />
+          <View style={{ marginLeft: spacing.sm, flex: 1 }}>
+            <Text style={styles.infoLabel}>Senha</Text>
+            <Text style={styles.infoText}>Você entra com o Google, então não há senha para trocar aqui.</Text>
+          </View>
+        </View>
+      )}
+
       {/* Change Password */}
+      {temSenha && (
       <TouchableOpacity
         style={[styles.optionCard, section === 'senha' && styles.optionCardActive]}
         activeOpacity={0.7}
@@ -510,7 +554,8 @@ export default function ContaSegurancaScreen({ navigation }) {
           <Feather name={section === 'senha' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.disabled} />
         </View>
       </TouchableOpacity>
-      {section === 'senha' && (
+      )}
+      {temSenha && section === 'senha' && (
         <View style={styles.formCard}>
           <Text style={styles.fieldLabel}>Senha atual</Text>
           <View style={styles.passRow}>
@@ -597,7 +642,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           Acesso continua até o fim do período já pago (sem novas cobranças). */}
       {ehPagante && (
         <TouchableOpacity
-          style={{ marginTop: 32, alignItems: 'center', padding: 8 }}
+          style={{ marginTop: 32, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', minHeight: 44, minWidth: 44, paddingHorizontal: 16, paddingVertical: 12 }}
           onPress={handleCancelPlan}
           disabled={cancelling}
           accessibilityRole="button"
@@ -652,7 +697,14 @@ export default function ContaSegurancaScreen({ navigation }) {
               placeholderTextColor={colors.placeholder}
               accessibilityLabel="Campo de confirmação de exclusão. Digite a palavra EXCLUIR em maiúsculas."
             />
-            {/* Sprint 2 S13 — reautenticação obrigatória antes do DELETE definitivo. */}
+            {/* Sprint 2 S13 — reautenticação obrigatória antes do DELETE definitivo.
+                Conta só Google: sem senha; a confirmação usa o login recente. */}
+            {!temSenha && (
+              <Text style={[styles.deleteModalDesc, { marginTop: -4 }]}>
+                Você entra com o Google, então não pedimos senha. Se você entrou há mais de 10 minutos, vamos pedir para sair e entrar de novo antes de excluir.
+              </Text>
+            )}
+            {temSenha && (
             <TextInput
               style={styles.deleteModalInput}
               value={deleteReauthPass}
@@ -663,6 +715,7 @@ export default function ContaSegurancaScreen({ navigation }) {
               placeholderTextColor={colors.placeholder}
               accessibilityLabel="Confirme sua senha atual para autorizar a exclusão"
             />
+            )}
             {deleteConfirmText.length > 0 && deleteConfirmText !== 'EXCLUIR' && (
               <Text style={styles.deleteModalHintError} accessibilityLiveRegion="polite">
                 Digite exatamente "EXCLUIR" em letras maiúsculas para liberar o botão.
@@ -680,13 +733,13 @@ export default function ContaSegurancaScreen({ navigation }) {
               </TouchableOpacity>
               {/* Sprint 2 S13 — habilita só com EXCLUIR + senha (≥6) preenchida. */}
               <TouchableOpacity
-                style={[styles.deleteModalDeleteBtn, { opacity: (deleteConfirmText === 'EXCLUIR' && deleteReauthPass.length >= 6) ? 1 : 0.5 }]}
+                style={[styles.deleteModalDeleteBtn, { opacity: podeConfirmarExclusao ? 1 : 0.5 }]}
                 onPress={excluirConta}
-                disabled={deleteConfirmText !== 'EXCLUIR' || deleteReauthPass.length < 6 || deleting}
+                disabled={!podeConfirmarExclusao || deleting}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel="Confirmar exclusão definitiva da conta"
-                accessibilityState={{ disabled: deleteConfirmText !== 'EXCLUIR' || deleteReauthPass.length < 6 || deleting, busy: deleting }}
+                accessibilityState={{ disabled: !podeConfirmarExclusao || deleting, busy: deleting }}
               >
                 {deleting ? (
                   <ActivityIndicator size="small" color="#fff" />
@@ -700,6 +753,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         </TecladoNoModal>
       </Modal>
     </ScrollView>
+    </TelaComTeclado>
   );
 }
 
@@ -723,6 +777,7 @@ const styles = StyleSheet.create({
   },
   infoLabel: { fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.medium },
   infoValue: { fontSize: fonts.body, color: colors.text, fontFamily: fontFamily.semiBold, marginTop: 2 },
+  infoText: { fontSize: 13, color: colors.text, fontFamily: fontFamily.regular, marginTop: 2, lineHeight: 18 },
   // Fase 2 — card "Meu Plano"
   planCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md,

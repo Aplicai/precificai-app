@@ -16,14 +16,14 @@
  * popup diário; o popup só explica o só leitura quando alguém tenta gravar.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
 import { UPGRADE_HIGHLIGHTS } from '../config/plans';
 import { devePopup, diaLocal } from '../utils/pagamentoFalhou';
-import { montarAviso } from '../utils/avisoAcesso';
+import { montarAviso, urlSuporte, ROTULO_SUPORTE } from '../utils/avisoAcesso';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
 import { onPedirAssinatura } from '../utils/somenteLeitura';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -114,6 +114,18 @@ export default function AcessoAviso({ modo = 'faixa' }) {
         <Text style={styles.btnText}>Assinar</Text>
       </TouchableOpacity>
       )}
+      {/* App instalado, pagamento recusado: caminho neutro (sem preço/pagamento). */}
+      {!vende && aviso.suporte && (
+      <TouchableOpacity
+        style={[styles.btnNeutro, { borderColor: erro ? '#B42318' : '#B45309' }]}
+        onPress={() => { Linking.openURL(urlSuporte(aviso.assuntoSuporte)).catch(() => {}); }}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={ROTULO_SUPORTE}
+      >
+        <Text style={[styles.btnNeutroText, { color: erro ? '#912018' : '#92400E' }]}>{ROTULO_SUPORTE}</Text>
+      </TouchableOpacity>
+      )}
       {vende && modal}
     </View>
   );
@@ -135,6 +147,12 @@ const styles = StyleSheet.create({
     minHeight: 36, alignItems: 'center', justifyContent: 'center',
   },
   btnText: { color: '#fff', fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700' },
+  btnNeutro: {
+    borderRadius: borderRadius.sm, borderWidth: 1, backgroundColor: '#fff',
+    paddingVertical: 8, paddingHorizontal: spacing.md,
+    minHeight: 44, alignItems: 'center', justifyContent: 'center',
+  },
+  btnNeutroText: { fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700' },
   chip: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6,
     backgroundColor: '#E8F3F2', borderRadius: 999,

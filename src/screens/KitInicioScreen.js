@@ -259,6 +259,9 @@ export default function KitInicioScreen({ navigation, route }) {
         navegarAposKit();
         return;
       }
+      // Só leitura: apagar também é escrita (o servidor recusaria no meio e a
+      // conta ficaria pela metade). Avisa antes de qualquer confirmação.
+      if (!exigirEscrita()) return;
       const msgOutro = 'Começar do zero vai APAGAR todos os ingredientes, receitas base, produtos, embalagens e categorias atuais. Os dados financeiros (lucro, custos fixos, faturamento) serão MANTIDOS. Esta ação não pode ser desfeita. Deseja continuar?';
       const exec = async () => {
         try {
@@ -266,10 +269,11 @@ export default function KitInicioScreen({ navigation, route }) {
           navegarAposKit();
         } catch (e) {
           console.error('[KitInicio.outroFromZero]', e);
+          const msgErro = 'Não foi possível apagar tudo agora. Verifique sua conexão e tente de novo. Se o problema continuar, fale com o suporte.';
           if (Platform.OS === 'web') {
-            window.alert('Erro ao apagar dados: ' + (e?.message || 'desconhecido'));
+            window.alert(msgErro);
           } else {
-            Alert.alert('Erro', 'Não foi possível apagar os dados: ' + (e?.message || 'desconhecido'));
+            Alert.alert('Não deu para apagar', msgErro);
           }
         }
       };
@@ -296,7 +300,7 @@ export default function KitInicioScreen({ navigation, route }) {
 
     // Só leitura (fim do teste / pagamento vencido): aplicar o kit CRIA dados
     // (grava direto via supabase.from, sem passar pela trava do supabaseDb).
-    // "Começar do zero" acima só apaga, por isso continua liberado.
+    // "Começar do zero" acima também checa antes de apagar.
     if (!exigirEscrita()) return;
 
     // Sessão 28.16: UX simplificada — checkbox `sobrescrever` decide o comportamento.

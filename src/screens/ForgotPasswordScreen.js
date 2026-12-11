@@ -98,6 +98,11 @@ export default function ForgotPasswordScreen({ navigation }) {
               <Text style={styles.desc}>
                 Verifique sua caixa de entrada em <Text style={{ fontFamily: fontFamily.semiBold, color: colors.text }}>{email}</Text> e siga as instruções para redefinir sua senha.
               </Text>
+              <Text style={styles.desc}>
+                {Platform.OS === 'web'
+                  ? 'O link abre uma nova aba para você criar a senha nova. Depois, é só entrar com ela. Não achou o e-mail? Olhe também no spam.'
+                  : 'O link abre no navegador do celular. Lá você cria a senha nova; depois é só voltar a este app e entrar com ela. Não achou o e-mail? Olhe também no spam.'}
+              </Text>
               <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Login')} activeOpacity={0.8}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text style={styles.primaryBtnText}>Voltar ao Login</Text>
@@ -113,7 +118,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               {error ? (
                 <View style={styles.errorBox}>
                   <Feather name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
-                  <Text numberOfLines={2} style={styles.errorText}>{error}</Text>
+                  <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
 

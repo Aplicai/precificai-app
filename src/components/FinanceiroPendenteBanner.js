@@ -1,11 +1,21 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import { getFinanceiroStatus, textoPendenciaFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getDatabase } from '../database/database';
 import { countOrThrow } from '../database/dbResult';
+
+// Dispensa por 24 h (mesmo padrão do PrecosZeradosBanner). A faixa aparece em
+// várias pilhas ao mesmo tempo (uma por aba): o valor em memória faz as outras
+// sumirem já na próxima renderização/foco, sem esperar o AsyncStorage.
+const DISMISS_KEY = 'financeiro_pendente_banner_dismiss_until';
+const DISPENSA_MS = 24 * 60 * 60 * 1000;
+let dispensadoAteMem = 0;
+const ouvintesDispensa = new Set();
 
 // Primeiro preço antes do Financeiro (15/10/2026): enquanto nenhum produto tem
 // preço de venda, o aviso fica escondido para não puxar a pessoa para o
@@ -27,6 +37,9 @@ async function temProdutoComPreco() {
 export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
   const navigation = useNavigation();
   const route = useRoute();
+  // Celular: uma linha (título + seta). Computador: com a explicação.
+  const { isMobile } = useResponsiveLayout();
+  const [dispensado, setDispensado] = useState(() => Date.now() < dispensadoAteMem);
   const [pendente, setPendente] = useState(false);
   const [faltando, setFaltando] = useState('');
   const seqRef = useRef(0);
@@ -50,12 +63,34 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
 
   useFocusEffect(useCallback(() => {
     getFinanceiroStatus().then(aplicar).catch(() => {});
+    let cancelado = false;
+    AsyncStorage.getItem(DISMISS_KEY)
+      .then((ate) => {
+        const n = Number(ate) || 0;
+        if (n > dispensadoAteMem) dispensadoAteMem = n;
+        if (!cancelado) setDispensado(Date.now() < dispensadoAteMem);
+      })
+      .catch(() => {});
+    return () => { cancelado = true; };
   }, [aplicar]));
+
+  // Dispensou numa aba: as faixas das outras abas também somem.
+  useEffect(() => {
+    const fn = () => setDispensado(true);
+    ouvintesDispensa.add(fn);
+    return () => { ouvintesDispensa.delete(fn); };
+  }, []);
 
   // A tela que já tem o próprio aviso (Início: card "Configuração pendente")
   // não empilha este. Rota indefinida = tela inicial da pilha.
   const telaAtual = ocultarNaTela ? (getFocusedRouteNameFromRoute(route) ?? ocultarNaTela) : null;
-  if (!pendente || (ocultarNaTela && telaAtual === ocultarNaTela)) return null;
+  if (dispensado || !pendente || (ocultarNaTela && telaAtual === ocultarNaTela)) return null;
+
+  function dispensar() {
+    dispensadoAteMem = Date.now() + DISPENSA_MS;
+    AsyncStorage.setItem(DISMISS_KEY, String(dispensadoAteMem)).catch(() => {});
+    ouvintesDispensa.forEach((fn) => { try { fn(); } catch (_) {} });
+  }
 
   function goToFinanceiro() {
     try {
@@ -73,13 +108,32 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
   }
 
   return (
-    <TouchableOpacity style={styles.banner} activeOpacity={0.8} onPress={goToFinanceiro}>
-      <Feather name="info" size={18} color={colors.primary} style={styles.icon} />
-      <View style={styles.body}>
-        <Text style={styles.title}>Deixe seu preço mais certo</Text>
-        <Text style={styles.desc}>{faltando ? `${faltando} ` : ''}Complete o Financeiro para o preço sugerido incluir seus custos do mês.</Text>
-      </View>
-    </TouchableOpacity>
+    <View style={[styles.banner, isMobile && styles.bannerCompacto]}>
+      <TouchableOpacity
+        style={styles.toque}
+        activeOpacity={0.8}
+        onPress={goToFinanceiro}
+        accessibilityRole="button"
+        accessibilityLabel={`Deixe seu preço mais certo. ${faltando ? `${faltando} ` : ''}Abrir o Financeiro`}
+      >
+        <Feather name="info" size={isMobile ? 16 : 18} color={colors.primary} style={styles.icon} />
+        <View style={styles.body}>
+          <Text style={styles.title} numberOfLines={isMobile ? 1 : undefined}>Deixe seu preço mais certo</Text>
+          {!isMobile && (
+            <Text style={styles.desc}>{faltando ? `${faltando} ` : ''}Complete o Financeiro para o preço sugerido incluir seus custos do mês.</Text>
+          )}
+        </View>
+        <Feather name="chevron-right" size={18} color={colors.primary} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={dispensar}
+        style={styles.dismissBtn}
+        accessibilityRole="button"
+        accessibilityLabel="Dispensar este aviso por 24 horas"
+      >
+        <Feather name="x" size={16} color={colors.textSecondary} />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -89,10 +143,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary + '0F',
     borderWidth: 1, borderColor: colors.primary + '40',
     borderRadius: borderRadius.sm,
-    padding: spacing.sm, marginHorizontal: spacing.md, marginTop: spacing.sm,
+    paddingVertical: spacing.sm, paddingLeft: spacing.sm,
+    marginHorizontal: spacing.md, marginTop: spacing.sm,
   },
-  icon: { fontSize: 18, marginRight: spacing.sm },
-  body: { flex: 1 },
+  // Celular: uma linha só (~44 dp), para não roubar espaço das listas.
+  bannerCompacto: { paddingVertical: 0, marginTop: spacing.xs, marginBottom: spacing.xs },
+  toque: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  icon: { marginRight: spacing.sm },
+  body: { flex: 1, marginRight: spacing.xs },
+  dismissBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: fonts.small, fontWeight: '700', color: colors.primary, marginBottom: 1 },
   desc: { fontSize: fonts.tiny, color: colors.textSecondary, lineHeight: 16 },
 });

@@ -91,3 +91,15 @@ test('mensagens de só leitura (banco/servidor) no app não pedem para assinar',
 test('aviso de "em breve" é a única menção à assinatura no app', () => {
   assert.equal(AVISO_EM_BREVE, 'A assinatura pelo app chega em breve.');
 });
+
+test('app instalado: pagamento recusado oferece suporte (e-mail), sem link de pagamento', async () => {
+  const { urlSuporte, ROTULO_SUPORTE } = await import('../src/utils/avisoAcesso.js');
+  const a = montarAviso({ modo: 'leitura', motivo: 'pagamento_falhou' }, null, null, false);
+  assert.equal(a.suporte, true);
+  assert.equal(ROTULO_SUPORTE, 'Falar com o suporte');
+  const url = urlSuporte(a.assuntoSuporte);
+  assert.match(url, /^mailto:/);
+  assert.doesNotMatch(url, /pix|checkout|asaas|R\$/i);
+  // navegador continua com o fluxo de assinar, sem o botão de suporte
+  assert.ok(!montarAviso({ modo: 'leitura', motivo: 'pagamento_falhou' }, null, null, true).suporte);
+});

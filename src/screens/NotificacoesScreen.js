@@ -7,7 +7,7 @@
  *  - Resumo diário (20h)
  */
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, Switch, ScrollView, ActivityIndicator, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, Switch, ScrollView, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
@@ -15,6 +15,15 @@ import { getNotifPrefs, saveNotifPrefs, requestAndRegisterPush, isPushSupported 
 import useListDensity from '../hooks/useListDensity';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
+
+/**
+ * Liga a tela de verdade quando o push estiver pronto (Firebase/FCM no Android,
+ * APNs no iOS e o envio no servidor). Desligado: aviso "em desenvolvimento" em
+ * todas as plataformas, sem botão "Ativar notificações" e sem interruptores —
+ * antes, no Android, os interruptores prometiam avisos que não chegavam e
+ * "Ativar notificações" terminava em erro.
+ */
+export const NOTIFICACOES_PUSH_PRONTAS = false;
 
 export default function NotificacoesScreen() {
   const { user } = useAuth();
@@ -102,8 +111,8 @@ export default function NotificacoesScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.md }}>
-      {/* APP-12: voltar pra Configurações */}
-      <BackToSettings navigation={navigation} />
+      {/* APP-12: voltar. A tela abre pela aba Mais, não por Configurações. */}
+      <BackToSettings navigation={navigation} label="Voltar" />
       {loadError && (
         <TouchableOpacity
           style={styles.errorBanner}
@@ -123,16 +132,16 @@ export default function NotificacoesScreen() {
         </View>
       )}
 
-      {Platform.OS === 'web' && (
+      {!NOTIFICACOES_PUSH_PRONTAS && (
         <View style={styles.notice}>
           <Feather name="info" size={16} color={colors.info} />
           <Text style={styles.noticeText}>
-            Notificações estão em desenvolvimento. No momento usamos avisos dentro do app (banners e alertas em tempo real). Notificações push e por e-mail estarão disponíveis em breve.
+            As notificações ainda estão em desenvolvimento. Por enquanto, os avisos aparecem dentro do app, nas próprias telas. Quando as notificações chegarem, você poderá escolher aqui quais quer receber.
           </Text>
         </View>
       )}
 
-      {isPushSupported() && !pushAtivo && (
+      {NOTIFICACOES_PUSH_PRONTAS && isPushSupported() && !pushAtivo && (
         <TouchableOpacity
           style={[styles.activateBtn, activating && { opacity: 0.7 }]}
           onPress={ativarPush}
@@ -153,7 +162,9 @@ export default function NotificacoesScreen() {
         </TouchableOpacity>
       )}
 
-      <Text style={[styles.sectionTitle, { fontSize: titleFontSize, marginBottom: isCompact ? 8 : 12 }]} accessibilityRole="header">Tipos de notificação</Text>
+      <Text style={[styles.sectionTitle, { fontSize: titleFontSize, marginBottom: isCompact ? 8 : 12 }]} accessibilityRole="header">
+        {NOTIFICACOES_PUSH_PRONTAS ? 'Tipos de notificação' : 'O que vem por aí'}
+      </Text>
 
       <Item
         icon="package"
@@ -166,6 +177,7 @@ export default function NotificacoesScreen() {
         descFontSize={listItemSubtitleFontSize}
         descLineHeight={bodyLineHeight}
         iconSize={iconSize}
+        emBreve={!NOTIFICACOES_PUSH_PRONTAS}
       />
       <Item
         icon="alert-triangle"
@@ -178,6 +190,7 @@ export default function NotificacoesScreen() {
         descFontSize={listItemSubtitleFontSize}
         descLineHeight={bodyLineHeight}
         iconSize={iconSize}
+        emBreve={!NOTIFICACOES_PUSH_PRONTAS}
       />
       <Item
         icon="bar-chart-2"
@@ -190,23 +203,26 @@ export default function NotificacoesScreen() {
         descFontSize={listItemSubtitleFontSize}
         descLineHeight={bodyLineHeight}
         iconSize={iconSize}
+        emBreve={!NOTIFICACOES_PUSH_PRONTAS}
       />
 
-      <Text style={styles.help}>
-        Você pode mudar essas preferências a qualquer momento. As mudanças entram em vigor na próxima notificação programada.
-      </Text>
+      {NOTIFICACOES_PUSH_PRONTAS && (
+        <Text style={styles.help}>
+          Você pode mudar essas preferências a qualquer momento. As mudanças entram em vigor na próxima notificação programada.
+        </Text>
+      )}
     </ScrollView>
   );
 }
 
-function Item({ icon, title, desc, value, onChange, isCompact, cardPadding, descFontSize, descLineHeight, iconSize }) {
+function Item({ icon, title, desc, value, onChange, isCompact, cardPadding, descFontSize, descLineHeight, iconSize, emBreve }) {
   return (
     <View
       style={[styles.item, cardPadding ? { padding: cardPadding, marginBottom: isCompact ? 6 : 10 } : null]}
       accessible
-      accessibilityRole="switch"
-      accessibilityLabel={`${title}. ${desc}`}
-      accessibilityState={{ checked: value }}
+      accessibilityRole={emBreve ? 'text' : 'switch'}
+      accessibilityLabel={emBreve ? `${title}, em breve. ${desc}` : `${title}. ${desc}`}
+      accessibilityState={emBreve ? undefined : { checked: value }}
     >
       <View style={[styles.itemIcon, isCompact ? { width: 32, height: 32, borderRadius: 16, marginRight: 10 } : null]}>
         <Feather name={icon} size={iconSize || 18} color={colors.primary} />
@@ -215,6 +231,9 @@ function Item({ icon, title, desc, value, onChange, isCompact, cardPadding, desc
         <Text style={styles.itemTitle}>{title}</Text>
         <Text style={[styles.itemDesc, descFontSize ? { fontSize: descFontSize, lineHeight: descLineHeight } : null]}>{desc}</Text>
       </View>
+      {emBreve ? (
+        <Text style={styles.emBreve}>Em breve</Text>
+      ) : (
       <Switch
         value={value}
         onValueChange={onChange}
@@ -223,6 +242,7 @@ function Item({ icon, title, desc, value, onChange, isCompact, cardPadding, desc
         accessibilityLabel={`Alternar ${title}`}
         accessibilityState={{ checked: value }}
       />
+      )}
     </View>
   );
 }
@@ -281,6 +301,10 @@ const styles = StyleSheet.create({
   itemDesc: {
     fontSize: fonts.tiny, color: colors.textSecondary,
     fontFamily: fontFamily.regular, marginTop: 2, lineHeight: 16,
+  },
+  emBreve: {
+    fontSize: fonts.tiny, color: colors.textSecondary,
+    fontFamily: fontFamily.semiBold, marginLeft: spacing.sm,
   },
   help: {
     fontSize: fonts.tiny, color: colors.textSecondary,

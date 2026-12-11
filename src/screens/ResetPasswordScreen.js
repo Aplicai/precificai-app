@@ -13,7 +13,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from '../config/supabase';
@@ -166,7 +167,8 @@ export default function ResetPasswordScreen({ navigation }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { paddingTop: spacing.md + topoSeguro }]}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={COMPORTAMENTO_TECLADO}>
+    <ScrollView contentContainerStyle={[styles.container, { paddingTop: spacing.md + topoSeguro }]} keyboardShouldPersistTaps="handled">
       <StatusBarDaTela />
       <View style={styles.card}>
         <View style={styles.iconCircle}>
@@ -233,11 +235,12 @@ export default function ResetPasswordScreen({ navigation }) {
           try { await supabase.auth.signOut(); } catch {}
           try { clearPasswordRecovery && clearPasswordRecovery(); } catch {}
           navigation.replace('Login');
-        }} style={{ marginTop: 16, alignSelf: 'center' }}>
+        }} style={{ marginTop: 8, alignSelf: 'center', minHeight: 44, paddingVertical: 12, paddingHorizontal: 16, justifyContent: 'center' }} accessibilityRole="button">
           <Text style={styles.linkText}>Cancelar</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
