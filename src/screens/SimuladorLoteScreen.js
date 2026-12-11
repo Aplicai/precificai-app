@@ -30,6 +30,8 @@ import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
+import InfoTooltip from '../components/InfoTooltip';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Audit 09/09: a coluna "MÍNIMO" (antes "SUGERIDO (financeiro)") é o menor
 // preço que ainda entrega a margem do Financeiro. Quando fica ABAIXO do
@@ -291,14 +293,12 @@ export default function SimuladorLoteScreen() {
               Subtítulo com fórmula virou tooltip ao lado do título. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.title}>Visão Geral</Text>
-            <View
-              accessibilityRole="text"
-              accessibilityLabel="Preço sugerido para cada produto em cada plataforma. Cálculo: CMV + lucro + custos fixos + imposto + comissão + taxa pgto online."
-              {...(Platform.OS === 'web' ? { title: 'Preço sugerido para cada produto em cada plataforma. Cálculo: CMV + lucro + custos fixos + imposto + comissão + taxa pgto online.' } : {})}
-              style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary + '15', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Feather name="info" size={12} color={colors.primary} />
-            </View>
+            {/* Auditoria Play 12/2026: o `title` (hover) só existia no navegador do
+                computador; no celular não explicava nada. */}
+            <InfoTooltip
+              title="Como o preço sugerido é calculado"
+              text={'Preço sugerido para cada produto em cada plataforma.\n\nA conta junta o custo dos ingredientes e da embalagem, o seu lucro, os custos fixos, o imposto, a comissão da plataforma e a taxa do pagamento online.'}
+            />
           </View>
         </View>
 
@@ -617,6 +617,8 @@ export default function SimuladorLoteScreen() {
           (overlay com TouchableOpacity, header limpo com ícone + título +
           botão X, conteúdo respira melhor). */}
       <Modal visible={!!popupSimulacao} transparent animationType="fade" onRequestClose={() => setPopupSimulacao(null)}>
+        {/* Auditoria Play 12/2026: no app instalado o teclado cobria o campo de preço. */}
+        <TecladoNoModal>
         <TouchableOpacity
           activeOpacity={1}
           onPress={() => setPopupSimulacao(null)}
@@ -659,6 +661,7 @@ export default function SimuladorLoteScreen() {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
       <UpgradeModal
         visible={!!upgradeModal}

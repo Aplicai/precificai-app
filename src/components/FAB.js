@@ -1,18 +1,21 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, borderRadius, fonts, fontFamily } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
+import { recuoFlutuante } from '../utils/recuoFlutuante';
 
 // Sessão 28 — Audit mobile-web: bottom: 20 ficava encoberto pelo BottomTab (66pt).
 // Em mobile (sem sidebar), elevamos o FAB para acima da tab. Em desktop mantemos 20.
+// Auditoria Play 12/2026: no app instalado a tela já termina acima da tab bar —
+// o 86 deixava o FAB alto demais, cobrindo a última linha. Lá volta para 20.
 // Sessão 28.6 — densidade: compact reduz FAB para 48px; comfortable mantém 56 (Material default).
 export default function FAB({ onPress, iconName = 'plus', size, label, accessibilityLabel }) {
   const a11yLabel = accessibilityLabel || label || 'Adicionar';
   const { isMobile } = useResponsiveLayout();
   const { isCompact } = useListDensity();
-  const bottomOffset = isMobile ? 86 : 20;
+  const bottomOffset = recuoFlutuante({ plataforma: Platform.OS, isMobile });
   const fabSize = size != null ? size : (isCompact ? 48 : 56);
   const iconSize = isCompact ? 20 : 24;
   const expandedPadH = isCompact ? 16 : 20;

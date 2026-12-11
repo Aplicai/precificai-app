@@ -344,7 +344,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       });
     } catch (e) {
       console.error('[RelatorioSimples.loadData]', e);
-      setLoadError(e?.message || 'Não foi possível gerar o relatório.');
+      // Auditoria Play 12/2026: mensagem técnica crua (e.message) não vai para a tela.
+      setLoadError('Não foi possível gerar o relatório. Confira a internet e tente de novo.');
     } finally {
       setLoading(false);
       loadingRef.current = false;
@@ -936,7 +937,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 <View style={styles.precCardHeader}>
                   <Text
                     style={styles.precCardTitle}
-                    numberOfLines={1}
+                    numberOfLines={2}
                     {...(Platform.OS === 'web' ? { title: p.nome } : {})}
                   >{p.nome}</Text>
                   <View style={[styles.precMargemBadge, { backgroundColor: corMargem + '15' }]}>
@@ -957,7 +958,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                     <Text style={[styles.precCardItemValue, { color: p.lucro >= 0 ? colors.success : colors.error }]}>{formatCurrency(p.lucro)}</Text>
                   </View>
                   <View style={styles.precCardItem}>
-                    <Text style={styles.precCardItemLabel}>Markup</Text>
+                    <Text style={styles.precCardItemLabel}>Multiplicador do custo</Text>
                     <Text style={styles.precCardItemValue}>{p.markup ? formatNumberBR(p.markup, 2) + '×' : '—'}</Text>
                   </View>
                 </View>

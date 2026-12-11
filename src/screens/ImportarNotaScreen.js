@@ -13,8 +13,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, Modal, StyleSheet,
-  ActivityIndicator, Platform,
+  ActivityIndicator, Platform, Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
@@ -30,7 +31,7 @@ import { getDatabase } from '../database/database';
 import { rowsOrThrow, isErrorResult, firstOrThrow } from '../database/dbResult';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import { isPlanRejection } from '../utils/planGate';
-import TecladoNoModal from '../components/TecladoNoModal';
+import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 
 const MAX_ITENS = 150;
 
@@ -114,6 +115,36 @@ export default function ImportarNotaScreen({ navigation }) {
   const [resultado, setResultado] = useState(null); // { atualizados, criados, falhas: [linha] }
   const salvandoRef = useRef(false);
   const vivoRef = useRef(true);
+  const listaRef = useRef(null);
+  // App instalado: o rodapé "Salvar N itens" fica acima da barra de gestos.
+  const insetBaixo = useSafeAreaInsets().bottom;
+  const recuoRodape = Platform.OS === 'web' ? 0 : insetBaixo;
+
+  // Auditoria Play 12/2026: na revisão, voltar (seta, botão do Android ou gesto)
+  // saía sem perguntar e perdia a leitura da IA. Agora pede confirmação.
+  useEffect(() => {
+    if (passo !== 'revisar' || typeof navigation.addListener !== 'function') return undefined;
+    const sair = navigation.addListener('beforeRemove', (e) => {
+      if (salvandoRef.current) { e.preventDefault(); return; }
+      e.preventDefault();
+      Alert.alert(
+        'Sair sem salvar?',
+        'Os itens lidos da nota ainda não foram salvos. Se sair agora, vai precisar ler a nota de novo.',
+        [
+          { text: 'Continuar conferindo', style: 'cancel' },
+          { text: 'Sair sem salvar', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) },
+        ]
+      );
+    });
+    return sair;
+  }, [navigation, passo]);
+
+  /** Ao abrir a edição de quantidade, traz o item para cima (o teclado cobre a parte de baixo). */
+  const mostrarItemEditado = useCallback((idx) => {
+    setTimeout(() => {
+      try { listaRef.current?.scrollToIndex?.({ index: idx, viewPosition: 0.15, animated: true }); } catch (_) {}
+    }, 250);
+  }, []);
 
   const voltar = useCallback(() => {
     if (navigation.canGoBack && navigation.canGoBack()) navigation.goBack();
@@ -455,7 +486,11 @@ export default function ImportarNotaScreen({ navigation }) {
 
       {passo === 'revisar' ? (
         <>
+          <TelaComTeclado>
           <FlatList
+            ref={listaRef}
+            style={{ flex: 1 }}
+            onScrollToIndexFailed={() => {}}
             data={linhas}
             keyExtractor={(l) => l.key}
             extraData={[editQtd, grupoDaLinha, nNovos]}
@@ -487,6 +522,7 @@ export default function ImportarNotaScreen({ navigation }) {
                       value={editQtd.texto}
                       onChangeText={(t) => setEditQtd((e) => ({ ...e, texto: t }))}
                       onSubmitEditing={aplicarEditQtd}
+                      onFocus={() => mostrarItemEditado(index)}
                       keyboardType="decimal-pad"
                       inputMode="decimal"
                       autoFocus
@@ -548,7 +584,7 @@ export default function ImportarNotaScreen({ navigation }) {
               );
             }}
           />
-          <View style={styles.rodape}>
+          <View style={[styles.rodape, recuoRodape ? { paddingBottom: spacing.md + recuoRodape } : null]}>
             <TouchableOpacity
               style={[styles.botao, (!ativos.length || salvando) && styles.botaoApagado]}
               onPress={salvar}
@@ -560,6 +596,7 @@ export default function ImportarNotaScreen({ navigation }) {
               )}
             </TouchableOpacity>
           </View>
+          </TelaComTeclado>
         </>
       ) : null}
 

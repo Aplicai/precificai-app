@@ -43,6 +43,8 @@ import { subscribeDataChanged } from '../utils/dataSync';
 import { supabase } from '../config/supabase';
 import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
+import TecladoNoModal from '../components/TecladoNoModal';
+import { margemMediaPercent } from '../utils/margemMedia';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -689,7 +691,7 @@ export default function ProdutosListScreen({ navigation }) {
       { key: 'nome', label: 'Nome' },
       { key: 'categoria', label: 'Categoria' },
       { key: 'preco_venda', label: 'Preço de venda (R$)' },
-      { key: 'cmv', label: 'CMV (R$)' },
+      { key: 'cmv', label: 'Custo (R$)' },
       { key: 'margem_percent', label: 'Margem (%)' },
       { key: 'lucro_unidade', label: 'Lucro por unidade (R$)' },
     ]);
@@ -920,145 +922,161 @@ export default function ProdutosListScreen({ navigation }) {
   const visibleItems = visibleSections.flatMap((s) => s.data);
   const visCount = visibleItems.length;
   const totalLucro = visibleItems.reduce((acc, it) => acc + (Number(it.lucro) || 0), 0);
-  const margens = visibleItems
-    .map((it) => Number(it.margemPercent))
-    .filter((n) => !isNaN(n) && isFinite(n));
-  const avgMargin = margens.length ? margens.reduce((a, b) => a + b, 0) / margens.length : 0;
+  // Os itens trazem `margem` em fração (o antigo `margemPercent` não existia →
+  // "Margem média" sempre 0,0%). Sem preço (-1) fica fora.
+  const avgMargin = margemMediaPercent(visibleItems);
   const statsList = visCount > 0 ? [
     { icon: 'shopping-bag', label: 'Produtos', value: String(visCount), color: colors.primary },
     { icon: 'percent', label: 'Margem média', value: formatPercentBR(avgMargin, 1), color: colors.accent || '#FFD37A' },
     { icon: 'trending-up', label: 'Lucro/un. total', value: formatCurrency(totalLucro), color: colors.success || '#1a8a4f' },
   ] : [];
 
+  // Celular (auditoria Play 12/2026): só a busca + ordenação ficam fixas numa
+  // linha; categorias, "Importar cardápio" e faixas de lucro rolam com a lista
+  // (ListHeaderComponent) — antes eram 4 faixas fixas (~180 dp) acima da lista.
+  // Desktop continua com tudo fixo no topo.
+  const filtrosCategoria = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filtrosList}
+      nestedScrollEnabled
+    >
+      {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
+        const isActive = filtroCategoria === item.id;
+        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        return (
+          <TouchableOpacity
+            key={String(item.id)}
+            style={[styles.filtroChip, isActive && { backgroundColor: chipColor, borderColor: chipColor }]}
+            onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
+            onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
+          >
+            {item.id === null ? (
+              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+            ) : (
+              <View style={[styles.chipDot, { backgroundColor: isActive ? '#fff' : chipColor }]} />
+            )}
+            <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
+              {item.nome}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
+        <Feather name="plus" size={14} color={colors.primary} />
+      </TouchableOpacity>
+    </ScrollView>
+  );
+
+  const botaoImportarCardapio = totalProdutos > 0 ? (
+    <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
+      <Feather name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+      <Text style={styles.importarChipTexto} numberOfLines={1}>Importar cardápio</Text>
+    </TouchableOpacity>
+  ) : null;
+
+  const faixasLucro = config.margemMeta != null ? (() => {
+    const metaPct = Math.round(config.margemMeta * 100);
+    const limiteInf = Math.max(0, metaPct - Math.round(FAIXA_ATENCAO_MARGEM * 100));
+    const items = [
+      { key: 'acima', label: `Lucro ≥${metaPct}%`, bg: colors.success + '12', border: colors.success + '50', active: colors.success },
+      { key: 'medio', label: `Lucro ${limiteInf}-${metaPct}%`, bg: YELLOW + '18', border: YELLOW + '60', active: YELLOW },
+      { key: 'abaixo', label: `Lucro <${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
+      { key: 'sem_preco', label: 'Sem preço', bg: colors.disabled + '0C', border: colors.disabled + '40', active: colors.disabled },
+    ];
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.lucroFiltroRow}
+        nestedScrollEnabled
+      >
+        <TouchableOpacity
+          key="todos"
+          onPress={() => setFiltroLucro(null)}
+          accessibilityRole="button"
+          accessibilityLabel="Mostrar todos os produtos"
+          style={[
+            styles.lucroChip,
+            filtroLucro === null && { backgroundColor: colors.primary + '15', borderColor: colors.primary, borderWidth: 1.5 },
+          ]}
+        >
+          {filtroLucro === null && (
+            <Feather name="check" size={11} color={colors.primary} style={{ marginRight: 4 }} />
+          )}
+          <Text style={[styles.lucroChipText, filtroLucro === null && { color: colors.primary, fontWeight: '700' }]}>
+            Todos
+          </Text>
+        </TouchableOpacity>
+        {items.map((it) => {
+          const isActive = filtroLucro === it.key;
+          return (
+            <TouchableOpacity
+              key={it.key}
+              onPress={() => setFiltroLucro(isActive ? null : it.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={`Filtrar por ${it.label}${isActive ? ' (ativo, toque para limpar)' : ''}`}
+              style={[
+                styles.lucroChip,
+                { backgroundColor: it.bg, borderLeftWidth: 3, borderLeftColor: it.border },
+                isActive && { borderWidth: 1.5, borderColor: it.active, backgroundColor: it.active + '22' },
+              ]}
+            >
+              {isActive && (
+                <Feather name="check" size={11} color={it.active} style={{ marginRight: 4 }} />
+              )}
+              <Text style={[styles.lucroChipText, isActive && { color: it.active, fontWeight: '700' }]}>
+                {it.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    );
+  })() : null;
+
+  const menuOrdenar = (
+    <SortMenu
+      value={sortBy}
+      onChange={setSortBy}
+      compact
+      options={[
+        { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
+        { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
+        { key: 'nome_desc', label: 'Nome (Z→A)', icon: 'arrow-up' },
+        { key: 'recentes', label: 'Mais recentes', icon: 'clock' },
+        { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
+        { key: 'preco_desc', label: 'Preço (maior)', icon: 'trending-up' },
+        { key: 'preco_asc', label: 'Preço (menor)', icon: 'trending-down' },
+        { key: 'lucro_desc', label: 'Maior lucro', icon: 'award' },
+        { key: 'margem_asc', label: 'Menor margem', icon: 'alert-triangle' },
+      ]}
+    />
+  );
+
   return (
     <View style={styles.container}>
       {/* Filtros + busca */}
       <View style={styles.headerBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtrosList}
-          nestedScrollEnabled
-        >
-          {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
-            const isActive = filtroCategoria === item.id;
-            const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
-            return (
-              <TouchableOpacity
-                key={String(item.id)}
-                style={[styles.filtroChip, isActive && { backgroundColor: chipColor, borderColor: chipColor }]}
-                onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
-                onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
-              >
-                {item.id === null ? (
-                  <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
-                ) : (
-                  <View style={[styles.chipDot, { backgroundColor: isActive ? '#fff' : chipColor }]} />
-                )}
-                <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
-                  {item.nome}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
-            <Feather name="plus" size={14} color={colors.primary} />
-          </TouchableOpacity>
-        </ScrollView>
+        {isDesktop && filtrosCategoria}
         <View style={[styles.searchSortRow, !isDesktop && styles.searchSortRowMobile]}>
-          <View style={!isDesktop ? { width: '100%' } : { flex: 1 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar..." />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SearchBar value={busca} onChangeText={setBusca} placeholder={isDesktop ? 'Buscar...' : 'Buscar produto...'} />
           </View>
-          <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile, styles.sortImportarLinha]}>
-            <View style={!isDesktop ? { flex: 1 } : null}>
-            <SortMenu
-              value={sortBy}
-              onChange={setSortBy}
-              compact
-              options={[
-                { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
-                { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
-                { key: 'nome_desc', label: 'Nome (Z→A)', icon: 'arrow-up' },
-                { key: 'recentes', label: 'Mais recentes', icon: 'clock' },
-                { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
-                { key: 'preco_desc', label: 'Preço (maior)', icon: 'trending-up' },
-                { key: 'preco_asc', label: 'Preço (menor)', icon: 'trending-down' },
-                { key: 'lucro_desc', label: 'Maior lucro', icon: 'award' },
-                { key: 'margem_asc', label: 'Menor margem', icon: 'alert-triangle' },
-              ]}
-            />
+          {isDesktop ? (
+            <View style={[styles.sortMenuWrap, styles.sortImportarLinha]}>
+              {menuOrdenar}
+              {botaoImportarCardapio}
             </View>
-            {totalProdutos > 0 ? (
-              <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
-                <Feather name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
-                <Text style={styles.importarChipTexto} numberOfLines={1}>Importar cardápio</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-          {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
+          ) : (
+            <View style={styles.sortMenuWrapMobile}>{menuOrdenar}</View>
+          )}
         </View>
         {/* Chips clicáveis de filtro por faixa de lucro (substituem a legenda passiva).
             Toggle: tocar no chip ativo limpa o filtro. "Todos" também limpa. */}
-        {config.margemMeta != null && (() => {
-          const metaPct = Math.round(config.margemMeta * 100);
-          const limiteInf = Math.max(0, metaPct - Math.round(FAIXA_ATENCAO_MARGEM * 100));
-          const items = [
-            { key: 'acima', label: `Lucro ≥${metaPct}%`, bg: colors.success + '12', border: colors.success + '50', active: colors.success },
-            { key: 'medio', label: `Lucro ${limiteInf}-${metaPct}%`, bg: YELLOW + '18', border: YELLOW + '60', active: YELLOW },
-            { key: 'abaixo', label: `Lucro <${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
-            { key: 'sem_preco', label: 'Sem preço', bg: colors.disabled + '0C', border: colors.disabled + '40', active: colors.disabled },
-          ];
-          return (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.lucroFiltroRow}
-              nestedScrollEnabled
-            >
-              <TouchableOpacity
-                key="todos"
-                onPress={() => setFiltroLucro(null)}
-                accessibilityRole="button"
-                accessibilityLabel="Mostrar todos os produtos"
-                style={[
-                  styles.lucroChip,
-                  filtroLucro === null && { backgroundColor: colors.primary + '15', borderColor: colors.primary, borderWidth: 1.5 },
-                ]}
-              >
-                {filtroLucro === null && (
-                  <Feather name="check" size={11} color={colors.primary} style={{ marginRight: 4 }} />
-                )}
-                <Text style={[styles.lucroChipText, filtroLucro === null && { color: colors.primary, fontWeight: '700' }]}>
-                  Todos
-                </Text>
-              </TouchableOpacity>
-              {items.map((it) => {
-                const isActive = filtroLucro === it.key;
-                return (
-                  <TouchableOpacity
-                    key={it.key}
-                    onPress={() => setFiltroLucro(isActive ? null : it.key)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isActive }}
-                    accessibilityLabel={`Filtrar por ${it.label}${isActive ? ' (ativo, toque para limpar)' : ''}`}
-                    style={[
-                      styles.lucroChip,
-                      { backgroundColor: it.bg, borderLeftWidth: 3, borderLeftColor: it.border },
-                      isActive && { borderWidth: 1.5, borderColor: it.active, backgroundColor: it.active + '22' },
-                    ]}
-                  >
-                    {isActive && (
-                      <Feather name="check" size={11} color={it.active} style={{ marginRight: 4 }} />
-                    )}
-                    <Text style={[styles.lucroChipText, isActive && { color: it.active, fontWeight: '700' }]}>
-                      {it.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          );
-        })()}
+        {isDesktop && faixasLucro}
       </View>
 
 
@@ -1107,7 +1125,16 @@ export default function ProdutosListScreen({ navigation }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+          ListHeaderComponent={
+            <View>
+              <View style={styles.cabecalhoRolavel}>
+                {filtrosCategoria}
+                {botaoImportarCardapio ? <View style={styles.importarLinhaMobile}>{botaoImportarCardapio}</View> : null}
+                {faixasLucro}
+              </View>
+              {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+            </View>
+          }
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1189,7 +1216,7 @@ export default function ProdutosListScreen({ navigation }) {
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride]} numberOfLines={1} />
                   </View>
                   <View style={styles.itemMeta}>
-                    <Text numberOfLines={1} style={styles.itemMetaText}>CMV {formatCurrency(item.custoTotal)}</Text>
+                    <Text numberOfLines={1} style={styles.itemMetaText}>Custo {formatCurrency(item.custoTotal)}</Text>
                     <Text style={styles.itemMetaSep}>•</Text>
                     <Text numberOfLines={1} style={styles.itemMetaText}>Venda {formatCurrency(item.precoVenda)}</Text>
                     {/* Design embalagem-delivery-no-produto (2026-09-09) */}
@@ -1315,7 +1342,7 @@ export default function ProdutosListScreen({ navigation }) {
         fields={previewItem ? [
           { label: 'Categoria', value: previewItem.categoria_nome || previewItem.categoria || 'Sem categoria' },
           { label: 'Preço de venda', value: formatCurrency(previewItem.preco_venda) },
-          { label: 'Custo dos itens (CMV)', value: formatCurrency(previewItem.custoTotal) },
+          { label: 'Custo dos itens', value: formatCurrency(previewItem.custoTotal) },
           { label: 'Lucro/un.', value: formatCurrency(previewItem.lucro) },
           { label: 'Margem', value: typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '—', accent: true },
         ] : []}
@@ -1349,6 +1376,8 @@ export default function ProdutosListScreen({ navigation }) {
 
       {/* Modal nova categoria */}
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+        {/* Auditoria Play 12/2026: no app instalado o teclado cobria o campo e os botões. */}
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
@@ -1377,6 +1406,7 @@ export default function ProdutosListScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal
@@ -1457,11 +1487,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingRight: spacing.md,
   },
+  // Celular: busca e ordenação na MESMA linha (ordenação só com ícone).
   searchSortRowMobile: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 0,
-    paddingRight: 0,
+    gap: spacing.xs,
   },
   sortMenuWrap: {
     paddingTop: spacing.xs,
@@ -1480,9 +1508,18 @@ const styles = StyleSheet.create({
   importarTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
   sortMenuWrapMobile: {
     paddingTop: 0,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
   },
+  // Anula o padding da lista para categorias / importar / faixas ficarem
+  // alinhados com a busca (mesmo recuo de quando eram fixos).
+  cabecalhoRolavel: {
+    marginHorizontal: -spacing.md,
+    marginTop: -spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
+  },
+  importarLinhaMobile: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.xs },
   filtroChip: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.inputBg,
@@ -1505,7 +1542,8 @@ const styles = StyleSheet.create({
   },
 
   // Lista
-  list: { padding: spacing.md, paddingBottom: 80 },
+  // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
+  list: { padding: spacing.md, paddingBottom: 96 },
 
   // Seção header
   sectionHeader: {

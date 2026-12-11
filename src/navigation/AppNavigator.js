@@ -153,7 +153,9 @@ const screenOptions = ({ navigation }) => {
       <Feather name="chevron-left" size={22} color="#fff" />
     </TouchableOpacity>
   ) : undefined,
-  headerRight: () => (
+  // Auditoria Play 12/2026: a logo de 150 dp à direita cortava os títulos em
+  // celulares de 360 dp. No celular (< 768) o cabeçalho mostra só o título.
+  headerRight: Dimensions.get('window').width < 768 ? undefined : () => (
     <Image
       source={require('../../assets/images/logo-header-white.png')}
       style={{ width: 150, height: 32, marginRight: 4 }}
@@ -162,6 +164,9 @@ const screenOptions = ({ navigation }) => {
   ),
 };
 };
+
+/** Opções de uma rota da raiz com o cabeçalho da marca (screenOptions é função). */
+const comCabecalhoDaMarca = (extra) => (props) => ({ ...screenOptions(props), headerShown: true, ...extra });
 
 const TAB_ICONS = {
   'Início':     { set: 'feather', name: 'home' },
@@ -493,7 +498,7 @@ function MaisStack() {
       <Stack.Screen name="ComparativoCanais" component={ComparativoCanaisScreen} options={{ title: 'Comparativo Canais' }} />
       <Stack.Screen name="Termos" component={TermosScreen} options={{ title: 'Termos de Uso' }} />
       <Stack.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Política de Privacidade' }} />
-      <Stack.Screen name="FluxoCaixaDRE" component={FluxoCaixaDREScreen} options={{ title: 'Fluxo de Caixa + DRE' }} />
+      <Stack.Screen name="FluxoCaixaDRE" component={FluxoCaixaDREScreen} options={{ title: 'Fluxo de caixa' }} />
     </Stack.Navigator>
     </StackWithBanner>
   );
@@ -667,13 +672,19 @@ function AppContent() {
 
   useEffect(() => {
     let cancelled = false;
+    // Auditoria Play 12/2026: depois do prazo de 5 s o app já abriu nas abas;
+    // um resultado (ou erro) que chega depois não pode trocar o app inteiro
+    // pela tela de erro nem remontar a navegação.
+    let prazoEstourou = false;
     setRouteError(null);
     setInitialRoute(null);
     const timeout = setTimeout(() => {
-      if (!cancelled) setInitialRoute('MainTabs');
+      if (cancelled) return;
+      prazoEstourou = true;
+      setInitialRoute('MainTabs');
     }, 5000);
     determineInitialRouteSafe().then(({ route, routeError: err }) => {
-      if (cancelled) return;
+      if (cancelled || prazoEstourou) return;
       clearTimeout(timeout);
       // Se houve erro de DB/setup status, NÃO navega ainda — mostra retry.
       if (err) {
@@ -682,7 +693,7 @@ function AppContent() {
       }
       setInitialRoute(route);
     }).catch((err) => {
-      if (cancelled) return;
+      if (cancelled || prazoEstourou) return;
       clearTimeout(timeout);
       // Falha catastrófica: log + tela de erro.
       console.error('[AppContent.determineRoute]', err);
@@ -750,20 +761,15 @@ function AppContent() {
         <RootStack.Screen name="WelcomeTour" component={WelcomeTourScreen} />
       )}
       {initialRoute === 'ProfileSetup' && (
-        <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={{
-          ...screenOptions, headerShown: true, title: 'Seu negócio',
-        }} />
+        <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={comCabecalhoDaMarca({ title: 'Seu negócio' })} />
       )}
       {(initialRoute === 'WelcomeTour' || initialRoute === 'Onboarding' || initialRoute === 'ProfileSetup') && (
-        <RootStack.Screen name="KitInicio" component={KitInicioScreen} options={{
-          ...screenOptions, headerShown: true, title: 'Kit de Início',
-        }} />
+        <RootStack.Screen name="KitInicio" component={KitInicioScreen} options={comCabecalhoDaMarca({ title: 'Kit de Início' })} />
       )}
-      {(initialRoute === 'WelcomeTour' || initialRoute === 'Onboarding' || initialRoute === 'ProfileSetup') && (
-        <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={{
-          ...screenOptions, headerShown: true, title: 'Configuração Inicial',
-        }} />
-      )}
+      {/* Auditoria Play 12/2026: "Configuração do app" (Início) navega para
+          'Onboarding' — a rota agora existe sempre (antes faltava quando a rota
+          inicial era 'Entrada', e o toque não fazia nada). */}
+      <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={comCabecalhoDaMarca({ title: 'Configuração Inicial' })} />
       {/* 16/10/2026: vídeo de 1 min depois do perfil (substitui o Kit no setup). */}
       {/* Registrado sempre: a Home simples tem "Ver o vídeo de 1 minuto". */}
       <RootStack.Screen name="ComoFunciona" component={ComoFuncionaScreen} options={{ headerShown: false, title: 'Como funciona' }} />
@@ -780,11 +786,6 @@ function AppContent() {
       {/* Importar nota fiscal com IA (10/12/2026): Ingredientes, Embalagens e a jornada. */}
       <RootStack.Screen name="ImportarNota" component={ImportarNotaScreen} options={{ headerShown: false, title: 'Importar nota' }} />
       <RootStack.Screen name="MainTabs" component={MainTabs} initialParams={{ initialTab: savedTab }} />
-      {initialRoute === 'MainTabs' && (
-        <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={{
-          ...screenOptions, headerShown: true, title: 'Configuração Inicial',
-        }} />
-      )}
     </RootStack.Navigator>
   );
 }

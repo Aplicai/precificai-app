@@ -7,7 +7,14 @@ export default function InfoTooltip({ title, text, examples }) {
 
   return (
     <>
-      <TouchableOpacity onPress={() => setVisible(true)} style={styles.iconBtn}>
+      {/* Auditoria Play 12/2026: o "?" tem 20 dp — hitSlop 12 leva o toque a 44 dp. */}
+      <TouchableOpacity
+        onPress={() => setVisible(true)}
+        style={styles.iconBtn}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        accessibilityRole="button"
+        accessibilityLabel={title ? `Ajuda: ${title}` : 'Ajuda'}
+      >
         <View style={styles.iconCircle}>
           <Text style={styles.iconText}>?</Text>
         </View>
@@ -23,7 +30,13 @@ export default function InfoTooltip({ title, text, examples }) {
           <Pressable style={styles.balloon} onPress={() => {}}>
             <View style={styles.header}>
               <Text style={styles.title}>{title}</Text>
-              <TouchableOpacity onPress={() => setVisible(false)} style={styles.closeBtn}>
+              <TouchableOpacity
+                onPress={() => setVisible(false)}
+                style={styles.closeBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
+              >
                 <Text style={styles.closeText}>✕</Text>
               </TouchableOpacity>
             </View>

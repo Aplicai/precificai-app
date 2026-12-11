@@ -86,7 +86,10 @@ export default function FornecedoresScreen({ navigation }) {
 
         // Calculate savings per unit (difference between most expensive and cheapest)
         const savingPerKg = safeNum(mostExpensive.preco_por_kg) - safeNum(cheapest.preco_por_kg);
-        savings += savingPerKg;
+        // Auditoria Play 12/2026: antes somava a economia de todos os grupos
+        // ("por kg (soma)") misturando kg e unidade — número sem sentido. Agora
+        // conta quantos ingredientes têm opção mais barata; o valor fica por item.
+        if (savingPerKg > 0) savings += 1;
 
         result.push({
           baseName: items[0].nome, // Use the original casing from first item
@@ -101,6 +104,7 @@ export default function FornecedoresScreen({ navigation }) {
           savingPerKg,
           monthlySaving: savingPerKg,
           cheapestMarca: cheapest.marca || 'Sem marca',
+          unidadeLabel: (cheapest.unidade_medida || 'kg') === 'un' ? 'un' : 'kg',
         });
       }
 
@@ -131,7 +135,7 @@ export default function FornecedoresScreen({ navigation }) {
               <Text style={styles.gridCatTitle}>{group.baseName} ({group.items.length})</Text>
               {group.monthlySaving > 0 && (
                 <View style={styles.savingBadge}>
-                  <Text style={styles.savingBadgeText}>-{formatCurrency(group.savingPerKg)}/kg</Text>
+                  <Text style={styles.savingBadgeText}>-{formatCurrency(group.savingPerKg)}/{group.unidadeLabel}</Text>
                 </View>
               )}
             </View>
@@ -168,7 +172,7 @@ export default function FornecedoresScreen({ navigation }) {
               <View style={[styles.tipRow, { marginTop: 4, borderRadius: borderRadius.sm }]}>
                 <Feather name="info" size={12} color={colors.accent} />
                 <Text style={styles.tipText}>
-                  Comprando de "{group.cheapestMarca}", você economiza {formatCurrency(group.monthlySaving)}/kg
+                  Comprando de "{group.cheapestMarca}", você economiza {formatCurrency(group.monthlySaving)}/{group.unidadeLabel}
                 </Text>
               </View>
             )}
@@ -244,8 +248,9 @@ export default function FornecedoresScreen({ navigation }) {
             <Feather name="trending-down" size={20} color={colors.success} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.savingsLabel}>Economia potencial por kg (soma)</Text>
-            <Text style={styles.savingsValue}>{formatCurrency(totalSavings)}/kg</Text>
+            <Text style={styles.savingsLabel}>Ingredientes com opção mais barata</Text>
+            <Text style={styles.savingsValue}>{totalSavings}</Text>
+            <Text style={styles.savingsLabel}>Veja abaixo quanto você economiza em cada um.</Text>
           </View>
         </View>
 
@@ -267,7 +272,7 @@ export default function FornecedoresScreen({ navigation }) {
                 <Text style={styles.groupTitle} numberOfLines={1}>{group.baseName}</Text>
                 {group.monthlySaving > 0 && (
                   <View style={styles.savingBadge}>
-                    <Text style={styles.savingBadgeText}>-{formatCurrency(group.savingPerKg)}/kg</Text>
+                    <Text style={styles.savingBadgeText}>-{formatCurrency(group.savingPerKg)}/{group.unidadeLabel}</Text>
                   </View>
                 )}
               </View>
@@ -307,7 +312,7 @@ export default function FornecedoresScreen({ navigation }) {
                 <View style={styles.tipRow}>
                   <Feather name="info" size={12} color={colors.accent} />
                   <Text style={styles.tipText}>
-                    Comprando de "{group.cheapestMarca}", você economiza {formatCurrency(group.monthlySaving)}/kg
+                    Comprando de "{group.cheapestMarca}", você economiza {formatCurrency(group.monthlySaving)}/{group.unidadeLabel}
                   </Text>
                 </View>
               )}

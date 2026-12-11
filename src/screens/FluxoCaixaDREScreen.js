@@ -38,7 +38,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { showToast } from '../utils/toastBus';
 import { isDbErrorResult } from '../database/supabaseDb';
 import useFeatureFlags from '../hooks/useFeatureFlags';
-import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
 
 // ---------- helpers ----------
 
@@ -487,15 +487,23 @@ export default function FluxoCaixaDREScreen() {
         else outrasDesp += v; // 'Outros' e qualquer categoria nova
       }
     }
+    // Auditoria Play 12/2026: categoria que soma 0 no fluxo mantinha o valor
+    // antigo (o resultado misturava o mês importado com números velhos). Agora
+    // o import grava o que o fluxo diz — inclusive 0. Sem nenhum lançamento no
+    // mês, não mexe em nada.
+    if (!visibleMovimentos.length) {
+      showToast('Nenhum lançamento no fluxo de caixa deste mês para importar', 'info');
+      return;
+    }
     setDre(prev => ({
       ...prev,
-      receitaBruta: receita > 0 ? formatBRNumber(receita) : prev.receitaBruta,
-      outrasReceitas: outrasRec > 0 ? formatBRNumber(outrasRec) : prev.outrasReceitas,
-      cmv: cmv > 0 ? formatBRNumber(cmv) : prev.cmv,
-      despesasFixas: despFixas > 0 ? formatBRNumber(despFixas) : prev.despesasFixas,
-      despesasVariaveis: despVar > 0 ? formatBRNumber(despVar) : prev.despesasVariaveis,
-      deducoes: deducoes > 0 ? formatBRNumber(deducoes) : prev.deducoes,
-      outrasDespesas: outrasDesp > 0 ? formatBRNumber(outrasDesp) : prev.outrasDespesas,
+      receitaBruta: formatBRNumber(receita),
+      outrasReceitas: formatBRNumber(outrasRec),
+      cmv: formatBRNumber(cmv),
+      despesasFixas: formatBRNumber(despFixas),
+      despesasVariaveis: formatBRNumber(despVar),
+      deducoes: formatBRNumber(deducoes),
+      outrasDespesas: formatBRNumber(outrasDesp),
     }));
     // P1 — Evita DUPLA CONTAGEM. O toggle "Usar do Financeiro" soma as despesas
     // fixas cadastradas no Financeiro. Se o usuário também lançou custos no Fluxo
@@ -597,6 +605,8 @@ export default function FluxoCaixaDREScreen() {
           })}
         </View>
 
+        {/* Auditoria Play 12/2026: no app instalado o teclado cobria os campos do resultado do mês. */}
+        <TelaComTeclado>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.content}
@@ -631,6 +641,7 @@ export default function FluxoCaixaDREScreen() {
             />
           )}
         </ScrollView>
+        </TelaComTeclado>
 
         {/* FAB sticky no Fluxo (mobile e web) */}
         {activeTab === 'fluxo' ? (

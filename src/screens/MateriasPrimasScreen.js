@@ -62,6 +62,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useUndoableDelete from '../hooks/useUndoableDelete';
 import useBulkSelection from '../hooks/useBulkSelection';
 import { t } from '../i18n/pt-BR';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -375,11 +376,19 @@ export default function MateriasPrimasScreen({ navigation }) {
 
   async function duplicarInsumo(item) {
     if (!exigirEscrita()) return;
-    const db = await getDatabase();
-    const result = await db.runAsync(
-      'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
-      [item.nome + ' (cópia)', item.marca, item.categoria_id, item.quantidade_bruta, item.quantidade_liquida, item.fator_correcao, item.unidade_medida, item.valor_pago, item.preco_por_kg]
-    );
+    let result;
+    try {
+      const db = await getDatabase();
+      result = await db.runAsync(
+        'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
+        [item.nome + ' (cópia)', item.marca, item.categoria_id, item.quantidade_bruta, item.quantidade_liquida, item.fator_correcao, item.unidade_medida, item.valor_pago, item.preco_por_kg]
+      );
+    } catch (e) {
+      // Auditoria Play 12/2026: antes o erro sumia (toque sem resposta).
+      console.error('[MateriasPrimas.duplicarInsumo]', e);
+      setInfoToast({ message: 'Não foi possível duplicar o ingrediente. Confira a internet e tente de novo.', icon: 'alert-circle' });
+      return;
+    }
     // Navigate to the new item instead of full reload
     const newId = result?.lastInsertRowId;
     if (newId) {
@@ -700,7 +709,13 @@ export default function MateriasPrimasScreen({ navigation }) {
           </TouchableOpacity>
         );
       })}
-      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
+      <TouchableOpacity
+        style={styles.addCatBtn}
+        onPress={() => { if (exigirEscrita()) setModalVisible(true); }}
+        hitSlop={{ top: 11, bottom: 11, left: 8, right: 11 }}
+        accessibilityRole="button"
+        accessibilityLabel="Nova categoria"
+      >
         <Feather name="plus" size={12} color={colors.primary} />
       </TouchableOpacity>
       {/* UX audit 09/09 (item 12): filtro discreto em vez de alerta em cada linha */}
@@ -994,7 +1009,8 @@ export default function MateriasPrimasScreen({ navigation }) {
                     {Number(item.favorito) === 1 && (
                       <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} />
                     )}
-                    <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride, { flexShrink: 1 }]} numberOfLines={1} />
+                    {/* Celular: nome em até 2 linhas (com ícones à direita sobrava ~65-110 dp). */}
+                    <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride, { flexShrink: 1 }]} numberOfLines={2} />
                     <StatusTag item={item} />
                   </View>
                   {marcaVisivel(item.marca) ? (
@@ -1029,7 +1045,6 @@ export default function MateriasPrimasScreen({ navigation }) {
                     <TouchableOpacity
                       onPress={() => navigation.navigate('EntradaEstoque', { entidadeTipo: 'materia_prima', entidadeId: item.id, returnTo: { tab: 'Insumos', screen: 'MateriasPrimas' } })}
                       style={styles.estoqueBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
                       accessibilityLabel="Dar entrada"
                     >
                       <Feather name="plus-circle" size={15} color={colors.primary} />
@@ -1037,7 +1052,6 @@ export default function MateriasPrimasScreen({ navigation }) {
                     <TouchableOpacity
                       onPress={() => navigation.navigate('AjusteEstoque', { entidadeTipo: 'materia_prima', entidadeId: item.id, returnTo: { tab: 'Insumos', screen: 'MateriasPrimas' } })}
                       style={styles.estoqueBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
                       accessibilityLabel="Ajustar saldo"
                     >
                       <Feather name="sliders" size={14} color={colors.accent} />
@@ -1045,29 +1059,19 @@ export default function MateriasPrimasScreen({ navigation }) {
                   </>
                 )}
 
-                {/* Duplicar (oculto em modo bulk) */}
-                {!bulk.active && (
-                <TouchableOpacity
-                  onPress={() => duplicarInsumo(item)}
-                  style={styles.copyBtn}
-                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Duplicar ingrediente"
-                >
-                  <Feather name="copy" size={13} color={colors.disabled} />
-                </TouchableOpacity>
-                )}
+                {/* Auditoria Play 12/2026: no celular o "duplicar" saiu da linha (ícone de
+                    13 px com área sobreposta ao excluir). Continua na ficha do
+                    ingrediente e no modo seleção (segurar a linha → Duplicar). */}
 
-                {/* Excluir (oculto em modo bulk) */}
+                {/* Excluir (oculto em modo bulk) — alvo de 44×44, sem sobrepor vizinhos */}
                 {!bulk.active && (
                 <TouchableOpacity
                   onPress={() => solicitarExclusao(item.id, item.nome)}
                   style={styles.deleteBtn}
-                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                   accessibilityRole="button"
-                  accessibilityLabel="Excluir ingrediente"
+                  accessibilityLabel={`Excluir ${item.nome}`}
                 >
-                  <Feather name="trash-2" size={13} color={colors.disabled} />
+                  <Feather name="trash-2" size={16} color={colors.disabled} />
                 </TouchableOpacity>
                 )}
               </TouchableOpacity>
@@ -1110,6 +1114,8 @@ export default function MateriasPrimasScreen({ navigation }) {
 
       {/* Modal nova categoria */}
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+        {/* Auditoria Play 12/2026: no app instalado o teclado cobria o campo e os botões. */}
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
@@ -1138,6 +1144,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal
@@ -1363,7 +1370,8 @@ const styles = StyleSheet.create({
   },
 
   // Lista
-  list: { padding: spacing.md, paddingBottom: 80 },
+  // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
+  list: { padding: spacing.md, paddingBottom: 96 },
 
   // Seção header
   sectionHeader: {
@@ -1475,12 +1483,9 @@ const styles = StyleSheet.create({
   },
 
   // Duplicar
-  copyBtn: {
-    padding: 6,
-  },
-  // Excluir
+  // Excluir: 44×44 (alvo de toque mínimo) sem hitSlop invadindo os vizinhos.
   deleteBtn: {
-    padding: 8,
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
   },
 
   // Estoque (Sessão 26 — atrás do flag modo_avancado_estoque)
@@ -1494,7 +1499,7 @@ const styles = StyleSheet.create({
     fontSize: 11, fontFamily: fontFamily.semiBold, fontWeight: '600',
   },
   estoqueBtn: {
-    paddingHorizontal: 4, paddingVertical: 6,
+    width: 36, height: 44, alignItems: 'center', justifyContent: 'center',
   },
 
   // Desktop grid
