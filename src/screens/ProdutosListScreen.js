@@ -44,6 +44,7 @@ import { supabase } from '../config/supabase';
 import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
 import TecladoNoModal from '../components/TecladoNoModal';
+import { margemMediaPercent } from '../utils/margemMedia';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -690,7 +691,7 @@ export default function ProdutosListScreen({ navigation }) {
       { key: 'nome', label: 'Nome' },
       { key: 'categoria', label: 'Categoria' },
       { key: 'preco_venda', label: 'Preço de venda (R$)' },
-      { key: 'cmv', label: 'CMV (R$)' },
+      { key: 'cmv', label: 'Custo (R$)' },
       { key: 'margem_percent', label: 'Margem (%)' },
       { key: 'lucro_unidade', label: 'Lucro por unidade (R$)' },
     ]);
@@ -921,10 +922,9 @@ export default function ProdutosListScreen({ navigation }) {
   const visibleItems = visibleSections.flatMap((s) => s.data);
   const visCount = visibleItems.length;
   const totalLucro = visibleItems.reduce((acc, it) => acc + (Number(it.lucro) || 0), 0);
-  const margens = visibleItems
-    .map((it) => Number(it.margemPercent))
-    .filter((n) => !isNaN(n) && isFinite(n));
-  const avgMargin = margens.length ? margens.reduce((a, b) => a + b, 0) / margens.length : 0;
+  // Os itens trazem `margem` em fração (o antigo `margemPercent` não existia →
+  // "Margem média" sempre 0,0%). Sem preço (-1) fica fora.
+  const avgMargin = margemMediaPercent(visibleItems);
   const statsList = visCount > 0 ? [
     { icon: 'shopping-bag', label: 'Produtos', value: String(visCount), color: colors.primary },
     { icon: 'percent', label: 'Margem média', value: formatPercentBR(avgMargin, 1), color: colors.accent || '#FFD37A' },
@@ -1216,7 +1216,7 @@ export default function ProdutosListScreen({ navigation }) {
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride]} numberOfLines={1} />
                   </View>
                   <View style={styles.itemMeta}>
-                    <Text numberOfLines={1} style={styles.itemMetaText}>CMV {formatCurrency(item.custoTotal)}</Text>
+                    <Text numberOfLines={1} style={styles.itemMetaText}>Custo {formatCurrency(item.custoTotal)}</Text>
                     <Text style={styles.itemMetaSep}>•</Text>
                     <Text numberOfLines={1} style={styles.itemMetaText}>Venda {formatCurrency(item.precoVenda)}</Text>
                     {/* Design embalagem-delivery-no-produto (2026-09-09) */}
@@ -1342,7 +1342,7 @@ export default function ProdutosListScreen({ navigation }) {
         fields={previewItem ? [
           { label: 'Categoria', value: previewItem.categoria_nome || previewItem.categoria || 'Sem categoria' },
           { label: 'Preço de venda', value: formatCurrency(previewItem.preco_venda) },
-          { label: 'Custo dos itens (CMV)', value: formatCurrency(previewItem.custoTotal) },
+          { label: 'Custo dos itens', value: formatCurrency(previewItem.custoTotal) },
           { label: 'Lucro/un.', value: formatCurrency(previewItem.lucro) },
           { label: 'Margem', value: typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '—', accent: true },
         ] : []}
