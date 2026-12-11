@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
+import { recuoFlutuante } from '../utils/recuoFlutuante';
 
 /**
  * BulkActionBar — barra flutuante de ações em massa (audit P1-21).
@@ -60,7 +61,7 @@ export default function BulkActionBar({
   return (
     <Animated.View
       pointerEvents={visible ? 'auto' : 'none'}
-      style={[styles.wrap, { bottom: isMobile ? 84 : 16, opacity, transform: [{ translateY }] }]}
+      style={[styles.wrap, { bottom: recuoFlutuante({ plataforma: Platform.OS, isMobile, folga: 16, folgaWebCelular: 84 }), opacity, transform: [{ translateY }] }]}
     >
       <View style={[styles.bar, { paddingVertical: barPadV, paddingLeft: barPadH, paddingRight: barPadH * 0.5 }]}>
         {/* Contagem + Cancelar */}

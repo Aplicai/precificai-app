@@ -1363,7 +1363,8 @@ const styles = StyleSheet.create({
   },
 
   // Lista
-  list: { padding: spacing.md, paddingBottom: 80 },
+  // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
+  list: { padding: spacing.md, paddingBottom: 96 },
 
   // Seção header
   sectionHeader: {
