@@ -28,6 +28,7 @@
  */
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -300,7 +301,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
   }
 
   return (
-    <KeyboardAvoidingView style={[styles.tela, { paddingTop: topoSeguro }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.tela, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
       <StatusBarDaTela />
       <ScrollView contentContainerStyle={styles.conteudo} keyboardShouldPersistTaps="handled">
         <View style={styles.coluna}>

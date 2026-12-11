@@ -18,6 +18,7 @@ import { validatePassword } from '../utils/passwordPolicy';
 import { captureException } from '../utils/errorReporter';
 import { textoValidadePlano } from '../utils/avisoVencimento';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Mapeia mensagens cruas do Supabase auth para textos amigáveis (sem expor stack/tokens)
 function mapAuthError(rawMsg) {
@@ -631,6 +632,7 @@ export default function ContaSegurancaScreen({ navigation }) {
 
       {/* Delete Confirmation Modal */}
       <Modal visible={showDeleteModal} animationType="fade" transparent onRequestClose={() => { setShowDeleteModal(false); setDeleteConfirmText(''); setDeleteReauthPass(''); }}>
+        <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
             <Feather name="alert-triangle" size={40} color="#dc2626" style={{ alignSelf: 'center', marginBottom: 12 }} />
@@ -695,6 +697,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             </View>
           </View>
         </View>
+        </TecladoNoModal>
       </Modal>
     </ScrollView>
   );

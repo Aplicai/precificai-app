@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, TextInput, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { COMPORTAMENTO_TECLADO, TOQUES_COM_TECLADO } from './TecladoNoModal';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
@@ -52,7 +53,7 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
       <Modal visible={visible} transparent animationType={isMobile ? 'slide' : 'fade'} onRequestClose={closeModal}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={COMPORTAMENTO_TECLADO}
         >
         <TouchableOpacity style={[styles.overlay, isMobile && styles.overlayMobile]} onPress={closeModal} activeOpacity={1}>
           <TouchableOpacity activeOpacity={1} style={[styles.modal, isMobile && styles.modalMobile, { padding: modalHeaderPad }]} onPress={() => {}}>
@@ -67,6 +68,7 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
               />
             )}
             <FlatList
+              keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
               data={filteredOptions}
               keyExtractor={(item) => String(item.value)}
               renderItem={({ item }) => (

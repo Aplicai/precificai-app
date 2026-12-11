@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
@@ -77,7 +78,7 @@ export default function ForgotPasswordScreen({ navigation }) {
   const btnDisabled = loading || !!rateLimit.isLocked;
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         <View style={styles.logoArea}>
           <Image

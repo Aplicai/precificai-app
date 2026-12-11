@@ -4,6 +4,8 @@ import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
+import { COMPORTAMENTO_TECLADO } from './TecladoNoModal';
+import { useTopoSeguro } from './TelaSemCabecalho';
 
 /**
  * Wraps a form screen to render as a modal popup on desktop web
@@ -22,6 +24,8 @@ export default function ModalFormWrapper({ children, title, onClose }) {
   const backBtnDim = isCompact ? 40 : 44;
   const titleFontSize = isCompact ? 16 : 18;
   const headerPadV = isCompact ? 8 : 14;
+  // App instalado (edge-to-edge): o cabeçalho verde não pode ficar sob a barra de status.
+  const topoSeguro = useTopoSeguro();
 
   if (!isDesktop) {
     // Mobile: full-screen with custom header.
@@ -29,7 +33,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
     // conteúdo no iOS para o footer não ficar atrás do teclado.
     return (
       <View style={styles.mobileWrapper}>
-        <View style={[styles.mobileHeader, { paddingVertical: headerPadV }]}>
+        <View style={[styles.mobileHeader, { paddingVertical: headerPadV }, topoSeguro ? { paddingTop: headerPadV + topoSeguro, height: 56 + topoSeguro } : null]}>
           <TouchableOpacity
             onPress={onClose}
             style={[styles.backBtn, { width: backBtnDim, height: backBtnDim, borderRadius: backBtnDim / 2 }]}
@@ -45,7 +49,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
         </View>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={COMPORTAMENTO_TECLADO}
         >
           {children}
         </KeyboardAvoidingView>

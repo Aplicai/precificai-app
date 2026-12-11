@@ -28,6 +28,7 @@ import AcessoAviso from '../components/AcessoAviso';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 const GAP = spacing.sm;
 
@@ -1143,6 +1144,7 @@ export default function HomeScreen({ navigation }) {
 
     {/* CMV Meta Modal */}
     <Modal visible={showCmvMeta} transparent animationType="fade" onRequestClose={() => {}}>
+      <TecladoNoModal>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ backgroundColor: '#fff', maxWidth: 340, width: '90%', borderRadius: borderRadius.lg, padding: spacing.lg }}>
           <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm }}>Meta de CMV</Text>
@@ -1188,10 +1190,12 @@ export default function HomeScreen({ navigation }) {
           </View>
         </View>
       </View>
+      </TecladoNoModal>
     </Modal>
 
     {/* Margem Meta Modal */}
     <Modal visible={showMargemMeta} transparent animationType="fade" onRequestClose={() => {}}>
+      <TecladoNoModal>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ backgroundColor: '#fff', maxWidth: 340, width: '90%', borderRadius: borderRadius.lg, padding: spacing.lg }}>
           <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm }}>Meta de Lucro</Text>
@@ -1245,6 +1249,7 @@ export default function HomeScreen({ navigation }) {
           </View>
         </View>
       </View>
+      </TecladoNoModal>
     </Modal>
   </View>
   );

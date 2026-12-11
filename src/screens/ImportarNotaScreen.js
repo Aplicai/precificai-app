@@ -30,6 +30,7 @@ import { getDatabase } from '../database/database';
 import { rowsOrThrow, isErrorResult } from '../database/dbResult';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import { isPlanRejection } from '../utils/planGate';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 const MAX_ITENS = 150;
 
@@ -599,6 +600,7 @@ export default function ImportarNotaScreen({ navigation }) {
       ) : null}
 
       <Modal visible={picker != null} transparent animationType="fade" onRequestClose={() => setPicker(null)}>
+        <TecladoNoModal>
         <Pressable style={styles.fundo} onPress={() => setPicker(null)} accessibilityRole="button" accessibilityLabel="Fechar">
           <Pressable style={styles.folha} onPress={() => {}}>
             {picker != null && linhas[picker] ? (
@@ -652,6 +654,7 @@ export default function ImportarNotaScreen({ navigation }) {
             ) : null}
           </Pressable>
         </Pressable>
+        </TecladoNoModal>
       </Modal>
     </View>
   );

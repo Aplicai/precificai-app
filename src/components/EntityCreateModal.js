@@ -61,6 +61,7 @@ import MateriaPrimaFormScreen from '../screens/MateriaPrimaFormScreen';
 import EmbalagemFormScreen from '../screens/EmbalagemFormScreen';
 // Design embalagem-delivery-no-produto (2026-09-09)
 import { custoDelivery, embalagensDeliveryDoProduto, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from './TecladoNoModal';
 
 // Embalagens de delivery guardadas num rascunho. Rascunho da versão de UMA
 // embalagem (embalagemDeliveryId/Nome/Qtd) ainda pode estar no AsyncStorage.
@@ -2219,6 +2220,7 @@ export default function EntityCreateModal({
       animationType={isDesktop ? 'fade' : 'slide'}
       onRequestClose={handleBackdropPress}
     >
+      <TecladoNoModal>
       <TouchableOpacity
         style={[styles.overlay, !isDesktop && styles.overlayMobile]}
         activeOpacity={1}
@@ -2259,7 +2261,7 @@ export default function EntityCreateModal({
               dentro do modal. RN-Web esconde a barra com `={false}`, e em alguns
               touchpads Windows o gesto de dois dedos só funciona quando o browser
               registra que existe scrollbar visível. */}
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
             style={styles.body}
             contentContainerStyle={[
               { paddingBottom: spacing.md },
@@ -2633,6 +2635,7 @@ export default function EntityCreateModal({
 
       {/* Modal de seleção/criação de categoria */}
       <Modal visible={showCatPicker} transparent animationType="fade" onRequestClose={() => { setShowCatPicker(false); setNovaCatMode(false); setEditingCat(null); }}>
+        <TecladoNoModal>
         <TouchableOpacity
           style={styles.catModalOverlay}
           activeOpacity={1}
@@ -2642,7 +2645,7 @@ export default function EntityCreateModal({
             {!novaCatMode ? (
               <>
                 <Text style={styles.catModalTitle}>Categoria</Text>
-                <ScrollView style={{ maxHeight: 300 }}>
+                <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   <TouchableOpacity
                     style={[styles.catRow, !categoriaId && styles.catRowActive]}
                     onPress={() => { setCategoriaId(null); setShowCatPicker(false); }}
@@ -2750,6 +2753,7 @@ export default function EntityCreateModal({
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       {/* Bug B fix — modal de confirmação de exclusão de categoria, com
@@ -2793,6 +2797,7 @@ export default function EntityCreateModal({
           fica aberto até "Concluir". Qualquer toque marca origem 'manual' (some o
           chip "Padrão da categoria"). */}
       <Modal visible={embDeliveryPickerVisible} transparent animationType="fade" onRequestClose={() => setEmbDeliveryPickerVisible(false)}>
+        <TecladoNoModal>
         <TouchableOpacity
           style={styles.catModalOverlay}
           activeOpacity={1}
@@ -2814,7 +2819,7 @@ export default function EntityCreateModal({
                 color: colors.text, marginTop: spacing.sm, marginBottom: spacing.sm,
               }}
             />
-            <ScrollView style={{ maxHeight: 320 }}>
+            <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 320 }}>
               {allEmbalagens
                 .filter(e => !embDeliveryPickerBusca.trim() || e.nome.toLowerCase().includes(embDeliveryPickerBusca.trim().toLowerCase()))
                 .map(e => {
@@ -2880,6 +2885,7 @@ export default function EntityCreateModal({
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       {/* Sessão 28.38: cascata — modal de preparo empilhado em cima do pai
@@ -2972,6 +2978,7 @@ export default function EntityCreateModal({
         }}
         onClose={() => setNestedEmbalagemVisible(false)}
       />
+      </TecladoNoModal>
     </Modal>
   );
 }

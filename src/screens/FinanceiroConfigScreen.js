@@ -27,6 +27,7 @@ import {
   getSugestaoMargemSeguranca,
   classificarSaudeCustoFixo, FAIXAS_SAUDE_CUSTO_FIXO,
 } from '../config/financeiro';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 function parseNum(str) {
@@ -1801,6 +1802,7 @@ export default function FinanceiroConfigScreen() {
 
       {/* Edit Despesa Modal */}
       <Modal visible={!!editModal && isFocused} transparent animationType="fade" onRequestClose={() => setEditModal(null)}>
+        <TecladoNoModal>
         <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setEditModal(null)}>
           <TouchableOpacity activeOpacity={1} style={s.modalContent} onPress={() => {}}>
             <Text style={s.modalTitle}>
@@ -1839,6 +1841,7 @@ export default function FinanceiroConfigScreen() {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <CurrencyInputModal

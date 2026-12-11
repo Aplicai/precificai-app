@@ -23,6 +23,7 @@ import { t } from '../i18n/pt-BR';
 import { showToast } from '../utils/toastBus';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const UNIDADES_EMBALAGEM = [
   { label: 'Unidades', value: 'Unidades' },
@@ -838,6 +839,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
       {/* Modal de seleção / criação de subcategoria */}
       <Modal visible={catPickerVisible} transparent animationType="fade" onRequestClose={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
 
@@ -845,7 +847,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               <>
                 <Text style={styles.modalTitle}>Categoria</Text>
 
-                <ScrollView style={{ maxHeight: 300 }}>
+                <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c) => (
                     <TouchableOpacity
                       key={c.id}
@@ -911,6 +913,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal

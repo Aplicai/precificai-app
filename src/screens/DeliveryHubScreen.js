@@ -32,6 +32,7 @@ import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { taxasPadraoDaPlataforma } from '../utils/deliveryPlataformasPadrao';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const isWeb = Platform.OS === 'web';
 
@@ -1153,6 +1154,7 @@ export default function DeliveryHubScreen({ navigation }) {
 
       {/* Sessão 28.20 + 28.21: Popup de cadastro de preços — UX melhorada com botão salvar explícito */}
       <Modal visible={!!precosPopupPlat} transparent animationType="fade" onRequestClose={fecharPrecosPopup}>
+        <TecladoNoModal>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View style={{ backgroundColor: colors.surface, borderRadius: 16, width: '100%', maxWidth: 640, maxHeight: '88%', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}>
             {/* Header com gradiente sutil */}
@@ -1187,7 +1189,7 @@ export default function DeliveryHubScreen({ navigation }) {
                 </Text>
               </View>
             ) : (
-              <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ padding: spacing.md }}>
+              <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 460 }} contentContainerStyle={{ padding: spacing.md }}>
                 <View style={{ flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 6 }}>
                   <Text style={{ flex: 2, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5 }}>PRODUTO</Text>
                   <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>BALCÃO</Text>
@@ -1284,6 +1286,7 @@ export default function DeliveryHubScreen({ navigation }) {
             </View>
           </View>
         </View>
+        </TecladoNoModal>
       </Modal>
       <UpgradeModal
         visible={!!upgradeModal}

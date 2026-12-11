@@ -21,6 +21,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, KeyboardAvoidingView } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { CommonActions } from '@react-navigation/native';
@@ -171,7 +172,7 @@ export default function PrimeiroPrecoScreen({ navigation, route }) {
   const salvandoWhats = whats.estado === 'salvando';
 
   return (
-    <KeyboardAvoidingView style={[styles.tela, { paddingTop: topoSeguro }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.tela, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
       <StatusBarDaTela />
       <ScrollView contentContainerStyle={styles.conteudo} keyboardShouldPersistTaps="handled">
         <View style={styles.coluna}>
