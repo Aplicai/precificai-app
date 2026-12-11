@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Alert, TextInput, Modal, Platform, RefreshControl } from 'react-native';
+import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -243,7 +244,10 @@ export default function ProdutosListScreen({ navigation }) {
       };
       document.addEventListener('visibilitychange', onVis);
     }
+    // App instalado: o mesmo recarregamento quando o app volta ao primeiro plano.
+    const pararAoVoltar = aoVoltarAoApp(() => { loadDataThrottled(); checkReopenAndOpen(); });
     return () => {
+      pararAoVoltar();
       unsub();
       unsubFocus();
       if (onVis && typeof document !== 'undefined') {

@@ -12,6 +12,7 @@
  */
 import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, Platform } from 'react-native';
+import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { SimulacaoProdutoContent } from './SimulacaoProdutoScreen';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -99,7 +100,10 @@ export default function SimuladorLoteScreen() {
       onVis = () => { if (!document.hidden) carregar(); };
       document.addEventListener('visibilitychange', onVis);
     }
+    // App instalado: o mesmo recarregamento quando o app volta ao primeiro plano.
+    const pararAoVoltar = aoVoltarAoApp(() => { carregar(); });
     return () => {
+      pararAoVoltar();
       try { unsub(); } catch {}
       if (onVis && typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVis);

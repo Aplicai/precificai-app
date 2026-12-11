@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Pressable, Alert, TextInput, Modal, Platform, RefreshControl } from 'react-native';
+import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused, useRoute } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -260,7 +261,10 @@ export default function PreparosScreen({ navigation }) {
       };
       document.addEventListener('visibilitychange', onVis);
     }
+    // App instalado: o mesmo recarregamento quando o app volta ao primeiro plano.
+    const pararAoVoltar = aoVoltarAoApp(() => { loadDataRef.current(); checkReopenAndOpen(); });
     return () => {
+      pararAoVoltar();
       unsub();
       unsubFocus();
       if (onVis && typeof document !== 'undefined') {

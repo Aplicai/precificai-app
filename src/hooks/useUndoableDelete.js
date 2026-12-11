@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { aoSairDoApp } from '../utils/aoVoltarAoApp';
 
 /**
  * useUndoableDelete — esconde uma linha imediatamente, oferece undo,
@@ -79,6 +80,10 @@ export default function useUndoableDelete() {
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
   }, [commitNow]);
+
+  // App instalado: o sistema pode encerrar o app em segundo plano sem aviso.
+  // Efetiva a exclusão pendente quando o app sai da tela.
+  useEffect(() => aoSairDoApp(() => { if (pendingRef.current) commitNow(); }), [commitNow]);
 
   const requestDelete = useCallback(async ({ id, message, commit, onCommitted }) => {
     if (id == null) return;

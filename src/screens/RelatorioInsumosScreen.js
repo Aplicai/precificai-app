@@ -13,6 +13,7 @@
  */
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
@@ -112,7 +113,10 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
       onVis = () => { if (!document.hidden) carregarSafe(); };
       document.addEventListener('visibilitychange', onVis);
     }
+    // App instalado: o mesmo recarregamento quando o app volta ao primeiro plano.
+    const pararAoVoltar = aoVoltarAoApp(() => { carregarSafe(); });
     return () => {
+      pararAoVoltar();
       unsub();
       if (onVis && typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVis);
