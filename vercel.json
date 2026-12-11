@@ -4,6 +4,7 @@
   "rewrites": [
     { "source": "/welcome", "destination": "/welcome/index.html" },
     { "source": "/privacy", "destination": "/privacy/index.html" },
+    { "source": "/excluir-conta", "destination": "/excluir-conta/index.html" },
     { "source": "/terms", "destination": "/terms/index.html" },
     { "source": "/((?!_expo/).*)", "destination": "/index.html" }
   ],
