@@ -967,7 +967,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                       <Text style={[styles.ingCell, { flex: 1 }]} numberOfLines={1}>{live?.nome || sp.sub_nome}</Text>
                     </View>
                     <CampoNumero
-                      style={[styles.ingCell, { flex: 1, textAlign: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 4 }]}
+                      style={[styles.ingCell, styles.ingQtyInput]}
                       valor={sp.quantidade_utilizada}
                       tipo="quantidade"
                       onChange={(num) => {
@@ -1059,7 +1059,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                   <View key={pe.embalagem_id} style={[styles.ingRow, idx % 2 === 0 && styles.ingRowEven]}>
                     <Text style={[styles.ingCell, { flex: 2 }]} numberOfLines={1}>{pe.nome}</Text>
                     <CampoNumero
-                      style={[styles.ingCell, { flex: 1, textAlign: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 4 }]}
+                      style={[styles.ingCell, styles.ingQtyInput]}
                       valor={pe.quantidade_utilizada}
                       tipo="quantidade"
                       onChange={(n) => {
@@ -1499,6 +1499,12 @@ const styles = StyleSheet.create({
   },
   ingRowEven: { backgroundColor: colors.inputBg },
   ingCell: { fontSize: fonts.small, color: colors.text },
+  // Campo de quantidade na linha: ≥ 36 dp e sem padding de fonte (no Android
+  // o padding vertical padrão cortava o número em campos baixos).
+  ingQtyInput: {
+    flex: 1, minHeight: 36, textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 0,
+  },
   ingCellCusto: { fontSize: fonts.small, fontWeight: '600', color: colors.primary },
   // ✕: 28×32 + hitSlop = alvo de 44×48 (antes ~40×28).
   ingRemoveBtn: { width: 28, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
@@ -1593,7 +1599,8 @@ const styles = StyleSheet.create({
   collapsibleText: { flex: 1, fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   infoAdicionalBody: { paddingTop: spacing.xs },
   conservInput: {
-    flex: 1, height: 32, borderWidth: 1, borderColor: colors.border,
+    // Android: 32 dp + padding vertical padrão cortava o texto.
+    flex: 1, height: 36, paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center', borderWidth: 1, borderColor: colors.border,
     borderRadius: borderRadius.sm, paddingHorizontal: 8,
     fontSize: 12, fontFamily: fontFamily.regular, color: colors.text,
     backgroundColor: colors.background,

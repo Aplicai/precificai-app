@@ -2212,16 +2212,19 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
+  // Android: TextInput de 32 dp cortava o número (padding vertical padrão).
   stepperV2Btn: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepperV2Input: {
-    width: 44,
-    height: 32,
+    width: 48,
+    height: 40,
     textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
     fontSize: fonts.small,
     fontFamily: fontFamily.semiBold,
     color: colors.text,

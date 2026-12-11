@@ -2860,8 +2860,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary + '30',
     borderRadius: 6,
-    paddingVertical: 2,
+    // Android: altura baixa + padding vertical padrão cortava o número.
+    minHeight: 36,
+    paddingVertical: 0,
     paddingHorizontal: 4,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
 
   // Autocomplete search input row

@@ -46,7 +46,7 @@ function CampoQtdItem({ valor, onMudar }) {
       onBlur={campo.onBlur}
       keyboardType="decimal-pad"
       style={{ width: 60, marginBottom: 0 }}
-      inputStyle={{ textAlign: 'center', padding: 4, fontSize: fonts.tiny }}
+      inputStyle={{ textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false, paddingHorizontal: 4, paddingVertical: 0, fontSize: fonts.tiny }}
     />
   );
 }
