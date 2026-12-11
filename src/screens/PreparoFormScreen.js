@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Alert, Modal, TextInput, Platform } from 'react-native';
-import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { Feather } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
@@ -29,6 +28,9 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import { formatInsumoLabel, formatIngLabel } from '../utils/formatInsumo';
 import { UNIDADES_MEDIDA, formatCurrency, calcCustoIngrediente, calcCustoPreparo, parseDecimalBR, calcCustoPorKgPreparo } from '../utils/calculations';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import CampoNumero from '../components/CampoNumero';
+import { formatarNumeroCampo } from '../utils/campoNumero';
+import UndoToast from '../components/UndoToast';
 
 // Cores para categorias no picker
 const CATEGORY_COLORS = [
@@ -47,6 +49,8 @@ function calcCustoEmbalagensPreparo(lista) {
     return acc + (Number.isFinite(v) ? v : 0);
   }, 0);
 }
+
+const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
 export default function PreparoFormScreen({ route, navigation }) {
   const editId = route.params?.id;
@@ -86,6 +90,9 @@ export default function PreparoFormScreen({ route, navigation }) {
   // só bloqueia o caso direto (A→A); ciclos indiretos são prevenidos aqui.
   const [preparosCatalogo, setPreparosCatalogo] = useState([]);
   const [subpreparos, setSubpreparos] = useState([]); // { sub_preparo_id, sub_nome, sub_custo_por_kg, sub_unidade_medida, quantidade_utilizada }
+  const [itemRemovido, setItemRemovido] = useState(null);
+  const itemRemovidoRef = useRef(null);
+  itemRemovidoRef.current = itemRemovido;
   const subpreparosRef = useRef(subpreparos);
   subpreparosRef.current = subpreparos;
   const [embPickerVisible, setEmbPickerVisible] = useState(false);
@@ -469,9 +476,40 @@ export default function PreparoFormScreen({ route, navigation }) {
     setNovoIng({ materia_prima_id: null, quantidade: '' });
   }
 
-  function removerIngrediente(index) {
-    setIngredientes(prev => prev.filter((_, i) => i !== index));
+  // ✕ da receita: o item sai na hora e um aviso com "Desfazer" fica 5 s
+  // (auditoria pré-Play: alvo pequeno + sem volta → remoção sem querer).
+  const SETTER_POR_TIPO = { ingrediente: setIngredientes, sub: setSubpreparos, embalagem: setPreparoEmbalagens };
+  const ID_POR_TIPO = { ingrediente: 'materia_prima_id', sub: 'sub_preparo_id', embalagem: 'embalagem_id' };
+
+  function removerItemReceita(tipo, index, nome) {
+    const lista = tipo === 'ingrediente' ? ingredientes : tipo === 'sub' ? subpreparos : preparoEmbalagens;
+    const item = lista[index];
+    if (!item) return;
+    SETTER_POR_TIPO[tipo](prev => prev.filter((_, i) => i !== index));
+    setItemRemovido({ tipo, item, index, mensagem: `${nome || 'Item'} saiu da receita` });
   }
+
+  function removerIngrediente(index) {
+    const ing = ingredientes[index];
+    const mp = ing ? materiasPrimas.find(m => m.id === ing.materia_prima_id) : null;
+    removerItemReceita('ingrediente', index, ing?.mp_nome || mp?.nome);
+  }
+
+  const desfazerRemocao = useCallback(() => {
+    const atual = itemRemovidoRef.current;
+    setItemRemovido(null);
+    if (!atual) return;
+    const idKey = ID_POR_TIPO[atual.tipo];
+    SETTER_POR_TIPO[atual.tipo](prev => {
+      if (prev.some(x => x[idKey] === atual.item[idKey])) return prev; // já voltou pela busca
+      const novo = [...prev];
+      novo.splice(Math.min(atual.index, novo.length), 0, atual.item);
+      return novo;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const encerrarDesfazer = useCallback(() => setItemRemovido(null), []);
 
   // Auto-save para modo edição
   // Bug das gravações: o autosave (debounce 600ms) e "Salvar e voltar" (que
@@ -904,10 +942,10 @@ export default function PreparoFormScreen({ route, navigation }) {
                         </Text>
                       ) : null}
                     </View>
-                    <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{ing.quantidade_utilizada}</Text>
+                    <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{formatarNumeroCampo(ing.quantidade_utilizada)}</Text>
                     <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{unidade}</Text>
                     <Text style={[styles.ingCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(custo)}</Text>
-                    <TouchableOpacity onPress={(e) => { e.stopPropagation && e.stopPropagation(); removerIngrediente(idx); }} style={styles.ingRemoveBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                    <TouchableOpacity onPress={(e) => { e.stopPropagation && e.stopPropagation(); removerIngrediente(idx); }} style={styles.ingRemoveBtn} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || mp?.nome || 'ingrediente'} da receita`}>
                       <Text style={styles.ingRemoveText}>✕</Text>
                     </TouchableOpacity>
                   </TouchableOpacity>
@@ -928,23 +966,24 @@ export default function PreparoFormScreen({ route, navigation }) {
                       <Feather name="layers" size={11} color={colors.textSecondary} />
                       <Text style={[styles.ingCell, { flex: 1 }]} numberOfLines={1}>{live?.nome || sp.sub_nome}</Text>
                     </View>
-                    <TextInput
+                    <CampoNumero
                       style={[styles.ingCell, { flex: 1, textAlign: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 4 }]}
-                      value={String(sp.quantidade_utilizada || '')}
-                      onChangeText={(v) => {
-                        const cleaned = String(v).replace(/[^0-9.,]/g, '');
-                        const num = parseFloat(cleaned.replace(',', '.'));
-                        setSubpreparos(prev => prev.map((it, i) => i === idx ? { ...it, quantidade_utilizada: Number.isFinite(num) ? num : 0 } : it));
+                      valor={sp.quantidade_utilizada}
+                      tipo="quantidade"
+                      onChange={(num) => {
+                        setSubpreparos(prev => prev.map((it, i) => i === idx ? { ...it, quantidade_utilizada: num } : it));
                       }}
-                      keyboardType="decimal-pad"
                       placeholder="0"
+                      accessibilityLabel={`Quantidade de ${live?.nome || sp.sub_nome || 'receita base'}`}
                     />
                     <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{unidade}</Text>
                     <Text style={[styles.ingCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(safeCusto(custo))}</Text>
                     <TouchableOpacity
-                      onPress={() => setSubpreparos(prev => prev.filter((_, i) => i !== idx))}
+                      onPress={() => removerItemReceita('sub', idx, live?.nome || sp.sub_nome)}
                       style={styles.ingRemoveBtn}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      hitSlop={REMOVE_HIT_SLOP}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Tirar ${live?.nome || sp.sub_nome || 'receita base'} da receita`}
                     >
                       <Text style={styles.ingRemoveText}>✕</Text>
                     </TouchableOpacity>
@@ -1019,22 +1058,23 @@ export default function PreparoFormScreen({ route, navigation }) {
                 return (
                   <View key={pe.embalagem_id} style={[styles.ingRow, idx % 2 === 0 && styles.ingRowEven]}>
                     <Text style={[styles.ingCell, { flex: 2 }]} numberOfLines={1}>{pe.nome}</Text>
-                    <TextInput
+                    <CampoNumero
                       style={[styles.ingCell, { flex: 1, textAlign: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 4 }]}
-                      value={String(pe.quantidade_utilizada)}
-                      keyboardType="decimal-pad"
-                      onChangeText={(v) => {
-                        const n = parseDecimalBR(v) || 0;
+                      valor={pe.quantidade_utilizada}
+                      tipo="quantidade"
+                      onChange={(n) => {
                         setPreparoEmbalagens(prev => prev.map((it, i) => i === idx ? { ...it, quantidade_utilizada: n } : it));
                       }}
-                      {...selecionarTudoAoFocarProps(Platform.OS)}
+                      accessibilityLabel={`Quantidade de ${pe.nome || 'embalagem'}`}
                     />
                     <View style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
                       <Text style={styles.ingCellCusto}>{formatCurrency(totalPe)}</Text>
                       <TouchableOpacity
-                        onPress={() => setPreparoEmbalagens(prev => prev.filter((_, i) => i !== idx))}
+                        onPress={() => removerItemReceita('embalagem', idx, pe.nome)}
                         style={styles.ingRemoveBtn}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        hitSlop={REMOVE_HIT_SLOP}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Tirar ${pe.nome || 'embalagem'} da receita`}
                       >
                         <Text style={styles.ingRemoveText}>✕</Text>
                       </TouchableOpacity>
@@ -1416,6 +1456,12 @@ export default function PreparoFormScreen({ route, navigation }) {
           </View>
         </View>
       </Modal>
+      <UndoToast
+        visible={!!itemRemovido}
+        message={itemRemovido?.mensagem}
+        onUndo={desfazerRemocao}
+        onTimeout={encerrarDesfazer}
+      />
     </ModalFormWrapper>
   );
 }
@@ -1454,7 +1500,8 @@ const styles = StyleSheet.create({
   ingRowEven: { backgroundColor: colors.inputBg },
   ingCell: { fontSize: fonts.small, color: colors.text },
   ingCellCusto: { fontSize: fonts.small, fontWeight: '600', color: colors.primary },
-  ingRemoveBtn: { width: 28, alignItems: 'center' },
+  // ✕: 28×32 + hitSlop = alvo de 44×48 (antes ~40×28).
+  ingRemoveBtn: { width: 28, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   ingRemoveText: { color: colors.disabled, fontSize: 13, fontWeight: '600' },
   ingFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
