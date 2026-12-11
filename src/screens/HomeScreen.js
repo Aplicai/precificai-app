@@ -486,8 +486,9 @@ export default function HomeScreen({ navigation }) {
       // Antes: catch silencioso → usuário via tudo zerado sem entender por quê.
       // Agora: banner vermelho com mensagem + botão "Tentar de novo".
       if (seq !== loadSeqRef.current) return;
-      const msg = (e && e.message) ? e.message : 'Falha ao carregar indicadores.';
-      setLoadError(msg);
+      // Auditoria Play 12/2026: a faixa mostrava a mensagem técnica crua
+      // (ex.: "TypeError: …"). O detalhe vai para o console; a pessoa lê isto:
+      setLoadError('Confira a internet e toque em "Tentar de novo". Seus dados continuam salvos.');
       if (typeof console !== 'undefined' && console.error) console.error('[HomeScreen.loadAll]', e);
     }
     if (seq === loadSeqRef.current) setLoading(false);
@@ -685,11 +686,11 @@ export default function HomeScreen({ navigation }) {
       <View style={styles.container}>
         {!isDesktop && (
           <View style={[styles.customHeader, { paddingTop: insets.top + 8 }]}>
-            <View style={{ width: 36 }} />
+            <View style={{ width: 44 }} />
             <View style={{ flex: 1, alignItems: 'center' }}>
               <Image source={require('../../assets/images/logo-header-white.png')} style={{ width: 150, height: 34 }} resizeMode="contain" />
             </View>
-            <View style={{ width: 36 }} />
+            <View style={{ width: 44 }} />
           </View>
         )}
         <Loader message="Calculando seus indicadores..." />
@@ -702,7 +703,7 @@ export default function HomeScreen({ navigation }) {
     {/* Custom header - hidden on desktop (WebHeader handles it) */}
     {!isDesktop && (
     <View style={[styles.customHeader, { paddingTop: insets.top + 8 }]}>
-      <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={styles.headerIconBtn} activeOpacity={0.7}>
+      <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
         <Feather name="user" size={20} color="#fff" />
       </TouchableOpacity>
 
@@ -715,14 +716,14 @@ export default function HomeScreen({ navigation }) {
       </View>
 
       {alertas.length > 0 ? (
-        <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7}>
+        <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Avisos: ${alertas.length}`}>
           <Feather name="bell" size={20} color="#fff" />
           <View style={styles.bellBadge}>
             <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
           </View>
         </TouchableOpacity>
       ) : (
-        <View style={{ width: 36 }} />
+        <View style={{ width: 44 }} />
       )}
     </View>
     )}
@@ -1143,13 +1144,13 @@ export default function HomeScreen({ navigation }) {
     </Modal>
 
     {/* CMV Meta Modal */}
-    <Modal visible={showCmvMeta} transparent animationType="fade" onRequestClose={() => {}}>
+    <Modal visible={showCmvMeta} transparent animationType="fade" onRequestClose={() => setShowCmvMeta(false)}>
       <TecladoNoModal>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ backgroundColor: '#fff', maxWidth: 340, width: '90%', borderRadius: borderRadius.lg, padding: spacing.lg }}>
-          <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm }}>Meta de CMV</Text>
+          <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm }}>Meta de custo dos ingredientes</Text>
           <Text style={{ fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 }}>
-            Defina o percentual máximo de CMV sobre o preço de venda. O padrão do setor é 30-35%.
+            Quanto do preço de venda, no máximo, pode ir para ingredientes e embalagem. O comum no setor é 30-35%.
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.background, borderRadius: borderRadius.md, paddingHorizontal: spacing.sm, height: 44 }}>
@@ -1158,7 +1159,7 @@ export default function HomeScreen({ navigation }) {
                 value={cmvMetaValue}
                 onChangeText={setCmvMetaValue}
                 keyboardType="numeric"
-                style={{ flex: 1, fontSize: 18, fontFamily: fontFamily.bold, color: colors.primary, textAlign: 'center' }}
+                style={{ flex: 1, fontSize: 18, fontFamily: fontFamily.bold, color: colors.primary, textAlign: 'center', paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' }}
                 maxLength={4}
               />
               <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>%</Text>
@@ -1167,13 +1168,13 @@ export default function HomeScreen({ navigation }) {
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.sm }}>
             {['25', '30', '35', '40'].map(v => (
               <TouchableOpacity key={v} onPress={() => setCmvMetaValue(v)}
-                style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: cmvMetaValue === v ? colors.primary : colors.background }}>
+                style={{ paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 22, backgroundColor: cmvMetaValue === v ? colors.primary : colors.background }}>
                 <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: cmvMetaValue === v ? '#fff' : colors.text }}>{v}%</Text>
               </TouchableOpacity>
             ))}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.md }}>
-            <TouchableOpacity onPress={() => setShowCmvMeta(false)} style={{ paddingVertical: 8, paddingHorizontal: 24, backgroundColor: colors.background, borderRadius: borderRadius.md }}>
+            <TouchableOpacity onPress={() => setShowCmvMeta(false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: colors.background, borderRadius: borderRadius.md }}>
               <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.semiBold, fontSize: 14 }}>Fechar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={async () => {
@@ -1184,7 +1185,7 @@ export default function HomeScreen({ navigation }) {
               setCmvMetaValue(safe);
               try { await AsyncStorage.setItem(PREF_CMV_META, safe); } catch {}
               setShowCmvMeta(false);
-            }} style={{ paddingVertical: 8, paddingHorizontal: 24, backgroundColor: colors.primary, borderRadius: borderRadius.md }}>
+            }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: colors.primary, borderRadius: borderRadius.md }}>
               <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 14 }}>Aplicar</Text>
             </TouchableOpacity>
           </View>
@@ -1194,7 +1195,7 @@ export default function HomeScreen({ navigation }) {
     </Modal>
 
     {/* Margem Meta Modal */}
-    <Modal visible={showMargemMeta} transparent animationType="fade" onRequestClose={() => {}}>
+    <Modal visible={showMargemMeta} transparent animationType="fade" onRequestClose={() => { setMargemMetaValue(textoMeta(d.margemMeta * 100)); setShowMargemMeta(false); }}>
       <TecladoNoModal>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ backgroundColor: '#fff', maxWidth: 340, width: '90%', borderRadius: borderRadius.lg, padding: spacing.lg }}>
@@ -1208,7 +1209,7 @@ export default function HomeScreen({ navigation }) {
               value={margemMetaValue}
               onChangeText={setMargemMetaValue}
               keyboardType="numeric"
-              style={{ flex: 1, fontSize: 18, fontFamily: fontFamily.bold, color: colors.success, textAlign: 'center' }}
+              style={{ flex: 1, fontSize: 18, fontFamily: fontFamily.bold, color: colors.success, textAlign: 'center', paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' }}
               maxLength={4}
             />
             <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>%</Text>
@@ -1216,13 +1217,13 @@ export default function HomeScreen({ navigation }) {
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
             {['10', '15', '20', '25'].map(v => (
               <TouchableOpacity key={v} onPress={() => setMargemMetaValue(v)}
-                style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: margemMetaValue === v ? colors.success : colors.background }}>
+                style={{ paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 22, backgroundColor: margemMetaValue === v ? colors.success : colors.background }}>
                 <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: margemMetaValue === v ? '#fff' : colors.text }}>{v}%</Text>
               </TouchableOpacity>
             ))}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.sm }}>
-            <TouchableOpacity onPress={() => { setMargemMetaValue(textoMeta(d.margemMeta * 100)); setShowMargemMeta(false); }} style={{ paddingVertical: 8, paddingHorizontal: 24, backgroundColor: colors.background, borderRadius: borderRadius.md }}>
+            <TouchableOpacity onPress={() => { setMargemMetaValue(textoMeta(d.margemMeta * 100)); setShowMargemMeta(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: colors.background, borderRadius: borderRadius.md }}>
               <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.semiBold, fontSize: 14 }}>Fechar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={async () => {
@@ -1243,7 +1244,7 @@ export default function HomeScreen({ navigation }) {
               try { await AsyncStorage.setItem(PREF_MARGEM_META, safe); } catch {}
               setShowMargemMeta(false);
               loadAll();
-            }} style={{ paddingVertical: 8, paddingHorizontal: 24, backgroundColor: colors.success, borderRadius: borderRadius.md }}>
+            }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: colors.success, borderRadius: borderRadius.md }}>
               <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 14 }}>Salvar e Aplicar</Text>
             </TouchableOpacity>
           </View>
@@ -1317,8 +1318,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingBottom: 10,
     minHeight: 56,
   },
+  // Auditoria Play 12/2026: 36 → 44 (alvo de toque mínimo).
   headerIconBtn: {
-    width: 36, height: 36, borderRadius: 18,
+    width: 44, height: 44, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',
   },
   bellBadge: {
