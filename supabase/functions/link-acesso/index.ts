@@ -12,7 +12,7 @@
 //     migration 20261019120000; RLS sem política, só a service role usa);
 //   - o link é uma credencial: nunca vai para log.
 //
-// generateLink não envia e-mail: só devolve o action_link (uso único, expira
+// generateLink não envia e-mail: só devolve o hashed_token (uso único, expira
 // como os magic links do projeto). Depois do login o Supabase redireciona
 // para https://app.precificaiapp.com/?instalar=1 (precisa estar na lista de
 // Redirect URLs do Auth; senão cai no Site URL, ainda logado).
@@ -87,7 +87,13 @@ serve(async (req) => {
     email,
     options: { redirectTo: REDIRECT },
   });
-  const link = gerado?.properties?.action_link;
+  // Desde 11/12/2026 o app usa PKCE e recusa tokens no fragmento da URL
+  // (o action_link volta com #access_token). O link vai direto para o app com
+  // o token_hash, que o site troca por sessão via verifyOtp (authLinkHandler).
+  const hash = gerado?.properties?.hashed_token;
+  const link = hash
+    ? `https://app.precificaiapp.com/?instalar=1&token_hash=${encodeURIComponent(hash)}&type=magiclink`
+    : null;
   if (errLink || !link) {
     // Só a mensagem do erro: nunca o link nem o objeto `gerado`.
     console.error('[link-acesso] generateLink', errLink?.message ?? 'sem action_link');
