@@ -23,7 +23,7 @@ import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
-import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, calcMargem, parseDecimalBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, calcMargem, parseDecimalBR, parseMoneyBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Sprint 2 S5 — checagem de dependências antes de DELETE (evita órfãos em preparo_ingredientes / produto_ingredientes).
@@ -169,7 +169,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     // Walkthrough 2026-09: Qtd. Líquida é OPCIONAL — se vazia, líquida = bruta
     // (liquidaEfetiva) tanto na prévia de custo quanto ao salvar. Não bloqueia
     // mais o save/preview igual a antes.
-    if (!f.valor_pago || parseDecimalBR(f.valor_pago) <= 0) errs.valor_pago = true;
+    if (!f.valor_pago || parseMoneyBR(f.valor_pago) <= 0) errs.valor_pago = true;
     return errs;
   }
 
@@ -368,12 +368,17 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     const n = parseDecimalBR(val);
     return Number.isFinite(n) ? n : null;
   }
+  // Valor pago (R$): "1.200" é mil e duzentos (parseNum leria 1,2).
+  function parseMoney(val) {
+    const n = parseMoneyBR(val);
+    return Number.isFinite(n) ? n : null;
+  }
 
   const qtBruta = parseNum(form.quantidade_bruta);
   // Walkthrough 2026-09: Qtd. Líquida vazia → considera igual à bruta, tanto
   // na prévia de custo (abaixo) quanto ao persistir (salvarNovoImpl/autoSave).
   const qtLiquida = liquidaEfetiva(form.quantidade_bruta, form.quantidade_liquida);
-  const valorPago = parseNum(form.valor_pago);
+  const valorPago = parseMoney(form.valor_pago);
   const fatorCorrecao = calcFatorCorrecao(qtBruta, qtLiquida);
   const precoBase = calcPrecoBase(valorPago, qtLiquida, form.unidade_medida);
 
@@ -417,7 +422,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     const qb = parseNum(f.quantidade_bruta) ?? 0;
     // Walkthrough 2026-09: Qtd. Líquida vazia → persiste igual à bruta.
     const ql = liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0;
-    const vp = parseNum(f.valor_pago) ?? 0;
+    const vp = parseMoney(f.valor_pago) ?? 0;
     const fc = calcFatorCorrecao(qb, ql);
     const pb = calcPrecoBase(vp, ql, f.unidade_medida);
 
@@ -1013,7 +1018,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     quantidade_liquida: qtdLiquida,
                     categoria_id: categoria_id || p.categoria_id,
                     // só preenche se user ainda não digitou um valor manual
-                    valor_pago: (valorPagoMercado != null && (!p.valor_pago || parseDecimalBR(p.valor_pago) === 0))
+                    valor_pago: (valorPagoMercado != null && (!p.valor_pago || parseMoneyBR(p.valor_pago) === 0))
                       ? String(valorPagoMercado).replace('.', ',')
                       : p.valor_pago,
                   }));
@@ -1360,7 +1365,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             }
             // Registrar histórico de preço ao salvar
             // F2-J2-03 / CR-1: parseNum c/ Number.isFinite + `?? 0` (preserva fallback ql=qb)
-            const vp = parseNum(formRef.current.valor_pago) ?? 0;
+            const vp = parseMoney(formRef.current.valor_pago) ?? 0;
             if (vp > 0) {
               try {
                 const db = await getDatabase();
@@ -1420,7 +1425,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               const db = await getDatabase();
               // F2-J2-03 / CR-1: parseNum (Number.isFinite) com fallbacks `?? 0` / `|| 1`
               const result = await db.runAsync('INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
-                [f.nome.trim() + ' (cópia)', f.marca, f.categoria_id, parseNum(f.quantidade_bruta) ?? 0, liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0, parseNum(f.fator_correcao) ?? 1, f.unidade_medida, parseNum(f.valor_pago) ?? 0, parseNum(f.preco_por_kg) ?? 0]);
+                [f.nome.trim() + ' (cópia)', f.marca, f.categoria_id, parseNum(f.quantidade_bruta) ?? 0, liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0, parseNum(f.fator_correcao) ?? 1, f.unidade_medida, parseMoney(f.valor_pago) ?? 0, parseNum(f.preco_por_kg) ?? 0]);
               if (result?.lastInsertRowId) { allowExit.current = true; navigation.replace('MateriaPrimaForm', { id: result.lastInsertRowId }); }
             }}>
               <Feather name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />

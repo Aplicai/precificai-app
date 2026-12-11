@@ -17,7 +17,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import SearchBar from '../components/SearchBar';
-import { formatCurrency, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseDecimalBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { classificarMargem, isMargemBaixa } from '../utils/margemMeta';
 // Sprint 2 S3 — fonte única da verdade para precificação delivery (substitui fórmula inline duplicada).
 import { calcResultadoDelivery, sugerirPrecoDelivery, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
@@ -485,7 +485,7 @@ export default function DeliveryHubScreen({ navigation }) {
 
   function calcCustom() {
     if (!simResult) return null;
-    const preco = parseDecimalBR(precoCustom);
+    const preco = parseMoneyBR(precoCustom);
     if (!Number.isFinite(preco) || preco <= 0) return null;
     // Sessão 28.9 — Auditoria P0-03: usar fonte canônica calcResultadoDelivery.
     // Reconstrói o `plat` shape pra alimentar a função (simResult guarda decimais já normalizados).
@@ -916,7 +916,7 @@ export default function DeliveryHubScreen({ navigation }) {
                       {(() => {
                         // Validação inline: aceita vazio (sem erro) ou número finito >= 0.
                         const trimmed = String(precoCustom).trim();
-                        const parsedPreco = parseFloat(trimmed.replace(',', '.'));
+                        const parsedPreco = parseMoneyBR(trimmed);
                         const precoCustomInvalid = trimmed.length > 0 && (!Number.isFinite(parsedPreco) || parsedPreco < 0);
                         return (
                           <>
@@ -1200,7 +1200,7 @@ export default function DeliveryHubScreen({ navigation }) {
                 {precosProdutos.map((p, idx) => {
                   const balcao = typeof p.preco_venda === 'number' ? p.preco_venda : Number(p.preco_venda) || 0;
                   const valorAtual = precosMap[p.id] || '';
-                  const num = parseDecimalBR(valorAtual);
+                  const num = parseMoneyBR(valorAtual);
                   const tem = Number.isFinite(num) && num > 0;
                   // Fix walkthrough #7 — "Mesmo lucro": busca o custoUnit (cmv) já
                   // calculado em `produtos` (loadData) e a plataforma completa (row

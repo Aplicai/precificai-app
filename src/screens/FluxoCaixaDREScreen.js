@@ -27,7 +27,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, parseDecimalBROrZero, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, parseMoneyBROrZero, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import InputField from '../components/InputField';
 import PickerSelect from '../components/PickerSelect';
 import EmptyState from '../components/EmptyState';
@@ -315,14 +315,14 @@ export default function FluxoCaixaDREScreen() {
 
   // ---------- DRE valores numéricos ----------
   const dreNum = useMemo(() => ({
-    receitaBruta: parseDecimalBROrZero(dre.receitaBruta),
-    deducoes: parseDecimalBROrZero(dre.deducoes),
-    devolucoes: parseDecimalBROrZero(dre.devolucoes),
-    cmv: parseDecimalBROrZero(dre.cmv),
-    despesasFixas: parseDecimalBROrZero(dre.despesasFixas),
-    despesasVariaveis: parseDecimalBROrZero(dre.despesasVariaveis),
-    outrasDespesas: parseDecimalBROrZero(dre.outrasDespesas),
-    outrasReceitas: parseDecimalBROrZero(dre.outrasReceitas),
+    receitaBruta: parseMoneyBROrZero(dre.receitaBruta),
+    deducoes: parseMoneyBROrZero(dre.deducoes),
+    devolucoes: parseMoneyBROrZero(dre.devolucoes),
+    cmv: parseMoneyBROrZero(dre.cmv),
+    despesasFixas: parseMoneyBROrZero(dre.despesasFixas),
+    despesasVariaveis: parseMoneyBROrZero(dre.despesasVariaveis),
+    outrasDespesas: parseMoneyBROrZero(dre.outrasDespesas),
+    outrasReceitas: parseMoneyBROrZero(dre.outrasReceitas),
   }), [dre]);
 
   const dreLinhas = useMemo(() => {
@@ -396,7 +396,7 @@ export default function FluxoCaixaDREScreen() {
     const errs = {};
     if (!isValidDateStr(formData)) errs.data = 'Data inválida (use AAAA-MM-DD).';
     if (formTipo !== 'entrada' && formTipo !== 'saida') errs.tipo = 'Selecione entrada ou saída.';
-    const v = parseDecimalBROrZero(formValor);
+    const v = parseMoneyBROrZero(formValor);
     if (!(v > 0)) errs.valor = 'Valor deve ser maior que zero.';
     if (!formCategoria) errs.categoria = 'Selecione uma categoria.';
     setFormErrors(errs);
@@ -413,7 +413,7 @@ export default function FluxoCaixaDREScreen() {
       showToast('Verifique os campos do formulário', 'alert-triangle');
       return;
     }
-    const valor = parseDecimalBROrZero(formValor);
+    const valor = parseMoneyBROrZero(formValor);
     salvandoMovRef.current = true;
     setSalvandoMov(true);
     try {
@@ -745,7 +745,7 @@ export default function FluxoCaixaDREScreen() {
                 onChangeText={(v) => {
                   const sanitized = sanitizeCurrencyInput(v);
                   setFormValor(sanitized);
-                  if (formErrors.valor && parseDecimalBROrZero(sanitized) > 0) {
+                  if (formErrors.valor && parseMoneyBROrZero(sanitized) > 0) {
                     setFormErrors(prev => ({ ...prev, valor: undefined }));
                   }
                 }}

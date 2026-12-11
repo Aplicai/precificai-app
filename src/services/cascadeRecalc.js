@@ -24,7 +24,7 @@
 import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, calcCustoPorKgPreparo, calcCustosPreparos, custoPreparoDifere } from '../utils/calculations';
 import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
-import { isErrorResult } from '../database/dbResult';
+import { isErrorResult, rowsOrThrow } from '../database/dbResult';
 
 async function clearQueryCache() {
   try {
@@ -38,6 +38,19 @@ const safe = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+// Tabela que pode não existir em DB legado (SQLite antigo LANÇA "no such
+// table" → lista vazia). Erro MARCADO do wrapper (rede/sessão/RLS) não é
+// "vazio": lança DbReadError pra ninguém gravar custo em cima dele.
+async function lerTabelaOpcional(db, sql, params) {
+  let rows;
+  try {
+    rows = await db.getAllAsync(sql, params);
+  } catch (_) {
+    return [];
+  }
+  return rowsOrThrow(rows);
+}
+
 /**
  * Recalcula `custo_por_kg` de um preparo a partir dos insumos atuais.
  * Persiste no DB.
@@ -50,39 +63,39 @@ const safe = (v) => {
 export async function recalcularPreparo(db, preparoId) {
   const p = await db.getFirstAsync('SELECT * FROM preparos WHERE id = ?', [preparoId]);
   if (!p) return null;
-  const ings = await db.getAllAsync(
+  // Auditoria 12/2026: leitura com erro (wrapper devolve [] MARCADO) virava
+  // "sem ingredientes" e gravava custo 0. Agora lança (rowsOrThrow) e nada é gravado.
+  const ings = rowsOrThrow(await db.getAllAsync(
     'SELECT pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM preparo_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.preparo_id = ?',
     [preparoId]
-  );
-  const custoInsumos = (ings || []).reduce((a, i) => a + calcCustoIngrediente(i.preco_por_kg, i.quantidade_utilizada, i.unidade_medida, i.unidade_medida), 0);
+  ));
+  const custoInsumos = ings.reduce((a, i) => a + calcCustoIngrediente(i.preco_por_kg, i.quantidade_utilizada, i.unidade_medida, i.unidade_medida), 0);
 
   // Sessão 28.37: sub-preparos. Silencioso se a tabela não existir (DB legado).
-  let custoSubs = 0;
-  try {
-    const subs = await db.getAllAsync(
-      'SELECT ps.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM preparo_subpreparos ps JOIN preparos pr ON pr.id = ps.sub_preparo_id WHERE ps.preparo_id = ?',
-      [preparoId]
-    );
-    custoSubs = (subs || []).reduce(
-      (a, s) => a + (Number(s.custo_por_kg) > 0 && Number(s.quantidade_utilizada) > 0
-        ? calcCustoPreparo(s.custo_por_kg, s.quantidade_utilizada, s.unidade_medida || 'g')
-        : 0),
-      0
-    );
-  } catch (_) { /* DB legado sem preparo_subpreparos */ }
+  const subs = await lerTabelaOpcional(db,
+    'SELECT ps.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM preparo_subpreparos ps JOIN preparos pr ON pr.id = ps.sub_preparo_id WHERE ps.preparo_id = ?',
+    [preparoId]
+  );
+  const custoSubs = subs.reduce(
+    (a, s) => a + (Number(s.custo_por_kg) > 0 && Number(s.quantidade_utilizada) > 0
+      ? calcCustoPreparo(s.custo_por_kg, s.quantidade_utilizada, s.unidade_medida || 'g')
+      : 0),
+    0
+  );
 
   // Auditoria 2026-09-09 [B1]: embalagens da receita base (preparo_embalagens)
   // ENTRAM no custo — o form (PreparoFormScreen) promete isso na UI e agora
   // soma a mesma coisa: Σ preco_unitario × quantidade_utilizada.
   // Silencioso se a tabela não existir (DB legado).
-  let custoEmbs = 0;
-  try {
-    const embs = await db.getAllAsync(
-      'SELECT pe.quantidade_utilizada, em.preco_unitario FROM preparo_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.preparo_id = ?',
-      [preparoId]
-    );
-    custoEmbs = (embs || []).reduce((a, e) => a + safe(e.preco_unitario) * safe(e.quantidade_utilizada), 0);
-  } catch (_) { /* DB legado sem preparo_embalagens */ }
+  const embs = await lerTabelaOpcional(db,
+    'SELECT pe.quantidade_utilizada, em.preco_unitario FROM preparo_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.preparo_id = ?',
+    [preparoId]
+  );
+  const custoEmbs = embs.reduce((a, e) => a + safe(e.preco_unitario) * safe(e.quantidade_utilizada), 0);
+
+  // Receita sem nenhuma linha = custo digitado à mão: não toca (mesma regra de
+  // sincronizarCustosPreparos). Antes gravava 0 e apagava o custo.
+  if (ings.length + subs.length + embs.length === 0) return null;
 
   const custoTotal = custoInsumos + custoSubs + custoEmbs;
   const rendimento = safe(p.rendimento_total);
@@ -176,6 +189,7 @@ export async function recalcularCombo(db, comboId) {
  */
 export async function recalcularTodosPreparos(db) {
   const preparos = await db.getAllAsync('SELECT id FROM preparos');
+  if (isErrorResult(preparos)) return 0;
   const ids = (preparos || []).map(p => p.id);
   const MAX_PASSES = 5;
   let prevHash = '';
@@ -186,6 +200,7 @@ export async function recalcularTodosPreparos(db) {
     // Lê custos atuais — se nada mudou desde a passada anterior, encerra.
     try {
       const snap = await db.getAllAsync('SELECT id, custo_por_kg FROM preparos ORDER BY id');
+      if (isErrorResult(snap)) break;
       const hash = (snap || []).map(r => `${r.id}:${Number(r.custo_por_kg).toFixed(6)}`).join('|');
       if (hash === prevHash) break;
       prevHash = hash;

@@ -162,9 +162,9 @@ function num(s) {
 /** Unidade comercial (uCom) → { tipo: 'medida', un } | { tipo: 'contagem', fator }. */
 function lerUnidadeComercial(u) {
   const t = semAcentoUpper(u).replace(/[^A-Z]/g, '');
-  if (UNIDADE_MEDIDA_TXT[t] && t !== 'K') return { tipo: 'medida', un: UNIDADE_MEDIDA_TXT[t] };
-  if (t === 'DZ' || t === 'DUZIA') return { tipo: 'contagem', fator: 12 };
-  return { tipo: 'contagem', fator: 1 }; // UN, CX, PCT, FD, SC, vazio...
+  if (UNIDADE_MEDIDA_TXT[t] && t !== 'K') return { tipo: 'medida', un: UNIDADE_MEDIDA_TXT[t], sigla: t };
+  if (t === 'DZ' || t === 'DUZIA') return { tipo: 'contagem', fator: 12, sigla: t };
+  return { tipo: 'contagem', fator: 1, sigla: t }; // UN, CX, PCT, FD, SC, LATA, vazio...
 }
 
 function arredQtd(n) {
@@ -278,7 +278,15 @@ export function interpretarItemNota(descricao, quantidade, unidade, valor_total)
 
   // Quantidade comprada no modelo do app.
   const q = Number(quantidade) > 0 ? Number(quantidade) : 1;
-  const uc = lerUnidadeComercial(unidade);
+  let uc = lerUnidadeComercial(unidade);
+  // Auditoria 12/2026: "LT" na nota costuma ser LATA ("LEITE COCO 200ML",
+  // 24 LT = 24 latas de 200 ml = 4,8 L, não 24 L). Com a medida na descrição,
+  // LT conta latas; "L" também, se a quantidade for inteira (12 L de um item
+  // "900ML" são 12 frascos). Sem medida na descrição, ou "L" fracionado
+  // (1,5 L a granel), continua litro.
+  if (uc.tipo === 'medida' && medida && (uc.sigla === 'LT' || (uc.sigla === 'L' && Number.isInteger(q)))) {
+    uc = { tipo: 'contagem', fator: 1, sigla: uc.sigla };
+  }
   // A unidade que já traz o fator (DZ) manda: o "DZ"/"C/12" da descrição não multiplica de novo.
   if (uc.tipo === 'contagem' && uc.fator > 1) pacote = 1;
   let qtdCompra;

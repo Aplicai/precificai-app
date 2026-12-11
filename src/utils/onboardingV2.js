@@ -20,7 +20,7 @@
  */
 import {
   calcPrecoBase, calcCustoIngrediente, calcPrecoUnitarioEmbalagem, getTipoUnidade,
-  calcDespesasFixasPercentual, calcMarkup, calcPrecoSugerido, parseDecimalBR, roundMoney,
+  calcDespesasFixasPercentual, calcMarkup, calcPrecoSugerido, parseDecimalBR, parseMoneyBR, roundMoney,
 } from './calculations';
 import { normTexto, capitalizar, acharReceita, nichoDoProduto, nichoDoSegmento } from './montarReceita';
 import { RECEITAS_SUGERIDAS } from '../data/receitasSugeridas';
@@ -82,9 +82,7 @@ export function segmentoDoNicho(nicho) {
 function num(v) {
   if (v === null || v === undefined || v === '') return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  let t = String(v).replace(/R\$\s*/i, '').replace('%', '').trim();
-  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
-  const n = parseDecimalBR(t);
+  const n = parseMoneyBR(String(v).replace('%', ''));
   return Number.isFinite(n) ? n : null;
 }
 

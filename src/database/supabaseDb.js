@@ -185,6 +185,17 @@ export function createSupabaseDb(userId) {
       reportDbError('getFirstAsync', sql, params, err);
       return null;
     }),
+    // Igual ao getFirstAsync, mas o erro volta MARCADO (markErrorResult) em vez
+    // de virar null — use via firstOrThrow (dbResult.js) em caminhos de gravação.
+    getFirstRawAsync: (sql, params = []) => executeQuery(sql, params, 'first').then(result => {
+      if (isErrorResult(result)) {
+        reportDbError('getFirstRawAsync', sql, params, new Error('query falhou: ' + (getErrorInfo(result) || '')));
+      }
+      return result;
+    }).catch(err => {
+      reportDbError('getFirstRawAsync', sql, params, err);
+      return markErrorResult(null, safeDbErrInfo(err));
+    }),
     runAsync: (sql, params = []) => {
       // Só leitura (teste acabou / pagamento vencido): barra antes de ir ao
       // servidor, abre a janela de assinatura e não suja o Sentry.

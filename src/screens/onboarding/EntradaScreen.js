@@ -36,7 +36,7 @@ import { CommonActions, StackActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
-import { formatCurrency, parseDecimalBR } from '../../utils/calculations';
+import { formatCurrency, parseDecimalBR, parseMoneyBR } from '../../utils/calculations';
 import { lerOutro, precoMedio, normTexto } from '../../utils/montarReceita';
 import { mensagemErroSalvar } from '../../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../../utils/somenteLeitura';
@@ -80,6 +80,8 @@ const passoQtd = (un, q) => (un === 'un' ? 1 : q < 30 ? 1 : q < 200 ? 5 : q < 10
 const fmtNum = (v) => (Number(v) > 0 ? String(Math.round(Number(v) * 100) / 100).replace('.', ',') : '');
 const fmtDin = (v) => (Number(v) > 0 ? Number(v).toFixed(2).replace('.', ',') : '');
 const lerNum = (t) => { const n = parseDecimalBR(t); return Number.isFinite(n) ? n : NaN; };
+// R$: "1.200" é mil e duzentos (lerNum leria 1,2).
+const lerDin = (t) => { const n = parseMoneyBR(t); return Number.isFinite(n) ? n : NaN; };
 
 function pilhaSegura(estado) {
   try {
@@ -120,7 +122,7 @@ function fasesFeitas(e) {
 }
 
 /** Campo numérico que não reescreve o texto enquanto a pessoa digita. */
-function CampoNumero({ valor, onValor, fmt = fmtNum, style, ...props }) {
+function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, ...props }) {
   const [texto, setTexto] = useState(() => fmt(valor));
   const foco = useRef(false);
   useEffect(() => { if (!foco.current) setTexto(fmt(valor)); }, [valor]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +139,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, style, ...props }) {
         setTexto(t);
         if (!t.trim()) { onValor(null); return; }
         if (/[.,]$/.test(t.trim())) return;
-        const n = lerNum(t);
+        const n = ler(t);
         if (Number.isFinite(n) && n >= 0) onValor(n);
       }}
       onBlur={() => { foco.current = false; setTexto(fmt(valor)); }}
@@ -149,7 +151,7 @@ function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo }) {
   return (
     <View style={s.campoDin}>
       <Text style={s.campoDinRS}>R$</Text>
-      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} style={s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} />
+      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} />
       {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
     </View>
   );

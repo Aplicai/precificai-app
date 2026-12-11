@@ -26,7 +26,7 @@ import {
 } from '../utils/notaFiscal';
 import { escolherArquivo, chamarFuncaoIA, formatosDisponiveis } from '../services/arquivoIA';
 import { getDatabase } from '../database/database';
-import { rowsOrThrow, isErrorResult } from '../database/dbResult';
+import { rowsOrThrow, isErrorResult, firstOrThrow } from '../database/dbResult';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import { isPlanRejection } from '../utils/planGate';
 
@@ -285,8 +285,10 @@ export default function ImportarNotaScreen({ navigation }) {
         try {
           const a = l.acao;
           if (a.tipo === 'atualizar' && a.alvo.tabela === 'materias_primas') {
-            const row = await db.getFirstAsync('SELECT * FROM materias_primas WHERE id = ?', [a.alvo.id]);
-            if (!row || isErrorResult(row)) throw new Error('leitura');
+            // firstOrThrow: erro de leitura lança DbReadError (getFirstAsync o
+            // transformava em null, igual a "não existe").
+            const row = await firstOrThrow(db, 'SELECT * FROM materias_primas WHERE id = ?', [a.alvo.id]);
+            if (!row) throw new Error('nao_encontrado');
             const p = planoAtualizacaoInsumo(l.it, row);
             if (!p.ok) throw new Error(p.motivo);
             await db.runAsync(
@@ -304,8 +306,8 @@ export default function ImportarNotaScreen({ navigation }) {
             atualizados += 1;
             mudouCusto = true;
           } else if (a.tipo === 'atualizar' && a.alvo.tabela === 'embalagens') {
-            const row = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [a.alvo.id]);
-            if (!row || isErrorResult(row)) throw new Error('leitura');
+            const row = await firstOrThrow(db, 'SELECT * FROM embalagens WHERE id = ?', [a.alvo.id]);
+            if (!row) throw new Error('nao_encontrado');
             const p = planoAtualizacaoEmbalagem(l.it, row);
             if (!p.ok) throw new Error(p.motivo);
             await db.runAsync(

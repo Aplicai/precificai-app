@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { parseDecimalBROrZero } from '../utils/calculations';
+import { parseDecimalBROrZero, parseMoneyBROrZero } from '../utils/calculations';
 
 /**
  * BulkPriceAdjustModal — modal de reajuste de preço em massa.
@@ -34,9 +34,11 @@ export default function BulkPriceAdjustModal({
 
   const numeric = useMemo(() => {
     // Audit M8: "1.000,00" virava 1 (reajuste fixo de R$ 1 em massa).
-    const n = parseDecimalBROrZero(String(valueStr || '').replace(/[^\d.,-]/g, ''));
+    // Valor fixo é R$: "1.200" é mil e duzentos (parseMoneyBR); % segue decimal.
+    const limpo = String(valueStr || '').replace(/[^\d.,-]/g, '');
+    const n = mode === 'fixed' ? parseMoneyBROrZero(limpo) : parseDecimalBROrZero(limpo);
     return Number.isFinite(n) ? Math.abs(n) : 0;
-  }, [valueStr]);
+  }, [valueStr, mode]);
 
   const canConfirm = numeric > 0;
 

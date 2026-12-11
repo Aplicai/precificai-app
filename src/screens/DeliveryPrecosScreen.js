@@ -11,7 +11,7 @@ import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import InviabilidadeModal from '../components/InviabilidadeModal';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseDecimalBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 // Sprint 2 S3 — fórmula canônica única em src/utils/deliveryPricing.js
 import { calcLucroDeliveryLiquido, calcTaxaMaximaPlataforma, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
 // Auditoria 2026-09-09 [B2]: custo de 1 unidade NATIVA (kg/L/un/g) de item de
@@ -26,9 +26,10 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { mensagemErroSalvar } from '../utils/planGate';
 
 // Numeric helpers (defesa contra NaN/Infinity em precificação)
+// Só para PREÇOS (R$): "1.200" é mil e duzentos.
 function parseInputNumber(raw) {
   if (raw === null || raw === undefined || raw === '') return null;
-  const parsed = parseDecimalBR(raw);
+  const parsed = parseMoneyBR(raw);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -366,7 +367,7 @@ export default function DeliveryPrecosScreen() {
 
   // D-22: salva preço no DB (persiste por produto×plataforma)
   async function salvarPrecoDelivery(itemId, platId, value) {
-    const preco = parseDecimalBR(value);
+    const preco = parseMoneyBR(value);
     if (!Number.isFinite(preco) || preco < 0) {
       Alert.alert('Valor inválido', 'Informe um preço válido.');
       return;

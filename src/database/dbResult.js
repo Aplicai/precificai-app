@@ -95,3 +95,28 @@ export async function countOrThrow(db, sql, params = []) {
   const n = Number(r.n);
   return Number.isFinite(n) ? n : 0;
 }
+
+/**
+ * Uma linha (`SELECT … WHERE id = ?`) distinguindo ERRO de "não existe".
+ * `getFirstAsync` devolve `null` nos dois casos (contrato antigo, muitas telas
+ * fazem `if (!row)`), então caminhos de GRAVAÇÃO que dependem da linha
+ * (ImportarNota, AtualizarPrecos) usam este helper:
+ *   - leitura falhou → lança DbReadError;
+ *   - não existe     → null;
+ *   - achou          → a linha.
+ * Usa `db.getFirstRawAsync` (wrapper supabaseDb: preserva a marca de erro);
+ * sem ele, cai em `getFirstAsync` e respeita a marca se vier.
+ */
+export async function firstOrThrow(db, sql, params = []) {
+  let r;
+  try {
+    r = typeof db.getFirstRawAsync === 'function'
+      ? await db.getFirstRawAsync(sql, params)
+      : await db.getFirstAsync(sql, params);
+  } catch (e) {
+    if (e && e.isDbReadError) throw e;
+    throw new DbReadError(MSG_LEITURA, (e && e.message) || null);
+  }
+  if (isErrorResult(r)) throw new DbReadError(MSG_LEITURA, getErrorInfo(r));
+  return r ?? null;
+}

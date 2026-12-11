@@ -12,7 +12,10 @@ import Chip from '../components/Chip';
 import { Feather } from '@expo/vector-icons';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius } from '../utils/theme';
-import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { encontrarValoresSuspeitos, textoValorSuspeito, CHAVE_SUSPEITOS_DISPENSADOS } from '../utils/valoresSuspeitos';
+import { exigirEscrita } from '../utils/somenteLeitura';
 import { getFinanceiroStatus, textoPendenciaFinanceiro } from '../utils/financeiroStatus';
 // UX audit 09/09 (Fase B) — wizard guiado de primeiro uso: helpers puros + copy dos passos
 import {
@@ -29,9 +32,18 @@ import {
 } from '../config/financeiro';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
+// Só para PERCENTUAIS (margem, custos por venda).
 function parseNum(str) {
   if (str == null) return NaN;
   const n = parseDecimalBR(str);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+// R$ (custos fixos, faturamento): "1.200" é mil e duzentos. parseNum leria 1,2
+// — foi assim que contas gravaram aluguel de R$ 2,13 (auditoria 12/2026).
+function parseMoney(str) {
+  if (str == null) return NaN;
+  const n = parseMoneyBR(str);
   return Number.isFinite(n) ? n : NaN;
 }
 
@@ -74,6 +86,10 @@ export default function FinanceiroConfigScreen() {
   const insets = useSafeAreaInsets();
   const scrollPaddingBottom = 100 + (insets?.bottom || 0);
   const [loadError, setLoadError] = useState(false);
+  // Avisos de valor suspeito (auditoria 12/2026): chaves que a pessoa marcou
+  // "Está certo" (persistidas no aparelho). null = ainda lendo (não avisa).
+  const [suspeitosOk, setSuspeitosOk] = useState(null);
+  const [corrigindoSuspeito, setCorrigindoSuspeito] = useState(null);
   const [lucroDesejado, setLucroDesejado] = useState('');
   const [despesasFixas, setDespesasFixas] = useState([]);
   const [despesasVariaveis, setDespesasVariaveis] = useState([]);
@@ -166,6 +182,90 @@ export default function FinanceiroConfigScreen() {
       ),
     });
   }, [navigation]);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      let lista = [];
+      try {
+        const raw = await AsyncStorage.getItem(CHAVE_SUSPEITOS_DISPENSADOS);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) lista = parsed;
+      } catch (_) { /* sem lista: avisa tudo */ }
+      if (vivo) setSuspeitosOk(lista);
+    })();
+    return () => { vivo = false; };
+  }, []);
+
+  // "Corrigir para R$ 2.125,00": grava valor ×1000 (custo fixo ou os meses do faturamento).
+  async function corrigirValorSuspeito(item) {
+    if (corrigindoSuspeito) return;
+    if (!exigirEscrita()) return;
+    const tabela = item.tipo === 'fixa' ? 'despesas_fixas' : 'faturamento_mensal';
+    setCorrigindoSuspeito(item.chave);
+    try {
+      const db = await getDatabase();
+      for (const id of item.ids) {
+        await db.runAsync(`UPDATE ${tabela} SET valor = ? WHERE id = ?`, [item.sugerido, id]);
+      }
+      showSaved('Valor corrigido');
+      await loadData();
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.corrigirValorSuspeito]', e);
+      showError('Não foi possível corrigir. Tente de novo.');
+    } finally {
+      setCorrigindoSuspeito(null);
+    }
+  }
+
+  // "Está certo": não avisa mais deste item neste aparelho.
+  async function manterValorSuspeito(item) {
+    const novos = [...new Set([...(suspeitosOk || []), ...item.chaves])];
+    setSuspeitosOk(novos);
+    try { await AsyncStorage.setItem(CHAVE_SUSPEITOS_DISPENSADOS, JSON.stringify(novos)); } catch (_) {}
+  }
+
+  function renderAvisosSuspeitos() {
+    if (suspeitosOk === null || loadError) return null;
+    const suspeitos = encontrarValoresSuspeitos({ fixas: despesasFixas, faturamento, dispensados: suspeitosOk });
+    if (suspeitos.length === 0) return null;
+    return (
+      <View style={s.suspeitosBox} accessibilityRole="alert">
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs }}>
+          <Feather name="alert-circle" size={16} color="#E65100" style={{ marginRight: 6 }} />
+          <Text style={s.suspeitosTitulo}>Confira {suspeitos.length === 1 ? 'este valor' : 'estes valores'}</Text>
+        </View>
+        {suspeitos.map((item) => {
+          const t = textoValorSuspeito(item, formatCurrency);
+          const ocupado = corrigindoSuspeito === item.chave;
+          return (
+            <View key={item.chave} style={s.suspeitoItem}>
+              <Text style={s.suspeitoTexto}>{t.mensagem}</Text>
+              <View style={s.suspeitoBotoes}>
+                <TouchableOpacity
+                  style={[s.suspeitoBtnCorrigir, ocupado && { opacity: 0.6 }]}
+                  onPress={() => corrigirValorSuspeito(item)}
+                  disabled={!!corrigindoSuspeito}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.botaoCorrigir}
+                >
+                  <Text style={s.suspeitoBtnCorrigirText}>{t.botaoCorrigir}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={s.suspeitoBtnManter}
+                  onPress={() => manterValorSuspeito(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.botaoManter}: ${item.rotulo} é ${formatCurrency(item.valor)}`}
+                >
+                  <Text style={s.suspeitoBtnManterText}>{t.botaoManter}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -360,7 +460,7 @@ export default function FinanceiroConfigScreen() {
     if (!novaFixa.descricao.trim()) return Alert.alert('Erro', 'Informe a descrição');
     try {
       const db = await getDatabase();
-      const valor = parseNum(novaFixa.valor);
+      const valor = parseMoney(novaFixa.valor);
       await db.runAsync('INSERT INTO despesas_fixas (descricao, valor) VALUES (?, ?)',
         [novaFixa.descricao, Number.isFinite(valor) ? valor : 0]);
       setNovaFixa({ descricao: '', valor: '' });
@@ -447,7 +547,7 @@ export default function FinanceiroConfigScreen() {
     try {
       const db = await getDatabase();
       if (editModal.tipo === 'fixa') {
-        const valor = parseNum(editModal.valor);
+        const valor = parseMoney(editModal.valor);
         await db.runAsync('UPDATE despesas_fixas SET descricao = ?, valor = ? WHERE id = ?',
           [editModal.descricao, Number.isFinite(valor) ? valor : 0, editModal.id]);
       } else {
@@ -468,7 +568,7 @@ export default function FinanceiroConfigScreen() {
   async function salvarFaturamento(id, valor) {
     try {
       const db = await getDatabase();
-      const v = parseNum(valor);
+      const v = parseMoney(valor);
       await db.runAsync('UPDATE faturamento_mensal SET valor = ? WHERE id = ?',
         [Number.isFinite(v) ? v : 0, id]);
       const seq = ++statusSeqRef.current;
@@ -528,7 +628,7 @@ export default function FinanceiroConfigScreen() {
           // Abre VAZIO: com value '0' o cursor caía depois do zero e "89,90" virava "089,90".
           title: tituloModal, value: '', prefix: 'R$', placeholder: placeholderInicial,
           onConfirm: async (val) => {
-            const parsed = parseNum(val);
+            const parsed = parseMoney(val);
             const v = Number.isFinite(parsed) ? parsed : 0;
             // APP-33 — warnings pró-labore (não bloqueante)
             if (isProLabore) {
@@ -1086,7 +1186,7 @@ export default function FinanceiroConfigScreen() {
                     placeholder: '0,00',
                     onConfirm: async (val) => {
                       const db = await getDatabase();
-                      const parsed = parseNum(val);
+                      const parsed = parseMoney(val);
                       const novoValor = Number.isFinite(parsed) ? parsed : 0;
                       await db.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?',
                         [novoValor, d.id]);
@@ -1578,7 +1678,7 @@ export default function FinanceiroConfigScreen() {
                         placeholder: '0,00',
                         onConfirm: (val) => {
                           const clean = val.replace(/[^0-9,\.]/g, '');
-                          const parsed = parseNum(clean);
+                          const parsed = parseMoney(clean);
                           const novoValor = Number.isFinite(parsed) ? parsed : 0;
                           setFaturamento(prev => prev.map(item =>
                             item.id === f.id ? { ...item, valor: novoValor } : item
@@ -1704,6 +1804,7 @@ export default function FinanceiroConfigScreen() {
             </TouchableOpacity>
           </View>
         )}
+        {renderAvisosSuspeitos()}
         {wizardMode ? WizardContent() : (<>
         {/* Page header */}
         <View style={s.pageHeader}>
@@ -2193,6 +2294,24 @@ const s = StyleSheet.create({
   },
 
   // Error banner (loadData)
+  suspeitosBox: {
+    backgroundColor: '#FFF3E0', borderColor: '#FFB74D', borderWidth: 1,
+    borderRadius: borderRadius.md, padding: spacing.md, marginBottom: spacing.md,
+  },
+  suspeitosTitulo: { fontSize: fonts.body, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  suspeitoItem: { marginTop: spacing.sm },
+  suspeitoTexto: { fontSize: fonts.body, fontFamily: fontFamily.regular, color: colors.text, lineHeight: 20 },
+  suspeitoBotoes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  suspeitoBtnCorrigir: {
+    backgroundColor: colors.primary, borderRadius: borderRadius.md,
+    paddingVertical: 10, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center',
+  },
+  suspeitoBtnCorrigirText: { color: '#fff', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small },
+  suspeitoBtnManter: {
+    borderColor: colors.border, borderWidth: 1, borderRadius: borderRadius.md,
+    paddingVertical: 10, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center',
+  },
+  suspeitoBtnManterText: { color: colors.text, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',

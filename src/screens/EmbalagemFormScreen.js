@@ -14,7 +14,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
-import { calcPrecoUnitarioEmbalagem, formatCurrency, formatPercentBR, parseDecimalBR } from '../utils/calculations';
+import { calcPrecoUnitarioEmbalagem, formatCurrency, formatPercentBR, parseDecimalBR, parseMoneyBR } from '../utils/calculations';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Walkthrough 2026-09: mesmo bug do MateriaPrimaForm ("5.9" em vez de "5,90"
 // ao editar) — helper compartilhado (ver docstring de insumoFormHelpers.js).
@@ -84,7 +84,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     const errs = {};
     if (!f.nome.trim()) errs.nome = true;
     if (!f.quantidade || parseDecimalBR(f.quantidade) <= 0) errs.quantidade = true;
-    if (!f.preco_embalagem || parseDecimalBR(f.preco_embalagem) <= 0) errs.preco_embalagem = true;
+    if (!f.preco_embalagem || parseMoneyBR(f.preco_embalagem) <= 0) errs.preco_embalagem = true;
     return errs;
   }
 
@@ -240,8 +240,13 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     const n = parseDecimalBR(v);
     return Number.isFinite(n) ? n : 0;
   };
+  // Preço da embalagem (R$): "1.200" é mil e duzentos (parseNum leria 1,2).
+  const parseMoney = (v) => {
+    const n = parseMoneyBR(v);
+    return Number.isFinite(n) ? n : 0;
+  };
   const qtd = parseNum(form.quantidade);
-  const preco = parseNum(form.preco_embalagem);
+  const preco = parseMoney(form.preco_embalagem);
   const precoUn = calcPrecoUnitarioEmbalagem(preco, qtd);
   const temDadosCalculo = qtd > 0 && preco > 0;
 
@@ -259,7 +264,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     if (!f.nome.trim()) return; // não salva sem nome
 
     const q = parseNum(f.quantidade);
-    const p = parseNum(f.preco_embalagem);
+    const p = parseMoney(f.preco_embalagem);
     const pu = calcPrecoUnitarioEmbalagem(p, q);
 
     // 🔧 Sessão 28.73 — não persiste quantidade inválida. Sem este guard,
@@ -759,7 +764,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               try {
                 const db = await getDatabase();
                 const result = await db.runAsync('INSERT INTO embalagens (nome, marca, categoria_id, quantidade, unidade_medida, preco_embalagem, preco_unitario, updated_at) VALUES (?,?,?,?,?,?,?,?)',
-                  [f.nome.trim() + ' (cópia)', f.marca, f.categoria_id, parseNum(f.quantidade), f.unidade_medida, parseNum(f.preco_embalagem), parseNum(f.preco_unitario), new Date().toISOString()]);
+                  [f.nome.trim() + ' (cópia)', f.marca, f.categoria_id, parseNum(f.quantidade), f.unidade_medida, parseMoney(f.preco_embalagem), parseNum(f.preco_unitario), new Date().toISOString()]);
                 if (result?.lastInsertRowId) { allowExit.current = true; navigation.replace('EmbalagemForm', { id: result.lastInsertRowId }); }
               } catch (e) {
                 console.error('[EmbalagemForm.duplicate]', e);
