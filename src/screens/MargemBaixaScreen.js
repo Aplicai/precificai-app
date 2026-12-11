@@ -117,7 +117,8 @@ export default function MargemBaixaScreen({ navigation }) {
       setCoefs({ dfPerc: safeNum(dfPerc), varPerc: safeNum(totalVar) });
     } catch (e) {
       console.error('[MargemBaixa.loadData]', e);
-      setLoadError(e?.message || 'Não foi possível carregar a análise de margem.');
+      // Auditoria Play 12/2026: mensagem técnica crua (e.message) não vai para a tela.
+      setLoadError('Não foi possível carregar a análise de margem. Confira a internet e tente de novo.');
     }
     setLoading(false);
   }
@@ -154,11 +155,14 @@ export default function MargemBaixaScreen({ navigation }) {
       setBulkPreviewVisible(false);
       await loadData();
       if (falha) {
-        throw new Error(`${aplicados} de ${previewViaveis.length} preços atualizados. Falhou em "${previewViaveis[aplicados]?.nome || ''}": ${falha?.message || 'erro'}`);
+        const err = new Error(`${aplicados} de ${previewViaveis.length} preços atualizados. Falhou em "${previewViaveis[aplicados]?.nome || ''}": ${falha?.message || 'erro'}`);
+        // Texto para a tela, sem o detalhe técnico (fica no console).
+        err.amigavel = `${aplicados} de ${previewViaveis.length} preços atualizados. Não deu para atualizar "${previewViaveis[aplicados]?.nome || ''}" — confira a internet e tente de novo.`;
+        throw err;
       }
     } catch (e) {
       console.error('[MargemBaixa.applyBulkUpdate]', e);
-      setBulkError(e?.message || 'Não foi possível aplicar o ajuste em massa.');
+      setBulkError(e?.amigavel || 'Não foi possível aplicar o ajuste. Confira a internet e tente de novo.');
     } finally {
       setBulkApplying(false);
     }

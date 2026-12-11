@@ -498,7 +498,7 @@ function MaisStack() {
       <Stack.Screen name="ComparativoCanais" component={ComparativoCanaisScreen} options={{ title: 'Comparativo Canais' }} />
       <Stack.Screen name="Termos" component={TermosScreen} options={{ title: 'Termos de Uso' }} />
       <Stack.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Política de Privacidade' }} />
-      <Stack.Screen name="FluxoCaixaDRE" component={FluxoCaixaDREScreen} options={{ title: 'Fluxo de Caixa + DRE' }} />
+      <Stack.Screen name="FluxoCaixaDRE" component={FluxoCaixaDREScreen} options={{ title: 'Fluxo de caixa' }} />
     </Stack.Navigator>
     </StackWithBanner>
   );

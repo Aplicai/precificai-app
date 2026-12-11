@@ -20,6 +20,7 @@ import { useRoute } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import usePlan from '../hooks/usePlan';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
 
 import RelatorioSimplesScreen from './RelatorioSimplesScreen';
 import RelatorioInsumosScreen from './RelatorioInsumosScreen';
@@ -35,6 +36,7 @@ export default function RelatoriosHubScreen({ navigation }) {
   // relatório com os próprios dados e a tela trava só a ação (ProPreviewBanner
   // em RelatorioInsumosScreen). Aqui fica só a tag "PRO" na aba.
   const { hasFeature } = usePlan();
+  const { isDesktop } = useResponsiveLayout();
   const initialTab = route?.params?.aba === 'insumos' ? 'insumos' : 'geral';
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -50,7 +52,9 @@ export default function RelatoriosHubScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.pageShell}>
-        {/* Page Header */}
+        {/* Page Header — no celular o cabeçalho da navegação já diz "Relatórios"
+            (auditoria Play 12/2026: título repetido ocupava espaço). */}
+        {isDesktop && (
         <View style={styles.pageHeader}>
           <View style={styles.pageHeaderIcon}>
             <Feather name="bar-chart-2" size={20} color={colors.primary} />
@@ -59,6 +63,7 @@ export default function RelatoriosHubScreen({ navigation }) {
             <Text style={styles.pageHeaderTitle}>Relatórios</Text>
           </View>
         </View>
+        )}
 
         {/* Tabs */}
         <View style={styles.tabsRow}>

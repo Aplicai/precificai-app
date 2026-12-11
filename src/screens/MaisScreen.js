@@ -37,7 +37,7 @@ const MENU_GROUPS = [
       {
         key: 'financeiro',
         title: 'Financeiro',
-        desc: 'Markup, despesas, faturamento e margem de lucro',
+        desc: 'Lucro, custos do mês e faturamento',
         icon: 'dollar-sign',
         set: 'feather',
         screen: 'FinanceiroMain',
@@ -213,8 +213,8 @@ export default function MaisScreen({ navigation }) {
           ...items,
           {
             key: 'fluxo_dre',
-            title: 'Fluxo de Caixa + DRE',
-            desc: 'Movimentações mensais e demonstrativo de resultados',
+            title: 'Fluxo de caixa e resultado do mês',
+            desc: 'Entradas e saídas do mês e quanto sobrou',
             icon: 'trending-up',
             set: 'feather',
             screen: 'FluxoCaixaDRE',
