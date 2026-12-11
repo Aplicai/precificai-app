@@ -9,6 +9,8 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { useAuth } from '../contexts/AuthContext';
 import BackToSettings from '../components/BackToSettings';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { TelaComTeclado } from '../components/TecladoNoModal';
+import { formatarTelefoneBR, digitosTelefone } from '../utils/telefoneBR';
 import {
   SEGMENTOS_SETUP, SEGMENTO_OUTRO, CHAVE_PERFIL_SETUP, chipDoSegmento, segmentoDoChip,
 } from '../utils/perfilSetup';
@@ -40,6 +42,14 @@ function veioDeConfiguracoes(navigation, route) {
   }
 }
 
+// Telefone salvo com 10/11 dígitos aparece com máscara; outro formato (ex.:
+// número estrangeiro) fica como foi salvo, para não cortar dígitos.
+function telefoneParaExibir(valor) {
+  const bruto = String(valor || '');
+  const n = digitosTelefone(bruto).length;
+  return n === 10 || n === 11 ? formatarTelefoneBR(bruto) : bruto;
+}
+
 export default function PerfilScreen({ navigation, route }) {
   const isSetup = route?.params?.setup || route?.name === 'ProfileSetup';
   const cameFromConfig = veioDeConfiguracoes(navigation, route);
@@ -62,6 +72,8 @@ export default function PerfilScreen({ navigation, route }) {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState(null);
   const saveTimerRef = useRef(null);
+  // Dados digitados que ainda esperam o autosave (600 ms). null = nada pendente.
+  const pendenteRef = useRef(null);
   const perfilRef = useRef(perfil);
   perfilRef.current = perfil;
 
@@ -71,6 +83,11 @@ export default function PerfilScreen({ navigation, route }) {
       loadAvatar();
       return () => {
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        // Saiu da tela antes dos 600 ms: grava o que foi digitado (antes se perdia).
+        const pendente = pendenteRef.current;
+        pendenteRef.current = null;
+        if (pendente) autoSave(pendente);
       };
     }, [user?.id])
   );
@@ -155,7 +172,7 @@ export default function PerfilScreen({ navigation, route }) {
         setPerfil({
           nome_negocio: row.nome_negocio || '',
           segmento: row.segmento || '',
-          telefone: row.telefone || '',
+          telefone: telefoneParaExibir(row.telefone),
         });
         // Segmento em texto livre (não é nenhum chip): abre o campo "Outro".
         if (chipDoSegmento(row.segmento) === SEGMENTO_OUTRO) setOutroAberto(true);
@@ -172,9 +189,13 @@ export default function PerfilScreen({ navigation, route }) {
   function updateField(key, value) {
     setPerfil(p => ({ ...p, [key]: value }));
     if (!loaded) return;
+    pendenteRef.current = { ...(pendenteRef.current || perfilRef.current), [key]: value };
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
-      autoSave({ ...perfilRef.current, [key]: value });
+      saveTimerRef.current = null;
+      const dados = pendenteRef.current || { ...perfilRef.current, [key]: value };
+      pendenteRef.current = null;
+      autoSave(dados);
     }, 600);
   }
 
@@ -216,6 +237,7 @@ export default function PerfilScreen({ navigation, route }) {
     // Grava já: o autosave espera 600 ms e o replace desmonta a tela, então a
     // última digitação (às vezes o segmento inteiro) se perdia.
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    pendenteRef.current = null;
     const dados = {
       ...perfil,
       nome_negocio: perfil.nome_negocio.trim(),
@@ -231,6 +253,7 @@ export default function PerfilScreen({ navigation, route }) {
 
   async function onPularPress() {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    pendenteRef.current = null;
     await marcarSetupVisto();
     navigation.replace('PrecoRapido');
   }
@@ -254,6 +277,7 @@ export default function PerfilScreen({ navigation, route }) {
   const inicial = nomeNegocio ? nomeNegocio.charAt(0).toUpperCase() : null;
 
   return (
+    <TelaComTeclado>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {/* APP-12/Auditoria 09/09: só mostra "Voltar para Configurações" quando a
@@ -413,7 +437,7 @@ export default function PerfilScreen({ navigation, route }) {
             <TextInput
               style={styles.input}
               value={perfil.telefone}
-              onChangeText={(v) => updateField('telefone', v)}
+              onChangeText={(v) => updateField('telefone', formatarTelefoneBR(v))}
               placeholder="(00) 00000-0000"
               placeholderTextColor={colors.placeholder}
               keyboardType="phone-pad"
@@ -475,6 +499,7 @@ export default function PerfilScreen({ navigation, route }) {
       </View>
     )}
     </View>
+    </TelaComTeclado>
   );
 }
 
