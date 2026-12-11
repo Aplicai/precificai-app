@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, TextInput, Platform, ActivityIndicator } from 'react-native';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import Constants from 'expo-constants';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -30,10 +31,14 @@ function veioDeConfiguracoes(navigation, route) {
 
 async function openExternal(url, onError) {
   try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported) {
-      onError?.('Não foi possível abrir este link no seu dispositivo.');
-      return;
+    // No Android 11+ canOpenURL('mailto:') dá false sem <queries> no manifesto,
+    // mesmo com app de e-mail instalado. No app: abre direto e trata o erro.
+    if (Platform.OS === 'web') {
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        onError?.('Não foi possível abrir este link no seu dispositivo.');
+        return;
+      }
     }
     await Linking.openURL(url);
   } catch (e) {
@@ -263,7 +268,8 @@ export default function SuporteScreen({ navigation, route }) {
   }, [searchText]);
 
   return (
-    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
+    <TelaComTeclado>
+    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
       {/* APP-12/Auditoria 09/09: só mostra "Voltar para Configurações" quando a
           tela foi mesmo aberta a partir de Configurações. */}
       {cameFromConfig && <BackToSettings navigation={navigation} />}
@@ -537,6 +543,7 @@ export default function SuporteScreen({ navigation, route }) {
 
       <View style={{ height: 40 }} />
     </ScrollView>
+    </TelaComTeclado>
   );
 }
 

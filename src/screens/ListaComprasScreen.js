@@ -344,7 +344,7 @@ export default function ListaComprasScreen({ navigation }) {
 
   async function exportarPDF() {
     if (gateLista()) return;
-    if (!lista || Platform.OS !== 'web') return;
+    if (!lista) return;
 
     // Sessão 28.50: puxa nome da empresa do `perfil` pra cabeçalho do PDF
     let nomeEmpresa = '';
@@ -405,6 +405,18 @@ export default function ListaComprasScreen({ navigation }) {
     </div>
     <div class="footer">Gerado por Precificaí - precificaiapp.com</div>
     </body></html>`;
+
+    // App instalado: o mesmo HTML vira PDF (expo-print) e vai para o compartilhar.
+    if (Platform.OS !== 'web') {
+      try {
+        const { compartilharPDF } = require('../services/arquivoNativo');
+        await compartilharPDF(html, 'lista-de-compras');
+      } catch (e) {
+        console.error('[ListaCompras.exportarPDF]', e);
+        setToast({ message: 'Não foi possível gerar o PDF.', icon: 'alert-circle' });
+      }
+      return;
+    }
 
     // M-3: defense-in-depth XSS — gerar via Blob URL (origem opaca) em vez de
     // window.open('', '_blank') + document.write (que herdaria origin do app

@@ -1,21 +1,26 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, Image } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, Image, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import appJson from '../../app.json';
+import { podeVenderNoApp } from '../utils/vendaNoApp';
 
 // Mesma fonte do rodapé de Configurações (app.json). Antes o fallback era '2.0.0'.
 const VERSION = Constants?.expoConfig?.version || Constants?.manifest?.version || appJson?.expo?.version || '';
 
 async function openExternal(url, onError) {
   try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported) {
-      onError?.('Não foi possível abrir este link no seu dispositivo.');
-      return;
+    // No Android 11+ canOpenURL('mailto:') dá false sem <queries> no manifesto,
+    // mesmo com app de e-mail instalado. No app: abre direto e trata o erro.
+    if (Platform.OS === 'web') {
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        onError?.('Não foi possível abrir este link no seu dispositivo.');
+        return;
+      }
     }
     await Linking.openURL(url);
   } catch (e) {
@@ -117,8 +122,9 @@ export default function SobreScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Funcionalidades avançadas</Text>
         <Text style={styles.cardText}>
-          Delivery, combos e Ranking de Produtos fazem parte do plano Pro. Você vê e assina
-          os planos em Configurações, na opção Conta e Segurança.
+          {podeVenderNoApp()
+            ? 'Delivery, combos e Ranking de Produtos fazem parte do plano Pro. Você vê e assina os planos em Configurações, na opção Conta e Segurança.'
+            : 'Delivery, combos e Ranking de Produtos fazem parte do plano Pro.'}
         </Text>
         {FEATURES_AVANCADAS.map((f, i) => (
           <View key={`adv-${i}`} style={styles.featureRow}>
@@ -136,6 +142,8 @@ export default function SobreScreen() {
       {/* Contato */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Contato e Suporte</Text>
+        {/* App instalado: sem link para o site (lá tem os planos; política das lojas). */}
+        {podeVenderNoApp() && (
         <TouchableOpacity
           style={styles.linkRow}
           onPress={() => handleLink('https://www.precificaiapp.com')}
@@ -147,6 +155,7 @@ export default function SobreScreen() {
           <Text style={styles.linkText}>www.precificaiapp.com</Text>
           <Feather name="external-link" size={14} color={colors.disabled} />
         </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={styles.linkRow}
           onPress={() => handleLink('mailto:contato@precificaiapp.com')}

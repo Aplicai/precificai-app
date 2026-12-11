@@ -353,7 +353,9 @@ export default function ConfiguracoesScreen({ navigation }) {
           onPress={async () => {
             try {
               const { isCsvExportSupported } = await import('../utils/exportCsv');
-              if (!isCsvExportSupported()) {
+              // App instalado: grava o arquivo e abre o compartilhar (ver abaixo).
+              const nativo = Platform.OS !== 'web';
+              if (!nativo && !isCsvExportSupported()) {
                 Alert.alert('Export CSV', 'Disponível só no navegador. Acesse pelo computador pra baixar.');
                 return;
               }
@@ -439,6 +441,12 @@ export default function ConfiguracoesScreen({ navigation }) {
               }
               if (secoesNaoVazias === 0) {
                 Alert.alert('Sem dados', 'Não há dados pra exportar ainda. Cadastre ingredientes e produtos primeiro.');
+                return;
+              }
+              if (nativo) {
+                const { compartilharCSV } = require('../services/arquivoNativo');
+                const ok = await compartilharCSV(`precificai-completo-${new Date().toISOString().slice(0, 10)}`, csv);
+                if (!ok) Alert.alert('Exportar CSV', 'Este aparelho não permite compartilhar arquivos.');
                 return;
               }
               // Download via blob URL

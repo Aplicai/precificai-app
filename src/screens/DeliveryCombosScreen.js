@@ -693,34 +693,45 @@ export default function DeliveryCombosScreen() {
       // pergunta confirmação. Antes fechava direto.
       const hasContent = novoCombo.nome.trim() || novoCombo.itens.length > 0 || String(novoCombo.preco_venda || '').trim();
       if (hasContent) {
-        const ok = Platform.OS === 'web'
-          ? (typeof window !== 'undefined' ? window.confirm('Descartar este combo? O que você preencheu será perdido.') : true)
-          : true;
-        if (!ok) return; // user cancelou
-      }
-      if (novoCombo.nome.trim() || novoCombo.itens.length > 0) {
-        // Check if name is empty but has items (incomplete)
-        if (!novoCombo.nome.trim()) {
-          setShowIncompleteModal(true);
+        if (Platform.OS !== 'web') {
+          // App instalado: mesma pergunta do navegador (antes fechava direto).
+          Alert.alert('Descartar este combo?', 'O que você preencheu será perdido.', [
+            { text: 'Continuar editando', style: 'cancel' },
+            { text: 'Descartar', style: 'destructive', onPress: fecharComboNovo },
+          ]);
           return;
         }
-        // Has name, just close (unsaved new combo)
-        setShowComboModal(false);
-        setEditingCombo(null);
-        setNovoCombo({ nome: '', preco_venda: '', itens: [] });
-        // Sessão 28.51: limpa draft persistido
-        try {
-          const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-          AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
-        } catch (_) {}
-      } else {
-        setShowComboModal(false);
-        setEditingCombo(null);
-        try {
-          const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-          AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
-        } catch (_) {}
+        const ok = typeof window !== 'undefined' ? window.confirm('Descartar este combo? O que você preencheu será perdido.') : true;
+        if (!ok) return; // user cancelou
       }
+      fecharComboNovo();
+    }
+  }
+
+  // Fecha o modal de combo novo (sem confirmação; quem chama já perguntou).
+  function fecharComboNovo() {
+    if (novoCombo.nome.trim() || novoCombo.itens.length > 0) {
+      // Check if name is empty but has items (incomplete)
+      if (!novoCombo.nome.trim()) {
+        setShowIncompleteModal(true);
+        return;
+      }
+      // Has name, just close (unsaved new combo)
+      setShowComboModal(false);
+      setEditingCombo(null);
+      setNovoCombo({ nome: '', preco_venda: '', itens: [] });
+      // Sessão 28.51: limpa draft persistido
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
+      } catch (_) {}
+    } else {
+      setShowComboModal(false);
+      setEditingCombo(null);
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
+      } catch (_) {}
     }
   }
 
@@ -1254,6 +1265,7 @@ export default function DeliveryCombosScreen() {
         visible={showComboModal && isFocused}
         transparent
         animationType={isDesktop ? 'fade' : 'slide'}
+        onRequestClose={handleCloseModal}
       >
         <TouchableOpacity
           style={[
@@ -1895,7 +1907,7 @@ export default function DeliveryCombosScreen() {
       </Modal>
 
       {/* Modal de campos incompletos */}
-      <Modal visible={showIncompleteModal} transparent animationType="fade">
+      <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.incompleteOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>

@@ -20,7 +20,7 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
   // Sessão 28.6 — tokens de densidade aplicados aos botões e padding interno.
   const { buttonHeight, cardPadding } = useListDensity();
   return (
-    <Modal visible={shouldShow} transparent animationType="fade">
+    <Modal visible={shouldShow} transparent animationType="fade" onRequestClose={onCancel}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onCancel}>
         <TouchableOpacity activeOpacity={1} style={[styles.content, isMobile && styles.contentMobile, { padding: cardPadding }]} onPress={() => {}}>
           <Text style={styles.title}>{shown.titulo || 'Confirmar Exclusão'}</Text>

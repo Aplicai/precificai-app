@@ -14,6 +14,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, ScrollView } from 'react-native';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -27,6 +28,7 @@ import { authLinkReady, getAuthLinkResult } from '../services/authLinkHandler';
 
 export default function ResetPasswordScreen({ navigation }) {
   const { clearPasswordRecovery } = useAuth();
+  const topoSeguro = useTopoSeguro();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -109,6 +111,7 @@ export default function ResetPasswordScreen({ navigation }) {
   if (hasRecoverySession === null) {
     return (
       <View style={styles.center}>
+        <StatusBarDaTela />
         <ActivityIndicator color={colors.primary} size="large" />
         <Text style={styles.checkingText}>Verificando link de recuperação...</Text>
       </View>
@@ -118,6 +121,7 @@ export default function ResetPasswordScreen({ navigation }) {
   if (!hasRecoverySession) {
     return (
       <View style={styles.center}>
+        <StatusBarDaTela />
         <View style={styles.errorIconCircle}>
           <Feather name="alert-circle" size={32} color={colors.error} />
         </View>
@@ -150,6 +154,7 @@ export default function ResetPasswordScreen({ navigation }) {
   if (done) {
     return (
       <View style={styles.center}>
+        <StatusBarDaTela />
         <View style={styles.successIconCircle}>
           <Feather name="check" size={32} color="#fff" />
         </View>
@@ -161,7 +166,8 @@ export default function ResetPasswordScreen({ navigation }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={[styles.container, { paddingTop: spacing.md + topoSeguro }]}>
+      <StatusBarDaTela />
       <View style={styles.card}>
         <View style={styles.iconCircle}>
           <Feather name="lock" size={24} color={colors.primary} />

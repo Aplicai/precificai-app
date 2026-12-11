@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   },
   formulaText: {
     fontSize: fonts.small,
-    fontFamily: Platform.OS === 'web' ? 'monospace' : 'Courier',
+    fontFamily: Platform.select({ ios: 'Courier', android: 'monospace', default: 'monospace' }),
     color: colors.text,
     lineHeight: 20,
   },

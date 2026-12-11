@@ -12,6 +12,8 @@
  *       (onPedirAssinatura, disparado pelo supabaseDb e pelos botões "Novo").
  * Todos abrem o UpgradeModal: o pagamento cria uma assinatura nova no Asaas e o
  * asaas-webhook remove a antiga (sem cobrança em dobro).
+ * No app instalado (podeVenderNoApp() === false) não há botão de assinar nem
+ * popup diário; o popup só explica o só leitura quando alguém tenta gravar.
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
@@ -20,53 +22,20 @@ import { Feather } from '@expo/vector-icons';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
 import { UPGRADE_HIGHLIGHTS } from '../config/plans';
-import { DIAS_AVISO_FORTE, textoDiasRestantes } from '../utils/acesso';
-import { calcPagamentoFalhou, devePopup, diaLocal, textosPagamentoFalhou } from '../utils/pagamentoFalhou';
+import { devePopup, diaLocal } from '../utils/pagamentoFalhou';
+import { montarAviso } from '../utils/avisoAcesso';
+import { podeVenderNoApp } from '../utils/vendaNoApp';
 import { onPedirAssinatura } from '../utils/somenteLeitura';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 const CHAVE_POPUP = 'aviso_acesso_dia';
 
-/** Textos e cor do aviso para a situação atual; null = nada a avisar. */
-function montarAviso(acesso, planStatus, planExpiresAt) {
-  if (acesso.modo === 'leitura') {
-    if (acesso.motivo === 'pagamento_falhou') {
-      const t = textosPagamentoFalhou({ expirou: true, venc: '' });
-      return { tom: 'erro', faixa: 'Seu pagamento não passou. A conta está só para leitura.', titulo: t.titulo, mensagem: t.mensagem, popupDiario: true };
-    }
-    return {
-      tom: 'erro',
-      faixa: 'Seu teste grátis acabou. Você pode ver tudo, mas para editar precisa assinar.',
-      titulo: 'Seu teste grátis acabou',
-      mensagem: 'Seus ingredientes, produtos e preços continuam salvos e você pode consultá-los. Para criar e editar de novo, assine o Pro.',
-      popupDiario: true,
-    };
-  }
-  if (acesso.modo === 'teste') {
-    const prazo = textoDiasRestantes(acesso.diasRestantes);
-    return {
-      tom: acesso.diasRestantes <= DIAS_AVISO_FORTE ? 'alerta' : 'leve',
-      faixa: `Teste grátis: ${prazo}. Depois, a conta fica só para leitura até você assinar.`,
-      chip: `Teste grátis: ${prazo}`,
-      titulo: 'Continue com tudo liberado',
-      mensagem: `Seu teste grátis termina em breve (${prazo}). Assine o Pro para continuar criando e editando sem interrupção.`,
-      popupDiario: false,
-    };
-  }
-  // Pago, mas a cobrança venceu e ainda está no período pago.
-  const pf = calcPagamentoFalhou({ status: planStatus, expiresAt: planExpiresAt });
-  if (pf && !pf.expirou) {
-    const venc = pf.venceEm ? pf.venceEm.toLocaleDateString('pt-BR') : '';
-    const t = textosPagamentoFalhou({ expirou: false, venc });
-    return { tom: 'erro', faixa: t.faixa, titulo: t.titulo, mensagem: t.mensagem, popupDiario: true };
-  }
-  return null;
-}
-
 export default function AcessoAviso({ modo = 'faixa' }) {
   const { acesso, planStatus, planExpiresAt, planCiclo } = usePlan();
   const [aberto, setAberto] = useState(false);
-  const aviso = montarAviso(acesso, planStatus, planExpiresAt);
+  // App instalado (Google Play / App Store): só informa, sem botão de assinar.
+  const vende = podeVenderNoApp();
+  const aviso = montarAviso(acesso, planStatus, planExpiresAt, vende);
 
   // Popup: 1x por dia quando há algo sério, e sempre que tentarem gravar no só leitura.
   useEffect(() => {
@@ -96,6 +65,8 @@ export default function AcessoAviso({ modo = 'faixa' }) {
       title={aviso?.titulo || 'Assine o Pro'}
       message={aviso?.mensagem}
       highlights={UPGRADE_HIGHLIGHTS}
+      nativeTitle={aviso?.titulo || 'Sua conta está só para leitura'}
+      nativeMessage={aviso?.mensagem}
     />
   );
 
@@ -104,6 +75,14 @@ export default function AcessoAviso({ modo = 'faixa' }) {
 
   if (modo === 'chip') {
     if (acesso.modo !== 'teste' || aviso.tom !== 'leve') return null;
+    if (!vende) {
+      return (
+        <View style={styles.chip} accessibilityRole="text">
+          <Feather name="clock" size={14} color="#004D47" />
+          <Text style={styles.chipTexto}>{aviso.chip}</Text>
+        </View>
+      );
+    }
     return (
       <View>
         <TouchableOpacity style={styles.chip} onPress={() => setAberto(true)} activeOpacity={0.8}
@@ -124,6 +103,7 @@ export default function AcessoAviso({ modo = 'faixa' }) {
     <View style={[styles.faixa, erro ? styles.faixaErro : styles.faixaAlerta]} accessibilityRole="alert">
       <Feather name={erro ? 'alert-circle' : 'clock'} size={18} color={erro ? '#B42318' : '#B45309'} style={{ marginRight: spacing.sm }} />
       <Text style={[styles.texto, { color: erro ? '#912018' : '#92400E' }]}>{aviso.faixa}</Text>
+      {vende && (
       <TouchableOpacity
         style={[styles.btn, { backgroundColor: erro ? '#B42318' : '#B45309' }]}
         onPress={() => setAberto(true)}
@@ -133,7 +113,8 @@ export default function AcessoAviso({ modo = 'faixa' }) {
       >
         <Text style={styles.btnText}>Assinar</Text>
       </TouchableOpacity>
-      {modal}
+      )}
+      {vende && modal}
     </View>
   );
 }

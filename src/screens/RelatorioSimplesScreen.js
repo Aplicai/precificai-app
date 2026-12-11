@@ -414,7 +414,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   }
 
   function baixarRelatorio() {
-    if (!data || Platform.OS !== 'web') return;
+    if (!data) return;
 
     const sections = [];
 
@@ -569,6 +569,16 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     <p class="footer">Gerado por Precificaí · www.precificaiapp.com</p>
     </body></html>`;
 
+    // App instalado: o mesmo HTML vira PDF (expo-print) e vai para o compartilhar.
+    if (Platform.OS !== 'web') {
+      const { compartilharPDF } = require('../services/arquivoNativo');
+      compartilharPDF(html, 'relatorio-precificai').catch((e) => {
+        console.error('[RelatorioSimples.pdf]', e);
+        try { require('../utils/toastBus').showToast('Não foi possível gerar o relatório.', 'alert-circle', 3500); } catch (_) {}
+      });
+      return;
+    }
+
     // M-3: defense-in-depth XSS — Blob URL (origin opaca) substitui o antigo
     // window.open('', '_blank') + document.write (que herdava origin do app
     // e poderia expor token Supabase em localStorage se algum escape falhasse).
@@ -716,8 +726,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         </View>
       )}
 
-      {/* Download button */}
-      {Platform.OS === 'web' && (
+      {/* Download button (web: impressão / app: PDF no compartilhar) */}
+      {(
         <TouchableOpacity
           style={styles.downloadBtn}
           activeOpacity={0.7}
@@ -726,7 +736,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           accessibilityLabel="Baixar relatório completo em PDF"
         >
           <Feather name="download" size={16} color="#fff" />
-          <Text style={styles.downloadBtnText}>Baixar Relatório Completo</Text>
+          <Text style={styles.downloadBtnText}>{Platform.OS === 'web' ? 'Baixar Relatório Completo' : 'Relatório completo em PDF'}</Text>
         </TouchableOpacity>
       )}
 
@@ -740,7 +750,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           accessibilityLabel="Compartilhar resumo do relatório"
         >
           <Feather name="share-2" size={16} color="#fff" />
-          <Text style={styles.downloadBtnText}>Compartilhar</Text>
+          <Text style={styles.downloadBtnText}>Compartilhar resumo</Text>
         </TouchableOpacity>
       )}
 

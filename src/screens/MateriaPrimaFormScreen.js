@@ -37,6 +37,7 @@ import { formatDecimalBR, formatMoneyBR, liquidaEfetiva, aproveitamentoPercent, 
 // + resultado "Isso dá R$ 5,00 por kg". Helpers puros testados em
 // __tests__/compraSentence.test.mjs. As colunas salvas NÃO mudaram.
 import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBase, mensagensErroCompra } from '../utils/compraSentence';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const CATEGORY_COLORS = [
   colors.primary, colors.accent, colors.coral, colors.purple,
@@ -1467,7 +1468,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       </View>
 
       {/* Modal de seleção / criação de subcategoria */}
-      <Modal visible={catPickerVisible} transparent animationType="fade">
+      <Modal visible={catPickerVisible} transparent animationType="fade" onRequestClose={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
 
@@ -1475,7 +1477,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               <>
                 <Text style={styles.modalTitle}>Categoria</Text>
 
-                <ScrollView style={{ maxHeight: 300 }}>
+                <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => (
                     <TouchableOpacity
                       key={c.id}
@@ -1543,6 +1545,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal
@@ -1556,7 +1559,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       />
 
       {/* Modal de campos incompletos */}
-      <Modal visible={showUnsavedModal} transparent animationType="fade">
+      <Modal visible={showUnsavedModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={[styles.incompleteIconCircle, { backgroundColor: colors.primary + '15' }]}>
@@ -1582,7 +1585,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      <Modal visible={showIncompleteModal} transparent animationType="fade">
+      <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>

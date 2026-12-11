@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
+import { useTopoSeguro } from '../components/TelaSemCabecalho';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
@@ -16,6 +18,7 @@ const LOGIN_TIMEOUT_MS = 30000;
 
 export default function LoginScreen({ navigation }) {
   const { signIn, signInWithGoogle, setRememberMe, resendConfirmation } = useAuth();
+  const topoSeguro = useTopoSeguro();
   // E-mail ainda não confirmado: guarda o endereço pra oferecer "Reenviar".
   const [naoConfirmado, setNaoConfirmado] = useState(null); // email | null
   const [reenvio, setReenvio] = useState({ estado: 'idle', espera: 0, erro: '' }); // idle | enviando | enviado
@@ -162,7 +165,7 @@ export default function LoginScreen({ navigation }) {
   const googleDisabled = googleLoading || loading;
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         <View style={styles.logoArea}>
           <Image

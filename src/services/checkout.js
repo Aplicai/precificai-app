@@ -5,19 +5,19 @@
 //      chave secreta e identifica o usuário pelo JWT — o app NUNCA manda userId
 //      nem toca na chave do Asaas).
 //   2. Recebe a URL de checkout hospedada do Asaas.
-//   3. Abre a URL no navegador (web: nova aba / nativo: navegador externo).
+//   3. Abre a URL numa nova aba do navegador (só no web; o app instalado não vende).
 //   4. O cliente paga na página do Asaas; o webhook ativa o plano.
 //
 // Uso:
 //   const r = await startCheckout('pro', 'mensal');
 //   if (!r.ok) showError(r.error);
 
-import { Platform, Linking } from 'react-native';
 import { supabase } from '../config/supabase';
 import { syncPlanFromServer, getSubscriptionInfo, getPlan } from '../hooks/usePlan';
 import { showToast } from '../utils/toastBus';
 import { aguardarAtivacao } from '../utils/aguardarAtivacao';
 import { trackEvent } from '../utils/marketing';
+import { podeVenderNoApp, AVISO_EM_BREVE } from '../utils/vendaNoApp';
 
 // Só uma espera por vez: clicar em "Assinar" duas vezes não pode deixar dois
 // laços consultando o servidor em paralelo. O número identifica a espera viva.
@@ -91,6 +91,11 @@ async function observarAtivacao(marcaAntes) {
  *   oferecer um botão pra abrir a `url` num gesto do usuário.
  */
 export async function startCheckout(plano, ciclo) {
+  // App instalado: a Google Play / App Store proíbem abrir pagamento fora da
+  // loja. O UpgradeModal nem mostra o botão; esta trava é a segunda barreira.
+  if (!podeVenderNoApp()) {
+    return { ok: false, error: AVISO_EM_BREVE };
+  }
   try {
     // Precisa estar logado (a function exige JWT). Confirma antes de chamar.
     const { data: { session } } = await supabase.auth.getSession();
@@ -122,12 +127,7 @@ export async function startCheckout(plano, ciclo) {
     // Abre o checkout hospedado. No web, bloqueador de pop-up devolve null em
     // silêncio — antes o modal fechava e a pessoa ficava sem o pagamento.
     const url = data.url;
-    let aberto = true;
-    if (Platform.OS === 'web') {
-      aberto = abrirNovaAba(url);
-    } else {
-      await Linking.openURL(url);
-    }
+    const aberto = abrirNovaAba(url);
 
     trackEvent('InitiateCheckout', { content_name: `${plano}_${ciclo}`, currency: 'BRL' });
 

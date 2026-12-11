@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calculations';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import {
@@ -29,6 +30,7 @@ import { getDatabase } from '../database/database';
 import { rowsOrThrow, isErrorResult, firstOrThrow } from '../database/dbResult';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import { isPlanRejection } from '../utils/planGate';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 const MAX_ITENS = 150;
 
@@ -100,6 +102,7 @@ function montarLinhas(itens, materias, embalagens) {
 
 export default function ImportarNotaScreen({ navigation }) {
   const [passo, setPasso] = useState('escolher'); // escolher | lendo | revisar | pronto
+  const topoSeguro = useTopoSeguro();
   const [erro, setErro] = useState(null);
   const [base, setBase] = useState({ materias: [], embalagens: [], catInsumos: [], ok: false, carregando: true });
   const [linhas, setLinhas] = useState([]);
@@ -403,7 +406,8 @@ export default function ImportarNotaScreen({ navigation }) {
 
   return (
     <View style={styles.tela}>
-      <View style={styles.topo}>
+      <StatusBarDaTela />
+      <View style={[styles.topo, topoSeguro ? { paddingTop: spacing.sm + topoSeguro } : null]}>
         <TouchableOpacity onPress={voltar} style={styles.voltar} accessibilityRole="button" accessibilityLabel="Voltar">
           <Feather name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
@@ -598,6 +602,7 @@ export default function ImportarNotaScreen({ navigation }) {
       ) : null}
 
       <Modal visible={picker != null} transparent animationType="fade" onRequestClose={() => setPicker(null)}>
+        <TecladoNoModal>
         <Pressable style={styles.fundo} onPress={() => setPicker(null)} accessibilityRole="button" accessibilityLabel="Fechar">
           <Pressable style={styles.folha} onPress={() => {}}>
             {picker != null && linhas[picker] ? (
@@ -651,6 +656,7 @@ export default function ImportarNotaScreen({ navigation }) {
             ) : null}
           </Pressable>
         </Pressable>
+        </TecladoNoModal>
       </Modal>
     </View>
   );

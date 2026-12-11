@@ -38,6 +38,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { showToast } from '../utils/toastBus';
 import { isDbErrorResult } from '../database/supabaseDb';
 import useFeatureFlags from '../hooks/useFeatureFlags';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // ---------- helpers ----------
 
@@ -648,6 +649,7 @@ export default function FluxoCaixaDREScreen() {
 
       {/* ===== Modal cadastro / edição ===== */}
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
+        <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -658,7 +660,7 @@ export default function FluxoCaixaDREScreen() {
                 <Feather name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 520 }}>
+            <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 520 }}>
               {/* Data */}
               <Text style={styles.fieldLabel}>Data</Text>
               {Platform.OS === 'web' ? (
@@ -777,6 +779,7 @@ export default function FluxoCaixaDREScreen() {
             </View>
           </View>
         </View>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal

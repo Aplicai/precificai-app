@@ -28,6 +28,8 @@
  */
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions } from '@react-navigation/native';
@@ -74,6 +76,7 @@ function LinhaParte({ cor, texto, valor }) {
 
 export default function PrecoRapidoScreen({ navigation, route }) {
   const proximo = !!route?.params?.proximo;
+  const topoSeguro = useTopoSeguro();
   const [nome, setNome] = useState('');
   const [custoReceita, setCustoReceita] = useState('');
   const [rendimento, setRendimento] = useState('');
@@ -298,7 +301,8 @@ export default function PrecoRapidoScreen({ navigation, route }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.tela} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.tela, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
+      <StatusBarDaTela />
       <ScrollView contentContainerStyle={styles.conteudo} keyboardShouldPersistTaps="handled">
         <View style={styles.coluna}>
           {proximo ? (
@@ -310,10 +314,13 @@ export default function PrecoRapidoScreen({ navigation, route }) {
             <>
               <Text style={styles.titulo}>Seu preço em 30 segundos</Text>
               <Text style={styles.subtitulo}>Só números que você sabe de cabeça. Não sabe o custo? O app monta a receita com você.</Text>
+              {/* O vídeo só toca no web; no app a tela Como funciona volta sozinha. */}
+              {Platform.OS === 'web' && (
               <TouchableOpacity style={styles.videoLink} onPress={() => navigation.navigate('ComoFunciona')} accessibilityRole="button">
                 <Feather name="play-circle" size={15} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.linkTexto}>Ver como funciona (1 min)</Text>
               </TouchableOpacity>
+              )}
             </>
           )}
 

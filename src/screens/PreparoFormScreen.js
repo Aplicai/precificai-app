@@ -28,6 +28,7 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 // Sessão 28.8 — exibe nome+marca p/ distinguir insumos com mesmo nome
 import { formatInsumoLabel, formatIngLabel } from '../utils/formatInsumo';
 import { UNIDADES_MEDIDA, formatCurrency, calcCustoIngrediente, calcCustoPreparo, parseDecimalBR, calcCustoPorKgPreparo } from '../utils/calculations';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // Cores para categorias no picker
 const CATEGORY_COLORS = [
@@ -1262,7 +1263,8 @@ export default function PreparoFormScreen({ route, navigation }) {
       )}
 
       {/* Modal de seleção / criação de subcategoria */}
-      <Modal visible={catPickerVisible} transparent animationType="fade">
+      <Modal visible={catPickerVisible} transparent animationType="fade" onRequestClose={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
 
@@ -1270,7 +1272,7 @@ export default function PreparoFormScreen({ route, navigation }) {
               <>
                 <Text style={styles.modalTitle}>Subcategoria</Text>
 
-                <ScrollView style={{ maxHeight: 300 }}>
+                <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => {
                     const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
                     return (
@@ -1341,12 +1343,14 @@ export default function PreparoFormScreen({ route, navigation }) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       {/* Modal Quantity Prompt — key força remontagem do TextInput a cada novo
           prompt, garantindo que não fique nem rastros visuais nem do input nativo
           do último insumo adicionado (bug Área 4). */}
       <Modal visible={!!quantityPrompt} transparent animationType="fade" onRequestClose={() => { setQuantityPrompt(null); setPickerResetKey(k => k + 1); }}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setQuantityPrompt(null); setPickerResetKey(k => k + 1); }}>
           <TouchableOpacity activeOpacity={1} style={[styles.modalContent, { maxWidth: 360 }]} onPress={() => {}}>
             {quantityPrompt && (
@@ -1377,6 +1381,7 @@ export default function PreparoFormScreen({ route, navigation }) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal
@@ -1390,7 +1395,7 @@ export default function PreparoFormScreen({ route, navigation }) {
       />
 
       {/* Modal de campos incompletos */}
-      <Modal visible={showIncompleteModal} transparent animationType="fade">
+      <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>

@@ -5,6 +5,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { parseDecimalBROrZero, parseMoneyBROrZero } from '../utils/calculations';
+import TecladoNoModal from './TecladoNoModal';
 
 /**
  * BulkPriceAdjustModal — modal de reajuste de preço em massa.
@@ -54,7 +55,8 @@ export default function BulkPriceAdjustModal({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
+      <TecladoNoModal>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={handleCancel}>
         <TouchableOpacity activeOpacity={1} style={styles.card} onPress={() => {}}>
           <View style={styles.header}>
@@ -138,6 +140,7 @@ export default function BulkPriceAdjustModal({
           </View>
         </TouchableOpacity>
       </TouchableOpacity>
+      </TecladoNoModal>
     </Modal>
   );
 }

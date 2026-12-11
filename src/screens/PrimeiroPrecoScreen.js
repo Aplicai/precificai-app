@@ -21,6 +21,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, KeyboardAvoidingView } from 'react-native';
+import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { CommonActions } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -55,6 +57,7 @@ async function pedirLinkAcesso() {
 
 export default function PrimeiroPrecoScreen({ navigation, route }) {
   const params = route?.params || {};
+  const topoSeguro = useTopoSeguro();
   const [produto, setProduto] = useState(() => (
     params.nome && Number(params.preco) > 0 ? { nome: String(params.nome), preco: Number(params.preco) } : null
   ));
@@ -169,7 +172,8 @@ export default function PrimeiroPrecoScreen({ navigation, route }) {
   const salvandoWhats = whats.estado === 'salvando';
 
   return (
-    <KeyboardAvoidingView style={styles.tela} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.tela, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
+      <StatusBarDaTela />
       <ScrollView contentContainerStyle={styles.conteudo} keyboardShouldPersistTaps="handled">
         <View style={styles.coluna}>
           {/* a) Preço salvo */}

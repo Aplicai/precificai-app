@@ -1034,7 +1034,7 @@ export default function KitInicioScreen({ navigation, route }) {
       )}
 
       {/* Sessão 28.9 — Modal de progresso da aplicação do kit */}
-      <Modal visible={!!progressStep} transparent animationType="fade">
+      <Modal visible={!!progressStep} transparent animationType="fade" onRequestClose={() => { if (progressStep === 'sucesso') setProgressStep(null); }}>
         <View style={styles.progressOverlay}>
           <View style={styles.progressCard}>
             {progressStep === 'sucesso' ? (

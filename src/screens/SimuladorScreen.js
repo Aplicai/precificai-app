@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, Platform, Alert } from 'react-native';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
@@ -628,9 +629,11 @@ export default function SimuladorScreen({ navigation }) {
         })}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <TelaComTeclado>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         {activeTab === 'ese' ? renderEseTab() : renderMetaTab()}
       </ScrollView>
+      </TelaComTeclado>
     </View>
   );
 }

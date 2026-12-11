@@ -13,6 +13,8 @@
  * delivery_config: new row violates…", a pessoa lê o motivo real.
  */
 
+import { semVenda, MSG_SOMENTE_LEITURA_APP } from './vendaNoAppRegras';
+
 // Desde 10/12/2026 não existe mais plano Grátis: depois do teste de 7 dias a
 // conta fica só leitura (migration 20261210120000_teste_gratis.sql). Recusa
 // do servidor = conta só leitura, em qualquer tabela.
@@ -34,7 +36,8 @@ export function isPlanRejection(err) {
 
 /** Mensagem amigável pra recusa por plano ao gravar em `table`. */
 export function planRejectionMessage(_table) {
-  return MSG_SOMENTE_LEITURA;
+  // App instalado: sem "Assine" (política das lojas; ver vendaNoAppRegras).
+  return semVenda(MSG_SOMENTE_LEITURA, MSG_SOMENTE_LEITURA_APP);
 }
 
 /** Erro pronto pra lançar: mensagem amigável + marca `planRejected`. */
@@ -52,7 +55,7 @@ export function planRejectionError(table) {
  */
 export function mensagemErroSalvar(err, fallback) {
   if (isPlanRejection(err)) {
-    return err?.planRejected && err?.message ? err.message : MSG_RECURSO_PRO;
+    return err?.planRejected && err?.message ? err.message : planRejectionMessage();
   }
   return fallback;
 }

@@ -274,11 +274,13 @@ export default function ExportPDFScreen({ navigation }) {
       if (fichas.length === 0) {
         if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
         if (Platform.OS === 'web') alert('Nenhuma receita base válida foi encontrada para exportar.');
+        else { setExportError('Nenhuma receita base válida foi encontrada para exportar.'); setTimeout(() => setExportError(null), 4000); }
         return;
       }
 
       const html = buildPreparosHTML(fichas, perfil, incluirAdicionais);
-      exportarPDF(html, preOpenedWindow);
+      if (Platform.OS !== 'web') await exportarPDFNativo(html);
+      else exportarPDF(html, preOpenedWindow);
     } catch (e) {
       // Audit P0: alert exibia stack trace para usuário final. Agora msg amigável + log.
       console.error('[ExportPDF.handleExportPreparos]', e);
@@ -506,7 +508,8 @@ export default function ExportPDFScreen({ navigation }) {
       }
 
       const html = buildHTML(fichas, perfil, config, incluirAdicionais);
-      exportarPDF(html, preOpenedWindow);
+      if (Platform.OS !== 'web') await exportarPDFNativo(html);
+      else exportarPDF(html, preOpenedWindow);
     } catch (e) {
       // Audit P0: alert com e.message não é amigável.
       console.error('[ExportPDF.handleExport]', e);
@@ -689,19 +692,8 @@ export default function ExportPDFScreen({ navigation }) {
 
       {/* Sticky bottom CTA — Exportar PDF */}
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">
-        {Platform.OS !== 'web' ? (
-          // P1 — A geração de PDF depende 100% de APIs de navegador (exportarPDF
-          // faz `if (Platform.OS !== 'web') return;` e expo-print NÃO está no
-          // projeto). No app nativo o botão funcional só produzia falha silenciosa
-          // (spinner sem nada acontecer). Mesmo padrão do Export CSV: desabilita e
-          // avisa que o recurso é exclusivo do navegador. NÃO implementar expo-print.
-          <View style={[styles.exportBtn, styles.exportBtnDisabled]} accessibilityRole="text">
-            <Feather name="monitor" size={18} color="#fff" />
-            <Text style={styles.exportBtnText}>
-              Exportar PDF · disponível no navegador
-            </Text>
-          </View>
-        ) : (
+        {/* Web: diálogo de impressão (exportarPDF). App instalado: o mesmo HTML
+            vira PDF com expo-print e vai para o compartilhar (exportarPDFNativo). */}
           <TouchableOpacity
             style={[styles.exportBtn, selectedCount === 0 && styles.exportBtnDisabled]}
             onPress={handleExport}
@@ -736,7 +728,6 @@ export default function ExportPDFScreen({ navigation }) {
               </>
             )}
           </TouchableOpacity>
-        )}
       </View>
 
       {/* Planos (Fase 0) — popup ao tentar exportar PDF sem plano Pro */}
@@ -1412,8 +1403,15 @@ function buildPreparosHTML(fichas, perfil, incluirAdicionais = true) {
 </html>`;
 }
 
+// App instalado: HTML → PDF (expo-print) → compartilhar. Erros sobem para o
+// catch de quem chamou (mensagem amigável na tela).
+async function exportarPDFNativo(htmlContent) {
+  const { compartilharPDF } = require('../services/arquivoNativo');
+  await compartilharPDF(htmlContent, 'ficha-tecnica');
+}
+
 function exportarPDF(htmlContent, preOpenedWindow) {
-  // Native (iOS/Android via Expo) usa expo-print em outro caminho — preservado.
+  // Native (iOS/Android) usa exportarPDFNativo (expo-print + compartilhar).
   // Aqui tratamos APENAS Platform.OS === 'web'.
   if (Platform.OS !== 'web') return;
 

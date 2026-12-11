@@ -13,6 +13,7 @@ import {
   View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
   ActivityIndicator, Alert, Platform, KeyboardAvoidingView,
 } from 'react-native';
+import { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
@@ -207,7 +208,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
   return (
     <ModalFormWrapper title="Ajuste de Estoque" onClose={() => voltar()}>
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         {loadError && (
           <View style={styles.errorBanner}>
             <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />

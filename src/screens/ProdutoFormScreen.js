@@ -42,6 +42,7 @@ import usePlan from '../hooks/usePlan';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const UNIDADES_TEMPO = [
   { label: 'Minutos', value: 'Minutos' },
@@ -2393,13 +2394,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
       )}
 
       {/* Modal de seleção / criação de categoria */}
-      <Modal visible={catPickerVisible} transparent animationType="fade">
+      <Modal visible={catPickerVisible} transparent animationType="fade" onRequestClose={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             {!novaCatMode ? (
               <>
                 <Text style={styles.modalTitle}>Categoria do Produto</Text>
-                <ScrollView style={{ maxHeight: 300 }}>
+                <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => {
                     const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
                     return (
@@ -2452,6 +2454,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal
@@ -2465,7 +2468,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       />
 
       {/* Modal de campos incompletos */}
-      <Modal visible={showIncompleteModal} transparent animationType="fade">
+      <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>
@@ -2515,6 +2518,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
       {/* D-17/D-18: modal pra editar preço do insumo OU custo do preparo direto no form do produto (cascade automático) */}
       <Modal visible={!!editPrecoModal} transparent animationType="fade" onRequestClose={() => setEditPrecoModal(null)}>
+        <TecladoNoModal>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }} onPress={() => setEditPrecoModal(null)}>
           <Pressable style={{ backgroundColor: '#fff', borderRadius: 12, padding: 20, width: '100%', maxWidth: 420 }} onPress={() => {}}>
             {editPrecoModal?.tipo === 'preparo' ? (
@@ -2587,6 +2591,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             )}
           </Pressable>
         </Pressable>
+        </TecladoNoModal>
       </Modal>
       {/* Cadastro de embalagem em cascata pra seção Delivery: o formulário
           completo abre empilhado por cima da ficha (sem navegar nem perder o que

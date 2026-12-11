@@ -17,6 +17,8 @@ import UpgradeModal from '../components/UpgradeModal';
 import { validatePassword } from '../utils/passwordPolicy';
 import { captureException } from '../utils/errorReporter';
 import { textoValidadePlano } from '../utils/avisoVencimento';
+import { podeVenderNoApp } from '../utils/vendaNoApp';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Mapeia mensagens cruas do Supabase auth para textos amigáveis (sem expor stack/tokens)
 function mapAuthError(rawMsg) {
@@ -66,6 +68,9 @@ export default function ContaSegurancaScreen({ navigation }) {
   const modoAcesso = acesso?.modo;
   const ehPagante = modoAcesso === 'pago' || (modoAcesso === 'legado' && !!plano && plano !== 'free');
   const { isCompact, buttonHeight } = useListDensity();
+  // App instalado (Google Play / App Store): sem "Ver planos"/"Assinar". Cancelar
+  // uma assinatura que já existe continua disponível (não envolve compra).
+  const vende = podeVenderNoApp();
   const [section, setSection] = useState(null); // 'email' | 'senha' | null
   const [cancelling, setCancelling] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -362,6 +367,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                   <Text style={styles.planSubtitle}>{ate ? `Tudo liberado até ${ate}` : 'Tudo liberado'}</Text>
                 </View>
               </View>
+{vende && (
               <TouchableOpacity
                 style={styles.planCtaBtn}
                 onPress={() => setShowUpgrade(true)}
@@ -372,6 +378,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 <Feather name="arrow-up-circle" size={16} color="#fff" />
                 <Text style={styles.planCtaText}>Ver planos</Text>
               </TouchableOpacity>
+              )}
             </View>
           );
         }
@@ -388,11 +395,12 @@ export default function ContaSegurancaScreen({ navigation }) {
                   <Text style={styles.planTitle}>Só leitura</Text>
                   <Text style={styles.planSubtitle}>
                     {acesso?.motivo === 'pagamento_falhou'
-                      ? 'Seu pagamento não passou. Assine para voltar a editar.'
-                      : 'Seu teste acabou. Assine para voltar a editar.'}
+                      ? (vende ? 'Seu pagamento não passou. Assine para voltar a editar.' : 'Seu pagamento não passou. A conta está só para leitura.')
+                      : (vende ? 'Seu teste acabou. Assine para voltar a editar.' : 'Seu teste acabou. A conta está só para leitura.')}
                   </Text>
                 </View>
               </View>
+{vende && (
               <TouchableOpacity
                 style={styles.planCtaBtn}
                 onPress={() => setShowUpgrade(true)}
@@ -403,6 +411,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 <Feather name="arrow-up-circle" size={16} color="#fff" />
                 <Text style={styles.planCtaText}>Assinar</Text>
               </TouchableOpacity>
+              )}
             </View>
           );
         }
@@ -419,6 +428,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                   <Text style={styles.planTitle}>Plano Grátis</Text>
                 </View>
               </View>
+{vende && (
               <TouchableOpacity
                 style={styles.planCtaBtn}
                 onPress={() => setShowUpgrade(true)}
@@ -429,6 +439,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 <Feather name="arrow-up-circle" size={16} color="#fff" />
                 <Text style={styles.planCtaText}>Ver planos</Text>
               </TouchableOpacity>
+              )}
             </View>
           );
         }
@@ -620,7 +631,8 @@ export default function ContaSegurancaScreen({ navigation }) {
       />
 
       {/* Delete Confirmation Modal */}
-      <Modal visible={showDeleteModal} animationType="fade" transparent>
+      <Modal visible={showDeleteModal} animationType="fade" transparent onRequestClose={() => { setShowDeleteModal(false); setDeleteConfirmText(''); setDeleteReauthPass(''); }}>
+        <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
             <Feather name="alert-triangle" size={40} color="#dc2626" style={{ alignSelf: 'center', marginBottom: 12 }} />
@@ -685,6 +697,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             </View>
           </View>
         </View>
+        </TecladoNoModal>
       </Modal>
     </ScrollView>
   );

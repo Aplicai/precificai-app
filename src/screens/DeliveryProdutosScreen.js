@@ -464,7 +464,7 @@ export default function DeliveryProdutosScreen() {
         confirmLabel="Remover"
       />
 
-      <Modal visible={showProdutoModal && isFocused} transparent animationType="fade">
+      <Modal visible={showProdutoModal && isFocused} transparent animationType="fade" onRequestClose={() => setShowProdutoModal(false)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowProdutoModal(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <ScrollView showsVerticalScrollIndicator={false}>

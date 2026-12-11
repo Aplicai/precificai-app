@@ -21,6 +21,7 @@ import usePlan from '../hooks/usePlan';
 import { calcAvisoVencimento, textoPrazo } from '../utils/avisoVencimento';
 import UpgradeModal from './UpgradeModal';
 import { UPGRADE_HIGHLIGHTS } from '../config/plans';
+import { podeVenderNoApp } from '../utils/vendaNoApp';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 export default function PlanoVencendoBanner() {
@@ -31,6 +32,8 @@ export default function PlanoVencendoBanner() {
   if (!aviso) return null;
 
   const data = aviso.venceEm.toLocaleDateString('pt-BR');
+  // App instalado (Google Play / App Store): só informa, sem botão de renovar.
+  const vende = podeVenderNoApp();
 
   return (
     <View style={styles.banner} accessibilityRole="alert">
@@ -38,9 +41,12 @@ export default function PlanoVencendoBanner() {
       <View style={styles.body}>
         <Text style={styles.title}>Seu plano anual {textoPrazo(aviso.dias)} ({data})</Text>
         <Text style={styles.desc}>
-          Ele não renova sozinho. Sem o pagamento, a conta fica só para leitura. Os dias que faltam não são perdidos ao renovar agora.
+          {vende
+            ? 'Ele não renova sozinho. Sem o pagamento, a conta fica só para leitura. Os dias que faltam não são perdidos ao renovar agora.'
+            : 'Ele não renova sozinho. Sem a renovação, a conta fica só para leitura.'}
         </Text>
       </View>
+      {vende && (
       <TouchableOpacity
         style={styles.btn}
         onPress={() => setEscolhendo(true)}
@@ -50,7 +56,9 @@ export default function PlanoVencendoBanner() {
       >
         <Text style={styles.btnText}>Renovar plano</Text>
       </TouchableOpacity>
+      )}
 
+      {vende && (
       <UpgradeModal
         visible={escolhendo}
         onClose={() => setEscolhendo(false)}
@@ -61,6 +69,7 @@ export default function PlanoVencendoBanner() {
         message="Escolha como quer continuar. O novo período começa quando o atual terminar."
         highlights={UPGRADE_HIGHLIGHTS}
       />
+      )}
     </View>
   );
 }
