@@ -126,3 +126,16 @@ export function classifyAuthError(err, opts = {}) {
 export function mapAuthError(err, opts) {
   return classifyAuthError(err, opts).message;
 }
+
+const GOOGLE_FALHOU = 'Não foi possível entrar com o Google. Tente de novo.';
+
+/**
+ * Erro do "Continuar com Google" (Login e Cadastro): mesma classificação, mas o
+ * caso desconhecido vira uma frase sobre o Google em vez do texto cru do
+ * provedor (ex.: "Database error saving new user", "access_denied").
+ */
+export function mapGoogleAuthError(err) {
+  const c = classifyAuthError(err, { context: 'signIn' });
+  if (c.kind === AUTH_ERROR_KIND.UNKNOWN || c.kind === AUTH_ERROR_KIND.CREDENTIAL) return GOOGLE_FALHOU;
+  return c.message;
+}

@@ -7,7 +7,9 @@ import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import useListDensity from '../hooks/useListDensity';
 import useRateLimit from '../hooks/useRateLimit';
-import { mapAuthError } from '../utils/authErrors';
+import { mapAuthError, mapGoogleAuthError } from '../utils/authErrors';
+import ResumoLegal from '../components/ResumoLegal';
+import { RESUMO_TERMOS, RESUMO_PRIVACIDADE, abrirTermosCompletos, abrirPoliticaCompleta } from '../config/textosLegais';
 import { parseRateLimitSeconds } from '../utils/parseRateLimit';
 import { MIN_PASSWORD_LENGTH, validatePassword, passwordCriteria } from '../utils/passwordPolicy';
 import { askConsent } from '../utils/marketing';
@@ -127,7 +129,7 @@ export default function RegisterScreen({ navigation }) {
       await signInWithGoogle();
     } catch (err) {
       console.error('[RegisterScreen.handleGoogleSignup]', err);
-      setError(err?.message || 'Não foi possível iniciar o login com Google. Tente novamente.');
+      setError(mapGoogleAuthError(err));
     } finally {
       setGoogleLoading(false);
     }
@@ -413,7 +415,7 @@ export default function RegisterScreen({ navigation }) {
 
           <View style={styles.registerRow}>
             <Text style={styles.registerText}>Já tem conta? </Text>
-            <TouchableOpacity onPress={() => navigation.replace('Login')}>
+            <TouchableOpacity style={styles.registerLinkBtn} onPress={() => navigation.replace('Login')} accessibilityRole="link">
               <Text style={styles.registerLink}>Entrar</Text>
             </TouchableOpacity>
           </View>
@@ -431,18 +433,14 @@ export default function RegisterScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalText}>
-                {'TERMOS DE USO - PRECIFICAÍ\n\n' +
-                '1. ACEITAÇÃO DOS TERMOS\nAo utilizar o Precificaí, você concorda com estes termos.\n\n' +
-                '2. DESCRIÇÃO DO SERVIÇO\nO Precificaí é uma ferramenta de precificação para negócios de alimentação.\n\n' +
-                '3. CADASTRO\nVocê é responsável pela veracidade das informações cadastradas.\n\n' +
-                '4. USO DO SERVIÇO\nO serviço é destinado exclusivamente para fins de gestão e precificação.\n\n' +
-                '5. LIMITAÇÃO DE RESPONSABILIDADE\nO Precificaí não se responsabiliza por decisões comerciais tomadas com base nos cálculos.\n\n' +
-                '6. PROPRIEDADE INTELECTUAL\nTodo o conteúdo do app pertence à Precificaí.\n\n' +
-                '7. CANCELAMENTO E RETENÇÃO DE DADOS\nVocê pode cancelar sua conta a qualquer momento nas configurações. Após a exclusão, seus dados serão retidos por 30 (trinta) dias para fins de auditoria e cumprimento de obrigações legais, conforme previsto na LGPD (Lei 13.709/2018, Art. 16). Após esse período, todos os dados pessoais serão eliminados definitivamente dos nossos servidores.\n\n' +
-                '8. ALTERAÇÕES\nReservamo-nos o direito de alterar estes termos.\n\n' +
-                'Última atualização: Março 2026'}
-              </Text>
+              {/* Mesmo resumo da tela Termos (fonte única: config/textosLegais). */}
+              <ResumoLegal
+                itens={RESUMO_TERMOS}
+                rotuloBotao="Ler os termos completos"
+                a11yBotao="Ler os termos de uso completos"
+                onAbrirCompleto={abrirTermosCompletos}
+                rodape="A versão completa é a que vale."
+              />
             </ScrollView>
             <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowTerms(false)} activeOpacity={0.8}>
               <Text style={styles.modalCloseBtnText}>Fechar</Text>
@@ -462,18 +460,14 @@ export default function RegisterScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalText}>
-                {'POLÍTICA DE PRIVACIDADE - PRECIFICAÍ\n\n' +
-                '1. DADOS COLETADOS\nColetamos: email, nome do negócio, dados financeiros inseridos por você.\n\n' +
-                '2. USO DOS DADOS\nSeus dados são usados exclusivamente para o funcionamento do app.\n\n' +
-                '3. ARMAZENAMENTO\nOs dados são armazenados de forma segura em servidores Supabase.\n\n' +
-                '4. COMPARTILHAMENTO\nNão compartilhamos seus dados com terceiros.\n\n' +
-                '5. LGPD\nEm conformidade com a Lei Geral de Proteção de Dados (Lei 13.709/2018), você tem direito a: acessar, corrigir, excluir e portar seus dados. A base legal para o tratamento dos dados é o consentimento do titular (Art. 7°, I) e a execução de contrato (Art. 7°, V).\n\n' +
-                '6. EXCLUSÃO E RETENÇÃO DE DADOS\nVocê pode solicitar a exclusão da sua conta a qualquer momento. Após a solicitação, os dados serão retidos por 30 (trinta) dias para fins de auditoria, cumprimento de obrigações legais e exercício regular de direitos (LGPD, Art. 16, I e II). Decorrido esse prazo, todos os dados pessoais serão eliminados definitivamente.\n\n' +
-                '7. COOKIES\nUtilizamos apenas cookies essenciais para funcionamento.\n\n' +
-                '8. CONTATO\nPara questões sobre privacidade: contato@precificaiapp.com\n\n' +
-                'Última atualização: Março 2026'}
-              </Text>
+              {/* Mesmo resumo da tela Privacidade (fonte única: config/textosLegais). */}
+              <ResumoLegal
+                itens={RESUMO_PRIVACIDADE}
+                rotuloBotao="Ler a política completa"
+                a11yBotao="Ler a política de privacidade completa"
+                onAbrirCompleto={abrirPoliticaCompleta}
+                rodape="A versão completa, com bases legais (LGPD), prazos e seus direitos, é a que vale."
+              />
             </ScrollView>
             <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowPrivacy(false)} activeOpacity={0.8}>
               <Text style={styles.modalCloseBtnText}>Fechar</Text>
@@ -564,8 +558,10 @@ const styles = StyleSheet.create({
     fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.medium,
     textAlign: 'center', marginTop: 12,
   },
-  registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
+  registerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 8 },
   registerText: { fontSize: 14, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  // Alvo de toque ≥ 44 dp (o texto sozinho tinha ~20 dp).
+  registerLinkBtn: { paddingVertical: 12, paddingHorizontal: 8, minHeight: 44, justifyContent: 'center' },
   registerLink: { fontSize: 14, color: colors.primary, fontWeight: '600', fontFamily: fontFamily.semiBold },
 
   // Error (audit P2: borda esquerda vermelha para acessibilidade daltonismo)
@@ -597,7 +593,6 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 18, fontWeight: '700', fontFamily: fontFamily.bold, color: colors.text },
   modalScroll: { marginBottom: 16 },
-  modalText: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, lineHeight: 20 },
   modalCloseBtn: { backgroundColor: colors.primary, borderRadius: borderRadius.md, paddingVertical: 12, alignItems: 'center' },
   modalCloseBtnText: { color: '#fff', fontSize: 15, fontWeight: '600', fontFamily: fontFamily.semiBold },
 

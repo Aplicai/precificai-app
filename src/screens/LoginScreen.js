@@ -7,7 +7,7 @@ import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import useListDensity from '../hooks/useListDensity';
 import useRateLimit from '../hooks/useRateLimit';
-import { mapAuthError, classifyAuthError, AUTH_ERROR_KIND } from '../utils/authErrors';
+import { mapAuthError, mapGoogleAuthError, classifyAuthError, AUTH_ERROR_KIND } from '../utils/authErrors';
 import { parseRateLimitSeconds } from '../utils/parseRateLimit';
 import { ehCelular } from '../utils/sessaoTimeout';
 
@@ -157,7 +157,7 @@ export default function LoginScreen({ navigation }) {
       // segurança caso o SDK não consiga redirecionar (ex: popup bloqueado).
     } catch (err) {
       console.error('[LoginScreen.handleGoogleLogin]', err);
-      setError(err?.message || 'Não foi possível iniciar o login com Google. Tente novamente.');
+      setError(mapGoogleAuthError(err));
     } finally {
       setGoogleLoading(false);
     }
@@ -333,7 +333,7 @@ export default function LoginScreen({ navigation }) {
 
           <View style={styles.registerRow}>
             <Text style={styles.registerText}>Ainda não tem conta? </Text>
-            <TouchableOpacity onPress={() => navigation.replace('Register')}>
+            <TouchableOpacity style={styles.registerLinkBtn} onPress={() => navigation.replace('Register')} accessibilityRole="link">
               <Text style={styles.registerLink}>Criar conta</Text>
             </TouchableOpacity>
           </View>
@@ -415,8 +415,10 @@ const styles = StyleSheet.create({
     fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.medium,
     textAlign: 'center', marginTop: 12,
   },
-  registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
+  registerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 8 },
   registerText: { fontSize: 14, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  // Alvo de toque ≥ 44 dp (o texto sozinho tinha ~20 dp).
+  registerLinkBtn: { paddingVertical: 12, paddingHorizontal: 8, minHeight: 44, justifyContent: 'center' },
   registerLink: { fontSize: 14, color: colors.primary, fontWeight: '600', fontFamily: fontFamily.semiBold },
   // Audit P2: borda esquerda vermelha para acessibilidade daltonismo
   errorBox: {

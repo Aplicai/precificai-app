@@ -63,3 +63,14 @@ test('mensagem de senha fraca deve refletir a política do app (8 caracteres)',
   () => {
   assert.match(classifyAuthError({ message: 'weak password' }).message, /8 caracteres/);
 });
+
+test('mapGoogleAuthError: nunca devolve o texto cru do provedor', async () => {
+  const { mapGoogleAuthError } = await import('../src/utils/authErrors.js');
+  const g = mapGoogleAuthError({ message: 'Database error saving new user' });
+  assert.ok(!g.toLowerCase().includes('database'));
+  assert.ok(g.includes('Google'));
+  assert.ok(mapGoogleAuthError(new Error('access_denied')).includes('Google'));
+  assert.ok(mapGoogleAuthError({ message: 'invalid_grant' }).includes('Google'));
+  // rede continua com a mensagem de rede
+  assert.ok(mapGoogleAuthError(new TypeError('Failed to fetch')).toLowerCase().includes('internet'));
+});
