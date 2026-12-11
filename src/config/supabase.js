@@ -25,5 +25,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === 'web',
+    // Fluxo implícito também no app instalado: com PKCE, o link de "esqueci a
+    // senha" pedido pelo app abriria no site sem o verificador e quebraria.
   },
 });

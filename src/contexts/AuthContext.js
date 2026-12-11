@@ -355,16 +355,45 @@ export function AuthProvider({ children }) {
   //    - Site URL: https://app.precificaiapp.com
   //    - Additional Redirect URLs: http://localhost:8081
   //
-  // TODO (nativo iOS/Android): para builds nativos é preciso implementar via
-  // expo-auth-session (deep link com esquema custom). Por enquanto a feature
-  // está restrita ao web — a app é instalada via PWA.
+  // App instalado (iOS/Android): o mesmo provedor do site, aberto numa janela
+  // do navegador do sistema (Custom Tabs / ASWebAuthenticationSession) que
+  // volta pelo deep link precificai://auth-callback com os tokens no fragmento
+  // (fluxo implícito; `?code=` também é aceito se um dia virar PKCE).
+  // Não precisa de credencial nativa no Google Cloud; só o deep link na lista
+  // "Additional Redirect URLs" do Supabase (precificai://**).
+  const signInWithGoogleNativo = async () => {
+    const WebBrowser = require('expo-web-browser');
+    const Linking = require('expo-linking');
+    const { lerRetornoOAuth } = require('../utils/oauthNativo');
+    const redirectTo = Linking.createURL('auth-callback');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error) throw error;
+    const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (res.type !== 'success') return null; // fechou a janela: não é erro
+    const r = lerRetornoOAuth(res.url);
+    if (r.erro) throw new Error(r.erro);
+    if (r.code) {
+      const { error: e } = await supabase.auth.exchangeCodeForSession(r.code);
+      if (e) throw e;
+    } else if (r.accessToken) {
+      const { error: e } = await supabase.auth.setSession({
+        access_token: r.accessToken,
+        refresh_token: r.refreshToken,
+      });
+      if (e) throw e;
+    } else {
+      throw new Error('O Google não devolveu o login. Tente de novo.');
+    }
+    return { ok: true };
+  };
+
   const signInWithGoogle = async () => {
     addBreadcrumb({ category: 'auth', message: 'signInWithGoogle attempt' });
     try {
-      if (Platform.OS !== 'web') {
-        // TODO: implementar via expo-auth-session quando for buildar app nativo
-        throw new Error('Login com Google só disponível no navegador web por enquanto.');
-      }
+      if (Platform.OS !== 'web') return await signInWithGoogleNativo();
       const redirectTo = (typeof window !== 'undefined' && window.location)
         ? `${window.location.origin}` // volta pro site após auth
         : 'https://app.precificaiapp.com';

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PrecificaApp",
+    "name": "Precificaí",
     "slug": "PrecificaApp",
     "version": "1.0.0",
     "sdkVersion": "54.0.0",
@@ -13,7 +13,9 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.precificaiapp.app",
+      "buildNumber": "1"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +23,9 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "com.precificaiapp.app",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -33,7 +37,17 @@
           "photosPermission": "O Precificaí usa suas fotos para ler o cardápio ou a nota de compra que você escolher.",
           "cameraPermission": "O Precificaí usa a câmera para fotografar o cardápio ou a nota de compra."
         }
-      ]
-    ]
+      ],
+      "expo-web-browser"
+    ],
+    "scheme": "precificai",
+    "extra": {
+      "supabaseUrl": "https://lwznqpxzmqptrpbifvka.supabase.co",
+      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx3em5xcHh6bXFwdHJwYmlmdmthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzU5OTAsImV4cCI6MjA4OTg1MTk5MH0.rjjm9DE3oYFwEeuLg7zKqTONs_DV8BWlbrJ4g3m0XXs",
+      "eas": {
+        "projectId": "e88ad01c-c616-47c4-b505-42d875d7b772"
+      }
+    },
+    "owner": "precificai"
   }
 }
