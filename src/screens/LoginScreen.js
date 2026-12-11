@@ -30,7 +30,8 @@ export default function LoginScreen({ navigation }) {
   // "Lembrar de mim": só no computador (24 h sem marcar, 30 dias marcado).
   // No celular a sessão já dura 30 dias (src/utils/sessaoTimeout.js).
   const [rememberMe, setRememberMeLocal] = useState(false);
-  const mostrarLembrar = !(Platform.OS === 'web' && typeof window !== 'undefined' && ehCelular(window.navigator?.userAgent));
+  // App instalado: sessão já é de 30 dias, a opção não faz sentido.
+  const mostrarLembrar = Platform.OS === 'web' && !(typeof window !== 'undefined' && ehCelular(window.navigator?.userAgent));
   // Countdown (segundos) para rate-limit retornado pelo Supabase.
   // Quando > 0, desabilita o botão e mostra "Aguarde Xs para tentar novamente".
   const [retryIn, setRetryIn] = useState(0);

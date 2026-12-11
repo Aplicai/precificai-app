@@ -20,6 +20,7 @@ import { getSetupStatus } from '../utils/setupStatus';
 import { determineInitialRoute, determineInitialRouteSafe } from '../utils/initialRoute';
 import { useAuth } from '../contexts/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoginScreen from '../screens/LoginScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
@@ -507,6 +508,10 @@ function MainTabs({ route }) {
   // No desktop o tabBar é hidden (display:none), preservamos comportamento atual.
   const { isCompact: densityCompact, iconSize: tabIconSize } = useListDensity();
   const tabBarHeightMobile = densityCompact ? 60 : 70;
+  // App instalado: a barra de gestos/home do sistema fica por baixo da tab bar
+  // (Android edge-to-edge no SDK 54). Soma o recuo real do aparelho; no web é 0.
+  const insetBaixo = useSafeAreaInsets().bottom;
+  const recuoTabBar = Platform.OS === 'web' ? 0 : insetBaixo;
   // Refinamento visual 09/09: label fixa em 10/600 (regra "icon 22 + label 10/600").
   const tabFontSize = 10;
 
@@ -534,8 +539,8 @@ function MainTabs({ route }) {
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
           ...(isDesktop ? { display: 'none' } : {}),
-          height: Platform.OS === 'ios' ? (tabBarHeightMobile + 22) : tabBarHeightMobile,
-          paddingBottom: Platform.OS === 'ios' ? 28 : (densityCompact ? 6 : 8),
+          height: tabBarHeightMobile + recuoTabBar,
+          paddingBottom: (densityCompact ? 6 : 8) + recuoTabBar,
           paddingTop: densityCompact ? 6 : 8,
           backgroundColor: colors.surface,
           borderTopWidth: 1, borderTopColor: colors.border + '80',

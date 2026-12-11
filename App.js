@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import AppNavigator from './src/navigation/AppNavigator';
 import { AuthProvider } from './src/contexts/AuthContext';
@@ -48,6 +49,7 @@ function App() {
   }
 
   return (
+    <SafeAreaProvider>
     <ErrorBoundary>
       <AuthProvider>
         <View style={{ flex: 1 }}>
@@ -62,6 +64,7 @@ function App() {
         </View>
       </AuthProvider>
     </ErrorBoundary>
+    </SafeAreaProvider>
   );
 }
 

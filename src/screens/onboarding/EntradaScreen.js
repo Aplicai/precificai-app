@@ -34,6 +34,7 @@ import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions, StackActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
 import { formatCurrency, parseDecimalBR } from '../../utils/calculations';
 import { lerOutro, precoMedio, normTexto } from '../../utils/montarReceita';
@@ -1488,6 +1489,8 @@ export default function EntradaScreen({ navigation, route }) {
 
   return (
     <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Fundo claro: hora/bateria escuras (o app usa claras sobre o verde). */}
+      <StatusBar style="dark" />
       {!ehResultado ? (
         <View style={s.coluna}>
           <View style={s.topo}>
