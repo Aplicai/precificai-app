@@ -670,69 +670,91 @@ export default function MateriasPrimasScreen({ navigation }) {
     { icon: 'shopping-cart', label: 'Total compras', value: formatCurrency(totalPago), color: colors.success || '#1a8a4f' },
   ] : [];
 
+  const filtrosCategoria = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filtrosList}
+      nestedScrollEnabled
+    >
+      {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
+        const isActive = filtroCategoria === item.id;
+        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        return (
+          <TouchableOpacity
+            key={String(item.id)}
+            style={[styles.filtroChip, isActive && styles.filtroChipAtivo]}
+            onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
+            onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
+          >
+            {item.id === null ? (
+              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+            ) : (
+              // Refinamento visual 09/09: cor de categoria só no ponto — o
+              // chip selecionado usa o verde-escuro da marca, não a cor da categoria.
+              <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
+            )}
+            <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
+              {item.nome}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
+        <Feather name="plus" size={12} color={colors.primary} />
+      </TouchableOpacity>
+      {/* UX audit 09/09 (item 12): filtro discreto em vez de alerta em cada linha */}
+      {estimadosCount > 0 && (
+        <TouchableOpacity
+          style={[styles.filtroChip, styles.estimadosChip, soEstimados && styles.estimadosChipAtivo]}
+          onPress={() => setSoEstimados((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: soEstimados }}
+          accessibilityLabel={`Só estimados, ${estimadosCount}`}
+        >
+          <Feather name="tag" size={11} color={soEstimados ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+          <Text style={[styles.filtroTexto, { maxWidth: 140 }, soEstimados ? styles.filtroTextoAtivo : { color: colors.textSecondary }]} numberOfLines={1}>
+            Só estimados ({estimadosCount})
+          </Text>
+        </TouchableOpacity>
+      )}
+    </ScrollView>
+  );
+
+  // Importar nota fiscal (10/12/2026): entrada secundária; o "+" segue indo direto ao cadastro.
+  const botaoImportarNota = (
+    <View style={styles.importarNotaWrap}>
+    <TouchableOpacity
+      style={styles.importarNotaBtn}
+      onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }}
+      accessibilityRole="button"
+      accessibilityLabel="Importar nota fiscal"
+    >
+      <Feather name="file-text" size={14} color={colors.primary} />
+      <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
+    </TouchableOpacity>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      {/* UX audit 09/09: aviso de preços estimados abaixo do header (era global). */}
-      <PrecosZeradosBanner />
+      {/* Desktop: aviso, categorias, busca e nota fiscal ficam fixos no topo.
+          Celular (11/12/2026): só a busca + ordenação ficam fixas; o resto rola
+          junto com a lista (ListHeaderComponent) — antes a lista começava na
+          metade de baixo da tela e sobravam ~5 linhas para rolar. */}
+      {isDesktop && <PrecosZeradosBanner />}
 
-      {/* Filtros + busca */}
       <View style={styles.headerBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtrosList}
-          nestedScrollEnabled
-        >
-          {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
-            const isActive = filtroCategoria === item.id;
-            const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
-            return (
-              <TouchableOpacity
-                key={String(item.id)}
-                style={[styles.filtroChip, isActive && styles.filtroChipAtivo]}
-                onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
-                onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
-              >
-                {item.id === null ? (
-                  <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
-                ) : (
-                  // Refinamento visual 09/09: cor de categoria só no ponto — o
-                  // chip selecionado usa o verde-escuro da marca, não a cor da categoria.
-                  <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
-                )}
-                <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
-                  {item.nome}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
-            <Feather name="plus" size={12} color={colors.primary} />
-          </TouchableOpacity>
-          {/* UX audit 09/09 (item 12): filtro discreto em vez de alerta em cada linha */}
-          {estimadosCount > 0 && (
-            <TouchableOpacity
-              style={[styles.filtroChip, styles.estimadosChip, soEstimados && styles.estimadosChipAtivo]}
-              onPress={() => setSoEstimados((v) => !v)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: soEstimados }}
-              accessibilityLabel={`Só estimados, ${estimadosCount}`}
-            >
-              <Feather name="tag" size={11} color={soEstimados ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
-              <Text style={[styles.filtroTexto, { maxWidth: 140 }, soEstimados ? styles.filtroTextoAtivo : { color: colors.textSecondary }]} numberOfLines={1}>
-                Só estimados ({estimadosCount})
-              </Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
+        {isDesktop && filtrosCategoria}
         <View style={[styles.searchSortRow, !isDesktop && styles.searchSortRowMobile]}>
-          <View style={!isDesktop ? { width: '100%' } : { flex: 1 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar..." />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar ingrediente..." />
           </View>
           <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile]}>
             <SortMenu
               value={sortBy}
               onChange={setSortBy}
+              compact={!isDesktop}
               options={[
                 { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
                 { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
@@ -746,16 +768,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           </View>
           {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
         </View>
-        {/* Importar nota fiscal (10/12/2026): entrada secundária; o "+" segue indo direto ao cadastro. */}
-        <TouchableOpacity
-          style={styles.importarNotaBtn}
-          onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }}
-          accessibilityRole="button"
-          accessibilityLabel="Importar nota fiscal"
-        >
-          <Feather name="file-text" size={14} color={colors.primary} />
-          <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
-        </TouchableOpacity>
+        {isDesktop && botaoImportarNota}
       </View>
 
       {/* Banner de erro de carregamento (P1) */}
@@ -886,7 +899,16 @@ export default function MateriasPrimasScreen({ navigation }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+          ListHeaderComponent={
+            <View>
+              <View style={styles.cabecalhoRolavel}>
+                <PrecosZeradosBanner />
+                {filtrosCategoria}
+                {botaoImportarNota}
+              </View>
+              {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+            </View>
+          }
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1293,11 +1315,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingRight: spacing.md,
   },
+  // Celular: busca e ordenação na MESMA linha (ordenação só com ícone) para
+  // a parte fixa acima da lista ocupar uma linha só.
   searchSortRowMobile: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 0,
-    paddingRight: 0,
+    gap: spacing.xs,
   },
   sortMenuWrap: {
     paddingTop: spacing.sm,
@@ -1305,9 +1326,17 @@ const styles = StyleSheet.create({
   },
   sortMenuWrapMobile: {
     paddingTop: 0,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
   },
+  // Anula o padding da lista para o aviso, as categorias e o botão de nota
+  // ficarem alinhados com a busca (mesmo recuo de antes, quando eram fixos).
+  cabecalhoRolavel: {
+    marginHorizontal: -spacing.md,
+    marginTop: -spacing.md,
+    paddingBottom: spacing.xs,
+  },
+  importarNotaWrap: { paddingHorizontal: spacing.md },
   // Refinamento visual 09/09: chips 30px de altura, raio 15, sem preenchimento
   // quando não selecionados; selecionado = verde-escuro da marca + texto branco.
   filtroChip: {
