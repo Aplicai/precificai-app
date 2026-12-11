@@ -15,7 +15,7 @@ Saída OK: `{ ok: true, origem: 'xml'|'ia', itens: [{ descricao: string, quantid
  - NUNCA devolve CPF/CNPJ do comprador, endereço, nome de pessoa física. `fornecedor` = razão social/nome fantasia do emitente (empresa) apenas.
  - Máx. 150 itens. Nada é gravado no servidor além do contador de uso.
 Erro: igual ler-cardapio.
-### Limites (tabela ia_uso + RPC ia_uso_reservar(p_tipo text, p_limite_conta int, p_limite_projeto int) → boolean)
+### Limites (tabela ia_uso + RPC ia_uso_reservar(p_user_id uuid, p_tipo text, p_limite_conta int, p_limite_projeto int) → boolean, só service role — migration 20261211130000)
 cardapio: 5/conta/dia, 200/projeto/dia. nota: 15/conta/dia, 500/projeto/dia. Dia = America/Sao_Paulo.
 
 ## App
