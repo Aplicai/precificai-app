@@ -5,7 +5,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseDecimalBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR } from '../utils/calculations';
+import { firstOrThrow } from '../database/dbResult';
 import { formatInsumoNome } from '../utils/insumoDisplay';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import { tabelaDaAba, createLatestOnly } from '../utils/atualizarPrecos';
@@ -124,7 +125,8 @@ export default function AtualizarPrecosScreen({ navigation }) {
     if (!editModal) return;
     const { item, value } = editModal;
     // Audit P1: validar input antes de gravar — antes "abc" virava 0 silent.
-    const parsed = parseDecimalBR(value);
+    // R$: "1.200" é mil e duzentos (parseDecimalBR leria 1,2).
+    const parsed = parseMoneyBR(value);
     if (!Number.isFinite(parsed) || parsed < 0) {
       setEditError('Digite um valor numérico válido (use vírgula para decimais).');
       return;
@@ -141,38 +143,40 @@ export default function AtualizarPrecosScreen({ navigation }) {
       const db = await getDatabase();
 
       if (aba === 'insumos') {
-        const row = await db.getFirstAsync('SELECT * FROM materias_primas WHERE id = ?', [item.id]);
-        if (row) {
-          // Sessão 28.44 — bug #2: usa calcPrecoBase pra converter unidade.
-          const qtdLiquida = safeNum(row.quantidade_liquida) || safeNum(row.quantidade_bruta) || 1;
-          const precoPorKg = calcPrecoBase(numericValue, qtdLiquida, row.unidade_medida || 'g');
-          await db.runAsync('UPDATE materias_primas SET valor_pago = ?, preco_por_kg = ? WHERE id = ?', [numericValue, precoPorKg, item.id]);
-          // Sessão 28.47 — bug #10: registra histórico de preço quando muda.
-          // Antes: AtualizarPrecos só gravava materias_primas, ignorando historico_precos
-          // → relatório de "Tendências/Últimas mudanças" exibia preços antigos/errados.
-          try {
-            const oldValor = safeNum(row.valor_pago);
-            if (Math.abs(oldValor - numericValue) > 0.001) {
-              await db.runAsync(
-                'INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)',
-                [item.id, numericValue, precoPorKg]
-              );
-            }
-          } catch (_) { /* tabela pode não existir em ambientes legados */ }
-        }
+        // firstOrThrow: leitura que falha lança (antes virava null e o preço
+        // não era gravado, mas a tela mostrava "salvo").
+        const row = await firstOrThrow(db, 'SELECT * FROM materias_primas WHERE id = ?', [item.id]);
+        if (!row) throw new Error('Item não encontrado');
+        // Sessão 28.44 — bug #2: usa calcPrecoBase pra converter unidade.
+        const qtdLiquida = safeNum(row.quantidade_liquida) || safeNum(row.quantidade_bruta) || 1;
+        const precoPorKg = calcPrecoBase(numericValue, qtdLiquida, row.unidade_medida || 'g');
+        await db.runAsync('UPDATE materias_primas SET valor_pago = ?, preco_por_kg = ? WHERE id = ?', [numericValue, precoPorKg, item.id]);
+        // Sessão 28.47 — bug #10: registra histórico de preço quando muda.
+        // Antes: AtualizarPrecos só gravava materias_primas, ignorando historico_precos
+        // → relatório de "Tendências/Últimas mudanças" exibia preços antigos/errados.
+        try {
+          const oldValor = safeNum(row.valor_pago);
+          if (Math.abs(oldValor - numericValue) > 0.001) {
+            await db.runAsync(
+              'INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)',
+              [item.id, numericValue, precoPorKg]
+            );
+          }
+        } catch (_) { /* tabela pode não existir em ambientes legados */ }
+      } else if (aba === 'embalagens') {
+        // Lê ANTES de gravar: se a leitura falhasse depois do UPDATE do preço do
+        // pacote, o preco_unitario ficava velho (e os produtos com custo errado).
+        const row = await firstOrThrow(db, 'SELECT * FROM embalagens WHERE id = ?', [item.id]);
+        if (!row) throw new Error('Item não encontrado');
+        await db.runAsync(`UPDATE ${table} SET ${item.priceField} = ? WHERE id = ?`, [numericValue, item.id]);
+        // AUDITORIA: antes, se `quantidade` fosse 0/ausente, o preco_unitario
+        // NÃO era atualizado → produtos ficavam com custo de embalagem velho.
+        // Agora sempre atualiza: sem qtd, o preço do pacote = preço unitário.
+        const qtd = safeNum(row.quantidade);
+        const precoUnit = qtd > 0 ? numericValue / qtd : numericValue;
+        await db.runAsync('UPDATE embalagens SET preco_unitario = ? WHERE id = ?', [safeNum(precoUnit), item.id]);
       } else {
         await db.runAsync(`UPDATE ${table} SET ${item.priceField} = ? WHERE id = ?`, [numericValue, item.id]);
-        if (aba === 'embalagens') {
-          const row = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [item.id]);
-          if (row) {
-            // AUDITORIA: antes, se `quantidade` fosse 0/ausente, o preco_unitario
-            // NÃO era atualizado → produtos ficavam com custo de embalagem velho.
-            // Agora sempre atualiza: sem qtd, o preço do pacote = preço unitário.
-            const qtd = safeNum(row.quantidade);
-            const precoUnit = qtd > 0 ? numericValue / qtd : numericValue;
-            await db.runAsync('UPDATE embalagens SET preco_unitario = ? WHERE id = ?', [safeNum(precoUnit), item.id]);
-          }
-        }
       }
 
       // Sessão 28.51 — perf: cascade roda em BACKGROUND (não bloqueia UI).
