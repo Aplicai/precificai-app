@@ -30,7 +30,8 @@ import {
   getSugestaoMargemSeguranca,
   classificarSaudeCustoFixo, FAIXAS_SAUDE_CUSTO_FIXO,
 } from '../config/financeiro';
-import TecladoNoModal from '../components/TecladoNoModal';
+import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
+import { validarValorCusto } from '../utils/validarCusto';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 // Só para PERCENTUAIS (margem, custos por venda).
@@ -545,17 +546,21 @@ export default function FinanceiroConfigScreen() {
 
   async function salvarEdicao() {
     if (!editModal) return;
+    // Auditoria Play 12/2026: campo apagado gravava R$ 0 / 0% sem avisar.
+    const lido = editModal.tipo === 'fixa' ? parseMoney(editModal.valor) : parseNum(editModal.valor);
+    const v = validarValorCusto(lido, editModal.tipo);
+    if (!v.ok) {
+      Alert.alert('Valor inválido', v.erro);
+      return;
+    }
     try {
       const db = await getDatabase();
       if (editModal.tipo === 'fixa') {
-        const valor = parseMoney(editModal.valor);
         await db.runAsync('UPDATE despesas_fixas SET descricao = ?, valor = ? WHERE id = ?',
-          [editModal.descricao, Number.isFinite(valor) ? valor : 0, editModal.id]);
+          [editModal.descricao, v.valor, editModal.id]);
       } else {
-        const p = parseNum(editModal.valor);
-        const finalPerc = Number.isFinite(p) ? p / 100 : 0;
         await db.runAsync('UPDATE despesas_variaveis SET descricao = ?, percentual = ? WHERE id = ?',
-          [editModal.descricao, finalPerc, editModal.id]);
+          [editModal.descricao, v.valor / 100, editModal.id]);
       }
       setEditModal(null);
       showSaved('Atualizado');
@@ -740,7 +745,7 @@ export default function FinanceiroConfigScreen() {
   // `fullWidth`: no wizard (resumo) o painel ocupa a coluna inteira, sem sticky.
   function SummaryPanel({ fullWidth = false } = {}) {
     const slices = [
-      { label: 'Ingredientes (CMV)', value: custoMaxPerc, color: colors.primary },
+      { label: 'Ingredientes', value: custoMaxPerc, color: colors.primary },
       { label: 'Custos Fixos', value: despFixasPerc, color: colors.coral },
       { label: 'Custos Variáveis', value: totalVariaveis, color: colors.purple },
       { label: 'Margem de Lucro', value: lucroPerc, color: colors.success },
@@ -778,10 +783,10 @@ export default function FinanceiroConfigScreen() {
               {formatPercent(custoMaxPerc)}
             </Text>
             <View style={s.kpiLabelRow}>
-              <Text style={s.kpiLabel}>CMV Máximo</Text>
+              <Text style={[s.kpiLabel, { flexShrink: 1 }]}>Gasto máximo com ingredientes</Text>
               <InfoTooltip
-                title="Como o CMV máximo é calculado"
-                text={'CMV máximo = 100% - custos fixos % - custos por venda % - margem de lucro %.\n\nÉ o máximo que os ingredientes podem pesar no preço sem comer o lucro.'}
+                title="Como o gasto máximo com ingredientes é calculado"
+                text={'Gasto máximo com ingredientes = 100% - custos fixos % - custos por venda % - margem de lucro %.\n\nÉ o máximo que os ingredientes podem pesar no preço sem comer o lucro.'}
               />
             </View>
           </View>
@@ -1788,6 +1793,9 @@ export default function FinanceiroConfigScreen() {
 
   return (
     <View style={{ flex: 1 }}>
+      {/* Auditoria Play 12/2026: no app instalado o teclado cobria os campos de
+          faturamento/custos/despesas — a rolagem encolhe acima do teclado. */}
+      <TelaComTeclado>
       <ScrollView
         style={s.container}
         contentContainerStyle={[s.content, { paddingBottom: scrollPaddingBottom }]}
@@ -1892,6 +1900,7 @@ export default function FinanceiroConfigScreen() {
         )}
         </>)}
       </ScrollView>
+      </TelaComTeclado>
 
       {/* Save feedback toast */}
       {savedFeedback && (
