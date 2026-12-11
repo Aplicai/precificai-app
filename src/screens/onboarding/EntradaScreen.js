@@ -28,15 +28,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView, Platform,
-  Pressable, Modal, ActivityIndicator, Animated, Easing,
+  Pressable, Modal, ActivityIndicator, Animated, Easing, BackHandler,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CommonActions, StackActions } from '@react-navigation/native';
+import { CommonActions, StackActions, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
-import { formatCurrency, parseDecimalBR, parseMoneyBR } from '../../utils/calculations';
+import { formatCurrency, parseDecimalBR, parseMoneyBR, parseQuantidadeBR } from '../../utils/calculations';
+import { COMPORTAMENTO_TECLADO } from '../../components/TecladoNoModal';
 import { lerOutro, precoMedio, normTexto } from '../../utils/montarReceita';
 import { mensagemErroSalvar } from '../../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../../utils/somenteLeitura';
@@ -81,6 +82,8 @@ const passoQtd = (un, q) => (un === 'un' ? 1 : q < 30 ? 1 : q < 200 ? 5 : q < 10
 const fmtNum = (v) => (Number(v) > 0 ? String(Math.round(Number(v) * 100) / 100).replace('.', ',') : '');
 const fmtDin = (v) => (Number(v) > 0 ? Number(v).toFixed(2).replace('.', ',') : '');
 const lerNum = (t) => { const n = parseDecimalBR(t); return Number.isFinite(n) ? n : NaN; };
+// Quantidade (g, mL, unidades): "1.000" é mil (lerNum leria 1 → preço 1000× maior).
+const lerQtd = (t) => { const n = parseQuantidadeBR(t); return Number.isFinite(n) ? n : NaN; };
 // R$: "1.200" é mil e duzentos (lerNum leria 1,2).
 const lerDin = (t) => { const n = parseMoneyBR(t); return Number.isFinite(n) ? n : NaN; };
 
@@ -508,6 +511,22 @@ export default function EntradaScreen({ navigation, route }) {
     setSair(true);
   }
 
+  // Botão voltar do Android: antes a tela (rota inicial) fechava o app. Agora
+  // volta um passo como a seta; no primeiro passo mostra o "Quer parar agora?".
+  const voltarRef = useRef(null);
+  voltarRef.current = () => {
+    if (!pronto || leitura) return false; // tela de só leitura: comportamento padrão
+    if (salvando) return true; // gravando: ignora
+    if (passo === 'resultado') { irParaApp(); return true; }
+    voltar();
+    return true;
+  };
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => voltarRef.current());
+    return () => sub.remove();
+  }, []));
+
   function irParaApp(extra = []) {
     const routes = [{ name: 'MainTabs', params: { initialTab: 'Início' } }, ...extra];
     navigation.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
@@ -914,7 +933,7 @@ export default function EntradaScreen({ navigation, route }) {
                   <Pressable style={s.stepBtn} onPress={() => mudarIngrediente(i, { quantidade: Math.max(0, Math.round((it.quantidade - passoQtd(it.unidade, it.quantidade - 0.001)) * 100) / 100) })} accessibilityRole="button" accessibilityLabel={`Menos ${it.nome}`}>
                     <Text style={s.stepSinal}>−</Text>
                   </Pressable>
-                  <CampoNumero style={s.stepInput} valor={it.quantidade} onValor={(x) => mudarIngrediente(i, { quantidade: x || 0 })} accessibilityLabel={`Quantidade de ${it.nome} em ${it.unidade}`} />
+                  <CampoNumero style={s.stepInput} valor={it.quantidade} ler={lerQtd} onValor={(x) => mudarIngrediente(i, { quantidade: x || 0 })} accessibilityLabel={`Quantidade de ${it.nome} em ${it.unidade}`} />
                   <Text style={s.stepUn}>{it.unidade}</Text>
                   <Pressable style={s.stepBtn} onPress={() => mudarIngrediente(i, { quantidade: Math.round((it.quantidade + passoQtd(it.unidade, it.quantidade)) * 100) / 100 })} accessibilityRole="button" accessibilityLabel={`Mais ${it.nome}`}>
                     <Text style={s.stepSinal}>+</Text>
@@ -990,7 +1009,7 @@ export default function EntradaScreen({ navigation, route }) {
           <View style={s.contador}>
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende - 1)} accessibilityRole="button" accessibilityLabel="Menos um"><Text style={s.contadorSinal}>−</Text></Pressable>
             <View style={{ alignItems: 'center', minWidth: 110 }}>
-              <CampoNumero style={s.contadorNum} valor={rende} fmt={(v) => String(v || '')} onValor={(x) => { if (x >= 1) setRende(x); }} accessibilityLabel={`Quanto a receita rende, em ${porcoes}`} />
+              <CampoNumero style={s.contadorNum} valor={rende} fmt={(v) => String(v || '')} ler={lerQtd} onValor={(x) => { if (x >= 1) setRende(x); }} accessibilityLabel={`Quanto a receita rende, em ${porcoes}`} />
               <Text style={s.contadorUn}>{rende === 1 ? porcao : porcoes}</Text>
             </View>
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende + 1)} accessibilityRole="button" accessibilityLabel="Mais um"><Text style={s.contadorSinal}>+</Text></Pressable>
@@ -1071,7 +1090,7 @@ export default function EntradaScreen({ navigation, route }) {
                 <CampoDinheiro valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
                 <View style={s.porLinha}>
                   <Text style={s.porTexto}>por</Text>
-                  <CampoNumero style={s.porInput} valor={ed.qtd} onValor={(x) => setEdit({ ...ed, qtd: x })} accessibilityLabel="Quantidade que vem nesse preço" />
+                  <CampoNumero style={s.porInput} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x })} accessibilityLabel="Quantidade que vem nesse preço" />
                   {opcoesUn.length > 1 ? opcoesUn.map((u) => (
                     <Pressable key={u} onPress={() => setEdit({ ...ed, un: u })} style={[s.unChip, ed.un === u && s.unChipOn]} accessibilityRole="button" accessibilityState={{ selected: ed.un === u }}>
                       <Text style={[s.unChipTexto, ed.un === u && { color: '#fff' }]}>{u}</Text>
@@ -1491,7 +1510,7 @@ export default function EntradaScreen({ navigation, route }) {
   const tituloFase = FASES_ENTRADA[numFase - 1]?.titulo;
 
   return (
-    <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={COMPORTAMENTO_TECLADO}>
       {/* Fundo claro: hora/bateria escuras (o app usa claras sobre o verde). */}
       <StatusBar style="dark" />
       {!ehResultado ? (
