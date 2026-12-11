@@ -271,7 +271,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
   // somente quando o user tem a feature liberada + toggle ativo.
   const fluxoDreItem = {
     key: 'fluxocaixadre',
-    label: 'Fluxo de Caixa + DRE',
+    label: 'Fluxo de caixa',
     icon: 'trending-up',
     iconSet: 'feather',
     tab: 'Mais',

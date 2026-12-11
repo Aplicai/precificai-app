@@ -539,7 +539,7 @@ export default function FluxoCaixaDREScreen() {
       <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
         <Feather name="lock" size={32} color={colors.textSecondary} />
         <Text style={{ marginTop: 12, fontSize: 16, fontFamily: fontFamily.semiBold, color: colors.text, textAlign: 'center' }}>
-          Fluxo de Caixa + DRE está em testes
+          Fluxo de caixa está em testes
         </Text>
         <Text style={{ marginTop: 6, fontSize: 13, color: colors.textSecondary, textAlign: 'center', maxWidth: 340 }}>
           Esta função ainda está sendo liberada aos poucos. Fale com o suporte se quiser participar do teste.

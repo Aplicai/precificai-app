@@ -324,7 +324,7 @@ export default function ConfiguracoesScreen({ navigation }) {
           </View>
           <FlagToggleRow
             icon="trending-up"
-            label="Fluxo de Caixa + DRE"
+            label="Fluxo de caixa"
             desc="Inclui controle de entradas/saídas mensais e demonstração de resultados."
             value={dreActive}
             onChange={setDreActive}

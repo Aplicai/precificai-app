@@ -74,7 +74,7 @@ export const ROUTE_TITLES = {
   'Termos': 'Termos de Uso',
   'Privacidade': 'Política de Privacidade',
   // Feature beta — gated por email whitelist + toggle ativo
-  'FluxoCaixaDRE': 'Fluxo de Caixa + DRE',
+  'FluxoCaixaDRE': 'Fluxo de caixa',
 };
 
 // Elementos web crus (<div>/<span>) não herdam a fonte do RN — sem isso o menu
