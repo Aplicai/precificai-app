@@ -31,10 +31,14 @@ function veioDeConfiguracoes(navigation, route) {
 
 async function openExternal(url, onError) {
   try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported) {
-      onError?.('Não foi possível abrir este link no seu dispositivo.');
-      return;
+    // No Android 11+ canOpenURL('mailto:') dá false sem <queries> no manifesto,
+    // mesmo com app de e-mail instalado. No app: abre direto e trata o erro.
+    if (Platform.OS === 'web') {
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        onError?.('Não foi possível abrir este link no seu dispositivo.');
+        return;
+      }
     }
     await Linking.openURL(url);
   } catch (e) {

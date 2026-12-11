@@ -81,6 +81,31 @@ export async function setupChannels() {
   } catch {}
 }
 
+let _iniciado = false;
+
+/**
+ * Boot do app instalado (chamado uma vez pelo App.js, só fora do web):
+ *  - mostra a notificação também com o app aberto (sem handler o Expo esconde);
+ *  - cria os canais do Android (sem canal, Android 8+ não mostra nada).
+ * Não pede permissão. Erros são engolidos: sem credenciais FCM/APNs ainda,
+ * nada disso pode derrubar o app.
+ */
+export async function iniciarNotificacoes() {
+  if (_iniciado || !isPushSupported()) return;
+  _iniciado = true;
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch {}
+  await setupChannels();
+}
+
 /**
  * Lê preferências do user para saber quais notif enviar.
  */

@@ -14,6 +14,12 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 // Inicializa o reporter de erros (P0-01). No-op se DSN ausente.
 initErrorReporter();
 
+// App instalado: handler de notificação em primeiro plano + canais do Android.
+// Não pede permissão (isso fica para um momento "merecido"); erros engolidos.
+if (Platform.OS !== 'web') {
+  try { require('./src/services/push').iniciarNotificacoes().catch(() => {}); } catch (_) {}
+}
+
 // Remove browser default outline on all inputs (web only)
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
