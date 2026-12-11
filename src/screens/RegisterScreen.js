@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Modal, Image } from 'react-native';
+import { useTopoSeguro } from '../components/TelaSemCabecalho';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
@@ -22,6 +23,7 @@ const CONFIRM_POLL_MAX_TICKS = (10 * 60 * 1000) / CONFIRM_POLL_INTERVAL_MS; // 1
 
 export default function RegisterScreen({ navigation }) {
   const { signUp, signInWithGoogle, reloadSession } = useAuth();
+  const topoSeguro = useTopoSeguro();
   const rateLimit = useRateLimit();
   const { isCompact, inputHeight, buttonHeight } = useListDensity();
   const [email, setEmail] = useState('');
@@ -167,7 +169,7 @@ export default function RegisterScreen({ navigation }) {
 
   if (success) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: topoSeguro }]}>
         <View style={styles.innerCenter}>
           <View style={styles.card}>
             <View style={styles.successIconCircle}>
@@ -206,7 +208,7 @@ export default function RegisterScreen({ navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         <View style={styles.logoArea}>
           <Image

@@ -12,6 +12,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency } from '../utils/calculations';
@@ -59,6 +60,7 @@ const fmtPreco = (v) => (Number(v) > 0 ? Number(v).toFixed(2).replace('.', ',') 
 
 export default function MontarReceitaScreen({ navigation, route }) {
   const p = route?.params || {};
+  const topoSeguro = useTopoSeguro();
   const nome = String(p.nome || '').trim() || 'Seu produto';
   const [carregando, setCarregando] = useState(true);
   const [sug, setSug] = useState({ porcao: ['unidade', 'unidades'], itens: [], fonte: 'nicho' });
@@ -140,7 +142,8 @@ export default function MontarReceitaScreen({ navigation, route }) {
   const n = add.length;
   return (
     <KeyboardAvoidingView style={styles.tela} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.topo}>
+      <StatusBarDaTela />
+      <View style={[styles.topo, topoSeguro ? { paddingTop: spacing.sm + topoSeguro } : null]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.voltar} accessibilityRole="button" accessibilityLabel="Voltar sem usar">
           <Feather name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>

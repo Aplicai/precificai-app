@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calculations';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import {
@@ -100,6 +101,7 @@ function montarLinhas(itens, materias, embalagens) {
 
 export default function ImportarNotaScreen({ navigation }) {
   const [passo, setPasso] = useState('escolher'); // escolher | lendo | revisar | pronto
+  const topoSeguro = useTopoSeguro();
   const [erro, setErro] = useState(null);
   const [base, setBase] = useState({ materias: [], embalagens: [], catInsumos: [], ok: false, carregando: true });
   const [linhas, setLinhas] = useState([]);
@@ -401,7 +403,8 @@ export default function ImportarNotaScreen({ navigation }) {
 
   return (
     <View style={styles.tela}>
-      <View style={styles.topo}>
+      <StatusBarDaTela />
+      <View style={[styles.topo, topoSeguro ? { paddingTop: spacing.sm + topoSeguro } : null]}>
         <TouchableOpacity onPress={voltar} style={styles.voltar} accessibilityRole="button" accessibilityLabel="Voltar">
           <Feather name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>

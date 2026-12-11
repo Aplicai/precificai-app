@@ -12,6 +12,7 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Linking, Share } from 'react-native';
+import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { Feather } from '@expo/vector-icons';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -62,6 +63,7 @@ async function copiarTexto(texto) {
 
 export default function TabelaPrecosScreen({ navigation, route }) {
   const pronta = !!route?.params?.pronta;
+  const topoSeguro = useTopoSeguro();
   const { isMobile } = useResponsiveLayout();
   const celular = ehCelular(isMobile);
   const [produtos, setProdutos] = useState([]);
@@ -178,7 +180,8 @@ export default function TabelaPrecosScreen({ navigation, route }) {
   }
 
   return (
-    <ScrollView style={styles.tela} contentContainerStyle={styles.conteudo}>
+    <ScrollView style={[styles.tela, { paddingTop: topoSeguro }]} contentContainerStyle={styles.conteudo}>
+      <StatusBarDaTela />
       <View style={styles.coluna}>
         {!pronta && navigation.canGoBack() ? (
           <TouchableOpacity style={styles.voltar} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Voltar">
