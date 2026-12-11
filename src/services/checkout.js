@@ -53,7 +53,7 @@ export async function verificarAtivacao(marcaAntes) {
     const ativou = marcaAtiva(agora) && agora !== marcaAntes;
     if (ativou) {
       cancelarObservacao();
-      showToast({ message: 'Pagamento confirmado. Seu plano já está ativo.', icon: 'check-circle', durationMs: 6000 });
+      showToast('Pagamento confirmado. Seu plano já está ativo.', 'check-circle', 6000);
     }
     return { ativou };
   } catch {
@@ -74,11 +74,7 @@ async function observarAtivacao(marcaAntes) {
     cancelado: () => minha !== _esperaAtual,
   });
   if (r.ativou && minha === _esperaAtual) {
-    showToast({
-      message: 'Pagamento confirmado. Seu plano já está ativo.',
-      icon: 'check-circle',
-      durationMs: 6000,
-    });
+    showToast('Pagamento confirmado. Seu plano já está ativo.', 'check-circle', 6000);
   }
 }
 
