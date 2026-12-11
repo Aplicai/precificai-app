@@ -36,6 +36,7 @@ import InputField from './InputField';
 import SearchBar from './SearchBar';
 import EmptyState from './EmptyState';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   formatCurrency, formatPercent, formatPercentBR,
   calcMarkup, calcPrecoSugerido, buildPricingConfig,
@@ -149,6 +150,8 @@ export default function EntityCreateModal({
   onRequestDelete,
 }) {
   const { isDesktop, isMobile } = useResponsiveLayout();
+  // Rodapé acima da barra de gestos do Android (Modal é de ponta a ponta).
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const isProduto = mode === 'produto';
   // R1 — pedido de permissão de push em "earned moment" (após 1º produto salvo).
@@ -2573,7 +2576,7 @@ export default function EntityCreateModal({
               <Text style={styles.errorText}>{erro}</Text>
             </View>
           )}
-          <View style={styles.footer}>
+          <View style={[styles.footer, Platform.OS !== 'web' && { paddingBottom: spacing.md + insets.bottom }]}>
             {/* Bug A fix — botão "Excluir" só visível em modo edição quando a
                 tela mãe passa onRequestDelete. Fica à esquerda, separado dos
                 botões Cancelar/Salvar pra não ser clicado por engano. */}

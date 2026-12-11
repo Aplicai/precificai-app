@@ -373,13 +373,19 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  // Android: TextInput tem padding vertical padrão (~10 dp); com altura 28 o
+  // texto era cortado e a quantidade aparecia como um pontinho. Zera o padding
+  // vertical e sobe a altura para 36 (alvo de toque melhor nos botões também).
   stepperBtn: {
-    width: 28, height: 28,
+    width: 36, height: 36,
     alignItems: 'center', justifyContent: 'center',
   },
   stepperInput: {
-    minWidth: 44,
+    minWidth: 48,
     paddingHorizontal: 4,
+    paddingVertical: 0,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     textAlign: 'center',
     fontSize: fonts.small,
     fontFamily: fontFamily.semiBold,
@@ -387,7 +393,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderColor: colors.border,
-    height: 28,
+    height: 36,
   },
   // Sessão 28.9 — Badge da unidade, separada do stepper para legibilidade
   unidadeBadge: {
