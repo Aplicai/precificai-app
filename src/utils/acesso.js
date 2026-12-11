@@ -15,6 +15,8 @@
  * Funções puras pra dar pra testar com data fixa.
  */
 
+import { vendeNoApp } from './vendaNoAppRegras';
+
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 /** A partir de quantos dias restantes o aviso do teste vira faixa em todas as telas. */
@@ -47,6 +49,12 @@ export function textoDiasRestantes(dias) {
 
 /** Mensagem do erro de gravação bloqueada (aparece em toasts e alerts das telas). */
 export function mensagemSomenteLeitura(motivo) {
+  // App instalado: informa sem pedir para assinar (política das lojas).
+  if (!vendeNoApp()) {
+    return motivo === 'pagamento_falhou'
+      ? 'Seu pagamento não passou e a conta está só para leitura. Você pode consultar tudo, mas não criar nem editar.'
+      : 'Seu teste grátis acabou e a conta está só para leitura. Você pode consultar tudo, mas não criar nem editar.';
+  }
   return motivo === 'pagamento_falhou'
     ? 'Seu pagamento não passou e a conta está só para leitura. Assine para voltar a editar.'
     : 'Seu teste grátis acabou e a conta está só para leitura. Assine para voltar a editar.';

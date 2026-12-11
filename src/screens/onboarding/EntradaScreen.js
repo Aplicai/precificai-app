@@ -61,6 +61,7 @@ import PilhaDoPreco, { ListaCamadas } from '../../components/onboarding/PilhaDoP
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
 import Comemoracao from '../../components/onboarding/Comemoracao';
 import BarraFases from '../../components/onboarding/BarraFases';
+import { podeVenderNoApp } from '../../utils/vendaNoApp';
 import {
   FASES_ENTRADA, FRASE_DA_FASE, CONTAS, PADROES, SALARIO_MINIMO,
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
@@ -1468,9 +1469,9 @@ export default function EntradaScreen({ navigation, route }) {
         <View style={[s.coluna, s.cartao]}>
           <View style={[s.cartaoIcone, { backgroundColor: MENTA_CL }]}><Feather name="lock" size={24} color={VERDE} /></View>
           <Text style={s.cartaoNome}>Sua conta está só para leitura.</Text>
-          <Text style={[s.sub, { marginTop: 6 }]}>Assine para calcular novos preços.</Text>
+          <Text style={[s.sub, { marginTop: 6 }]}>{podeVenderNoApp() ? 'Assine para calcular novos preços.' : 'Você pode consultar seus preços, mas não calcular novos.'}</Text>
           <View style={{ gap: 10, marginTop: 20 }}>
-            <Botao texto="Assinar" icone="arrow-right" onPress={() => { exigirEscrita(); }} />
+            {podeVenderNoApp() && <Botao texto="Assinar" icone="arrow-right" onPress={() => { exigirEscrita(); }} />}
             <Botao texto="Voltar" tipo="sec" onPress={voltarDaLeitura} />
           </View>
         </View>

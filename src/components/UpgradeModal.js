@@ -5,6 +5,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { PLAN_LABELS, PLAN_PRICES, PLAN_PRICES_ANNUAL, PLAN_BENEFITS } from '../config/plans';
 import { startCheckout, verificarAtivacao, abrirNovaAba, marcaPlanoLocal } from '../services/checkout';
 import usePlan from '../hooks/usePlan';
+import { podeVenderNoApp, mensagemRecursoSemVenda } from '../utils/vendaNoApp';
 
 /**
  * UpgradeModal — popup de upgrade reutilizável (Fase 0).
@@ -23,8 +24,101 @@ import usePlan from '../hooks/usePlan';
  *   message       string — frase curta de contexto (opcional)
  *   highlights    string[] — bullets de vantagens. Se vazio, usa PLAN_BENEFITS[plano].
  *   onSubscribe   fn — ação do botão "Assinar" (Fase 1: checkout Asaas). Stub por ora.
+ *   nativeTitle / nativeMessage — textos do app instalado (opcionais).
+ *
+ * App instalado (podeVenderNoApp() === false, Google Play / App Store): nada de
+ * preço, ciclo, botão de assinar ou link de pagamento. Só explica que o recurso
+ * faz parte do Pro e que a assinatura pelo app chega em breve.
  */
 export default function UpgradeModal({
+  visible,
+  onClose,
+  requiredPlan = 'pro',
+  title,
+  message,
+  highlights,
+  onSubscribe,
+  defaultCiclo = 'mensal',
+  ctaLabel,
+  nativeTitle,
+  nativeMessage,
+}) {
+  if (!podeVenderNoApp()) {
+    return (
+      <AvisoSemVenda
+        visible={visible}
+        onClose={onClose}
+        requiredPlan={requiredPlan}
+        title={nativeTitle || title}
+        message={nativeMessage}
+        highlights={highlights}
+      />
+    );
+  }
+  return (
+    <UpgradeModalVenda
+      visible={visible}
+      onClose={onClose}
+      requiredPlan={requiredPlan}
+      title={title}
+      message={message}
+      highlights={highlights}
+      onSubscribe={onSubscribe}
+      defaultCiclo={defaultCiclo}
+      ctaLabel={ctaLabel}
+    />
+  );
+}
+
+/** App instalado: aviso neutro, sem preço nem compra (política das lojas). */
+function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlights }) {
+  const planLabel = PLAN_LABELS[requiredPlan] || 'Pro';
+  const benefits = (highlights && highlights.length > 0) ? highlights : (PLAN_BENEFITS[requiredPlan] || []);
+  return (
+    <Modal visible={!!visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.overlay} onPress={onClose}>
+        <Pressable style={styles.card} onPress={() => {}}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
+            <View style={styles.header}>
+              <View style={styles.iconCircle}>
+                <Feather name="lock" size={22} color="#fff" />
+              </View>
+              <View style={styles.planTag}>
+                <Feather name="zap" size={11} color={colors.primary} />
+                <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
+              </View>
+            </View>
+            <Text style={styles.title}>{title || `Recurso do plano ${planLabel}`}</Text>
+            <Text style={styles.message}>{message || mensagemRecursoSemVenda(planLabel)}</Text>
+            {benefits.length > 0 && (
+              <View style={styles.benefitsCard}>
+                <Text style={styles.benefitsTitle}>O que faz parte do {planLabel}</Text>
+                {benefits.map((b, i) => (
+                  <View key={i} style={styles.benefitRow}>
+                    <View style={styles.benefitCheck}>
+                      <Feather name="check" size={12} color="#fff" />
+                    </View>
+                    <Text style={styles.benefitText}>{b}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Pressable
+              style={({ pressed }) => [styles.btnPrimary, pressed && { opacity: 0.85 }]}
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Entendi"
+            >
+              <Text style={styles.btnPrimaryText}>Entendi</Text>
+            </Pressable>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function UpgradeModalVenda({
   visible,
   onClose,
   requiredPlan = 'pro',

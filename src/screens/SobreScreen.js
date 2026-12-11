@@ -6,6 +6,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import appJson from '../../app.json';
+import { podeVenderNoApp } from '../utils/vendaNoApp';
 
 // Mesma fonte do rodapé de Configurações (app.json). Antes o fallback era '2.0.0'.
 const VERSION = Constants?.expoConfig?.version || Constants?.manifest?.version || appJson?.expo?.version || '';
@@ -117,8 +118,9 @@ export default function SobreScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Funcionalidades avançadas</Text>
         <Text style={styles.cardText}>
-          Delivery, combos e Ranking de Produtos fazem parte do plano Pro. Você vê e assina
-          os planos em Configurações, na opção Conta e Segurança.
+          {podeVenderNoApp()
+            ? 'Delivery, combos e Ranking de Produtos fazem parte do plano Pro. Você vê e assina os planos em Configurações, na opção Conta e Segurança.'
+            : 'Delivery, combos e Ranking de Produtos fazem parte do plano Pro.'}
         </Text>
         {FEATURES_AVANCADAS.map((f, i) => (
           <View key={`adv-${i}`} style={styles.featureRow}>

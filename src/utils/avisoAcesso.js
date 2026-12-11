@@ -1,0 +1,73 @@
+/**
+ * avisoAcesso — textos dos avisos de teste grátis / só leitura / pagamento que
+ * não passou (puro, testável). Usado por src/components/AcessoAviso.js.
+ *
+ * `vende` = o app pode vender a assinatura aqui (navegador). No app instalado
+ * (Google Play / App Store) os textos não pedem para assinar nem pagar: só
+ * informam a situação (ver vendaNoAppRegras.js).
+ */
+import { DIAS_AVISO_FORTE, textoDiasRestantes } from './acesso';
+import { calcPagamentoFalhou, textosPagamentoFalhou } from './pagamentoFalhou';
+import { AVISO_EM_BREVE } from './vendaNoAppRegras';
+
+/** Textos e cor do aviso para a situação atual; null = nada a avisar. */
+export function montarAviso(acesso, planStatus, planExpiresAt, vende = true) {
+  if (acesso.modo === 'leitura') {
+    if (acesso.motivo === 'pagamento_falhou') {
+      if (!vende) {
+        return {
+          tom: 'erro',
+          faixa: 'Seu pagamento não passou. A conta está só para leitura.',
+          titulo: 'Seu pagamento não passou',
+          mensagem: 'A conta está só para leitura. Seus produtos e preços continuam salvos e você pode consultá-los.',
+          popupDiario: false,
+        };
+      }
+      const t = textosPagamentoFalhou({ expirou: true, venc: '' });
+      return { tom: 'erro', faixa: 'Seu pagamento não passou. A conta está só para leitura.', titulo: t.titulo, mensagem: t.mensagem, popupDiario: true };
+    }
+    if (!vende) {
+      return {
+        tom: 'erro',
+        faixa: 'Seu teste grátis acabou. Você pode ver tudo, mas não criar nem editar.',
+        titulo: 'Seu teste grátis acabou',
+        mensagem: `Seus ingredientes, produtos e preços continuam salvos e você pode consultá-los. Criar e editar faz parte do plano Pro. ${AVISO_EM_BREVE}`,
+        popupDiario: false,
+      };
+    }
+    return {
+      tom: 'erro',
+      faixa: 'Seu teste grátis acabou. Você pode ver tudo, mas para editar precisa assinar.',
+      titulo: 'Seu teste grátis acabou',
+      mensagem: 'Seus ingredientes, produtos e preços continuam salvos e você pode consultá-los. Para criar e editar de novo, assine o Pro.',
+      popupDiario: true,
+    };
+  }
+  if (acesso.modo === 'teste') {
+    const prazo = textoDiasRestantes(acesso.diasRestantes);
+    return {
+      tom: acesso.diasRestantes <= DIAS_AVISO_FORTE ? 'alerta' : 'leve',
+      faixa: vende
+        ? `Teste grátis: ${prazo}. Depois, a conta fica só para leitura até você assinar.`
+        : `Teste grátis: ${prazo}. Depois, a conta fica só para leitura.`,
+      chip: `Teste grátis: ${prazo}`,
+      titulo: vende ? 'Continue com tudo liberado' : 'Teste grátis',
+      mensagem: vende
+        ? `Seu teste grátis termina em breve (${prazo}). Assine o Pro para continuar criando e editando sem interrupção.`
+        : `Seu teste grátis termina em breve (${prazo}). Depois, a conta fica só para leitura. ${AVISO_EM_BREVE}`,
+      popupDiario: false,
+    };
+  }
+  // Pago, mas a cobrança venceu e ainda está no período pago.
+  const pf = calcPagamentoFalhou({ status: planStatus, expiresAt: planExpiresAt });
+  if (pf && !pf.expirou) {
+    const venc = pf.venceEm ? pf.venceEm.toLocaleDateString('pt-BR') : '';
+    if (!vende) {
+      const faixa = `Seu pagamento não passou. O plano Pro continua${venc ? ` até ${venc}` : ' por poucos dias'}.`;
+      return { tom: 'erro', faixa, titulo: 'Seu pagamento não passou', mensagem: faixa, popupDiario: false };
+    }
+    const t = textosPagamentoFalhou({ expirou: false, venc });
+    return { tom: 'erro', faixa: t.faixa, titulo: t.titulo, mensagem: t.mensagem, popupDiario: true };
+  }
+  return null;
+}

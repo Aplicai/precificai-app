@@ -20,6 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
 import { FEATURE_MIN_PLAN, PLAN_LABELS, UPGRADE_HIGHLIGHTS } from '../config/plans';
+import { podeVenderNoApp, frasePrevia } from '../utils/vendaNoApp';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 export default function ProPreviewBanner({ feature, tela, acao, style }) {
@@ -29,6 +30,18 @@ export default function ProPreviewBanner({ feature, tela, acao, style }) {
 
   const reqPlan = FEATURE_MIN_PLAN[feature] || 'pro';
   const planLabel = PLAN_LABELS[reqPlan] || 'Pro';
+
+  // App instalado (Google Play / App Store): só informa, sem botão de assinar.
+  if (!podeVenderNoApp()) {
+    return (
+      <View style={[styles.banner, style]} accessibilityRole="alert">
+        <Feather name="eye" size={16} color="#B45309" />
+        <Text style={styles.text}>
+          Você está vendo {tela} do {planLabel} com os seus dados. {frasePrevia(acao, planLabel)}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.banner, style]} accessibilityRole="alert">
