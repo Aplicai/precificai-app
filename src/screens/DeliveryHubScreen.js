@@ -42,24 +42,57 @@ const PLAT_NUMERIC_FIELDS = Object.freeze([
 function CampoTaxaPlataforma({ valor, campo, onSalvar }) {
   const [texto, setTexto] = useState(() => textoDaTaxa(valor, campo));
   const editandoRef = useRef(false);
+  const textoRef = useRef(texto);
+  const timerRef = useRef(null);
+  const onSalvarRef = useRef(onSalvar);
+  onSalvarRef.current = onSalvar;
   // Valor salvo mudou por fora (recarga, outra tela) → atualiza se não está digitando.
   useEffect(() => {
-    if (!editandoRef.current) setTexto(textoDaTaxa(valor, campo));
+    if (!editandoRef.current) {
+      const t = textoDaTaxa(valor, campo);
+      textoRef.current = t;
+      setTexto(t);
+    }
   }, [valor, campo]);
-  async function aoSair() {
-    if (!editandoRef.current) return; // onEndEditing + onBlur: grava uma vez só
+  // Android: fechar o teclado com o "voltar" NÃO tira o foco (sem onBlur/
+  // onEndEditing) e sair da tela perdia o valor digitado. Grava também 800 ms
+  // depois da última tecla e, se ainda houver pendência, ao desmontar.
+  async function gravar() {
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    if (!editandoRef.current) return; // grava uma vez só por edição
     editandoRef.current = false;
-    const ok = await onSalvar(texto);
-    if (!ok) setTexto(textoDaTaxa(valor, campo));
+    const ok = await onSalvarRef.current(textoRef.current);
+    if (!ok) {
+      const t = textoDaTaxa(valor, campo);
+      textoRef.current = t;
+      setTexto(t);
+    }
   }
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (editandoRef.current) {
+      editandoRef.current = false;
+      onSalvarRef.current(textoRef.current);
+    }
+  }, []);
   return (
     <TextInput
       style={styles.platInput}
       value={texto}
       onFocus={() => { editandoRef.current = true; }}
-      onChangeText={(t) => { editandoRef.current = true; setTexto(t); }}
-      onEndEditing={aoSair}
-      onBlur={aoSair}
+      onChangeText={(t) => {
+        editandoRef.current = true;
+        textoRef.current = t;
+        setTexto(t);
+        if (timerRef.current) clearTimeout(timerRef.current);
+        // Só grava sozinho quando o texto já é um valor válido (campo vazio ou
+        // "12," no meio da digitação não dispara erro nem volta o valor antigo).
+        timerRef.current = setTimeout(() => {
+          if (String(textoRef.current).trim() !== '' && lerTaxaDigitada(campo, textoRef.current).ok) { editandoRef.current = true; gravar(); }
+        }, 800);
+      }}
+      onEndEditing={gravar}
+      onBlur={gravar}
       keyboardType="decimal-pad"
       placeholder="0"
       placeholderTextColor={colors.placeholder}

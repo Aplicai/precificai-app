@@ -76,7 +76,9 @@ test('Hub: campos de taxa não leem mais e.nativeEvent.text (Android não manda)
   assert.ok(!/nativeEvent\.text\)/.test(hub), 'ainda lê nativeEvent.text');
   assert.equal((hub.match(/<CampoTaxaPlataforma /g) || []).length, 4);
   assert.match(hub, /lerTaxaDigitada\(field, texto\)/);
-  assert.match(hub, /onEndEditing=\{aoSair\}/);
+  assert.match(hub, /onEndEditing=\{gravar\}/);
+  // Android: fechar o teclado com o voltar não tira o foco → grava também com atraso e ao desmontar.
+  assert.match(hub, /setTimeout\(\(\) => \{\n\s+if \(String\(textoRef\.current\)/);
 });
 
 // ── 2. Visão Geral × Preços do Delivery ─────────────────────────────────

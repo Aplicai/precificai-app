@@ -140,7 +140,7 @@ export default function SuggestPriceModal({
                 <View style={styles.section}>
                   <Text style={styles.sectionLabel}>Composição</Text>
                   <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>Custo (CMV)</Text>
+                    <Text style={styles.breakdownLabel}>Custo</Text>
                     <Text style={styles.breakdownValue}>{formatBRL(result.custo_unitario)}</Text>
                   </View>
                   {Number(result.despesas_variaveis_pct) > 0 && (

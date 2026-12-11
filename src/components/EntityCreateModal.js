@@ -1307,7 +1307,7 @@ export default function EntityCreateModal({
                 </View>
                 <View style={styles.resumoGrid}>
                   <View style={styles.resumoCell}>
-                    <Text style={styles.resumoLabel}>Custo {tipoVenda === 'unidade' ? 'unit.' : `/${tipoVenda === 'kg' ? 'kg' : 'L'}`} (CMV)</Text>
+                    <Text style={styles.resumoLabel}>Custo {tipoVenda === 'unidade' ? 'unit.' : `/${tipoVenda === 'kg' ? 'kg' : 'L'}`}</Text>
                     <Text style={styles.resumoValue}>{formatCurrency(cmvUnitario)}</Text>
                   </View>
                   <View style={styles.resumoCell}>
@@ -1383,7 +1383,7 @@ export default function EntityCreateModal({
                   <View style={styles.analiseBox}>
                     <Text style={styles.analiseTitulo}>Composição por unidade vendida</Text>
                     <View style={styles.analiseLinha}>
-                      <Text style={styles.analiseLabel}>Custo dos itens (CMV)</Text>
+                      <Text style={styles.analiseLabel}>Custo dos itens</Text>
                       <Text style={styles.analiseValor}>{formatCurrency(cmvUnitario)} <Text style={styles.analisePerc}>({formatPercent(cmvPerc)})</Text></Text>
                     </View>
                     {pc.despFixasPerc > 0 && (

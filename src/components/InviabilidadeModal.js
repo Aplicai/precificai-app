@@ -151,7 +151,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Composição</Text>
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>Custo unitário (CMV)</Text>
+                <Text style={styles.rowLabel}>Custo unitário</Text>
                 <Text style={styles.rowValue}>{formatCurrency(custoUnitario)}</Text>
               </View>
               <View style={styles.row}>
