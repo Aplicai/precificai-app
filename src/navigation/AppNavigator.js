@@ -792,7 +792,11 @@ function AppContent() {
 const APP_NAME = 'Precificaí';
 
 const linking = {
-  prefixes: ['https://app.precificaiapp.com', 'precificaiapp://'],
+  // O esquema do app é `precificai` (app.json). `precificaiapp://` nunca casava.
+  prefixes: ['https://app.precificaiapp.com', 'precificai://'],
+  // A volta do login com Google (precificai://auth-callback?code=…) é lida
+  // pelo WebBrowser.openAuthSessionAsync, não é uma tela.
+  filter: (url) => !String(url || '').includes('auth-callback'),
   config: {
     screens: {
       Register: 'register',
