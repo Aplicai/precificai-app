@@ -353,6 +353,48 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
 }
 
 /**
+ * Lucro líquido em R$ que o produto rende HOJE no balcão:
+ *   preço − custo do balcão − preço × (custos do mês % + custos por venda %)
+ * Nunca negativo (balcão no prejuízo → 0, e quem chama cai no fallback por margem %).
+ * O custo é o do BALCÃO (sem a embalagem de delivery) — é o lucro que o
+ * delivery tenta igualar.
+ */
+export function calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao, contexto }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const preco = safe(precoBalcao);
+  if (!(preco > 0)) return 0;
+  const perc = safe(contexto?.fixoPerc) + safe(contexto?.variavelPerc);
+  return Math.max(0, preco - safe(cmvBalcao) - preco * perc);
+}
+
+/**
+ * "Mesmo lucro do balcão": preço nesta plataforma que rende o MESMO lucro
+ * líquido em R$ que o produto rende hoje no balcão. Conta única usada pela
+ * Visão Geral (SimuladorLoteScreen), pela janela "Quanto cobro" do Hub e pelo
+ * "Sugerido" de Preços do Delivery — antes cada tela montava os parâmetros à
+ * mão e Preços do Delivery usava o custo NO DELIVERY também no lucro do balcão
+ * (produto com embalagem de delivery mostrava outro número que a Visão Geral).
+ *
+ * @param {object} p
+ * @param {number} p.precoBalcao
+ * @param {number} p.cmvBalcao   - custo sem embalagem de delivery (lucro do balcão)
+ * @param {number} [p.cmvDelivery] - custo no delivery (cmv + embalagem de delivery); padrão = cmvBalcao
+ * @param {object} p.plat        - row delivery_config
+ * @param {object} p.contexto    - { fixoPerc, impostoPerc, variavelPerc } em decimal
+ * @returns {{ preco:number|null, lucroAlvo:number, resultado:object|null }}
+ *   preco null = sem lucro no balcão para igualar ou conta inviável.
+ */
+export function calcPrecoMesmoLucroDoBalcao({ precoBalcao, cmvBalcao, cmvDelivery, plat, contexto }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const lucroAlvo = calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao, contexto });
+  if (!(lucroAlvo > 0)) return { preco: null, lucroAlvo: 0, resultado: null };
+  const cmv = cmvDelivery == null || !Number.isFinite(Number(cmvDelivery)) ? safe(cmvBalcao) : safe(cmvDelivery);
+  const r = calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais: lucroAlvo, plat, contexto });
+  const ok = r && !r.inviavel && Number.isFinite(r.preco) && r.preco > 0;
+  return { preco: ok ? r.preco : null, lucroAlvo, resultado: r };
+}
+
+/**
  * Maior comissão da plataforma (taxa_plataforma, em %) que ainda deixa lucro
  * líquido >= 0 vendendo a `precoVenda` (mesma conta de calcLucroDeliveryLiquido).
  * Usado na dica "Negocie a taxa". null se preço <= 0; 0 se nem com taxa 0 fecha.
@@ -429,6 +471,16 @@ export function montarCanaisComparativo({ item, plataformas, contexto }) {
   });
   const temPrejuizo = canais.some(c => !c.inviavel && c.lucro < 0);
   return { canais, melhorIdx, piorIdx, temPrejuizo };
+}
+
+/**
+ * Item de "Preços do Delivery" que é combo (id "combo-5"). Combos ficam em
+ * delivery_combos; produto_preco_delivery.produto_id é BIGINT com chave para
+ * `produtos` — gravar "combo-5" ali falhava. O preço do combo se ajusta na
+ * tela Combos, então essas linhas são só simulação.
+ */
+export function isItemComboDelivery(item) {
+  return item?.tipo === 'combo' || String(item?.id ?? '').startsWith('combo-');
 }
 
 export const compararDeliveryVsBalcao = _engCompara;

@@ -1,28 +1,23 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Switch,
-  ActivityIndicator, Platform, TextInput, Modal,
+  ActivityIndicator, TextInput, Modal,
 } from 'react-native';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 238 linhas inline)
 import { deliveryHubStyles as styles } from './styles/deliveryHub.styles';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { Feather } from '@expo/vector-icons';
-import InputField from '../components/InputField';
-import EmptyState from '../components/EmptyState';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import InfoTooltip from '../components/InfoTooltip';
 import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
-import usePersistedState from '../hooks/usePersistedState';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import SearchBar from '../components/SearchBar';
-import { formatCurrency, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
-import { classificarMargem, isMargemBaixa } from '../utils/margemMeta';
-// Sprint 2 S3 — fonte única da verdade para precificação delivery (substitui fórmula inline duplicada).
-import { calcResultadoDelivery, sugerirPrecoDelivery, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
+import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR, formatNumberBR } from '../utils/calculations';
+// Conta única do "mesmo lucro do balcão" (mesma da Visão Geral e de Preços do Delivery).
+import { calcPrecoMesmoLucroDoBalcao } from '../utils/deliveryPricing';
+import { lerTaxaDigitada, textoDaTaxa } from '../utils/deliveryTaxasPlataforma';
 // Sessão 28.12 (D-22b): adapter pra extrair imposto% das despesas variáveis
-import { buildContextoFinanceiro, normalizePlataforma, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo } from '../utils/deliveryAdapter';
+import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 // Sessão 28.26: service unificado de upsert do "preço delivery cobrado pelo user"
 import { upsertPrecoDelivery } from '../services/precoDeliveryService';
 // D-24: simulador em lote renderiza inline dentro do hub
@@ -32,19 +27,53 @@ import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { taxasPadraoDaPlataforma } from '../utils/deliveryPlataformasPadrao';
-import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
-
-const isWeb = Platform.OS === 'web';
+import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // Whitelist de campos numéricos editáveis em delivery_config (defesa contra SQL injection no UPDATE dinâmico)
 const PLAT_NUMERIC_FIELDS = Object.freeze([
-  'taxa_plataforma', 'taxa_entrega', 'comissao_app', 'desconto_promocao', 'embalagem_extra',
+  'taxa_plataforma', 'taxa_entrega', 'comissao_app', 'desconto_promocao',
 ]);
 
+/**
+ * Campo de taxa da plataforma. Guarda o texto digitado (a vírgula não some) e
+ * grava ao sair do campo a partir desse texto — no Android o onBlur não traz
+ * `e.nativeEvent.text`, então ler do evento nunca salvava.
+ */
+function CampoTaxaPlataforma({ valor, campo, onSalvar }) {
+  const [texto, setTexto] = useState(() => textoDaTaxa(valor, campo));
+  const editandoRef = useRef(false);
+  // Valor salvo mudou por fora (recarga, outra tela) → atualiza se não está digitando.
+  useEffect(() => {
+    if (!editandoRef.current) setTexto(textoDaTaxa(valor, campo));
+  }, [valor, campo]);
+  async function aoSair() {
+    if (!editandoRef.current) return; // onEndEditing + onBlur: grava uma vez só
+    editandoRef.current = false;
+    const ok = await onSalvar(texto);
+    if (!ok) setTexto(textoDaTaxa(valor, campo));
+  }
+  return (
+    <TextInput
+      style={styles.platInput}
+      value={texto}
+      onFocus={() => { editandoRef.current = true; }}
+      onChangeText={(t) => { editandoRef.current = true; setTexto(t); }}
+      onEndEditing={aoSair}
+      onBlur={aoSair}
+      keyboardType="decimal-pad"
+      placeholder="0"
+      placeholderTextColor={colors.placeholder}
+    />
+  );
+}
+
+// A aba "Visão Geral" é o SimuladorLoteScreen (conta completa: custos do mês,
+// imposto, comissão, taxa online, outras taxas, cupom, frete). O simulador
+// antigo e a visão geral antiga deste arquivo (conta sem custos do mês nem
+// imposto, cupom contado duas vezes e margem fixa de 30%) estavam desligados e
+// foram removidos na auditoria 12/2026.
 const TABS = [
   { key: 'plataformas', label: 'Plataformas', icon: 'smartphone' },
-  // Sessão 28.16: tab "Simulador de Preço" REMOVIDA — toque na célula da Visão Geral
-  // pra ver detalhes da simulação (modal "Como calculado")
   { key: 'lote', label: 'Visão Geral', icon: 'grid' },
 ];
 
@@ -57,7 +86,10 @@ const KNOWN_PLATFORMS = [
 ];
 
 export default function DeliveryHubScreen({ navigation }) {
-  const { isDesktop, isMobile } = useResponsiveLayout();
+  // Janela "Quanto cobro": abaixo de 768 de largura cada produto vira um card
+  // (nome em cima, valores embaixo) — as colunas fixas não cabem em 360 dp.
+  const { width } = useResponsiveLayout();
+  const precosEmCards = width < 768;
   const [activeTab, setActiveTab] = useState('plataformas');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -70,18 +102,10 @@ export default function DeliveryHubScreen({ navigation }) {
   const [newPlatNome, setNewPlatNome] = useState('');
   const [deleteModal, setDeleteModal] = useState(null);
 
-  // Simulador state
+  // Custos dos produtos (para a coluna "Mesmo lucro" da janela "Quanto cobro")
   const [produtos, setProdutos] = useState([]);
-  const [combos, setCombos] = useState([]);
-  const [selectedProd, setSelectedProd] = useState(null);
-  const [selectedPlat, setSelectedPlat] = useState(null);
-  const [simResult, setSimResult] = useState(null);
-  const [buscaProd, setBuscaProd] = useState('');
-  const [precoCustom, setPrecoCustom] = usePersistedState('deliveryHub.precoMinimo', '');
-  const [expandedPlats, setExpandedPlats] = useState({});
-  const [margemDesejada, setMargemDesejada] = usePersistedState('deliveryHub.margemDesejada', '30');
   // Sessão 28.12 (D-22b): contexto financeiro — usa MESMA fórmula do balcão (lucro + custos fixos + variáveis + impostos)
-  const [contextoFin, setContextoFin] = useState({ lucroPerc: 0.15, fixoPerc: 0, variavelPerc: 0, impostoPerc: 0, fatMedio: 0 });
+  const [contextoFin, setContextoFin] = useState({ lucroPerc: 0.15, fixoPerc: 0, variavelPerc: 0, impostoPerc: 0 });
   // Sessão 28.20: popup de cadastro de preços por plataforma (substitui tela dedicada)
   const [precosPopupPlat, setPrecosPopupPlat] = useState(null); // { id, nome }
   const [precosProdutos, setPrecosProdutos] = useState([]); // produtos pra mostrar no popup
@@ -190,18 +214,13 @@ export default function DeliveryHubScreen({ navigation }) {
     setLoadError(null);
     try {
     const db = await getDatabase();
-    const [plats, prods, allIngs, allPreps, allEmbs, comboRows, comboItensRows, mpsAll, prepsAll, embsAll, cfgRows, fixasRows, varsRows, fatRows] = await Promise.all([
+    const [plats, prods, allIngs, allPreps, allEmbs, embsAll, cfgRows, fixasRows, varsRows, fatRows] = await Promise.all([
       db.getAllAsync('SELECT * FROM delivery_config ORDER BY id'),
       db.getAllAsync('SELECT * FROM produtos WHERE preco_venda > 0 ORDER BY nome'),
       db.getAllAsync('SELECT pi.produto_id, pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id'),
       db.getAllAsync('SELECT pp.produto_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
       db.getAllAsync('SELECT pe.produto_id, pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id'),
-      db.getAllAsync('SELECT * FROM delivery_combos ORDER BY nome'),
-      db.getAllAsync('SELECT * FROM delivery_combo_itens'),
-      // Audit A9: itens de combo podem ser insumo/preparo/embalagem — não só produto.
-      db.getAllAsync('SELECT id, preco_por_kg, unidade_medida FROM materias_primas'),
-      db.getAllAsync('SELECT id, custo_por_kg FROM preparos'),
-      db.getAllAsync('SELECT id, preco_unitario FROM embalagens'),
+      db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens'),
       // Sessão 28.12 (D-22b): contexto financeiro — mesma fonte usada no balcão
       db.getAllAsync('SELECT * FROM configuracao'),
       db.getAllAsync('SELECT valor FROM despesas_fixas'),
@@ -210,23 +229,13 @@ export default function DeliveryHubScreen({ navigation }) {
     ]);
 
     setPlataformas(plats);
-    // Sessão 28.50: plataformas ativas começam expandidas (user pediu — não precisa
-    // clicar pra ver taxas/comissão dos canais que já estão ligados).
-    const expandMap = {};
-    (plats || []).forEach(p => { if (p.ativo) expandMap[p.id] = true; });
-    setExpandedPlats(prev => ({ ...expandMap, ...prev }));
 
     // Sessão 28.26: usa builder unificado em deliveryAdapter (substitui ~10 linhas)
     try {
-      const ctx = buildContextoFinanceiro({
+      setContextoFin(buildContextoFinanceiro({
         cfgRows, fixasRows, varsRows, fatRows,
         options: { usarLucroDelivery: true },
-      });
-      // fatMedio extra pra UI legada — calcula localmente sem replicar o helper
-      const fatLista = (fatRows || []).filter((r) => safeNum(r.valor) > 0);
-      const fatMedio = fatLista.length > 0
-        ? fatLista.reduce((a, r) => a + safeNum(r.valor), 0) / fatLista.length : 0;
-      setContextoFin({ ...ctx, fatMedio });
+      }));
     } catch (e) {
       console.warn('[DeliveryHubScreen.contextoFin]', e?.message || e);
     }
@@ -247,53 +256,13 @@ export default function DeliveryHubScreen({ navigation }) {
       const custoPr = preps.reduce((a, pp) => a + calcCustoPreparo(pp.custo_por_kg || 0, pp.quantidade_utilizada, pp.unidade_medida || 'g'), 0);
       const custoEmb = embs.reduce((a, pe) => a + (pe.quantidade_utilizada || 0) * (pe.preco_unitario || 0), 0);
       const custoUnit = (custoIng + custoPr + custoEmb) / getDivisorRendimento(p);
-      // Sessão 28.9 — Auditoria P0-02: usar calcMargem (bruta — delivery view não considera despesas operacionais)
-      const margem = calcMargem(p.preco_venda, custoUnit);
       // Custo no delivery = ingredientes + embalagem de delivery do produto
       // (produtos.embalagem_delivery_id × quantidade). Sem embalagem → igual ao custoUnit.
       const embDelivery = embalagemDeliveryDoProduto(p, embsAll || []);
       const custoDeliveryUnit = custoDelivery({ cmv: custoUnit, embalagemDeliveryPreco: embDelivery.preco, embalagemDeliveryQtd: embDelivery.qtd });
-      return { ...p, custoUnit, custoDelivery: custoDeliveryUnit, embDeliveryCusto: embDelivery.custo, embDeliveryNome: embDelivery.nome, margem };
+      return { ...p, custoUnit, custoDelivery: custoDeliveryUnit, embDeliveryCusto: embDelivery.custo };
     });
     setProdutos(prodData);
-
-    // Build combo cost data using product cost lookup
-    const prodCostMap = {};
-    const prodEmbDeliveryMap = {};
-    prodData.forEach(p => { prodCostMap[p.id] = p.custoUnit; prodEmbDeliveryMap[p.id] = p.embDeliveryCusto; });
-    const itensByCombo = {};
-    comboItensRows.forEach(ci => { (itensByCombo[ci.combo_id] = itensByCombo[ci.combo_id] || []).push(ci); });
-
-    const comboData = (comboRows || []).filter(c => c.preco_venda > 0).map(c => {
-      const itens = itensByCombo[c.id] || [];
-      const custoUnit = itens.reduce((a, item) => {
-        const qt = item.quantidade || 1;
-        const tipo = item.tipo || 'produto';
-        if (tipo === 'produto') return a + (prodCostMap[item.item_id] || 0) * qt;
-        if (tipo === 'materia_prima') {
-          const mp = (mpsAll || []).find(m => m.id === item.item_id);
-          return a + (mp ? calcCustoIngrediente(mp.preco_por_kg || 0, qt, mp.unidade_medida || 'g', 'g') : 0);
-        }
-        if (tipo === 'preparo') {
-          const pr = (prepsAll || []).find(x => x.id === item.item_id);
-          return a + (pr ? calcCustoPreparo(pr.custo_por_kg || 0, qt, 'g') : 0);
-        }
-        if (tipo === 'embalagem') {
-          const em = (embsAll || []).find(x => x.id === item.item_id);
-          return a + (em ? (em.preco_unitario || 0) * qt : 0);
-        }
-        return a; // delivery_produto: custo não disponível nesta tela
-      }, 0);
-      const margem = calcMargem(c.preco_venda, custoUnit);
-      // Custo no delivery do combo = custo dos itens + embalagens de delivery
-      // (as do próprio combo; sem elas, as de cada produto que ele leva).
-      const embDelivery = embalagemDeliveryDoCombo({
-        combo: c, itens, embalagens: embsAll || [],
-        custoEmbDeliveryDoProduto: (id) => prodEmbDeliveryMap[id],
-      });
-      return { ...c, custoUnit, custoDelivery: custoUnit + embDelivery.custo, embDeliveryCusto: embDelivery.custo, margem, isCombo: true };
-    });
-    setCombos(comboData);
     } catch (e) {
       console.error('[DeliveryHubScreen.loadData]', e);
       setLoadError('Não foi possível carregar dados do delivery. Toque para tentar novamente.');
@@ -313,9 +282,7 @@ export default function DeliveryHubScreen({ navigation }) {
       setPlataformas(prev => prev.map(p => p.id === plat.id ? { ...p, ativo: newAtivo } : p));
       // Sessão 28.50: quando ATIVAR uma plataforma, abrir expandida automaticamente
       // pra user já ver os campos de taxa/comissão sem precisar clicar de novo.
-      if (newAtivo) {
-        setExpandedPlats(prev => ({ ...prev, [plat.id]: true }));
-      }
+      if (newAtivo) setEditingPlat(plat.id);
     } catch (e) {
       console.error('[DeliveryHubScreen.togglePlataforma]', e);
       setSaveError(mensagemErroSalvar(e, 'Não foi possível ativar/desativar essa plataforma.'));
@@ -323,27 +290,34 @@ export default function DeliveryHubScreen({ navigation }) {
     }
   }
 
-  async function savePlatField(platId, field, value) {
-    if (gateDelivery()) return;
+  // Recebe o TEXTO guardado pelo campo (CampoTaxaPlataforma) — não o evento:
+  // no Android o onBlur não traz `nativeEvent.text`. Devolve true se gravou
+  // (ou se não mudou nada); false → o campo volta a mostrar o valor salvo.
+  async function savePlatField(platId, field, texto) {
     // Validação de field name (defesa contra SQL injection no UPDATE dinâmico)
     if (!PLAT_NUMERIC_FIELDS.includes(field)) {
       console.error('[DeliveryHubScreen.savePlatField] campo não permitido:', field);
-      return;
+      return false;
     }
-    const parsed = parseDecimalBR(value);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      setSaveError('Digite um valor numérico válido (0 ou maior).');
+    const lido = lerTaxaDigitada(field, texto);
+    if (!lido.ok) {
+      setSaveError(lido.erro);
       setTimeout(() => setSaveError(null), 4000);
-      return;
+      return false;
     }
+    const atual = plataformas.find(p => p.id === platId);
+    if (atual && Math.abs(safeNum(atual[field]) - lido.valor) < 1e-9) return true;
+    if (gateDelivery()) return false;
     try {
       const db = await getDatabase();
-      await db.runAsync(`UPDATE delivery_config SET ${field} = ? WHERE id = ?`, [parsed, platId]);
-      setPlataformas(prev => prev.map(p => p.id === platId ? { ...p, [field]: parsed } : p));
+      await db.runAsync(`UPDATE delivery_config SET ${field} = ? WHERE id = ?`, [lido.valor, platId]);
+      setPlataformas(prev => prev.map(p => p.id === platId ? { ...p, [field]: lido.valor } : p));
+      return true;
     } catch (e) {
       console.error('[DeliveryHubScreen.savePlatField]', field, e);
       setSaveError(mensagemErroSalvar(e, 'Não foi possível salvar essa alteração. Tente novamente.'));
       setTimeout(() => setSaveError(null), 4000);
+      return false;
     }
   }
 
@@ -380,129 +354,6 @@ export default function DeliveryHubScreen({ navigation }) {
       setSaveError('Não foi possível remover a plataforma.');
       setTimeout(() => setSaveError(null), 4000);
     }
-  }
-
-  // ── Simulador functions ──
-  function simularPreco() {
-    if (!selectedProd || !selectedPlat) return;
-    if (gateDelivery()) return;
-    const isComboSel = typeof selectedProd === 'string' && selectedProd.startsWith('combo_');
-    const prod = isComboSel
-      ? combos.find(c => 'combo_' + c.id === selectedProd)
-      : produtos.find(p => p.id === selectedProd);
-    const plat = plataformas.find(p => p.id === selectedPlat);
-    if (!prod || !plat) return;
-
-    // Sprint 2 S3 — delegado à fórmula canônica em src/utils/deliveryPricing.
-    // Mantém os mesmos campos no setSimResult para preservar o render existente.
-    const precoBalcao = prod.preco_venda;
-    const custoUnit = prod.custoUnit;
-    // Custo no delivery (cmv + embalagem de delivery) — é o que entra em TODOS os
-    // cálculos de delivery abaixo. O lucro líquido do balcão continua usando custoUnit.
-    const custoUnitDelivery = Number.isFinite(prod.custoDelivery) ? prod.custoDelivery : custoUnit;
-    const margemBalcao = precoBalcao > 0 ? (precoBalcao - custoUnit) / precoBalcao : 0;
-
-    const r = calcResultadoDelivery({ precoVenda: precoBalcao, custoUnit: custoUnitDelivery, plat });
-    const comissaoPct = r.comissaoPct;
-    const descontoPct = r.descontoPct;
-    const cupomR$ = r.cupomR$;
-    const taxaEntregaR$ = r.taxaEntregaR$;
-    const valorDesconto = r.valorDesconto;
-    const precoComDesconto = r.precoComDesconto;
-    const precoAposCupom = r.precoAposCupom;
-    const baseComissao = r.baseComissao;
-    const valorComissao = r.valorComissao;
-    const receitaLiqDelivery = r.receitaLiq;
-    const lucroDelivery = r.lucro;
-    const margemDelivery = precoBalcao > 0 ? lucroDelivery / precoBalcao : 0;
-
-    const margemAlvoRaw = parseFloat(margemDesejada);
-    const margemAlvo = (Number.isFinite(margemAlvoRaw) ? margemAlvoRaw : 30) / 100;
-    const sug = sugerirPrecoDelivery({ custoUnit: custoUnitDelivery, plat, margemAlvo, arredondar: false });
-    const precoSugerido = sug.precoSugerido;
-    const precoMinimo = sug.precoMinimo;
-    const divisorMin = (1 - descontoPct) * (1 - comissaoPct);
-
-    // D-22b (sessão 28.12): preço sugerido COMPLETO usa MARGEM DO FINANCEIRO
-    const sugCompleta = calcSugestaoDeliveryCompleta({
-      cmv: custoUnitDelivery,
-      plat,
-      contexto: contextoFin,
-    });
-
-    // Sessão 28.34 BUG FIX — "MESMO LUCRO" agora casa o R$ de lucro (não a margem %).
-    // Antes passava `margemBalcao` (margem BRUTA!) como lucroPerc alvo → preço muito
-    // inflado e R$ resultante divergente do balcão. Agora calculamos o lucro líquido em
-    // R$ do balcão (preço − CMV − custos fixos − variáveis) e invertemos a fórmula pra
-    // achar o preço delivery que rende EXATAMENTE esse mesmo R$ por venda.
-    const lucroLiqBalcaoReais = precoBalcao > 0
-      ? Math.max(0, precoBalcao - custoUnit - precoBalcao * ((contextoFin.fixoPerc || 0) + (contextoFin.variavelPerc || 0)))
-      : 0;
-    const sugMantemMargem = (precoBalcao > 0 && lucroLiqBalcaoReais > 0)
-      ? calcPrecoMesmoLucroReais({ cmv: custoUnitDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto: contextoFin })
-      : null;
-
-    setSimResult({
-      prodNome: isComboSel ? prod.nome + ' (Combo)' : prod.nome,
-      platNome: plat.plataforma,
-      precoBalcao,
-      // custoUnit = custo NO DELIVERY (cmv + embalagem de delivery) — é o que o
-      // render subtrai/compõe. custoBalcao/embDeliveryCusto ficam pra exibição.
-      custoUnit: custoUnitDelivery,
-      custoBalcao: custoUnit,
-      embDeliveryCusto: safeNum(prod.embDeliveryCusto),
-      comissaoPct: comissaoPct * 100,
-      descontoPct: descontoPct * 100,
-      cupomReais: cupomR$,
-      taxaEntrega: taxaEntregaR$,
-      margemBalcao,
-      lucroLiqBalcaoReais,
-      receitaLiqDelivery,
-      lucroDelivery,
-      margemDelivery,
-      margemAlvo,
-      precoSugerido: (Number.isFinite(precoSugerido) && precoSugerido > 0) ? precoSugerido : null,
-      precoMinimo: (Number.isFinite(precoMinimo) && precoMinimo > 0) ? precoMinimo : null,
-      inviavelPorTaxas: !(Number.isFinite(divisorMin) && divisorMin > 0),
-      // Intermediate values for breakdown display
-      valorDesconto,
-      precoComDesconto,
-      precoAposCupom,
-      baseComissao,
-      valorComissao,
-      // Store raw values for recalculation with custom price
-      _comissaoPct: comissaoPct,
-      _descontoPct: descontoPct,
-      _cupomReais: cupomR$,
-      _taxaEntrega: taxaEntregaR$,
-      // D-22b: sugestão completa (mesma fórmula balcão + extras delivery)
-      sugCompleta,
-      // Sessão 28.16: sugestão mantendo a margem atual do produto
-      sugMantemMargem,
-      contextoFin,
-    });
-    setPrecoCustom('');
-  }
-
-  function calcCustom() {
-    if (!simResult) return null;
-    const preco = parseMoneyBR(precoCustom);
-    if (!Number.isFinite(preco) || preco <= 0) return null;
-    // Sessão 28.9 — Auditoria P0-03: usar fonte canônica calcResultadoDelivery.
-    // Reconstrói o `plat` shape pra alimentar a função (simResult guarda decimais já normalizados).
-    const platLike = {
-      taxa_plataforma: simResult._comissaoPct * 100,
-      desconto_promocao: simResult._descontoPct * 100,
-      embalagem_extra: simResult._cupomReais || 0,
-      taxa_entrega: simResult._taxaEntrega || 0,
-    };
-    const r = calcResultadoDelivery({ precoVenda: preco, custoUnit: simResult.custoUnit, plat: platLike });
-    return {
-      preco, recLiq: r.receitaLiq, lucro: r.lucro, margem: r.margem,
-      valorComissao: r.valorComissao, valorDesconto: r.valorDesconto,
-      precoComDesconto: r.precoComDesconto, precoAposCupom: r.precoAposCupom,
-      taxaEntrega: r.taxaEntregaR$,
-    };
   }
 
   function getPlatColor(nome) {
@@ -549,13 +400,7 @@ export default function DeliveryHubScreen({ navigation }) {
             <TouchableOpacity
               key={tab.key}
               style={[styles.tab, isActive && styles.tabActive]}
-              onPress={() => {
-                setActiveTab(tab.key);
-                if (tab.key === 'simulador' || tab.key === 'visaogeral') {
-                  loadData();
-                  setSimResult(null);
-                }
-              }}
+              onPress={() => setActiveTab(tab.key)}
               activeOpacity={0.7}
             >
               <Feather name={tab.icon} size={14} color={isActive ? colors.primary : colors.textSecondary} />
@@ -565,9 +410,27 @@ export default function DeliveryHubScreen({ navigation }) {
         })}
       </View>
 
+      {/* Antes saveError/loadError eram guardados e nunca mostrados — a pessoa
+          não sabia que a taxa não tinha sido salva. */}
+      {(saveError || loadError) && (
+        <TouchableOpacity
+          disabled={!loadError || !!saveError}
+          onPress={loadData}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: spacing.md, marginTop: spacing.sm, padding: spacing.sm, borderRadius: borderRadius.md, backgroundColor: colors.error + '14' }}
+        >
+          <Feather name="alert-triangle" size={14} color={colors.error} />
+          <Text style={{ flex: 1, fontSize: fonts.small, color: colors.error, fontFamily: fontFamily.medium }}>{saveError || loadError}</Text>
+        </TouchableOpacity>
+      )}
+
       {/* Sessão 25: pageShell já cuida da centralização — ScrollView agora
           só preocupa com padding/paddingBottom interno. */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
+      {/* Campos de taxa no app instalado: o teclado não cobre o campo e o 1º
+          toque num botão com o teclado aberto já aciona o botão. */}
+      <TelaComTeclado>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
 
         {activeTab === 'plataformas' && (
           <>
@@ -617,50 +480,22 @@ export default function DeliveryHubScreen({ navigation }) {
                       <View style={styles.platFieldsRow}>
                         <View style={styles.platField}>
                           <Text style={styles.platFieldLabel}>Comissão (%)</Text>
-                          <TextInput
-                            style={styles.platInput}
-                            defaultValue={String(plat.taxa_plataforma || 0)}
-                            keyboardType="numeric"
-                            onBlur={(e) => savePlatField(plat.id, 'taxa_plataforma', e.nativeEvent.text)}
-                            placeholder="0"
-                            placeholderTextColor={colors.placeholder}
-                          />
+                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} />
                         </View>
                         <View style={styles.platField}>
                           {/* Audit: mesmos campos/colunas da tela Plataformas (antes este editor
                               gravava "Comissão" em comissao_app e "Cupom" em embalagem_extra —
                               semântica oposta à do motor de preço). */}
                           <Text style={styles.platFieldLabel}>Taxa pgto. online (%)</Text>
-                          <TextInput
-                            style={styles.platInput}
-                            defaultValue={String(plat.comissao_app || 0)}
-                            keyboardType="numeric"
-                            onBlur={(e) => savePlatField(plat.id, 'comissao_app', e.nativeEvent.text)}
-                            placeholder="0"
-                            placeholderTextColor={colors.placeholder}
-                          />
+                          <CampoTaxaPlataforma valor={plat.comissao_app} campo="comissao_app" onSalvar={(t) => savePlatField(plat.id, 'comissao_app', t)} />
                         </View>
                         <View style={styles.platField}>
                           <Text style={styles.platFieldLabel}>Frete subsidiado (R$)</Text>
-                          <TextInput
-                            style={styles.platInput}
-                            defaultValue={String(plat.taxa_entrega || 0)}
-                            keyboardType="numeric"
-                            onBlur={(e) => savePlatField(plat.id, 'taxa_entrega', e.nativeEvent.text)}
-                            placeholder="0"
-                            placeholderTextColor={colors.placeholder}
-                          />
+                          <CampoTaxaPlataforma valor={plat.taxa_entrega} campo="taxa_entrega" onSalvar={(t) => savePlatField(plat.id, 'taxa_entrega', t)} />
                         </View>
                         <View style={styles.platField}>
                           <Text style={styles.platFieldLabel}>Cupom recorrente (R$)</Text>
-                          <TextInput
-                            style={styles.platInput}
-                            defaultValue={String(plat.desconto_promocao || 0)}
-                            keyboardType="numeric"
-                            onBlur={(e) => savePlatField(plat.id, 'desconto_promocao', e.nativeEvent.text)}
-                            placeholder="0"
-                            placeholderTextColor={colors.placeholder}
-                          />
+                          <CampoTaxaPlataforma valor={plat.desconto_promocao} campo="desconto_promocao" onSalvar={(t) => savePlatField(plat.id, 'desconto_promocao', t)} />
                         </View>
                       </View>
                       {/* Sessão 28.21: botão minimalista alinhado à estética do app — sem emoji, ícone discreto */}
@@ -739,409 +574,8 @@ export default function DeliveryHubScreen({ navigation }) {
         {activeTab === 'lote' && (
           <SimuladorLoteScreen />
         )}
-
-        {activeTab === 'simulador' && (
-          <>
-            {/* Info */}
-            <View style={styles.infoCard}>
-              <Feather name="info" size={16} color={colors.primary} />
-              <Text style={styles.infoText}>
-                Selecione um produto e uma plataforma para descobrir quanto cobrar no delivery mantendo sua margem de lucro.
-              </Text>
-            </View>
-
-            {ativas.length === 0 ? (
-              <EmptyState
-                icon="smartphone"
-                title="Nenhuma plataforma ativa"
-                description="Cadastre e ative pelo menos uma plataforma na aba Plataformas para usar o simulador."
-              />
-            ) : produtos.length === 0 && combos.length === 0 ? (
-              <EmptyState
-                icon="tag"
-                title="Nenhum produto cadastrado"
-                description="Cadastre produtos com preço de venda para simular preços de delivery."
-              />
-            ) : (
-              <>
-                {/* Select product */}
-                <Text style={styles.simLabel}>Selecione o produto</Text>
-                <SearchBar value={buscaProd} onChangeText={(text) => { setBuscaProd(text); if (!text.trim()) { /* keep selected */ } }} placeholder="Buscar..." />
-                {selectedProd && !buscaProd.trim() ? (
-                  <TouchableOpacity
-                    style={[styles.chip, styles.chipActive, { alignSelf: 'flex-start', marginBottom: spacing.sm }]}
-                    onPress={() => { setSelectedProd(null); setSimResult(null); }}
-                  >
-                    <Text style={[styles.chipText, styles.chipTextActive]} numberOfLines={1}>
-                      {(() => { const found = produtos.find(p => p.id === selectedProd); if (found) return found.nome; const fc = combos.find(c => 'combo_' + c.id === selectedProd); return fc ? fc.nome + ' (Combo)' : ''; })()}
-                    </Text>
-                    <Feather name="x" size={12} color="#fff" style={{ marginLeft: 4 }} />
-                  </TouchableOpacity>
-                ) : buscaProd.trim() ? (
-                  <View style={[styles.chipRow, { marginBottom: spacing.sm }]}>
-                    {[...produtos.filter(p => normalizeSearch(p.nome).includes(normalizeSearch(buscaProd))).map(p => ({ ...p, _key: p.id, _label: p.nome })),
-                      ...combos.filter(c => normalizeSearch(c.nome).includes(normalizeSearch(buscaProd))).map(c => ({ ...c, _key: 'combo_' + c.id, _label: c.nome + ' (Combo)' })),
-                    ].map(item => (
-                      <TouchableOpacity
-                        key={item._key}
-                        style={[styles.chip, selectedProd === item._key && styles.chipActive]}
-                        onPress={() => { setSelectedProd(item._key); setBuscaProd(''); setSimResult(null); }}
-                      >
-                        {item.isCombo && <Feather name="layers" size={12} color={selectedProd === item._key ? '#fff' : colors.textSecondary} style={{ marginRight: 2 }} />}
-                        <Text style={[styles.chipText, selectedProd === item._key && styles.chipTextActive]} numberOfLines={1}>{item._label}</Text>
-                        <Text style={[styles.chipPrice, selectedProd === item._key && { color: '#fff' }]}>{formatCurrency(item.preco_venda)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                ) : null}
-
-                {/* Select platform */}
-                <Text style={[styles.simLabel, { marginTop: spacing.md }]}>Selecione a plataforma</Text>
-                <View style={styles.chipRow}>
-                  {ativas.map(p => (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={[styles.chip, selectedPlat === p.id && styles.chipActive]}
-                      onPress={() => { setSelectedPlat(p.id); setSimResult(null); }}
-                    >
-                      <View style={[styles.suggestDot, { backgroundColor: getPlatColor(p.plataforma) }]} />
-                      <Text style={[styles.chipText, selectedPlat === p.id && styles.chipTextActive]}>{p.plataforma}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                {/* Simulate button */}
-                <TouchableOpacity
-                  style={[styles.simBtn, (!selectedProd || !selectedPlat) && { opacity: 0.5 }]}
-                  onPress={simularPreco}
-                  disabled={!selectedProd || !selectedPlat}
-                  accessibilityRole="button"
-                  accessibilityLabel="Simular preço delivery"
-                >
-                  <Feather name="play" size={16} color="#fff" />
-                  <Text style={styles.simBtnText}>Simular preço</Text>
-                </TouchableOpacity>
-
-                {/* Results */}
-                {simResult && (
-                  <View style={isDesktop ? { flexDirection: 'row', gap: 20 } : undefined}>
-                  {/* Left column: analysis */}
-                  <View style={isDesktop ? { flex: 3 } : undefined}>
-                  <View style={styles.resultCard}>
-                    <Text style={styles.resultTitle}>{simResult.prodNome} no {simResult.platNome}</Text>
-
-                    {/* Sessão 28.16: tooltip de estratégia */}
-                    <View style={{ flexDirection: 'row', backgroundColor: '#FEF3C7', borderRadius: 8, padding: 10, marginBottom: spacing.md, gap: 8, borderLeftWidth: 3, borderLeftColor: '#F59E0B' }}>
-                      <Feather name="info" size={14} color="#92400E" style={{ marginTop: 2 }} />
-                      <Text style={{ flex: 1, fontSize: 11, color: '#92400E', lineHeight: 16 }}>
-                        <Text style={{ fontFamily: fontFamily.bold }}>Estratégia: </Text>
-                        nem todo produto precisa ter lucro alto no delivery. Itens com alta visibilidade (fotos atrativas, posição de destaque) podem ter margem menor pra atrair pedido. Avalie a precificação como ESTRATÉGIA DO NEGÓCIO COMO UM TODO, não item por item.
-                      </Text>
-                    </View>
-
-                    {/* Sessão 28.16: bloco "Composição no Delivery" REMOVIDO (usuário pediu — confuso)
-                        e bloco "Comparison se vender a R$X" REMOVIDO. Agora só o preço sugerido. */}
-
-                    {/* Sessão 28.16: preço sugerido COM A SUA MARGEM DO FINANCEIRO (não a do balcão) */}
-                    <View style={styles.suggestedCard}>
-                      <Text style={styles.suggestedTitle}>Preço sugerido (sua margem de lucro do financeiro)</Text>
-                      <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: spacing.sm, lineHeight: 15 }}>
-                        Usa a margem de lucro definida nas Configurações Financeiras + TODOS os custos do seu negócio (CMV + custos fixos + variáveis + imposto + comissão + taxa pgto + cupom + frete).
-                      </Text>
-                      {simResult.sugCompleta?.validacao?.ok && Number.isFinite(simResult.sugCompleta?.preco) && simResult.sugCompleta.preco > 0 ? (
-                        <>
-                          <View style={[styles.suggestedRow, { borderTopWidth: 0, alignItems: 'center' }]}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.suggestedLabel}>Pra atingir {formatPercentBR((contextoFin.lucroPerc || 0) * 100, 1)} de lucro</Text>
-                              <Text style={styles.suggestedSub}>Cobre todos os custos + a margem que você definiu</Text>
-                            </View>
-                            <Text style={[styles.suggestedPrice, { color: colors.success, fontSize: 20 }]}>
-                              {formatCurrency(simResult.sugCompleta.preco)}
-                            </Text>
-                          </View>
-                          {/* Composição completa */}
-                          <View style={{ backgroundColor: colors.background, borderRadius: 8, padding: 10, marginTop: 8 }}>
-                            <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 6 }}>
-                              Composição do preço sugerido:
-                            </Text>
-                            {[
-                              { label: simResult.embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem (CMV)', value: simResult.sugCompleta.cmv },
-                              { label: `Lucro desejado (${formatPercentBR((contextoFin.lucroPerc || 0) * 100, 1)})`, value: simResult.sugCompleta.preco * (contextoFin.lucroPerc || 0) },
-                              { label: `Custos fixos (${formatPercentBR((contextoFin.fixoPerc || 0) * 100, 1)} do faturamento)`, value: simResult.sugCompleta.preco * (contextoFin.fixoPerc || 0) },
-                              { label: `Imposto (${formatPercentBR((contextoFin.impostoPerc || 0) * 100, 1)})`, value: simResult.sugCompleta.preco * (contextoFin.impostoPerc || 0) },
-                              { label: `Comissão plataforma (${formatPercentBR(simResult.comissaoPct, 1)})`, value: simResult.sugCompleta.preco * (simResult.comissaoPct / 100) },
-                              ...(simResult.cupomReais > 0 ? [{ label: 'Cupom recorrente', value: simResult.cupomReais }] : []),
-                              ...(simResult.taxaEntrega > 0 ? [{ label: 'Frete subsidiado', value: simResult.taxaEntrega }] : []),
-                            ].map((row, i) => (
-                              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
-                                <Text style={{ fontSize: 11, color: colors.textSecondary, flex: 1 }} numberOfLines={1}>{row.label}</Text>
-                                <Text style={{ fontSize: 11, color: colors.text, fontFamily: fontFamily.medium }}>{formatCurrency(row.value)}</Text>
-                              </View>
-                            ))}
-                          </View>
-                          {/* Sessão 28.16: SEGUNDA simulação — mantém margem atual do produto */}
-                          {simResult.sugMantemMargem?.validacao?.ok && Number.isFinite(simResult.sugMantemMargem?.preco) && simResult.sugMantemMargem.preco > 0 && (
-                            <View style={{ marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
-                              <View style={[styles.suggestedRow, { borderTopWidth: 0, alignItems: 'center', paddingHorizontal: 0 }]}>
-                                <View style={{ flex: 1 }}>
-                                  <Text style={[styles.suggestedLabel, { fontSize: 13 }]}>Pra ganhar o MESMO lucro em R$ do balcão</Text>
-                                  <Text style={styles.suggestedSub}>
-                                    Preço pra sobrar {formatCurrency(simResult.lucroLiqBalcaoReais || 0)} líquido por venda — o mesmo que você ganha hoje no balcão
-                                  </Text>
-                                </View>
-                                <Text style={[styles.suggestedPrice, { color: colors.primary, fontSize: 18 }]}>
-                                  {formatCurrency(simResult.sugMantemMargem.preco)}
-                                </Text>
-                              </View>
-                            </View>
-                          )}
-                        </>
-                      ) : (
-                        <View style={{ padding: 10, backgroundColor: colors.error + '15', borderRadius: 8 }}>
-                          <Text style={{ fontSize: 12, color: colors.error, fontFamily: fontFamily.medium }}>
-                            Custos somam mais de 100% do preço — impossível cobrar mantendo lucro. Reduza comissão, cupom ou custos fixos.
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                  </View>
-
-                  {/* Right column: custom price calculator */}
-                  <View style={isDesktop ? { flex: 2, position: 'sticky', top: 80, alignSelf: 'flex-start' } : undefined}>
-                    <View style={[styles.breakdownCard, { borderWidth: 2, borderColor: colors.primary + '30', marginTop: isDesktop ? 0 : spacing.md }]}>
-                      <Text style={styles.breakdownTitle}>Quanto quero cobrar na plataforma?</Text>
-                      <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: spacing.sm, fontFamily: fontFamily.regular }}>
-                        Digite o preço que pretende cobrar e veja a composição real
-                      </Text>
-                      {(() => {
-                        // Validação inline: aceita vazio (sem erro) ou número finito >= 0.
-                        const trimmed = String(precoCustom).trim();
-                        const parsedPreco = parseMoneyBR(trimmed);
-                        const precoCustomInvalid = trimmed.length > 0 && (!Number.isFinite(parsedPreco) || parsedPreco < 0);
-                        return (
-                          <>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                              <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>R$</Text>
-                              <TextInput
-                                style={[
-                                  styles.platInput,
-                                  { flex: 1, fontSize: 18, fontFamily: fontFamily.bold, textAlign: 'center' },
-                                  precoCustomInvalid && { borderColor: colors.error },
-                                ]}
-                                value={precoCustom}
-                                onChangeText={setPrecoCustom}
-                                keyboardType="numeric"
-                                // Bug 2026-11-11: placeholder = sugerido completo (com fixos + imposto)
-                                // exibido ao lado, não o legado por margem sem custos do mês.
-                                placeholder={simResult.sugCompleta?.validacao?.ok && simResult.sugCompleta.preco > 0
-                                  ? formatNumberBR(simResult.sugCompleta.preco, 2)
-                                  : '0,00'}
-                                placeholderTextColor={colors.placeholder}
-                                accessibilityLabel="Preço mínimo do produto em reais"
-                              />
-                            </View>
-                            {precoCustomInvalid && (
-                              <Text style={{ fontSize: 11, color: colors.error, marginTop: 4, fontFamily: fontFamily.medium }}>
-                                Digite um valor numérico válido (0 ou maior).
-                              </Text>
-                            )}
-                          </>
-                        );
-                      })()}
-                      {(() => {
-                        const custom = calcCustom();
-                        if (!custom) return null;
-                        // Sessão 28.13: composição completa igual ao "Preço sugerido"
-                        // Lucro Líquido = Preço - (CMV + custos fixos + variáveis + impostos + comissão + cupom + frete)
-                        const valLucroDesej = custom.preco * (contextoFin.lucroPerc || 0);
-                        const valFixos = custom.preco * (contextoFin.fixoPerc || 0);
-                        const valImposto = custom.preco * (contextoFin.impostoPerc || 0);
-                        const valComissao = custom.preco * (simResult.comissaoPct / 100);
-                        const totalGastos = simResult.custoUnit + valFixos + valImposto + valComissao + (simResult.cupomReais || 0) + (simResult.taxaEntrega || 0);
-                        const lucroLiquidoReais = custom.preco - totalGastos;
-                        const lucroLiquidoPerc = custom.preco > 0 ? (lucroLiquidoReais / custom.preco) : 0;
-                        return (
-                          <View style={{ marginTop: spacing.md }}>
-                            <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 6 }}>
-                              Composição com este preço:
-                            </Text>
-                            {[
-                              { label: 'Preço cobrado na plataforma', value: custom.preco, bold: true, color: colors.text },
-                              { label: simResult.embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem (CMV)', value: -simResult.custoUnit, color: colors.error },
-                              { label: `Custos fixos (${formatPercentBR((contextoFin.fixoPerc || 0) * 100, 1)} do faturamento)`, value: -valFixos, color: colors.error },
-                              { label: `Imposto (${formatPercentBR((contextoFin.impostoPerc || 0) * 100, 1)})`, value: -valImposto, color: colors.error },
-                              { label: `Comissão plataforma (${formatPercentBR(simResult.comissaoPct, 1)})`, value: -valComissao, color: colors.error },
-                              ...(simResult.cupomReais > 0 ? [{ label: 'Cupom recorrente', value: -simResult.cupomReais, color: colors.error }] : []),
-                              ...(simResult.taxaEntrega > 0 ? [{ label: 'Frete subsidiado', value: -simResult.taxaEntrega, color: colors.error }] : []),
-                            ].map((row, i) => (
-                              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                                <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1, fontFamily: row.bold ? fontFamily.bold : fontFamily.regular }} numberOfLines={1}>{row.label}</Text>
-                                <Text style={{ fontSize: 12, fontFamily: row.bold ? fontFamily.bold : fontFamily.medium, color: row.color || colors.text }}>
-                                  {row.value < 0 ? '-' : ''}{formatCurrency(Math.abs(row.value))}
-                                </Text>
-                              </View>
-                            ))}
-                            {/* Lucro líquido em destaque */}
-                            <View style={{ borderTopWidth: 1.5, borderTopColor: colors.border, marginTop: 8, paddingTop: 10 }}>
-                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <Text style={{ fontSize: 13, fontFamily: fontFamily.bold, color: colors.text }}>Lucro líquido /un</Text>
-                                <Text style={{ fontSize: 18, fontFamily: fontFamily.bold, color: lucroLiquidoReais >= 0 ? colors.success : colors.error }}>
-                                  {formatCurrency(lucroLiquidoReais)}
-                                </Text>
-                              </View>
-                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                                <Text style={{ fontSize: 12, color: colors.textSecondary }}>Margem líquida</Text>
-                                <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: !isMargemBaixa(lucroLiquidoPerc, contextoFin.lucroPerc) ? colors.success : lucroLiquidoPerc >= 0 ? colors.warning : colors.error }}>
-                                  {formatPercentBR(lucroLiquidoPerc * 100, 1)}
-                                </Text>
-                              </View>
-                              {lucroLiquidoReais < 0 && (
-                                <Text style={{ fontSize: 11, color: colors.error, marginTop: 6, fontStyle: 'italic' }}>
-                                  Você teria PREJUÍZO cobrando este valor. Aumente o preço ou reduza custos.
-                                </Text>
-                              )}
-                            </View>
-                          </View>
-                        );
-                      })()}
-                    </View>
-                  </View>
-                  </View>
-                )}
-              </>
-            )}
-          </>
-        )}
-
-        {/* Sessão 28.12: tab "visaogeral" foi mesclada com "lote" — código antigo desativado */}
-        {false && activeTab === 'visaogeral' && (
-          <>
-            <View style={styles.infoCard}>
-              <Feather name="grid" size={16} color={colors.primary} />
-              <Text style={styles.infoText}>
-                Visão geral de todos os seus produtos em cada plataforma ativa, com preço sugerido e impacto na margem.
-              </Text>
-            </View>
-
-            {ativas.length === 0 ? (
-              <EmptyState icon="smartphone" title="Nenhuma plataforma ativa" description="Ative pelo menos uma plataforma para ver a visão geral." />
-            ) : (
-              ativas.map(plat => {
-                // Sessão 28.33: usa normalizePlataforma (nomes semânticos)
-                const platN = normalizePlataforma(plat);
-                const comissao = platN.comissaoPct;
-                const cupom = platN.cupomR;
-                const taxaEnt = platN.freteSubsidiadoR;
-                // Engine legacy lê desconto_promocao como % — preserva comportamento.
-                // (Inconsistência conhecida: UI rotula como R$, engine como %. Não-bloqueante hoje.)
-                const descPct = (plat.desconto_promocao || 0) / 100;
-                const fixos = cupom + taxaEnt;
-                const cor = getPlatColor(plat.plataforma);
-
-                const isExpanded = expandedPlats[plat.id];
-
-                return (
-                  <View key={plat.id} style={styles.overviewCard}>
-                    <TouchableOpacity
-                      style={styles.overviewHeader}
-                      onPress={() => setExpandedPlats(prev => ({ ...prev, [plat.id]: !prev[plat.id] }))}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.platDot, { backgroundColor: cor }]} />
-                      <Text style={styles.overviewPlatName}>{plat.plataforma}</Text>
-                      <Text style={styles.overviewPlatTax}>Comissão: {(comissao * 100).toFixed(0)}%</Text>
-                      <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} style={{ marginLeft: 8 }} />
-                    </TouchableOpacity>
-
-                    {isExpanded && <>
-                    {/* Sessão 28+ — Table header só em desktop; mobile usa cards */}
-                    {!isMobile && (
-                      <View style={styles.overviewTableHeader}>
-                        <Text style={[styles.overviewTh, { flex: 2 }]}>Produto</Text>
-                        <Text style={[styles.overviewTh, { flex: 1, textAlign: 'center' }]}>Balcão</Text>
-                        <Text style={[styles.overviewTh, { flex: 1, textAlign: 'center' }]}>Sugerido</Text>
-                        <Text style={[styles.overviewTh, { flex: 1, textAlign: 'center' }]}>Margem</Text>
-                      </View>
-                    )}
-
-                    {[...produtos.map(p => ({ ...p, _key: 'prod_' + p.id, _label: p.nome })),
-                      ...combos.map(c => ({ ...c, _key: 'combo_' + c.id, _label: c.nome + ' (Combo)' })),
-                    ].map((prod, idx) => {
-                      // Sessão 28.9 — Auditoria P0-03: usar fonte canônica calcResultadoDelivery + sugerirPrecoDelivery
-                      const platLikeVG = {
-                        taxa_plataforma: comissao * 100,
-                        desconto_promocao: descPct * 100,
-                        embalagem_extra: cupom,
-                        taxa_entrega: taxaEnt,
-                      };
-                      const rVG = calcResultadoDelivery({ precoVenda: prod.preco_venda, custoUnit: prod.custoUnit, plat: platLikeVG });
-                      const lucro = rVG.lucro;
-                      const margemDel = rVG.margem;
-                      const margemAlvoVG = (parseFloat(margemDesejada) || 30) / 100;
-                      const sugVG = sugerirPrecoDelivery({ custoUnit: prod.custoUnit, plat: platLikeVG, margemAlvo: margemAlvoVG, arredondar: false });
-                      const precoSug = sugVG.inviavel ? 0 : (sugVG.precoSugerido || 0);
-
-                      // Meta = lucro desejado do delivery (cai no do balcão; 15% se vazio) — utils/margemMeta.
-                      const faixaDel = classificarMargem(margemDel, contextoFin.lucroPerc);
-                      const margemColor = faixaDel === 'acima' ? colors.success : faixaDel === 'medio' ? colors.warning : colors.error;
-
-                      // Sessão 28+ — mobile-web: card empilhado em vez de linha de tabela
-                      if (isMobile) {
-                        return (
-                          <View
-                            key={prod._key}
-                            style={[styles.overviewCardMobile, { borderLeftColor: margemColor }]}
-                            accessibilityLabel={`${prod._label}, balcão ${formatCurrency(prod.preco_venda)}, sugerido ${precoSug > 0 ? formatCurrency(precoSug) : 'indisponível'}, margem ${formatPercentBR(margemDel * 100, 1)}`}
-                          >
-                            <View style={styles.overviewCardHeader}>
-                              {prod.isCombo && <Feather name="layers" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />}
-                              <Text style={styles.overviewCardTitle} numberOfLines={2}>{prod._label}</Text>
-                            </View>
-                            <View style={styles.overviewCardRow}>
-                              <Text style={styles.overviewCardLabel}>Balcão:</Text>
-                              <Text style={styles.overviewCardValue}>{formatCurrency(prod.preco_venda)}</Text>
-                            </View>
-                            <View style={styles.overviewCardRow}>
-                              <Text style={styles.overviewCardLabel}>Sugerido:</Text>
-                              <Text style={[styles.overviewCardValue, { color: colors.primary }]}>
-                                {precoSug > 0 ? formatCurrency(precoSug) : '—'}
-                              </Text>
-                            </View>
-                            <View style={styles.overviewCardRow}>
-                              <Text style={styles.overviewCardLabel}>Margem:</Text>
-                              <Text style={[styles.overviewCardValue, { color: margemColor }]}>
-                                {formatPercentBR(margemDel * 100, 1)}
-                              </Text>
-                            </View>
-                          </View>
-                        );
-                      }
-
-                      return (
-                        <View key={prod._key} style={[styles.overviewRow, idx % 2 === 0 && { backgroundColor: colors.inputBg }]}>
-                          <View style={{ flex: 2, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            {prod.isCombo && <Feather name="layers" size={12} color={colors.textSecondary} />}
-                            <Text style={[styles.overviewTd]} numberOfLines={1}>{prod._label}</Text>
-                          </View>
-                          <Text style={[styles.overviewTd, { flex: 1, textAlign: 'center' }]}>{formatCurrency(prod.preco_venda)}</Text>
-                          <Text style={[styles.overviewTd, { flex: 1, textAlign: 'center', color: colors.primary, fontFamily: fontFamily.semiBold }]}>
-                            {precoSug > 0 ? formatCurrency(precoSug) : '—'}
-                          </Text>
-                          <Text style={[styles.overviewTd, { flex: 1, textAlign: 'center', color: margemColor, fontFamily: fontFamily.semiBold }]}>
-                            {formatPercentBR(margemDel * 100, 1)}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                    </>}
-                  </View>
-                );
-              })
-            )}
-          </>
-        )}
       </ScrollView>
+      </TelaComTeclado>
       </View>{/* /pageShell */}
 
       {/* Delete modal */}
@@ -1190,50 +624,91 @@ export default function DeliveryHubScreen({ navigation }) {
               </View>
             ) : (
               <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 460 }} contentContainerStyle={{ padding: spacing.md }}>
-                <View style={{ flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 6 }}>
-                  <Text style={{ flex: 2, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5 }}>PRODUTO</Text>
-                  <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>BALCÃO</Text>
-                  {/* Fix walkthrough #7 — coluna "Mesmo lucro" (só leitura), mesmo
-                      helper (calcPrecoMesmoLucroReais) e mesma lógica da Visão Geral:
-                      preço nesta plataforma que rende o MESMO lucro líquido R$ do balcão. */}
-                  <Text style={{ width: 90, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>MESMO LUCRO</Text>
-                  <Text style={{ width: 110, fontSize: 11, color: colors.primary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>QUANTO COBRO</Text>
-                </View>
+                {/* Cabeçalho de colunas só na tabela larga; no celular cada produto é um card. */}
+                {!precosEmCards && (
+                  <View style={{ flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 6 }}>
+                    <Text style={{ flex: 2, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5 }}>PRODUTO</Text>
+                    <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>BALCÃO</Text>
+                    {/* "Mesmo lucro" (só leitura): preço nesta plataforma que rende o MESMO
+                        lucro líquido R$ do balcão — mesma conta da Visão Geral e de
+                        Preços do Delivery (calcPrecoMesmoLucroDoBalcao). */}
+                    <Text style={{ width: 90, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>MESMO LUCRO</Text>
+                    <Text style={{ width: 110, fontSize: 11, color: colors.primary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>QUANTO COBRO</Text>
+                  </View>
+                )}
                 {precosProdutos.map((p, idx) => {
                   const balcao = typeof p.preco_venda === 'number' ? p.preco_venda : Number(p.preco_venda) || 0;
                   const valorAtual = precosMap[p.id] || '';
                   const num = parseMoneyBR(valorAtual);
                   const tem = Number.isFinite(num) && num > 0;
-                  // Fix walkthrough #7 — "Mesmo lucro": busca o custoUnit (cmv) já
-                  // calculado em `produtos` (loadData) e a plataforma completa (row
-                  // delivery_config) em `plataformas`, e reaplica a MESMA fórmula da
-                  // Visão Geral (calcPrecoMesmoLucroReais) — sem alterar o cálculo.
                   const prodComCusto = produtos.find(pr => pr.id === p.id);
                   const platRow = plataformas.find(pl => pl.id === precosPopupPlat?.id);
-                  let mesmoLucro = null;
-                  if (prodComCusto && platRow && balcao > 0) {
-                    const lucroLiqBalcaoReais = Math.max(
-                      0,
-                      balcao - prodComCusto.custoUnit - balcao * (contextoFin.fixoPerc + (contextoFin.variavelPerc || 0))
-                    );
-                    if (lucroLiqBalcaoReais > 0) {
-                      const r = calcPrecoMesmoLucroReais({
-                        // Custo no delivery = ingredientes + embalagem de delivery do produto
-                        cmv: Number.isFinite(prodComCusto.custoDelivery) ? prodComCusto.custoDelivery : prodComCusto.custoUnit,
-                        lucroAlvoReais: lucroLiqBalcaoReais,
+                  const custoNoDelivery = prodComCusto
+                    ? (Number.isFinite(prodComCusto.custoDelivery) ? prodComCusto.custoDelivery : prodComCusto.custoUnit)
+                    : null;
+                  const mesmoLucro = (prodComCusto && platRow)
+                    ? calcPrecoMesmoLucroDoBalcao({
+                        precoBalcao: balcao,
+                        cmvBalcao: prodComCusto.custoUnit,
+                        cmvDelivery: custoNoDelivery,
                         plat: platRow,
                         contexto: contextoFin,
-                      });
-                      if (r && !r.inviavel && r.preco > 0) mesmoLucro = r.preco;
-                    }
+                      }).preco
+                    : null;
+                  const campoPreco = (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
+                      <Text style={{ fontSize: fonts.small, color: colors.text }}>R$</Text>
+                      <TextInput
+                        style={{
+                          width: precosEmCards ? 96 : 70, borderWidth: 1.5,
+                          borderColor: tem ? colors.success : colors.border,
+                          borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6,
+                          fontSize: fonts.regular, color: colors.text,
+                          backgroundColor: '#fff', textAlign: 'right',
+                          fontFamily: tem ? fontFamily.bold : fontFamily.regular,
+                        }}
+                        placeholder="0,00"
+                        placeholderTextColor={colors.placeholder}
+                        keyboardType="decimal-pad"
+                        value={valorAtual}
+                        onChangeText={(v) => handlePrecoChange(p.id, v)}
+                        accessibilityLabel={`Quanto você cobra de ${p.nome} em ${precosPopupPlat?.nome || 'nesta plataforma'}`}
+                      />
+                    </View>
+                  );
+                  if (precosEmCards) {
+                    return (
+                      <View key={p.id} style={{ paddingVertical: 10, paddingHorizontal: 8, borderRadius: 8, marginBottom: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: idx % 2 === 0 ? colors.surface : colors.background }}>
+                        <Text style={{ fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.semiBold }} numberOfLines={2}>{p.nome}</Text>
+                        {custoNoDelivery != null && (
+                          <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
+                            Custo no delivery {formatCurrency(custoNoDelivery)}
+                          </Text>
+                        )}
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 8, gap: 8 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Balcão</Text>
+                            <Text style={{ fontSize: fonts.small, color: colors.text }}>{formatCurrency(balcao)}</Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Mesmo lucro</Text>
+                            <Text style={{ fontSize: fonts.small, color: colors.text }}>{mesmoLucro != null ? formatCurrency(mesmoLucro) : '—'}</Text>
+                          </View>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={{ fontSize: 11, color: colors.primary, fontFamily: fontFamily.semiBold, marginBottom: 2 }}>Quanto cobro</Text>
+                            {campoPreco}
+                          </View>
+                        </View>
+                      </View>
+                    );
                   }
                   return (
                     <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, borderRadius: 6, backgroundColor: idx % 2 === 0 ? 'transparent' : colors.background }}>
                       <View style={{ flex: 2 }}>
                         <Text style={{ fontSize: fonts.small, color: colors.text }} numberOfLines={2}>{p.nome}</Text>
-                        {prodComCusto && (
+                        {custoNoDelivery != null && (
                           <Text style={{ fontSize: 11, color: colors.textSecondary }} numberOfLines={1}>
-                            Custo no delivery {formatCurrency(Number.isFinite(prodComCusto.custoDelivery) ? prodComCusto.custoDelivery : prodComCusto.custoUnit)}
+                            Custo no delivery {formatCurrency(custoNoDelivery)}
                           </Text>
                         )}
                       </View>
@@ -1243,24 +718,7 @@ export default function DeliveryHubScreen({ navigation }) {
                       <Text style={{ width: 90, fontSize: fonts.small, color: colors.textSecondary, textAlign: 'right' }}>
                         {mesmoLucro != null ? formatCurrency(mesmoLucro) : '—'}
                       </Text>
-                      <View style={{ width: 110, flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
-                        <Text style={{ fontSize: fonts.small, color: colors.text }}>R$</Text>
-                        <TextInput
-                          style={{
-                            width: 70, borderWidth: 1.5,
-                            borderColor: tem ? colors.success : colors.border,
-                            borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6,
-                            fontSize: fonts.regular, color: colors.text,
-                            backgroundColor: '#fff', textAlign: 'right',
-                            fontFamily: tem ? fontFamily.bold : fontFamily.regular,
-                          }}
-                          placeholder="0,00"
-                          placeholderTextColor={colors.placeholder}
-                          keyboardType="numeric"
-                          value={valorAtual}
-                          onChangeText={(v) => handlePrecoChange(p.id, v)}
-                        />
-                      </View>
+                      <View style={{ width: 110 }}>{campoPreco}</View>
                     </View>
                   );
                 })}

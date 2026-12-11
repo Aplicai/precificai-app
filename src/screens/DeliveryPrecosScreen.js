@@ -13,7 +13,7 @@ import InviabilidadeModal from '../components/InviabilidadeModal';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 // Sprint 2 S3 — fórmula canônica única em src/utils/deliveryPricing.js
-import { calcLucroDeliveryLiquido, calcTaxaMaximaPlataforma, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
+import { calcLucroDeliveryLiquido, calcTaxaMaximaPlataforma, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcPrecoMesmoLucroDoBalcao, isItemComboDelivery } from '../utils/deliveryPricing';
 // Auditoria 2026-09-09 [B2]: custo de 1 unidade NATIVA (kg/L/un/g) de item de
 // combo / produto delivery — mesma função do modal de combos.
 import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
@@ -24,6 +24,7 @@ import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { mensagemErroSalvar } from '../utils/planGate';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // Numeric helpers (defesa contra NaN/Infinity em precificação)
 // Só para PREÇOS (R$): "1.200" é mil e duzentos.
@@ -42,17 +43,6 @@ const CATEGORY_COLORS = [
 
 function getCategoryColor(index) {
   return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
-
-// Auditoria 2026-09-09 [B5] — lucro líquido em R$ que o produto rende HOJE no
-// balcão: preço − CMV − preço × (fixos% + variáveis%). Mesma conta da Visão
-// Geral / popup "Mesmo lucro" do DeliveryHubScreen (loadSim, sessão 28.34).
-// Negativo (balcão no prejuízo) → 0, e a tela cai no fallback por margem %.
-function calcLucroLiquidoBalcao(precoBalcao, cmv, contexto) {
-  const preco = safeNum(precoBalcao);
-  if (preco <= 0) return 0;
-  const perc = safeNum(contexto?.fixoPerc) + safeNum(contexto?.variavelPerc);
-  return Math.max(0, preco - safeNum(cmv) - preco * perc);
 }
 
 // Auditoria 2026-09-09 [B5] — monta o `resultado` no formato que o
@@ -338,15 +328,22 @@ export default function DeliveryPrecosScreen() {
     const cmv = safeNum(item?.custoDelivery ?? item?.custoUnitario);
     const precoBalcao = safeNum(item?.precoVenda);
     if (cmv <= 0) return { preco: null, modo: 'nenhum', lucroAlvo: 0, resultado: null };
-    const lucroAlvo = calcLucroLiquidoBalcao(precoBalcao, cmv, contextoFinanceiro);
-    if (precoBalcao > 0 && lucroAlvo > 0) {
-      const r = calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais: lucroAlvo, plat, contexto: contextoFinanceiro });
-      const ok = r && !r.inviavel && Number.isFinite(r.preco) && r.preco > 0;
+    // Auditoria 12/2026: o lucro do BALCÃO usa o custo do balcão (sem a
+    // embalagem de delivery), igual à Visão Geral e à janela "Quanto cobro" do
+    // Hub. Antes usava o custo no delivery e o sugerido saía menor que lá.
+    const m = calcPrecoMesmoLucroDoBalcao({
+      precoBalcao,
+      cmvBalcao: safeNum(item?.custoUnitario),
+      cmvDelivery: cmv,
+      plat,
+      contexto: contextoFinanceiro,
+    });
+    if (m.lucroAlvo > 0) {
       return {
-        preco: ok ? r.preco : null,
+        preco: m.preco,
         modo: 'mesmo_lucro',
-        lucroAlvo,
-        resultado: buildResultadoMesmoLucro(r, { cmv, lucroAlvo, plat, contexto: contextoFinanceiro }),
+        lucroAlvo: m.lucroAlvo,
+        resultado: buildResultadoMesmoLucro(m.resultado, { cmv, lucroAlvo: m.lucroAlvo, plat, contexto: contextoFinanceiro }),
       };
     }
     const r = calcSugestaoDeliveryCompleta({ cmv, plat, contexto: contextoFinanceiro });
@@ -367,6 +364,11 @@ export default function DeliveryPrecosScreen() {
 
   // D-22: salva preço no DB (persiste por produto×plataforma)
   async function salvarPrecoDelivery(itemId, platId, value) {
+    // Nunca grava id de combo ("combo-5") em produto_preco_delivery.produto_id.
+    if (isItemComboDelivery({ id: itemId })) {
+      Alert.alert('Preço do combo', 'Ajuste o preço do combo na tela Combos.');
+      return;
+    }
     const preco = parseMoneyBR(value);
     if (!Number.isFinite(preco) || preco < 0) {
       Alert.alert('Valor inválido', 'Informe um preço válido.');
@@ -527,6 +529,53 @@ export default function DeliveryPrecosScreen() {
     const inviavel = inviavelInicial || r.inviavel;
     const isPositive = !inviavel && lucro >= 0;
     const customKey = `${item.id}-${plat.id}`;
+    const ehCombo = isItemComboDelivery(item);
+    const textoDigitado = customPrices[customKey];
+    const temSalvo = !ehCombo && precosSalvos[customKey] != null;
+    // Mesmo valor que getEffectivePrice usa na conta: digitado > salvo > sugerido
+    // (antes o desktop ignorava o preço salvo no campo, mas o lucro usava ele).
+    const valorCampo = textoDigitado !== undefined
+      ? String(textoDigitado)
+      : temSalvo
+        ? safeNum(precosSalvos[customKey]).toFixed(2).replace('.', ',')
+        : (precoSugerido !== null && Number.isFinite(precoSugerido))
+          ? precoSugerido.toFixed(2).replace('.', ',')
+          : '';
+    const campoPrecoDelivery = (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <InputField
+          value={valorCampo}
+          onChangeText={(val) => handleCustomPrice(item.id, plat.id, val)}
+          keyboardType="decimal-pad"
+          placeholder="0,00"
+          style={[styles.deliveryInput, { flex: 1 }]}
+          inputStyle={styles.deliveryInputField}
+          accessibilityLabel={`Preço delivery em ${plat.plataforma} para ${item.nome}`}
+        />
+        {/* D-22: botão "Salvar" pra persistir como preço oficial — combos não
+            (o preço do combo se ajusta na tela Combos). */}
+        {!ehCombo && textoDigitado !== undefined && textoDigitado !== '' && (
+          <TouchableOpacity
+            style={{ paddingHorizontal: 10, paddingVertical: 8, backgroundColor: colors.primary, borderRadius: 6 }}
+            onPress={() => salvarPrecoDelivery(item.id, plat.id, textoDigitado)}
+            accessibilityRole="button"
+            accessibilityLabel="Salvar como preço oficial desta plataforma"
+          >
+            <Feather name="check" size={14} color="#fff" />
+          </TouchableOpacity>
+        )}
+        {temSalvo && textoDigitado === undefined && (
+          <View style={{ paddingHorizontal: 4 }} accessibilityLabel="Preço salvo">
+            <Feather name="check-circle" size={14} color={colors.success} />
+          </View>
+        )}
+      </View>
+    );
+    const avisoCombo = ehCombo ? (
+      <Text style={[styles.priceLabel, { marginTop: 4 }]}>
+        Aqui é só simulação. Ajuste o preço do combo em Combos.
+      </Text>
+    ) : null;
 
     return (
       <View key={plat.id} style={styles.platformRow}>
@@ -613,44 +662,11 @@ export default function DeliveryPrecosScreen() {
             </TouchableOpacity>
             <View style={styles.priceStackRow}>
               <Text style={styles.priceStackLabel}>Preço Delivery:</Text>
-              <View style={{ flex: 1, marginLeft: 12, maxWidth: 140 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <InputField
-                    value={
-                      customPrices[customKey] !== undefined
-                        ? String(customPrices[customKey])
-                        : precosSalvos[customKey] != null
-                          ? String(precosSalvos[customKey].toFixed(2).replace('.', ','))
-                          : (precoSugerido !== null && Number.isFinite(precoSugerido))
-                            ? String(precoSugerido.toFixed(2).replace('.', ','))
-                            : ''
-                    }
-                    onChangeText={(val) => handleCustomPrice(item.id, plat.id, val)}
-                    keyboardType="decimal-pad"
-                    placeholder="0,00"
-                    style={[styles.deliveryInput, { flex: 1 }]}
-                    inputStyle={styles.deliveryInputField}
-                    accessibilityLabel={`Preço delivery em ${plat.plataforma} para ${item.nome}`}
-                  />
-                  {/* D-22: botão "Salvar" pra persistir como preço oficial */}
-                  {customPrices[customKey] !== undefined && customPrices[customKey] !== '' && (
-                    <TouchableOpacity
-                      style={{ paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.primary, borderRadius: 6 }}
-                      onPress={() => salvarPrecoDelivery(item.id, plat.id, customPrices[customKey])}
-                      accessibilityRole="button"
-                      accessibilityLabel="Salvar como preço oficial desta plataforma"
-                    >
-                      <Feather name="check" size={12} color="#fff" />
-                    </TouchableOpacity>
-                  )}
-                  {precosSalvos[customKey] != null && customPrices[customKey] === undefined && (
-                    <View style={{ paddingHorizontal: 4 }}>
-                      <Feather name="check-circle" size={12} color={colors.success} />
-                    </View>
-                  )}
-                </View>
+              <View style={{ flex: 1, marginLeft: 12, maxWidth: 160 }}>
+                {campoPrecoDelivery}
               </View>
             </View>
+            {avisoCombo}
             <View style={styles.priceStackRow}>
               <Text style={styles.priceStackLabel}>Lucro:</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -684,21 +700,8 @@ export default function DeliveryPrecosScreen() {
             </TouchableOpacity>
             <View style={[styles.priceCol, { flex: 1.2 }]}>
               <Text style={styles.priceLabel}>Preço Delivery</Text>
-              <InputField
-                value={
-                  customPrices[customKey] !== undefined
-                    ? String(customPrices[customKey])
-                    : (precoSugerido !== null && Number.isFinite(precoSugerido))
-                      ? String(precoSugerido.toFixed(2).replace('.', ','))
-                      : ''
-                }
-                onChangeText={(val) => handleCustomPrice(item.id, plat.id, val)}
-                keyboardType="numeric"
-                placeholder="0,00"
-                style={styles.deliveryInput}
-                inputStyle={styles.deliveryInputField}
-                accessibilityLabel={`Preço delivery em ${plat.plataforma} para ${item.nome}`}
-              />
+              {campoPrecoDelivery}
+              {avisoCombo}
             </View>
             <View style={[styles.priceCol, { alignItems: 'flex-end' }]}>
               <Text style={styles.priceLabel}>Lucro</Text>
@@ -754,7 +757,10 @@ export default function DeliveryPrecosScreen() {
   const hasItems = produtos.length > 0 || combos.length > 0;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    // Campos de preço da lista: no app instalado o teclado não cobre o campo e o
+    // 1º toque no botão de salvar com o teclado aberto já salva.
+    <TelaComTeclado>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
 
       {/* D-25: cabeçalho educativo explicando como funciona o preço delivery */}
       <View style={styles.eduCard}>
@@ -1039,6 +1045,7 @@ export default function DeliveryPrecosScreen() {
         resultado={comoCalculado?.resultado}
       />
     </ScrollView>
+    </TelaComTeclado>
   );
 }
 
