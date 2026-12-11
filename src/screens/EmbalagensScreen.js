@@ -647,7 +647,7 @@ export default function EmbalagensScreen({ navigation }) {
           </TouchableOpacity>
         );
       })}
-      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
         <Feather name="plus" size={14} color={colors.primary} />
       </TouchableOpacity>
     </ScrollView>
