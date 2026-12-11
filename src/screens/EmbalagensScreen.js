@@ -615,6 +615,75 @@ export default function EmbalagensScreen({ navigation }) {
     { icon: 'shopping-cart', label: 'Total estoque', value: formatCurrency(totalEmb), color: colors.success || '#1a8a4f' },
   ] : [];
 
+  // Celular (auditoria Play 12/2026): só a busca + ordenação ficam fixas numa
+  // linha; os chips de categoria e o botão de nota fiscal rolam com a
+  // lista (ListHeaderComponent). Desktop continua com tudo fixo no topo.
+  const filtrosCategoria = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filtrosList}
+      nestedScrollEnabled
+    >
+      {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
+        const isActive = filtroCategoria === item.id;
+        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        return (
+          <TouchableOpacity
+            key={String(item.id)}
+            style={[styles.filtroChip, isActive && styles.filtroChipAtivo]}
+            onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
+            onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
+          >
+            {item.id === null ? (
+              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+            ) : (
+              <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
+            )}
+            <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
+              {item.nome}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
+        <Feather name="plus" size={14} color={colors.primary} />
+      </TouchableOpacity>
+    </ScrollView>
+  );
+
+  const menuOrdenar = (
+    <SortMenu
+      value={sortBy}
+      onChange={setSortBy}
+      compact
+      options={[
+        { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
+        { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
+        { key: 'nome_desc', label: 'Nome (Z→A)', icon: 'arrow-up' },
+        { key: 'recentes', label: 'Mais recentes', icon: 'clock' },
+        { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
+        { key: 'preco_desc', label: 'Preço (maior)', icon: 'trending-up' },
+        { key: 'preco_asc', label: 'Preço (menor)', icon: 'trending-down' },
+      ]}
+    />
+  );
+
+  // Importar nota fiscal (10/12/2026): entrada secundária; o "+" segue indo direto ao cadastro.
+  const botaoImportarNota = (
+    <View style={styles.importarNotaWrap}>
+      <TouchableOpacity
+        style={styles.importarNotaBtn}
+        onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }}
+        accessibilityRole="button"
+        accessibilityLabel="Importar nota fiscal"
+      >
+        <Feather name="file-text" size={14} color={colors.primary} />
+        <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       {loadError && (
@@ -628,69 +697,16 @@ export default function EmbalagensScreen({ navigation }) {
       )}
       {/* Filtros + busca */}
       <View style={styles.headerBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtrosList}
-          nestedScrollEnabled
-        >
-          {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
-            const isActive = filtroCategoria === item.id;
-            const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
-            return (
-              <TouchableOpacity
-                key={String(item.id)}
-                style={[styles.filtroChip, isActive && styles.filtroChipAtivo]}
-                onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
-                onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
-              >
-                {item.id === null ? (
-                  <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
-                ) : (
-                  <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
-                )}
-                <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
-                  {item.nome}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
-            <Feather name="plus" size={14} color={colors.primary} />
-          </TouchableOpacity>
-        </ScrollView>
+        {isDesktop && filtrosCategoria}
         <View style={[styles.searchSortRow, !isDesktop && styles.searchSortRowMobile]}>
-          <View style={!isDesktop ? { width: '100%' } : { flex: 1 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar..." />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SearchBar value={busca} onChangeText={setBusca} placeholder={isDesktop ? 'Buscar...' : 'Buscar embalagem...'} />
           </View>
           <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile]}>
-            <SortMenu
-              value={sortBy}
-              onChange={setSortBy}
-              compact
-              options={[
-                { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
-                { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
-                { key: 'nome_desc', label: 'Nome (Z→A)', icon: 'arrow-up' },
-                { key: 'recentes', label: 'Mais recentes', icon: 'clock' },
-                { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
-                { key: 'preco_desc', label: 'Preço (maior)', icon: 'trending-up' },
-                { key: 'preco_asc', label: 'Preço (menor)', icon: 'trending-down' },
-              ]}
-            />
+            {menuOrdenar}
           </View>
-          {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
         </View>
-        {/* Importar nota fiscal (10/12/2026): entrada secundária; o "+" segue indo direto ao cadastro. */}
-        <TouchableOpacity
-          style={styles.importarNotaBtn}
-          onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }}
-          accessibilityRole="button"
-          accessibilityLabel="Importar nota fiscal"
-        >
-          <Feather name="file-text" size={14} color={colors.primary} />
-          <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
-        </TouchableOpacity>
+        {isDesktop && botaoImportarNota}
       </View>
 
       {/* UX audit 09/09: barra tracejada "Nova Embalagem" removida — CTA duplicada com o FAB. */}
@@ -799,7 +815,17 @@ export default function EmbalagensScreen({ navigation }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+          ListHeaderComponent={
+            <View>
+              {!isDesktop ? (
+                <View style={styles.cabecalhoRolavel}>
+                  {filtrosCategoria}
+                  {botaoImportarNota}
+                </View>
+              ) : null}
+              {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+            </View>
+          }
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1081,20 +1107,27 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingRight: spacing.md,
   },
+  // Celular: busca e ordenação na MESMA linha (ordenação só com ícone).
   searchSortRowMobile: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 0,
-    paddingRight: 0,
+    gap: spacing.xs,
   },
   sortMenuWrap: {
     paddingTop: spacing.xs,
   },
   sortMenuWrapMobile: {
     paddingTop: 0,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
   },
+  // Anula o padding da lista para os chips (e o botão de nota) ficarem
+  // alinhados com a busca (mesmo recuo de quando eram fixos).
+  cabecalhoRolavel: {
+    marginHorizontal: -spacing.md,
+    marginTop: -spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
+  },
+  importarNotaWrap: { paddingHorizontal: spacing.md },
   // Refinamento visual 09/09: chips 30px de altura, raio 15, sem preenchimento
   // quando não selecionados; selecionado = verde-escuro da marca + texto branco.
   filtroChip: {

@@ -790,6 +790,58 @@ export default function PreparosScreen({ navigation }) {
     ];
   }, [visibleItems]);
 
+  // Celular (auditoria Play 12/2026): só a busca + ordenação ficam fixas numa
+  // linha; os chips de categoria rolam com a
+  // lista (ListHeaderComponent). Desktop continua com tudo fixo no topo.
+  const filtrosCategoria = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filtrosList}
+      nestedScrollEnabled
+    >
+      {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
+        const isActive = filtroCategoria === item.id;
+        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        return (
+          <TouchableOpacity
+            key={String(item.id)}
+            style={[styles.filtroChip, isActive && styles.filtroChipAtivo]}
+            onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
+            onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
+          >
+            {item.id === null ? (
+              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+            ) : (
+              <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
+            )}
+            <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
+              {item.nome}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
+        <Feather name="plus" size={14} color={colors.primary} />
+      </TouchableOpacity>
+    </ScrollView>
+  );
+
+  const menuOrdenar = (
+    <SortMenu
+      value={sortBy}
+      onChange={setSortBy}
+      compact={!isDesktop}
+      options={[
+        { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
+        { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
+        { key: 'nome_desc', label: 'Nome (Z→A)', icon: 'arrow-up' },
+        { key: 'recentes', label: 'Mais recentes', icon: 'clock' },
+        { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
+      ]}
+    />
+  );
+
   return (
     <View style={styles.container}>
       {loadError && (
@@ -803,55 +855,14 @@ export default function PreparosScreen({ navigation }) {
       )}
       {/* Filtros + busca */}
       <View style={styles.headerBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtrosList}
-          nestedScrollEnabled
-        >
-          {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
-            const isActive = filtroCategoria === item.id;
-            const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
-            return (
-              <TouchableOpacity
-                key={String(item.id)}
-                style={[styles.filtroChip, isActive && styles.filtroChipAtivo]}
-                onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
-                onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
-              >
-                {item.id === null ? (
-                  <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
-                ) : (
-                  <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
-                )}
-                <Text style={[styles.filtroTexto, isActive && styles.filtroTextoAtivo]} numberOfLines={1}>
-                  {item.nome}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }}>
-            <Feather name="plus" size={14} color={colors.primary} />
-          </TouchableOpacity>
-        </ScrollView>
+        {isDesktop && filtrosCategoria}
         <View style={[styles.searchSortRow, !isDesktop && styles.searchSortRowMobile]}>
-          <View style={!isDesktop ? { width: '100%' } : { flex: 1 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar..." />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SearchBar value={busca} onChangeText={setBusca} placeholder={isDesktop ? 'Buscar...' : 'Buscar receita...'} />
           </View>
           <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile]}>
-            <SortMenu
-              value={sortBy}
-              onChange={setSortBy}
-              options={[
-                { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
-                { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
-                { key: 'nome_desc', label: 'Nome (Z→A)', icon: 'arrow-up' },
-                { key: 'recentes', label: 'Mais recentes', icon: 'clock' },
-                { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
-              ]}
-            />
+            {menuOrdenar}
           </View>
-          {/* Bug fix: toggle de grid escondido no mobile — grid mobile mostrava só chips de preço. */}
         </View>
       </View>
 
@@ -883,11 +894,16 @@ export default function PreparosScreen({ navigation }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={statsList.length > 0 ? (
-            isDesktop
-              ? <ListStatsStrip stats={statsList} />
-              : <PreparosStatsStripMobile stats={statsList} />
-          ) : null}
+          ListHeaderComponent={
+            <View>
+              {!isDesktop ? <View style={styles.cabecalhoRolavel}>{filtrosCategoria}</View> : null}
+              {statsList.length > 0 ? (
+                isDesktop
+                  ? <ListStatsStrip stats={statsList} />
+                  : <PreparosStatsStripMobile stats={statsList} />
+              ) : null}
+            </View>
+          }
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1199,16 +1215,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingRight: spacing.md,
   },
+  // Celular: busca e ordenação na MESMA linha (ordenação só com ícone).
   searchSortRowMobile: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 0,
-    paddingRight: 0,
+    gap: spacing.xs,
   },
   sortMenuWrapMobile: {
     paddingTop: 0,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
+  },
+  // Anula o padding da lista para os chips (e o botão de nota) ficarem
+  // alinhados com a busca (mesmo recuo de quando eram fixos).
+  cabecalhoRolavel: {
+    marginHorizontal: -spacing.md,
+    marginTop: -spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   sortMenuWrap: {
     paddingTop: spacing.sm,
