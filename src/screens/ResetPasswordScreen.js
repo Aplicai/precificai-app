@@ -1,10 +1,12 @@
 /**
  * ResetPasswordScreen — Sessão 28.9 (APP-01)
  *
- * Destino do link de reset enviado por email pelo Supabase.
- * Quando user clica no link, abre `app.precificaiapp.com/reset-password#access_token=...`
- * O Supabase Auth processa o hash automaticamente (via supabase-js) e cria uma
- * sessão temporária com `aud: 'authenticated'` + `role: 'authenticated'`.
+ * Destino do link de reset enviado por email pelo Supabase:
+ * `app.precificaiapp.com/reset-password?token_hash=…&type=recovery`.
+ * src/services/authLinkHandler.js troca o token_hash por uma sessão de
+ * recuperação (verifyOtp) — funciona em qualquer aparelho/navegador, sem
+ * depender do verificador PKCE de quem pediu o e-mail. Links antigos
+ * (`#access_token=…&type=recovery`) ainda são aceitos nesta rota até 2027-01.
  *
  * Esta tela verifica se há sessão ativa de recuperação e oferece o form
  * pra user definir a nova senha. Após sucesso, redireciona pra Login.
@@ -18,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { MIN_PASSWORD_LENGTH, validatePassword, passwordCriteria } from '../utils/passwordPolicy';
 import { mapAuthError } from '../utils/authErrors';
+import { authLinkReady, getAuthLinkResult } from '../services/authLinkHandler';
 
 // Sessão 28.68 (L-3): política unificada com RegisterScreen via
 // `utils/passwordPolicy.js` — 8 chars + 1 letra + 1 número. Antes aceitava 6 chars.
@@ -31,14 +34,20 @@ export default function ResetPasswordScreen({ navigation }) {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [hasRecoverySession, setHasRecoverySession] = useState(null); // null = checking, true/false
+  const [linkError, setLinkError] = useState('');
 
   useEffect(() => {
-    // Detecta se há sessão de recovery (criada pelo link do email).
-    // Supabase-js auto-processa o hash da URL. Esperamos um tick e
-    // verificamos a session.
+    // Espera o link da URL ser tratado (verifyOtp do token_hash) e só então
+    // confere a sessão de recuperação.
     let cancelled = false;
     (async () => {
       try {
+        try { await authLinkReady(); } catch {}
+        const link = getAuthLinkResult();
+        if (link && link.isRecovery && !link.ok) {
+          if (!cancelled) { setLinkError(link.message || ''); setHasRecoverySession(false); }
+          return;
+        }
         const { data } = await supabase.auth.getSession();
         if (!cancelled) setHasRecoverySession(!!data?.session);
       } catch {
@@ -114,7 +123,7 @@ export default function ResetPasswordScreen({ navigation }) {
         </View>
         <Text style={styles.errorTitle}>Link inválido ou expirado</Text>
         <Text style={styles.errorDesc}>
-          Este link de recuperação não é mais válido. Pode ter expirado ou já ter sido usado.
+          {linkError || 'Este link de recuperação não é mais válido. Pode ter expirado ou já ter sido usado.'}
         </Text>
         <TouchableOpacity
           style={styles.btnPrimary}

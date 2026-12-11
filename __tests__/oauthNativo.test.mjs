@@ -13,10 +13,25 @@ test('lerRetornoOAuth: código PKCE na query', () => {
   assert.equal(r.erro, null);
 });
 
-test('lerRetornoOAuth: tokens no fragmento (fluxo implícito)', () => {
+test('lerRetornoOAuth: tokens no fragmento são recusados (PKCE obrigatório)', () => {
+  // Outro app pode registrar precificai:// no Android; tokens que chegam por
+  // ele não provam que o login começou aqui. Nunca viram sessão.
   const r = lerRetornoOAuth('precificai://auth-callback#access_token=AT&refresh_token=RT&expires_in=3600');
-  assert.equal(r.accessToken, 'AT');
-  assert.equal(r.refreshToken, 'RT');
+  assert.equal(r.code, null);
+  assert.equal(r.tokensRecusados, true);
+  assert.ok(r.erro);
+  assert.equal('accessToken' in r, false);
+  assert.equal('refreshToken' in r, false);
+});
+
+test('lerRetornoOAuth: code junto com tokens no fragmento não é aceito', () => {
+  const r = lerRetornoOAuth('precificai://auth-callback?code=abc#access_token=AT&refresh_token=RT');
+  assert.equal(r.code, null);
+  assert.ok(r.erro);
+});
+
+test('lerRetornoOAuth: code só no fragmento não conta (PKCE volta na query)', () => {
+  const r = lerRetornoOAuth('precificai://auth-callback#code=abc');
   assert.equal(r.code, null);
 });
 
@@ -35,12 +50,13 @@ test('lerRetornoOAuth: URL vazia ou sem nada útil', () => {
   for (const u of [undefined, null, '', 'precificai://auth-callback']) {
     const r = lerRetornoOAuth(u);
     assert.equal(r.code, null);
-    assert.equal(r.accessToken, null);
     assert.equal(r.erro, null);
+    assert.equal(r.tokensRecusados, false);
   }
 });
 
-test('lerRetornoOAuth: ignora access_token sem refresh_token', () => {
+test('lerRetornoOAuth: access_token solto também é recusado', () => {
   const r = lerRetornoOAuth('precificai://auth-callback#access_token=AT');
-  assert.equal(r.accessToken, null);
+  assert.equal(r.code, null);
+  assert.equal(r.tokensRecusados, true);
 });

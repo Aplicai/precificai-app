@@ -10,6 +10,8 @@ import { iniciarRegistroAberturas } from '../utils/aberturas';
 import { migrarRendimentoKit } from '../services/migracaoRendimentoKit';
 import { showToast } from '../utils/toastBus';
 import { timeoutInatividade, ehCelular } from '../utils/sessaoTimeout';
+import { clearLocalAccountData } from '../utils/logoutCleanup';
+import { authLinkReady, takeAuthLinkNotice } from '../services/authLinkHandler';
 
 const AuthContext = createContext({});
 
@@ -43,6 +45,18 @@ async function getEffectiveTimeout() {
   return timeoutInatividade({ lembrar, celular: aparelhoPessoal() });
 }
 
+// Limpeza local de TODA saída de conta (botão Sair, inatividade, SIGNED_OUT
+// do auth-js). A lista de chaves mora em src/utils/logoutCleanup.js (testada).
+async function limparDadosLocaisDaConta() {
+  let clearQueryCache;
+  let clearFeaturesCache;
+  let storage;
+  try { ({ clearQueryCache } = await import('../database/supabaseDb')); } catch {}
+  try { ({ clearFeaturesCache } = await import('../utils/featureFlags')); } catch {}
+  try { storage = require('@react-native-async-storage/async-storage').default; } catch {}
+  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache });
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [session, setSession] = useState(null);
@@ -67,8 +81,15 @@ export function AuthProvider({ children }) {
     if (user) {
       // Sessão 28.56 — sinaliza SIGNED_OUT como intencional
       intentionalSignOutRef.current = true;
-      resetDatabase();
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut();
+      } catch (e) {
+        captureException(e, { action: 'inactivityLogout' });
+      } finally {
+        // Mesmo se o servidor não responder: rascunhos desta conta não podem
+        // ficar para quem usar o computador depois.
+        await limparDadosLocaisDaConta();
+      }
     }
   }, [user]);
 
@@ -187,13 +208,27 @@ export function AuthProvider({ children }) {
   }, [userId]);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      reportSetUser(s?.user ?? null);
-      setLoading(false);
-    });
+    // Get initial session — depois do link de e-mail da URL (token_hash,
+    // recuperação legada) ter sido tratado, senão a tela piscava o login antes
+    // do verifyOtp terminar.
+    authLinkReady()
+      .catch(() => null)
+      .then(() => supabase.auth.getSession())
+      .then(({ data: { session: s } }) => {
+        setSession(s);
+        setUser(s?.user ?? null);
+        reportSetUser(s?.user ?? null);
+        setLoading(false);
+        // Link vencido/recusado, e-mail confirmado ou trocado: avisa uma vez.
+        // (Redefinir senha mostra o próprio erro na tela.)
+        const aviso = takeAuthLinkNotice();
+        if (aviso) {
+          setTimeout(() => {
+            showToast(aviso.message, aviso.tone === 'error' ? 'alert-circle' : 'check-circle', 8000);
+          }, 400);
+        }
+      })
+      .catch(() => setLoading(false));
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, s) => {
@@ -253,6 +288,11 @@ export function AuthProvider({ children }) {
         if (typeof console !== 'undefined' && console.warn) {
           console.warn('[AuthContext] SIGNED_OUT confirmado após 3 camadas — deslogando');
         }
+      }
+      // Saída confirmada (botão, inatividade, sessão expirada, outra aba):
+      // limpa rascunhos e caches da conta que saiu.
+      if (_event === 'SIGNED_OUT') {
+        try { await limparDadosLocaisDaConta(); } catch {}
       }
       setSession(s);
       setUser(s?.user ?? null);
@@ -357,8 +397,10 @@ export function AuthProvider({ children }) {
   //
   // App instalado (iOS/Android): o mesmo provedor do site, aberto numa janela
   // do navegador do sistema (Custom Tabs / ASWebAuthenticationSession) que
-  // volta pelo deep link precificai://auth-callback com os tokens no fragmento
-  // (fluxo implícito; `?code=` também é aceito se um dia virar PKCE).
+  // volta pelo deep link precificai://auth-callback com `?code=` (PKCE). O
+  // código só vale com o verificador guardado no AsyncStorage deste app: outro
+  // app que registre o esquema `precificai://` e intercepte o retorno não
+  // consegue trocá-lo por sessão. Tokens no fragmento são recusados.
   // Não precisa de credencial nativa no Google Cloud; só o deep link na lista
   // "Additional Redirect URLs" do Supabase (precificai://**).
   const signInWithGoogleNativo = async () => {
@@ -375,18 +417,9 @@ export function AuthProvider({ children }) {
     if (res.type !== 'success') return null; // fechou a janela: não é erro
     const r = lerRetornoOAuth(res.url);
     if (r.erro) throw new Error(r.erro);
-    if (r.code) {
-      const { error: e } = await supabase.auth.exchangeCodeForSession(r.code);
-      if (e) throw e;
-    } else if (r.accessToken) {
-      const { error: e } = await supabase.auth.setSession({
-        access_token: r.accessToken,
-        refresh_token: r.refreshToken,
-      });
-      if (e) throw e;
-    } else {
-      throw new Error('O Google não devolveu o login. Tente de novo.');
-    }
+    if (!r.code) throw new Error('O Google não devolveu o login. Tente de novo.');
+    const { error: e } = await supabase.auth.exchangeCodeForSession(r.code);
+    if (e) throw e;
     return { ok: true };
   };
 
@@ -423,37 +456,10 @@ export function AuthProvider({ children }) {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       reportSetUser(null);
-      // Só limpa local APÓS Supabase confirmar o signOut.
-      resetDatabase();
-      // Limpa também o cache do wrapper supabaseDb pra próxima sessão começar limpa.
-      try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache?.();
-      } catch {}
-      // Sessão 28.72 — AUDITORIA #2/#3: limpa caches/drafts GLOBAIS que vazavam
-      // entre contas em máquina compartilhada. O cache de feature-flags beta do
-      // user anterior persistia (clearFeaturesCache nunca era chamado), e os
-      // drafts de criação (chaves AsyncStorage sem user_id) podiam reabrir/gravar
-      // na conta do próximo usuário.
-      try {
-        const { clearFeaturesCache } = await import('../utils/featureFlags');
-        clearFeaturesCache?.();
-      } catch {}
-      try {
-        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-        await AsyncStorage.multiRemove([
-          'entityDraftToRestore',
-          'reopenEntityModalAfterEdit',
-          'reopenNestedPreparoOnMount',
-          'deliveryComboDraft',
-          'reopenPreparoFormAfterEdit',
-          'segmento_negocio',
-          // Onboarding v2: flags do aparelho, não da conta. Sem limpar, a 2ª
-          // conta no mesmo navegador pulava a Entrada.
-          'entrada_adiada',
-          'onboarding_done',
-        ]);
-      } catch {}
+      // Só limpa local APÓS Supabase confirmar o signOut. Banco local, cache
+      // do supabaseDb, feature flags e rascunhos sem user_id (AUDITORIA #2/#3)
+      // — mesma limpeza do logout por inatividade e do SIGNED_OUT.
+      await limparDadosLocaisDaConta();
     } catch (err) {
       captureException(err, { action: 'signOut' });
       // Mesmo com erro, força limpeza local pra não deixar dados de outro user visíveis.

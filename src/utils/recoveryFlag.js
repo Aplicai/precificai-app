@@ -17,38 +17,25 @@
  * hash sumir e a um reload.
  */
 
+import { isRecoveryLink } from './authLink';
+
 export const RECOVERY_STORAGE_KEY = 'precificai_pwd_recovery';
 
 /**
  * @param {string} href URL completa (window.location.href)
  * @returns {boolean} true se for um retorno de link de recuperação de senha.
  *
- * O Supabase manda `type=recovery` no fragmento no fluxo implicit. Quando o
- * link já foi usado ou expirou vem `error_code` no lugar — isso também conta
- * como intenção de recuperar, senão o usuário cai no app sem explicação em vez
- * de ver "link inválido ou expirado".
+ * Formatos (detalhes em src/utils/authLink.js):
+ *  - `?token_hash=…&type=recovery` (template novo, qualquer caminho);
+ *  - `/reset-password?code=…` (PKCE pedido neste navegador);
+ *  - `#access_token=…&type=recovery` (links antigos; só vira sessão em
+ *    /reset-password — fora dele leva à tela de "link inválido");
+ *  - `error_code` de link gasto/vencido — também conta como intenção de
+ *    recuperar, senão o usuário cai no app sem explicação em vez de ver
+ *    "link inválido ou expirado".
  */
 export function parseRecoveryFromUrl(href) {
-  if (typeof href !== 'string' || !href) return false;
-
-  const hashAt = href.indexOf('#');
-  const hash = hashAt >= 0 ? href.slice(hashAt + 1) : '';
-  const queryAt = href.indexOf('?');
-  const query = queryAt >= 0
-    ? href.slice(queryAt + 1, hashAt >= 0 && hashAt > queryAt ? hashAt : undefined)
-    : '';
-
-  for (const part of [hash, query]) {
-    if (!part) continue;
-    const p = new URLSearchParams(part);
-    if (p.get('type') === 'recovery') return true;
-    // Link gasto/expirado: o GoTrue devolve o erro no mesmo fragmento.
-    if (p.get('error_code') && /recovery|otp_expired/i.test(part)) return true;
-  }
-
-  // Caminho explícito do app, usado como última pista quando o fragmento
-  // já foi consumido por um reload.
-  return false;
+  return isRecoveryLink(href);
 }
 
 /**

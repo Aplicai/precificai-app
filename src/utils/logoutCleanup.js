@@ -1,0 +1,55 @@
+/**
+ * logoutCleanup — o que sai do aparelho quando a conta sai.
+ *
+ * Antes só o botão "Sair" limpava; o logout por inatividade e o SIGNED_OUT
+ * vindo do auth-js (sessão expirada, saída em outra aba) deixavam os rascunhos
+ * para trás. Num computador compartilhado, o rascunho da conta A reabria e era
+ * salvo na conta B. Todos os caminhos de saída chamam `clearLocalAccountData`.
+ *
+ * Dependências por parâmetro: testável em Node, sem Expo.
+ */
+
+// Chaves do AsyncStorage sem user_id: valem para "quem estiver logado".
+export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
+  // Rascunhos de criação/edição que reabrem sozinhos.
+  'entityDraftToRestore',
+  'reopenEntityModalAfterEdit',
+  'reopenNestedPreparoOnMount',
+  'deliveryComboDraft',
+  'reopenPreparoFormAfterEdit',
+  // Preferências da conta guardadas no aparelho.
+  'segmento_negocio',
+  // Onboarding v2: flags do aparelho, não da conta. Sem limpar, a 2ª conta no
+  // mesmo navegador pulava a Entrada.
+  'entrada_adiada',
+  'onboarding_done',
+]);
+
+/**
+ * Limpa banco local, caches e chaves da conta. Cada passo é independente: uma
+ * falha não impede os outros. Idempotente (pode rodar mais de uma vez).
+ *
+ * @param {{
+ *   storage?: { multiRemove?: Function, removeItem?: Function },
+ *   resetDatabase?: Function,
+ *   clearQueryCache?: Function,
+ *   clearFeaturesCache?: Function,
+ * }} deps
+ */
+export async function clearLocalAccountData(deps = {}) {
+  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache } = deps;
+  try { resetDatabase?.(); } catch {}
+  try { clearQueryCache?.(); } catch {}
+  try { clearFeaturesCache?.(); } catch {}
+  if (!storage) return;
+  const keys = [...LOCAL_KEYS_CLEARED_ON_SIGNOUT];
+  try {
+    if (typeof storage.multiRemove === 'function') {
+      await storage.multiRemove(keys);
+      return;
+    }
+  } catch {}
+  for (const k of keys) {
+    try { await storage.removeItem?.(k); } catch {}
+  }
+}

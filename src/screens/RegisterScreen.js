@@ -138,9 +138,14 @@ export default function RegisterScreen({ navigation }) {
   // BroadcastChannel, aba suspensa): relê a sessão do storage compartilhado a
   // cada 5 s, por no máximo 10 min. Quando aparecer, o AuthContext adota e a
   // navegação normal assume — esta tela desmonta.
+  //
+  // App instalado: o link do e-mail abre o SITE, cujo armazenamento não é o
+  // deste app — a sessão nunca aparece aqui. Sem polling: a pessoa confirma
+  // pelo link e volta para entrar.
+  const confirmaForaDoApp = Platform.OS !== 'web';
   const [checkingSession, setCheckingSession] = useState(false);
   useEffect(() => {
-    if (!success) return undefined;
+    if (!success || confirmaForaDoApp) return undefined;
     let ticks = 0;
     let cancelled = false;
     const id = setInterval(async () => {
@@ -151,11 +156,12 @@ export default function RegisterScreen({ navigation }) {
       if (s?.user) clearInterval(id);
     }, CONFIRM_POLL_INTERVAL_MS);
     return () => { cancelled = true; clearInterval(id); };
-  }, [success, reloadSession]);
+  }, [success, reloadSession, confirmaForaDoApp]);
 
   // "Já confirmei, entrar": mesma checagem, na hora. Com sessão, o navigator
   // assume; sem sessão (ainda não clicou no link), vai pro Login.
   const handleAlreadyConfirmed = async () => {
+    if (confirmaForaDoApp) { navigation.replace('Login'); return; }
     setCheckingSession(true);
     try {
       const s = await reloadSession();
@@ -177,7 +183,9 @@ export default function RegisterScreen({ navigation }) {
             <Text style={styles.successText}>
               Enviamos um link para{' '}
               <Text style={{ fontFamily: fontFamily.semiBold, color: colors.text }}>{email}</Text>.
-              {' '}Clique nele e esta tela avança sozinha.
+              {confirmaForaDoApp
+                ? ' Confirme pelo link do e-mail e depois entre aqui.'
+                : ' Clique nele e esta tela avança sozinha.'}
             </Text>
             <Text style={styles.successHint}>
               Não encontrou? Veja no spam e na aba Promoções. O link vale por 1 hora; se vencer, peça outro na tela de entrar.
@@ -194,7 +202,7 @@ export default function RegisterScreen({ navigation }) {
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>Já confirmei, entrar</Text>
+                  <Text style={styles.primaryBtnText}>{confirmaForaDoApp ? 'Já confirmei, ir para entrar' : 'Já confirmei, entrar'}</Text>
                   <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
                 </>
               )}

@@ -3,13 +3,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { captureRecoveryIntent } from '../utils/recoveryFlag';
+import { parseAuthLink } from '../utils/authLink';
+import { startAuthLinkProcessing } from '../services/authLinkHandler';
 
 // ANTES de criar o client: o `detectSessionInUrl` consome e apaga o fragmento
 // da URL durante `_initialize()`, e só avisa PASSWORD_RECOVERY num setTimeout
 // posterior — que pode cair no vazio se o React ainda não assinou. Lendo aqui,
 // a intenção fica registrada de forma síncrona e não depende do evento.
-if (Platform.OS === 'web' && typeof window !== 'undefined') {
+const isWebBrowser = Platform.OS === 'web' && typeof window !== 'undefined';
+let authLinkNaUrl = null;
+if (isWebBrowser) {
   captureRecoveryIntent(window);
+  try { authLinkNaUrl = parseAuthLink(String(window.location.href)); } catch {}
 }
 
 const supabaseUrl = Constants.expoConfig?.extra?.supabaseUrl || process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -25,7 +30,20 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === 'web',
-    // Fluxo implícito também no app instalado: com PKCE, o link de "esqueci a
-    // senha" pedido pelo app abriria no site sem o verificador e quebraria.
+    // PKCE em todas as plataformas (dez/2026). No fluxo implícito o auth-js
+    // aceitava qualquer `#access_token=…&refresh_token=…` na URL e trocava a
+    // sessão aberta pela do link (login CSRF); no app instalado os tokens
+    // voltavam por um esquema `precificai://` que outro app pode registrar.
+    // Com PKCE só volta um `code`, inútil sem o verificador guardado aqui.
+    // Links de e-mail (redefinir senha, confirmar cadastro, trocar e-mail)
+    // usam `token_hash` + verifyOtp e funcionam em qualquer aparelho — ver
+    // src/utils/authLink.js e src/services/authLinkHandler.js.
+    flowType: 'pkce',
   },
 });
+
+// Link de e-mail na URL (token_hash, legado de recuperação, erro): trata uma
+// vez, depois do `_initialize()` do auth-js. No app instalado não há URL.
+if (isWebBrowser) {
+  startAuthLinkProcessing(supabase, window, authLinkNaUrl);
+}

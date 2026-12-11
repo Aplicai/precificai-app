@@ -99,3 +99,20 @@ test('window ausente ou quebrado não derruba o app', () => {
     sessionStorage: { setItem() { throw new Error('bloqueado'); } } }), true);
   clearRecoveryIntent();
 });
+
+// --- PKCE + token_hash (dez/2026) -------------------------------------------
+
+test('template novo: token_hash + type=recovery é recuperação em qualquer caminho', () => {
+  assert.equal(parseRecoveryFromUrl(`${BASE}/reset-password?token_hash=pkce_abc&type=recovery`), true);
+  assert.equal(parseRecoveryFromUrl(`${BASE}/?token_hash=abc&type=recovery`), true);
+});
+
+test('token_hash de cadastro/troca de e-mail não é recuperação', () => {
+  assert.equal(parseRecoveryFromUrl(`${BASE}/?token_hash=abc&type=signup`), false);
+  assert.equal(parseRecoveryFromUrl(`${BASE}/?token_hash=abc&type=email_change`), false);
+});
+
+test('?code= só é recuperação em /reset-password (PKCE pedido neste navegador)', () => {
+  assert.equal(parseRecoveryFromUrl(`${BASE}/reset-password?code=abc`), true);
+  assert.equal(parseRecoveryFromUrl(`${BASE}/?code=abc`), false);
+});
