@@ -241,3 +241,31 @@ test('ação inicial: na dúvida ignora; "Criar todos" pula limpeza', async () =
   assert.equal(contarNovosParaCriar(linhas), 2);
   assert.deepEqual(aplicarCriarTodos(linhas).map((l) => l.acao.tipo), ['criar_ingrediente', 'criar_embalagem', 'ignorar', 'ignorar']);
 });
+
+// Auditoria 12/2026: "LT" na nota é LATA, não litro, quando a descrição já traz
+// a medida. 24 latas de leite de coco 200 ml = 4,8 L (antes: 24 L).
+test('unidade LT/LATA com medida na descrição: quantidade é contagem de latas', () => {
+  const coco = interpretarItemNota('LEITE COCO 200ML', 24, 'LT', 72);
+  assert.deepEqual([coco.qtdCompra, coco.unidadeCompra, coco.valorPago], [4800, 'ml', 72]);
+  const cond = interpretarItemNota('LEITE COND 395G', 12, 'LT', 89.9);
+  assert.deepEqual([cond.qtdCompra, cond.unidadeCompra], [4740, 'g']);
+  const lata = interpretarItemNota('LEITE COND 395G', 3, 'LATA', 21);
+  assert.deepEqual([lata.qtdCompra, lata.unidadeCompra], [1185, 'g']);
+  // "L" com quantidade inteira e medida própria na descrição: também contagem.
+  const oleo = interpretarItemNota('OLEO SOJA 900ML', 20, 'L', 150);
+  assert.deepEqual([oleo.qtdCompra, oleo.unidadeCompra], [18000, 'ml']);
+  const leite1l = interpretarItemNota('LEITE INTEGRAL 1L', 12, 'LT', 60);
+  assert.deepEqual([leite1l.qtdCompra, leite1l.unidadeCompra], [12, 'L']);
+  // Multipack na descrição continua multiplicando: 2 × (6 × 350 ml).
+  const cerveja = interpretarItemNota('CERVEJA 6X350ML', 2, 'LT', 40);
+  assert.deepEqual([cerveja.qtdCompra, cerveja.unidadeCompra], [4200, 'ml']);
+});
+
+test('LT/L sem medida na descrição, ou L fracionado, continua litro (granel)', () => {
+  const granel = interpretarItemNota('LEITE INTEGRAL', 12, 'LT', 60);
+  assert.deepEqual([granel.qtdCompra, granel.unidadeCompra], [12, 'L']);
+  const frac = interpretarItemNota('OLEO SOJA 900ML', 1.5, 'L', 12);
+  assert.deepEqual([frac.qtdCompra, frac.unidadeCompra], [1.5, 'L']);
+  const kg = interpretarItemNota('QUEIJO MUSSARELA', 2.35, 'KG', 80);
+  assert.deepEqual([kg.qtdCompra, kg.unidadeCompra], [2.35, 'kg']);
+});
