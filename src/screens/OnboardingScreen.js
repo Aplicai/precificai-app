@@ -373,7 +373,7 @@ export default function OnboardingScreen({ navigation }) {
       </ScrollView>
 
       {/* Modal de configuração completa */}
-      <Modal visible={showCompleteModal} transparent animationType="fade">
+      <Modal visible={showCompleteModal} transparent animationType="fade" onRequestClose={goToHome}>
         <View style={styles.completeOverlay}>
           <View style={styles.completeCard}>
             <View style={styles.completeIconCircle}>

@@ -49,7 +49,7 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
         <Text style={[styles.selectorText, !isFilled && styles.placeholder]}>{selectedLabel}</Text>
         <Text style={styles.arrow}>▼</Text>
       </TouchableOpacity>
-      <Modal visible={visible} transparent animationType={isMobile ? 'slide' : 'fade'}>
+      <Modal visible={visible} transparent animationType={isMobile ? 'slide' : 'fade'} onRequestClose={closeModal}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}

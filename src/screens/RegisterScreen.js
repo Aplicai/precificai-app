@@ -412,7 +412,7 @@ export default function RegisterScreen({ navigation }) {
       </ScrollView>
 
       {/* Terms of Use Modal */}
-      <Modal visible={showTerms} animationType="slide" transparent>
+      <Modal visible={showTerms} animationType="slide" transparent onRequestClose={() => setShowTerms(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
@@ -443,7 +443,7 @@ export default function RegisterScreen({ navigation }) {
       </Modal>
 
       {/* Privacy Policy Modal */}
-      <Modal visible={showPrivacy} animationType="slide" transparent>
+      <Modal visible={showPrivacy} animationType="slide" transparent onRequestClose={() => setShowPrivacy(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>

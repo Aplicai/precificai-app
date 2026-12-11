@@ -1084,7 +1084,7 @@ export default function HomeScreen({ navigation }) {
     </ScrollView>
 
     {/* Notification Panel Modal — Sessão 28.16: layout responsivo (centered modal no desktop, bottom sheet no mobile) */}
-    <Modal visible={showNotif} transparent animationType="fade">
+    <Modal visible={showNotif} transparent animationType="fade" onRequestClose={() => setShowNotif(false)}>
       <View style={Platform.OS === 'web' ? styles.notifOverlayWeb : styles.notifOverlay}>
         <TouchableOpacity style={styles.notifBackdrop} activeOpacity={1} onPress={() => setShowNotif(false)} />
         <View style={Platform.OS === 'web' ? styles.notifPanelWeb : styles.notifPanel}>

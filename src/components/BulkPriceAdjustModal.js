@@ -52,7 +52,7 @@ export default function BulkPriceAdjustModal({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={handleCancel}>
         <TouchableOpacity activeOpacity={1} style={styles.card} onPress={() => {}}>
           <View style={styles.header}>

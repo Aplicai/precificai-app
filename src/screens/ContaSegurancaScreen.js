@@ -630,7 +630,7 @@ export default function ContaSegurancaScreen({ navigation }) {
       />
 
       {/* Delete Confirmation Modal */}
-      <Modal visible={showDeleteModal} animationType="fade" transparent>
+      <Modal visible={showDeleteModal} animationType="fade" transparent onRequestClose={() => { setShowDeleteModal(false); setDeleteConfirmText(''); setDeleteReauthPass(''); }}>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
             <Feather name="alert-triangle" size={40} color="#dc2626" style={{ alignSelf: 'center', marginBottom: 12 }} />

@@ -1800,7 +1800,7 @@ export default function FinanceiroConfigScreen() {
       )}
 
       {/* Edit Despesa Modal */}
-      <Modal visible={!!editModal && isFocused} transparent animationType="fade">
+      <Modal visible={!!editModal && isFocused} transparent animationType="fade" onRequestClose={() => setEditModal(null)}>
         <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setEditModal(null)}>
           <TouchableOpacity activeOpacity={1} style={s.modalContent} onPress={() => {}}>
             <Text style={s.modalTitle}>

@@ -2632,7 +2632,7 @@ export default function EntityCreateModal({
       </TouchableOpacity>
 
       {/* Modal de seleção/criação de categoria */}
-      <Modal visible={showCatPicker} transparent animationType="fade">
+      <Modal visible={showCatPicker} transparent animationType="fade" onRequestClose={() => { setShowCatPicker(false); setNovaCatMode(false); setEditingCat(null); }}>
         <TouchableOpacity
           style={styles.catModalOverlay}
           activeOpacity={1}
@@ -2754,7 +2754,7 @@ export default function EntityCreateModal({
 
       {/* Bug B fix — modal de confirmação de exclusão de categoria, com
           mensagem de cascade se houver itens dentro. */}
-      <Modal visible={!!confirmDeleteCat} transparent animationType="fade">
+      <Modal visible={!!confirmDeleteCat} transparent animationType="fade" onRequestClose={() => setConfirmDeleteCat(null)}>
         <TouchableOpacity
           style={styles.catModalOverlay}
           activeOpacity={1}
@@ -2792,7 +2792,7 @@ export default function EntityCreateModal({
           como base visual. Marca VÁRIAS de uma vez — tocar liga/desliga e o modal
           fica aberto até "Concluir". Qualquer toque marca origem 'manual' (some o
           chip "Padrão da categoria"). */}
-      <Modal visible={embDeliveryPickerVisible} transparent animationType="fade">
+      <Modal visible={embDeliveryPickerVisible} transparent animationType="fade" onRequestClose={() => setEmbDeliveryPickerVisible(false)}>
         <TouchableOpacity
           style={styles.catModalOverlay}
           activeOpacity={1}

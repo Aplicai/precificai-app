@@ -510,7 +510,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
       )}
 
       {/* Edit Price Modal */}
-      <Modal visible={!!editModal} transparent animationType="fade">
+      <Modal visible={!!editModal} transparent animationType="fade" onRequestClose={() => setEditModal(null)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setEditModal(null)}>
           <TouchableOpacity activeOpacity={1} style={[styles.modalContent, isDesktop && styles.modalContentDesktop]} onPress={Keyboard.dismiss}>
             <Text style={styles.modalTitle}>Atualizar Preço</Text>

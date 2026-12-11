@@ -837,7 +837,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       )}
 
       {/* Modal de seleção / criação de subcategoria */}
-      <Modal visible={catPickerVisible} transparent animationType="fade">
+      <Modal visible={catPickerVisible} transparent animationType="fade" onRequestClose={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setCatPickerVisible(false); setNovaCatMode(false); }}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
 
@@ -924,7 +924,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       />
 
       {/* Modal de campos incompletos */}
-      <Modal visible={showIncompleteModal} transparent animationType="fade">
+      <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>
