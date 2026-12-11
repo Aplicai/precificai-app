@@ -673,8 +673,9 @@ function AppContent() {
   useEffect(() => {
     let cancelled = false;
     // Auditoria Play 12/2026: depois do prazo de 5 s o app já abriu nas abas;
-    // um resultado (ou erro) que chega depois não pode trocar o app inteiro
-    // pela tela de erro nem remontar a navegação.
+    // um ERRO que chega depois não pode trocar o app inteiro pela tela de erro.
+    // Um resultado normal tardio continua sendo aplicado, como antes (ignorá-lo
+    // por completo deixou a navegação travada num carregamento lento).
     let prazoEstourou = false;
     setRouteError(null);
     setInitialRoute(null);
@@ -684,11 +685,12 @@ function AppContent() {
       setInitialRoute('MainTabs');
     }, 5000);
     determineInitialRouteSafe().then(({ route, routeError: err }) => {
-      if (cancelled || prazoEstourou) return;
+      if (cancelled) return;
       clearTimeout(timeout);
-      // Se houve erro de DB/setup status, NÃO navega ainda — mostra retry.
+      // Se houve erro de DB/setup status, NÃO navega ainda — mostra retry
+      // (só antes do prazo; depois dele o app já está aberto e segue).
       if (err) {
-        setRouteError(err);
+        if (!prazoEstourou) setRouteError(err);
         return;
       }
       setInitialRoute(route);
