@@ -1137,8 +1137,10 @@ const styles = StyleSheet.create({
     fontSize: 12, fontFamily: fontFamily.regular, color: colors.disabled,
   },
   vendaInputWrap: { width: 80, alignItems: 'center' },
+  // Android: padding vertical padrão cortava o número com 34 dp → 40 + sem padding.
   vendaInput: {
-    width: 64, height: 34, borderWidth: 1, borderColor: colors.border,
+    width: 64, height: 40, borderWidth: 1, borderColor: colors.border,
+    paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
     backgroundColor: colors.inputBg, paddingHorizontal: 4,

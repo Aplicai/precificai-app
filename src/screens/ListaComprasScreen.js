@@ -790,8 +790,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
+  // Android: padding vertical padrão (~10 dp) cortava o número em campo baixo.
   qtyInput: {
     width: 48, height: 40, borderWidth: 1, borderColor: colors.border,
+    paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: fonts.small, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
   },
@@ -862,7 +864,8 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   qtyInputSm: {
-    width: 38, height: 26, borderWidth: 1, borderColor: colors.border,
+    width: 38, height: 32, borderWidth: 1, borderColor: colors.border,
+    paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: 11, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
   },

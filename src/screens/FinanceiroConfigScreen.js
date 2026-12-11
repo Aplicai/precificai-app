@@ -2651,8 +2651,10 @@ const s = StyleSheet.create({
     gap: spacing.xs,
     marginBottom: spacing.sm,
   },
+  // Android: sem o padding vertical padrão o texto não corta em 40 dp.
   addInput: {
     height: 40,
+    paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
@@ -2778,6 +2780,7 @@ const s = StyleSheet.create({
   },
   modalInput: {
     height: 40,
+    paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
