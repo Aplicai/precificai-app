@@ -116,10 +116,20 @@
       p, ul, ol { font-size: 15px; }
     }
   </style>
+  <style>
+    .so-app { display: none; }
+    html.no-app .so-web { display: none; }
+    html.no-app .so-app { display: block; }
+  </style>
+  <script>
+    // Aberta pelo app instalado (?app=1): sem preços nem links para o site com planos
+    // (regra de pagamentos da Google Play / App Store).
+    if (/[?&]app=1(&|$)/.test(location.search)) document.documentElement.className += ' no-app';
+  </script>
 </head>
 <body>
   <header class="header">
-    <a href="https://precificaiapp.com" class="back-link">&larr; Voltar para Precificaí</a>
+    <a href="https://precificaiapp.com" class="back-link so-web">&larr; Voltar para Precificaí</a>
     <div>
       <img src="https://app.precificaiapp.com/icon-192.png" alt="Logo Precificaí" />
     </div>
@@ -128,7 +138,7 @@
   </header>
 
   <main class="container">
-    <p class="updated">Versão 2.1 &middot; Última atualização: 14 de outubro de 2026</p>
+    <p class="updated">Versão 2.2 &middot; Última atualização: 11 de dezembro de 2026</p>
 
     <div class="lead">
       Estes Termos de Serviço (&ldquo;Termos&rdquo;) constituem contrato eletrônico vinculante entre você
@@ -180,18 +190,23 @@
 
     <h2>4. Planos, preços e pagamento</h2>
     <p>
-      O Precificaí oferece o <strong>plano Grátis</strong>, com até 5 (cinco) produtos e 5 (cinco) combos cadastrados, e o
-      <strong>plano Pro</strong>, que libera produtos e combos ilimitados e todas as funcionalidades do Aplicativo,
-      incluindo Delivery, Lista de Compras, Relatórios, exportação de fichas técnicas em PDF e Ranking de Produtos.
+      Ao criar a conta, o Usuário tem um <strong>teste grátis de 7 (sete) dias</strong> com todas as funcionalidades
+      liberadas, sem cadastro de cartão. Depois do teste, a conta fica <strong>somente para leitura</strong> até a
+      contratação do <strong>plano Pro</strong>, que libera produtos e combos ilimitados e todas as funcionalidades do
+      Aplicativo, incluindo Delivery, Lista de Compras, Relatórios, exportação de fichas técnicas em PDF e Ranking de Produtos.
     </p>
-    <p>O plano Pro pode ser contratado de duas formas:</p>
-    <ul>
+    <p class="so-app">
+      No aplicativo instalado pela loja (Google Play ou App Store), as condições e o preço da assinatura são mostrados
+      no momento da contratação, e a cobrança segue as regras da respectiva loja.
+    </p>
+    <p class="so-web">No site, o plano Pro pode ser contratado de duas formas:</p>
+    <ul class="so-web">
       <li><strong>Mensal:</strong> R$ 29,90 por mês, no cartão de crédito, com renovação automática a cada mês até o cancelamento;</li>
       <li><strong>Anual:</strong> R$ 299,00 por ano, no Pix, em pagamento único. Não há renovação automática: o Aplicativo avisa
         a proximidade do vencimento e a renovação depende de novo pagamento.</li>
     </ul>
-    <p>
-      Os pagamentos são processados por operadora de pagamentos terceirizada; a Aplicaí não armazena dados de cartão.
+    <p class="so-web">
+      No site, os pagamentos são processados por operadora de pagamentos terceirizada; a Aplicaí não armazena dados de cartão.
       O acesso ao plano Pro é liberado após a confirmação do pagamento pela operadora.
     </p>
     <p>
@@ -205,9 +220,8 @@
       pedido para <a href="mailto:contato@precificaiapp.com">contato@precificaiapp.com</a>.
     </p>
     <p>
-      <strong>Fim do período pago:</strong> sem renovação, a conta volta ao plano Grátis. Nenhum dado é apagado: produtos e
-      combos já cadastrados continuam salvos e acessíveis, mas novos cadastros ficam sujeitos ao limite do plano Grátis e as
-      funcionalidades exclusivas do Pro deixam de estar disponíveis até a renovação.
+      <strong>Fim do período pago:</strong> sem renovação, a conta fica somente para leitura. Nenhum dado é apagado:
+      produtos, combos e demais cadastros continuam salvos e visíveis, e a edição volta a ser liberada com a renovação.
     </p>
     <p>
       <strong>Reajuste de preço:</strong> qualquer alteração de preço será comunicada com antecedência mínima de 30 (trinta)
@@ -369,7 +383,7 @@
 
     <div class="footer">
       <a href="https://app.precificaiapp.com/privacy">Política de Privacidade</a> &middot;
-      <a href="https://precificaiapp.com">Voltar para Precificaí</a>
+      <a href="https://precificaiapp.com" class="so-web">Voltar para Precificaí</a>
       <p>&copy; 2026 APLICAI CONSULTORIA E TREINAMENTO LTDA &middot; CNPJ 53.054.196/0001-63 &middot; Precificaí App</p>
     </div>
   </main>
