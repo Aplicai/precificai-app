@@ -36,6 +36,7 @@ import useBulkSelection from '../hooks/useBulkSelection';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -1145,6 +1146,8 @@ export default function PreparosScreen({ navigation }) {
 
       {/* Modal nova categoria */}
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+        {/* Auditoria Play 12/2026: no app instalado o teclado cobria o campo e os botões. */}
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
@@ -1173,6 +1176,7 @@ export default function PreparosScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal

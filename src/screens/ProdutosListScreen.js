@@ -43,6 +43,7 @@ import { subscribeDataChanged } from '../utils/dataSync';
 import { supabase } from '../config/supabase';
 import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
+import TecladoNoModal from '../components/TecladoNoModal';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -1375,6 +1376,8 @@ export default function ProdutosListScreen({ navigation }) {
 
       {/* Modal nova categoria */}
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+        {/* Auditoria Play 12/2026: no app instalado o teclado cobria o campo e os botões. */}
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
@@ -1403,6 +1406,7 @@ export default function ProdutosListScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <ConfirmDeleteModal
