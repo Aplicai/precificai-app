@@ -16,6 +16,7 @@ import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { silenciarAvisosCartao } from '../asaas-webhook/avisosCartao.ts';
 import { sendMetaPurchase } from '../asaas-webhook/metaCompra.ts';
+import { timingSafeEqual } from '../_shared/segredo.ts';
 
 function asaasBaseUrl(apiKey: string): string {
   const env = (Deno.env.get('ASAAS_ENV') || '').trim().toLowerCase();
@@ -24,20 +25,11 @@ function asaasBaseUrl(apiKey: string): string {
   return apiKey.includes('_hmlg_') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
 }
 
-async function iguais(a: string, b: string): Promise<boolean> {
-  const enc = new TextEncoder();
-  const [ha, hb] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(a)), crypto.subtle.digest('SHA-256', enc.encode(b))]);
-  const va = new Uint8Array(ha), vb = new Uint8Array(hb);
-  let d = 0;
-  for (let i = 0; i < va.length; i++) d |= va[i] ^ vb[i];
-  return d === 0;
-}
-
 serve(async (req: Request) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!service || !token || !(await iguais(token, service))) return new Response('Unauthorized', { status: 401 });
+  if (!service || !token || !(await timingSafeEqual(token, service))) return new Response('Unauthorized', { status: 401 });
 
   const apiKey = (Deno.env.get('ASAAS_API_KEY') || '').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) return new Response(JSON.stringify({ ok: false, error: 'sem ASAAS_API_KEY' }), { status: 500 });

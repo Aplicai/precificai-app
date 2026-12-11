@@ -9,6 +9,7 @@
  * internamente, então o cliente pode chamá-las com a chave anon sem expor service_role.
  */
 import { supabase } from '../config/supabase';
+import { exigirEscrita, erroSomenteLeitura, traduzirRecusaDoServidor } from '../utils/somenteLeitura';
 
 /**
  * Registrar uma entrada de estoque (recebimento de fornecedor, ajuste positivo).
@@ -33,6 +34,8 @@ export async function registrarEntrada({
   origemTipo = 'recebimento',
   origemId = null,
 }) {
+  // Só leitura: o servidor também recusa (42501); aqui barra antes.
+  if (!exigirEscrita()) throw erroSomenteLeitura();
   const { data, error } = await supabase.rpc('registrar_entrada_estoque', {
     p_entidade_tipo: entidadeTipo,
     p_entidade_id: entidadeId,
@@ -42,7 +45,7 @@ export async function registrarEntrada({
     p_origem_tipo: origemTipo,
     p_origem_id: origemId,
   });
-  if (error) throw error;
+  if (error) throw traduzirRecusaDoServidor(error);
   invalidarCacheEstoque();
   return data;
 }
@@ -67,6 +70,8 @@ export async function baixarEstoque({
   origemId = null,
   permitirNegativo = false,
 }) {
+  // Só leitura: o servidor também recusa (42501); aqui barra antes.
+  if (!exigirEscrita()) throw erroSomenteLeitura();
   const { data, error } = await supabase.rpc('baixar_estoque', {
     p_entidade_tipo: entidadeTipo,
     p_entidade_id: entidadeId,
@@ -76,7 +81,7 @@ export async function baixarEstoque({
     p_origem_id: origemId,
     p_permitir_negativo: permitirNegativo,
   });
-  if (error) throw error;
+  if (error) throw traduzirRecusaDoServidor(error);
   invalidarCacheEstoque();
   return data;
 }
@@ -90,10 +95,12 @@ export async function baixarEstoque({
  */
 export async function estornarEstoquePorVenda(vendaId) {
   if (!vendaId) return 0;
+  // Só leitura: o servidor também recusa (42501); aqui barra antes.
+  if (!exigirEscrita()) throw erroSomenteLeitura();
   const { data, error } = await supabase.rpc('estornar_estoque_por_venda', {
     p_venda_id: vendaId,
   });
-  if (error) throw error;
+  if (error) throw traduzirRecusaDoServidor(error);
   invalidarCacheEstoque();
   return data || 0;
 }

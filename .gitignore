@@ -13,6 +13,7 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
@@ -60,3 +61,10 @@ yarn-error.*
 /logo-test.html
 supabase/.temp/
 .env*
+
+# Credenciais de build/loja (Android/iOS/Play Console) — nunca versionar
+credentials.json
+google-services.json
+GoogleService-Info.plist
+*-service-account*.json
+play-store*.json

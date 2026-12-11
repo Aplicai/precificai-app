@@ -14,6 +14,7 @@
  *     estaSomenteLeitura().
  */
 import { mensagemSomenteLeitura, sqlBloqueadoNoSomenteLeitura } from './acesso';
+import { isPlanRejection } from './planGate';
 
 let _lerAcesso = () => ({ modo: 'legado' });
 const _ouvintes = new Set();
@@ -68,6 +69,17 @@ export function erroSomenteLeitura() {
 /** Para o wrapper do banco: devolve o erro se o comando não pode rodar agora. */
 export function erroSeSomenteLeitura(sql) {
   if (!estaSomenteLeitura() || !sqlBloqueadoNoSomenteLeitura(sql)) return null;
+  pedirAssinatura();
+  return erroSomenteLeitura();
+}
+
+/**
+ * Para RPCs que gravam (estoque): a recusa do servidor (42501 'somente_leitura',
+ * migration 20261211130000) vira o erro com a mensagem certa e abre a janela
+ * de assinatura. Outros erros passam sem mudança.
+ */
+export function traduzirRecusaDoServidor(err) {
+  if (!isPlanRejection(err) || err?.somenteLeitura) return err;
   pedirAssinatura();
   return erroSomenteLeitura();
 }

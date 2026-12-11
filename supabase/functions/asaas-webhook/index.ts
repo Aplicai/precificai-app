@@ -11,8 +11,8 @@
 //                                  "asaas-access-token". Defina o MESMO valor aqui
 //                                  e no painel do Asaas (Configurações > Webhooks).
 //   ASAAS_API_KEY              — MESMA chave usada em asaas-create-checkout. Usada
-//                                  para RECONCILIAR o pagamento direto na API do
-//                                  Asaas antes de conceder o plano (defesa M-1).
+//                                  para RECONCILIAR todo evento direto na API do
+//                                  Asaas antes de mexer na assinatura (defesa M-1).
 //                                  Prefixo define o ambiente (sandbox/prod).
 //
 // Deploy:
@@ -24,52 +24,46 @@
 // No Asaas (sandbox e produção): Configurações > Integrações > Webhooks
 //   URL: https://<seu-projeto>.supabase.co/functions/v1/asaas-webhook
 //   Token de autenticação: o mesmo ASAAS_WEBHOOK_TOKEN
-//   Eventos: PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE,
+//   Eventos: PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_DELETED,
+//            PAYMENT_REFUNDED, PAYMENT_PARTIALLY_REFUNDED, PAYMENT_REFUND_IN_PROGRESS,
+//            PAYMENT_CHARGEBACK_REQUESTED, PAYMENT_CHARGEBACK_DISPUTE,
 //            SUBSCRIPTION_DELETED, SUBSCRIPTION_INACTIVATED
 //
 // LIGAÇÃO user_id <-> Asaas:
 //   No checkout (asaas-create-checkout), ao criar o paymentLink no Asaas, define
 //   externalReference = `${userId}|${plano}|${ciclo}`  (ex: "uuid|pro|anual").
-//   O webhook lê isso pra saber de quem é e qual plano aplicar.
+//   O webhook lê isso — do objeto RECONCILIADO na API, nunca do corpo — pra
+//   saber de quem é e qual plano aplicar.
 //
-// SEGURANÇA (M-1):
-//   O header asaas-access-token sozinho NÃO basta: se vazar, dá pra forjar um
-//   PAYMENT_CONFIRMED e conceder plano de graça. Por isso, antes de conceder:
-//     1) RECONCILIAÇÃO — buscamos GET /payments/{id} na API do Asaas com a
-//        ASAAS_API_KEY (server-side) e exigimos status pago de verdade.
-//     2) VALOR↔PLANO — o `value` reconciliado (vindo do Asaas, não do body) tem
-//        que bater com PRICING[plano][ciclo] do externalReference.
-//   Em qualquer dúvida -> NÃO concede. Respondemos 200 (evita retry storm) mas
-//   logamos e abortamos o upsert.
+// SEGURANÇA (M-1, revisão 11/12):
+//   O header asaas-access-token sozinho NÃO basta: se vazar, dá pra forjar
+//   eventos. Por isso TODO evento que muda estado:
+//     1) RECONCILIAÇÃO — GET /payments/{id} ou /subscriptions/{id} na API do
+//        Asaas (ASAAS_API_KEY, server-side). O estado real tem que confirmar o
+//        evento (pago, vencido, removido, estornado).
+//     2) DONO — userId/plano/ciclo, cliente e assinatura saem do objeto
+//        reconciliado. Sem externalReference nele: não mexe em nada.
+//     3) VALOR↔PLANO (conceder) — o `value` reconciliado tem que bater com
+//        PRICING[plano][ciclo].
+//   Regras puras em regras.ts (testadas). Em qualquer dúvida -> não mexe.
+//   Respondemos 200 (evita retry storm e pausa da fila no Asaas) mas logamos.
+//
+// ESTORNO / CHARGEBACK: tira o acesso na hora (status canceled, expires_at =
+// agora). Regra simples e segura: não há controle de período por cobrança.
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ehCartao, silenciarAvisosCartao } from './avisosCartao.ts';
 import { sendMetaPurchase } from './metaCompra.ts';
 import { avisarCobrancaVencida } from './cobrancaVencida.ts';
-
-// === Matriz de preços — fonte da verdade: src/config/plans.js, espelhada em
-// asaas-create-checkout/index.ts (PRICING). Mantida duplicada porque cada edge
-// function é um módulo isolado (Deno deploy). Se mudar o preço, mude nos 3.
-const PRICING: Record<string, Record<string, number>> = {
-  pro: { mensal: 29.9, anual: 322.9 },
-  ilimitado: { mensal: 49.9, anual: 538.9 },
-};
-
-const VALID_PLANOS = new Set(['pro', 'ilimitado']);
-const VALID_CICLOS = new Set(['mensal', 'anual']);
-
-// Status que o Asaas considera efetivamente pago.
-const PAID_STATUSES = new Set(['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH']);
-
-// Tolerância de centavos ao comparar valor esperado vs. valor do Asaas.
-const VALUE_TOLERANCE = 0.01;
+import { segredoConfere } from '../_shared/segredo.ts';
+import {
+  conferirObjeto, corpoDivergente, idDoCorpo, limparChave, linhaDaAcao, novaValidade,
+  objetoDoCorpo, regraDoEvento,
+} from './regras.ts';
 
 // Timeout defensivo p/ a chamada de reconciliação na API do Asaas.
 const RECONCILE_TIMEOUT_MS = 8000;
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function asaasBaseUrl(apiKey: string): string {
   // Sandbox keys começam com $aact_hmlg_; produção com $aact_prod_.
@@ -79,37 +73,21 @@ function asaasBaseUrl(apiKey: string): string {
     : 'https://api.asaas.com/v3';
 }
 
-function addDays(base: Date, days: number): string {
-  const d = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
-  return d.toISOString();
-}
+const resposta = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status });
 
-type Target = { userId: string; plano: string; ciclo: string };
-
-// Resolve { userId, plano, ciclo } a partir do externalReference do payload.
-// Retorna null se faltar ou estiver em formato inválido — NÃO há mais fallback
-// por valor (era inseguro: concedia plano sem identificar/validar o usuário).
-function resolveTarget(payment: any): Target | null {
-  const ext = payment?.externalReference;
-  if (typeof ext !== 'string' || !ext.includes('|')) return null;
-  const [userId, plano, ciclo] = ext.split('|');
-  if (!userId || !UUID_RE.test(userId)) return null;
-  if (!VALID_PLANOS.has(plano)) return null;
-  if (!VALID_CICLOS.has(ciclo)) return null;
-  return { userId, plano, ciclo };
-}
-
-// Reconcilia o pagamento direto na API do Asaas usando a ASAAS_API_KEY.
-// Retorna { ok, value, status } — ok=true só quando o pagamento existe E está
-// num status efetivamente pago. Qualquer erro (rede/timeout/HTTP/parse) -> ok=false.
-async function reconcilePayment(
+// Busca o objeto (cobrança ou assinatura) direto na API do Asaas. Qualquer
+// erro (rede/timeout/HTTP/parse) -> ok=false. A conferência fica em regras.ts.
+async function buscarNoAsaas(
   apiKey: string,
-  paymentId: string,
-): Promise<{ ok: boolean; value?: number; status?: string; externalReference?: string; reason?: string }> {
+  objeto: 'payment' | 'subscription',
+  id: string,
+): Promise<{ ok: true; data: unknown } | { ok: false; reason: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RECONCILE_TIMEOUT_MS);
+  const caminho = objeto === 'payment' ? 'payments' : 'subscriptions';
   try {
-    const res = await fetch(`${asaasBaseUrl(apiKey)}/payments/${encodeURIComponent(paymentId)}`, {
+    const res = await fetch(`${asaasBaseUrl(apiKey)}/${caminho}/${encodeURIComponent(id)}`, {
       method: 'GET',
       headers: {
         access_token: apiKey,
@@ -123,43 +101,13 @@ async function reconcilePayment(
       return { ok: false, reason: `http_${res.status}:${txt.slice(0, 200)}` };
     }
     const data = await res.json().catch(() => null);
-    if (!data || typeof data !== 'object') {
-      return { ok: false, reason: 'parse_error' };
-    }
-    // Confirma que o id retornado é o mesmo solicitado (defesa extra).
-    if (data.id && data.id !== paymentId) {
-      return { ok: false, reason: `id_mismatch:${data.id}` };
-    }
-    const status = String(data.status ?? '');
-    const value = Number(data.value);
-    if (!PAID_STATUSES.has(status)) {
-      return { ok: false, status, value, reason: `status_not_paid:${status}` };
-    }
-    if (!Number.isFinite(value)) {
-      return { ok: false, status, reason: 'value_not_numeric' };
-    }
-    const externalReference = typeof data.externalReference === 'string' ? data.externalReference : undefined;
-    return { ok: true, value, status, externalReference };
+    if (!data || typeof data !== 'object') return { ok: false, reason: 'parse_error' };
+    return { ok: true, data };
   } catch (e) {
     return { ok: false, reason: `fetch_error:${String((e as Error)?.message || e)}` };
   } finally {
     clearTimeout(timer);
   }
-}
-
-// Audit M5: comparação em tempo constante (hash SHA-256 dos dois lados,
-// tamanhos iguais → sem vazamento por timing do `!==`).
-async function timingSafeEqual(a: string, b: string): Promise<boolean> {
-  const enc = new TextEncoder();
-  const [ha, hb] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(a)),
-    crypto.subtle.digest('SHA-256', enc.encode(b)),
-  ]);
-  const va = new Uint8Array(ha);
-  const vb = new Uint8Array(hb);
-  let diff = 0;
-  for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i];
-  return diff === 0;
 }
 
 serve(async (req) => {
@@ -168,12 +116,12 @@ serve(async (req) => {
   }
 
   // Auth via token compartilhado (o Asaas envia no header configurado).
-  const expected = Deno.env.get('ASAAS_WEBHOOK_TOKEN');
-  const got = req.headers.get('asaas-access-token') ?? '';
-  if (!expected || !(await timingSafeEqual(got, expected))) {
+  // Comparação em tempo constante; secret ausente = ninguém passa.
+  if (!(await segredoConfere(req.headers.get('asaas-access-token'), Deno.env.get('ASAAS_WEBHOOK_TOKEN')))) {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  // deno-lint-ignore no-explicit-any
   let body: any;
   try {
     body = await req.json();
@@ -181,146 +129,67 @@ serve(async (req) => {
     return new Response('Bad Request', { status: 400 });
   }
 
-  const event: string = body?.event || '';
-  // Eventos de cobrança trazem `payment`; eventos de assinatura trazem `subscription`.
-  const payment = body?.payment || body?.subscription || {};
+  const event: string = typeof body?.event === 'string' ? body.event : '';
+  const regra = regraDoEvento(event);
+  if (!regra) {
+    console.log('[asaas-webhook] evento ignorado:', event);
+    return resposta({ ok: true, ignored: event });
+  }
+
+  // O corpo só aponta QUAL objeto olhar. O resto vem da API.
+  const objId = idDoCorpo(body, regra);
+  const corpoObj = objetoDoCorpo(body, regra);
+  if (!objId) {
+    console.warn('[asaas-webhook] evento sem id do objeto; não reconciliável. event:', event);
+    return resposta({ ok: true, skipped: 'no_object_id' });
+  }
+
+  const apiKey = limparChave(Deno.env.get('ASAAS_API_KEY'));
+  if (!apiKey) {
+    // Sem chave não há como reconciliar -> não mexe (fail closed).
+    console.error('[asaas-webhook] ASAAS_API_KEY ausente; não é possível reconciliar. event:', event);
+    return resposta({ ok: true, skipped: 'no_api_key' });
+  }
+
+  const busca = await buscarNoAsaas(apiKey, regra.objeto, objId);
+  if (!busca.ok) {
+    console.warn('[asaas-webhook] reconciliação FALHOU; não mexe. event:', event, 'id:', objId, 'reason:', busca.reason);
+    return resposta({ ok: true, skipped: 'reconcile_failed' });
+  }
+  const conf = conferirObjeto(event, regra, objId, busca.data);
+  if (!conf.ok) {
+    // Inclui "no_external_ref": sem dono no objeto real, o corpo não decide.
+    console.warn('[asaas-webhook] objeto reconciliado não confirma o evento; não mexe. event:', event, 'id:', objId, 'reason:', conf.reason);
+    return resposta({ ok: true, skipped: conf.reason.split(':')[0] });
+  }
+
+  // SEGURANÇA (auditoria 25/06, vetor 9a): corpo com externalReference diferente
+  // do real = forjado/adulterado (ex.: payment.id legítimo de terceiro com outro
+  // dono no corpo). Não mexe.
+  if (corpoDivergente(corpoObj, conf.target)) {
+    console.warn(
+      '[asaas-webhook] externalReference do body ≠ reconciliado da API; não mexe. id:',
+      objId,
+      'body:',
+      corpoObj?.externalReference,
+    );
+    return resposta({ ok: true, skipped: 'extref_mismatch' });
+  }
+
+  const { userId, plano, ciclo } = conf.target;
+  const isGrant = regra.acao === 'conceder';
+  const now = new Date();
+  const row = linhaDaAcao(regra.acao, conf, now);
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
   try {
-    // externalReference é obrigatório e validado p/ TODOS os eventos.
-    const target = resolveTarget(payment);
-    if (!target) {
-      console.warn(
-        '[asaas-webhook] externalReference ausente/inválido. event:',
-        event,
-        'payment:',
-        payment?.id,
-        'ext:',
-        payment?.externalReference,
-      );
-      return new Response(JSON.stringify({ ok: true, skipped: 'bad_external_ref' }), { status: 200 });
-    }
-    const { userId, plano, ciclo } = target;
-
-    const now = new Date();
-    let row: Record<string, unknown> | null = null;
-    let paidValue: number | null = null; // valor reconciliado, para o evento de compra
-
-    switch (event) {
-      case 'PAYMENT_CONFIRMED':
-      case 'PAYMENT_RECEIVED': {
-        // === DEFESA M-1: nunca conceder confiando só no body do webhook. ===
-        const apiKey = Deno.env.get('ASAAS_API_KEY');
-        if (!apiKey) {
-          // Sem chave não há como reconciliar -> NÃO concede (fail closed).
-          console.error('[asaas-webhook] ASAAS_API_KEY ausente; não é possível reconciliar. event:', event);
-          return new Response(JSON.stringify({ ok: true, skipped: 'no_api_key' }), { status: 200 });
-        }
-        const paymentId = payment?.id;
-        if (!paymentId || typeof paymentId !== 'string') {
-          console.warn('[asaas-webhook] payment.id ausente; não reconciliável. event:', event);
-          return new Response(JSON.stringify({ ok: true, skipped: 'no_payment_id' }), { status: 200 });
-        }
-
-        // 1) Reconciliação: o pagamento existe e está realmente pago?
-        const rec = await reconcilePayment(apiKey, paymentId);
-        if (!rec.ok) {
-          console.warn(
-            '[asaas-webhook] reconciliação FALHOU; não concede. paymentId:',
-            paymentId,
-            'reason:',
-            rec.reason,
-          );
-          return new Response(JSON.stringify({ ok: true, skipped: 'reconcile_failed' }), { status: 200 });
-        }
-
-        // 1b) SEGURANÇA (auditoria 25/06, vetor 9a): amarra o pagamento ao usuário
-        //     pelo externalReference RECONCILIADO (autoritativo — o Asaas o gravou na
-        //     criação do paymentLink e NÃO é manipulável). Se o body do webhook
-        //     (forjável caso o ASAAS_WEBHOOK_TOKEN vaze) trouxer um externalReference
-        //     diferente do real, NÃO concede. Fecha o vetor de "pegar um payment.id
-        //     legítimo de terceiro e redirecionar o plano para uma conta arbitrária".
-        // Só valida quando o Asaas RETORNA o externalReference (caso normal — o
-        // atacante não consegue suprimi-lo, pois é gravado na criação do link). Se
-        // por algum motivo a API não trouxer, cai nas barreiras já validadas (token
-        // + reconciliação + valor) em vez de bloquear um pagamento legítimo.
-        if (rec.externalReference) {
-          const recTarget = resolveTarget({ externalReference: rec.externalReference });
-          if (!recTarget || recTarget.userId !== userId || recTarget.plano !== plano || recTarget.ciclo !== ciclo) {
-            console.warn(
-              '[asaas-webhook] externalReference do body ≠ reconciliado da API; não concede. paymentId:',
-              paymentId,
-              'body:',
-              payment?.externalReference,
-              'asaas:',
-              rec.externalReference,
-            );
-            return new Response(JSON.stringify({ ok: true, skipped: 'extref_mismatch' }), { status: 200 });
-          }
-        }
-
-        // 2) Valor↔plano: o valor REAL (vindo da API do Asaas) bate com o plano
-        //    declarado no externalReference? Bloqueia "pagar barato, pedir caro".
-        const expectedValue = PRICING[plano][ciclo];
-        if (Math.abs((rec.value as number) - expectedValue) > VALUE_TOLERANCE) {
-          console.warn(
-            '[asaas-webhook] valor divergente do plano; não concede. paymentId:',
-            paymentId,
-            'plano:',
-            plano,
-            ciclo,
-            'esperado:',
-            expectedValue,
-            'recebido:',
-            rec.value,
-          );
-          return new Response(JSON.stringify({ ok: true, skipped: 'value_mismatch' }), { status: 200 });
-        }
-
-        // Passou nas duas checagens -> concede.
-        paidValue = rec.value as number;
-        // NB: a tabela `subscriptions` usa as colunas `plan` e `expires_at`
-        // (schema oficial em src/database/supabase-schema.sql).
-        row = {
-          user_id: userId,
-          plan: plano,
-          ciclo,
-          status: 'active',
-          asaas_customer_id: payment?.customer || null,
-          asaas_subscription_id: payment?.subscription || null,
-          expires_at: addDays(now, ciclo === 'anual' ? 365 : 30),
-        };
-        break;
-      }
-      case 'PAYMENT_OVERDUE': {
-        // Mantém o plano mas marca past_due (o app dá uma graça curta).
-        // Não concede acesso novo -> não precisa reconciliar valor.
-        row = { user_id: userId, status: 'past_due' };
-        break;
-      }
-      case 'SUBSCRIPTION_DELETED':
-      case 'SUBSCRIPTION_INACTIVATED':
-      case 'PAYMENT_DELETED': {
-        // Cancelamento: NÃO rebaixa na hora. Mantém plano + expires_at — o acesso
-        // segue até o fim do período já pago. O usePlan calcula 'free' assim que
-        // expires_at passa. Excedentes ficam read-only no app, nunca apagados.
-        // Só remove acesso (downgrade futuro) -> não há risco de elevação aqui,
-        // basta o externalReference já validado p/ identificar o usuário.
-        row = { user_id: userId, status: 'canceled' };
-        break;
-      }
-      default:
-        console.log('[asaas-webhook] evento ignorado:', event);
-        return new Response(JSON.stringify({ ok: true, ignored: event }), { status: 200 });
-    }
-
     // Audit M5: idempotência — o Asaas reenvia eventos (retry/reenvio manual).
     // Sem isto, cada reentrega de PAYMENT_CONFIRMED recalculava expires_at a
-    // partir de "agora" e estendia o plano de graça. Chave = payment.id + event.
-    const eventKey = payment?.id ? `${payment.id}:${event}` : null;
+    // partir de "agora" e estendia o plano de graça. Chave = id do objeto + event.
+    const eventKey = `${objId}:${event}`;
     // Chaves gravadas nesta execução. Se a gravação do plano falhar adiante, elas
     // são desfeitas — senão a retentativa do Asaas cairia em "duplicado" e um
     // pagamento real nunca seria aplicado.
@@ -330,7 +199,7 @@ serve(async (req) => {
       const { error: undoErr } = await supabase.from('asaas_events').delete().in('payment_id', chavesGravadas);
       if (undoErr) console.error('[asaas-webhook] não desfez chaves de idempotência:', chavesGravadas, undoErr.code, undoErr.message);
     };
-    if (eventKey) {
+    {
       const { data: inserted, error: evErr } = await supabase
         .from('asaas_events')
         .insert({ payment_id: eventKey, event, user_id: userId })
@@ -338,13 +207,13 @@ serve(async (req) => {
         .maybeSingle();
       if (evErr && evErr.code === '23505') {
         console.log('[asaas-webhook] evento duplicado ignorado:', eventKey);
-        return new Response(JSON.stringify({ ok: true, skipped: 'duplicate' }), { status: 200 });
+        return resposta({ ok: true, skipped: 'duplicate' });
       }
       if (evErr) {
         // Tabela ausente/erro: segue sem idempotência mas loga (não bloqueia cobrança).
         console.warn('[asaas-webhook] asaas_events indisponível:', evErr.code, evErr.message);
       } else if (!inserted) {
-        return new Response(JSON.stringify({ ok: true, skipped: 'duplicate' }), { status: 200 });
+        return resposta({ ok: true, skipped: 'duplicate' });
       } else {
         chavesGravadas.push(eventKey);
       }
@@ -361,12 +230,12 @@ serve(async (req) => {
       // é a vigente. Devolve 500 para o Asaas reenviar em vez de decidir no escuro.
       console.error('[asaas-webhook] erro lendo assinatura atual:', curErr.code, curErr.message);
       await desfazerChaves();
-      return new Response(JSON.stringify({ ok: false }), { status: 500 });
+      return resposta({ ok: false }, 500);
     }
     const curSubId: string | null = cur?.asaas_subscription_id || null;
-    // Cobrança traz a assinatura em payment.subscription; evento de assinatura traz em subscription.id.
-    const eventSubId: string | null = body?.payment?.subscription || body?.subscription?.id || null;
-    const isGrant = typeof row.expires_at === 'string';
+    // Assinatura do objeto reconciliado (cobrança: payment.subscription; evento
+    // de assinatura: o próprio id).
+    const eventSubId: string | null = conf.subscriptionId;
     let subscriptionToRemove: string | null = null;
 
     if (isGrant) {
@@ -376,23 +245,20 @@ serve(async (req) => {
       // validade soma em cima do período vigente, o segundo daria um ciclo grátis.
       const { data: granted, error: grantErr } = await supabase
         .from('asaas_events')
-        .insert({ payment_id: `${payment.id}:GRANT`, event: 'GRANT', user_id: userId })
+        .insert({ payment_id: `${objId}:GRANT`, event: 'GRANT', user_id: userId })
         .select('payment_id')
         .maybeSingle();
       if ((grantErr && grantErr.code === '23505') || (!grantErr && !granted)) {
-        console.log('[asaas-webhook] pagamento já concedido, ignorado:', payment.id, event);
-        return new Response(JSON.stringify({ ok: true, skipped: 'already_granted' }), { status: 200 });
+        console.log('[asaas-webhook] pagamento já concedido, ignorado:', objId, event);
+        return resposta({ ok: true, skipped: 'already_granted' });
       }
       if (grantErr) console.warn('[asaas-webhook] asaas_events indisponível (GRANT):', grantErr.code, grantErr.message);
-      else chavesGravadas.push(`${payment.id}:GRANT`);
+      else chavesGravadas.push(`${objId}:GRANT`);
 
       // Renovação antecipada soma ao período já pago em vez de recomeçar de hoje:
       // quem paga 9 dias antes do vencimento não perde esses 9 dias. Consequência:
       // a validade nunca é reduzida (substitui a antiga checagem "nunca REDUZ").
-      const dias = ciclo === 'anual' ? 365 : 30;
-      const fimAtual = cur?.expires_at ? new Date(cur.expires_at) : null;
-      const base = fimAtual && fimAtual > now ? fimAtual : now;
-      row.expires_at = addDays(base, dias);
+      row.expires_at = novaValidade(ciclo, cur?.expires_at, now);
 
       // Cobrança sem assinatura (avulsa) não apaga o vínculo que já existe.
       if (!row.asaas_subscription_id && curSubId) row.asaas_subscription_id = curSubId;
@@ -404,10 +270,11 @@ serve(async (req) => {
         subscriptionToRemove = curSubId;
       }
     } else if (curSubId && eventSubId && eventSubId !== curSubId) {
-      // Atraso/cancelamento de uma assinatura que NÃO é a vigente (a antiga,
-      // recém-substituída). Aplicar marcaria como cancelado quem acabou de pagar.
+      // Atraso/cancelamento/estorno de uma assinatura que NÃO é a vigente (a
+      // antiga, recém-substituída). Aplicar tiraria o acesso de quem acabou de
+      // pagar a nova (ex.: pediu estorno da mensal ao trocar pela anual).
       console.log('[asaas-webhook] evento de assinatura antiga ignorado:', event, eventSubId);
-      return new Response(JSON.stringify({ ok: true, skipped: 'stale_subscription' }), { status: 200 });
+      return resposta({ ok: true, skipped: 'stale_subscription' });
     }
 
     const { error } = await supabase
@@ -417,37 +284,39 @@ serve(async (req) => {
     if (error) {
       console.error('[asaas-webhook] erro upsert:', error);
       await desfazerChaves();
-      return new Response(JSON.stringify({ ok: false }), { status: 500 });
+      return resposta({ ok: false }, 500);
     }
 
-    if (isGrant && paidValue !== null && payment?.id) {
-      await sendMetaPurchase(supabase, { userId, paymentId: payment.id, value: paidValue, plano, ciclo });
+    if (regra.acao === 'revogar') {
+      console.log('[asaas-webhook] acesso revogado por estorno/chargeback:', event, objId, 'status:', conf.status);
+    }
+
+    if (isGrant && conf.value !== null) {
+      await sendMetaPurchase(supabase, { userId, paymentId: objId, value: conf.value, plano, ciclo });
     }
 
     // Cartão cobra sozinho: sem lembrete de vencimento do Asaas (avisosCartao.ts).
-    if (isGrant && payment?.customer && ehCartao(payment, ciclo)) {
-      const apiKey = (Deno.env.get('ASAAS_API_KEY') || '').trim().replace(/^["']|["']$/g, '');
-      if (apiKey) await silenciarAvisosCartao(asaasBaseUrl(apiKey), apiKey, String(payment.customer));
+    const cartao = ehCartao({ billingType: conf.billingType }, ciclo);
+    if (isGrant && conf.customerId && cartao) {
+      await silenciarAvisosCartao(asaasBaseUrl(apiKey), apiKey, conf.customerId);
     }
 
     // Cobrança vencida: e-mail nosso com o link da fatura (cobrancaVencida.ts).
     // A chave de idempotência acima garante um e-mail por cobrança.
-    if (event === 'PAYMENT_OVERDUE' && payment?.id) {
-      const apiKey = (Deno.env.get('ASAAS_API_KEY') || '').trim().replace(/^["']|["']$/g, '');
-      if (apiKey) {
-        const r = await avisarCobrancaVencida(supabase, {
-          userId, paymentId: String(payment.id), apiKey, baseUrl: asaasBaseUrl(apiKey), plano, ciclo, cartao: ehCartao(payment, ciclo),
-        });
-        console.log('[asaas-webhook] e-mail de cobrança vencida:', payment.id, r);
-      }
+    if (regra.acao === 'atraso') {
+      const r = await avisarCobrancaVencida(supabase, {
+        userId, paymentId: objId, apiKey, baseUrl: asaasBaseUrl(apiKey), plano, ciclo, cartao,
+      });
+      console.log('[asaas-webhook] e-mail de cobrança vencida:', objId, r);
     }
 
     // Só depois de gravar o vínculo novo: o Asaas vai responder a esta remoção
     // com SUBSCRIPTION_DELETED, e o filtro acima precisa já enxergar a nova.
+    // O id removido é o vínculo que JÁ estava no banco (gravado por um
+    // pagamento reconciliado), nunca um id vindo do corpo.
     if (subscriptionToRemove) {
-      const apiKey = (Deno.env.get('ASAAS_API_KEY') || '').trim().replace(/^["']|["']$/g, '');
       try {
-        const res = await fetch(`${asaasBaseUrl(apiKey)}/subscriptions/${subscriptionToRemove}`, {
+        const res = await fetch(`${asaasBaseUrl(apiKey)}/subscriptions/${encodeURIComponent(subscriptionToRemove)}`, {
           method: 'DELETE',
           headers: { access_token: apiKey, 'User-Agent': 'PrecificaiApp' },
         });
@@ -461,9 +330,9 @@ serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, event, userId, plano }), { status: 200 });
+    return resposta({ ok: true, event, userId, plano });
   } catch (e) {
     console.error('[asaas-webhook] erro:', e);
-    return new Response(JSON.stringify({ ok: false }), { status: 500 });
+    return resposta({ ok: false }, 500);
   }
 });

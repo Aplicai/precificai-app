@@ -21,7 +21,7 @@
 // Secrets: GEMINI_API_KEY (obrigatório); GEMINI_MODEL_LEITURA ou GEMINI_MODEL
 // (opcional, padrão gemini-3.5-flash-lite); GEMINI_MODEL_RESERVA (padrão
 // gemini-flash-lite-latest). SUPABASE_URL / SUPABASE_ANON_KEY /
-// SUPABASE_SERVICE_ROLE_KEY (automáticos; service role só para devolver a cota).
+// SUPABASE_SERVICE_ROLE_KEY (automáticos; service role para reservar e devolver a cota).
 // Deploy: supabase functions deploy ler-cardapio --no-verify-jwt
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
@@ -118,7 +118,7 @@ serve(async (req) => {
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!jwt) return json({ ok: false, error: 'unauthorized' }, 401, req);
 
-  // Cliente com o JWT da pessoa: auth.uid() no ia_uso_reservar.
+  // Cliente com o JWT da pessoa: só valida o login (auth.getUser).
   const cliente = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: `Bearer ${jwt}` } },
     auth: { persistSession: false, autoRefreshToken: false },
@@ -144,7 +144,15 @@ serve(async (req) => {
   if (!u.user.email_confirmed_at) return json({ ok: false, error: 'unauthorized', motivo: 'confirmar_email' }, 401, req);
 
   // Conta antes de chamar o Google (conta da pessoa e teto do projeto).
-  const reserva = await cliente.rpc('ia_uso_reservar', { p_tipo: TIPO, p_limite_conta: MAX_POR_CONTA, p_limite_projeto: MAX_PROJETO });
+  // Só a service role reserva e devolve (migration 20261211130000): se o app
+  // pudesse chamar direto, qualquer conta gastaria o teto do projeto inteiro.
+  // O id vem do JWT já validado acima, nunca do corpo.
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const reserva = await admin.rpc('ia_uso_reservar', {
+    p_user_id: u.user.id, p_tipo: TIPO, p_limite_conta: MAX_POR_CONTA, p_limite_projeto: MAX_PROJETO,
+  });
   if (reserva.error) { console.error('[ler-cardapio] limite', reserva.error.message); return json({ ok: false, error: 'erro' }, 500, req); }
   if (reserva.data !== true) return json({ ok: false, error: 'limite' }, 429, req);
 
@@ -189,9 +197,6 @@ serve(async (req) => {
   }
   if (falhaDoGoogle) {
     // Só a service role devolve (o app não pode devolver a própria cota).
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const dev = await admin.rpc('ia_uso_devolver', { p_tipo: TIPO, p_user_id: u.user.id });
     if (dev.error) console.error(`[${TIPO}] devolver`, dev.error.message);
   }

@@ -5,7 +5,7 @@ import { test, beforeEach } from 'node:test';
 import { strict as assert } from 'node:assert';
 import {
   registrarAcesso, estaSomenteLeitura, exigirEscrita, erroSeSomenteLeitura,
-  onPedirAssinatura, pedirAssinatura, _resetarParaTeste,
+  onPedirAssinatura, pedirAssinatura, traduzirRecusaDoServidor, _resetarParaTeste,
 } from '../src/utils/somenteLeitura.js';
 import { isPlanRejection } from '../src/utils/planGate.js';
 
@@ -47,4 +47,18 @@ test('exigirEscrita pede assinatura uma vez a cada 1,5 s', () => {
   assert.equal(pedidos[0].motivo, 'pagamento_falhou');
   pedirAssinatura(Date.now() + 2000);
   assert.equal(pedidos.length, 2);
+});
+
+test('RPC de estoque: recusa 42501 do servidor vira erro do só leitura e abre a assinatura', () => {
+  registrarAcesso(() => ({ modo: 'leitura', motivo: 'pagamento_falhou' }));
+  const pedidos = [];
+  onPedirAssinatura((p) => pedidos.push(p));
+  const e = traduzirRecusaDoServidor({ code: '42501', message: 'somente_leitura' });
+  assert.equal(e.somenteLeitura, true);
+  assert.equal(isPlanRejection(e), true);
+  assert.match(e.message, /pagamento não passou/);
+  assert.equal(pedidos.length, 1);
+  const outro = { code: 'P0001', message: 'Saldo insuficiente' };
+  assert.equal(traduzirRecusaDoServidor(outro), outro);
+  assert.equal(traduzirRecusaDoServidor(null), null);
 });

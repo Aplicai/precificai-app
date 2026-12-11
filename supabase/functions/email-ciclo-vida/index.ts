@@ -19,6 +19,7 @@
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { segredoConfere } from '../_shared/segredo.ts';
 
 import { APP, esc } from './layout.ts';
 import { montarEmail } from './legado.ts';
@@ -191,7 +192,7 @@ serve(async (req) => {
 
   if (req.method !== 'POST') return new Response('Not found', { status: 404 });
   if (req.headers.get('svix-id') || req.headers.get('webhook-id')) return eventoResend(supabase, req);
-  if (req.headers.get('x-cron-secret') !== Deno.env.get('EMAIL_CRON_SECRET')) {
+  if (!(await segredoConfere(req.headers.get('x-cron-secret'), Deno.env.get('EMAIL_CRON_SECRET')))) {
     return new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), { status: 401 });
   }
 
