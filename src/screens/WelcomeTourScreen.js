@@ -9,8 +9,10 @@ import {
   useWindowDimensions,
   Platform,
   StatusBar,
-  SafeAreaView,
 } from 'react-native';
+// O SafeAreaView do RN só funciona no iOS; o do safe-area-context vale também
+// no Android edge-to-edge (SDK 54).
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -74,7 +76,7 @@ const SLIDES = [
     icon: 'trending-up',
     title: 'Acompanhe sua margem',
     subtitle: 'Decisões com base em dados',
-    body: 'Veja relatórios de margem, identifique produtos com baixo lucro e use a Matriz BCG para classificar o que vale mais a pena vender.',
+    body: 'Veja relatórios de margem, identifique produtos com baixo lucro e veja no ranking quais produtos valem mais a pena vender.',
     accent: colors.yellow,
   },
 ];
