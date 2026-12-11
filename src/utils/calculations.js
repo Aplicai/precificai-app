@@ -75,6 +75,29 @@ export function parseMoneyBROrZero(input) {
   return Number.isFinite(n) ? n : 0;
 }
 
+// ========== PARSER DE QUANTIDADE COMPRADA ==========
+//
+// Auditoria pré-Play (12/2026): parseDecimalBR('1.000') === 1, então
+// "comprei 1.000 g" virava 1 g e o preço por kg saía 1000× maior.
+// Mesma regra de milhar do parseMoneyBR: 1–3 dígitos (sem zero à esquerda)
+// seguidos de grupos ".ddd" sem vírgula decimal depois = milhar.
+// "1.5", "0.25", "0.500" e "1.000,5" continuam como antes.
+// Use em quantidades de COMPRA/uso digitadas pela pessoa (g, mL, unidades).
+// Percentuais seguem com parseDecimalBR.
+export function parseQuantidadeBR(input) {
+  if (input == null) return NaN;
+  if (typeof input === 'number') return Number.isFinite(input) ? input : NaN;
+  let t = String(input).replace(/\s+/g, '');
+  if (!t) return NaN;
+  if (RE_MILHAR_BR.test(t)) t = t.replace(/\./g, '');
+  return parseDecimalBR(t);
+}
+
+export function parseQuantidadeBROrZero(input) {
+  const n = parseQuantidadeBR(input);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /**
  * Limpa o que a pessoa digita num campo de R$ SEM trocar ponto por vírgula
  * (antes "1.200" virava "1,200" = R$ 1,20 enquanto digitava). Mantém dígitos,

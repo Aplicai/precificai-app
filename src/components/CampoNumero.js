@@ -1,0 +1,104 @@
+/**
+ * CampoNumero — campo numérico que não apaga a vírgula enquanto a pessoa digita.
+ *
+ * Antes: `value={String(numero)}` + converter a cada tecla → "1," virava "1"
+ * e "1,5" virava 15. Aqui o texto digitado fica em estado local enquanto o
+ * campo está em foco; fora do foco mostra o número salvo com vírgula.
+ *
+ * Props:
+ *  - valor: número salvo (ou null)
+ *  - tipo: 'quantidade' | 'dinheiro' | 'percentual' (escolhe o parser)
+ *  - onChange(n): a cada texto válido (atualiza custos na hora)
+ *  - onConfirmar(n): ao sair do campo (gravar no banco, por exemplo)
+ *  - vazio: valor quando o campo fica vazio (padrão 0)
+ *  - mostrarZero: false deixa o campo vazio quando o valor é 0
+ *  - selecionarTudo: seleciona o texto ao focar (padrão true)
+ *  - demais props vão para o TextInput (style, keyboardType, ref...)
+ *
+ * Para usar com outro componente de campo (ex.: InputField), use o hook
+ * `useCampoNumero`, que devolve { value, onChangeText, onFocus, onBlur }.
+ */
+import React, { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, TextInput } from 'react-native';
+import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
+import {
+  formatarNumeroCampo, valorDoTextoCampo, textoDesatualizadoCampo,
+} from '../utils/campoNumero';
+
+export function useCampoNumero({
+  valor, tipo = 'quantidade', onChange, onConfirmar, vazio = 0, mostrarZero = true,
+  onFocus, onBlur,
+}) {
+  // null = fora do foco (mostra o valor salvo formatado)
+  const [texto, setTexto] = useState(null);
+  const textoRef = useRef(null);
+  textoRef.current = texto;
+
+  // O pai mudou o valor por outro caminho com o campo em foco: mostra o novo.
+  useEffect(() => {
+    const atual = textoRef.current;
+    if (atual === null) return;
+    if (textoDesatualizadoCampo(atual, valor, tipo, vazio)) {
+      setTexto(formatarNumeroCampo(valor, tipo, { mostrarZero }));
+    }
+  }, [valor, tipo, vazio, mostrarZero]);
+
+  const handleFocus = useCallback((e) => {
+    setTexto(formatarNumeroCampo(valor, tipo, { mostrarZero }));
+    if (onFocus) onFocus(e);
+  }, [valor, tipo, mostrarZero, onFocus]);
+
+  const handleChange = useCallback((t) => {
+    setTexto(t);
+    const n = valorDoTextoCampo(t, tipo, vazio);
+    if (typeof n === 'number' && Number.isNaN(n)) return;
+    if (onChange) onChange(n);
+  }, [tipo, vazio, onChange]);
+
+  const handleBlur = useCallback((e) => {
+    const atual = textoRef.current;
+    setTexto(null);
+    if (onConfirmar && atual !== null) {
+      const n = valorDoTextoCampo(atual, tipo, vazio);
+      if (!(typeof n === 'number' && Number.isNaN(n))) onConfirmar(n);
+    }
+    if (onBlur) onBlur(e);
+  }, [tipo, vazio, onConfirmar, onBlur]);
+
+  return {
+    value: texto !== null ? texto : formatarNumeroCampo(valor, tipo, { mostrarZero }),
+    onChangeText: handleChange,
+    onFocus: handleFocus,
+    onBlur: handleBlur,
+  };
+}
+
+function CampoNumero({
+  valor, tipo = 'quantidade', onChange, onConfirmar, vazio = 0, mostrarZero = true,
+  selecionarTudo = true, onFocus, onBlur, keyboardType = 'decimal-pad', ...rest
+}, ref) {
+  // No web o "selecionar tudo" é um onFocus; compõe com o nosso.
+  // No nativo vem a prop de selecionar ao focar; repassada no spread abaixo.
+  const { onFocus: selOnFocus, ...selResto } = selecionarTudo ? selecionarTudoAoFocarProps(Platform.OS) : {};
+  const onFocusComposto = useCallback((e) => {
+    if (selOnFocus) selOnFocus(e);
+    if (onFocus) onFocus(e);
+  }, [selOnFocus, onFocus]);
+  const campo = useCampoNumero({
+    valor, tipo, onChange, onConfirmar, vazio, mostrarZero, onFocus: onFocusComposto, onBlur,
+  });
+  return (
+    <TextInput
+      ref={ref}
+      keyboardType={keyboardType}
+      {...selResto}
+      {...rest}
+      value={campo.value}
+      onChangeText={campo.onChangeText}
+      onFocus={campo.onFocus}
+      onBlur={campo.onBlur}
+    />
+  );
+}
+
+export default forwardRef(CampoNumero);

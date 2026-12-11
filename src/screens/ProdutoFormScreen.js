@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, KeyboardAvoidingView, Switch } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -26,7 +26,7 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, parseDecimalBR, parseMoneyBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
 import { calcularPrecoBalcao } from '../utils/precificacao';
@@ -42,7 +42,11 @@ import usePlan from '../hooks/usePlan';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
-import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
+import CampoNumero from '../components/CampoNumero';
+import UndoToast from '../components/UndoToast';
+
+const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
 
 const UNIDADES_TEMPO = [
   { label: 'Minutos', value: 'Minutos' },
@@ -94,6 +98,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const [ingredientes, setIngredientes] = useState([]);
   const [produtoPreparos, setProdutoPreparos] = useState([]);
   const [produtoEmbalagens, setProdutoEmbalagens] = useState([]);
+  // ✕ da receita: o item sai na hora e um aviso com "Desfazer" fica 5 s
+  // (auditoria pré-Play: alvo pequeno + sem volta → remoção sem querer).
+  const [itemRemovido, setItemRemovido] = useState(null);
+  const itemRemovidoRef = useRef(null);
+  itemRemovidoRef.current = itemRemovido;
   const [materiasPrimas, setMateriasPrimas] = useState([]);
   const [preparosList, setPreparosList] = useState([]);
   const [embalagensList, setEmbalagensList] = useState([]);
@@ -749,7 +758,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     if (custoUnitario <= 0) {
       Alert.alert(
         'Adicione custos primeiro',
-        'Precisamos do CMV para sugerir um preço. Adicione ingredientes, receitas base ou embalagens antes.',
+        'Precisamos do custo dos ingredientes para sugerir um preço. Adicione ingredientes, receitas base ou embalagens antes.',
       );
       return;
     }
@@ -908,9 +917,38 @@ export default function ProdutoFormScreen({ route, navigation }) {
     showFeedback(setEmbAdicionado);
   }
 
+  const SETTER_POR_TIPO = { ingrediente: setIngredientes, preparo: setProdutoPreparos, embalagem: setProdutoEmbalagens };
+  const ID_POR_TIPO = { ingrediente: 'materia_prima_id', preparo: 'preparo_id', embalagem: 'embalagem_id' };
+
+  function removerItemReceita(tipo, idx, nome) {
+    const lista = tipo === 'ingrediente' ? ingredientes : tipo === 'preparo' ? produtoPreparos : produtoEmbalagens;
+    const item = lista[idx];
+    if (!item) return;
+    SETTER_POR_TIPO[tipo](prev => prev.filter((_, i) => i !== idx));
+    setItemRemovido({ tipo, item, index: idx, mensagem: `${nome || 'Item'} saiu da receita` });
+  }
+
+  const desfazerRemocao = useCallback(() => {
+    const atual = itemRemovidoRef.current;
+    setItemRemovido(null);
+    if (!atual) return;
+    const idKey = ID_POR_TIPO[atual.tipo];
+    SETTER_POR_TIPO[atual.tipo](prev => {
+      // Já foi adicionado de novo pela busca: não duplica.
+      if (prev.some(x => x[idKey] === atual.item[idKey])) return prev;
+      const novo = [...prev];
+      novo.splice(Math.min(atual.index, novo.length), 0, atual.item);
+      return novo;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const encerrarDesfazer = useCallback(() => setItemRemovido(null), []);
+
   function updateQuantidade(type, index, val) {
-    // F2-J2-02: guarda Number.isFinite — campo vazio/letras vira 0, não NaN
-    const parsed = parseDecimalBR(val);
+    // F2-J2-02: guarda Number.isFinite — campo vazio/letras vira 0, não NaN.
+    // O CampoNumero já entrega o número (texto com vírgula fica nele).
+    const parsed = typeof val === 'number' ? val : parseQuantidadeBR(val);
     const numVal = Number.isFinite(parsed) ? parsed : 0;
     if (type === 'ingrediente') {
       setIngredientes(prev => prev.map((item, i) => i === index ? { ...item, quantidade_utilizada: numVal } : item));
@@ -1252,7 +1290,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const temCustos = custoTotalReceita > 0;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {/* Android edge-to-edge: behavior só no iOS deixava o teclado cobrir os campos. */}
+      <TelaComTeclado>
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, isDesktop && { maxWidth: 960, alignSelf: 'center', width: '100%' }]} keyboardShouldPersistTaps="handled">
         <CargaErroBanner
           mensagem={erroCarga ? 'Não conseguimos carregar a ficha deste produto. Salvar fica bloqueado até carregar — nada foi apagado.' : null}
@@ -1367,7 +1407,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <Text style={styles.costsTitle}>Resumo de Custos</Text>
               <InfoTooltip
                 title="Precificação"
-                text="Preço sugerido = Custo Unitário × Markup. O Markup considera custos do mês, custos por venda e margem de lucro."
+                text="Preço sugerido = custo unitário × multiplicador. O multiplicador (markup) considera custos do mês, custos por venda e margem de lucro."
                 examples={['Altere a margem individual abaixo', 'Preço sugerido se ajusta automaticamente']}
               />
             </View>
@@ -1453,14 +1493,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const unidade = pp.unidade || pr?.unidade_medida || 'g';
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, { flex: 2 }]} numberOfLines={1}>{pp.pr_nome || pr?.nome}</Text>
-                    <TextInput
+                    <Text style={[styles.tableCell, { flex: 2 }]} numberOfLines={2}>{pp.pr_nome || pr?.nome}</Text>
+                    <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
                       style={[styles.inlineQtyInput, { flex: 1 }]}
-                      value={String(pp.quantidade_utilizada)}
-                      onChangeText={(v) => updateQuantidade('preparo', idx, v)}
-                      keyboardType="decimal-pad"
-                      {...selecionarTudoAoFocarProps(Platform.OS)}
+                      valor={pp.quantidade_utilizada}
+                      tipo="quantidade"
+                      onChange={(n) => updateQuantidade('preparo', idx, n)}
+                      accessibilityLabel="Quantidade"
                     />
                     <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{unidade}</Text>
                     {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
@@ -1474,7 +1514,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       <Text style={[styles.tableCellCusto, { textAlign: 'right' }]}>{formatCurrency(custoPreparo(pp))}</Text>
                       <Feather name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => setProdutoPreparos(prev => prev.filter((_, i) => i !== idx))} style={{ width: 32, alignItems: 'center' }}>
+                    <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
                       <Text style={styles.removeBtn}>✕</Text>
                     </TouchableOpacity>
                   </View>
@@ -1557,20 +1597,20 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
                   {/* D-16: nome em cima, marca em destaque embaixo (quando houver), pra distinguir produtos parecidos */}
                   <View style={{ flex: 2 }}>
-                    <Text style={styles.tableCell} numberOfLines={1}>{ing.mp_nome}</Text>
+                    <Text style={styles.tableCell} numberOfLines={2}>{ing.mp_nome}</Text>
                     {ing.mp_marca ? (
                       <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: 'italic' }} numberOfLines={1}>
                         {ing.mp_marca}
                       </Text>
                     ) : null}
                   </View>
-                  <TextInput
+                  <CampoNumero
                     ref={(el) => { qtyInputRefs.current[`ingrediente-${ing.materia_prima_id}`] = el; }}
                     style={[styles.inlineQtyInput, { flex: 1 }]}
-                    value={String(ing.quantidade_utilizada)}
-                    onChangeText={(v) => updateQuantidade('ingrediente', idx, v)}
-                    keyboardType="decimal-pad"
-                    {...selecionarTudoAoFocarProps(Platform.OS)}
+                    valor={ing.quantidade_utilizada}
+                    tipo="quantidade"
+                    onChange={(n) => updateQuantidade('ingrediente', idx, n)}
+                    accessibilityLabel="Quantidade"
                   />
                   <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{ing.unidade}</Text>
                   {/* D-17: tap no custo abre prompt rápido pra atualizar preço do insumo */}
@@ -1585,7 +1625,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       {formatCurrency(custoIng(ing))} <Feather name="edit-2" size={9} color={colors.primary} />
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setIngredientes(prev => prev.filter((_, i) => i !== idx))} style={{ width: 32, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => removerItemReceita('ingrediente', idx, ing.mp_nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || 'ingrediente'} da receita`}>
                     <Text style={styles.removeBtn}>✕</Text>
                   </TouchableOpacity>
                 </View>
@@ -1659,17 +1699,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const custo = pu * pe.quantidade_utilizada;
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, { flex: 2.5 }]} numberOfLines={1}>{pe.em_nome || em?.nome}</Text>
-                    <TextInput
+                    <Text style={[styles.tableCell, { flex: 2.5 }]} numberOfLines={2}>{pe.em_nome || em?.nome}</Text>
+                    <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`embalagem-${pe.embalagem_id}`] = el; }}
                       style={[styles.inlineQtyInput, { flex: 1 }]}
-                      value={String(pe.quantidade_utilizada)}
-                      onChangeText={(v) => updateQuantidade('embalagem', idx, v)}
-                      keyboardType="decimal-pad"
-                      {...selecionarTudoAoFocarProps(Platform.OS)}
+                      valor={pe.quantidade_utilizada}
+                      tipo="quantidade"
+                      onChange={(n) => updateQuantidade('embalagem', idx, n)}
+                      accessibilityLabel="Quantidade"
                     />
                     <Text style={[styles.tableCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(custo)}</Text>
-                    <TouchableOpacity onPress={() => setProdutoEmbalagens(prev => prev.filter((_, i) => i !== idx))} style={{ width: 32, alignItems: 'center' }}>
+                    <TouchableOpacity onPress={() => removerItemReceita('embalagem', idx, pe.em_nome || em?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pe.em_nome || em?.nome || 'embalagem'} da receita`}>
                       <Text style={styles.removeBtn}>✕</Text>
                     </TouchableOpacity>
                   </View>
@@ -1915,10 +1955,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
           headerRight={
             <InfoTooltip
               title="Precificação"
-              text="O preço sugerido é calculado aplicando o Mark-up sobre o custo unitário. O Mark-up considera custos do mês, custos por venda e a margem de lucro desejada."
+              text="O preço sugerido é o custo unitário vezes um multiplicador (o markup). O multiplicador considera custos do mês, custos por venda e a margem de lucro desejada."
               examples={[
-                'Markup = 1 / (1 - DF% - DV% - Lucro%)',
-                'Preço Sugerido = Custo Unitário × Markup',
+                'Multiplicador = 1 / (1 − custos do mês % − custos por venda % − lucro %)',
+                'Preço sugerido = custo unitário × multiplicador',
                 'Altere a margem abaixo para ajustar só este produto',
               ]}
             />
@@ -1974,7 +2014,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               />
 
               <View style={styles.precoSugeridoBox}>
-                <Text style={styles.precoSugeridoLabel}>Preço Sugerido (Markup {formatNumberBR(markupEfetivo, 2)}x)</Text>
+                <Text style={styles.precoSugeridoLabel}>Preço Sugerido (multiplicador {formatNumberBR(markupEfetivo, 2)}x)</Text>
                 <Text style={styles.precoSugeridoValor}>{formatCurrency(precoSugerido)}</Text>
               </View>
 
@@ -1990,7 +2030,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 accessibilityState={{ disabled: custoUnitario <= 0 }}
                 accessibilityLabel={custoUnitario <= 0
                   ? 'Sugerir preço (desativado — adicione custos primeiro)'
-                  : 'Sugerir preço com base no CMV e mercado'}
+                  : 'Sugerir preço com base no custo e no mercado'}
               >
                 <Feather name="zap" size={16} color={custoUnitario <= 0 ? colors.textSecondary : colors.primary} />
                 <Text style={[styles.aiSuggestText, custoUnitario <= 0 && { color: colors.textSecondary }]}>
@@ -2024,7 +2064,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <View style={styles.separator} />
 
               {/* Análise final */}
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo dos itens (CMV)</Text><Text style={styles.custoValue}>{formatPercent(cmvPerc)}</Text></View>
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo dos ingredientes</Text><Text style={styles.custoValue}>{formatPercent(cmvPerc)}</Text></View>
               <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
               <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
               <View style={[styles.custoRow, styles.custoTotal]}>
@@ -2166,7 +2206,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <Text style={styles.costsTitle}>Resumo de Custos</Text>
                 <InfoTooltip
                   title="Precificação"
-                  text="Preço sugerido = Custo Unitário × Markup. O Markup considera custos do mês, custos por venda e margem de lucro."
+                  text="Preço sugerido = custo unitário × multiplicador. O multiplicador (markup) considera custos do mês, custos por venda e margem de lucro."
                   examples={['Altere a margem individual abaixo', 'Preço sugerido se ajusta automaticamente']}
                 />
               </View>
@@ -2625,7 +2665,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
         }}
         onClose={() => setCadastroEmbDeliveryVisible(false)}
       />
-    </KeyboardAvoidingView>
+      <UndoToast
+        visible={!!itemRemovido}
+        message={itemRemovido?.mensagem}
+        onUndo={desfazerRemocao}
+        onTimeout={encerrarDesfazer}
+      />
+      </TelaComTeclado>
+    </View>
   );
 }
 
@@ -2669,6 +2716,8 @@ const styles = StyleSheet.create({
   tableFooterValue: { fontSize: fonts.regular, fontWeight: '700', color: colors.primary },
 
   removeBtn: { color: colors.disabled, fontSize: 16, fontWeight: '700' },
+  // ✕ da receita: 32×32 + hitSlop = alvo de 44×48 (antes 32×28).
+  removeTouch: { width: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: spacing.xs },
   addBtn: { backgroundColor: colors.primary, width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
   addBtnText: { color: colors.textLight, fontSize: 18, fontWeight: '300' },
@@ -2811,8 +2860,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary + '30',
     borderRadius: 6,
-    paddingVertical: 2,
+    // Android: altura baixa + padding vertical padrão cortava o número.
+    minHeight: 36,
+    paddingVertical: 0,
     paddingHorizontal: 4,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
 
   // Autocomplete search input row

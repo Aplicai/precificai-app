@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Switch } from 'react-native';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -9,20 +9,14 @@ import InfoTooltip from '../components/InfoTooltip';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { safeNum } from '../utils/calculations';
+import { useCampoNumero } from '../components/CampoNumero';
+import { mesmoNumeroCampo, formatarNumeroCampo } from '../utils/campoNumero';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { isPlanRejection, mensagemErroSalvar } from '../utils/planGate';
 import { PLATAFORMAS_PADRAO, plataformaPadraoPorNome, taxasPadraoDaPlataforma } from '../utils/deliveryPlataformasPadrao';
-
-// ─── Numeric helpers (audit P0) ─────────────
-function parseInputNumber(raw) {
-  if (raw === null || raw === undefined) return null;
-  const str = String(raw).trim().replace(',', '.');
-  if (str === '') return null;
-  const n = parseFloat(str);
-  return Number.isFinite(n) ? n : null;
-}
 
 // Audit P0: SQL injection defense — whitelist permitted UPDATE fields
 const PLAT_NUMERIC_FIELDS = Object.freeze([
@@ -73,6 +67,58 @@ function getPlatformStyle(name) {
 // Defaults pré-cadastrados: comissão + taxa pgto online padrão de mercado 2025-2026.
 // Fonte única em utils/deliveryPlataformasPadrao (também usada pelo DeliveryHub).
 const DEFAULT_PLATFORMS = PLATAFORMAS_PADRAO;
+
+// Auditoria pré-Play (12/2026): antes cada tecla convertia e gravava no banco —
+// "3," virava 3 e a vírgula sumia ("3,2" → 32%; "5,50" → R$ 550). Agora o texto
+// fica no campo enquanto a pessoa digita; grava 800 ms depois da última tecla
+// ou ao sair do campo (o que vier primeiro), e só se o valor mudou.
+const ATRASO_GRAVAR_MS = 800;
+
+function CampoTaxa({ valor, percentual = false, onSalvar, ...inputProps }) {
+  const salvo = safeNum(valor);
+  const salvoRef = useRef(salvo);
+  salvoRef.current = salvo;
+  const onSalvarRef = useRef(onSalvar);
+  onSalvarRef.current = onSalvar;
+  const timerRef = useRef(null);
+  const pendenteRef = useRef(null);
+
+  const gravar = useCallback((n) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    pendenteRef.current = null;
+    if (mesmoNumeroCampo(n, salvoRef.current)) return;
+    onSalvarRef.current(n);
+  }, []);
+
+  // Saiu da tela com gravação agendada: grava agora.
+  useEffect(() => () => {
+    if (timerRef.current && pendenteRef.current !== null) gravar(pendenteRef.current);
+  }, [gravar]);
+
+  const campo = useCampoNumero({
+    valor: salvo,
+    tipo: percentual ? 'percentual' : 'dinheiro',
+    mostrarZero: false,
+    onChange: (n) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      pendenteRef.current = n;
+      timerRef.current = setTimeout(() => gravar(n), ATRASO_GRAVAR_MS);
+    },
+    onConfirmar: gravar,
+  });
+
+  return (
+    <InputField
+      {...inputProps}
+      keyboardType="decimal-pad"
+      value={campo.value}
+      onChangeText={campo.onChangeText}
+      onFocus={campo.onFocus}
+      onBlur={campo.onBlur}
+    />
+  );
+}
 
 export default function DeliveryPlataformasScreen() {
   const isFocused = useIsFocused();
@@ -228,19 +274,14 @@ export default function DeliveryPlataformasScreen() {
     });
   }
 
-  function parseInputValue(text, { percent = false } = {}) {
-    const n = parseInputNumber(text);
-    if (n === null || n < 0) return 0;
-    if (percent && n > 100) return 100;
-    return n;
-  }
 
   const ativas = plataformas.filter(p => p.ativo === 1).length;
   const inativas = plataformas.length - ativas;
 
   return (
     <>
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <TelaComTeclado>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         <ProPreviewBanner
           feature="delivery"
           tela="Delivery"
@@ -338,7 +379,7 @@ export default function DeliveryPlataformasScreen() {
                         </Text>
                         {safeNum(plat.taxa_plataforma) > 0 && (
                           <View style={[styles.taxaBadge, !isActive && { backgroundColor: colors.disabled }]}>
-                            <Text style={styles.taxaBadgeText}>{safeNum(plat.taxa_plataforma)}%</Text>
+                            <Text style={styles.taxaBadgeText}>{formatarNumeroCampo(plat.taxa_plataforma, 'percentual')}%</Text>
                           </View>
                         )}
                       </View>
@@ -382,28 +423,28 @@ export default function DeliveryPlataformasScreen() {
                       />
                     </View>
 
-                    <InputField
+                    <CampoTaxa
                       label="Comissão da plataforma (%)"
-                      value={safeNum(plat.taxa_plataforma) > 0 ? String(plat.taxa_plataforma) : ''}
-                      onChangeText={(val) => updatePlatform(plat.id, 'taxa_plataforma', parseInputValue(val, { percent: true }))}
-                      keyboardType="decimal-pad"
+                      valor={plat.taxa_plataforma}
+                      percentual
+                      onSalvar={(n) => updatePlatform(plat.id, 'taxa_plataforma', n)}
                       placeholder="Ex: 27"
                       accessibilityLabel={`Comissão da plataforma ${plat.plataforma} em porcentagem`}
                     />
-                    <InputField
+                    <CampoTaxa
                       label="Taxa de pagamento online (%)"
-                      value={safeNum(plat.comissao_app) > 0 ? String(plat.comissao_app) : ''}
-                      onChangeText={(val) => updatePlatform(plat.id, 'comissao_app', parseInputValue(val, { percent: true }))}
-                      keyboardType="decimal-pad"
+                      valor={plat.comissao_app}
+                      percentual
+                      onSalvar={(n) => updatePlatform(plat.id, 'comissao_app', n)}
                       placeholder="Ex: 3,2"
                       accessibilityLabel={`Taxa de pagamento online da plataforma ${plat.plataforma}`}
                     />
                     {/* Sessão 28.27: novo campo "Outros %" pra taxas embutidas que não se encaixam acima */}
-                    <InputField
+                    <CampoTaxa
                       label="Outras taxas embutidas (%)"
-                      value={safeNum(plat.outros_perc) > 0 ? String(plat.outros_perc) : ''}
-                      onChangeText={(val) => updatePlatform(plat.id, 'outros_perc', parseInputValue(val, { percent: true }))}
-                      keyboardType="decimal-pad"
+                      valor={plat.outros_perc}
+                      percentual
+                      onSalvar={(n) => updatePlatform(plat.id, 'outros_perc', n)}
                       placeholder="Ex: 2 (fundo de propaganda, marketing, etc)"
                       accessibilityLabel={`Outras taxas embutidas da plataforma ${plat.plataforma}`}
                     />
@@ -416,19 +457,17 @@ export default function DeliveryPlataformasScreen() {
                       />
                     </View>
 
-                    <InputField
+                    <CampoTaxa
                       label="Cupom de desconto recorrente (R$)"
-                      value={safeNum(plat.desconto_promocao) > 0 ? String(plat.desconto_promocao) : ''}
-                      onChangeText={(val) => updatePlatform(plat.id, 'desconto_promocao', parseInputValue(val))}
-                      keyboardType="decimal-pad"
+                      valor={plat.desconto_promocao}
+                      onSalvar={(n) => updatePlatform(plat.id, 'desconto_promocao', n)}
                       placeholder="Ex: 5,00"
                       accessibilityLabel={`Cupom recorrente da plataforma ${plat.plataforma} em reais`}
                     />
-                    <InputField
+                    <CampoTaxa
                       label="Frete subsidiado recorrente (R$)"
-                      value={safeNum(plat.taxa_entrega) > 0 ? String(plat.taxa_entrega) : ''}
-                      onChangeText={(val) => updatePlatform(plat.id, 'taxa_entrega', parseInputValue(val))}
-                      keyboardType="decimal-pad"
+                      valor={plat.taxa_entrega}
+                      onSalvar={(n) => updatePlatform(plat.id, 'taxa_entrega', n)}
                       placeholder="Ex: 8,00"
                       style={{ marginBottom: spacing.xs }}
                       accessibilityLabel={`Frete subsidiado da plataforma ${plat.plataforma} em reais`}
@@ -498,6 +537,7 @@ export default function DeliveryPlataformasScreen() {
           </View>
         </Card>
       </ScrollView>
+      </TelaComTeclado>
 
       <ConfirmDeleteModal
         visible={!!confirmRemove}

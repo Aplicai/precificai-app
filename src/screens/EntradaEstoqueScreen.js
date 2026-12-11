@@ -8,23 +8,37 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
-  ActivityIndicator, Alert, Platform, KeyboardAvoidingView,
+  ActivityIndicator, Alert, Platform,
 } from 'react-native';
 import { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { registrarEntrada } from '../services/estoque';
-import { formatCurrency } from '../utils/calculations';
+import { formatCurrency, parseMoneyBR, parseQuantidadeBR } from '../utils/calculations';
 import PickerSelect from '../components/PickerSelect';
 import EmptyState from '../components/EmptyState';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import useListDensity from '../hooks/useListDensity';
 
-function parseNum(s) {
-  if (s === null || s === undefined || s === '') return null;
-  const n = Number(String(s).replace(',', '.'));
+// Auditoria pré-Play: `Number(s.replace(',', '.'))` lia "1.000,50" como NaN e
+// "1.000" como 1. Quantidade: parseQuantidadeBR; dinheiro: parseMoneyBR.
+function parseQtd(s) {
+  if (s === null || s === undefined || String(s).trim() === '') return null;
+  const n = parseQuantidadeBR(s);
   return Number.isFinite(n) ? n : null;
+}
+function parseDinheiro(s) {
+  if (s === null || s === undefined || String(s).trim() === '') return null;
+  const n = parseMoneyBR(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+// R$ por grama pode ser 0,025: mostra até 4 casas quando o valor é pequeno.
+function formatCustoUnit(v) {
+  if (!(v > 0)) return formatCurrency(0);
+  if (v >= 0.1) return formatCurrency(v);
+  return `R$ ${v.toFixed(4).replace(/0+$/, '').replace('.', ',')}`;
 }
 
 export default function EntradaEstoqueScreen({ navigation, route }) {
@@ -51,7 +65,9 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
   const [tipo, setTipo] = useState(presetTipo || 'materia_prima');
   const [itemId, setItemId] = useState(presetId || null);
   const [quantidade, setQuantidade] = useState('');
-  const [custoUnitario, setCustoUnitario] = useState('');
+  // A pessoa informa o TOTAL pago na compra; o custo por unidade (R$/g, R$/un…)
+  // que o estoque grava é calculado (ninguém sabe de cabeça o preço do grama).
+  const [valorPago, setValorPago] = useState('');
   const [motivo, setMotivo] = useState('');
   const [loadError, setLoadError] = useState(null);
 
@@ -82,9 +98,9 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
   const itemSelecionado = (tipo === 'materia_prima' ? insumos : embalagens).find((i) => i.id === itemId);
   const unidade = tipo === 'embalagem' ? 'un' : (itemSelecionado?.unidade_medida || 'un');
 
-  const qtdNum = parseNum(quantidade);
-  const custoNum = parseNum(custoUnitario);
-  const valorTotal = (qtdNum || 0) * (custoNum || 0);
+  const qtdNum = parseQtd(quantidade);
+  const totalNum = parseDinheiro(valorPago);
+  const custoNum = totalNum !== null && qtdNum > 0 ? totalNum / qtdNum : null;
 
   // Custo > 0: entrada (recebimento) sem custo positivo contaminaria o
   // custo médio ponderado. Para zerar custo use a tela de Ajuste.
@@ -148,11 +164,12 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
 
   // Validações específicas (mensagens explícitas em vez de só desabilitar botão)
   const qtdInvalida = quantidade !== '' && (qtdNum === null || qtdNum <= 0);
-  const custoInvalido = custoUnitario !== '' && (custoNum === null || custoNum <= 0);
+  const custoInvalido = valorPago !== '' && (totalNum === null || totalNum <= 0);
 
   return (
     <ModalFormWrapper title="Entrada de Estoque" onClose={() => voltar()}>
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* O ModalFormWrapper já afasta o teclado (KeyboardAvoidingView de fora). */}
+      <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         {loadError && (
           <View style={styles.errorBanner}>
@@ -210,23 +227,24 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
           <Text numberOfLines={2} style={styles.fieldError}>Informe uma quantidade maior que zero.</Text>
         )}
 
-        <Text style={styles.label}>Custo unitário (R$ / {unidade})</Text>
+        <Text style={styles.label}>Quanto pagou no total por essa quantidade (R$)</Text>
         <TextInput
           style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }, custoInvalido && styles.inputError]}
-          value={custoUnitario}
-          onChangeText={setCustoUnitario}
+          value={valorPago}
+          onChangeText={setValorPago}
           keyboardType="decimal-pad"
           placeholder="0,00"
           placeholderTextColor={colors.placeholder}
+          accessibilityLabel="Valor total pago na compra, em reais"
         />
         {custoInvalido && (
-          <Text numberOfLines={2} style={styles.fieldError}>Custo deve ser maior que zero. Para zerar custo use Ajuste de estoque.</Text>
+          <Text numberOfLines={2} style={styles.fieldError}>O valor pago deve ser maior que zero. Para zerar o custo, use Ajuste de estoque.</Text>
         )}
 
-        {valorTotal > 0 && (
+        {custoNum > 0 && (
           <View style={styles.totalCard}>
-            <Text style={styles.totalLabel}>Valor da entrada</Text>
-            <Text style={styles.totalValue}>{formatCurrency(valorTotal)}</Text>
+            <Text style={styles.totalLabel}>Custo por {unidade}</Text>
+            <Text style={styles.totalValue}>{formatCustoUnit(custoNum)}</Text>
           </View>
         )}
 
@@ -260,7 +278,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
           O sistema atualiza saldo + custo médio ponderado automaticamente. Cada entrada gera um movimento auditável no histórico.
         </Text>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </ModalFormWrapper>
   );
 }

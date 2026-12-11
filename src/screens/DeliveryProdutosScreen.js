@@ -15,15 +15,40 @@ import { Feather } from '@expo/vector-icons';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseDecimalBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR } from '../utils/calculations';
+import { useCampoNumero } from '../components/CampoNumero';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 // Auditoria 2026-09-09 [B2]: custo de 1 unidade NATIVA do item (kg/L/un/g) —
 // mesma função do modal de combos, em vez de fixar 'g' na quantidade.
 import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
 
+// Preço de venda (R$): "1.200" é mil e duzentos (parseDecimalBR leria 1,2).
 function parseInputNumber(raw) {
   if (raw === null || raw === undefined || raw === '') return null;
-  const parsed = parseDecimalBR(raw);
+  const parsed = parseMoneyBR(raw);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+// Quantidade do item: antes `value={String(qtd)}` + conversão a cada tecla
+// apagava a vírgula ("0," voltava para 1). O texto fica no campo enquanto a
+// pessoa digita; só valor > 0 vai para o item.
+function CampoQtdItem({ valor, onMudar }) {
+  const campo = useCampoNumero({
+    valor,
+    tipo: 'quantidade',
+    onChange: (n) => { if (Number.isFinite(n) && n > 0) onMudar(n); },
+  });
+  return (
+    <InputField
+      value={campo.value}
+      onChangeText={campo.onChangeText}
+      onFocus={campo.onFocus}
+      onBlur={campo.onBlur}
+      keyboardType="decimal-pad"
+      style={{ width: 60, marginBottom: 0 }}
+      inputStyle={{ textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false, paddingHorizontal: 4, paddingVertical: 0, fontSize: fonts.tiny }}
+    />
+  );
 }
 
 // Color palette for product avatars
@@ -307,8 +332,7 @@ export default function DeliveryProdutosScreen() {
   }
 
   function atualizarQtdItemProduto(index, qtd) {
-    const parsed = parseInputNumber(qtd);
-    const valid = parsed !== null && parsed > 0 ? parsed : 1;
+    const valid = Number.isFinite(qtd) && qtd > 0 ? qtd : 1;
     setNovoProdutoDelivery(prev => ({
       ...prev,
       itens: prev.itens.map((item, i) => i === index ? { ...item, quantidade: valid } : item),
@@ -465,9 +489,10 @@ export default function DeliveryProdutosScreen() {
       />
 
       <Modal visible={showProdutoModal && isFocused} transparent animationType="fade" onRequestClose={() => setShowProdutoModal(false)}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowProdutoModal(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
               <View style={styles.modalHeader}>
                 <Feather name="truck" size={18} color={colors.primary} />
                 <Text style={styles.modalTitle}>
@@ -487,7 +512,7 @@ export default function DeliveryProdutosScreen() {
                   label="Preço de venda (R$)"
                   value={novoProdutoDelivery.preco_venda}
                   onChangeText={(val) => setNovoProdutoDelivery(prev => ({ ...prev, preco_venda: val }))}
-                  keyboardType="numeric"
+                  keyboardType="decimal-pad"
                   placeholder="0,00"
                   style={{ marginBottom: 0 }}
                 />
@@ -520,12 +545,9 @@ export default function DeliveryProdutosScreen() {
                             <Text style={[styles.tipoBadgeText, { color: badge.color }]}>{badge.label}</Text>
                           </View>
                         </View>
-                        <InputField
-                          value={String(item.quantidade)}
-                          onChangeText={(val) => atualizarQtdItemProduto(index, val)}
-                          keyboardType="numeric"
-                          style={{ width: 60, marginBottom: 0 }}
-                          inputStyle={{ textAlign: 'center', padding: 4, fontSize: fonts.tiny }}
+                        <CampoQtdItem
+                          valor={safeNum(item.quantidade) || 1}
+                          onMudar={(n) => atualizarQtdItemProduto(index, n)}
                         />
                         <TouchableOpacity
                           onPress={() => removerItemDoProduto(index)}
@@ -602,6 +624,7 @@ export default function DeliveryProdutosScreen() {
             </ScrollView>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
 
       <UndoToast
