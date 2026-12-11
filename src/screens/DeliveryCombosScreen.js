@@ -16,7 +16,7 @@ import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
 import { buildContextoFinanceiro, embalagemDeliveryDoProduto, parseEmbalagensDelivery, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
 import ScreenInModal from '../components/ScreenInModal';
@@ -47,6 +47,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -382,6 +383,14 @@ export default function DeliveryCombosScreen() {
     return n !== null && n >= 0 ? n : 0;
   }
 
+  // Preço do combo (R$): "1.200" é mil e duzentos — parseInputValue (quantidade)
+  // leria R$ 1,20.
+  function parsePrecoInput(text) {
+    if (text === null || text === undefined || String(text).trim() === '') return 0;
+    const n = parseMoneyBR(text);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+
   // Filtered combos for search (também esconde itens com exclusão pendente de undo)
   const combosFiltrados = (busca.trim()
     ? combos.filter(c => normalizeSearch(c.nome).includes(normalizeSearch(busca)))
@@ -542,7 +551,7 @@ export default function DeliveryCombosScreen() {
         const db = await getDatabase();
         await db.runAsync(
           'UPDATE delivery_combos SET nome = ?, preco_venda = ?, embalagens_delivery = ? WHERE id = ?',
-          [data.nome.trim(), parseInputValue(data.preco_venda), embsDeliveryParaSalvar(data), combo.id]
+          [data.nome.trim(), parsePrecoInput(data.preco_venda), embsDeliveryParaSalvar(data), combo.id]
         );
         // P1 — perda de dados no WEB: sem transação, DELETE-then-INSERT podia esvaziar o
         // combo se um INSERT falhasse. Padrão "insere primeiro, apaga depois, com rollback".
@@ -619,7 +628,7 @@ export default function DeliveryCombosScreen() {
       const db = await getDatabase();
       const res = await db.runAsync(
         'INSERT INTO delivery_combos (nome, preco_venda, embalagens_delivery) VALUES (?, ?, ?)',
-        [novoCombo.nome.trim(), parseInputValue(novoCombo.preco_venda), embsDeliveryParaSalvar(novoCombo)]
+        [novoCombo.nome.trim(), parsePrecoInput(novoCombo.preco_venda), embsDeliveryParaSalvar(novoCombo)]
       );
       const comboId = res.lastInsertRowId;
       for (const item of novoCombo.itens) {
@@ -636,7 +645,7 @@ export default function DeliveryCombosScreen() {
       // AUDITORIA (D6): usa o custo JÁ calculado dos itens no modal em vez de 0.
       // Antes `custo: 0` deixava o card com margem ~100% até o loadData() resolver
       // (custoUnit dos itens já é conhecido aqui via calcSomaItens).
-      setCombos(prev => [{ id: comboId, nome: novoCombo.nome.trim(), preco_venda: parseInputValue(novoCombo.preco_venda), itens: novoCombo.itens, custo: calcSomaItens() }, ...prev]);
+      setCombos(prev => [{ id: comboId, nome: novoCombo.nome.trim(), preco_venda: parsePrecoInput(novoCombo.preco_venda), itens: novoCombo.itens, custo: calcSomaItens() }, ...prev]);
       setShowComboModal(false);
       setEditingCombo(null);
       setNovoCombo({ nome: '', preco_venda: '', itens: [] });
@@ -903,7 +912,7 @@ export default function DeliveryCombosScreen() {
   }
 
   const custoTotal = calcSomaItens();
-  const precoVendaModal = parseInputValue(novoCombo.preco_venda);
+  const precoVendaModal = parsePrecoInput(novoCombo.preco_venda);
   // Auditoria 2026-09-09 — bug de "margem bruta exibida como líquida": o card
   // da lista (renderComboCard/renderDesktopGridCard) rotula "Lucro Líquido" e
   // "Margem Líq." mas calculava só preço−custo, sem descontar despesas fixas e
@@ -958,7 +967,7 @@ export default function DeliveryCombosScreen() {
   }, [showComboModal, editingCombo, novoCombo.precoAuto, precoAutoAtual]);
   const precoSugeridoInput = precoSugerido > 0 ? formatarPrecoInputCombo(precoSugerido) : '';
   const podeUsarSugerido = novoCombo.itens.length > 0 && !!precoSugeridoInput
-    && parseInputValue(novoCombo.preco_venda) !== parseInputValue(precoSugeridoInput);
+    && parsePrecoInput(novoCombo.preco_venda) !== parsePrecoInput(precoSugeridoInput);
 
   function usarPrecoSugerido() {
     // Em combo novo volta a acompanhar a sugestão; em edição grava o valor (autosave).
@@ -1267,6 +1276,9 @@ export default function DeliveryCombosScreen() {
         animationType={isDesktop ? 'fade' : 'slide'}
         onRequestClose={handleCloseModal}
       >
+        {/* App instalado: useKeyboardInset só mede no web; no Android o teclado
+            cobria os campos da folha. TecladoNoModal empurra a folha para cima. */}
+        <TecladoNoModal>
         <TouchableOpacity
           style={[
             styles.modalOverlay,
@@ -1310,6 +1322,7 @@ export default function DeliveryCombosScreen() {
               {/* Sessão 28.8 — body com 2 colunas no desktop, scroll vertical mobile */}
               <ScrollView
                 style={styles.modalBody}
+                keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
                 contentContainerStyle={[
                   { paddingBottom: spacing.md },
                   isDesktop && styles.modalBodyTwoCol,
@@ -1465,7 +1478,7 @@ export default function DeliveryCombosScreen() {
                         <TextInput
                           value={String(item.quantidade)}
                           onChangeText={(val) => alterarQuantidadeItem(index, val)}
-                          keyboardType="numeric"
+                          keyboardType="decimal-pad"
                           style={styles.stepperV2Input}
                           accessibilityLabel="Quantidade"
                         />
@@ -1886,6 +1899,7 @@ export default function DeliveryCombosScreen() {
               )}
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
         {/* Cadastro de embalagem em cascata: o formulário completo abre empilhado
             por cima do combo e a embalagem criada já entra nas do delivery. */}
         <ScreenInModal
