@@ -215,13 +215,23 @@ function TabIcon({ label, focused, badge, baseSize }) {
 // em Início e Insumos. Uma faixa por vez; o resto do app respira.
 // A faixa agora é renderizada DENTRO de HomeScreen e MateriasPrimasScreen
 // (abaixo do header, não acima dele).
+// App instalado: o cabeçalho do Stack ocupa a barra de status; a faixa no topo
+// ficava por baixo da hora/bateria. Lá ela vai para baixo, logo acima das abas.
+const FAIXAS_EMBAIXO = Platform.OS !== 'web';
+
 function StackWithBanner({ children, ocultarBannerEm = null }) {
-  return (
-    <View style={{ flex: 1 }}>
+  const faixas = (
+    <>
       {/* 10/12/2026: teste grátis acabando / só leitura / cobrança vencida. */}
       <AcessoAviso modo="faixa" />
       <FinanceiroPendenteBanner ocultarNaTela={ocultarBannerEm} />
-      {children}
+    </>
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      {FAIXAS_EMBAIXO ? null : faixas}
+      <View style={{ flex: 1 }}>{children}</View>
+      {FAIXAS_EMBAIXO ? faixas : null}
     </View>
   );
 }
