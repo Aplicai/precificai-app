@@ -20,10 +20,10 @@ test('valores não numéricos são ignorados', () => {
   perto(margemMediaPercent([{ margem: 'abc', precoVenda: 5 }, { margem: null }, { margem: undefined }, { margem: '' }, { margem: 0.5, precoVenda: 2 }]), 50);
 });
 
-test('lista vazia ou sem margens dá 0', () => {
-  assert.equal(margemMediaPercent([]), 0);
-  assert.equal(margemMediaPercent(null), 0);
-  assert.equal(margemMediaPercent([{ margem: -1, precoVenda: 0 }]), 0);
+test('lista vazia ou sem margens dá null (tela mostra —)', () => {
+  assert.equal(margemMediaPercent([]), null);
+  assert.equal(margemMediaPercent(null), null);
+  assert.equal(margemMediaPercent([{ margem: -1, precoVenda: 0 }]), null);
 });
 
 test('não depende do campo antigo margemPercent', () => {

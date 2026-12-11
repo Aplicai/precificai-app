@@ -3,7 +3,7 @@
  *
  * Cada item traz `margem` em FRAÇÃO (0,25 = 25%); produto sem preço vem com o
  * sentinela -1 e fica fora da média, assim como valores não numéricos.
- * Sem nenhum produto com preço → 0.
+ * Sem nenhum produto com preço → null (a tela mostra "—", não 0%).
  */
 export function margemMediaPercent(itens) {
   const margens = (itens || [])
@@ -11,6 +11,6 @@ export function margemMediaPercent(itens) {
     .map((it) => (typeof it.margem === 'number' || typeof it.margem === 'string') && String(it.margem).trim() !== '' ? Number(it.margem) : NaN)
     .filter((m) => Number.isFinite(m) && m !== -1)
     .map((m) => m * 100);
-  if (!margens.length) return 0;
+  if (!margens.length) return null;
   return margens.reduce((a, b) => a + b, 0) / margens.length;
 }

@@ -927,7 +927,7 @@ export default function ProdutosListScreen({ navigation }) {
   const avgMargin = margemMediaPercent(visibleItems);
   const statsList = visCount > 0 ? [
     { icon: 'shopping-bag', label: 'Produtos', value: String(visCount), color: colors.primary },
-    { icon: 'percent', label: 'Margem média', value: formatPercentBR(avgMargin, 1), color: colors.accent || '#FFD37A' },
+    { icon: 'percent', label: 'Margem média', value: avgMargin == null ? '—' : formatPercentBR(avgMargin, 1), color: colors.accent || '#FFD37A' },
     { icon: 'trending-up', label: 'Lucro/un. total', value: formatCurrency(totalLucro), color: colors.success || '#1a8a4f' },
   ] : [];
 
