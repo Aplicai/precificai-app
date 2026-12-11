@@ -23,7 +23,7 @@ import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
-import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, calcMargem, parseDecimalBR, parseMoneyBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, calcMargem, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Sprint 2 S5 — checagem de dependências antes de DELETE (evita órfãos em preparo_ingredientes / produto_ingredientes).
@@ -32,7 +32,27 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import { normalize as normalizeStr, getAllInsumos } from '../data/dicionario';
 // Walkthrough 2026-09: helpers puros (format PT-BR, líquida=bruta se vazio,
 // aproveitamento %, filtro de histórico no aviso de exclusão, matcher de sugestão).
-import { formatDecimalBR, formatMoneyBR, liquidaEfetiva, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao } from '../utils/insumoFormHelpers';
+import { formatDecimalBR, formatMoneyBR, liquidaEfetiva as liquidaEfetivaDecimal, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao } from '../utils/insumoFormHelpers';
+
+// Quantidade comprada: "1.000" g é mil gramas (parseDecimalBR leria 1 → preço
+// 1000× maior). Lê com parseQuantidadeBR e passa o número já lido ao helper
+// (que trata "líquida vazia = bruta").
+function lerQtdCompra(v) {
+  if (v === null || v === undefined || String(v).trim() === '') return v;
+  return parseQuantidadeBR(v);
+}
+function liquidaEfetiva(quantidadeBruta, quantidadeLiquida) {
+  return liquidaEfetivaDecimal(lerQtdCompra(quantidadeBruta), lerQtdCompra(quantidadeLiquida));
+}
+
+// Campos que entram no preço (preco_por_kg). Mudou só nome/marca/categoria →
+// o autosave não regrava o preço.
+const CAMPOS_PRECO = ['quantidade_bruta', 'quantidade_liquida', 'unidade_medida', 'valor_pago'];
+function camposIguais(a, b, campos) {
+  if (!a || !b) return false;
+  return campos.every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+}
+const CAMPOS_FORM = ['nome', 'marca', 'categoria_id', ...CAMPOS_PRECO];
 // Frase de compra 2026-10: "Comprei [5] [kg] por R$ [25,00]" + toggle "Tem perda?"
 // + resultado "Isso dá R$ 5,00 por kg". Helpers puros testados em
 // __tests__/compraSentence.test.mjs. As colunas salvas NÃO mudaram.
@@ -157,6 +177,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const saveTimerRef = useRef(null);
   const formRef = useRef(form);
   formRef.current = form;
+  // Auditoria pré-Play: o autosave disparava só por ABRIR o formulário e
+  // regravava preco_por_kg recalculado de valor_pago, desfazendo preços
+  // gravados por outros caminhos. Guarda o form como foi carregado (e depois
+  // como foi salvo) e só salva quando o form for diferente dele.
+  const formSalvoRef = useRef(null);
+  const formMudou = (f) => !camposIguais(f, formSalvoRef.current, CAMPOS_FORM);
   const allowExit = useRef(false);
   // P2: throttle do check de margin erosion (caro: N+1 queries) — não rodar em todo auto-save
   const lastMarginCheckRef = useRef(0);
@@ -166,7 +192,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   function validateForm(f) {
     const errs = {};
     if (!f.nome.trim()) errs.nome = true;
-    if (!f.quantidade_bruta || parseDecimalBR(f.quantidade_bruta) <= 0) errs.quantidade_bruta = true;
+    if (!f.quantidade_bruta || !(parseQuantidadeBR(f.quantidade_bruta) > 0)) errs.quantidade_bruta = true;
     // Walkthrough 2026-09: Qtd. Líquida é OPCIONAL — se vazia, líquida = bruta
     // (liquidaEfetiva) tanto na prévia de custo quanto ao salvar. Não bloqueia
     // mais o save/preview igual a antes.
@@ -233,6 +259,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
 
     // Limpa timer anterior
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    // Nada mudou desde a carga / último save: não agenda (nem o flush do desmontar).
+    if (!formMudou(form)) return;
 
     setSaveStatus(null);
     saveTimerRef.current = setTimeout(() => {
@@ -331,7 +360,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           console.warn('[MateriaPrimaForm.loadItem] APP-04 fallback: unidade_medida inválida no DB =', JSON.stringify(item.unidade_medida), '→ usando "kg". Item id:', editId, 'nome:', item.nome);
         }
       }
-      setForm({
+      const formCarregado = {
         nome: item.nome,
         marca: eEstimado ? '' : marcaValor,
         categoria_id: item.categoria_id || null,
@@ -341,7 +370,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         quantidade_liquida: formatDecimalBR(item.quantidade_liquida),
         unidade_medida: unidadeFinal,
         valor_pago: formatMoneyBR(item.valor_pago),
-      });
+      };
+      formSalvoRef.current = formCarregado;
+      setForm(formCarregado);
       // Frase de compra 2026-10: líquida ≠ bruta → abre o toggle "Tem perda?"
       setTemPerda(deveAbrirPerda(item.quantidade_bruta, item.quantidade_liquida));
       // Carregar histórico de preços
@@ -366,7 +397,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // distinguir "vazio/inválido" de "zero explícito". Use Number.isFinite() ou
   // fallback `?? 0` em cada call site.
   function parseNum(val) {
-    const n = parseDecimalBR(val);
+    const n = parseQuantidadeBR(val);
     return Number.isFinite(n) ? n : null;
   }
   // Valor pago (R$): "1.200" é mil e duzentos (parseNum leria 1,2).
@@ -399,6 +430,34 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     if (estaSomenteLeitura()) return; // só leitura: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return; // não salva sem nome
+    if (!formMudou(f)) return; // igual ao carregado/último salvo: nada a gravar
+    // Só nome/marca/categoria mudaram: grava só eles (o preço gravado fica).
+    const precoMudou = !camposIguais(f, formSalvoRef.current, CAMPOS_PRECO);
+    if (!precoMudou) {
+      const snapshot = { ...f };
+      setSaveStatus('saving');
+      try {
+        const db = await getDatabase();
+        await db.runAsync(
+          'UPDATE materias_primas SET nome=?, marca=?, categoria_id=? WHERE id=?',
+          [f.nome, f.marca, f.categoria_id, editId]
+        );
+        formSalvoRef.current = snapshot;
+        try {
+          const { clearQueryCache } = await import('../database/supabaseDb');
+          clearQueryCache();
+        } catch (e) { /* defensivo */ }
+        try {
+          const { notifyDataChanged } = await import('../utils/dataSync');
+          notifyDataChanged('materias_primas');
+        } catch (e) { /* defensivo */ }
+        setSaveStatus('saved');
+      } catch (e) {
+        console.error('[MateriaPrimaForm.autoSave.nome]', e);
+        setSaveStatus('error');
+      }
+      return;
+    }
 
     // Sessão 28.9 — APP-04: garantia defensiva pra unidade nunca regredir.
     // Se unidade_medida vier vazia/inválida, NÃO faz auto-save (evita corromper
@@ -460,10 +519,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         }
       } catch (_) { /* na dúvida, recalcula */ }
 
+      const snapshotSalvo = { ...f };
       await db.runAsync(
         'UPDATE materias_primas SET nome=?, marca=?, categoria_id=?, quantidade_bruta=?, quantidade_liquida=?, fator_correcao=?, unidade_medida=?, valor_pago=?, preco_por_kg=? WHERE id=?',
         [f.nome, f.marca, f.categoria_id, qb, ql, fc, f.unidade_medida, vp, pb, editId]
       );
+      formSalvoRef.current = snapshotSalvo;
 
       // Sessão 28.9 — APP-08/09/10: cascade automático (SÓ quando o custo muda).
       // Quando preço/unidade do insumo muda, recalcula custo_total e custo_por_kg
