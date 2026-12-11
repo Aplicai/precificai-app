@@ -23,7 +23,7 @@ const APP_VERSION = Constants?.expoConfig?.version || Constants?.manifest?.versi
 
 const OPCOES = [
   { key: 'perfil', icon: 'user', label: 'Perfil do Negócio', desc: 'Nome, segmento e telefone', screen: 'Perfil', color: colors.primary },
-  { key: 'conta', icon: 'lock', label: 'Conta e Segurança', desc: 'Alterar senha', screen: 'ContaSeguranca', color: colors.blue },
+  { key: 'conta', icon: 'lock', label: 'Conta e Segurança', desc: 'Senha, plano e excluir conta', screen: 'ContaSeguranca', color: colors.blue },
   { key: 'kitinicio', icon: 'gift', label: 'Carregar kit de início rápido', desc: 'Ingredientes, embalagens e produtos de exemplo do seu segmento (opcional)', screen: 'KitInicio', color: colors.coral },
   { key: 'sobre', icon: 'info', label: 'Sobre o App', desc: 'Versão e informações', screen: 'Sobre', color: colors.accent },
   { key: 'termos', icon: 'file-text', label: 'Termos de Uso', desc: 'Condições de uso do aplicativo', screen: 'Termos', color: colors.primary },
@@ -198,7 +198,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             ]}
             accessibilityRole="radio"
             accessibilityLabel="Densidade compacta"
-            accessibilityHint="Mais denso, padrão mobile"
+            accessibilityHint="Mais denso, melhor no celular"
             accessibilityState={{ selected: density === 'compact' }}
           >
             <Feather
@@ -213,7 +213,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             <Text style={[
               styles.densityBtnSubText,
               density === 'compact' && styles.densityBtnSubTextActive,
-            ]}>mais denso, padrão mobile</Text>
+            ]}>mais denso, melhor no celular</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setDensity('comfortable')}
@@ -224,7 +224,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             ]}
             accessibilityRole="radio"
             accessibilityLabel="Densidade confortável"
-            accessibilityHint="Mais ar, padrão desktop"
+            accessibilityHint="Mais ar, melhor no computador"
             accessibilityState={{ selected: density === 'comfortable' }}
           >
             <Feather
@@ -239,7 +239,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             <Text style={[
               styles.densityBtnSubText,
               density === 'comfortable' && styles.densityBtnSubTextActive,
-            ]}>mais ar, padrão desktop</Text>
+            ]}>mais ar, melhor no computador</Text>
           </TouchableOpacity>
         </View>
 
@@ -298,7 +298,7 @@ export default function ConfiguracoesScreen({ navigation }) {
         {/* Helper inline — explica impacto da escolha em PT-BR.
             Mantém o usuário ciente de que a escolha vale para todo o app. */}
         <Text style={styles.densityHelper}>
-          O modo compacto deixa mais conteúdo visível e é o padrão recomendado no celular. O confortável dá mais espaço para leitura, ideal em tablets e desktop.
+          O modo compacto deixa mais conteúdo visível e é o padrão recomendado no celular. O confortável dá mais espaço para leitura, ideal em tablets e no computador.
         </Text>
       </View>
 
@@ -468,7 +468,7 @@ export default function ConfiguracoesScreen({ navigation }) {
               );
             } catch (e) {
               console.error('[ConfiguracoesScreen.exportCSV]', e);
-              Alert.alert('Erro', 'Não foi possível exportar CSV: ' + (e?.message || 'erro desconhecido'));
+              Alert.alert('Não deu para exportar', 'Não foi possível gerar a planilha agora. Verifique a conexão e tente de novo.');
             }
           }}
           accessibilityRole="button"
