@@ -42,7 +42,7 @@ import {
   calcMarkup, calcPrecoSugerido, buildPricingConfig,
   calcCustoIngrediente, calcCustoPreparo, calcCustoEmbalagem,
   calcLucroLiquido, calcCMVPercentual, calcMargem, calcMargemLiquida,
-  safeNum, getTipoUnidade, parseDecimalBROrZero,
+  safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero,
   calcCustoPorKgPreparo, calcCustoListaPreparo,
 } from '../utils/calculations';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -79,7 +79,9 @@ function parseInputValue(raw) {
   // separador de milhar PT-BR ("1.500,00" → 1500). O replace(',', '.') único
   // anterior quebrava esses valores ("1.500,00" virava 1.5). Mantém o contrato
   // "número válido ou 0" — NUNCA retorna NaN (parseDecimalBR puro retornaria).
-  return parseDecimalBROrZero(raw);
+  // Quantidades e rendimentos: "1.000" = mil (antes virava 1). Preço de venda
+  // usa parseMoneyBROrZero direto (ver precoVendaNum).
+  return parseQuantidadeBROrZero(raw);
 }
 
 // Sessão 28.13: BUG fix — antes embalagem retornava 'un' SEMPRE (ignorando a unidade real)
@@ -1096,7 +1098,7 @@ export default function EntityCreateModal({
         )}
         {itens.map((it, index) => {
           const badge = TIPO_BADGE[it.tipo] || { label: it.tipo || 'Item', color: colors.textSecondary };
-          const qtd = safeNum(it.quantidade) || 0;
+          const qtd = parseQuantidadeBROrZero(it.quantidade) || 0;
           const total = safeNum(it.custoUnit) * qtd;
           // Sessão 28.35: label do preço-base do item (R$ X/kg, R$ X/L, R$ X/un).
           // Sem isso o user via "1 g — R$ 0,02" e achava que tinha bug ("muito menor
@@ -1629,11 +1631,11 @@ export default function EntityCreateModal({
   }
 
   // Custos
-  const custoTotal = itens.reduce((acc, it) => acc + safeNum(it.custoUnit) * safeNum(it.quantidade), 0);
+  const custoTotal = itens.reduce((acc, it) => acc + safeNum(it.custoUnit) * parseQuantidadeBROrZero(it.quantidade), 0);
   const custoInsumos = itens.filter(i => i.tipo === 'materia_prima').reduce((a, i) => a + safeNum(i.custoUnit) * safeNum(i.quantidade), 0);
   const custoPreparos = itens.filter(i => i.tipo === 'preparo').reduce((a, i) => a + safeNum(i.custoUnit) * safeNum(i.quantidade), 0);
   const custoEmbalagens = itens.filter(i => i.tipo === 'embalagem').reduce((a, i) => a + safeNum(i.custoUnit) * safeNum(i.quantidade), 0);
-  const precoVendaNum = parseInputValue(precoVenda);
+  const precoVendaNum = parseMoneyBROrZero(precoVenda);
   // Para produto unidade: custo por unidade = custoTotal / rendimento_unidades; pra kg/litro: por kg/L
   const divisor = isProduto
     ? (tipoVenda === 'unidade'
@@ -1807,15 +1809,15 @@ export default function EntityCreateModal({
           for (const it of itens) {
             if (it.tipo === 'materia_prima') {
               const r = await db.runAsync('INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)',
-                [savedId, it.id, safeNum(it.quantidade)]);
+                [savedId, it.id, parseQuantidadeBROrZero(it.quantidade)]);
               insertedRows.push({ tabela: 'produto_ingredientes', id: r.lastInsertRowId });
             } else if (it.tipo === 'preparo') {
               const r = await db.runAsync('INSERT INTO produto_preparos (produto_id, preparo_id, quantidade_utilizada) VALUES (?,?,?)',
-                [savedId, it.id, safeNum(it.quantidade)]);
+                [savedId, it.id, parseQuantidadeBROrZero(it.quantidade)]);
               insertedRows.push({ tabela: 'produto_preparos', id: r.lastInsertRowId });
             } else if (it.tipo === 'embalagem') {
               const r = await db.runAsync('INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)',
-                [savedId, it.id, safeNum(it.quantidade)]);
+                [savedId, it.id, parseQuantidadeBROrZero(it.quantidade)]);
               insertedRows.push({ tabela: 'produto_embalagens', id: r.lastInsertRowId });
             }
           }
@@ -1885,24 +1887,24 @@ export default function EntityCreateModal({
               continue;
             }
             if (it.tipo === 'materia_prima') {
-              const cIng = safeNum(it.custoUnit) * safeNum(it.quantidade);
+              const cIng = safeNum(it.custoUnit) * parseQuantidadeBROrZero(it.quantidade);
               const r = await db.runAsync('INSERT INTO preparo_ingredientes (preparo_id, materia_prima_id, quantidade_utilizada, custo) VALUES (?,?,?,?)',
-                [savedId, it.id, safeNum(it.quantidade), cIng]);
+                [savedId, it.id, parseQuantidadeBROrZero(it.quantidade), cIng]);
               insertedRows.push({ tabela: 'preparo_ingredientes', id: r.lastInsertRowId });
             } else if (it.tipo === 'embalagem') {
               // D-20: salva embalagens do preparo (silencioso se schema não existir)
               try {
                 await db.runAsync('INSERT INTO preparo_embalagens (preparo_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)',
-                  [savedId, it.id, safeNum(it.quantidade)]);
+                  [savedId, it.id, parseQuantidadeBROrZero(it.quantidade)]);
               } catch (e) {
                 if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_embalagens]', e?.message || e);
               }
             } else if (it.tipo === 'preparo') {
               // Sessão 28.37: sub-preparo (preparo dentro de preparo).
               try {
-                const cSub = safeNum(it.custoUnit) * safeNum(it.quantidade);
+                const cSub = safeNum(it.custoUnit) * parseQuantidadeBROrZero(it.quantidade);
                 await db.runAsync('INSERT INTO preparo_subpreparos (preparo_id, sub_preparo_id, quantidade_utilizada, custo) VALUES (?,?,?,?)',
-                  [savedId, it.id, safeNum(it.quantidade), cSub]);
+                  [savedId, it.id, parseQuantidadeBROrZero(it.quantidade), cSub]);
               } catch (e) {
                 if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_subpreparos]', e?.message || e);
               }

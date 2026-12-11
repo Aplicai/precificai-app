@@ -11,7 +11,7 @@
  *  - Chip "FC ?" virou "Aproveitamento NN%" → aproveitamentoPercent
  */
 
-import { parseDecimalBR } from './calculations';
+import { parseDecimalBR, parseQuantidadeBR } from './calculations';
 
 /**
  * Formata número pra input PT-BR (vírgula decimal, sem separador de milhar —
@@ -42,11 +42,12 @@ export function formatMoneyBR(value) {
  * Retorna null quando nenhuma das duas está preenchida/válida.
  */
 export function liquidaEfetiva(quantidadeBruta, quantidadeLiquida) {
-  const qb = parseDecimalBR(quantidadeBruta);
+  // Quantidade de compra: "1.000" g = mil (parseQuantidadeBR), não 1.
+  const qb = parseQuantidadeBR(quantidadeBruta);
   const vazia = quantidadeLiquida === null || quantidadeLiquida === undefined
     || String(quantidadeLiquida).trim() === '';
   if (vazia) return Number.isFinite(qb) ? qb : null;
-  const ql = parseDecimalBR(quantidadeLiquida);
+  const ql = parseQuantidadeBR(quantidadeLiquida);
   return Number.isFinite(ql) ? ql : null;
 }
 

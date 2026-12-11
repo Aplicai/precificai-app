@@ -11,7 +11,7 @@
  * Sem React/RN pra rodar em `npm test`.
  */
 
-import { parseDecimalBR, getTipoUnidade, formatCurrency } from './calculations';
+import { parseQuantidadeBR, getTipoUnidade, formatCurrency } from './calculations';
 
 /** Unidade inicial de um ingrediente NOVO (antes era 'g'). */
 export const UNIDADE_PADRAO_NOVO = 'kg';
@@ -23,7 +23,7 @@ export const MSG_VALOR_OBRIGATORIO = 'Diga quanto pagou';
 function toNum(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (v === null || v === undefined || String(v).trim() === '') return null;
-  const n = parseDecimalBR(v);
+  const n = parseQuantidadeBR(v);
   return Number.isFinite(n) ? n : null;
 }
 
