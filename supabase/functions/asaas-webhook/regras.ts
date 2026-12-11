@@ -12,9 +12,22 @@
 // asaas-create-checkout/index.ts (PRICING). Mantida duplicada porque cada edge
 // function é um módulo isolado (Deno deploy). Se mudar o preço, mude nos 3.
 export const PRICING: Record<string, Record<string, number>> = {
-  pro: { mensal: 29.9, anual: 322.9 },
+  pro: { mensal: 29.9, anual: 299 },
   ilimitado: { mensal: 49.9, anual: 538.9 },
 };
+
+// Preços antigos que ainda valem: um Pix gerado antes da troca de preço pode
+// ser pago depois dela, e quem pagou não pode ficar sem acesso. O Pro anual
+// era R$ 322,90 até 11/12/2026.
+export const PRECOS_ANTERIORES: Record<string, Record<string, number[]>> = {
+  pro: { anual: [322.9] },
+};
+
+export function valorConfere(plano: string, ciclo: string, valor: number): boolean {
+  const aceitos = [PRICING[plano]?.[ciclo], ...(PRECOS_ANTERIORES[plano]?.[ciclo] ?? [])]
+    .filter((v): v is number => typeof v === 'number');
+  return aceitos.some((v) => Math.abs(valor - v) <= VALUE_TOLERANCE);
+}
 
 export const VALID_PLANOS = new Set(['pro', 'ilimitado']);
 export const VALID_CICLOS = new Set(['mensal', 'anual']);
@@ -154,8 +167,9 @@ export function conferirObjeto(event: string, regra: Regra, idPedido: string, da
   if (regra.acao === 'conceder') {
     // Valor↔plano: bloqueia "pagar barato, pedir caro".
     if (value === null) return { ok: false, reason: 'value_not_numeric' };
-    const esperado = PRICING[target.plano][target.ciclo];
-    if (Math.abs(value - esperado) > VALUE_TOLERANCE) return { ok: false, reason: `value_mismatch:${value}:${esperado}` };
+    if (!valorConfere(target.plano, target.ciclo, value)) {
+      return { ok: false, reason: `value_mismatch:${value}:${PRICING[target.plano][target.ciclo]}` };
+    }
   }
 
   const subscriptionId = regra.objeto === 'subscription'

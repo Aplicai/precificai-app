@@ -103,8 +103,8 @@ export function htmlPreco(): string {
     </td>
     <td width="50%" valign="top" style="padding:16px 18px;">
       <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${COR.suave};">Anual no Pix</div>
-      <div style="font-family:${FONTE};font-size:24px;line-height:32px;font-weight:700;color:${COR.texto};margin-top:4px;">R$ 322,90</div>
-      <div style="font-family:${FONTE};font-size:13px;line-height:18px;color:${COR.suave};">por ano, sai R$ 26,91 por mês</div>
+      <div style="font-family:${FONTE};font-size:24px;line-height:32px;font-weight:700;color:${COR.texto};margin-top:4px;">R$ 299,00</div>
+      <div style="font-family:${FONTE};font-size:13px;line-height:18px;color:${COR.suave};">por ano, sai R$ 24,92 por mês</div>
     </td>
   </tr></table>`;
 }

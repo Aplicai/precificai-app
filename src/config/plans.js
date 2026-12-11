@@ -35,10 +35,10 @@ export const PLAN_PRICES = {
   ilimitado: 49.9,
 };
 
-// Preço anual via Pix (10% off vs 12x mensal). Usado no popup de upgrade.
+// Preço anual via Pix ("2 meses grátis", ~17% off vs 12x mensal; era 322.90 até 11/12/2026). Usado no popup de upgrade.
 export const PLAN_PRICES_ANNUAL = {
   free: 0,
-  pro: 322.9,
+  pro: 299,
   ilimitado: 538.9,
 };
 

@@ -297,12 +297,12 @@ function UpgradeModalVenda({
                 accessibilityRole="button"
                 accessibilityState={{ selected: ciclo === 'anual' }}
               >
-                <View style={styles.cycleBadge}><Text style={styles.cycleBadgeText}>-10%</Text></View>
+                <View style={styles.cycleBadge}><Text style={styles.cycleBadgeText}>-17%</Text></View>
                 <Text style={[styles.cycleLabel, ciclo === 'anual' && styles.cycleLabelActive]}>Anual</Text>
                 <Text style={[styles.cyclePrice, ciclo === 'anual' && styles.cyclePriceActive]}>
                   {fmt(annual)}<Text style={styles.cyclePer}>/ano</Text>
                 </Text>
-                <Text style={styles.cycleHint}>no Pix · economize 10%</Text>
+                <Text style={styles.cycleHint}>no Pix · 2 meses grátis</Text>
               </Pressable>
             </View>
 

@@ -24,7 +24,7 @@ function conteudo(etapa: Etapa, fim: string): { assunto: string; linhas: string[
       linhas: [
         `Seu teste grátis com tudo liberado vai até ${data}.`,
         'Depois disso, a conta fica só para leitura: você continua vendo seus produtos e preços, mas não cria nem edita nada.',
-        'Para continuar sem interrupção, assine o Pro: R$ 29,90 por mês ou R$ 322,90 por ano.',
+        'Para continuar sem interrupção, assine o Pro: R$ 29,90 por mês ou R$ 299,00 por ano.',
       ],
       botao: 'Assinar o Pro',
     };
@@ -35,7 +35,7 @@ function conteudo(etapa: Etapa, fim: string): { assunto: string; linhas: string[
       linhas: [
         'Seu teste grátis de 7 dias terminou e a conta agora está só para leitura.',
         'Seus ingredientes, produtos e preços continuam salvos. Você pode consultar tudo quando quiser.',
-        'Para voltar a criar e editar, assine o Pro: R$ 29,90 por mês ou R$ 322,90 por ano.',
+        'Para voltar a criar e editar, assine o Pro: R$ 29,90 por mês ou R$ 299,00 por ano.',
       ],
       botao: 'Assinar e voltar a editar',
     };
@@ -45,7 +45,7 @@ function conteudo(etapa: Etapa, fim: string): { assunto: string; linhas: string[
     linhas: [
       'O Precificaí mudou: em vez do plano Grátis limitado, agora toda conta tem 7 dias com tudo liberado.',
       `A sua conta já está com tudo liberado até ${data}. Aproveite para cadastrar seus produtos e ver o preço certo de cada um.`,
-      'Depois disso, a conta fica só para leitura até você assinar o Pro (R$ 29,90 por mês ou R$ 322,90 por ano). Nada do que você cadastrou é apagado.',
+      'Depois disso, a conta fica só para leitura até você assinar o Pro (R$ 29,90 por mês ou R$ 299,00 por ano). Nada do que você cadastrou é apagado.',
     ],
     botao: 'Abrir o Precificaí',
   };

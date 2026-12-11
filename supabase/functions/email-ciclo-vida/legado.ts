@@ -282,7 +282,7 @@ export function montarEmail(p: Pedido): { assunto: string; html: string; texto: 
     ...bloco.paragrafos.map(semTags),
     bloco.exemplo ? `Você escreve: ${semTags(bloco.exemplo.frase)}\n${bloco.exemplo.resultado}` : '',
     bloco.lista ? bloco.lista.map((n, i) => `${bloco.numerada ? `${i + 1}.` : '-'} ${semTags(n)}`).join('\n') : '',
-    bloco.preco ? 'R$ 29,90 por mês no cartão, ou R$ 322,90 por ano no Pix.' : '',
+    bloco.preco ? 'R$ 29,90 por mês no cartão, ou R$ 299,00 por ano no Pix.' : '',
     bloco.dica ? semTags(bloco.dica) : '',
     `${bloco.cta}: ${link}`,
     video ? `Prefere ver antes? Vídeo de 5 minutos: ${urlVideo(video)}` : '',

@@ -47,7 +47,7 @@ function corsHeaders(req?: Request): Record<string, string> {
 
 // === Matriz de preços — ESPELHA src/config/plans.js (manter em sync) ===
 const PRICING: Record<string, Record<string, number>> = {
-  pro: { mensal: 29.9, anual: 322.9 },
+  pro: { mensal: 29.9, anual: 299 },
   ilimitado: { mensal: 49.9, anual: 538.9 },
 };
 const PLAN_LABEL: Record<string, string> = { pro: 'Pro', ilimitado: 'Ilimitado' };

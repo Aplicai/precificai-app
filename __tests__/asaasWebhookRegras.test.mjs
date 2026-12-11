@@ -71,9 +71,15 @@ test('conceder: recusa status não pago, valor errado, id trocado, sem externalR
   assert.equal(conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: null })).reason, 'no_external_ref');
   assert.equal(conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: `${UID}|gratis|mensal` })).reason, 'no_external_ref');
   assert.equal(conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', null).reason, 'parse_error');
-  // Anual com o preço do anual passa.
-  const anual = conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: `${UID}|pro|anual`, value: 322.9 }));
+  // Anual com o preço do anual passa (R$ 299 desde 11/12/2026).
+  const anual = conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: `${UID}|pro|anual`, value: 299 }));
   assert.equal(anual.ok, true);
+  // Pix anual gerado antes da troca (R$ 322,90) e pago depois continua valendo.
+  const anualAntigo = conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: `${UID}|pro|anual`, value: 322.9 }));
+  assert.equal(anualAntigo.ok, true);
+  // Preço do anual não serve para o mensal, nem o contrário.
+  assert.match(conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: `${UID}|pro|mensal`, value: 299 })).reason, /^value_mismatch/);
+  assert.match(conferirObjeto('PAYMENT_RECEIVED', r, 'pay_1', pagamento({ externalReference: `${UID}|pro|anual`, value: 29.9 })).reason, /^value_mismatch/);
 });
 
 test('atraso: só com a cobrança realmente vencida', () => {

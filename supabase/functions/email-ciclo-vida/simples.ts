@@ -71,7 +71,7 @@ const PRO: Texto = {
   assunto: 'Quanto cobrar no iFood sem perder lucro?',
   paragrafos: [
     'Você já está precificando, e isso já coloca você na frente de muita gente.',
-    'Se você vende por aplicativo, o Pro calcula o preço certo de cada um, já com a comissão. Ele também libera produtos ilimitados (no Grátis são 5), a lista de compras e as fichas em PDF. Custa R$ 29,90 por mês, ou R$ 322,90 por ano no Pix.',
+    'Se você vende por aplicativo, o Pro calcula o preço certo de cada um, já com a comissão. Ele também libera produtos ilimitados (no Grátis são 5), a lista de compras e as fichas em PDF. Custa R$ 29,90 por mês, ou R$ 299,00 por ano no Pix.',
     'Antes de assinar, dá para abrir as telas do Pro e ver tudo com os seus dados.',
   ],
   cta: 'Ver o Pro com os meus dados',
