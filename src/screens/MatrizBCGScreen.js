@@ -1,5 +1,8 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, Alert } from 'react-native';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import { rowsOrThrow } from '../database/dbResult';
+import { planoSalvarVenda } from '../utils/planoSalvarVenda';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import InfoTooltip from '../components/InfoTooltip';
@@ -149,23 +152,39 @@ export default function MatrizBCGScreen({ navigation }) {
   useFocusEffect(useCallback(() => { loadData(); }, [currentMonth]));
 
   async function saveVenda(prodId, qty) {
-    const db = await getDatabase();
     // Sessão 28.47 — bug #5: combos têm prodId negativo (sentinel) e não
     // podem ir pra `vendas` (FK constraint produtos.id). Roteamos pra tabela
-    // dedicada `vendas_combos`. Antes: INSERT silenciosamente falhava por FK.
-    if (prodId < 0) {
-      const comboId = -prodId;
-      await db.runAsync('DELETE FROM vendas_combos WHERE combo_id = ? AND data = ?', [comboId, currentMonth]);
-      if (qty > 0) {
-        try {
-          await db.runAsync('INSERT INTO vendas_combos (combo_id, data, quantidade) VALUES (?,?,?)', [comboId, currentMonth, qty]);
-        } catch (e) { console.warn('[BCG.saveVenda.combo]', e); }
+    // dedicada `vendas_combos`.
+    // Auditoria Play 12/2026: antes apagava e depois inseria — se o INSERT
+    // falhasse, o número antigo sumia (nos combos o erro era engolido). Agora
+    // atualiza a linha que já existe (ou insere) e só então apaga duplicadas.
+    const ehCombo = prodId < 0;
+    const tabela = ehCombo ? 'vendas_combos' : 'vendas';
+    const coluna = ehCombo ? 'combo_id' : 'produto_id';
+    const id = ehCombo ? -prodId : prodId;
+    try {
+      const db = await getDatabase();
+      const existentes = rowsOrThrow(await db.getAllAsync(
+        `SELECT id FROM ${tabela} WHERE ${coluna} = ? AND data = ?`, [id, currentMonth]));
+      const plano = planoSalvarVenda(existentes, qty);
+      if (plano.tipo === 'update') {
+        await db.runAsync(`UPDATE ${tabela} SET quantidade = ? WHERE id = ?`, [qty, plano.id]);
+        for (const velho of plano.apagarIds) {
+          await db.runAsync(`DELETE FROM ${tabela} WHERE id = ?`, [velho]);
+        }
+      } else if (plano.tipo === 'insert') {
+        await db.runAsync(`INSERT INTO ${tabela} (${coluna}, data, quantidade) VALUES (?,?,?)`, [id, currentMonth, qty]);
+      } else if (plano.tipo === 'delete') {
+        await db.runAsync(`DELETE FROM ${tabela} WHERE ${coluna} = ? AND data = ?`, [id, currentMonth]);
       }
-    } else {
-      await db.runAsync('DELETE FROM vendas WHERE produto_id = ? AND data = ?', [prodId, currentMonth]);
-      if (qty > 0) {
-        await db.runAsync('INSERT INTO vendas (produto_id, data, quantidade) VALUES (?,?,?)', [prodId, currentMonth, qty]);
-      }
+    } catch (e) {
+      console.warn('[BCG.saveVenda]', e);
+      const nome = (produtos.find((p) => p.id === prodId) || {}).nome;
+      Alert.alert(
+        'Venda não salva',
+        `Não foi possível salvar a venda${nome ? ` de ${nome}` : ''}. Confira a internet e digite o número de novo.`
+      );
+      return;
     }
     // Sessão 28.27 BUG FIX: NÃO reclassifica enquanto o user está em modo "Vendas".
     // Antes (28.17): salvava → loadData() rodava → matriz re-renderizava → form
@@ -495,7 +514,13 @@ export default function MatrizBCGScreen({ navigation }) {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, isDesktop && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}>
+    // Auditoria Play 12/2026: no app instalado o teclado cobria os campos de vendas.
+    <TelaComTeclado>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, isDesktop && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}
+      keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
+    >
       <ProPreviewBanner
         feature="ranking_bcg"
         tela="Ranking de Produtos"
@@ -1005,6 +1030,7 @@ export default function MatrizBCGScreen({ navigation }) {
         highlights={upgradeModal?.highlights || []}
       />
     </ScrollView>
+    </TelaComTeclado>
   );
 }
 
