@@ -207,7 +207,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
   async function salvarNovoPrecoInsumo() {
     if (!editPrecoModal) return;
     const { ing, idx } = editPrecoModal;
-    const novoPreco = parseDecimalBR(editPrecoValor);
+    // Dinheiro: parseMoneyBR ("1.200" = R$ 1.200, não R$ 1,20).
+    const novoPreco = parseMoneyBR(editPrecoValor);
     // Anti-zeragem (25/06): preço de insumo 0/negativo nunca é válido — bloqueia
     // (antes permitia 0, zerando o insumo e os produtos que o usam).
     if (!Number.isFinite(novoPreco) || novoPreco <= 0) {
@@ -218,10 +219,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
       const db = await getDatabase();
       // Atualiza preco_por_kg + valor_pago do insumo (consistência com lista de insumos)
       const mp = await db.getFirstAsync('SELECT * FROM materias_primas WHERE id = ?', [ing.materia_prima_id]);
-      const qtLiquida = Number(mp?.quantidade_liquida) || 1;
-      // novoPreco aqui é o preço por kg/L/un. Recalcula valor_pago = preco × quantidade_liquida (em base)
-      // Pra simplificar: salva preco_por_kg direto e mantém valor_pago coerente
-      await db.runAsync('UPDATE materias_primas SET preco_por_kg = ? WHERE id = ?', [novoPreco, ing.materia_prima_id]);
+      if (!mp) throw new Error('Ingrediente não encontrado');
+      const qtLiquida = Number(mp.quantidade_liquida) || Number(mp.quantidade_bruta) || 1;
+      const unidadeMp = mp.unidade_medida || 'g';
+      // novoPreco é o preço por kg/L/un. valor_pago tem que acompanhar (inverso de
+      // calcPrecoBase): antes só preco_por_kg era gravado e, ao abrir o
+      // ingrediente, o formulário recalculava o preço a partir do valor_pago
+      // antigo e desfazia a mudança em todos os produtos.
+      const valorPago = getTipoUnidade(unidadeMp) === 'unidade'
+        ? novoPreco * qtLiquida
+        : novoPreco * (converterParaBase(qtLiquida, unidadeMp) / 1000);
+      await db.runAsync('UPDATE materias_primas SET valor_pago = ?, preco_por_kg = ? WHERE id = ?', [valorPago, novoPreco, ing.materia_prima_id]);
       // Atualiza state local pra refletir imediato no form
       setIngredientes(prev => prev.map((it, i) => i === idx ? { ...it, preco_por_kg: novoPreco } : it));
       // Sessão 28.17 BUG FIX: também atualiza materiasPrimas (cache em memória) pra
@@ -259,7 +267,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
   async function salvarNovoPrecoPreparo() {
     if (!editPrecoModal || editPrecoModal.tipo !== 'preparo') return;
     const { pp, idx } = editPrecoModal;
-    const novoCusto = parseDecimalBR(editPrecoValor);
+    const novoCusto = parseMoneyBR(editPrecoValor);
     if (!Number.isFinite(novoCusto) || novoCusto < 0) {
       Alert.alert('Valor inválido', 'Informe um custo válido.');
       return;
@@ -2566,7 +2574,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   {editPrecoModal?.ing?.mp_nome} {editPrecoModal?.ing?.mp_marca ? `(${editPrecoModal.ing.mp_marca})` : ''}
                 </Text>
                 <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                  Novo preço por {editPrecoModal?.ing?.unidade || 'kg'}
+                  {/* O valor gravado é por kg/L/un (preco_por_kg), não por g/mL. */}
+                  Novo {getLabelPrecoBase(editPrecoModal?.ing?.unidade || 'g').toLowerCase()} (R$)
                 </Text>
                 <TextInput
                   style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 16 }}
