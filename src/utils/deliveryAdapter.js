@@ -143,21 +143,26 @@ export function buildContextoFinanceiro({ cfgRows, fixasRows, varsRows, fatRows,
   const fixoPerc = fatMedio > 0 ? totalFixas / fatMedio : 0;
 
   // Lucro desejado (delivery tem campo separado opcional)
+  // Coage texto numérico ("0.2" vindo do banco) — Number.isFinite("0.2") é
+  // false e jogava a margem configurada para o padrão de 15%.
+  const numOuNaN = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
+  const lucroDesejado = numOuNaN(cfg.lucro_desejado);
+  const lucroDelivery = numOuNaN(cfg.lucro_desejado_delivery);
   const lucroPerc = options.usarLucroDelivery
-    ? (Number.isFinite(cfg.lucro_desejado_delivery) ? cfg.lucro_desejado_delivery
-       : Number.isFinite(cfg.lucro_desejado) ? cfg.lucro_desejado : 0.15)
-    : (Number.isFinite(cfg.lucro_desejado) ? cfg.lucro_desejado : 0.15);
+    ? (Number.isFinite(lucroDelivery) ? lucroDelivery
+       : Number.isFinite(lucroDesejado) ? lucroDesejado : 0.15)
+    : (Number.isFinite(lucroDesejado) ? lucroDesejado : 0.15);
 
   const impostoPerc = extrairImpostoPercentual(varsRows || []);
   const variavelPerc = (varsRows || []).reduce(
-    (a, d) => a + (Number.isFinite(d.percentual) ? d.percentual : 0),
+    (a, d) => a + (Number.isFinite(numOuNaN(d.percentual)) ? numOuNaN(d.percentual) : 0),
     0
   );
 
   return {
     lucroPerc, fixoPerc, impostoPerc, variavelPerc,
     // Margem de segurança (decimal) — protege o CMV no preço sugerido (balcão/delivery/combo).
-    margemSegurancaPerc: Number.isFinite(cfg.margem_seguranca) ? cfg.margem_seguranca : 0,
+    margemSegurancaPerc: Number.isFinite(numOuNaN(cfg.margem_seguranca)) ? numOuNaN(cfg.margem_seguranca) : 0,
   };
 }
 
