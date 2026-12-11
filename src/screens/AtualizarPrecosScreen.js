@@ -10,6 +10,8 @@ import { firstOrThrow } from '../database/dbResult';
 import { formatInsumoNome } from '../utils/insumoDisplay';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import { tabelaDaAba, createLatestOnly } from '../utils/atualizarPrecos';
+import { rotuloDoPreco, erroDoNovoPreco } from '../utils/rotuloPrecoCompra';
+import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { notifyDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
@@ -70,12 +72,12 @@ export default function AtualizarPrecosScreen({ navigation }) {
       let rows = [];
 
       if (aba === 'insumos') {
-        rows = await db.getAllAsync('SELECT id, nome, marca, valor_pago, categoria_id FROM materias_primas ORDER BY nome');
+        rows = await db.getAllAsync('SELECT id, nome, marca, valor_pago, quantidade_bruta, unidade_medida, categoria_id FROM materias_primas ORDER BY nome');
         const cats = await db.getAllAsync('SELECT id, nome FROM categorias_insumos');
         const catMap = Object.fromEntries(cats.map(c => [c.id, c.nome]));
         rows = rows.map(r => ({ ...r, displayName: formatInsumoNome(r.nome, r.marca), priceField: 'valor_pago', price: safeNum(r.valor_pago), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
       } else if (aba === 'embalagens') {
-        rows = await db.getAllAsync('SELECT id, nome, marca, preco_embalagem, categoria_id FROM embalagens ORDER BY nome');
+        rows = await db.getAllAsync('SELECT id, nome, marca, preco_embalagem, quantidade, unidade_medida, categoria_id FROM embalagens ORDER BY nome');
         const cats = await db.getAllAsync('SELECT id, nome FROM categorias_embalagens');
         const catMap = Object.fromEntries(cats.map(c => [c.id, c.nome]));
         rows = rows.map(r => ({ ...r, displayName: formatInsumoNome(r.nome, r.marca), priceField: 'preco_embalagem', price: safeNum(r.preco_embalagem), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
@@ -108,10 +110,9 @@ export default function AtualizarPrecosScreen({ navigation }) {
     }
   }
 
-  function getPriceLabel(aba) {
-    if (aba === 'insumos') return 'Valor Pago';
-    if (aba === 'embalagens') return 'Preço Embalagem';
-    return 'Preço de Venda';
+  // "Valor pago" sozinho não dizia de quanto (auditoria pré-Play).
+  function getPriceLabel(item) {
+    return rotuloDoPreco(item);
   }
 
   function openEditModal(item) {
@@ -127,13 +128,15 @@ export default function AtualizarPrecosScreen({ navigation }) {
     // Audit P1: validar input antes de gravar — antes "abc" virava 0 silent.
     // R$: "1.200" é mil e duzentos (parseDecimalBR leria 1,2).
     const parsed = parseMoneyBR(value);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      setEditError('Digite um valor numérico válido (use vírgula para decimais).');
+    // Tabela da aba de onde a LINHA veio, nunca da aba ativa.
+    const aba = item.aba;
+    // Ingrediente/embalagem com preço 0 zeraria o custo das receitas.
+    const erroValor = erroDoNovoPreco(parsed, aba);
+    if (erroValor) {
+      setEditError(erroValor);
       return;
     }
     const numericValue = parsed;
-    // Tabela da aba de onde a LINHA veio, nunca da aba ativa.
-    const aba = item.aba;
     const table = tabelaDaAba(aba);
     if (!table) {
       setEditError('Não foi possível identificar o item. Feche e tente novamente.');
@@ -267,9 +270,14 @@ export default function AtualizarPrecosScreen({ navigation }) {
         onPress={() => openEditModal(item)}
       >
         <View style={styles.rowInner}>
-          <Text style={[styles.rowNome, isDesktop && styles.rowNomeDesktop, { fontSize: isDesktop ? 14 : listItemFontSize }]} numberOfLines={2}>
-            {item.displayName || item.nome}
-          </Text>
+          <View style={{ flex: 1, minWidth: 0, marginRight: spacing.sm }}>
+            <Text style={[styles.rowNome, isDesktop && styles.rowNomeDesktop, { fontSize: isDesktop ? 14 : listItemFontSize, flex: 0, marginRight: 0 }]} numberOfLines={2}>
+              {item.displayName || item.nome}
+            </Text>
+            {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
+              <Text style={styles.rowSub} numberOfLines={1}>{getPriceLabel(item)}</Text>
+            ) : null}
+          </View>
           <View style={styles.rowRight}>
             {isSaved && (
               <View
@@ -329,6 +337,9 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       onPress={() => openEditModal(item)}
                     >
                       <Text style={styles.gridCardName} numberOfLines={1}>{item.displayName || item.nome}</Text>
+                      {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
+                        <Text style={styles.rowSub} numberOfLines={1}>{getPriceLabel(item)}</Text>
+                      ) : null}
                       <Text style={[styles.gridCardPrice, isSaved && { color: colors.success }]}>
                         {formatCurrency(item.price || 0)}
                       </Text>
@@ -515,11 +526,12 @@ export default function AtualizarPrecosScreen({ navigation }) {
 
       {/* Edit Price Modal */}
       <Modal visible={!!editModal} transparent animationType="fade" onRequestClose={() => setEditModal(null)}>
+        <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setEditModal(null)}>
           <TouchableOpacity activeOpacity={1} style={[styles.modalContent, isDesktop && styles.modalContentDesktop]} onPress={Keyboard.dismiss}>
             <Text style={styles.modalTitle}>Atualizar Preço</Text>
             <Text style={styles.modalItemName} numberOfLines={2}>{editModal?.item?.nome}</Text>
-            <Text style={styles.modalPriceLabel}>{getPriceLabel(editModal?.item?.aba)}</Text>
+            <Text style={styles.modalPriceLabel}>{getPriceLabel(editModal?.item)}</Text>
 
             <View style={styles.modalInputRow}>
               <Text style={styles.modalPrefix}>R$</Text>
@@ -533,7 +545,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                   if (editError) setEditError(null);
                   setEditModal(prev => prev ? { ...prev, value: clean } : null);
                 }}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 {...selecionarTudoAoFocarProps(Platform.OS)}
                 autoFocus
                 onSubmitEditing={confirmSave}
@@ -555,7 +567,8 @@ export default function AtualizarPrecosScreen({ navigation }) {
             {/* Audit P1 (Fase 2 - Fix #4): preview de delta antes de salvar */}
             {(() => {
               // parse PT-BR completo ("1.000,50"); replace(',', '.') quebrava milhar.
-              const novoPreco = safeNum(editModal?.value || '0');
+              // Mesmo leitor do salvar (parseMoneyBR): "1.200" é mil e duzentos.
+              const novoPreco = parseMoneyBR(editModal?.value || '0');
               const oldPreco = safeNum(editModal?.item?.price);
               if (!(novoPreco > 0) || !(oldPreco > 0)) return null;
               const delta = novoPreco - oldPreco;
@@ -598,6 +611,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </TecladoNoModal>
       </Modal>
     </View>
   );
@@ -805,6 +819,12 @@ const styles = StyleSheet.create({
   },
   rowNomeDesktop: {
     fontSize: 14,
+  },
+  rowSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontFamily: fontFamily.regular,
+    marginTop: 2,
   },
   rowRight: {
     flexDirection: 'row',
