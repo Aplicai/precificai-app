@@ -18,7 +18,7 @@
  */
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import {
-  formatPercentBR, buildPricingConfig, calcMarkup, calcPrecoSugerido,
+  formatPercentBR, buildPricingConfig, calcMarkup, calcPrecoSugerido, lucroOuPadrao,
 } from '../utils/calculations';
 
 // Mesmo padrão de buildPricingConfig (lucro_desejado vazio → 15%).
@@ -135,7 +135,8 @@ export async function suggestPrice(input) {
   const cmv = Math.max(0, Number(input?.cmv) || 0);
   const despVar = Math.max(0, finite(input?.despesas_variaveis_pct));
   const despFix = Math.max(0, finite(input?.despesas_fixas_pct));
-  const margemAlvo = clamp(Number(input?.margem_alvo) || LUCRO_PADRAO, 0, 0.9);
+  // 0% é escolha (igual buildPricingConfig); só vazio/inválido vira 15%.
+  const margemAlvo = clamp(lucroOuPadrao(input?.margem_alvo, LUCRO_PADRAO), 0, 0.9);
   const margemSeg = Math.max(0, finite(input?.margem_seguranca));
   const precoMedioCat = Number(input?.preco_medio_categoria) || 0;
   const precoAtual = Number(input?.preco_atual) || 0;

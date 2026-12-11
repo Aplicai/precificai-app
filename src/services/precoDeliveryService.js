@@ -20,10 +20,11 @@
  *   await upsertPrecoDelivery(db, { produtoId, plataformaId, precoVenda });
  */
 
-const safeNum = (v) => {
-  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-};
+import { parseMoneyBROrZero } from '../utils/calculations';
+
+// R$: aceita "12,50", "12.50", "1.200" (mil e duzentos) e "1.200,50".
+// Antes parseFloat("1.200,50".replace(',', '.')) = 1,2.
+const safeNum = (v) => parseMoneyBROrZero(v);
 
 /**
  * Persiste o preço delivery cobrado pelo usuário em uma plataforma específica.

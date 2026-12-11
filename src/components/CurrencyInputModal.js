@@ -3,6 +3,7 @@ import { View, Text, TextInput, StyleSheet, Modal, TouchableOpacity, KeyboardAvo
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, borderRadius, fontFamily } from '../utils/theme';
+import { sanitizeMoneyTyping } from '../utils/calculations';
 
 // Bug-fix (Agent 4): default era 'numeric', que no Android só mostra dígitos
 // (sem vírgula/ponto). Para campos de moeda/percentual usamos 'decimal-pad'
@@ -20,24 +21,11 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
     }
   }, [visible, value]);
 
-  // Normaliza o que o usuário digita: aceita tanto ',' quanto '.', remove
-  // caracteres não-numéricos (mantém um separador decimal). Não arredonda
-  // nem trunca — preserva precisão. Caller faz parseFloat depois.
+  // Normaliza o que o usuário digita: só dígitos, pontos e vírgula. NÃO troca
+  // ponto por vírgula — "1.200" virava "1,200" (= R$ 1,20) enquanto digitava.
+  // Quem chama lê com parseMoneyBR (R$) ou parseDecimalBR (%).
   function handleChange(raw) {
-    if (raw == null) {
-      setInputValue('');
-      return;
-    }
-    // Mantém apenas dígitos, vírgula e ponto
-    let s = String(raw).replace(/[^0-9.,]/g, '');
-    // Se digitou ponto e vírgula, mantém apenas o último separador como decimal
-    const lastSep = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'));
-    if (lastSep >= 0) {
-      const intPart = s.slice(0, lastSep).replace(/[.,]/g, '');
-      const decPart = s.slice(lastSep + 1).replace(/[.,]/g, '');
-      s = intPart + ',' + decPart;
-    }
-    setInputValue(s);
+    setInputValue(sanitizeMoneyTyping(raw));
   }
 
   async function handleConfirm() {

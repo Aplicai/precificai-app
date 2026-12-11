@@ -5,7 +5,7 @@
  * A ordem dos passos e a regra de "concluído" seguem `getFinanceiroStatus`
  * (src/utils/financeiroStatus.js) — chaves `lucro`, `faturamento`, `fixas`, `variaveis`.
  */
-import { parseDecimalBR, formatNumberBR } from '../../utils/calculations';
+import { parseDecimalBR, parseMoneyBR, formatNumberBR } from '../../utils/calculations';
 
 // Ordem em que o wizard pergunta (Margem → Faturamento → Custos do mês → Custos por venda).
 // Copy em reais e palavras do dia a dia (dono de negócio de comida, não contador).
@@ -110,7 +110,8 @@ export function validarLucroInput(str) {
 
 /** Faturamento médio mensal: precisa ser número > 0. Retorna { ok, valor } em R$. */
 export function validarFaturamentoInput(str) {
-  const v = parseDecimalBR(str);
+  // R$: "12.000" é doze mil (parseDecimalBR leria 12).
+  const v = parseMoneyBR(str);
   if (!Number.isFinite(v) || v <= 0) {
     return { ok: false, valor: NaN, erro: 'O faturamento médio deve ser maior que zero.' };
   }

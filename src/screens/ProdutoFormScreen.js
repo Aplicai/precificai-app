@@ -26,7 +26,7 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, parseDecimalBR, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, parseDecimalBR, parseMoneyBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
 import { calcularPrecoBalcao } from '../utils/precificacao';
@@ -97,6 +97,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const [preparosList, setPreparosList] = useState([]);
   const [embalagensList, setEmbalagensList] = useState([]);
   const [config, setConfig] = useState({ despFixasPerc: 0, despVarPerc: 0, lucroDesejado: 0.15, markup: 1 });
+  // Auditoria 12/2026: o markup começava em 1 e a leitura do Financeiro não
+  // checava erro — o sugerido saía só com o custo e era GRAVADO ao salvar com
+  // preço vazio. Sem Financeiro carregado ('ok') não há sugerido.
+  const [configStatus, setConfigStatus] = useState('carregando'); // 'carregando' | 'ok' | 'erro'
   // Design embalagem-delivery-no-produto (2026-09-09) — seção "Delivery" do produto.
   // deliveryOn=false grava sem embalagem de delivery. embalagemDeliveryOrigem
   // controla o chip "Padrão da categoria" vs "Personalizada".
@@ -373,7 +377,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   function isFormComplete(f) {
     if (Object.keys(validateForm(f)).length > 0) return false;
-    return !!f.preco_venda && parseDecimalBR(f.preco_venda) > 0;
+    return !!f.preco_venda && parseMoneyBR(f.preco_venda) > 0;
   }
 
   useEffect(() => {
@@ -467,6 +471,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
     const n = parseDecimalBR(v);
     return Number.isFinite(n) ? n : null;
   };
+  // Preço de venda (R$): "1.200" é mil e duzentos (parseNum leria 1,2).
+  const parseMoney = (v) => {
+    const n = parseMoneyBR(v);
+    return Number.isFinite(n) ? n : null;
+  };
 
   function sufixoUnidadeRendimento() {
     const un = UNIDADES_MEDIDA.find(u => u.value === form.unidade_rendimento);
@@ -479,20 +488,28 @@ export default function ProdutoFormScreen({ route, navigation }) {
   }
 
   async function loadAuxData() {
-    const db = await getDatabase();
-    const [mpList, prepList, embList, cfgs, fixas, variaveis, fat] = await Promise.all([
-      db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome'),
-      db.getAllAsync('SELECT * FROM preparos ORDER BY nome'),
-      db.getAllAsync('SELECT * FROM embalagens ORDER BY nome'),
-      db.getAllAsync('SELECT * FROM configuracao'),
-      db.getAllAsync('SELECT * FROM despesas_fixas'),
-      db.getAllAsync('SELECT * FROM despesas_variaveis'),
-      db.getAllAsync('SELECT * FROM faturamento_mensal'),
-    ]);
-    setMateriasPrimas(mpList);
-    // Custo das receitas base refeito dos preços atuais (o gravado pode estar velho).
-    setPreparosList(await aplicarCustosPreparos(db, prepList));
-    setEmbalagensList(embList);
+    let db;
+    try {
+      db = await getDatabase();
+    } catch (e) {
+      console.warn('[ProdutoForm.loadAuxData]', e);
+      setConfigStatus(prev => (prev === 'ok' ? 'ok' : 'erro'));
+      return;
+    }
+    const financeiro = carregarConfigFinanceira(db);
+    try {
+      const [mpList, prepList, embList] = await Promise.all([
+        db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome'),
+        db.getAllAsync('SELECT * FROM preparos ORDER BY nome'),
+        db.getAllAsync('SELECT * FROM embalagens ORDER BY nome'),
+      ]);
+      setMateriasPrimas(mpList);
+      // Custo das receitas base refeito dos preços atuais (o gravado pode estar velho).
+      setPreparosList(await aplicarCustosPreparos(db, prepList));
+      setEmbalagensList(embList);
+    } catch (e) {
+      console.warn('[ProdutoForm.loadAuxData.listas]', e);
+    }
 
     // Design embalagem-delivery-no-produto (2026-09-09) — default do toggle
     // "Vende no delivery?" pra produto NOVO: ligado se a conta já tem alguma
@@ -504,16 +521,30 @@ export default function ProdutoFormScreen({ route, navigation }) {
       if (!editId) setDeliveryOn(temAtivo);
     } catch (_) {}
 
-    const cfg = cfgs?.[0];
-    const totalFixas = fixas.reduce((a, d) => a + (d.valor || 0), 0);
-    const totalVar = variaveis.reduce((a, d) => a + (d.percentual || 0), 0);
-    const mesesComFat = fat.filter(f => f.valor > 0);
-    const fatMedio = mesesComFat.length > 0 ? mesesComFat.reduce((a, f) => a + f.valor, 0) / mesesComFat.length : 0;
-    const dfPerc = calcDespesasFixasPercentual(totalFixas, fatMedio);
-    const lucro = cfg?.lucro_desejado || 0.15;
-    const mk = calcMarkup(dfPerc, totalVar, lucro);
+    await financeiro;
+  }
 
-    setConfig({ despFixasPerc: dfPerc, despVarPerc: totalVar, lucroDesejado: lucro, markup: mk, margemSeguranca: cfg?.margem_seguranca || 0 });
+  // Financeiro (margem, custos do mês, faturamento) → markup. Leitura que falha
+  // NÃO vira "sem custos" (rowsOrThrow): fica sem sugerido até carregar.
+  // Um erro depois de já ter carregado mantém a config anterior.
+  async function carregarConfigFinanceira(db) {
+    try {
+      const [cfgs, fixas, vars, fat] = (await Promise.all([
+        db.getAllAsync('SELECT * FROM configuracao'),
+        db.getAllAsync('SELECT * FROM despesas_fixas'),
+        db.getAllAsync('SELECT * FROM despesas_variaveis'),
+        db.getAllAsync('SELECT * FROM faturamento_mensal'),
+      ])).map(rowsOrThrow);
+      const pc = buildPricingConfig({ cfgs, fixas, vars, fat });
+      setConfig({
+        despFixasPerc: pc.despFixasPerc, despVarPerc: pc.despVarPerc,
+        lucroDesejado: pc.lucroDesejado, markup: pc.markup, margemSeguranca: pc.margemSeguranca,
+      });
+      setConfigStatus('ok');
+    } catch (e) {
+      console.warn('[ProdutoForm.carregarConfigFinanceira]', e);
+      setConfigStatus(prev => (prev === 'ok' ? 'ok' : 'erro'));
+    }
   }
 
   // O erro de carga só é trocado no FIM da carga: num "Tentar novamente", limpar
@@ -687,10 +718,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
     ? calcMarkup(config.despFixasPerc, config.despVarPerc, margemProduto)
     : config.markup;
 
-  const precoSugerido = markupEfetivo > 0 ? custoUnitario * (1 + (config.margemSeguranca || 0)) * markupEfetivo : 0;
-  const precoVenda = parseNum(form.preco_venda) || precoSugerido;
+  const precoSugerido = configStatus === 'ok' && markupEfetivo > 0 ? custoUnitario * (1 + (config.margemSeguranca || 0)) * markupEfetivo : 0;
+  const precoVenda = parseMoney(form.preco_venda) || precoSugerido;
   // Sem preço digitado, lucro e margem saem do sugerido: o rótulo diz isso.
-  const noSugerido = !(parseNum(form.preco_venda) > 0) && precoSugerido > 0 ? ' no sugerido' : '';
+  const noSugerido = !(parseMoney(form.preco_venda) > 0) && precoSugerido > 0 ? ' no sugerido' : '';
 
   const despFixasValor = precoVenda * config.despFixasPerc;
   const despVarValor = precoVenda * config.despVarPerc;
@@ -723,7 +754,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       const cat = categorias.find(c => c.id === form.categoria_id);
       const precoMedioCat = await getCategoriaMedia(db, form.categoria_id, editId);
       const historico = editId ? await getHistoricoVendas(db, editId) : [];
-      const precoAtualNum = parseNum(form.preco_venda);
+      const precoAtualNum = parseMoney(form.preco_venda);
       const margem_alvo = margemProduto != null ? margemProduto : ctx.margem_alvo;
 
       const result = await suggestPrice({
@@ -942,7 +973,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     // F2-J2-02: Number.isFinite guards para evitar NaN persistido no DB
     const margemRaw = parseDecimalBR(f.margem_lucro_produto);
     const margemSalvar = f.margem_lucro_produto.trim() !== '' && Number.isFinite(margemRaw) ? margemRaw / 100 : null;
-    const pvRaw = parseDecimalBR(f.preco_venda);
+    const pvRaw = parseMoneyBR(f.preco_venda);
     const pv = Number.isFinite(pvRaw) ? pvRaw : 0;
     const { lista: embsDeliveryToSave, primeiroId: embDeliveryIdToSave, primeiraQtd: embDeliveryQtdToSave } = embalagensDeliveryParaSalvar();
 
@@ -1025,7 +1056,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // F2-J2-02: Number.isFinite guards + fallback `?? 0` para campos numéricos
       const margemRaw = parseNum(form.margem_lucro_produto);
       const margemSalvar = form.margem_lucro_produto.trim() !== '' && Number.isFinite(margemRaw) ? margemRaw / 100 : null;
-      const pvRaw = parseDecimalBR(form.preco_venda);
+      const pvRaw = parseMoneyBR(form.preco_venda);
       const precoResolvido = resolverPrecoAoSalvar(Number.isFinite(pvRaw) ? pvRaw : 0, precoSugerido, { texto: form.preco_venda, editando: !!editId });
       const pv = precoResolvido.preco;
       const avisoPreco = avisoPrecoAoSalvar(precoResolvido, formatCurrency);
@@ -1307,6 +1338,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       />
                     </View>
                   </View>
+                )}
+                {configStatus === 'erro' && (
+                  <Text style={styles.precoHint} accessibilityRole="alert">
+                    Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
+                    <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => loadAuxData()} accessibilityRole="button">tente de novo</Text>.
+                  </Text>
                 )}
               </>
             );
@@ -1961,11 +1998,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 error={errors.preco_venda}
                 errorText="Informe o preço de venda"
               />
-              {form.preco_venda && parseNum(form.preco_venda) !== precoSugerido && precoSugerido > 0 && (
+              {form.preco_venda && parseMoney(form.preco_venda) !== precoSugerido && precoSugerido > 0 && (
                 <Text style={styles.precoHint}>
-                  {parseNum(form.preco_venda) > precoSugerido
-                    ? `Acima do sugerido (+${formatCurrency(parseNum(form.preco_venda) - precoSugerido)})`
-                    : `Abaixo do sugerido (${formatCurrency(parseNum(form.preco_venda) - precoSugerido)})`}
+                  {parseMoney(form.preco_venda) > precoSugerido
+                    ? `Acima do sugerido (+${formatCurrency(parseMoney(form.preco_venda) - precoSugerido)})`
+                    : `Abaixo do sugerido (${formatCurrency(parseMoney(form.preco_venda) - precoSugerido)})`}
+                </Text>
+              )}
+              {configStatus === 'erro' && (
+                <Text style={styles.precoHint} accessibilityRole="alert">
+                  Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
+                  <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => loadAuxData()} accessibilityRole="button">tente de novo</Text>.
                 </Text>
               )}
 
@@ -2067,7 +2110,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 // F2-J2-02: guards Number.isFinite + `?? 0` para preservar 0 quando vazio/inválido
                 const margemDupRaw = parseDecimalBR(f.margem_lucro_produto);
                 const margemVal = f.margem_lucro_produto && f.margem_lucro_produto.trim() !== '' && Number.isFinite(margemDupRaw) ? margemDupRaw / 100 : null;
-                const pvDupRaw = parseDecimalBR(f.preco_venda);
+                const pvDupRaw = parseMoneyBR(f.preco_venda);
                 const pvDup = Number.isFinite(pvDupRaw) ? pvDupRaw : 0;
                 const result = await db.runAsync(
                   `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades, tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado, temp_refrigerado, tempo_refrigerado, temp_ambiente, tempo_ambiente, modo_preparo, observacoes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -2152,7 +2195,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
               {/* Detailed breakdown in sidebar */}
               {temCustos && (() => {
-                const pv = parseNum(form.preco_venda) || 0;
+                const pv = parseMoney(form.preco_venda) || 0;
                 const divisor = tipoVenda !== 'unidade' ? (parseNum(form.rendimento_total) || 1) : (rendUn || 1);
                 const labelUnit = tipoVenda === 'kg' ? 'por kg' : tipoVenda === 'litro' ? 'por litro' : 'por unidade vendida';
                 const percInsumos = pv > 0 ? (custoInsumos / divisor) / pv : 0;

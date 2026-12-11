@@ -49,6 +49,59 @@ export function parseDecimalBROrZero(input) {
   return Number.isFinite(n) ? n : 0;
 }
 
+// ========== PARSER DE DINHEIRO (R$) ==========
+//
+// Auditoria 12/2026: parseDecimalBR('1.200') === 1.2. Para QUANTIDADE isso é
+// defensável ("1.500 kg" é ambíguo), mas para DINHEIRO "1.200" é mil e
+// duzentos — custos fixos e faturamentos foram gravados como R$ 1,20.
+// Regra: 1–3 dígitos (sem zero à esquerda) seguidos de grupos ".ddd" = milhar.
+// "12.50", "10.5", "0.500" e "2,125" continuam decimais.
+// Use em TODO campo de R$ (preço, valor pago, custo fixo, faturamento).
+// Quantidades seguem com parseDecimalBR.
+const RE_MILHAR_BR = /^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/;
+
+export function parseMoneyBR(input) {
+  if (input == null) return NaN;
+  // Número já calculado não é relido como texto (8.145 viraria 8145).
+  if (typeof input === 'number') return Number.isFinite(input) ? input : NaN;
+  let t = String(input).replace(/R\$/gi, '').replace(/\s+/g, '');
+  if (!t) return NaN;
+  if (RE_MILHAR_BR.test(t)) t = t.replace(/\./g, '');
+  return parseDecimalBR(t);
+}
+
+export function parseMoneyBROrZero(input) {
+  const n = parseMoneyBR(input);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Limpa o que a pessoa digita num campo de R$ SEM trocar ponto por vírgula
+ * (antes "1.200" virava "1,200" = R$ 1,20 enquanto digitava). Mantém dígitos,
+ * pontos (milhar) e a ÚLTIMA vírgula (decimal); pontos depois dela saem.
+ * O valor final é lido por parseMoneyBR.
+ */
+export function sanitizeMoneyTyping(raw) {
+  if (raw == null) return '';
+  const s = String(raw).replace(/[^0-9.,]/g, '');
+  const ultimaVirgula = s.lastIndexOf(',');
+  if (ultimaVirgula < 0) return s;
+  const inteiro = s.slice(0, ultimaVirgula).replace(/,/g, '');
+  const decimal = s.slice(ultimaVirgula + 1).replace(/[.,]/g, '');
+  return `${inteiro},${decimal}`;
+}
+
+/**
+ * Margem de lucro gravada → fração. 0 é uma escolha válida (vende sem lucro);
+ * só vazio/inválido cai no padrão de 15%. Antes `|| 0.15` trocava 0 por 15%
+ * no cadastro de produto, mas não no Financeiro nem no delivery.
+ */
+export function lucroOuPadrao(v, padrao = 0.15) {
+  if (v === null || v === undefined || v === '') return padrao;
+  const n = typeof v === 'number' ? v : parseDecimalBR(v);
+  return Number.isFinite(n) ? n : padrao;
+}
+
 // ========== SISTEMA DE UNIDADES ==========
 
 // Tipos de unidade e suas conversões para a base (g, mL, un)
@@ -405,7 +458,7 @@ export function buildPricingConfig({ cfgs, fixas, vars, fat } = {}) {
     ? mesesComFat.reduce((a, f) => a + _safeNum(f.valor), 0) / mesesComFat.length
     : 0;
   const despFixasPerc = calcDespesasFixasPercentual(totalFixas, fatMedio);
-  const lucroDesejado = _safeNum(cfg.lucro_desejado) || 0.15;
+  const lucroDesejado = lucroOuPadrao(cfg.lucro_desejado);
   return {
     despFixasPerc,
     despVarPerc,

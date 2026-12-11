@@ -20,7 +20,7 @@ import { Feather } from '@expo/vector-icons';
 import { Alert } from 'react-native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseDecimalBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 import { isMargemBaixa } from '../utils/margemMeta';
 import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
 import { buildContextoFinanceiro, normalizePlataforma, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
@@ -172,7 +172,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   }
 
   async function salvarComoPrecoDelivery() {
-    const num = parseDecimalBR(precoEscolhido);
+    const num = parseMoneyBR(precoEscolhido);
     if (!Number.isFinite(num) || num <= 0) return;
     // Planos: simular é livre; gravar o preço por plataforma é Pro.
     if (!hasFeature('delivery')) {
@@ -228,7 +228,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   // Vem pronto do carregar() — é o MESMO R$ que a sugestão "MESMO LUCRO" persegue.
   const precoBalcaoNum = safe(prod.preco_venda);
   const lucroLiqBalcaoR = lucroLiqBalcaoReais || 0;
-  const numEscolhido = parseDecimalBR(precoEscolhido);
+  const numEscolhido = parseMoneyBR(precoEscolhido);
   const precoValido = Number.isFinite(numEscolhido) && numEscolhido > 0;
 
   // Sessão 28.33: migrado pra normalizePlataforma — antes lia campos legacy direto

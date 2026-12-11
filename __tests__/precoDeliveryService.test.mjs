@@ -74,3 +74,12 @@ test('carregarPrecosDeliveryMap — chave "produto-plataforma" → número; tole
   assert.deepEqual(await carregarPrecosDeliveryMap(null), {});
   assert.deepEqual(await carregarPrecosDeliveryMap(mockDb({ fail: new Error('x') })), {});
 });
+
+test('preço com ponto de milhar: "1.200" e "1.200,50" são mil e duzentos (auditoria 12/2026)', async () => {
+  const db = mockDb({ existing: [] });
+  await upsertPrecoDelivery(db, { produtoId: 5, plataformaId: 2, precoVenda: '1.200' });
+  assert.deepEqual(db.calls[1].params, [5, 2, 1200]);
+  const db2 = mockDb({ existing: [] });
+  await upsertPrecoDelivery(db2, { produtoId: 5, plataformaId: 2, precoVenda: '1.200,50' });
+  assert.deepEqual(db2.calls[1].params, [5, 2, 1200.5]);
+});
