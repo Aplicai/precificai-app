@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
@@ -16,6 +16,8 @@ import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { formatQtdLista } from '../utils/listaComprasFormat';
+import { recuoFlutuante } from '../utils/recuoFlutuante';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const CATEGORY_COLORS = [
   '#004d47', '#265bb0', '#e3b842', '#e3704d', '#6a4fb0',
@@ -35,6 +37,9 @@ function normalizeStr(str) {
 // antes de empurrar a quantidade.
 const WEB_NOME_TRUNCADO = { display: 'flex', flex: 1, minWidth: 0, overflow: 'hidden' };
 
+// Área de toque dos botões +/− (vertical: sem invadir o campo do lado).
+const QTY_HIT_SLOP = { top: 4, bottom: 4, left: 2, right: 2 };
+
 function escapeHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -45,7 +50,8 @@ export default function ListaComprasScreen({ navigation }) {
   const { isCompact, rowMinHeight, titleFontSize, listItemSubtitleFontSize, cardPadding } = useListDensity();
   // Sessão 28.55: BottomTab no mobile ocupa ~86px (com safe-area no iPhone).
   // Garante folga pro sticky footer não sobrepor a tab. Desktop sem tab → 16px.
-  const bottomOffset = isMobile ? 86 : 16;
+  // App instalado: a tela já termina acima da tab bar — só a folga normal.
+  const bottomOffset = recuoFlutuante({ plataforma: Platform.OS, isMobile, folga: 16 });
   const [produtos, setProdutos] = useState([]);
   const [quantidades, setQuantidades] = useState({});
   const [lista, setLista] = useState(null);
@@ -58,6 +64,24 @@ export default function ListaComprasScreen({ navigation }) {
   const [gerarError, setGerarError] = useState(null);
   // Sessão 28.53 — toast de feedback para gerar lista / exportar PDF
   const [toast, setToast] = useState(null);
+  // Auditoria Play 12/2026: o resultado de "Gerar lista" aparecia no fim da tela,
+  // fora da vista. Depois de gerar, a rolagem desce até ele quando ele tiver layout.
+  const scrollRef = useRef(null);
+  const resultadoYRef = useRef(null);
+  const rolarParaResultadoRef = useRef(false);
+  const rolarAte = useCallback((y) => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo?.({ y: Math.max(0, y - spacing.sm), animated: true });
+    });
+  }, []);
+  const onLayoutResultado = useCallback((e) => {
+    const y = e?.nativeEvent?.layout?.y;
+    if (!Number.isFinite(y)) return;
+    resultadoYRef.current = y;
+    if (!rolarParaResultadoRef.current) return;
+    rolarParaResultadoRef.current = false;
+    rolarAte(y);
+  }, [rolarAte]);
   // Planos: escolher produtos e quantidades é livre; "Gerar lista" e o PDF são Pro.
   const { hasFeature } = usePlan();
   const [upgradeModal, setUpgradeModal] = useState(null);
@@ -316,6 +340,10 @@ export default function ListaComprasScreen({ navigation }) {
         return a.localeCompare(b);
       });
 
+      // 1ª geração: rola no onLayout do cartão. Gerar de novo (cartão já na tela):
+      // rola já para a posição conhecida; se o tamanho mudar, o onLayout corrige.
+      rolarParaResultadoRef.current = true;
+      if (resultadoYRef.current != null) setTimeout(() => rolarAte(resultadoYRef.current), 50);
       setLista({ grouped, categorias, custoTotal, totalItems: items.length });
       // Sessão 28.53 — feedback após gerar lista
       setToast({ message: `Lista gerada · ${items.length} ${items.length === 1 ? 'item' : 'itens'}`, icon: 'shopping-cart' });
@@ -438,7 +466,13 @@ export default function ListaComprasScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: isMobile ? 200 : 100 }]}>
+      <TelaComTeclado>
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.content, { paddingBottom: isMobile ? 200 : 100 }]}
+        keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
+      >
         <ProPreviewBanner
           feature="lista_compras"
           tela="Lista de Compras"
@@ -540,6 +574,7 @@ export default function ListaComprasScreen({ navigation }) {
                           <View style={styles.qtyGroup}>
                             <TouchableOpacity
                               style={isDesktop ? styles.qtyBtnSm : styles.qtyBtn}
+                              hitSlop={QTY_HIT_SLOP}
                               onPress={() => {
                                 const cur = parseInt(quantidades[p.id]) || 0;
                                 if (cur > 0) setQtd(p.id, String(cur - 1));
@@ -559,6 +594,7 @@ export default function ListaComprasScreen({ navigation }) {
                             />
                             <TouchableOpacity
                               style={isDesktop ? styles.qtyBtnSm : styles.qtyBtn}
+                              hitSlop={QTY_HIT_SLOP}
                               onPress={() => {
                                 const cur = parseInt(quantidades[p.id]) || 0;
                                 setQtd(p.id, String(cur + 1));
@@ -581,7 +617,7 @@ export default function ListaComprasScreen({ navigation }) {
 
         {/* Results */}
         {lista && (
-          <View style={styles.resultCard}>
+          <View style={styles.resultCard} onLayout={onLayoutResultado}>
             <View style={styles.resultHeader}>
               <Feather name="check-circle" size={18} color={colors.success} />
               <Text style={styles.resultTitle}>
@@ -647,6 +683,7 @@ export default function ListaComprasScreen({ navigation }) {
           </View>
         )}
       </ScrollView>
+      </TelaComTeclado>
 
       {/* Sticky bottom CTA — Gerar Lista */}
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">
@@ -746,14 +783,15 @@ const styles = StyleSheet.create({
   // texto reduza/quebre antes de empurrar o grupo de qty.
   produtoNome: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text, marginRight: 12 },
   // qtyGroup tem flexShrink:0 + minWidth pra nunca colapsar.
-  qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, minWidth: 128 },
+  // Auditoria Play 12/2026: +/− de 32 era pequeno para o dedo — 40 visível + hitSlop vertical (48).
+  qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, minWidth: 136 },
   qtyBtn: {
-    width: 32, height: 32, borderRadius: 16,
+    width: 40, height: 40, borderRadius: 20,
     backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   qtyInput: {
-    width: 48, height: 32, borderWidth: 1, borderColor: colors.border,
+    width: 48, height: 40, borderWidth: 1, borderColor: colors.border,
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: fonts.small, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
   },
