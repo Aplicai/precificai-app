@@ -23,9 +23,11 @@ const DIA_MS = 24 * 60 * 60 * 1000;
  * @returns {null | { dias: number, venceEm: Date }}
  *   `dias` = dias inteiros que faltam (0 = vence hoje). null = não avisar.
  */
-export function calcAvisoVencimento({ ciclo, status, expiresAt, agora, diasAviso = DIAS_DE_AVISO } = {}) {
+export function calcAvisoVencimento({ ciclo, status, expiresAt, agora, diasAviso = DIAS_DE_AVISO, origem = null } = {}) {
   // Só o anual: é o único ciclo sem débito automático.
   if (ciclo !== 'anual') return null;
+  // Assinatura da Google Play / App Store renova sozinha (anual também).
+  if (origem === 'google_play' || origem === 'app_store') return null;
   // Cancelado já sabe que vai acabar; quem cancelou não quer lembrete de pagar.
   if (status !== 'active' && status !== 'past_due') return null;
   if (!expiresAt) return null; // vitalício
@@ -54,7 +56,9 @@ export function textoPrazo(dias) {
  * o anual (Pix) não tem débito automático, então "Renova em" prometia algo
  * que não acontece. `venc` já formatado (dd/mm/aaaa) ou vazio = vitalício.
  */
-export function textoValidadePlano({ ciclo, venc } = {}) {
+export function textoValidadePlano({ ciclo, venc, origem = null } = {}) {
   if (!venc) return 'Acesso vitalício';
-  return ciclo === 'mensal' ? `Renova em ${venc}` : `Válido até ${venc}`;
+  // Na loja o anual também renova sozinho.
+  const renova = ciclo === 'mensal' || origem === 'google_play' || origem === 'app_store';
+  return renova ? `Renova em ${venc}` : `Válido até ${venc}`;
 }

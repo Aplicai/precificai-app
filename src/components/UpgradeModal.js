@@ -5,7 +5,10 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { PLAN_LABELS, PLAN_PRICES, PLAN_PRICES_ANNUAL, PLAN_BENEFITS } from '../config/plans';
 import { startCheckout, verificarAtivacao, abrirNovaAba, marcaPlanoLocal } from '../services/checkout';
 import usePlan from '../hooks/usePlan';
-import { podeVenderNoApp, mensagemRecursoSemVenda } from '../utils/vendaNoApp';
+import { podeVenderNoApp, vendePelaLoja, mensagemRecursoSemVenda } from '../utils/vendaNoApp';
+import { buscarPlanosDaLoja, comprarNaLoja, restaurarCompras } from '../services/assinaturaLoja';
+import { syncPlanFromServer, getSubscriptionInfo as getInfoAssinatura } from '../hooks/usePlan';
+import { abrirTermosCompletos, abrirPoliticaCompleta } from '../config/textosLegais';
 
 /**
  * UpgradeModal — popup de upgrade reutilizável (Fase 0).
@@ -26,7 +29,9 @@ import { podeVenderNoApp, mensagemRecursoSemVenda } from '../utils/vendaNoApp';
  *   onSubscribe   fn — ação do botão "Assinar" (Fase 1: checkout Asaas). Stub por ora.
  *   nativeTitle / nativeMessage — textos do app instalado (opcionais).
  *
- * App instalado (podeVenderNoApp() === false, Google Play / App Store): nada de
+ * Android com a Google Play (vendePelaLoja()): UpgradeModalLoja — preço que a
+ * loja mostra, compra pela Google, "Restaurar compras". Nada de Asaas.
+ * App instalado sem loja (podeVenderNoApp() === false, iOS hoje): nada de
  * preço, ciclo, botão de assinar ou link de pagamento. Só explica que o recurso
  * faz parte do Pro e que a assinatura pelo app chega em breve.
  */
@@ -52,6 +57,19 @@ export default function UpgradeModal({
         title={nativeTitle || title}
         message={nativeMessage}
         highlights={highlights}
+      />
+    );
+  }
+  if (vendePelaLoja()) {
+    return (
+      <UpgradeModalLoja
+        visible={visible}
+        onClose={onClose}
+        requiredPlan={requiredPlan}
+        title={title}
+        message={message}
+        highlights={highlights}
+        ctaLabel={ctaLabel}
       />
     );
   }
@@ -110,6 +128,227 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
               accessibilityLabel="Entendi"
             >
               <Text style={styles.btnPrimaryText}>Entendi</Text>
+            </Pressable>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/**
+ * Android: assinatura pela Google Play (RevenueCat). O preço vem da loja (moeda
+ * e impostos da conta Google da pessoa); o anual abre selecionado. Depois da
+ * compra o servidor confere no RevenueCat e grava em `subscriptions`; o modal
+ * fecha quando o plano pago chega pelo syncPlanFromServer.
+ */
+function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, message, highlights, ctaLabel }) {
+  const planLabel = PLAN_LABELS[requiredPlan] || 'Pro';
+  const benefits = (highlights && highlights.length > 0) ? highlights : (PLAN_BENEFITS[requiredPlan] || []);
+  const [planos, setPlanos] = useState(null); // { mensal, anual, economiaPct }
+  const [carregando, setCarregando] = useState(false);
+  const [ciclo, setCiclo] = useState('anual');
+  const [comprando, setComprando] = useState(false);
+  const [restaurando, setRestaurando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [recado, setRecado] = useState('');
+
+  const carregar = async () => {
+    setErro('');
+    setCarregando(true);
+    const r = await buscarPlanosDaLoja();
+    setCarregando(false);
+    if (!r.ok) { setPlanos(null); setErro(r.erro || 'Os planos não carregaram.'); return; }
+    setPlanos(r);
+    setCiclo(r.anual ? 'anual' : 'mensal');
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    setRecado('');
+    carregar();
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Espera o servidor gravar a assinatura (webhook ou a conferência pedida pelo app).
+  const esperarPlanoPago = async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await syncPlanFromServer();
+      const { status, expiresAt } = getInfoAssinatura();
+      const valido = !expiresAt || new Date(expiresAt) > new Date();
+      if ((status === 'active' || status === 'past_due' || status === 'canceled') && valido && status) return true;
+      await new Promise((ok) => setTimeout(ok, 2000));
+    }
+    return false;
+  };
+
+  const assinar = async () => {
+    const escolhido = ciclo === 'anual' ? planos?.anual : planos?.mensal;
+    if (!escolhido) return;
+    setErro('');
+    setRecado('');
+    setComprando(true);
+    const r = await comprarNaLoja(escolhido.pacote);
+    if (!r.ok) {
+      setComprando(false);
+      if (r.cancelado) return;
+      if (r.pendente) { setRecado(r.erro); return; }
+      setErro(r.erro || 'Não foi possível concluir a assinatura.');
+      return;
+    }
+    const liberou = await esperarPlanoPago();
+    setComprando(false);
+    if (liberou) { if (onClose) onClose(); return; }
+    setRecado('Compra feita! A liberação do Pro pode levar até 1 minuto. Pode fechar: o app avisa quando entrar.');
+  };
+
+  const restaurar = async () => {
+    setErro('');
+    setRecado('');
+    setRestaurando(true);
+    const r = await restaurarCompras();
+    if (!r.ok) { setRestaurando(false); setErro(r.erro || 'Não foi possível restaurar.'); return; }
+    if (!r.ativo) { setRestaurando(false); setRecado('Não encontramos uma assinatura ativa nesta conta da Google Play.'); return; }
+    const liberou = await esperarPlanoPago();
+    setRestaurando(false);
+    if (liberou) { if (onClose) onClose(); return; }
+    setRecado('Assinatura encontrada. A liberação pode levar até 1 minuto.');
+  };
+
+  const ocupado = comprando || restaurando;
+  const escolhido = ciclo === 'anual' ? planos?.anual : planos?.mensal;
+
+  return (
+    <Modal visible={!!visible} transparent animationType="fade" onRequestClose={ocupado ? undefined : onClose}>
+      <Pressable style={styles.overlay} onPress={ocupado ? undefined : onClose}>
+        <Pressable style={styles.card} onPress={() => {}}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
+            <View style={styles.header}>
+              <View style={styles.iconCircle}>
+                <Feather name="lock" size={22} color="#fff" />
+              </View>
+              <View style={styles.planTag}>
+                <Feather name="zap" size={11} color={colors.primary} />
+                <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.title}>{title || `Assine o ${planLabel}`}</Text>
+            {!!message && <Text style={styles.message}>{message}</Text>}
+
+            <View style={styles.benefitsCard}>
+              <Text style={styles.benefitsTitle}>O que você desbloqueia com o {planLabel}</Text>
+              {benefits.map((b, i) => (
+                <View key={i} style={styles.benefitRow}>
+                  <View style={styles.benefitCheck}>
+                    <Feather name="check" size={12} color="#fff" />
+                  </View>
+                  <Text style={styles.benefitText}>{b}</Text>
+                </View>
+              ))}
+            </View>
+
+            {carregando && (
+              <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={colors.primary} />
+              </View>
+            )}
+
+            {!carregando && planos && (
+              <View style={styles.cycleRow}>
+                {!!planos.mensal && (
+                  <Pressable
+                    style={[styles.cycleCard, ciclo === 'mensal' && styles.cycleCardActive]}
+                    onPress={() => setCiclo('mensal')}
+                    disabled={ocupado}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ciclo === 'mensal' }}
+                    accessibilityLabel={`Mensal, ${planos.mensal.preco} por mês`}
+                  >
+                    <Text style={[styles.cycleLabel, ciclo === 'mensal' && styles.cycleLabelActive]}>Mensal</Text>
+                    <Text style={[styles.cyclePrice, ciclo === 'mensal' && styles.cyclePriceActive]}>
+                      {planos.mensal.preco}<Text style={styles.cyclePer}>/mês</Text>
+                    </Text>
+                    <Text style={styles.cycleHint}>renova todo mês</Text>
+                  </Pressable>
+                )}
+                {!!planos.anual && (
+                  <Pressable
+                    style={[styles.cycleCard, ciclo === 'anual' && styles.cycleCardActive]}
+                    onPress={() => setCiclo('anual')}
+                    disabled={ocupado}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ciclo === 'anual' }}
+                    accessibilityLabel={`Anual, ${planos.anual.preco} por ano`}
+                  >
+                    {!!planos.economiaPct && (
+                      <View style={styles.cycleBadge}><Text style={styles.cycleBadgeText}>-{planos.economiaPct}%</Text></View>
+                    )}
+                    <Text style={[styles.cycleLabel, ciclo === 'anual' && styles.cycleLabelActive]}>Anual</Text>
+                    <Text style={[styles.cyclePrice, ciclo === 'anual' && styles.cyclePriceActive]}>
+                      {planos.anual.preco}<Text style={styles.cyclePer}>/ano</Text>
+                    </Text>
+                    <Text style={styles.cycleHint}>
+                      {planos.anual.porMes ? `${planos.anual.porMes}/mês` : 'renova todo ano'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {!!erro && <Text style={styles.errText}>{erro}</Text>}
+            {!!recado && <Text style={styles.recado}>{recado}</Text>}
+
+            {!carregando && !planos ? (
+              <Pressable
+                style={({ pressed }) => [styles.btnPrimary, pressed && { opacity: 0.85 }]}
+                onPress={carregar}
+                accessibilityRole="button"
+              >
+                <Feather name="refresh-cw" size={16} color="#fff" />
+                <Text style={styles.btnPrimaryText}>Tentar de novo</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                style={({ pressed }) => [styles.btnPrimary, (pressed || ocupado || carregando) && { opacity: 0.85 }]}
+                onPress={assinar}
+                disabled={ocupado || carregando || !escolhido}
+                accessibilityRole="button"
+                accessibilityLabel={ctaLabel || `Assinar plano ${planLabel}`}
+              >
+                {comprando ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Feather name="zap" size={16} color="#fff" />
+                    <Text style={styles.btnPrimaryText}>{ctaLabel || `Assinar ${planLabel}`}</Text>
+                  </>
+                )}
+              </Pressable>
+            )}
+
+            {/* Transparência exigida pela Google Play: renovação automática e como cancelar. */}
+            <Text style={styles.lojaAviso}>
+              {escolhido
+                ? `${escolhido.preco} por ${ciclo === 'anual' ? 'ano' : 'mês'}, cobrado pela Google Play. `
+                : 'Cobrança pela Google Play. '}
+              A assinatura renova sozinha até você cancelar em Play Store › Pagamentos e assinaturas. Cancelando, o acesso continua até o fim do período pago.
+            </Text>
+            <View style={styles.lojaLinks}>
+              <Pressable onPress={abrirTermosCompletos} accessibilityRole="link" hitSlop={8}>
+                <Text style={styles.lojaLink}>Termos de uso</Text>
+              </Pressable>
+              <Text style={styles.lojaLinkSep}>·</Text>
+              <Pressable onPress={abrirPoliticaCompleta} accessibilityRole="link" hitSlop={8}>
+                <Text style={styles.lojaLink}>Privacidade</Text>
+              </Pressable>
+              <Text style={styles.lojaLinkSep}>·</Text>
+              <Pressable onPress={restaurar} disabled={ocupado} accessibilityRole="button" hitSlop={8}>
+                <Text style={styles.lojaLink}>{restaurando ? 'Restaurando…' : 'Restaurar compras'}</Text>
+              </Pressable>
+            </View>
+
+            <Pressable style={styles.btnSecondary} onPress={onClose} disabled={ocupado} accessibilityRole="button">
+              <Text style={styles.btnSecondaryText}>Agora não</Text>
             </Pressable>
           </ScrollView>
         </Pressable>
@@ -346,6 +585,30 @@ function UpgradeModalVenda({
 }
 
 const styles = StyleSheet.create({
+  lojaAviso: {
+    fontSize: 11,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+    lineHeight: 16,
+    marginTop: spacing.sm,
+    textAlign: 'center',
+  },
+  lojaLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.xs,
+  },
+  lojaLink: {
+    fontSize: 12,
+    fontFamily: fontFamily.medium,
+    color: colors.primary,
+    textDecorationLine: 'underline',
+    paddingVertical: 6,
+  },
+  lojaLinkSep: { fontSize: 12, color: colors.textSecondary },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.55)',

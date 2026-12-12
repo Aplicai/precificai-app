@@ -23,7 +23,29 @@ export function urlSuporte(assunto = 'Ajuda com minha conta') {
 }
 
 /** Textos e cor do aviso para a situação atual; null = nada a avisar. */
-export function montarAviso(acesso, planStatus, planExpiresAt, vende = true) {
+export function montarAviso(acesso, planStatus, planExpiresAt, vende = true, origem = null) {
+  // Assinatura da Google Play com a cobrança recusada: quem resolve é a loja
+  // (trocar o cartão lá). Assinar de novo aqui daria "já assinado".
+  const daLoja = origem === 'google_play' || origem === 'app_store';
+  if (daLoja) {
+    const pfLoja = acesso.modo === 'leitura'
+      ? (acesso.motivo === 'pagamento_falhou' ? { expirou: true } : null)
+      : calcPagamentoFalhou({ status: planStatus, expiresAt: planExpiresAt });
+    if (pfLoja) {
+      const venc = !pfLoja.expirou && pfLoja.venceEm ? pfLoja.venceEm.toLocaleDateString('pt-BR') : '';
+      const faixa = pfLoja.expirou
+        ? 'O pagamento na Google Play não passou e a conta está só para leitura.'
+        : `O pagamento na Google Play não passou. O Pro continua${venc ? ` até ${venc}` : ' por poucos dias'}.`;
+      return {
+        tom: 'erro',
+        faixa,
+        titulo: 'O pagamento na Google Play não passou',
+        mensagem: `${faixa} Atualize a forma de pagamento em Play Store › Pagamentos e assinaturas.`,
+        popupDiario: false,
+        loja: true,
+      };
+    }
+  }
   if (acesso.modo === 'leitura') {
     if (acesso.motivo === 'pagamento_falhou') {
       if (!vende) {

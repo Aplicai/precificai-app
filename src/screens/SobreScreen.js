@@ -6,7 +6,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import appJson from '../../app.json';
-import { podeVenderNoApp } from '../utils/vendaNoApp';
+import { podeVenderNoApp, vendePeloSite } from '../utils/vendaNoApp';
 
 // Mesma fonte do rodapé de Configurações (app.json). Antes o fallback era '2.0.0'.
 const VERSION = Constants?.expoConfig?.version || Constants?.manifest?.version || appJson?.expo?.version || '';
@@ -143,7 +143,7 @@ export default function SobreScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Contato e Suporte</Text>
         {/* App instalado: sem link para o site (lá tem os planos; política das lojas). */}
-        {podeVenderNoApp() && (
+        {vendePeloSite() && (
         <TouchableOpacity
           style={styles.linkRow}
           onPress={() => handleLink('https://www.precificaiapp.com')}

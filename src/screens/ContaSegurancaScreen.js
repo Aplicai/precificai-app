@@ -17,6 +17,8 @@ import UpgradeModal from '../components/UpgradeModal';
 import { validatePassword } from '../utils/passwordPolicy';
 import { captureException } from '../utils/errorReporter';
 import { textoValidadePlano } from '../utils/avisoVencimento';
+import { assinaturaDaLoja } from '../utils/lojaRegras';
+import { abrirAssinaturasDaLoja } from '../services/assinaturaLoja';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
 import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { contaTemSenha, sessaoRecente } from '../utils/contaProvedor';
@@ -65,7 +67,9 @@ export default function ContaSegurancaScreen({ navigation }) {
   // e a exclusão confirma com EXCLUIR + login recente (exigência da Play: excluir
   // a conta tem que ser possível dentro do app).
   const temSenha = contaTemSenha(user);
-  const { plano, planStatus, planExpiresAt, planCiclo, acesso } = usePlan();
+  const { plano, planStatus, planExpiresAt, planCiclo, planOrigem, acesso } = usePlan();
+  // Assinatura feita pela Google Play: ver/cancelar é na Play Store (o app não cancela).
+  const daLoja = assinaturaDaLoja(planOrigem);
   // Teste grátis (10/12/2026): no teste o plano efetivo é 'pro', mas a pessoa
   // NÃO paga. Card pago, "Acesso vitalício" e "Cancelar plano" só para quem paga.
   // Modo 'legado' (servidor ainda sem a regra / sem resposta) mantém a regra
@@ -332,6 +336,12 @@ export default function ContaSegurancaScreen({ navigation }) {
   }
 
   async function handleCancelPlan() {
+    if (daLoja) {
+      // Google Play: cancelar só pela loja (o RevenueCat avisa o servidor).
+      const abriu = await abrirAssinaturasDaLoja();
+      if (!abriu) Alert.alert('Assinatura', 'Abra a Play Store › Pagamentos e assinaturas › Assinaturas para ver ou cancelar.');
+      return;
+    }
     const planLabel = PLAN_LABELS[plano] || 'pago';
     const aviso = `Você continua com acesso até o fim do período já pago. Não haverá novas cobranças.`;
     let proceed;
@@ -501,7 +511,7 @@ export default function ContaSegurancaScreen({ navigation }) {
               <View style={styles.planNoticeRow}>
                 <Feather name="calendar" size={14} color={colors.textSecondary} />
                 <Text style={styles.planNoticeText}>
-                  {textoValidadePlano({ ciclo: planCiclo, venc })}
+                  {textoValidadePlano({ ciclo: planCiclo, venc, origem: planOrigem })}
                 </Text>
               </View>
             )}
@@ -650,7 +660,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           accessibilityHint="Você mantém o acesso até o fim do período já pago"
         >
           <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, textDecorationLine: 'underline' }}>
-            {cancelling ? 'Cancelando…' : 'Cancelar plano'}
+            {cancelling ? 'Cancelando…' : (daLoja ? 'Ver ou cancelar na Google Play' : 'Cancelar plano')}
           </Text>
         </TouchableOpacity>
       )}
