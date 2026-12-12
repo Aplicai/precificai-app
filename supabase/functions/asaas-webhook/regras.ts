@@ -209,6 +209,7 @@ export function linhaDaAcao(acao: Acao, conf: Extract<Conferido, { ok: true }>, 
         status: 'active',
         asaas_customer_id: conf.customerId,
         asaas_subscription_id: conf.subscriptionId,
+        origem: 'asaas',
       };
     case 'atraso':
       return { user_id: userId, status: 'past_due' };
