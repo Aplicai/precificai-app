@@ -9,9 +9,13 @@ import type { Estagio } from './layout.ts';
 
 export const FROM_SIMPLES = 'Erick, do Precificaí <contato@precificaiapp.com>';
 
-/** Mesma pessoa, mesma versão no d1 e no d3: pelo último caractere do id (hex). */
-export function versaoAB(userId: string): 'simples' | 'design' {
-  return parseInt(userId.slice(-1), 16) % 2 === 1 ? 'simples' : 'design';
+/**
+ * Teste A/B encerrado em 15/12/2026: a versão simples também caía em Promoções e não
+ * trouxe mais gente de volta (simples 3,1% voltaram ao app em 7 dias × layout 4,8%).
+ * Todo mundo recebe o layout; `montarSimples` fica para amostras ({ teste: { simples: true } }).
+ */
+export function versaoAB(_userId: string): 'simples' | 'design' {
+  return 'design';
 }
 
 interface Texto { assunto: string; paragrafos: string[]; cta: string }
