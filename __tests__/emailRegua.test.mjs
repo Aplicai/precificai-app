@@ -125,11 +125,8 @@ test('simples: toda etapa × d1/d3 × plano renderiza sem texto quebrado, sem im
   }
 });
 
-test('simples: A/B fixo por pessoa e dividido ao meio', () => {
-  assert.equal(versaoAB('0000-…-a1'), 'simples');
-  assert.equal(versaoAB('0000-…-a2'), 'design');
-  const hex = '0123456789abcdef'.split('');
-  assert.equal(hex.filter((h) => versaoAB(`x${h}`) === 'simples').length, 8);
+test('A/B encerrado: todo mundo recebe a versão com layout', () => {
+  for (const h of '0123456789abcdef') assert.equal(versaoAB(`x${h}`), 'design');
 });
 
 test('simples: nome do negócio é escapado', () => {
