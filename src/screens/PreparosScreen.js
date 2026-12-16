@@ -461,7 +461,7 @@ export default function PreparosScreen({ navigation }) {
         totalRefs += deps.total;
       }
       if (totalRefs > 0) {
-        mensagemExtra = `${totalRefs} referência${totalRefs === 1 ? '' : 's'} ${totalRefs === 1 ? 'será afetada' : 'serão afetadas'} (produtos perderão a receita base do CMV).`;
+        mensagemExtra = `${totalRefs} referência${totalRefs === 1 ? '' : 's'} ${totalRefs === 1 ? 'será afetada' : 'serão afetadas'} (os produtos perdem essa receita base no custo).`;
       }
     } catch (e) {
       console.error('[PreparosScreen.solicitarExclusaoEmMassa.deps]', e);

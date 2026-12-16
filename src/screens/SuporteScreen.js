@@ -63,7 +63,7 @@ const FAQ_ITEMS = [
   },
   {
     question: 'Preciso cadastrar todos os ingredientes?',
-    answer: 'Sim, quanto mais completo o cadastro, mais preciso será o cálculo do CMV. Comece pelos itens de maior impacto no custo e vá adicionando aos poucos. Use o Kit de Início para agilizar.',
+    answer: 'Sim, quanto mais completo o cadastro, mais preciso será o cálculo do custo. Comece pelos itens de maior impacto no custo e vá adicionando aos poucos. Use o Kit de Início para agilizar.',
   },
   {
     question: 'O que é o Kit de Início e como funciona?',
@@ -76,8 +76,8 @@ const FAQ_ITEMS = [
     answer: 'O Precificaí calcula automaticamente usando a fórmula: Preço = Custo / (1 - Margem% - Desp.Fixas% - Desp.Variáveis%). Configure sua margem desejada no Financeiro e o preço sugerido aparece em cada produto.',
   },
   {
-    question: 'O que é CMV e qual a porcentagem ideal?',
-    answer: 'CMV (Custo de Mercadoria Vendida) é quanto você gasta em ingredientes por produto. O ideal para alimentação é entre 28% e 35% do preço de venda. Acima de 35% indica que seus preços estão baixos ou seus custos altos.',
+    question: 'Quanto do preço pode ir para ingredientes? (o tal do CMV)',
+    answer: 'É quanto você gasta em ingredientes por produto (nos livros de gestão, CMV: Custo de Mercadoria Vendida). O ideal para alimentação é entre 28% e 35% do preço de venda. Acima de 35% indica que seus preços estão baixos ou seus custos altos.',
   },
   {
     question: 'Qual a diferença entre margem e markup?',

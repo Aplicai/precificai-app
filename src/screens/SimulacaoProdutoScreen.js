@@ -356,7 +356,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             <Text style={styles.compTitle}>Composição com este preço:</Text>
             {[
               { label: 'Preço cobrado', val: numEscolhido, color: colors.text, bold: true },
-              { label: embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem (CMV)', val: -cmvDelivery, color: colors.error },
+              { label: embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem', val: -cmvDelivery, color: colors.error },
               { label: `Custos fixos (${formatPercentBR((contexto.fixoPerc || 0) * 100, 1)})`, val: -valFixos, color: colors.error },
               { label: `Imposto (${formatPercentBR((contexto.impostoPerc || 0) * 100, 1)})`, val: -valImposto, color: colors.error },
               { label: `Comissão plataforma (${formatPercentBR(comissaoPct * 100, 1)})`, val: -valComissao, color: colors.error },

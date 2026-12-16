@@ -109,7 +109,7 @@ export function calcResultadoDelivery({ precoVenda, custoUnit, plat }) {
     receitaLiq, lucro, margem,
     inviavel,
     motivoInviavel: inviavel
-      ? (receitaLiq < 0 ? 'Descontos + comissão > preço' : 'Lucro negativo (receita líquida < CMV)')
+      ? (receitaLiq < 0 ? 'Descontos + comissão > preço' : 'Lucro negativo (o que sobra não paga os ingredientes)')
       : null,
   };
 }

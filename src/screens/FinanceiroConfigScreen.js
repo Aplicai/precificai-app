@@ -761,10 +761,10 @@ export default function FinanceiroConfigScreen() {
           <View style={s.kpiCard}>
             <Text style={[s.kpiValue, !markupValido && s.kpiValueNaoFecha]}>{markupDisplay}</Text>
             <View style={s.kpiLabelRow}>
-              <Text style={s.kpiLabel}>Mark-up</Text>
+              <Text style={s.kpiLabel}>Multiplicador do custo</Text>
               <InfoTooltip
                 title="Como o mark-up é calculado"
-                text={'Mark-up = 1 / (1 - custos fixos % - custos por venda % - margem de lucro %).\n\nPreço de venda = custo dos ingredientes x mark-up.'}
+                text={'Quantas vezes o custo dos ingredientes vira preço de venda (o mark-up).\n\nConta: 1 / (1 - custos do mês % - custos por venda % - margem de lucro %).\n\nPreço de venda = custo dos ingredientes x multiplicador.'}
               />
             </View>
           </View>
@@ -912,7 +912,7 @@ export default function FinanceiroConfigScreen() {
       <View style={s.markupPreview}>
         <Feather name="zap" size={13} color={colors.accent} />
         <Text style={s.markupPreviewText}>
-          {markupValido ? 'Mark-up resultante: ' : ''}<Text style={{ fontWeight: '800', color: markupValido ? colors.primary : colors.error }}>{markupDisplay}</Text>
+          {markupValido ? 'Multiplicador do custo: ' : ''}<Text style={{ fontWeight: '800', color: markupValido ? colors.primary : colors.error }}>{markupDisplay}</Text>
         </Text>
       </View>
     );

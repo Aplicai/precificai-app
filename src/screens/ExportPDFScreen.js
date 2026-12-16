@@ -871,7 +871,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
         <div class="section-title">Resumo de Custos</div>
         <div class="resumo-grid">
           <div class="resumo-item">
-            <span class="resumo-label">Custo dos itens (CMV)</span>
+            <span class="resumo-label">Custo dos itens</span>
             <span class="resumo-value">${fmtCur(cmv)}</span>
           </div>
           <div class="resumo-item">
@@ -935,7 +935,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
         <div class="composicao-grid">
           <div class="comp-item">
             <div class="comp-bar" style="width:${Math.min(cmvPerc * 100, 100)}%; background-color:#e3704d;"></div>
-            <span class="comp-label">Custo dos itens (CMV)</span>
+            <span class="comp-label">Custo dos itens</span>
             <span class="comp-value">${fmtPct(cmvPerc)}</span>
           </div>
           <div class="comp-item">

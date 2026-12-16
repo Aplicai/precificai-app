@@ -81,7 +81,7 @@ const QUADRANTES = {
     bg: '#E8F5E9',
     border: '#4CAF50',
     significado:
-      'Vendem muito mas a margem está apertada. Atenção ao custo: pequenos aumentos no CMV podem zerar o lucro.',
+      'Vendem muito mas a margem está apertada. Atenção ao custo: pequenos aumentos no custo dos ingredientes podem zerar o lucro.',
     dicas: [
       'Revise o custo: pese ingredientes e confira se a ficha técnica está real.',
       'Renegocie com fornecedor: volume alto dá poder de barganha.',

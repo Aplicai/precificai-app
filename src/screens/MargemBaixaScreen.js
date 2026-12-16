@@ -279,7 +279,7 @@ export default function MargemBaixaScreen({ navigation }) {
               <View style={styles.modalAviso}>
                 <Feather name="alert-triangle" size={14} color={colors.error} />
                 <Text style={styles.modalAvisoText}>
-                  {previewInviaveis.length} produto{previewInviaveis.length !== 1 ? 's' : ''} ficou de fora: o CMV + custos variáveis já passa de 100%, não há margem possível com a estrutura atual.
+                  {previewInviaveis.length} produto{previewInviaveis.length !== 1 ? 's' : ''} ficou de fora: o custo dos ingredientes + os custos por venda já passam de 100%, não há margem possível com a estrutura atual.
                 </Text>
               </View>
             )}

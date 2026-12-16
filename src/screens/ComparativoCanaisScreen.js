@@ -307,7 +307,7 @@ export default function ComparativoCanaisScreen() {
                       <View style={styles.itemInfo}>
                         <Text style={styles.itemName} numberOfLines={1}>{item.nome}</Text>
                         <Text style={styles.itemSub}>
-                          {item.tipo === 'combo' ? 'Combo' : 'Produto'} • CMV {formatCurrency(item.custoUnitario)}
+                          {item.tipo === 'combo' ? 'Combo' : 'Produto'} • Custo {formatCurrency(item.custoUnitario)}
                           {item.embDeliveryCusto > 0 ? ` • Custo no delivery ${formatCurrency(item.custoDelivery)}` : ''}
                         </Text>
                       </View>

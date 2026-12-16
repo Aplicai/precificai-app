@@ -769,7 +769,7 @@ export default function DeliveryPrecosScreen() {
           <Text style={styles.eduTitle}>Como o preço delivery é calculado</Text>
         </View>
         <Text style={styles.eduText}>
-          O preço sugerido é o mesmo da Visão Geral: parte do <Text style={{ fontWeight: '700' }}>lucro líquido em R$</Text> que o produto rende hoje no balcão (preço − CMV − custos fixos e variáveis) e soma o que muda no delivery: comissão da plataforma + taxa de pagamento online + impostos + cupons + frete subsidiado. Resultado: <Text style={{ fontWeight: '700' }}>o mesmo lucro líquido em R$</Text> do balcão, mesmo vendendo no iFood. Produto sem preço de balcão usa a margem % do Financeiro.
+          O preço sugerido é o mesmo da Visão Geral: parte do <Text style={{ fontWeight: '700' }}>lucro líquido em R$</Text> que o produto rende hoje no balcão (preço − ingredientes − custos do mês e por venda) e soma o que muda no delivery: comissão da plataforma + taxa de pagamento online + impostos + cupons + frete subsidiado. Resultado: <Text style={{ fontWeight: '700' }}>o mesmo lucro líquido em R$</Text> do balcão, mesmo vendendo no iFood. Produto sem preço de balcão usa a margem % do Financeiro.
         </Text>
         <Text style={[styles.eduText, { marginTop: 6 }]}>
           Você pode ajustar o preço manualmente na caixa de cada plataforma e clicar em <Text style={{ fontWeight: '700' }}>Salvar</Text> pra usar como preço oficial. Se deixar em branco, o sistema usa o sugerido.
@@ -833,7 +833,7 @@ export default function DeliveryPrecosScreen() {
             title="Preços de Delivery"
             text="Para cada produto ou combo, veja o preço sugerido em cada plataforma ativa. Clique na categoria para expandir, depois no item para ver os detalhes por plataforma."
             examples={[
-              'Sugerido = (Lucro líquido do balcão + CMV + cupom + frete) ÷ (1 − fixos% − imposto% − comissão% − outros%)',
+              'Sugerido = (Lucro líquido do balcão + custo dos ingredientes + cupom + frete) ÷ (1 − fixos% − imposto% − comissão% − outros%)',
               'Lucro = Delivery − Custo − Custos do mês − Imposto − Taxas − Cupom − Frete',
               'Verde = lucro positivo / Vermelho = prejuízo',
             ]}
@@ -1023,7 +1023,7 @@ export default function DeliveryPrecosScreen() {
             <Text style={styles.legendText}>Prejuízo -- revise o preço ou os custos</Text>
           </View>
           <Text style={styles.legendFormula}>
-            Sugerido = (Lucro líquido do balcão + CMV + cupom + frete) ÷ (1 − fixos% − imposto% − comissão% − outros%){'\n'}
+            Sugerido = (Lucro líquido do balcão + custo dos ingredientes + cupom + frete) ÷ (1 − fixos% − imposto% − comissão% − outros%){'\n'}
             Lucro = Delivery − Custo − Custos do mês − Imposto − Taxas − Cupom − Frete{'\n'}
             Custo no delivery = ingredientes + embalagem de delivery do produto.
           </Text>

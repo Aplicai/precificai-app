@@ -374,7 +374,7 @@ export default function SimuladorLoteScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
                   <View>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Custo dos ingredientes <Text style={{ fontSize: 10 }}>(CMV)</Text></Text>
+                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Custo dos ingredientes</Text>
                     <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.medium }}>{formatCurrency(linha.prod.cmv)}</Text>
                   </View>
                   <View>

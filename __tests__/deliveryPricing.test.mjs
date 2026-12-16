@@ -83,7 +83,7 @@ test('calcResultadoDelivery — lucro negativo vs receita negativa geram motivos
   close(lucroNeg.receitaLiq, 8);
   close(lucroNeg.lucro, -1);
   assert.equal(lucroNeg.inviavel, true);
-  assert.equal(lucroNeg.motivoInviavel, 'Lucro negativo (receita líquida < CMV)');
+  assert.equal(lucroNeg.motivoInviavel, 'Lucro negativo (o que sobra não paga os ingredientes)');
 
   const recNeg = calcResultadoDelivery({ precoVenda: 10, custoUnit: 1, plat: { taxa_plataforma: 20, embalagem_extra: 12 } });
   assert.ok(recNeg.receitaLiq < 0);

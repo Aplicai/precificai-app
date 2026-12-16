@@ -107,7 +107,7 @@ function shiftMonth(monthKey, delta) {
 
 const TABS = [
   { key: 'fluxo', label: 'Fluxo de Caixa', icon: 'trending-up' },
-  { key: 'dre', label: 'DRE', icon: 'bar-chart-2' },
+  { key: 'dre', label: 'Resultado do mês', icon: 'bar-chart-2' },
 ];
 
 const CATEGORIAS_ENTRADA = [
@@ -528,7 +528,7 @@ export default function FluxoCaixaDREScreen() {
   function resetDre() {
     setDre(emptyDre);
     setUseFixasFromFinanceiro(true);
-    showToast('DRE limpo', 'rotate-ccw');
+    showToast('Resultado do mês limpo', 'rotate-ccw');
   }
 
   // ============================================================
@@ -972,7 +972,7 @@ function DRETab({
           isDesktop={isDesktop}
         />
         <KPICard
-          label="Custo dos ingredientes (CMV)"
+          label="Custo dos ingredientes"
           value={formatCurrency(dreNum.cmv)}
           color={colors.warning}
           icon="package"
@@ -1011,7 +1011,7 @@ function DRETab({
       <View style={styles.dreHelperBox}>
         <Feather name="info" size={14} color={colors.primary} />
         <Text style={styles.dreHelperText}>
-          Você pode editar qualquer valor desta DRE. Pra agilizar, use{' '}
+          Você pode editar qualquer valor deste resultado. Pra agilizar, use{' '}
           <Text style={{ fontFamily: fontFamily.semiBold }}>Importar do Fluxo</Text>
           {' '}(puxa a Receita Bruta automaticamente) ou ative{' '}
           <Text style={{ fontFamily: fontFamily.semiBold }}>Usar cadastro do Financeiro</Text>
@@ -1059,7 +1059,7 @@ function DRETab({
 
         <DRESectionHeader title="CUSTOS" />
         <DREEditableRow
-          label="(-) Custo dos Produtos Vendidos (CMV)"
+          label="(-) Custo dos ingredientes"
           value={dre.cmv}
           numValue={dreNum.cmv}
           onChangeText={(v) => setDreField('cmv', v)}

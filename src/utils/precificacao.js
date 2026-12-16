@@ -57,14 +57,14 @@ export function validarSomaPercentual(somaPerc) {
     return {
       ok: true,
       nivel: 'critico',
-      mensagem: `Seus custos somados (${formatPercentBR(s * 100, 1)}) deixam apenas ${formatPercentBR((1 - s) * 100, 1)} para CMV. Margem extremamente apertada — só funciona com produtos de CMV muito baixo.`,
+      mensagem: `Seus custos somados (${formatPercentBR(s * 100, 1)}) deixam apenas ${formatPercentBR((1 - s) * 100, 1)} para os ingredientes. Margem muito apertada: só funciona com produtos de ingredientes muito baratos.`,
     };
   }
   if (s >= 0.7) {
     return {
       ok: true,
       nivel: 'aviso',
-      mensagem: `Seus custos + lucro consomem ${formatPercentBR(s * 100, 1)} do preço. Margem para CMV apertada (${formatPercentBR((1 - s) * 100, 1)}).`,
+      mensagem: `Seus custos + lucro consomem ${formatPercentBR(s * 100, 1)} do preço. Sobra pouco para os ingredientes (${formatPercentBR((1 - s) * 100, 1)}).`,
     };
   }
   return { ok: true, nivel: 'ok', mensagem: '' };

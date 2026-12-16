@@ -1051,7 +1051,7 @@ export default function HomeScreen({ navigation }) {
           // UX audit 09/09 (Fase B, item 10): rótulos em português de balcão;
           // tooltip fica só onde há fórmula. `caption` = termo técnico pequeno.
           { label: 'Custo dos ingredientes', caption: '(CMV)', value: (semPreco || semCusto) ? '--' : formatPercent(d.cmvPercent), icon: 'tag', color: (semPreco || semCusto) ? colors.disabled : colors.primary,
-            tip: { title: 'Custo dos ingredientes (CMV)', text: 'Quanto do preço de venda vai pra ingredientes e embalagem. Toque no card pra mudar a meta.', examples: ['Regra 30-30-30-10: ingredientes 30%, mão de obra 30%, despesas 30%, lucro 10%', 'Restaurantes: 28-35%', 'Pizzarias: 25-32%', 'Confeitarias: 20-30%', 'Fast food: 25-35%', `Sua meta: até ${cmvMetaTxt}`] },
+            tip: { title: 'Custo dos ingredientes', text: 'Quanto do preço de venda vai pra ingredientes e embalagem. Toque no card pra mudar a meta.', examples: ['Regra 30-30-30-10: ingredientes 30%, mão de obra 30%, despesas 30%, lucro 10%', 'Restaurantes: 28-35%', 'Pizzarias: 25-32%', 'Confeitarias: 20-30%', 'Fast food: 25-35%', `Sua meta: até ${cmvMetaTxt}`] },
             meta: semPreco ? SEM_PRECO_META : semCusto ? 'Ingredientes sem preço' : `Atual: ${formatPercent(d.cmvPercent)} · Meta: até ${cmvMetaTxt}`, bench: pendente ? null : ind.cmv, onPress: () => setShowCmvMeta(true) },
           { label: 'Sobra do mês', value: pendente ? '--' : formatCurrency(d.resultadoFinanceiro), icon: 'dollar-sign', color: pendente ? colors.disabled : (d.resultadoFinanceiro >= 0 ? colors.success : colors.error),
             // Audit 09/09 [B10]: conta agora desconta CMV e taxas por venda — coerente com "Mínimo pra pagar as contas".

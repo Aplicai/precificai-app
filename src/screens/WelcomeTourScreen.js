@@ -67,7 +67,7 @@ const SLIDES = [
     key: 'price',
     icon: 'tag',
     title: 'Preço sugerido em segundos',
-    subtitle: 'Markup automático',
+    subtitle: 'Preço certo automático',
     body: 'Informe sua margem desejada e o app calcula o preço de venda ideal — já considerando custos fixos, taxas de cartão e plataformas de delivery.',
     accent: colors.primarySoft,
   },

@@ -397,7 +397,7 @@ export default function MatrizBCGScreen({ navigation }) {
         requiredPlan: 'pro',
         title: 'Ranking de Produtos é um recurso Pro',
         message: 'Ver o ranking é grátis. Para abrir e ajustar cada produto a partir dele, assine:',
-        highlights: ['Ranking de Produtos (Matriz BCG)', 'Delivery, Lista de compras, Relatórios e PDF'],
+        highlights: ['Ranking de Produtos', 'Delivery, Lista de compras, Relatórios e PDF'],
       });
       return;
     }

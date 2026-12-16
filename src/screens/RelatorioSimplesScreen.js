@@ -848,7 +848,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 </View>
                 <View style={styles.chartLegend}>
                   {[
-                    { label: 'Custo dos ingredientes (CMV)', color: colors.coral, pct: formatNumberBR(data.resumo.percIng * 100, 1) },
+                    { label: 'Custo dos ingredientes', color: colors.coral, pct: formatNumberBR(data.resumo.percIng * 100, 1) },
                     { label: 'Custos do mês', color: colors.accent, pct: formatNumberBR(data.resumo.percFixas * 100, 1) },
                     { label: 'Custos por venda', color: colors.purple, pct: formatNumberBR(data.resumo.percVar * 100, 1) },
                     { label: data.resumo.lucroPositivo ? 'Lucro' : 'Prejuízo', color: data.resumo.lucroPositivo ? colors.success : colors.error, pct: formatNumberBR(Math.abs(data.resumo.percLucro) * 100, 1) },
