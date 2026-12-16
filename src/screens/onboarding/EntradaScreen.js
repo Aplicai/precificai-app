@@ -30,7 +30,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView, Platform,
-  Pressable, Modal, ActivityIndicator, Animated, Easing, BackHandler,
+  Pressable, Modal, ActivityIndicator, Animated, Easing, BackHandler, Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -67,6 +67,7 @@ import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_
 import Comemoracao from '../../components/onboarding/Comemoracao';
 import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
+import { SEGMENTOS, exemplosDoSegmento, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
 import {
   FASES_ENTRADA, FRASE_DA_FASE, CONTAS, PADROES, SALARIO_MINIMO,
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
@@ -77,7 +78,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
 } from './entradaHelpers';
 
-const EXEMPLOS = ['Brigadeiro de 25 g', 'Marmita de 400 g', 'Açaí de 500 ml', 'Bolo de pote de 250 ml', 'Coxinha de 50 g'];
+const CHAVE_SEGMENTO = 'entrada_segmento';
 const NATIVO = Platform.OS !== 'web';
 const CAMADA_DA_FASE = { receita: 'ingredientes', salario: 'salario', contas: 'contas', vendas: 'impostos_taxas', lucro: 'lucro' };
 
@@ -306,6 +307,18 @@ export default function EntradaScreen({ navigation, route }) {
   const [estado, setEstado] = useState(estadoInicial);
   const [passo, setPasso] = useState('pedido');
   const [texto, setTexto] = useState('');
+  // "O que você vende?" (Headspace/Canva): troca os exemplos; fica lembrado.
+  const [segmento, setSegmento] = useState(null);
+  useEffect(() => { AsyncStorage.getItem(CHAVE_SEGMENTO).then((v) => { if (v) setSegmento(v); }).catch(() => {}); }, []);
+  const escolherSegmento = (chave) => {
+    const nova = segmento === chave ? null : chave;
+    setSegmento(nova);
+    if (nova) { AsyncStorage.setItem(CHAVE_SEGMENTO, nova).catch(() => {}); trackEvent('EntradaSegmento', { content_name: nova }); }
+    else AsyncStorage.removeItem(CHAVE_SEGMENTO).catch(() => {});
+  };
+  // Resultado: "quanto você cobra hoje?" (quem não veio do cardápio) e vendas no mês.
+  const [precoHoje, setPrecoHoje] = useState(null);
+  const [qtdMes, setQtdMes] = useState(100);
   const [frase, setFrase] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
@@ -870,12 +883,17 @@ export default function EntradaScreen({ navigation, route }) {
       corpo: (
         <>
           <Pergunta titulo={modo === 'proximo' ? 'Qual o próximo produto?' : 'O que você vende?'} sub={modo === 'proximo' ? 'Suas contas já estão salvas. Agora é só a receita.' : 'Escreva do seu jeito. Pode ser bem simples.'} />
+          {modo !== 'proximo' ? (
+            <View style={[s.chips, { marginBottom: 14 }]} accessibilityRole="radiogroup" accessibilityLabel="O que você vende">
+              {SEGMENTOS.map((sg) => <ChipToque key={sg.chave} texto={sg.rotulo} ativo={segmento === sg.chave} onPress={() => escolherSegmento(sg.chave)} />)}
+            </View>
+          ) : null}
           <View style={s.caixaTexto}>
             <TextInput
               style={s.textoGrande}
               value={texto}
               onChangeText={setTexto}
-              placeholder="Ex.: brigadeiro gourmet de 25 g"
+              placeholder={`Ex.: ${exemplosDoSegmento(segmento)[0].toLowerCase()}`}
               placeholderTextColor="#9aa5ad"
               multiline
               maxLength={80}
@@ -887,7 +905,7 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
           <Text style={s.rotuloPeq}>Ou toque num exemplo</Text>
           <View style={s.chips}>
-            {EXEMPLOS.map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
+            {exemplosDoSegmento(segmento).map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
           </View>
           <Text style={s.rotuloPeq}>Ou use seu cardápio</Text>
           <Botao texto="Tenho cardápio: foto ou arquivo" tipo="sec" icone={NATIVO ? 'camera' : 'upload'} onPress={abrirCardapio} />
@@ -1523,7 +1541,12 @@ export default function EntradaScreen({ navigation, route }) {
       pedido: itemC.pedido || estado.pedido,
       pesoPorcao: ui.semReceita ? null : pesoDaPorcao(estado.receita, estado.receita?.rende),
     }, r.preco);
-    const perde = comparacao?.tipo === 'perde';
+    // Sem preço do cardápio: a pessoa pode dizer quanto cobra hoje (o "uau" vale para todos).
+    const compHoje = !comparacao && Number(precoHoje) > 0 ? comparacaoDoCardapio({ precoAtual: precoHoje }, r.preco) : null;
+    const comp = comparacao || compHoje;
+    const perde = comp?.tipo === 'perde';
+    const perdaMes = perde ? perdaNoMes(comp.diferenca, qtdMes) : null;
+    const linkZap = linkWhatsAppDoPreco(r.nome || estado.produto, formatCurrency(Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco));
     // Produto do cardápio: o preço de hoje ficou gravado; a pessoa escolhe se troca.
     const manter = Number(r.precoManter) > 0 ? Number(r.precoManter) : null;
     const gravado = Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco;
@@ -1542,10 +1565,26 @@ export default function EntradaScreen({ navigation, route }) {
             {lucro && Number(lucro.valor) > 0 ? <Text style={s.precoCardU}>Em cada venda, {formatCurrency(lucro.valor)} é lucro. Seu salário e as contas já estão pagos.</Text> : null}
             {!temEscolha ? <View style={s.salvo}><Feather name="check-circle" size={14} color={VERDE_ESC} /><Text style={s.salvoTexto}>Já está salvo no app</Text></View> : null}
           </View>
-          {comparacao ? (
+          {!comparacao && !temEscolha ? (
+            <View style={s.cobraHoje}>
+              <Text style={s.cobraHojeT}>Quanto você cobra hoje por cada {porcao}?</Text>
+              <CampoDinheiro valor={precoHoje} onValor={setPrecoHoje} label="Quanto você cobra hoje" />
+              {!compHoje ? <Text style={s.dica}>Opcional. Mostra quanto você ganha ou perde com o preço de hoje.</Text> : null}
+            </View>
+          ) : null}
+          {comp ? (
             <View style={[s.comparacao, perde ? s.comparacaoPerde : s.comparacaoGanha]} accessibilityLiveRegion="polite">
-              <Feather name={perde ? 'alert-triangle' : comparacao.tipo === 'ganha' ? 'trending-up' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
-              <Text style={[s.comparacaoTexto, { color: perde ? '#6b5208' : VERDE }]}>{comparacao.texto}</Text>
+              <Feather name={perde ? 'alert-triangle' : comp.tipo === 'ganha' ? 'trending-up' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
+              <Text style={[s.comparacaoTexto, { color: perde ? '#6b5208' : VERDE }]}>{comp.texto}</Text>
+            </View>
+          ) : null}
+          {perdaMes ? (
+            <View style={s.perdaMes} accessibilityLiveRegion="polite">
+              <Text style={s.perdaMesT}>Vendendo por mês:</Text>
+              <View style={s.chips}>
+                {QUANTIDADES_MES.map((q) => <ChipToque key={q} texto={String(q)} ativo={qtdMes === q} onPress={() => setQtdMes(q)} />)}
+              </View>
+              <Text style={s.perdaMesV}>você deixa de ganhar {formatCurrency(perdaMes)} por mês</Text>
             </View>
           ) : null}
           {temEscolha ? (
@@ -1585,6 +1624,9 @@ export default function EntradaScreen({ navigation, route }) {
         <View style={{ gap: 10 }}>
           {tabela ? <Botao texto="Ver minha tabela de preços" icone="share-2" onPress={() => irParaApp([{ name: 'TabelaPrecos', params: { pronta: true } }])} /> : null}
           <Botao texto={proximoTexto} tipo={tabela ? 'sec' : 'pri'} icone="plus" onPress={fazerProximo} />
+          {!tabela && linkZap ? (
+            <Botao texto="Mandar meu preço no WhatsApp" tipo="sec" icone="message-circle" onPress={() => { trackEvent('EntradaWhatsApp', { content_name: modo || 'entrada' }); Linking.openURL(linkZap).catch(() => {}); }} />
+          ) : null}
           <Botao texto="Ir para o app" tipo={tabela ? 'link' : 'sec'} onPress={() => irParaApp()} />
         </View>
       ),
@@ -1805,6 +1847,11 @@ const s = StyleSheet.create({
   marcarOn: { backgroundColor: VERDE, borderColor: VERDE },
   itemPreco: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, paddingRight: 10, fontVariant: ['tabular-nums'] },
   itemSemPreco: { fontSize: 13, fontFamily: fontFamily.regular, color: '#8a929c' },
+  cobraHoje: { marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e3e8e6', gap: 8 },
+  cobraHojeT: { fontSize: 15, fontFamily: fontFamily.semiBold, color: '#22302d' },
+  perdaMes: { marginTop: 10, padding: 14, borderRadius: 18, backgroundColor: '#fff7df', gap: 8 },
+  perdaMesT: { fontSize: 13, fontFamily: fontFamily.semiBold, color: '#6b5208' },
+  perdaMesV: { fontSize: 17, fontFamily: fontFamily.bold, color: '#6b5208' },
   comparacao: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 18, padding: 14, marginTop: 14 },
   comparacaoPerde: { backgroundColor: AMARELO_CL },
   comparacaoGanha: { backgroundColor: MENTA_CL },
