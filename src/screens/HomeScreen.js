@@ -145,7 +145,15 @@ export default function HomeScreen({ navigation }) {
   // Leitura da jornada com erro (rede, tabela ainda não criada): o banner de
   // configuração volta a aparecer em vez de sumir para sempre.
   const [setupLiberado, setSetupLiberado] = useState(false);
-  const atualizarJornada = useCallback(({ completa, erro }) => setSetupLiberado(!!completa || !!erro), []);
+  // Início enxuto (16/12/2026): a Jornada compacta mostra UM próximo passo.
+  // Sem passo (jornada completa e nada sem receita), o cartão de status ocupa o lugar.
+  const [jornadaTemPasso, setJornadaTemPasso] = useState(null); // null = Jornada ainda lendo
+  const atualizarJornada = useCallback(({ completa, erro, temPasso }) => {
+    setSetupLiberado(!!completa || !!erro);
+    setJornadaTemPasso(!erro && !!temPasso);
+  }, []);
+  // "Ver mais números": painel completo (saúde da precificação e análises), fechado por padrão.
+  const [verMais, setVerMais] = useState(false);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   // Sessão 26 — flags escondem etapas/CTAs de Delivery e BCG até user habilitar
@@ -615,6 +623,11 @@ export default function HomeScreen({ navigation }) {
     statusOnPress = null;
   }
 
+  // Início enxuto: configuração pendente é sempre o próximo passo (sem Jornada
+  // em cima). Fora isso, o status só vai para o topo quando a Jornada não tem passo.
+  const statusCritico = statusKey === 'financeiro' || statusKey === 'base';
+  const statusNoTopo = statusCritico || jornadaTemPasso === false;
+
   // Insights: o de CMV nasce da mesma cor do card (meta editável no card).
   const cmvInsight = ind.cmv === 'red'
     ? { key: 'cmv', priority: 2, icon: 'trending-up', color: colors.coral, title: 'Ingredientes pesando no preço', text: `Custo em ${formatPercent(d.cmvPercent)} · sua meta é até ${pctMeta(cmvMeta)}`, action: { tab: 'Insumos', label: 'Revisar ingredientes' } }
@@ -752,14 +765,12 @@ export default function HomeScreen({ navigation }) {
       {modoComeco ? (
         <View style={inicioStyles.caixa}>
           <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text>
-          <Jornada onEstado={atualizarJornada} />
+          <Jornada compacto onEstado={atualizarJornada} />
           <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
             <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
           </TouchableOpacity>
         </View>
       ) : (<>
-      {dadosOk ? <Jornada onEstado={atualizarJornada} /> : null}
-      <PrecosZeradosBanner />
 
       {/* HomeInstallBanner: movido pra depois de "Ações Rápidas" (UX walkthrough —
           no desktop ocupava o slot mais nobre, acima da saudação). */}
@@ -775,7 +786,7 @@ export default function HomeScreen({ navigation }) {
 
       {/* Greeting */}
       <View style={[styles.greetingRow, isMobile && styles.greetingRowMobile]}>
-        <Text style={[styles.greetingText, isMobile && styles.greetingTextMobile]}>{getGreeting()}</Text>
+        <Text style={[styles.greetingText, isMobile && styles.greetingTextMobile]}>{getGreeting()}{nomeNegocio ? `, ${nomeNegocio}` : ''}</Text>
         {/* UX audit 09/09 (Fase B, item 9): subtítulo só quando informa algo.
             "Veja como está sua precificação" era eco do título — removido. */}
         {!loadError && (pendente || d.totalProdutos === 0) && (
@@ -833,8 +844,106 @@ export default function HomeScreen({ navigation }) {
         </TouchableOpacity>
       )}
 
+      {/* Seu próximo passo: UM só. Configuração pendente vem primeiro; senão a
+          Jornada compacta (produto sem receita ou a missão da vez); sem passo
+          nela, o cartão de status (margem baixa, alerta ou "tudo certo"). */}
+      {dadosOk && !statusCritico ? <Jornada compacto onEstado={atualizarJornada} /> : null}
       {/* Status card — só com dados carregados (nada de card velho piscando). */}
-      {dadosOk && (
+      {dadosOk && statusNoTopo && (
+      <TouchableOpacity
+        style={[styles.statusCard, isMobile && styles.statusCardMobile]}
+        activeOpacity={statusOnPress ? 0.7 : 1}
+        onPress={statusOnPress || undefined}
+      >
+        <View style={styles.statusRow}>
+          <View style={[styles.statusIconCircle, { backgroundColor: statusBg }]}>
+            <StatusIcon />
+          </View>
+          <View style={styles.statusBody}>
+            <Text style={styles.statusText}>{statusText}</Text>
+            {/* Mesmo texto do aviso global ("Falta: ..."), da mesma fonte. */}
+            {financeiroNaFrente && finStatus && (
+              <Text style={styles.statusDetail}>{textoPendenciaFinanceiro(finStatus)}</Text>
+            )}
+            {/* UX walkthrough: copy reflete SÓ o que falta (antes dizia "ingredientes
+                e produtos" mesmo com 94 ingredientes cadastrados). */}
+            {!financeiroNaFrente && baseIncompleta && (
+              <Text style={styles.statusDetail}>
+                {d.totalInsumos === 0 && d.totalProdutos === 0
+                  ? 'Cadastre ingredientes e produtos para começar'
+                  : d.totalInsumos === 0
+                    ? 'Cadastre ingredientes para começar'
+                    : 'Monte seu primeiro produto'}
+              </Text>
+            )}
+            {statusKey === 'margem_baixa' && (
+              <Text style={styles.statusDetail}>Abaixo da sua meta de {pctMeta(d.margemMeta)} · ver produtos</Text>
+            )}
+          </View>
+          {statusOnPress && <Feather name="chevron-right" size={18} color={colors.disabled} />}
+        </View>
+        {financeiroNaFrente && finStatus && (
+          <View style={styles.progressBarBg}>
+            <View style={[styles.progressBarFill, { width: `${finStatus.progresso * 100}%`, backgroundColor: statusColor }]} />
+          </View>
+        )}
+        {ctaLabel && (
+          <TouchableOpacity style={[styles.ctaBtn, { backgroundColor: statusColor }]} activeOpacity={0.7} onPress={() => nav(ctaAction)}>
+            <Text style={styles.ctaBtnText}>{ctaLabel}</Text>
+            <Feather name="arrow-right" size={16} color="#fff" style={{ marginLeft: 6 }} />
+          </TouchableOpacity>
+        )}
+      </TouchableOpacity>
+      )}
+
+
+      {/* Dois números em linguagem simples (o resto fica em "Ver mais números"). */}
+      {dadosOk && !pendente && d.prodsComPreco > 0 && (
+        <View style={styles.doisNumeros}>
+          <TouchableOpacity style={styles.numeroCard} activeOpacity={0.7} onPress={() => setShowMargemMeta(true)} accessibilityRole="button" accessibilityLabel={`Sobra de cada venda: ${formatPercent(d.margemMedia)}. Meta ${pctMeta(d.margemMeta)}`}>
+            <Text style={styles.numeroRotulo}>Sobra de cada venda</Text>
+            <Text style={[styles.numeroValor, numeric, { color: ind.margem === 'green' ? colors.success : colors.coral }]} numberOfLines={1} adjustsFontSizeToFit>{formatPercent(d.margemMedia)}</Text>
+            <Text style={styles.numeroSub} numberOfLines={1}>{ind.margem === 'green' ? `Na meta (${pctMeta(d.margemMeta)})` : `Meta: ${pctMeta(d.margemMeta)}`}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.numeroCard} activeOpacity={0.7} onPress={() => nav('Financeiro')} accessibilityRole="button" accessibilityLabel={`Sobra do mês: ${formatCurrency(d.resultadoFinanceiro)}`}>
+            <Text style={styles.numeroRotulo}>Sobra do mês</Text>
+            <Text style={[styles.numeroValor, numeric, { color: d.resultadoFinanceiro >= 0 ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(d.resultadoFinanceiro)}</Text>
+            <Text style={styles.numeroSub} numberOfLines={1}>{d.resultadoFinanceiro >= 0 ? 'Depois de pagar tudo' : 'Faltou para pagar tudo'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Análises locked */}
+      {pendente && (
+        <>
+          <Text style={styles.sectionTitle}>Análises</Text>
+          <View style={styles.analysisLocked}>
+            <View style={styles.lockedIconCircle}>
+              <Feather name="lock" size={24} color={colors.textSecondary} />
+            </View>
+            <Text style={styles.analysisLockedTitle}>Análises indisponíveis</Text>
+            <Text style={styles.analysisLockedDesc}>
+              Complete o Financeiro para liberar as análises de margem, custo e rentabilidade dos seus produtos.
+            </Text>
+            <TouchableOpacity style={styles.analysisLockedCta} onPress={() => nav('Financeiro')} activeOpacity={0.7}>
+              <Text style={styles.analysisLockedCtaText}>Configurar Financeiro</Text>
+              <Feather name="arrow-right" size={16} color="#fff" style={{ marginLeft: 6 }} />
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+
+      {dadosOk && !pendente ? (
+        <TouchableOpacity style={styles.verMais} onPress={() => setVerMais((v) => !v)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ expanded: verMais }}>
+          <Text style={styles.verMaisTexto}>{verMais ? 'Ver menos' : 'Ver mais números'}</Text>
+          <Feather name={verMais ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+        </TouchableOpacity>
+      ) : null}
+
+      {verMais && !pendente ? (<>
+      {/* Status card — só com dados carregados (nada de card velho piscando). */}
+      {dadosOk && !statusNoTopo && (
       <TouchableOpacity
         style={[styles.statusCard, isMobile && styles.statusCardMobile]}
         activeOpacity={statusOnPress ? 0.7 : 1}
@@ -989,60 +1098,6 @@ export default function HomeScreen({ navigation }) {
         })()}
       </View>
 
-      {/* Resumo rápido inline */}
-      <View style={[styles.resumoRow, isMobile && styles.resumoRowMobile]}>
-        {baseCards.map(k => (
-          <TouchableOpacity key={k.label} style={styles.resumoItem} activeOpacity={0.7} onPress={() => nav(k.tab)}>
-            <Text style={[styles.resumoValue, { color: k.value > 0 ? k.color : colors.disabled }]}>{k.value}</Text>
-            <Text style={styles.resumoLabel}>{k.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Análises locked */}
-      {pendente && (
-        <>
-          <Text style={styles.sectionTitle}>Análises</Text>
-          <View style={styles.analysisLocked}>
-            <View style={styles.lockedIconCircle}>
-              <Feather name="lock" size={24} color={colors.textSecondary} />
-            </View>
-            <Text style={styles.analysisLockedTitle}>Análises indisponíveis</Text>
-            <Text style={styles.analysisLockedDesc}>
-              Complete o Financeiro para liberar as análises de margem, custo e rentabilidade dos seus produtos.
-            </Text>
-            <TouchableOpacity style={styles.analysisLockedCta} onPress={() => nav('Financeiro')} activeOpacity={0.7}>
-              <Text style={styles.analysisLockedCtaText}>Configurar Financeiro</Text>
-              <Feather name="arrow-right" size={16} color="#fff" style={{ marginLeft: 6 }} />
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
-
-      {/* Ações Rápidas — refinamento visual 09/09: 4 botões secundários (borda,
-          sem fundo colorido) em linha no desktop, grade 2x2 no mobile. */}
-      <Text style={styles.sectionTitle}>Ações Rápidas</Text>
-      <View style={[styles.acoesRow, isMobile && styles.acoesRowMobile]}>
-        {acoes.map((a) => (
-          <TouchableOpacity key={a.label} style={[styles.acaoBtn, isMobile && styles.acaoBtnMobile]} activeOpacity={0.7} onPress={() => nav(a.tab)}>
-            {a.set === 'material' ? (
-              <MaterialCommunityIcons name={a.icon} size={16} color={colors.primary} />
-            ) : (
-              <Feather name={a.icon} size={16} color={colors.primary} />
-            )}
-            <Text style={styles.acaoLabel} numberOfLines={1}>{a.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Insights — lista completa de análises rápidas (P1-12: o featured banner
-          já mostra o mais urgente acima; aqui o usuário vê todos os outros).
-          Audit P1 (Fase 2 - Fix #5): cards agora são clicáveis e levam ao
-          contexto correto (produto específico, financeiro, insumos, etc.). */}
-      {/* Banner de instalação PWA — abaixo do conteúdo principal (não compete
-          com saudação/status). Mobile e desktop compartilham este JSX. */}
-      <HomeInstallBanner />
-
       {insightsLista.length > 0 && (
         <>
           <Text style={styles.sectionTitle}>Análises Rápidas</Text>
@@ -1083,6 +1138,16 @@ export default function HomeScreen({ navigation }) {
           })}
         </>
       )}
+
+      </>) : null}
+
+      {/* Insights — lista completa de análises rápidas (P1-12: o featured banner
+          já mostra o mais urgente acima; aqui o usuário vê todos os outros).
+          Audit P1 (Fase 2 - Fix #5): cards agora são clicáveis e levam ao
+          contexto correto (produto específico, financeiro, insumos, etc.). */}
+      {/* Banner de instalação PWA — abaixo do conteúdo principal (não compete
+          com saudação/status). Mobile e desktop compartilham este JSX. */}
+      <HomeInstallBanner />
 
       </>)}
 
@@ -1261,6 +1326,20 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  doisNumeros: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  numeroCard: {
+    flex: 1, backgroundColor: colors.surface, borderRadius: borderRadius.lg,
+    borderWidth: 1, borderColor: colors.border, padding: spacing.md, minHeight: 96,
+  },
+  numeroRotulo: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
+  numeroValor: { fontSize: 26, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 4 },
+  numeroSub: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  verMais: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    alignSelf: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
+    marginTop: spacing.md, minHeight: 44,
+  },
+  verMaisTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
   container: { flex: 1, backgroundColor: colors.background },
   // Sessão 28 — paddingBottom 40→100 garante último card visível acima do BottomTab
   content: { padding: spacing.md, paddingBottom: 100, maxWidth: 960, alignSelf: 'center', width: '100%' },
