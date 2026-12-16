@@ -554,6 +554,9 @@ export default function ProdutosListScreen({ navigation, route }) {
 
   function handleRowPress(item) {
     if (bulk.active) bulk.toggle(item.id);
+    // Celular: abre a ficha simplificada (mesma tela da Home). A janela de
+    // edição rápida fica no computador, onde há espaço (revisão 16/12/2026).
+    else if (!isDesktop) navigation.navigate('ProdutoForm', { id: item.id });
     else abrirEdicao(item.id);
   }
   function handleRowLongPress(item) { bulk.enter(item.id); }
@@ -1782,12 +1785,14 @@ const styles = StyleSheet.create({
   itemLucro: { fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700' },
   itemPreco: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, flexShrink: 0 },
   itemLucroLabel: { fontSize: 11, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase' },
+  // Botão claro: numa lista com vários "sem receita", um botão escuro por
+  // linha pesava a tela (revisão 16/12/2026).
   calcularBtn: {
-    backgroundColor: colors.primary, borderRadius: 999,
+    backgroundColor: colors.surfaceTint, borderRadius: 999,
     paddingVertical: 6, paddingHorizontal: 12, minHeight: 32,
     alignItems: 'center', justifyContent: 'center', marginRight: 2,
   },
-  calcularTexto: { color: '#fff', fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700' },
+  calcularTexto: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600' },
 
   // Duplicar
   copyBtn: {

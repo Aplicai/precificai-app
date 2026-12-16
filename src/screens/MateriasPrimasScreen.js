@@ -1082,10 +1082,15 @@ export default function MateriasPrimasScreen({ navigation }) {
                   {detalhe}
                 </View>
 
-                <Text style={styles.rowPreco} numberOfLines={1}>
-                  {formatCurrency(item.preco_por_kg)}
-                  <Text style={styles.rowPrecoUn}>/{unidadeInfo.label}</Text>
-                </Text>
+                {/* Sem preço: o detalhe vermelho já diz; "R$ 0,00" repetia o recado. */}
+                {isSemPreco(item) ? (
+                  <Text style={[styles.rowPrecoUn, { color: colors.primary }]}>Colocar preço</Text>
+                ) : (
+                  <Text style={styles.rowPreco} numberOfLines={1}>
+                    {formatCurrency(item.preco_por_kg)}
+                    <Text style={styles.rowPrecoUn}>/{unidadeInfo.label}</Text>
+                  </Text>
+                )}
               </TouchableOpacity>
             );
           }}

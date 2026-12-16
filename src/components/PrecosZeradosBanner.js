@@ -88,15 +88,11 @@ export default function PrecosZeradosBanner() {
     <TouchableOpacity style={styles.banner} activeOpacity={0.85} onPress={goToInsumos}>
       <Feather name="alert-circle" size={16} color="#B45309" style={{ marginRight: spacing.sm }} />
       <View style={styles.body}>
+        {/* Revisão 16/12/2026: 1 linha de título + 1 curta (antes 4 linhas). */}
         <Text style={styles.title}>
-          Confira os preços dos seus ingredientes
-          {info.total > 0 && (
-            <Text style={styles.titleCount}>  ({info.count} de {info.total} sem o seu preço)</Text>
-          )}
+          {info.total > 0 ? (info.count === 1 ? "1 ingrediente sem o seu preço" : `${info.count} ingredientes sem o seu preço`) : 'Confira os preços dos seus ingredientes'}
         </Text>
-        <Text style={styles.desc}>
-          Coloque o valor que você paga no seu fornecedor. Comece pelos ingredientes do produto que você mais vende: o preço sugerido aparece na hora.
-        </Text>
+        <Text style={styles.desc}>Coloque o que você paga. Comece pelos do produto que mais vende.</Text>
       </View>
       <TouchableOpacity
         onPress={dismiss}

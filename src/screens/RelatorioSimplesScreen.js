@@ -767,9 +767,10 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           depois, recolhido. O "ponto de equilíbrio" virou a 2ª linha daqui. */}
       {data.resumo && (
         <View style={styles.hero}>
-          <Text style={styles.heroLabel}>De cada R$ 10,00 que você vende</Text>
+          {/* Mesma régua da Home: "de cada R$ 100". */}
+          <Text style={styles.heroLabel}>De cada R$ 100 que você vende</Text>
           <Text style={[styles.heroValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
-            {data.resumo.lucroPositivo ? `sobram R$ ${data.resumo.lucro}` : `faltam R$ ${data.resumo.lucro}`}
+            {`${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${Math.round(Math.abs(data.resumo.percLucro) * 100)}`}
           </Text>
           {data.pontoEquilibrio && (
             <Text style={styles.heroHint}>
