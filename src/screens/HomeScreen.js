@@ -111,6 +111,7 @@ export default function HomeScreen({ navigation }) {
   const { isCompact, cardPadding, sectionGap } = useListDensity();
   const [loading, setLoading] = useState(true);
   const [d, setD] = useState({
+    listaProdutos: [],
     totalInsumos: 0, totalEmbalagens: 0, totalPreparos: 0, totalProdutos: 0,
     margemMedia: 0, custoTotal: 0, impactoDelivery: 0, resultadoFinanceiro: 0, sobraSoFixas: true,
     produtosMargBaixa: [], produtosSemPreco: [], prodsComPreco: 0,
@@ -309,6 +310,7 @@ export default function HomeScreen({ navigation }) {
       let somaMargens = 0, somaCustos = 0, somaPrecos = 0, prodsComPreco = 0;
       const produtosMargBaixa = [];
       const produtosSemPreco = [];
+      const listaProdutos = []; // "Seus produtos" da Home: preço e lucro por venda
 
       for (const p of prodsR) {
         const ings = ingsByProd[p.id] || [];
@@ -340,6 +342,7 @@ export default function HomeScreen({ navigation }) {
           somaMargens += margem;
           prodsComPreco++;
           if (isMargemBaixa(margem, margemMeta)) produtosMargBaixa.push({ id: p.id, nome: p.nome, margem });
+          listaProdutos.push({ id: p.id, nome: p.nome, preco: p.preco_venda, lucro: p.preco_venda * margem, margem });
         } else {
           produtosSemPreco.push(p.nome);
         }
@@ -498,7 +501,9 @@ export default function HomeScreen({ navigation }) {
       // quem instala volta 4x mais (Rodada 1: 38% contra 10%).
       if (prodsComPreco >= 1) liberarAvisoInstalar();
       setEscolheuPainel(painelEscolhido);
-      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta, cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery });
+      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
+        // Prejuízo primeiro (o que pede ação), depois quem mais dá lucro por venda.
+        listaProdutos: listaProdutos.sort((a, b) => ((a.lucro < 0) !== (b.lucro < 0) ? (a.lucro < 0 ? -1 : 1) : (a.lucro < 0 ? a.lucro - b.lucro : b.lucro - a.lucro))).slice(0, 5), cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery });
       // Não sobrescreve o que a pessoa está digitando no modal da meta.
       if (!showMargemMetaRef.current) setMargemMetaValue(textoMeta(margemMeta * 100));
       setAlertas(pendencias);
@@ -891,6 +896,34 @@ export default function HomeScreen({ navigation }) {
         </View>
       )}
 
+      {/* Seus produtos (16/12/2026, como o histórico do Nubank): preço e quanto
+          sobra em cada venda. Prejuízo em vermelho, primeiro. */}
+      {dadosOk && !pendente && d.listaProdutos.length > 0 && (
+        <View style={simplesStyles.secao}>
+          <View style={simplesStyles.secaoTopo}>
+            <Text style={simplesStyles.secaoTitulo}>Seus produtos</Text>
+            <TouchableOpacity onPress={() => nav('Produtos')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button">
+              <Text style={simplesStyles.secaoLink}>Ver todos</Text>
+            </TouchableOpacity>
+          </View>
+          {d.listaProdutos.map((p) => (
+            <TouchableOpacity key={p.id} style={simplesStyles.produto} onPress={() => navToProduto(p.id)} activeOpacity={0.6} accessibilityRole="button"
+              accessibilityLabel={`${p.nome}: preço ${formatCurrency(p.preco)}, ${p.lucro >= 0 ? 'sobra' : 'prejuízo de'} ${formatCurrency(Math.abs(p.lucro))} por venda`}>
+              <View style={[simplesStyles.produtoInicial, p.lucro < 0 && simplesStyles.produtoInicialRuim]}>
+                <Text style={[simplesStyles.produtoInicialTexto, p.lucro < 0 && { color: colors.error }]}>{(p.nome || '?').trim().charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={simplesStyles.produtoNome} numberOfLines={1}>{p.nome}</Text>
+                <Text style={[simplesStyles.produtoLucro, { color: p.lucro >= 0 ? colors.success : colors.error }]} numberOfLines={1}>
+                  {ocultarValores ? '••••' : p.lucro >= 0 ? `Sobra ${formatCurrency(p.lucro)} por venda` : `Prejuízo de ${formatCurrency(Math.abs(p.lucro))} por venda`}
+                </Text>
+              </View>
+              <Text style={[simplesStyles.produtoPreco, numeric]}>{ocultarValores ? 'R$ ••' : formatCurrency(p.preco)}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
       {/* Insights — lista completa de análises rápidas (P1-12: o featured banner
           já mostra o mais urgente acima; aqui o usuário vê todos os outros).
           Audit P1 (Fase 2 - Fix #5): cards agora são clicáveis e levam ao
@@ -1089,6 +1122,17 @@ const simplesStyles = StyleSheet.create({
   atalho: { width: 84, alignItems: 'center', gap: 8 },
   atalhoCirculo: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   atalhoTexto: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center' },
+  secao: { marginBottom: spacing.md },
+  secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  secaoTitulo: { fontSize: 17, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  secaoLink: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary },
+  produto: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 56 },
+  produtoInicial: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  produtoInicialRuim: { backgroundColor: colors.error + '14' },
+  produtoInicialTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.primary },
+  produtoNome: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  produtoLucro: { fontSize: 13, fontFamily: fontFamily.regular, marginTop: 1 },
+  produtoPreco: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
   linhas: { borderTopWidth: 1, borderTopColor: colors.border, marginBottom: spacing.md },
 });
 
