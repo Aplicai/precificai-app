@@ -3,7 +3,7 @@
  * "o que fazer agora" da Home. Substitui InicioSimples, EscadaSimples,
  * OnboardingChecklist, MobileOnboardingOverlay e o "Como começar a precificar".
  *
- * - Anel "X de 6", lista das 6 missões com selo nas feitas.
+ * - Anel "X de 5", lista das 5 missões com selo nas feitas.
  * - A próxima missão em destaque, com UM botão.
  * - Confete uma vez por missão nova (marcado em `jornada_missoes.dados`).
  * - Sem castigo: nada trava, nada some por falta de uso.
@@ -49,13 +49,6 @@ const COPY = {
     secundario: 'Já conferi',
     selo: 'Preço exato',
     icone: 'check-square',
-  },
-  delivery: {
-    titulo: 'Preço no delivery',
-    texto: 'Veja quanto cobrar no iFood e em outros apps para as taxas não comerem o seu lucro.',
-    botao: 'Ver preço do delivery',
-    selo: 'Delivery sem prejuízo',
-    icone: 'truck',
   },
   negocio_whatsapp: {
     titulo: 'Nome do negócio e WhatsApp',
@@ -338,7 +331,6 @@ export default function Jornada({ onEstado, compacto = false }) {
         case 'entrada': navigation.navigate('Entrada'); break;
         case 'tres_precos': navigation.navigate('Entrada', { modo: 'proximo' }); break;
         case 'conferir_precos': navigation.navigate('Insumos', { screen: 'MateriasPrimas' }); break;
-        case 'delivery': navigation.navigate('Mais', { screen: 'DeliveryHub' }); break;
         case 'negocio_whatsapp': navigation.navigate('Perfil'); break;
         case 'lista_compras':
           // Ver a lista é a própria missão.

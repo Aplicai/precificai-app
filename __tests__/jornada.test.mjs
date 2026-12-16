@@ -55,8 +55,8 @@ beforeEach(() => {
   upserts = [];
 });
 
-test('MISSOES: 6 chaves do contrato, em ordem', () => {
-  assert.deepEqual(MISSOES, ['entrada', 'tres_precos', 'conferir_precos', 'delivery', 'negocio_whatsapp', 'lista_compras']);
+test('MISSOES: 5 chaves (delivery saiu em 16/12), em ordem', () => {
+  assert.deepEqual(MISSOES, ['entrada', 'tres_precos', 'conferir_precos', 'negocio_whatsapp', 'lista_compras']);
 });
 
 test('salvarEntradaParcial grava fase/estado sem concluir; lerJornada devolve para continuar', async () => {
@@ -133,7 +133,7 @@ function fakeDb(t) {
   };
 }
 
-test('missoesDerivadas: produtos com preço, delivery e perfil', async () => {
+test('missoesDerivadas: produtos com preço e perfil (delivery não é mais missão)', async () => {
   const um = await missoesDerivadas(fakeDb({ produtos: [{ id: 1, preco_venda: 2 }, { id: 2, preco_venda: 0 }] }));
   assert.deepEqual([...um], ['entrada']);
 
@@ -142,7 +142,8 @@ test('missoesDerivadas: produtos com preço, delivery e perfil', async () => {
     precosDelivery: [{ preco_venda: 5.5 }],
     perfil: [{ nome_negocio: 'Doces da Ana', telefone: '(11) 99999-1234' }],
   }));
-  assert.ok(tudo.has('entrada') && tudo.has('tres_precos') && tudo.has('delivery') && tudo.has('negocio_whatsapp'));
+  assert.ok(tudo.has('entrada') && tudo.has('tres_precos') && tudo.has('negocio_whatsapp'));
+  assert.equal(tudo.has('delivery'), false, 'delivery saiu da jornada');
   assert.equal(tudo.has('conferir_precos'), false);
   assert.equal(tudo.has('lista_compras'), false);
 
@@ -166,9 +167,10 @@ test('missoesDerivadas: leitura com erro não marca nada', async () => {
   assert.equal((await missoesDerivadas(null)).size, 0);
 });
 
-test('progressoJornada: X de 6 e a próxima', () => {
-  assert.deepEqual(progressoJornada(new Set()), { feitas: 0, total: 6, proxima: 'entrada' });
-  assert.deepEqual(progressoJornada(new Set(['entrada', 'delivery'])), { feitas: 2, total: 6, proxima: 'tres_precos' });
+test('progressoJornada: X de 5 e a próxima; delivery feito antes não conta', () => {
+  assert.deepEqual(progressoJornada(new Set()), { feitas: 0, total: 5, proxima: 'entrada' });
+  assert.deepEqual(progressoJornada(new Set(['entrada', 'delivery'])), { feitas: 1, total: 5, proxima: 'tres_precos' });
+  assert.deepEqual(progressoJornada(new Set(['entrada', 'tres_precos', 'conferir_precos'])), { feitas: 3, total: 5, proxima: 'negocio_whatsapp' });
   assert.equal(progressoJornada(new Set(MISSOES)).proxima, null);
 });
 

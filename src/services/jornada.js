@@ -7,7 +7,9 @@
  * Entrada nunca quebram por causa da jornada).
  *
  * Missões, em ordem: 'entrada' (1º preço), 'tres_precos', 'conferir_precos',
- * 'delivery', 'negocio_whatsapp', 'lista_compras'.
+ * 'negocio_whatsapp', 'lista_compras'. ('delivery' saiu em 16/12/2026: só
+ * interessa a quem vende por app e travava quem está começando. O Delivery
+ * continua em Mais › Delivery.)
  *
  * `missoesDerivadas(db)` marca como feitas as missões que os dados da conta já
  * provam (contas antigas veem o progresso certo sem gravar nada).
@@ -19,7 +21,7 @@ import { digitosTelefone } from '../utils/telefoneBR';
 
 const TABELA = 'jornada_missoes';
 
-export const MISSOES = ['entrada', 'tres_precos', 'conferir_precos', 'delivery', 'negocio_whatsapp', 'lista_compras'];
+export const MISSOES = ['entrada', 'tres_precos', 'conferir_precos', 'negocio_whatsapp', 'lista_compras'];
 
 function vazia(erro = false) {
   return { concluidas: new Set(), entrada: null, dados: {}, temLinhaEntrada: false, erro };
@@ -178,7 +180,6 @@ async function tentar(db, sql) {
  * Missões que os dados da conta já provam (Set). Leitura com erro nunca marca
  * nada (erro do wrapper vem como `[]`, que não pode virar "feito").
  * - ≥ 1 produto com preço → 'entrada'; ≥ 3 → 'tres_precos'
- * - algum preço de delivery → 'delivery'
  * - nome do negócio + telefone (DDD + número) no perfil → 'negocio_whatsapp'
  * - `opts.conferirPeloDado`: todos os ingredientes com preço próprio (nenhum
  *   zerado ou estimado do Kit) → 'conferir_precos'. Só para quem NÃO passou
@@ -189,10 +190,8 @@ export async function missoesDerivadas(db, opts = {}) {
   const feitas = new Set();
   if (!db) return feitas;
   try {
-    const [produtos, precosDelivery, prodsDelivery, perfil, insumos] = await Promise.all([
+    const [produtos, perfil, insumos] = await Promise.all([
       tentar(db, 'SELECT id, preco_venda FROM produtos'),
-      tentar(db, 'SELECT preco_venda FROM produto_preco_delivery'),
-      tentar(db, 'SELECT preco_venda FROM delivery_produtos'),
       tentar(db, 'SELECT nome_negocio, telefone FROM perfil LIMIT 1'),
       opts.conferirPeloDado ? tentar(db, 'SELECT valor_pago, marca FROM materias_primas') : Promise.resolve(null),
     ]);
@@ -200,10 +199,6 @@ export async function missoesDerivadas(db, opts = {}) {
     const comPreco = (produtos || []).filter((p) => Number(p?.preco_venda) > 0).length;
     if (comPreco >= 1) feitas.add('entrada');
     if (comPreco >= 3) feitas.add('tres_precos');
-
-    const temDelivery = [...(precosDelivery || []), ...(prodsDelivery || [])]
-      .some((r) => Number(r?.preco_venda) > 0);
-    if (temDelivery) feitas.add('delivery');
 
     const p = (perfil || [])[0];
     if (p && String(p.nome_negocio || '').trim() && digitosTelefone(p.telefone).length >= 10) {
