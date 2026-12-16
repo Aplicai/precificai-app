@@ -101,6 +101,27 @@ function AnelProgresso({ feitas, total, tamanho = 64 }) {
   );
 }
 
+/**
+ * Linha simples da Home (estilo Nubank, 16/12/2026): ícone, título curto,
+ * detalhe cinza e seta. Sem caixa; separadas por linha fina.
+ */
+export function LinhaHome({ icone, cor = colors.primary, titulo, detalhe, onPress, acao }) {
+  return (
+    <TouchableOpacity style={styles.linhaHome} onPress={onPress} activeOpacity={0.6} accessibilityRole="button" accessibilityLabel={`${titulo}. ${detalhe || ''}`}>
+      <Feather name={icone} size={20} color={cor} style={{ width: 24 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.linhaTitulo} numberOfLines={1}>{titulo}</Text>
+        {detalhe ? <Text style={styles.linhaDetalhe} numberOfLines={1}>{detalhe}</Text> : null}
+      </View>
+      {acao ? (
+        <TouchableOpacity onPress={acao.onPress} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button">
+          <Text style={styles.linhaAcao}>{acao.label}</Text>
+        </TouchableOpacity>
+      ) : <Feather name="chevron-right" size={18} color={colors.disabled} />}
+    </TouchableOpacity>
+  );
+}
+
 const CORES_CONFETE = [colors.primary, colors.success, colors.yellow, colors.coral, colors.primarySoft];
 
 /** Confete leve (Animated, sem lib), uma rajada de ~1,6 s. */
@@ -225,7 +246,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
  * @param {object} props
  * @param {(estado: { completa: boolean, feitas: number, total: number, erro: boolean }) => void} [props.onEstado]
  */
-export default function Jornada({ onEstado, compacto = false }) {
+export default function Jornada({ onEstado, compacto = false, linhas = false }) {
   const navigation = useNavigation();
   // compacto (Início, 16/12/2026): só "Seu próximo passo" + uma linha de
   // progresso; "Ver todas" abre a lista das 6 missões.
@@ -312,6 +333,27 @@ export default function Jornada({ onEstado, compacto = false }) {
   }
   function verSemReceita() {
     try { navigation.navigate('Produtos', { screen: 'ProdutosList', params: { filtro: 'sem_receita', k: Date.now() } }); } catch (_) { /* fica na Home */ }
+  }
+
+  // Home estilo Nubank: o próximo passo e a fila viram linhas simples.
+  if (linhas) {
+    const n = pendentesCardapio.length;
+    return (
+      <>
+        {proxima ? (
+          <LinhaHome
+            icone={COPY[proxima].icone}
+            titulo={COPY[proxima].titulo}
+            detalhe={`Próximo passo · ${feitas + 1} de ${total}`}
+            onPress={() => irPara(proxima)}
+            acao={proxima === 'conferir_precos' ? { label: 'Já conferi', onPress: jaConferi } : null}
+          />
+        ) : null}
+        {n ? (
+          <LinhaHome icone="book-open" titulo="Falta a receita" detalhe={n === 1 ? '1 produto' : `${n} produtos`} onPress={verSemReceita} />
+        ) : null}
+      </>
+    );
   }
 
   // Jornada completa: só a fila do cardápio, se tiver.
@@ -536,6 +578,10 @@ const styles = StyleSheet.create({
   },
   filaBotaoTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.bold },
   link: { color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
+  linhaHome: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border, minHeight: 56 },
+  linhaTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  linhaDetalhe: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
+  linhaAcao: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary },
   semCaixa: { borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginHorizontal: 0, marginVertical: 0 },
   passoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
   barra: { height: 6, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.sm, overflow: 'hidden' },

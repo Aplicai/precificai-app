@@ -20,7 +20,7 @@ import { rowsOrThrow, countOrThrow } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import Loader from '../components/Loader';
 import TutorialHomeCard from '../components/TutorialHomeCard';
-import Jornada from '../components/Jornada';
+import Jornada, { LinhaHome } from '../components/Jornada';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
@@ -201,6 +201,15 @@ export default function HomeScreen({ navigation }) {
 
   // Nome do negócio para a saudação da Home simples (início).
   const [nomeNegocio, setNomeNegocio] = useState('');
+  // Olho do resumo (padrão de banco): esconde os valores; lembra a escolha.
+  const [ocultarValores, setOcultarValores] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem('home_ocultar_valores').then((v) => { if (v === '1') setOcultarValores(true); }).catch(() => {});
+  }, []);
+  const alternarValores = () => setOcultarValores((v) => {
+    AsyncStorage.setItem('home_ocultar_valores', v ? '0' : '1').catch(() => {});
+    return !v;
+  });
   useFocusEffect(useCallback(() => {
     let vivo = true;
     (async () => {
@@ -697,6 +706,19 @@ export default function HomeScreen({ navigation }) {
     return { name: 'info', color: colors.accent };
   };
 
+  // Número principal (Nubank): "sobra de cada R$ 100 vendidos" em reais.
+  const mostrarResumo = dadosOk && !pendente && d.prodsComPreco > 0 && !modoComeco;
+  const de100 = Math.round((d.margemMedia || 0) * 100);
+  const resumo = mostrarResumo ? (
+    <TouchableOpacity style={[simplesStyles.resumo, isDesktop && simplesStyles.resumoDesktop]} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `Sobra de cada 100 reais vendidos: ${Math.abs(de100)} reais. Ver relatório`}>
+      <Text style={simplesStyles.resumoRotulo}>{de100 >= 0 ? 'Sobra de cada R$ 100 vendidos' : 'Falta em cada R$ 100 vendidos'}</Text>
+      <Text style={[simplesStyles.resumoValor, numeric]}>{ocultarValores ? 'R$ ••' : `R$ ${Math.abs(de100)}`}</Text>
+      <Text style={simplesStyles.resumoSub}>
+        {ocultarValores ? '••••' : `${formatCurrency(Math.abs(d.resultadoFinanceiro))} ${d.resultadoFinanceiro >= 0 ? 'de sobra no mês' : 'faltando no mês'}`}
+      </Text>
+    </TouchableOpacity>
+  ) : null;
+
   if (loading) {
     return (
       <View style={styles.container}>
@@ -716,31 +738,30 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-    {/* Custom header - hidden on desktop (WebHeader handles it) */}
+    {/* Cabeçalho estilo Nubank (16/12/2026): saudação, olho e avisos na faixa
+        verde; logo abaixo, dentro da mesma faixa, o número principal. */}
     {!isDesktop && (
-    <View style={[styles.customHeader, { paddingTop: insets.top + 8 }]}>
-      <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
-        <Feather name="user" size={20} color="#fff" />
-      </TouchableOpacity>
-
-      <View style={{ alignItems: 'center', flex: 1 }}>
-        <Image
-          source={require('../../assets/images/logo-header-white.png')}
-          style={{ width: 150, height: 34 }}
-          resizeMode="contain"
-        />
-      </View>
-
-      {alertas.length > 0 ? (
-        <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Avisos: ${alertas.length}`}>
-          <Feather name="bell" size={20} color="#fff" />
-          <View style={styles.bellBadge}>
-            <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
-          </View>
+    <View style={[styles.customHeader, simplesStyles.faixa, { paddingTop: insets.top + 8 }]}>
+      <View style={simplesStyles.faixaTopo}>
+        <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={simplesStyles.avatar} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
+          <Feather name="user" size={18} color="#fff" />
         </TouchableOpacity>
-      ) : (
-        <View style={{ width: 44 }} />
-      )}
+        <Text style={simplesStyles.ola} numberOfLines={1}>{nomeNegocio ? `Olá, ${nomeNegocio}` : 'Olá'}</Text>
+        {mostrarResumo ? (
+          <TouchableOpacity onPress={alternarValores} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
+            <Feather name={ocultarValores ? 'eye-off' : 'eye'} size={20} color="#fff" />
+          </TouchableOpacity>
+        ) : null}
+        {alertas.length > 0 ? (
+          <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Avisos: ${alertas.length}`}>
+            <Feather name="bell" size={20} color="#fff" />
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {resumo}
     </View>
     )}
 
@@ -763,7 +784,7 @@ export default function HomeScreen({ navigation }) {
           com a Jornada no topo até ela terminar. */}
       {modoComeco ? (
         <View style={inicioStyles.caixa}>
-          <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text>
+          {isDesktop ? <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text> : null}
           <Jornada compacto onEstado={atualizarJornada} />
           <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
             <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
@@ -783,17 +804,8 @@ export default function HomeScreen({ navigation }) {
           2º banner de instalação. A Home mobile chegava a 5 avisos antes do
           conteúdo; agora: 1 de onboarding + 1 de instalação, ambos dispensáveis. */}
 
-      {/* Greeting */}
-      <View style={[styles.greetingRow, isMobile && styles.greetingRowMobile]}>
-        <Text style={[styles.greetingText, isMobile && styles.greetingTextMobile]}>{getGreeting()}{nomeNegocio ? `, ${nomeNegocio}` : ''}</Text>
-        {/* UX audit 09/09 (Fase B, item 9): subtítulo só quando informa algo.
-            "Veja como está sua precificação" era eco do título — removido. */}
-        {!loadError && (pendente || d.totalProdutos === 0) && (
-          <Text style={styles.greetingDesc}>
-            {financeiroNaFrente ? 'Complete a configuração para começar' : semPrimeiroPreco ? 'Monte o preço do seu primeiro produto' : 'Cadastre seus primeiros produtos'}
-          </Text>
-        )}
-      </View>
+      {/* Desktop: o resumo verde abre o conteúdo (no celular ele vive na faixa do topo). */}
+      {isDesktop ? resumo : null}
 
       {/* Banner de erro do loadAll — antes era catch silencioso, agora superficie
           a falha pra o usuário poder reagir (P1 da auditoria HomeScreen). */}
@@ -846,93 +858,36 @@ export default function HomeScreen({ navigation }) {
       {/* Seu próximo passo: UM só. Configuração pendente vem primeiro; senão a
           Jornada compacta (produto sem receita ou a missão da vez); sem passo
           nela, o cartão de status (margem baixa, alerta ou "tudo certo"). */}
-      {dadosOk && !statusCritico ? <Jornada compacto onEstado={atualizarJornada} /> : null}
-      {/* Status card — só com dados carregados (nada de card velho piscando). */}
-      {dadosOk && statusNoTopo && (
-      <TouchableOpacity
-        style={[styles.statusCard, isMobile && styles.statusCardMobile]}
-        activeOpacity={statusOnPress ? 0.7 : 1}
-        onPress={statusOnPress || undefined}
-      >
-        <View style={styles.statusRow}>
-          <View style={[styles.statusIconCircle, { backgroundColor: statusBg }]}>
-            <StatusIcon />
-          </View>
-          <View style={styles.statusBody}>
-            <Text style={styles.statusText}>{statusText}</Text>
-            {/* Mesmo texto do aviso global ("Falta: ..."), da mesma fonte. */}
-            {financeiroNaFrente && finStatus && (
-              <Text style={styles.statusDetail}>{textoPendenciaFinanceiro(finStatus)}</Text>
-            )}
-            {/* UX walkthrough: copy reflete SÓ o que falta (antes dizia "ingredientes
-                e produtos" mesmo com 94 ingredientes cadastrados). */}
-            {!financeiroNaFrente && baseIncompleta && (
-              <Text style={styles.statusDetail}>
-                {d.totalInsumos === 0 && d.totalProdutos === 0
-                  ? 'Cadastre ingredientes e produtos para começar'
-                  : d.totalInsumos === 0
-                    ? 'Cadastre ingredientes para começar'
-                    : 'Monte seu primeiro produto'}
-              </Text>
-            )}
-            {statusKey === 'margem_baixa' && (
-              <Text style={styles.statusDetail}>Abaixo da sua meta de {pctMeta(d.margemMeta)} · ver produtos</Text>
-            )}
-          </View>
-          {statusOnPress && <Feather name="chevron-right" size={18} color={colors.disabled} />}
-        </View>
-        {financeiroNaFrente && finStatus && (
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${finStatus.progresso * 100}%`, backgroundColor: statusColor }]} />
-          </View>
-        )}
-        {ctaLabel && (
-          <TouchableOpacity style={[styles.ctaBtn, { backgroundColor: statusColor }]} activeOpacity={0.7} onPress={() => nav(ctaAction)}>
-            <Text style={styles.ctaBtnText}>{ctaLabel}</Text>
-            <Feather name="arrow-right" size={16} color="#fff" style={{ marginLeft: 6 }} />
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
-      )}
-
-
-      {/* Resultado em frases (16/12/2026, "o mais simples possível"): dois
-          números em reais, nada de %, indicadores ou listas. O resto fica em
-          Relatórios. */}
-      {dadosOk && !pendente && d.prodsComPreco > 0 && (() => {
-        const de100 = Math.round((d.margemMedia || 0) * 100);
-        const sobraVenda = de100 >= 0;
-        const sobraMes = d.resultadoFinanceiro >= 0;
-        return (
-          <TouchableOpacity style={simplesStyles.resultado} activeOpacity={0.7} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel="Ver relatório completo">
-            <Text style={simplesStyles.frase}>{sobraVenda ? 'De cada R$ 100 que você vende, sobram' : 'De cada R$ 100 que você vende, faltam'}</Text>
-            <Text style={[simplesStyles.valor, numeric, { color: ind.margem === 'green' ? colors.success : colors.coral }]}>R$ {Math.abs(de100)}</Text>
-            <Text style={simplesStyles.mes} numberOfLines={2}>
-              {sobraMes ? `No mês: ${formatCurrency(d.resultadoFinanceiro)} depois de pagar tudo` : `No mês: faltam ${formatCurrency(Math.abs(d.resultadoFinanceiro))} para pagar tudo`}
-            </Text>
-            {!statusNoTopo && statusKey !== 'ok' ? (
-              <View style={simplesStyles.alerta}>
-                <Feather name="alert-triangle" size={14} color={colors.coral} style={{ marginRight: 6 }} />
-                <Text style={simplesStyles.alertaTexto} numberOfLines={2}>{statusText}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        );
-      })()}
-
-      {/* Atalhos redondos (padrão Nubank/PicPay): as 3 ações do dia a dia. */}
+      {/* Atalhos redondos (Nubank/PicPay): as 3 ações do dia a dia. */}
       {dadosOk && d.prodsComPreco > 0 && (
         <View style={simplesStyles.atalhos}>
           {[
-            { label: 'Calcular preço', icon: 'plus', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
-            { label: 'Atualizar preços', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
-            { label: 'Tabela no WhatsApp', icon: 'message-circle', onPress: () => navigation.navigate('TabelaPrecos') },
+            { label: 'Novo preço', icon: 'plus', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+            { label: 'Atualizar', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
+            { label: 'Tabela', icon: 'message-circle', onPress: () => navigation.navigate('TabelaPrecos') },
           ].map((a) => (
             <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.label}>
               <View style={simplesStyles.atalhoCirculo}><Feather name={a.icon} size={22} color={colors.primary} /></View>
-              <Text style={simplesStyles.atalhoTexto} numberOfLines={2}>{a.label}</Text>
+              <Text style={simplesStyles.atalhoTexto} numberOfLines={1}>{a.label}</Text>
             </TouchableOpacity>
           ))}
+        </View>
+      )}
+
+      {/* Pendências como linhas simples (sem caixas): próximo passo da jornada,
+          produtos sem receita e o alerta da vez (Financeiro, sem preço, prejuízo). */}
+      {dadosOk && (
+        <View style={simplesStyles.linhas}>
+          {statusKey !== 'ok' ? (
+            <LinhaHome
+              icone={statusCritico ? 'settings' : 'alert-triangle'}
+              cor={statusCritico ? colors.primary : colors.coral}
+              titulo={statusText}
+              detalhe={statusKey === 'financeiro' ? 'Custos e quanto você vende no mês' : statusKey === 'base' ? 'Comece pelo primeiro produto' : statusKey === 'margem_baixa' ? `Abaixo da meta de ${pctMeta(d.margemMeta)}` : statusKey === 'sem_preco' ? 'Sem preço não dá para ver o lucro' : 'Veja o que fazer'}
+              onPress={statusOnPress || (() => nav('Produtos'))}
+            />
+          ) : null}
+          {!statusCritico ? <Jornada linhas onEstado={atualizarJornada} /> : null}
         </View>
       )}
 
@@ -1121,16 +1076,20 @@ export default function HomeScreen({ navigation }) {
 }
 
 const simplesStyles = StyleSheet.create({
-  resultado: { backgroundColor: colors.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.md },
-  frase: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  valor: { fontSize: 34, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 2 },
-  mes: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
-  alerta: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, backgroundColor: colors.coral + '14', borderRadius: borderRadius.md, paddingHorizontal: spacing.sm, paddingVertical: 8 },
-  alertaTexto: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
-  atalhos: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: spacing.md },
-  atalho: { width: 96, alignItems: 'center', gap: 6, paddingVertical: 4 },
+  faixa: { flexDirection: 'column', alignItems: 'stretch', paddingBottom: spacing.lg },
+  faixaTopo: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginRight: 8 },
+  ola: { flex: 1, color: '#fff', fontSize: 16, fontFamily: fontFamily.semiBold },
+  resumo: { paddingTop: spacing.md },
+  resumoDesktop: { backgroundColor: colors.primary, borderRadius: borderRadius.lg, padding: spacing.lg, marginBottom: spacing.md },
+  resumoRotulo: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontFamily: fontFamily.regular },
+  resumoValor: { color: '#fff', fontSize: 34, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 2 },
+  resumoSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontFamily: fontFamily.regular, marginTop: 2 },
+  atalhos: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: spacing.md },
+  atalho: { width: 84, alignItems: 'center', gap: 8 },
   atalhoCirculo: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
-  atalhoTexto: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.text, textAlign: 'center' },
+  atalhoTexto: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center' },
+  linhas: { borderTopWidth: 1, borderTopColor: colors.border, marginBottom: spacing.md },
 });
 
 const styles = StyleSheet.create({
