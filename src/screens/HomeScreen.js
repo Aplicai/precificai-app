@@ -153,7 +153,6 @@ export default function HomeScreen({ navigation }) {
     setJornadaTemPasso(!erro && !!temPasso);
   }, []);
   // "Ver mais números": painel completo (saúde da precificação e análises), fechado por padrão.
-  const [verMais, setVerMais] = useState(false);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   // Sessão 26 — flags escondem etapas/CTAs de Delivery e BCG até user habilitar
@@ -897,249 +896,45 @@ export default function HomeScreen({ navigation }) {
       )}
 
 
-      {/* Dois números em linguagem simples (o resto fica em "Ver mais números"). */}
-      {dadosOk && !pendente && d.prodsComPreco > 0 && (
-        <View style={styles.doisNumeros}>
-          <TouchableOpacity style={styles.numeroCard} activeOpacity={0.7} onPress={() => setShowMargemMeta(true)} accessibilityRole="button" accessibilityLabel={`Sobra de cada venda: ${formatPercent(d.margemMedia)}. Meta ${pctMeta(d.margemMeta)}`}>
-            <Text style={styles.numeroRotulo}>Sobra de cada venda</Text>
-            <Text style={[styles.numeroValor, numeric, { color: ind.margem === 'green' ? colors.success : colors.coral }]} numberOfLines={1} adjustsFontSizeToFit>{formatPercent(d.margemMedia)}</Text>
-            <Text style={styles.numeroSub} numberOfLines={1}>{ind.margem === 'green' ? `Na meta (${pctMeta(d.margemMeta)})` : `Meta: ${pctMeta(d.margemMeta)}`}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.numeroCard} activeOpacity={0.7} onPress={() => nav('Financeiro')} accessibilityRole="button" accessibilityLabel={`Sobra do mês: ${formatCurrency(d.resultadoFinanceiro)}`}>
-            <Text style={styles.numeroRotulo}>Sobra do mês</Text>
-            <Text style={[styles.numeroValor, numeric, { color: d.resultadoFinanceiro >= 0 ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(d.resultadoFinanceiro)}</Text>
-            <Text style={styles.numeroSub} numberOfLines={1}>{d.resultadoFinanceiro >= 0 ? 'Depois de pagar tudo' : 'Faltou para pagar tudo'}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Análises locked */}
-      {pendente && (
-        <>
-          <Text style={styles.sectionTitle}>Análises</Text>
-          <View style={styles.analysisLocked}>
-            <View style={styles.lockedIconCircle}>
-              <Feather name="lock" size={24} color={colors.textSecondary} />
-            </View>
-            <Text style={styles.analysisLockedTitle}>Análises indisponíveis</Text>
-            <Text style={styles.analysisLockedDesc}>
-              Complete o Financeiro para liberar as análises de margem, custo e rentabilidade dos seus produtos.
+      {/* Resultado em frases (16/12/2026, "o mais simples possível"): dois
+          números em reais, nada de %, indicadores ou listas. O resto fica em
+          Relatórios. */}
+      {dadosOk && !pendente && d.prodsComPreco > 0 && (() => {
+        const de100 = Math.round((d.margemMedia || 0) * 100);
+        const sobraVenda = de100 >= 0;
+        const sobraMes = d.resultadoFinanceiro >= 0;
+        return (
+          <TouchableOpacity style={simplesStyles.resultado} activeOpacity={0.7} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel="Ver relatório completo">
+            <Text style={simplesStyles.frase}>{sobraVenda ? 'De cada R$ 100 que você vende, sobram' : 'De cada R$ 100 que você vende, faltam'}</Text>
+            <Text style={[simplesStyles.valor, numeric, { color: ind.margem === 'green' ? colors.success : colors.coral }]}>R$ {Math.abs(de100)}</Text>
+            <Text style={simplesStyles.mes} numberOfLines={2}>
+              {sobraMes ? `No mês: ${formatCurrency(d.resultadoFinanceiro)} depois de pagar tudo` : `No mês: faltam ${formatCurrency(Math.abs(d.resultadoFinanceiro))} para pagar tudo`}
             </Text>
-            <TouchableOpacity style={styles.analysisLockedCta} onPress={() => nav('Financeiro')} activeOpacity={0.7}>
-              <Text style={styles.analysisLockedCtaText}>Configurar Financeiro</Text>
-              <Feather name="arrow-right" size={16} color="#fff" style={{ marginLeft: 6 }} />
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
-
-
-      {dadosOk && !pendente ? (
-        <TouchableOpacity style={styles.verMais} onPress={() => setVerMais((v) => !v)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ expanded: verMais }}>
-          <Text style={styles.verMaisTexto}>{verMais ? 'Ver menos' : 'Ver mais números'}</Text>
-          <Feather name={verMais ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
-        </TouchableOpacity>
-      ) : null}
-
-      {verMais && !pendente ? (<>
-      {/* Status card — só com dados carregados (nada de card velho piscando). */}
-      {dadosOk && !statusNoTopo && (
-      <TouchableOpacity
-        style={[styles.statusCard, isMobile && styles.statusCardMobile]}
-        activeOpacity={statusOnPress ? 0.7 : 1}
-        onPress={statusOnPress || undefined}
-      >
-        <View style={styles.statusRow}>
-          <View style={[styles.statusIconCircle, { backgroundColor: statusBg }]}>
-            <StatusIcon />
-          </View>
-          <View style={styles.statusBody}>
-            <Text style={styles.statusText}>{statusText}</Text>
-            {/* Mesmo texto do aviso global ("Falta: ..."), da mesma fonte. */}
-            {financeiroNaFrente && finStatus && (
-              <Text style={styles.statusDetail}>{textoPendenciaFinanceiro(finStatus)}</Text>
-            )}
-            {/* UX walkthrough: copy reflete SÓ o que falta (antes dizia "ingredientes
-                e produtos" mesmo com 94 ingredientes cadastrados). */}
-            {!financeiroNaFrente && baseIncompleta && (
-              <Text style={styles.statusDetail}>
-                {d.totalInsumos === 0 && d.totalProdutos === 0
-                  ? 'Cadastre ingredientes e produtos para começar'
-                  : d.totalInsumos === 0
-                    ? 'Cadastre ingredientes para começar'
-                    : 'Monte seu primeiro produto'}
-              </Text>
-            )}
-            {statusKey === 'margem_baixa' && (
-              <Text style={styles.statusDetail}>Abaixo da sua meta de {pctMeta(d.margemMeta)} · ver produtos</Text>
-            )}
-          </View>
-          {statusOnPress && <Feather name="chevron-right" size={18} color={colors.disabled} />}
-        </View>
-        {financeiroNaFrente && finStatus && (
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${finStatus.progresso * 100}%`, backgroundColor: statusColor }]} />
-          </View>
-        )}
-        {ctaLabel && (
-          <TouchableOpacity style={[styles.ctaBtn, { backgroundColor: statusColor }]} activeOpacity={0.7} onPress={() => nav(ctaAction)}>
-            <Text style={styles.ctaBtnText}>{ctaLabel}</Text>
-            <Feather name="arrow-right" size={16} color="#fff" style={{ marginLeft: 6 }} />
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
-      )}
-
-      {/* Featured Insight Banner (audit P1-12) — destaca o insight mais acionável
-          do momento (margem negativa, produtos sem preço, CMV alto, etc.).
-          Aparece logo após o status para que o usuário veja o problema/destaque
-          antes de explorar os KPIs e a base de cadastro. */}
-      {featuredShown && (
-        <TouchableOpacity
-          style={[styles.featuredInsight, { borderLeftColor: featuredInsight.color, backgroundColor: featuredInsight.color + '0C' }, isMobile && styles.featuredInsightMobile]}
-          activeOpacity={featuredInsight.action ? 0.7 : 1}
-          accessibilityRole={featuredInsight.action ? 'button' : undefined}
-          accessibilityLabel={`${featuredInsight.title}. ${featuredInsight.text}`}
-          onPress={() => {
-            const a = featuredInsight.action;
-            if (!a) return;
-            if (a.id) navToProduto(a.id);
-            else nav(a.tab);
-          }}
-        >
-          <View style={[styles.featuredInsightIcon, { backgroundColor: featuredInsight.color + '22' }]}>
-            <Feather name={featuredInsight.icon} size={18} color={featuredInsight.color} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.featuredInsightTitle}>{featuredInsight.title}</Text>
-              {featuredInsight.hint && <InfoTooltip {...featuredInsight.hint} />}
-            </View>
-            <Text style={styles.featuredInsightText}>{featuredInsight.text}</Text>
-            {featuredInsight.action && (
-              <Text style={[styles.featuredInsightCta, { color: featuredInsight.color }]}>
-                {featuredInsight.action.label} →
-              </Text>
-            )}
-          </View>
-        </TouchableOpacity>
-      )}
-
-      {/* Sessão 28.48: toggle "Geral / Balcão / Delivery" removido — user pediu
-          só visão Geral. canalView fixo em 'geral'. */}
-
-      {/* KPIs - Saúde da Precificação */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {/* UX audit 09/09 (Fase B, item 10): sem "?" no título da seção; a
-            regra 30-30-30-10 foi pro tooltip do card de ingredientes (CMV). */}
-        <Text style={styles.sectionTitle}>Saúde da Precificação</Text>
-      </View>
-      <View style={[styles.kpiRow, isDesktop && styles.kpiRowDesktop, isMobile && styles.kpiRowMobile]}>
-        {(() => {
-          // Cores dos cards = `ind` (painelSaude.js), as mesmas do veredito acima.
-          const benchColors = { green: '#22C55E', yellow: '#F59E0B', red: '#EF4444' };
-          // UX walkthrough: sem produto COM PREÇO, CMV, sobra por venda e mínimo
-          // não existem: "0,00%" e "276% acima" (mínimo sem os ingredientes)
-          // enganavam. Mostra "--" sem barra e diz o que falta.
-          const semPreco = !(d.prodsComPreco > 0);
-          const semCusto = !semPreco && !(d.custoTotal > 0);
-          const SEM_PRECO_META = d.totalProdutos === 0 ? 'Cadastre um produto pra ver' : 'Coloque o preço dos produtos';
-          const PENDENTE_META = 'Complete o Financeiro';
-          const metaMargemTxt = pctMeta(d.margemMeta);
-          const cmvMetaTxt = pctMeta(cmvMeta);
-          return [
-          // UX audit 09/09 (Fase B, item 10): rótulos em português de balcão;
-          // tooltip fica só onde há fórmula. `caption` = termo técnico pequeno.
-          { label: 'Custo dos ingredientes', caption: '(CMV)', value: (semPreco || semCusto) ? '--' : formatPercent(d.cmvPercent), icon: 'tag', color: (semPreco || semCusto) ? colors.disabled : colors.primary,
-            tip: { title: 'Custo dos ingredientes', text: 'Quanto do preço de venda vai pra ingredientes e embalagem. Toque no card pra mudar a meta.', examples: ['Regra 30-30-30-10: ingredientes 30%, mão de obra 30%, despesas 30%, lucro 10%', 'Restaurantes: 28-35%', 'Pizzarias: 25-32%', 'Confeitarias: 20-30%', 'Fast food: 25-35%', `Sua meta: até ${cmvMetaTxt}`] },
-            meta: semPreco ? SEM_PRECO_META : semCusto ? 'Ingredientes sem preço' : `Atual: ${formatPercent(d.cmvPercent)} · Meta: até ${cmvMetaTxt}`, bench: pendente ? null : ind.cmv, onPress: () => setShowCmvMeta(true) },
-          { label: 'Sobra do mês', value: pendente ? '--' : formatCurrency(d.resultadoFinanceiro), icon: 'dollar-sign', color: pendente ? colors.disabled : (d.resultadoFinanceiro >= 0 ? colors.success : colors.error),
-            // Audit 09/09 [B10]: conta agora desconta CMV e taxas por venda — coerente com "Mínimo pra pagar as contas".
-            tip: { title: 'Sobra do mês', text: 'Faturamento médio do mês menos os custos do mês, os ingredientes e as taxas por venda. Pra mudar, ajuste faturamento ou custos no Financeiro.', examples: ['Conta: faturamento − custos do mês − faturamento × (taxas por venda % + ingredientes %)', 'Sem produtos com preço: só desconta os custos do mês', 'Positivo: as vendas pagam todas as contas', 'Negativo: falta dinheiro depois de pagar tudo'] },
-            meta: pendente ? PENDENTE_META
-              : d.sobraSoFixas ? (d.totalProdutos > 0 ? 'Produtos sem preço: só custos fixos' : 'Sem produtos: só custos fixos')
-              : (d.resultadoFinanceiro >= 0 ? 'Receita cobre custos' : 'Receita abaixo dos custos'),
-            bench: ind.sobra },
-          { label: 'Mínimo pra pagar as contas', value: (pendente || semPreco) ? '--' : formatCurrency(d.pontoEquilibrio), icon: 'target', color: (pendente || semPreco) ? colors.disabled : colors.primary,
-            tip: { title: 'Mínimo pra pagar as contas', text: 'Quanto você precisa faturar no mês só pra cobrir os custos. Pra mudar, ajuste custos e meta de ingredientes no Financeiro.', examples: ['Conta: custos do mês divididos pelo que sobra de cada venda depois dos ingredientes e taxas', 'Compare com seu faturamento médio'] },
-            // Antes: "Faturamento 276,40% acima" (faturamento ÷ mínimo − 1). Agora
-            // a diferença em reais, simétrica ao "Falta R$ …".
-            meta: pendente ? PENDENTE_META
-              : semPreco ? SEM_PRECO_META
-              : d.fatMedio > 0 && d.pontoEquilibrio > 0
-                ? (d.fatMedio >= d.pontoEquilibrio ? `Folga de ${formatCurrency(d.fatMedio - d.pontoEquilibrio)}` : `Falta ${formatCurrency(d.pontoEquilibrio - d.fatMedio)}`)
-                : 'Configure o financeiro',
-            bench: ind.minimo },
-          { label: 'Quanto sobra por venda', value: (pendente || semPreco) ? '--' : formatPercent(d.margemMedia), icon: 'trending-up', color: (pendente || semPreco) ? colors.disabled : (ind.margem === 'green' ? colors.success : colors.coral),
-            tip: { title: 'Quanto sobra por venda', text: 'Média do que sobra de cada venda depois de pagar ingredientes, custos do mês e taxas por venda. A meta é a margem de lucro do Financeiro; toque no card pra mudar.', examples: ['Conta: preço menos ingredientes, custos do mês e taxas, dividido pelo preço', `A partir de ${metaMargemTxt}: na meta`, `Até 10 pontos abaixo: atenção`, `Meta atual: ${metaMargemTxt}`] },
-            meta: pendente ? PENDENTE_META : semPreco ? SEM_PRECO_META : ind.margem === 'green' ? `Meta: ${metaMargemTxt} ✓` : `Meta: ${metaMargemTxt}`, bench: ind.margem, onPress: () => setShowMargemMeta(true) },
-        ].map(k => {
-          const Wrapper = k.onPress ? TouchableOpacity : View;
-          // a11y: cards tocáveis viram "button" com rótulo completo (label + valor + meta).
-          const a11yLabel = `${k.label}: ${k.value}${k.meta ? `. ${k.meta}` : ''}`;
-          const wrapperProps = k.onPress
-            ? { activeOpacity: 0.7, onPress: k.onPress, accessibilityRole: 'button', accessibilityLabel: a11yLabel }
-            : { accessibilityLabel: a11yLabel };
-          return (
-            <Wrapper key={k.label} style={[styles.kpiCard, { padding: cardPadding, minHeight: isCompact ? 80 : 96 }, !isDesktop && { width: kpiCardWidth, minWidth: undefined }, isDesktop && styles.kpiCardDesktop, isMobile && styles.kpiCardMobile]} {...wrapperProps}>
-              {/* Refinamento visual 09/09: sem círculo de ícone colorido — label
-                  12 px acima do valor, cor só no número e na barra de benchmark. */}
-              <View style={styles.kpiHeader}>
-                {/* caption "(CMV)" fica no tooltip: inline estourava as 2 linhas do card. */}
-                <Text style={styles.kpiLabel} numberOfLines={2}>{k.label}</Text>
-                {k.tip && <InfoTooltip {...k.tip} />}
+            {!statusNoTopo && statusKey !== 'ok' ? (
+              <View style={simplesStyles.alerta}>
+                <Feather name="alert-triangle" size={14} color={colors.coral} style={{ marginRight: 6 }} />
+                <Text style={simplesStyles.alertaTexto} numberOfLines={2}>{statusText}</Text>
               </View>
-              <Text style={[styles.kpiValue, numeric, { color: k.color }]} numberOfLines={1} adjustsFontSizeToFit>{k.value}</Text>
-              {k.meta && <Text style={styles.kpiMeta} numberOfLines={1}>{k.meta}</Text>}
-              {k.bench && <View style={[styles.kpiBenchBar, { backgroundColor: benchColors[k.bench] }]} />}
-            </Wrapper>
-          );
-        });
-        })()}
-      </View>
+            ) : null}
+          </TouchableOpacity>
+        );
+      })()}
 
-      {insightsLista.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Análises Rápidas</Text>
-          {insightsLista.map((insight, i) => {
-            const a = insight.action;
-            const Wrapper = a ? TouchableOpacity : View;
-            const wrapperProps = a
-              ? {
-                  activeOpacity: 0.7,
-                  onPress: () => {
-                    if (a.id) navToProduto(a.id);
-                    else nav(a.tab);
-                  },
-                  accessibilityRole: 'button',
-                  accessibilityLabel: insight.title || insight.text,
-                }
-              : {};
-            return (
-              <Wrapper key={i} style={[styles.insightCard, { borderLeftColor: insight.color }]} {...wrapperProps}>
-                <Feather name={insight.icon} size={16} color={insight.color} style={{ marginTop: 2 }} />
-                <View style={{ flex: 1 }}>
-                  {insight.title && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={styles.insightTitle}>{insight.title}</Text>
-                      {insight.hint && <InfoTooltip {...insight.hint} />}
-                    </View>
-                  )}
-                  <Text style={styles.insightText}>{insight.text}</Text>
-                  {a && (
-                    <Text style={[styles.insightCta, { color: insight.color }]}>
-                      {a.label} →
-                    </Text>
-                  )}
-                </View>
-                {a && <Feather name="chevron-right" size={14} color={colors.disabled} />}
-              </Wrapper>
-            );
-          })}
-        </>
+      {/* Atalhos redondos (padrão Nubank/PicPay): as 3 ações do dia a dia. */}
+      {dadosOk && d.prodsComPreco > 0 && (
+        <View style={simplesStyles.atalhos}>
+          {[
+            { label: 'Calcular preço', icon: 'plus', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+            { label: 'Atualizar preços', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
+            { label: 'Tabela no WhatsApp', icon: 'message-circle', onPress: () => navigation.navigate('TabelaPrecos') },
+          ].map((a) => (
+            <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.label}>
+              <View style={simplesStyles.atalhoCirculo}><Feather name={a.icon} size={22} color={colors.primary} /></View>
+              <Text style={simplesStyles.atalhoTexto} numberOfLines={2}>{a.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       )}
-
-      </>) : null}
 
       {/* Insights — lista completa de análises rápidas (P1-12: o featured banner
           já mostra o mais urgente acima; aqui o usuário vê todos os outros).
@@ -1324,6 +1119,19 @@ export default function HomeScreen({ navigation }) {
   </View>
   );
 }
+
+const simplesStyles = StyleSheet.create({
+  resultado: { backgroundColor: colors.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.md },
+  frase: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  valor: { fontSize: 34, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 2 },
+  mes: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  alerta: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, backgroundColor: colors.coral + '14', borderRadius: borderRadius.md, paddingHorizontal: spacing.sm, paddingVertical: 8 },
+  alertaTexto: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
+  atalhos: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: spacing.md },
+  atalho: { width: 96, alignItems: 'center', gap: 6, paddingVertical: 4 },
+  atalhoCirculo: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  atalhoTexto: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.text, textAlign: 'center' },
+});
 
 const styles = StyleSheet.create({
   doisNumeros: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },

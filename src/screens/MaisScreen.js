@@ -34,6 +34,17 @@ const MENU_GROUPS = [
     title: 'Operação',
     groupColor: colors.primary,
     items: [
+      // 16/12/2026: Embalagens saiu da barra de abas no celular (5 abas, padrão
+      // dos apps mais usados) e entrou aqui. A rota/tab continua existindo.
+      {
+        key: 'embalagens',
+        title: 'Embalagens',
+        desc: 'Caixas, potes, sacos e etiquetas',
+        icon: 'package',
+        set: 'feather',
+        tab: 'Embalagens',
+        screen: 'Embalagens',
+      },
       {
         key: 'financeiro',
         title: 'Financeiro',

@@ -161,7 +161,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
   if (destaque) {
     // Início enxuto: é O próximo passo — título, uma frase e um botão cheio.
     return (
-      <View style={[styles.missao, styles.missaoAtual]}>
+      <View style={[styles.missao, styles.missaoAtual, styles.semCaixa]}>
         <View style={styles.missaoLinha}>
           <View style={[styles.bolinha, styles.bolinhaAtual]}>
             <Feather name="book-open" size={14} color="#fff" />
@@ -348,10 +348,10 @@ export default function Jornada({ onEstado, compacto = false }) {
   }
 
   // Missão da vez: título, texto e um botão (o mesmo bloco da lista completa).
-  const missaoAtual = (chave) => {
+  const missaoAtual = (chave, { simples = false } = {}) => {
     const c = COPY[chave];
     return (
-      <View key={chave} style={[styles.missao, styles.missaoAtual]}>
+      <View key={chave} style={[styles.missao, styles.missaoAtual, simples && styles.semCaixa]}>
         <View style={styles.missaoLinha}>
           <View style={[styles.bolinha, styles.bolinhaAtual]}>
             <Feather name={c.icone} size={14} color="#fff" />
@@ -374,7 +374,7 @@ export default function Jornada({ onEstado, compacto = false }) {
             <Text style={styles.secundarioTexto}>{c.secundario}</Text>
           </TouchableOpacity>
         ) : null}
-        {chave === 'conferir_precos' ? (
+        {chave === 'conferir_precos' && !simples ? (
           <TouchableOpacity onPress={() => { try { navigation.navigate('ImportarNota'); } catch (_) {} }} style={styles.secundario} accessibilityRole="button">
             <Text style={styles.link}>Subir uma nota de compra</Text>
           </TouchableOpacity>
@@ -385,10 +385,21 @@ export default function Jornada({ onEstado, compacto = false }) {
 
   // Início enxuto: UM próximo passo. Produto sem receita vem antes da missão
   // (é o preço, o coração do app); a jornada vira uma linha "3 de 6".
-  if (compacto && !aberta) {
+  // Início "o mais simples possível" (16/12/2026): UM cartão com o próximo
+  // passo e um botão. Nada de lista de missões, selos ou anel na Home; só um
+  // "Passo X de Y" discreto. Produto sem receita vem antes da missão.
+  if (compacto) {
     return (
       <View style={styles.cartao}>
-        <Text style={styles.passoRotulo}>SEU PRÓXIMO PASSO</Text>
+        <View style={styles.passoTopo}>
+          <Text style={styles.passoRotulo}>SEU PRÓXIMO PASSO</Text>
+          {!pendentesCardapio.length ? <Text style={styles.passoContagem}>{feitas + 1} de {total}</Text> : null}
+        </View>
+        {!pendentesCardapio.length ? (
+          <View style={styles.barra} accessible accessibilityLabel={`Passo ${feitas + 1} de ${total}`}>
+            <View style={[styles.barraCheia, { width: `${Math.max(4, Math.round((feitas / total) * 100))}%` }]} />
+          </View>
+        ) : null}
         {celebracao ? (
           <View style={styles.celebracao} accessibilityLiveRegion="polite">
             <Feather name="award" size={16} color={colors.success} style={{ marginRight: 6 }} />
@@ -397,20 +408,7 @@ export default function Jornada({ onEstado, compacto = false }) {
         ) : null}
         {pendentesCardapio.length
           ? <FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} onVerTodos={verSemReceita} destaque />
-          : missaoAtual(proxima)}
-        <TouchableOpacity
-          style={styles.progressoLinha}
-          onPress={() => setAberta(true)}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel={`Sua jornada: ${feitas} de ${total}. Ver todas as missões`}
-        >
-          <View style={styles.pontos}>
-            {MISSOES.map((m) => <View key={m} style={[styles.ponto, estado.concluidas.has(m) && styles.pontoFeito]} />)}
-          </View>
-          <Text style={styles.progressoTexto}>Sua jornada: {feitas} de {total}</Text>
-          <Feather name="chevron-down" size={18} color={colors.primary} />
-        </TouchableOpacity>
+          : missaoAtual(proxima, { simples: true })}
       </View>
     );
   }
@@ -538,7 +536,12 @@ const styles = StyleSheet.create({
   },
   filaBotaoTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.bold },
   link: { color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
-  passoRotulo: { fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6, marginBottom: spacing.xs },
+  semCaixa: { borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginHorizontal: 0, marginVertical: 0 },
+  passoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
+  barra: { height: 6, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.sm, overflow: 'hidden' },
+  barraCheia: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  passoContagem: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
+  passoRotulo: { fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6 },
   progressoLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, minHeight: 40 },
   pontos: { flexDirection: 'row', gap: 4 },
   ponto: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },

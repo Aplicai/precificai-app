@@ -623,7 +623,8 @@ function MainTabs({ route }) {
       <Tab.Screen name="Insumos" component={InsumosStack} options={{ tabBarLabel: !isDesktop ? 'Ingred.' : 'Ingredientes' }} />
       <Tab.Screen name="Preparos" component={PreparosStack} options={{ tabBarLabel: !isDesktop ? 'Receitas' : 'Receitas base' }} />
       {/* Sessão UX — "Embalagens" tem 10 chars e trunca em telas estreitas; encurta para "Embal." em mobile. */}
-      <Tab.Screen name="Embalagens" component={EmbalagensStack} options={{ tabBarLabel: !isDesktop ? 'Embal.' : 'Embalagens' }} />
+      {/* 16/12/2026: no celular a aba some da barra (vai para o Mais); a rota fica para os links. */}
+      <Tab.Screen name="Embalagens" component={EmbalagensStack} options={{ tabBarLabel: 'Embalagens', ...(!isDesktop ? { tabBarButton: () => null, tabBarItemStyle: { display: 'none' } } : {}) }} />
       <Tab.Screen name="Produtos" component={ProdutosStack} />
       {/* Sprint 1 Q3 — tabBarLabel "Ferramentas" sem renomear route name (quebraria persistência). */}
       {/* Sessão 28 — Em mobile volta para "Mais" para evitar truncamento de "Ferramentas". */}
