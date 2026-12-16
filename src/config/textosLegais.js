@@ -7,7 +7,7 @@
  */
 import { Linking, Platform } from 'react-native';
 import { EMPRESA, EMPRESA_IDENTIFICACAO } from './empresa';
-import { podeVenderNoApp } from '../utils/vendaNoApp';
+import { vendePeloSite } from '../utils/vendaNoApp';
 
 export const TERMOS_URL = 'https://app.precificaiapp.com/terms';
 export const POLITICA_URL = 'https://app.precificaiapp.com/privacy';
@@ -37,7 +37,7 @@ export const RESUMO_PRIVACIDADE = [
  * ignorado e a página abre como hoje).
  */
 export function urlTermos() {
-  return podeVenderNoApp() ? TERMOS_URL : `${TERMOS_URL}?app=1`;
+  return vendePeloSite() ? TERMOS_URL : `${TERMOS_URL}?app=1`;
 }
 
 function abrirUrl(url) {

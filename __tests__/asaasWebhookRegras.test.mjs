@@ -134,7 +134,7 @@ test('linhaDaAcao: cliente e assinatura do objeto reconciliado; revogar zera a v
   const agora = new Date('2026-12-11T12:00:00Z');
   const c = conferirObjeto('PAYMENT_CONFIRMED', regraDoEvento('PAYMENT_CONFIRMED'), 'pay_1', pagamento());
   assert.deepEqual(linhaDaAcao('conceder', c, agora), {
-    user_id: UID, plan: 'pro', ciclo: 'mensal', status: 'active', asaas_customer_id: 'cus_1', asaas_subscription_id: 'sub_1',
+    user_id: UID, plan: 'pro', ciclo: 'mensal', status: 'active', asaas_customer_id: 'cus_1', asaas_subscription_id: 'sub_1', origem: 'asaas',
   });
   assert.deepEqual(linhaDaAcao('atraso', c, agora), { user_id: UID, status: 'past_due' });
   assert.deepEqual(linhaDaAcao('cancelar', c, agora), { user_id: UID, status: 'canceled' });

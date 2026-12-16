@@ -25,17 +25,18 @@ import { UPGRADE_HIGHLIGHTS } from '../config/plans';
 import { devePopup, diaLocal } from '../utils/pagamentoFalhou';
 import { montarAviso, urlSuporte, ROTULO_SUPORTE } from '../utils/avisoAcesso';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
+import { abrirAssinaturasDaLoja } from '../services/assinaturaLoja';
 import { onPedirAssinatura } from '../utils/somenteLeitura';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 const CHAVE_POPUP = 'aviso_acesso_dia';
 
 export default function AcessoAviso({ modo = 'faixa' }) {
-  const { acesso, planStatus, planExpiresAt, planCiclo } = usePlan();
+  const { acesso, planStatus, planExpiresAt, planCiclo, planOrigem } = usePlan();
   const [aberto, setAberto] = useState(false);
   // App instalado (Google Play / App Store): só informa, sem botão de assinar.
   const vende = podeVenderNoApp();
-  const aviso = montarAviso(acesso, planStatus, planExpiresAt, vende);
+  const aviso = montarAviso(acesso, planStatus, planExpiresAt, vende, planOrigem);
 
   // Popup: 1x por dia quando há algo sério, e sempre que tentarem gravar no só leitura.
   useEffect(() => {
@@ -103,7 +104,19 @@ export default function AcessoAviso({ modo = 'faixa' }) {
     <View style={[styles.faixa, erro ? styles.faixaErro : styles.faixaAlerta]} accessibilityRole="alert">
       <Feather name={erro ? 'alert-circle' : 'clock'} size={18} color={erro ? '#B42318' : '#B45309'} style={{ marginRight: spacing.sm }} />
       <Text style={[styles.texto, { color: erro ? '#912018' : '#92400E' }]}>{aviso.faixa}</Text>
-      {vende && (
+      {/* Google Play com a cobrança recusada: resolver na loja, não assinar de novo. */}
+      {aviso.loja && (
+      <TouchableOpacity
+        style={[styles.btnNeutro, { borderColor: '#B42318' }]}
+        onPress={() => { abrirAssinaturasDaLoja(); }}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="Abrir a Google Play"
+      >
+        <Text style={[styles.btnNeutroText, { color: '#912018' }]}>Abrir a Google Play</Text>
+      </TouchableOpacity>
+      )}
+      {vende && !aviso.loja && (
       <TouchableOpacity
         style={[styles.btn, { backgroundColor: erro ? '#B42318' : '#B45309' }]}
         onPress={() => setAberto(true)}

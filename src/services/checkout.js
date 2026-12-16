@@ -17,7 +17,7 @@ import { syncPlanFromServer, getSubscriptionInfo, getPlan } from '../hooks/usePl
 import { showToast } from '../utils/toastBus';
 import { aguardarAtivacao } from '../utils/aguardarAtivacao';
 import { trackEvent } from '../utils/marketing';
-import { podeVenderNoApp, AVISO_EM_BREVE } from '../utils/vendaNoApp';
+import { vendePeloSite, AVISO_EM_BREVE } from '../utils/vendaNoApp';
 
 // Só uma espera por vez: clicar em "Assinar" duas vezes não pode deixar dois
 // laços consultando o servidor em paralelo. O número identifica a espera viva.
@@ -89,7 +89,8 @@ async function observarAtivacao(marcaAntes) {
 export async function startCheckout(plano, ciclo) {
   // App instalado: a Google Play / App Store proíbem abrir pagamento fora da
   // loja. O UpgradeModal nem mostra o botão; esta trava é a segunda barreira.
-  if (!podeVenderNoApp()) {
+  // (No Android com a Google Play a compra é pelo assinaturaLoja, nunca aqui.)
+  if (!vendePeloSite()) {
     return { ok: false, error: AVISO_EM_BREVE };
   }
   try {

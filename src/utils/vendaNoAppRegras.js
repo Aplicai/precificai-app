@@ -12,20 +12,51 @@
  */
 
 let _vende = true;
+let _canal = 'site';
 
-/** Regra por plataforma: só o navegador vende (por enquanto). */
+/**
+ * Canal de venda por plataforma (12/12/2026):
+ *   'site' → navegador: checkout do Asaas, preços do plans.js, links do site.
+ *   'loja' → Android com o RevenueCat configurado: compra pela Google Play,
+ *            preço vindo da loja. Nada de Asaas, preço fixo ou link do site.
+ *   null   → app instalado sem compra pela loja (iOS hoje): só informa.
+ */
+export function canalDaPlataforma(os, lojaPronta = false) {
+  if (os === 'web') return 'site';
+  if (os === 'android' && lojaPronta) return 'loja';
+  return null;
+}
+
+/** Regra antiga (só o navegador vende pelo site). Mantida para os testes. */
 export function podeVenderNaPlataforma(os) {
-  return os === 'web';
+  return canalDaPlataforma(os) === 'site';
 }
 
-/** Chamado uma vez por vendaNoApp.js (e pelos testes). */
+/** Chamado uma vez por vendaNoApp.js (e pelos testes). Aceita o canal ou um booleano (true = site). */
 export function definirVendaNoApp(valor) {
-  _vende = !!valor;
+  const canal = valor === 'site' || valor === 'loja' ? valor : (valor ? 'site' : null);
+  _canal = canal;
+  _vende = canal !== null;
 }
 
-/** true = pode mostrar preço, checkout e botões de assinar. */
+/** true = há como assinar de dentro do app (site ou loja): botões "Assinar" abrem o UpgradeModal. */
 export function vendeNoApp() {
   return _vende;
+}
+
+/** 'site' | 'loja' | null */
+export function canalDeVenda() {
+  return _canal;
+}
+
+/** true só no navegador: preço fixo, checkout do Asaas e links para o site. */
+export function vendePeloSite() {
+  return _canal === 'site';
+}
+
+/** true no Android com a compra pela Google Play ligada. */
+export function vendePelaLoja() {
+  return _canal === 'loja';
 }
 
 /** Escolhe o texto do navegador ou o texto neutro do app instalado. */

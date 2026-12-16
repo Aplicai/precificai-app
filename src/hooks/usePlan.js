@@ -41,7 +41,7 @@ let _loadingPromise = null;
 // Detalhes da assinatura (linha de `subscriptions`) pra UI tipo "Meu Plano".
 // Diferente de `_plan` (entitlement efetivo): aqui guardamos o estado bruto do
 // servidor (status, vencimento, ciclo) pra renderizar o card sem refetch.
-let _sub = { status: null, expiresAt: null, ciclo: null };
+let _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
 // Teste grátis de 7 dias (10/12/2026): o que o servidor diz em meu_acesso().
 // _testeAte === undefined = regra ainda não existe no servidor ou não respondeu
 // (modo 'legado', nada bloqueado). _pago = tem plano pago de verdade.
@@ -168,7 +168,10 @@ export async function syncPlanFromServer() {
     // A tabela usa colunas `plan` e `expires_at` (schema oficial).
     const { data, error } = await supabase
       .from('subscriptions')
-      .select('plan,status,expires_at,ciclo')
+      // '*' (e não a lista de colunas): `origem` entrou em 12/12 com a compra
+      // pela Google Play; se o app novo rodar antes da migração, a leitura
+      // não quebra (coluna ausente = undefined = assinatura do site).
+      .select('*')
       .eq('user_id', user.id)
       .maybeSingle();
     if (error) {
@@ -177,7 +180,7 @@ export async function syncPlanFromServer() {
       // Erro transitório (rede/RLS): mantém o cache local, mas só por 24h —
       // um cache velho (ou forjado no localStorage) não pode ser fonte da
       // verdade indefinidamente (audit A2: paywall fail-open).
-      _sub = { status: null, expiresAt: null, ciclo: null };
+      _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
       if (_cacheIsStale()) await _setPlanLocal('free');
       _notify();
       return _plan;
@@ -187,7 +190,7 @@ export async function syncPlanFromServer() {
       _zerarTentativas();
       // Usuário logado SEM linha em `subscriptions` = grátis (fail-closed).
       // Não confia no cache local: ele é só cache, nunca entitlement.
-      _sub = { status: null, expiresAt: null, ciclo: null };
+      _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
       _pago = false;
       _testeAte = acessoServidor ? acessoServidor.testeAte : _testeAte; // sem resposta: mantém o último
       await _setPlanLocal(_emTeste() ? 'pro' : 'free');
@@ -195,7 +198,7 @@ export async function syncPlanFromServer() {
       return _plan;
     }
     // Guarda os detalhes brutos do servidor pra UI (card "Meu Plano").
-    _sub = { status: data.status, expiresAt: data.expires_at || null, ciclo: data.ciclo || null };
+    _sub = { status: data.status, expiresAt: data.expires_at || null, ciclo: data.ciclo || null, origem: data.origem || null };
     const status = data.status;
     const now = new Date();
     const hasFutureEnd = !!data.expires_at && new Date(data.expires_at) > now;
@@ -235,7 +238,7 @@ try {
     } else if (event === 'SIGNED_OUT') {
       _plan = 'free';
       _cacheAt = 0;
-      _sub = { status: null, expiresAt: null, ciclo: null };
+      _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
       _pago = false;
       _testeAte = undefined;
       AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
@@ -338,6 +341,8 @@ export default function usePlan() {
     planStatus: sub.status,
     planExpiresAt: sub.expiresAt,
     planCiclo: sub.ciclo,
+    // De onde veio a assinatura: 'asaas' (site) | 'google_play' | 'app_store' | null.
+    planOrigem: sub.origem || null,
     // Teste grátis / só leitura: { modo, diasRestantes, motivo, testeAte }.
     acesso: calcAcesso({ pago: _pago, testeAte: _testeAte, status: sub.status }),
   };

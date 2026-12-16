@@ -26,10 +26,10 @@ import { urlSuporte, ROTULO_SUPORTE } from '../utils/avisoAcesso';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 export default function PlanoVencendoBanner() {
-  const { planCiclo, planStatus, planExpiresAt } = usePlan();
+  const { planCiclo, planStatus, planExpiresAt, planOrigem } = usePlan();
   const [escolhendo, setEscolhendo] = useState(false);
 
-  const aviso = calcAvisoVencimento({ ciclo: planCiclo, status: planStatus, expiresAt: planExpiresAt });
+  const aviso = calcAvisoVencimento({ ciclo: planCiclo, status: planStatus, expiresAt: planExpiresAt, origem: planOrigem });
   if (!aviso) return null;
 
   const data = aviso.venceEm.toLocaleDateString('pt-BR');
