@@ -317,3 +317,83 @@ export function juntarFila(filaAntiga, novos, excluir = []) {
   }
   return out.slice(0, MAX_ITENS_CARDAPIO);
 }
+
+// ── Produtos do cardápio (16/12/2026) ─────────────────────────────────────
+// O cardápio lido vira produto na hora (com o preço de hoje e a categoria);
+// a receita vem depois, um produto de cada vez. Produto sem nenhum item
+// (ingrediente, receita base ou embalagem) = "Falta a receita".
+
+/** Nome do produto: "Brigadeiro tradicional" + "cento" → "Brigadeiro tradicional (cento)". */
+export function nomeDoProdutoDoCardapio(item) {
+  const nome = limpar(item?.nome || item?.pedido || '').slice(0, 60);
+  const tam = limpar(item?.tamanho || '');
+  if (!nome) return '';
+  if (!tam || norm(nome).includes(norm(tam))) return nome;
+  return `${nome} (${tam})`.slice(0, 80);
+}
+
+/** "DOCINHOS" / "bolos" → "Docinhos" / "Bolos"; vazio → null. */
+export function categoriaDoCardapio(cat) {
+  const t = limpar(cat).replace(/[:.]+$/, '').slice(0, 40);
+  if (!t) return null;
+  const minus = t.toLocaleLowerCase('pt-BR');
+  return minus.charAt(0).toLocaleUpperCase('pt-BR') + minus.slice(1);
+}
+
+/** Chave para não duplicar produto pelo nome. */
+export function chaveDoProduto(nome) {
+  return norm(nome);
+}
+
+/** Ids dos produtos que têm pelo menos um item (ingrediente, receita base ou embalagem). */
+export function idsComReceita(ings, preps, embs) {
+  const ids = new Set();
+  for (const l of [...(ings || []), ...(preps || []), ...(embs || [])]) {
+    if (l && l.produto_id != null) ids.add(String(l.produto_id));
+  }
+  return ids;
+}
+
+/** Produtos sem nenhum item, na ordem em que foram criados. */
+export function produtosSemReceita(prods, ings, preps, embs) {
+  const com = idsComReceita(ings, preps, embs);
+  return (prods || [])
+    .filter((p) => p && p.id != null && !com.has(String(p.id)))
+    .sort((a, b) => Number(a.id) - Number(b.id));
+}
+
+/**
+ * Produto → item para a Entrada calcular (params.itemCardapio).
+ * "Brigadeiro tradicional (cento)" vira o pedido "Brigadeiro tradicional cento".
+ */
+export function itemDoProduto(p) {
+  const nome = limpar(p?.nome);
+  const preco = lerPreco(p?.preco_venda ?? p?.precoVenda);
+  return {
+    id: `produto-${p?.id}`,
+    produtoId: p?.id != null ? Number(p.id) : null,
+    nome,
+    tamanho: null,
+    pedido: limpar(nome.replace(/[()]/g, ' ')).slice(0, 80),
+    preco,
+  };
+}
+
+/**
+ * Preço que fica gravado quando a pessoa já cobra algo (ela escolhe depois
+ * entre manter e usar o calculado) e o nome final do produto.
+ * Pacote ("cento R$ 150") vira preço por unidade (R$ 1,50) e o nome passa a
+ * dizer "(unidade)": a receita é contada em unidades.
+ * → { precoManter: number|null, nome }
+ */
+export function precoParaManter({ precoAtual, tamanho, nome, pedido, pesoPorcao } = {}, nomeProduto = '') {
+  const base = limpar(nomeProduto || nome || pedido);
+  const conv = precoParaComparar({ precoAtual, tamanho, nome, pedido, pesoPorcao });
+  const texto = [tamanho, nome, pedido].filter(Boolean).join(' ');
+  const pacote = pacoteDoTamanho(texto);
+  let nomeFinal = base;
+  if (pacote && base) {
+    nomeFinal = /\([^()]*\)\s*$/.test(base) ? base.replace(/\([^()]*\)\s*$/, '(unidade)') : `${base} (unidade)`;
+  }
+  return { precoManter: conv ? conv.preco : null, nome: nomeFinal };
+}

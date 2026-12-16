@@ -88,6 +88,8 @@ export default function MargemBaixaScreen({ navigation }) {
           return a + calcCustoPreparo(pp.custo_por_kg || 0, pp.quantidade_utilizada, pp.unidade_medida || 'g');
         }, 0);
 
+        // Sem receita (do cardápio, ainda sem ingrediente): não é margem baixa nem alta, fica fora.
+        if (!ings.length && !embs.length && !prepsQ.length) continue;
         // Guarda contra divisor 0 (rendimento ausente/zerado)
         const divisor = getDivisorRendimento(p);
         const custoUnit = divisor > 0 ? safeNum((custoIng + custoPr + custoEmb) / divisor) : 0;

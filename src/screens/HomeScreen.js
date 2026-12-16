@@ -307,6 +307,9 @@ export default function HomeScreen({ navigation }) {
         }, 0);
 
         const custoUnit = (custoIng + custoPr + custoEmb) / getDivisorRendimento(p);
+        // Produto sem receita (veio do cardápio, ainda sem ingrediente): custo 0
+        // inflaria a margem média e o CMV. Fica fora até ganhar a receita.
+        if (!ings.length && !embs.length && !prepsQ.length) continue;
 
         if (p.preco_venda > 0) {
           // AUDITORIA QA: só produtos COM preço entram no CMV Médio. Antes
@@ -424,6 +427,7 @@ export default function HomeScreen({ navigation }) {
         for (const p of prodsR) {
           if (p.preco_venda <= 0) continue;
           const pIngs = ingsByProd[p.id] || [];
+          if (!pIngs.length && !(embsByProd[p.id] || []).length && !(prepsByProd[p.id] || []).length) continue; // sem receita
           const pCustoIng = pIngs.reduce((a, i) => {
             return a + calcCustoIngrediente(i.preco_por_kg || 0, i.quantidade_utilizada, i.unidade_medida, i.unidade_medida);
           }, 0);

@@ -106,11 +106,14 @@ export async function lerEstadoFinanceiro(db) {
 /**
  * Grava a entrada: Financeiro (se `!financeiroJaFeito`), segmento e o produto
  * com a receita.
- * @returns {Promise<{ produtoId, preco, ingredientesNovos }>} preco = o gravado em produtos.preco_venda
+ * produtoId: completa o produto do cardápio (já salvo, sem receita) em vez de
+ * criar outro. precoVenda: o preço que fica gravado (o que a pessoa já cobra);
+ * sem ele, o calculado. nome: nome final do produto (padrão: estado.produto).
+ * @returns {Promise<{ produtoId, preco, precoGravado, ingredientesNovos }>} preco = o calculado
  */
-export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sobrescrever = false } = {}) {
+export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sobrescrever = false, produtoId = null, precoVenda = null, nome: nomeFinal = null } = {}) {
   const e = estado || {};
-  const nome = String(e.produto || '').trim();
+  const nome = String(nomeFinal || e.produto || '').trim();
   if (!nome) throw new Error('Diga o nome do produto');
   const itens = itensDaReceita(e).map(({ semPreco, incompativel, ...it }) => it);
   if (!itens.some((i) => !i.emb)) throw new Error('A receita precisa de pelo menos um ingrediente');
@@ -136,8 +139,10 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     lucro: cfg.lucroDesejado,
     taxasPerc: cfg.despVarPerc,
     margemSeguranca: cfg.margemSeguranca,
+    produtoId,
+    precoVenda,
   });
-  return { produtoId: r.produtoId, preco: r.preco, ingredientesNovos: r.ingredientesNovos };
+  return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos };
 }
 
 /**

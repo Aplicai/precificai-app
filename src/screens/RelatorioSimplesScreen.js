@@ -146,9 +146,11 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       // qualquer outro valor restringe o agregado (insights, ponto de equilíbrio, etc.)
       // aos produtos da categoria escolhida — produtos sem categoria são excluídos
       // quando há filtro ativo, evitando ruído nos números traduzidos.
-      const prodsFiltrados = filtroCategoria === 'todas'
+      // Produto sem receita (do cardápio, ainda sem ingrediente) fica fora: custo 0 inventaria lucro.
+      const temReceita = (p) => !!((ingsByProd[p.id] || []).length || (prepsByProd[p.id] || []).length || (embsByProd[p.id] || []).length);
+      const prodsFiltrados = (filtroCategoria === 'todas'
         ? prods
-        : prods.filter(p => p.categoria_id === filtroCategoria);
+        : prods.filter(p => p.categoria_id === filtroCategoria)).filter(temReceita);
 
       const produtos = prodsFiltrados.map(p => {
         const custoIng = (ingsByProd[p.id] || []).reduce((a, i) => {

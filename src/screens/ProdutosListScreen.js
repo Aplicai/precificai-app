@@ -45,6 +45,7 @@ import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
 import TecladoNoModal from '../components/TecladoNoModal';
 import { margemMediaPercent } from '../utils/margemMedia';
+import { itemDoProduto } from '../utils/cardapio';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -60,8 +61,11 @@ function getCategoryColor(index) {
 const YELLOW = '#E6A800';
 
 // Faixas da meta de margem: regra única em utils/margemMeta.js (a mesma do
-// Painel e de "Margem Baixa"). -1 = sem preço cadastrado.
+// Painel e de "Margem Baixa"). -1 = sem preço cadastrado; -2 = sem receita
+// (produto do cardápio ainda sem ingrediente: custo 0 daria lucro de mentira).
+const MARGEM_SEM_RECEITA = -2;
 function getMargemClass(margem, meta) {
+  if (margem === MARGEM_SEM_RECEITA) return 'sem_receita';
   if (margem === -1) return 'sem_preco';
   return classificarMargem(margem, meta) || 'sem_preco';
 }
@@ -71,6 +75,7 @@ const HEALTH = {
   medio: { cor: YELLOW, bg: YELLOW + '18', borda: YELLOW + '60' },
   abaixo: { cor: colors.error, bg: colors.error + '12', borda: colors.error + '50' },
   sem_preco: { cor: colors.disabled, bg: colors.disabled + '0C', borda: colors.disabled + '40' },
+  sem_receita: { cor: colors.primary, bg: colors.primary + '08', borda: colors.primary + '45' },
 };
 
 function getHealthColor(margem, meta) { return HEALTH[getMargemClass(margem, meta)].cor; }
@@ -102,9 +107,9 @@ const PRODUTO_SORT_FNS = {
   preco_asc: (a, b) => (a.precoVenda || 0) - (b.precoVenda || 0),
   lucro_desc: (a, b) => (b.lucro || 0) - (a.lucro || 0),
   margem_asc: (a, b) => {
-    // Margem -1 (sem preço) vai para o fim
-    const am = a.margem === -1 ? Infinity : a.margem;
-    const bm = b.margem === -1 ? Infinity : b.margem;
+    // Margem -1 (sem preço) e -2 (sem receita) vão para o fim
+    const am = a.margem === -1 || a.margem === -2 ? Infinity : a.margem;
+    const bm = b.margem === -1 || b.margem === -2 ? Infinity : b.margem;
     if (am === bm) return cmpNome(a.nome, b.nome);
     return am - bm;
   },
@@ -113,7 +118,7 @@ function getProdutoSortFn(sortBy) {
   return PRODUTO_SORT_FNS[sortBy] || PRODUTO_SORT_FNS.nome_asc;
 }
 
-export default function ProdutosListScreen({ navigation }) {
+export default function ProdutosListScreen({ navigation, route }) {
   const { isDesktop } = useResponsiveLayout();
   const isFocused = useIsFocused();
   const [sections, setSections] = useState([]);
@@ -132,6 +137,7 @@ export default function ProdutosListScreen({ navigation }) {
   // Sessão 28.x — filtro por faixa de lucro clicável. Valores: null | 'acima' | 'medio' | 'abaixo' | 'sem_preco'.
   // Persiste entre navegações pela mesma chave usada pra sortBy/viewMode.
   const [filtroLucro, setFiltroLucro] = usePersistedState('produtos.filtroLucro', null);
+  const [totalSemReceita, setTotalSemReceita] = useState(0);
   // Bug fix: no mobile o grid renderiza apenas chips com preço (sem nome). Força lista no mobile.
   const isGrid = isDesktop;
   const { rowOverride, nameOverride, isCompact, rowMinHeight, titleFontSize, listItemSubtitleFontSize } = useListDensity();
@@ -167,6 +173,16 @@ export default function ProdutosListScreen({ navigation }) {
     if (!exigirEscrita()) return;
     try { navigation.navigate('Entrada', { modo: 'proximo', abrirCardapio: true, k: Date.now() }); } catch (_) { /* rota indisponível */ }
   }
+  // Produto sem receita (veio do cardápio): a Entrada monta a receita e completa ESTE produto.
+  function calcularReceita(item) {
+    if (!exigirEscrita()) return;
+    try { navigation.navigate('Entrada', { modo: 'proximo', itemCardapio: itemDoProduto(item), k: Date.now() }); } catch (_) { /* rota indisponível */ }
+  }
+  // Início › "N produtos sem receita" › Ver todos: abre já filtrado.
+  useEffect(() => {
+    const f = route?.params?.filtro;
+    if (f === 'sem_receita') setFiltroLucro('sem_receita');
+  }, [route?.params?.filtro, route?.params?.k]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -374,6 +390,8 @@ export default function ProdutosListScreen({ navigation }) {
       const custoEmb = embs.reduce((a, e) => a + e.preco_unitario * e.quantidade_utilizada, 0);
 
       const custoTotal = custoIng + custoPr + custoEmb;
+      // Sem nenhum item: "Falta a receita" (custo 0 daria um lucro que não existe).
+      const semReceita = !ings.length && !preps.length && !embs.length;
       const custoUn = custoTotal / getDivisorRendimento(p);
       const precoVenda = p.preco_venda || 0;
       // Sessão 28.9 — Auditoria P0-02: usar funções centrais
@@ -382,7 +400,7 @@ export default function ProdutosListScreen({ navigation }) {
       const lucro = calcLucroLiquido(precoVenda, custoUn, despFixasVal, despVarVal);
       const cmv = calcCMVPercentual(custoUn, precoVenda);
       // -1 = sentinel "sem preço" (calcMargemLiquida retornaria 0, mas a UI distingue)
-      const margem = precoVenda > 0 ? calcMargemLiquida(precoVenda, custoUn, despFixasVal, despVarVal) : -1;
+      const margem = semReceita ? MARGEM_SEM_RECEITA : precoVenda > 0 ? calcMargemLiquida(precoVenda, custoUn, despFixasVal, despVarVal) : -1;
       // Design embalagem-delivery-no-produto (2026-09-09) — ícone de delivery no
       // card quando o produto tem embalagem de delivery própria. embMap já
       // carrega TODAS as embalagens (usado acima pra custo de balcão).
@@ -391,10 +409,11 @@ export default function ProdutosListScreen({ navigation }) {
       const embDelivery = embalagemDeliveryDoProduto(p, embMap);
       const embDeliveryCusto = embDelivery.custo;
       const temEmbDelivery = embDelivery.itens.length > 0;
-      result.push({ ...p, custoTotal: custoUn, precoVenda, lucro, cmv, despFixasVal, despVarVal, margem, embDeliveryCusto, temEmbDelivery });
+      result.push({ ...p, custoTotal: custoUn, precoVenda, lucro: semReceita ? null : lucro, cmv, despFixasVal, despVarVal, margem, semReceita, embDeliveryCusto, temEmbDelivery });
     }
 
     setTotalProdutos(result.length);
+    setTotalSemReceita(result.filter((x) => x.semReceita).length);
     checkPrimeiroPreco(supabase);
     checkActivation(supabase);
 
@@ -684,7 +703,7 @@ export default function ProdutosListScreen({ navigation }) {
       categoria: (it.categoria_nome || it.categoria || 'Sem categoria'),
       preco_venda: it.preco_venda,
       cmv: it.custoTotal,
-      margem_percent: typeof it.margem === 'number' ? Number((it.margem * 100).toFixed(2)) : '',
+      margem_percent: typeof it.margem === 'number' && it.margem !== -1 && it.margem !== -2 ? Number((it.margem * 100).toFixed(2)) : '',
       lucro_unidade: typeof it.lucro === 'number' ? it.lucro : '',
     }));
     const ok = exportToCSV('produtos.csv', rows, [
@@ -825,7 +844,17 @@ export default function ProdutosListScreen({ navigation }) {
                           nenhum indício de saúde de margem (só dava pra ver a cor de
                           fundo/borda, sutil). Pill "sobra X%" reusa os mesmos helpers/
                           thresholds já usados no fundo/borda do card. */}
-                      {typeof item.margem === 'number' && item.margem !== -1 && (
+                      {item.semReceita ? (
+                        <TouchableOpacity
+                          onPress={(e) => { e.stopPropagation && e.stopPropagation(); calcularReceita(item); }}
+                          style={[styles.calcularBtn, { paddingVertical: 4, minHeight: 26 }]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Calcular o preço de ${item.nome}`}
+                        >
+                          <Text style={[styles.calcularTexto, { fontSize: 12 }]}>Calcular</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {typeof item.margem === 'number' && item.margem !== -1 && item.margem !== -2 && (
                         <View style={[styles.gridCardMargemPill, {
                           backgroundColor: getHealthBgColor(item.margem, config.margemMeta),
                           borderColor: getHealthBorderColor(item.margem, config.margemMeta),
@@ -985,6 +1014,9 @@ export default function ProdutosListScreen({ navigation }) {
       { key: 'abaixo', label: `Lucro <${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
       { key: 'sem_preco', label: 'Sem preço', bg: colors.disabled + '0C', border: colors.disabled + '40', active: colors.disabled },
     ];
+    if (totalSemReceita > 0 || filtroLucro === 'sem_receita') {
+      items.unshift({ key: 'sem_receita', label: `Falta a receita (${totalSemReceita})`, bg: colors.primary + '08', border: colors.primary + '45', active: colors.primary });
+    }
     return (
       <ScrollView
         horizontal
@@ -1216,9 +1248,15 @@ export default function ProdutosListScreen({ navigation }) {
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride]} numberOfLines={1} />
                   </View>
                   <View style={styles.itemMeta}>
-                    <Text numberOfLines={1} style={styles.itemMetaText}>Custo {formatCurrency(item.custoTotal)}</Text>
-                    <Text style={styles.itemMetaSep}>•</Text>
-                    <Text numberOfLines={1} style={styles.itemMetaText}>Venda {formatCurrency(item.precoVenda)}</Text>
+                    {item.semReceita ? (
+                      <Text numberOfLines={1} style={styles.itemMetaText}>Sem receita · {item.precoVenda > 0 ? formatCurrency(item.precoVenda) : 'sem preço'}</Text>
+                    ) : (
+                      <>
+                        <Text numberOfLines={1} style={styles.itemMetaText}>Custo {formatCurrency(item.custoTotal)}</Text>
+                        <Text style={styles.itemMetaSep}>•</Text>
+                        <Text numberOfLines={1} style={styles.itemMetaText}>Venda {formatCurrency(item.precoVenda)}</Text>
+                      </>
+                    )}
                     {/* Design embalagem-delivery-no-produto (2026-09-09) */}
                     {item.temEmbDelivery && (
                       <Feather
@@ -1232,17 +1270,30 @@ export default function ProdutosListScreen({ navigation }) {
                   </View>
                 </View>
 
-                {/* Lucro */}
-                <View style={styles.rowRight}>
-                  <Text style={[styles.itemLucro, { color: item.lucro >= 0 ? colors.success : colors.error }]}>
-                    {formatCurrency(item.lucro)}
-                  </Text>
-                  <Text style={styles.itemLucroLabel}>lucro</Text>
-                </View>
+                {/* Lucro (sem receita: botão para calcular) */}
+                {item.semReceita ? (
+                  <TouchableOpacity
+                    onPress={() => calcularReceita(item)}
+                    style={styles.calcularBtn}
+                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Calcular o preço de ${item.nome}`}
+                  >
+                    <Text style={styles.calcularTexto}>Calcular</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.rowRight}>
+                    <Text style={[styles.itemLucro, { color: item.lucro >= 0 ? colors.success : colors.error }]}>
+                      {formatCurrency(item.lucro)}
+                    </Text>
+                    <Text style={styles.itemLucroLabel}>lucro</Text>
+                  </View>
+                )}
 
                 {/* Duplicar + Excluir (escondidos no modo bulk) */}
                 {!bulk.active && (
                   <>
+                    {!item.semReceita && (
                     <TouchableOpacity
                       onPress={() => duplicarProduto(item)}
                       style={styles.copyBtn}
@@ -1253,6 +1304,7 @@ export default function ProdutosListScreen({ navigation }) {
                     >
                       <Feather name="copy" size={13} color={colors.disabled} />
                     </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       onPress={() => solicitarExclusao(item.id, item.nome)}
                       style={styles.deleteBtn}
@@ -1648,6 +1700,12 @@ const styles = StyleSheet.create({
   },
   itemLucro: { fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700' },
   itemLucroLabel: { fontSize: 11, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase' },
+  calcularBtn: {
+    backgroundColor: colors.primary, borderRadius: 999,
+    paddingVertical: 6, paddingHorizontal: 12, minHeight: 32,
+    alignItems: 'center', justifyContent: 'center', marginRight: 2,
+  },
+  calcularTexto: { color: '#fff', fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700' },
 
   // Duplicar
   copyBtn: {

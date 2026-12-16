@@ -217,7 +217,14 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar }) {
 
 /**
  * Grava o produto com a receita montada.
- * entrada: { nome, itens: [{nome,q,un,emb,preco,contaId}], rende, gastoMes, vendaMes, cobraHoje, lucro, taxasPerc, margemSeguranca, custoReceita }
+ * entrada: { nome, itens: [{nome,q,un,emb,preco,contaId}], rende, gastoMes, vendaMes, cobraHoje, lucro, taxasPerc, margemSeguranca, custoReceita,
+ *            produtoId?, precoVenda? }
+ *   produtoId: completa um produto que já existe e ainda não tem receita (veio
+ *     do cardápio) em vez de criar outro. Produto com receita → erro (não
+ *     mistura com a receita que a pessoa já montou).
+ *   precoVenda: preço que fica gravado (o que a pessoa já cobra). Sem ele,
+ *     grava o preço calculado.
+ * → { produtoId, preco (calculado), precoGravado, ingredientesNovos }
  */
 export async function salvarPrecoMontado(db, entrada) {
   const nome = String(entrada?.nome || '').trim();
@@ -228,6 +235,23 @@ export async function salvarPrecoMontado(db, entrada) {
   const calc = calcularPrecoRapido({ ...entrada, rendimento: rende });
   if (!calc.ok) throw new Error('Preço incompleto');
   const preco = Math.round(calc.preco * 100) / 100;
+  const precoGravado = Number(entrada?.precoVenda) > 0 ? Math.round(Number(entrada.precoVenda) * 100) / 100 : preco;
+  const produtoExistente = Number(entrada?.produtoId) > 0 ? Number(entrada.produtoId) : null;
+
+  // Produto do cardápio: tem que existir e estar sem receita. Leitura com erro lança.
+  let anterior = null;
+  if (produtoExistente) {
+    const [linhas, ings, preps, embs] = await Promise.all([
+      db.getAllAsync('SELECT * FROM produtos WHERE id = ?', [produtoExistente]),
+      db.getAllAsync('SELECT id FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]),
+      db.getAllAsync('SELECT id FROM produto_preparos WHERE produto_id = ?', [produtoExistente]),
+      db.getAllAsync('SELECT id FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]),
+    ]);
+    [linhas, ings, preps, embs].forEach(rowsOrThrow);
+    anterior = linhas[0] || null;
+    if (!anterior) throw new Error('Esse produto não existe mais. Volte para Produtos.');
+    if (ings.length || preps.length || embs.length) throw new Error('Esse produto já tem receita. Abra o produto para editar.');
+  }
 
   await garantirFinanceiro(db, { vendaMes: parseValorBR(entrada.vendaMes), gastoMes: parseValorBR(entrada.gastoMes) });
 
@@ -266,7 +290,7 @@ export async function salvarPrecoMontado(db, entrada) {
     await db.runAsync('UPDATE materias_primas SET valor_pago = ?, preco_por_kg = ? WHERE id = ?', [Math.round(valor * 100) / 100, preco1, c.id]);
   };
 
-  const criados = { materias: [], embalagens: [], produto: null };
+  const criados = { materias: [], embalagens: [], produto: null, produtoAtualizado: null };
   const criadosPorNome = new Map();
   try {
     const ligacoes = [];
@@ -311,30 +335,51 @@ export async function salvarPrecoMontado(db, entrada) {
       ligacoes.push({ tipo: 'mp', id: mpId, q: Math.round(q * 100000) / 100000 });
     }
 
-    const pr = await db.runAsync(
-      `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
-       tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado,
-       temp_refrigerado, tempo_refrigerado, temp_ambiente, tempo_ambiente,
-       modo_preparo, observacoes, embalagem_delivery_id, embalagem_delivery_quantidade, embalagens_delivery) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [nome, null, 1, 'por_unidade', rende, 0, preco, 0, 0, 0, 0, 0, 0, 0, 0, '', '', null, null, null]
-    );
-    criados.produto = pr?.lastInsertRowId;
-    if (!criados.produto) throw new Error('Produto não foi salvo');
+    if (produtoExistente) {
+      await db.runAsync(
+        'UPDATE produtos SET nome = ?, rendimento_total = ?, unidade_rendimento = ?, rendimento_unidades = ?, preco_venda = ? WHERE id = ?',
+        [nome, 1, 'por_unidade', rende, precoGravado, produtoExistente]
+      );
+      criados.produtoAtualizado = produtoExistente;
+    } else {
+      const pr = await db.runAsync(
+        `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
+         tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado,
+         temp_refrigerado, tempo_refrigerado, temp_ambiente, tempo_ambiente,
+         modo_preparo, observacoes, embalagem_delivery_id, embalagem_delivery_quantidade, embalagens_delivery) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [nome, null, 1, 'por_unidade', rende, 0, precoGravado, 0, 0, 0, 0, 0, 0, 0, 0, '', '', null, null, null]
+      );
+      criados.produto = pr?.lastInsertRowId;
+      if (!criados.produto) throw new Error('Produto não foi salvo');
+    }
+    const idProduto = produtoExistente || criados.produto;
 
     for (const l of ligacoes) {
       if (l.tipo === 'mp') {
-        await db.runAsync('INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)', [criados.produto, l.id, l.q]);
+        await db.runAsync('INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)', [idProduto, l.id, l.q]);
       } else {
-        await db.runAsync('INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)', [criados.produto, l.id, l.q]);
+        await db.runAsync('INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)', [idProduto, l.id, l.q]);
       }
     }
   } catch (e) {
     if (criados.produto) { try { await db.runAsync('DELETE FROM produtos WHERE id = ?', [criados.produto]); } catch (_) {} }
+    // Produto do cardápio: tira as ligações desta gravação (ele não tinha
+    // nenhuma) e volta o que estava no produto.
+    if (criados.produtoAtualizado && anterior) {
+      try { await db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [criados.produtoAtualizado]); } catch (_) {}
+      try { await db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [criados.produtoAtualizado]); } catch (_) {}
+      try {
+        await db.runAsync(
+          'UPDATE produtos SET nome = ?, rendimento_total = ?, unidade_rendimento = ?, rendimento_unidades = ?, preco_venda = ? WHERE id = ?',
+          [anterior.nome, anterior.rendimento_total, anterior.unidade_rendimento, anterior.rendimento_unidades, anterior.preco_venda, criados.produtoAtualizado]
+        );
+      } catch (_) {}
+    }
     for (const id of criados.materias) { try { await db.runAsync('DELETE FROM materias_primas WHERE id = ?', [id]); } catch (_) {} }
     for (const id of criados.embalagens) { try { await db.runAsync('DELETE FROM embalagens WHERE id = ?', [id]); } catch (_) {} }
     throw e;
   }
   // Produto salvo: agora sim os preços dos itens da conta.
   for (const p of precosParaGravar) { try { await gravarPreco(p); } catch (_) { /* produto já salvo; o preço a pessoa ajusta depois */ } }
-  return { produtoId: criados.produto, preco, ingredientesNovos: criados.materias.length };
+  return { produtoId: produtoExistente || criados.produto, preco, precoGravado, ingredientesNovos: criados.materias.length };
 }

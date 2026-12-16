@@ -21,7 +21,9 @@ import { getDatabase } from '../database/database';
 import {
   MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio,
 } from '../services/jornada';
-import { pendentesDaFila } from '../utils/cardapio';
+import { pendentesDaFila, itemDoProduto } from '../utils/cardapio';
+import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
+import { notifyDataChanged } from '../utils/dataSync';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Copy: PT-BR, "você", sem travessão, sem jargão.
@@ -156,10 +158,11 @@ function Confete({ chave }) {
 }
 
 /**
- * Produtos do cardápio que ainda esperam preço (fila em jornada_missoes,
- * linha 'cardapio'). Um toque abre a Entrada já com o próximo item.
+ * Produtos sem receita (o cardápio entra em Produtos na hora, a receita vem
+ * depois). Um toque abre a Entrada já com o próximo; "Ver todos" abre
+ * Produtos filtrado em "Falta a receita".
  */
-function FilaCardapio({ pendentes, onCalcular, sozinha }) {
+function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha }) {
   const n = pendentes.length;
   const proximo = pendentes[0];
   return (
@@ -170,9 +173,9 @@ function FilaCardapio({ pendentes, onCalcular, sozinha }) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.missaoTitulo}>
-            {n === 1 ? '1 produto do seu cardápio esperando preço' : `${n} produtos do seu cardápio esperando preço`}
+            {n === 1 ? '1 produto sem receita' : `${n} produtos sem receita`}
           </Text>
-          <Text style={styles.filaProximo} numberOfLines={1}>Próximo: {proximo.nome}{proximo.tamanho && !String(proximo.nome).includes(proximo.tamanho) ? ` ${proximo.tamanho}` : ''}</Text>
+          <Text style={styles.filaProximo} numberOfLines={1}>Próximo: {proximo.nome}</Text>
         </View>
       </View>
       <TouchableOpacity
@@ -185,6 +188,11 @@ function FilaCardapio({ pendentes, onCalcular, sozinha }) {
         <Text style={styles.filaBotaoTexto}>Calcular o próximo</Text>
         <Feather name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
       </TouchableOpacity>
+      {n > 1 && onVerTodos ? (
+        <TouchableOpacity onPress={onVerTodos} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Ver todos os produtos sem receita" style={{ alignSelf: 'center', paddingVertical: 8 }}>
+          <Text style={styles.link}>Ver todos</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -217,8 +225,21 @@ export default function Jornada({ onEstado }) {
     if (seq !== seqRef.current) return;
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
     setEstado({ concluidas });
-    // Fila do cardápio: só depois do 1º preço (antes, a Entrada em andamento já tem o item escolhido).
-    setPendentesCardapio(!jornada.erro && concluidas.has('entrada') ? pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)) : []);
+    // Produtos sem receita: só depois do 1º preço (antes, a missão 1 leva à Entrada).
+    // A fila antiga do cardápio (itens que ainda não eram produtos) vira produto, uma vez.
+    let semReceita = [];
+    if (!jornada.erro && concluidas.has('entrada')) {
+      try {
+        const db = await getDatabase();
+        if (pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)).length) {
+          const criados = await migrarFilaCardapio(db);
+          if (criados > 0) notifyDataChanged('produtos');
+        }
+        semReceita = (await lerProdutosSemReceita(db)).map(itemDoProduto);
+      } catch (_) { semReceita = []; }
+    }
+    if (seq !== seqRef.current) return;
+    setPendentesCardapio(semReceita);
     const prog = progressoJornada(concluidas);
     try {
       onEstadoRef.current && onEstadoRef.current({
@@ -261,11 +282,14 @@ export default function Jornada({ onEstado }) {
     if (!item) return;
     try { navigation.navigate('Entrada', { modo: 'proximo', itemCardapio: item, k: Date.now() }); } catch (_) { /* fica na Home */ }
   }
+  function verSemReceita() {
+    try { navigation.navigate('Produtos', { screen: 'ProdutosList', params: { filtro: 'sem_receita', k: Date.now() } }); } catch (_) { /* fica na Home */ }
+  }
 
   // Jornada completa: só a fila do cardápio, se tiver.
   if (!proxima) {
     return pendentesCardapio.length
-      ? <View style={styles.cartao}><FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} sozinha /></View>
+      ? <View style={styles.cartao}><FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} onVerTodos={verSemReceita} sozinha /></View>
       : null;
   }
 
@@ -374,7 +398,7 @@ export default function Jornada({ onEstado }) {
         );
       })}
 
-      {pendentesCardapio.length ? <FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} /> : null}
+      {pendentesCardapio.length ? <FilaCardapio pendentes={pendentesCardapio} onCalcular={calcularProximoDoCardapio} onVerTodos={verSemReceita} /> : null}
 
       {celebracao ? <Confete chave={celebracao.chave} /> : null}
     </View>

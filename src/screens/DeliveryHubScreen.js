@@ -281,7 +281,8 @@ export default function DeliveryHubScreen({ navigation }) {
     const embsByProd = {};
     allEmbs.forEach(e => { (embsByProd[e.produto_id] = embsByProd[e.produto_id] || []).push(e); });
 
-    const prodData = prods.map(p => {
+    // Produto sem receita (do cardápio, ainda sem ingrediente) fica fora: custo 0 inventaria o preço do delivery.
+    const prodData = prods.filter(p => (ingsByProd[p.id] || []).length || (prepsByProd[p.id] || []).length || (embsByProd[p.id] || []).length).map(p => {
       const ings = ingsByProd[p.id] || [];
       const preps = prepsByProd[p.id] || [];
       const embs = embsByProd[p.id] || [];

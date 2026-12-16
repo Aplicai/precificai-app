@@ -14,12 +14,14 @@
  * route.params.modo === 'proximo': 2º e 3º produto, só a Fase 1 + resultado
  * (o Financeiro já está feito: financeiroCompleto).
  *
- * Cardápio com IA (docs/ia-importar/contrato.md): no passo 'pedido', "Tenho
- * cardápio" → lendo → lista com caixas de marcar → "Qual calcular primeiro?" →
- * segue com o `pedido` do item e guarda `estado.precoAtual` (o resultado
- * compara). Os outros marcados vão para a fila da jornada (salvarFilaCardapio).
- * Params: { itemCardapio: { id, pedido, preco } } começa direto nesse item e o
- * marca como feito ao salvar; { abrirCardapio: true } abre a escolha do arquivo.
+ * Cardápio com IA (docs/ia-importar/contrato.md; refeito em 16/12/2026): no
+ * passo 'pedido', "Tenho cardápio" → lendo → lista com caixas de marcar →
+ * "Salvar N produtos" (salvarProdutosDoCardapio: todos entram em Produtos com
+ * o preço de hoje e a categoria do cardápio) → "Pronto! N produtos salvos",
+ * com "Calcular" em cada um. Calcular completa o MESMO produto (produtoId) e o
+ * resultado deixa a pessoa escolher entre manter o preço dela e usar o calculado.
+ * Params: { itemCardapio: itemDoProduto(produto) } começa direto nesse produto;
+ * { abrirCardapio: true } abre a tela "Importe seu cardápio".
  *
  * Cálculo e gravação: src/utils/onboardingV2.js + src/services/onboardingV2Service.js.
  * Progresso: src/services/jornada.js (salvarEntradaParcial a cada passo; retoma
@@ -53,11 +55,12 @@ import { supabase } from '../../config/supabase';
 import { entenderPedido, valoresPadrao, pilhaDoPreco } from '../../utils/onboardingV2';
 import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro } from '../../services/onboardingV2Service';
 import {
-  lerJornada, salvarEntradaParcial, concluirMissao, salvarFilaCardapio, lerFilaCardapio, marcarItemCardapioFeito,
+  lerJornada, salvarEntradaParcial, concluirMissao,
 } from '../../services/jornada';
+import { salvarProdutosDoCardapio, lerProdutosSemReceita } from '../../services/produtosCardapioService';
 import { escolherArquivo, chamarFuncaoIA } from '../../services/arquivoIA';
 import {
-  normalizarItensCardapio, comparacaoDoCardapio, mensagemErroCardapio, juntarFila, pendentesDaFila, reais,
+  normalizarItensCardapio, comparacaoDoCardapio, mensagemErroCardapio, reais, itemDoProduto, precoParaManter,
 } from '../../utils/cardapio';
 import PilhaDoPreco, { ListaCamadas } from '../../components/onboarding/PilhaDoPreco';
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
@@ -312,13 +315,12 @@ export default function EntradaScreen({ navigation, route }) {
   const [edit, setEdit] = useState(null);
   const [outroIng, setOutroIng] = useState(null);
   const [msg, setMsg] = useState(null);
-  // Cardápio no passo 'pedido': { etapa: 'lendo'|'lista'|'primeiro', itens, marcados: { [id]: true } }.
+  // Cardápio no passo 'pedido': { etapa: 'escolher'|'lendo'|'lista'|'salvos', itens, marcados: { [id]: true }, produtos }.
   const [cardapio, setCardapio] = useState(null);
   const [fonteCardapio, setFonteCardapio] = useState(false); // janela câmera / galeria / arquivo
   const leituraRef = useRef(0);
   const autoRef = useRef(false);
-  // Itens do cardápio que ainda não entraram na fila (a leitura da fila falhou): tenta de novo ao salvar.
-  const filaPendenteRef = useRef(null);
+  const salvandoPrecoRef = useRef(false);
   // Veio do cardápio (params) no fluxo completo: não grava progresso parcial
   // por cima da 1ª entrada que a pessoa deixou parada.
   const semProgressoRef = useRef(false);
@@ -423,7 +425,7 @@ export default function EntradaScreen({ navigation, route }) {
     if (!pronto || leitura || autoRef.current) return;
     autoRef.current = true;
     if (itemParam) buscar(itemParam.pedido, itemParam);
-    else if (abrirCardapioParam) setFonteCardapio(true);
+    else if (abrirCardapioParam) setCardapio({ etapa: 'escolher' });
   }, [pronto, leitura]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Saiu da tela sem terminar (voltar do navegador, outra rota): adiada.
@@ -497,8 +499,10 @@ export default function EntradaScreen({ navigation, route }) {
     clearTimeout(avancoRef.current);
     if (edit) { setEdit(null); return; }
     if (passo === 'pedido' && cardapio) {
-      if (cardapio.etapa === 'primeiro') setCardapio({ ...cardapio, etapa: 'lista' });
-      else { leituraRef.current += 1; setCardapio(null); }
+      // Veio de "Importar cardápio" (Produtos): voltar da escolha do arquivo volta para o app.
+      if (cardapio.etapa === 'escolher' && modo === 'proximo') { irParaApp([], 'Produtos'); return; }
+      leituraRef.current += 1;
+      setCardapio(null);
       return;
     }
     if (passo === 'precos' && (ui.precoIdx || 0) > 0) { setEstado((e) => ({ ...e, _ui: { ...e._ui, precoIdx: (ui.precoIdx || 0) - 1 } })); return; }
@@ -527,8 +531,8 @@ export default function EntradaScreen({ navigation, route }) {
     return () => sub.remove();
   }, []));
 
-  function irParaApp(extra = []) {
-    const routes = [{ name: 'MainTabs', params: { initialTab: 'Início' } }, ...extra];
+  function irParaApp(extra = [], aba = 'Início') {
+    const routes = [{ name: 'MainTabs', params: { initialTab: aba } }, ...extra];
     navigation.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
   }
 
@@ -544,7 +548,7 @@ export default function EntradaScreen({ navigation, route }) {
     // Item do cardápio: o novo, ou o de antes se o texto continua o mesmo (voltou e seguiu).
     const anterior = ui.itemCardapio && normTexto(ui.itemCardapio.pedido) === normTexto(t) ? ui.itemCardapio : null;
     const item = itemCardapio && itemCardapio.pedido
-      ? { id: itemCardapio.id || null, pedido: itemCardapio.pedido, nome: itemCardapio.nome || null, tamanho: itemCardapio.tamanho || null, preco: Number(itemCardapio.preco) > 0 ? Number(itemCardapio.preco) : null, nicho: itemCardapio.nicho || null }
+      ? { id: itemCardapio.id || null, produtoId: Number(itemCardapio.produtoId) > 0 ? Number(itemCardapio.produtoId) : null, pedido: itemCardapio.pedido, nome: itemCardapio.nome || null, tamanho: itemCardapio.tamanho || null, preco: Number(itemCardapio.preco) > 0 ? Number(itemCardapio.preco) : null, nicho: itemCardapio.nicho || null }
       : anterior;
     const e0 = { ...estado, pedido: t, produto, precoAtual: item?.preco || null, _ui: { ...ui, porcaoPedido: ent.porcao || null, itemCardapio: item } };
     setEstado(e0);
@@ -607,7 +611,9 @@ export default function EntradaScreen({ navigation, route }) {
     }
     if (!arq) return;
     const id = ++leituraRef.current;
-    setCardapio({ etapa: 'lendo' });
+    // Veio da tela "Importe seu cardápio": erro de leitura volta para ela, não para "O que você vende?".
+    const voltaPara = cardapio?.etapa === 'escolher' ? { etapa: 'escolher' } : null;
+    setCardapio({ etapa: 'lendo', voltaPara });
     trackEvent('CardapioEnviado', { content_name: arq.mime });
     const inicio = Date.now();
     const r = await chamarFuncaoIA('ler-cardapio', { arquivo: arq.base64, mime: arq.mime });
@@ -615,13 +621,13 @@ export default function EntradaScreen({ navigation, route }) {
     if (falta > 0) await new Promise((ok) => setTimeout(ok, falta));
     if (id !== leituraRef.current) return;
     if (!r || !r.ok) {
-      setCardapio(null);
+      setCardapio(voltaPara);
       setErro(mensagemErroCardapio(r?.error, r?.motivo));
       trackEvent('CardapioErro', { content_name: String(r?.motivo || r?.error || 'erro') });
       return;
     }
     const itens = normalizarItensCardapio(r.itens).map((it) => ({ ...it, nicho: r.nicho || null }));
-    if (!itens.length) { setCardapio(null); setErro(mensagemErroCardapio('vazio')); return; }
+    if (!itens.length) { setCardapio(voltaPara); setErro(mensagemErroCardapio('vazio')); return; }
     const marcados = {};
     itens.forEach((it) => { if (!it.duvidoso) marcados[it.id] = true; });
     trackEvent('CardapioLido', { value: itens.length });
@@ -632,37 +638,71 @@ export default function EntradaScreen({ navigation, route }) {
     return c && Array.isArray(c.itens) ? c.itens.filter((it) => c.marcados && c.marcados[it.id]) : [];
   }
 
-  function continuarCardapio() {
+  /**
+   * "Salvar N produtos": todos os marcados entram em Produtos agora (preço de
+   * hoje + categoria do cardápio). Depois, "Pronto!" com "Calcular" em cada um.
+   */
+  async function salvarCardapio() {
     const sel = marcadosDoCardapio();
-    if (!sel.length) return;
-    if (sel.length === 1) { escolherPrimeiroDoCardapio(sel[0]); return; }
-    setCardapio({ ...cardapio, etapa: 'primeiro' });
-  }
-
-  /**
-   * Junta os itens com a fila gravada e salva. Leitura com erro NUNCA grava
-   * (apagaria a fila antiga): tenta de novo e, se não der, devolve false.
-   */
-  async function guardarFila(itens, tentativas = 2) {
-    for (let i = 0; i < tentativas; i += 1) {
-      const antiga = await lerFilaCardapio();
-      if (!antiga.erro && await salvarFilaCardapio(juntarFila(antiga, itens))) return true;
+    if (!sel.length || cardapio?.salvando) return;
+    if (!exigirEscrita()) { setLeitura(true); return; }
+    setErro(null);
+    setCardapio((c) => ({ ...c, salvando: true }));
+    try {
+      const db = dbRef.current || await getDatabase();
+      dbRef.current = db;
+      const salvos = await salvarProdutosDoCardapio(db, sel);
+      try { clearQueryCache(); } catch (_) {}
+      ['produtos', 'categorias_produtos'].forEach((t) => notifyDataChanged(t));
+      // Quais ainda estão sem receita (um nome repetido pode ser produto que já tinha receita).
+      let semReceita = null;
+      try { semReceita = new Set((await lerProdutosSemReceita(db)).map((p) => Number(p.id))); } catch (_) { semReceita = null; }
+      const vistos = new Set();
+      const produtos = [];
+      for (const sv of salvos) {
+        if (vistos.has(sv.produtoId)) continue;
+        vistos.add(sv.produtoId);
+        produtos.push({ ...sv, semReceita: semReceita ? semReceita.has(sv.produtoId) : !sv.existia });
+      }
+      trackEvent('CardapioSalvo', { value: salvos.filter((x) => !x.existia).length });
+      setCardapio({ etapa: 'salvos', produtos, novos: salvos.filter((x) => !x.existia).length });
+    } catch (err) {
+      console.error('[Entrada.salvarCardapio]', err);
+      setCardapio((c) => (c ? { ...c, salvando: false } : c));
+      if (err?.somenteLeitura || estaSomenteLeitura()) { setLeitura(true); return; }
+      setErro(mensagemErroSalvar(err, 'Não consegui salvar os produtos. Verifique a internet e tente de novo.'));
     }
-    return false;
   }
 
-  /**
-   * Calcula este agora. Ele entra na fila também (pendente) junto com os
-   * outros marcados: se a pessoa sair no meio, não se perde. Vira feito ao salvar.
-   */
-  function escolherPrimeiroDoCardapio(item) {
-    const resto = marcadosDoCardapio().filter((it) => it.id !== item.id);
-    const itens = [item, ...resto];
-    filaPendenteRef.current = itens;
-    guardarFila(itens).then((ok) => { if (ok && filaPendenteRef.current === itens) filaPendenteRef.current = null; }).catch(() => {});
-    trackEvent('CardapioPrimeiro', { value: itens.length });
+  /** "Calcular" num produto salvo do cardápio: monta a receita e completa ESSE produto. */
+  function calcularDoCardapio(prod) {
+    const item = itemDoProduto({ id: prod.produtoId, nome: prod.nome, preco_venda: prod.preco });
+    trackEvent('CardapioPrimeiro', { value: 1 });
     setCardapio(null);
     buscar(item.pedido, item);
+  }
+
+  /** Resultado: a pessoa escolhe qual preço fica gravado (o dela ou o calculado). */
+  async function escolherPreco(valor) {
+    const r = resultado;
+    if (!r?.produtoId || !(valor > 0) || salvandoPrecoRef.current || Math.abs((r.precoGravado || 0) - valor) < 0.005) return;
+    if (!exigirEscrita()) { setLeitura(true); return; }
+    salvandoPrecoRef.current = true;
+    const antes = r.precoGravado;
+    setResultado((x) => ({ ...x, precoGravado: valor }));
+    try {
+      const db = dbRef.current || await getDatabase();
+      dbRef.current = db;
+      await db.runAsync('UPDATE produtos SET preco_venda = ? WHERE id = ?', [valor, r.produtoId]);
+      try { clearQueryCache(); } catch (_) {}
+      notifyDataChanged('produtos');
+      trackEvent('CardapioPrecoEscolhido', { content_name: Math.abs(valor - r.preco) < 0.005 ? 'calculado' : 'atual', value: valor, currency: 'BRL' });
+    } catch (err) {
+      setResultado((x) => ({ ...x, precoGravado: antes }));
+      setErro(mensagemErroSalvar(err, 'Não consegui trocar o preço. Tente de novo.'));
+    } finally {
+      salvandoPrecoRef.current = false;
+    }
   }
 
   function mudarIngrediente(i, patch) {
@@ -759,7 +799,26 @@ export default function EntradaScreen({ navigation, route }) {
       // Fluxo completo: toda resposta não nula foi confirmada nesta tela (os
       // cartões vinham com o valor atual da conta), então ela vale por cima
       // do que estava no Financeiro.
-      const res = await salvarEntrada(db, limpo, { financeiroJaFeito: modo === 'proximo', sobrescrever: modo === 'completo' });
+      // Produto do cardápio: completa o mesmo produto e grava o preço que a
+      // pessoa já cobra (por unidade); no resultado ela escolhe se troca.
+      const itemC = e._ui?.itemCardapio || null;
+      let manter = { precoManter: null, nome: null };
+      if (Number(e.precoAtual) > 0) {
+        manter = precoParaManter({
+          precoAtual: e.precoAtual,
+          tamanho: itemC?.tamanho,
+          nome: itemC?.nome,
+          pedido: itemC?.pedido || e.pedido,
+          pesoPorcao: e._ui?.semReceita ? null : pesoDaPorcao(e.receita, e.receita?.rende),
+        }, itemC?.produtoId ? itemC.nome : null);
+      }
+      const res = await salvarEntrada(db, limpo, {
+        financeiroJaFeito: modo === 'proximo',
+        sobrescrever: modo === 'completo',
+        produtoId: itemC?.produtoId || null,
+        precoVenda: manter.precoManter,
+        nome: itemC?.produtoId ? manter.nome || itemC.nome : null,
+      });
       terminouRef.current = true;
       try { clearQueryCache(); } catch (_) {}
       ['materias_primas', 'embalagens', 'produtos', 'faturamento_mensal', 'despesas_fixas', 'despesas_variaveis', 'configuracao', 'perfil'].forEach((t) => notifyDataChanged(t));
@@ -777,22 +836,22 @@ export default function EntradaScreen({ navigation, route }) {
         const fin = await lerEstadoFinanceiro(db);
         pFinal = pilhaSegura({ ...e, ...estadoParaProximo(fin) });
       } catch (_) { /* fica a pilha das respostas */ }
-      // Item do cardápio feito; o próximo da fila vira o botão do resultado.
+      // Próximo produto sem receita (do cardápio ou não) vira o botão do resultado.
       let proximoCardapio = null;
       let faltamCardapio = 0;
       try {
-        if (filaPendenteRef.current && await guardarFila(filaPendenteRef.current, 1)) filaPendenteRef.current = null;
-        if (e._ui?.itemCardapio?.id) await marcarItemCardapioFeito(e._ui.itemCardapio.id);
-        const fila = await lerFilaCardapio();
-        if (!fila.erro) {
-          const pend = pendentesDaFila(fila);
-          proximoCardapio = pend[0] || null;
-          faltamCardapio = pend.length;
-        }
-      } catch (_) { /* sem fila */ }
+        const sem = (await lerProdutosSemReceita(db)).filter((x) => Number(x.id) !== Number(res?.produtoId));
+        proximoCardapio = sem[0] ? itemDoProduto(sem[0]) : null;
+        faltamCardapio = sem.length;
+      } catch (_) { /* sem o botão do próximo */ }
       trackEvent('PrecoRapido', { content_name: modo === 'proximo' ? 'entrada_proximo' : 'entrada', value: preco, currency: 'BRL' });
       trackEvent('EntradaConcluida', { content_name: modo, value: preco, currency: 'BRL' });
-      setResultado({ preco, produtoId: res?.produtoId || null, comPreco, camadas: camadasDoPreco(pFinal.camadas, preco), proximoCardapio, faltamCardapio });
+      const precoGravado = Number(res?.precoGravado) > 0 ? Number(res.precoGravado) : preco;
+      setResultado({
+        preco, precoGravado, precoManter: manter.precoManter, produtoId: res?.produtoId || null, comPreco,
+        nome: itemC?.produtoId ? (manter.nome || itemC.nome) : null,
+        camadas: camadasDoPreco(pFinal.camadas, preco), proximoCardapio, faltamCardapio,
+      });
       setPasso('resultado');
     } catch (err) {
       console.error('[Entrada.salvar]', err);
@@ -844,28 +903,72 @@ export default function EntradaScreen({ navigation, route }) {
 
   function telaCardapio() {
     if (cardapio.etapa === 'lendo') return { corpo: <LendoCardapio />, rodape: null };
-    const itens = cardapio.itens || [];
-    const sel = marcadosDoCardapio();
-    if (cardapio.etapa === 'primeiro') {
+    if (cardapio.etapa === 'escolher') {
       return {
         corpo: (
           <>
-            <Pergunta titulo="Qual calcular primeiro?" sub="Os outros ficam guardados no Início. Você faz um de cada vez." />
-            <View style={s.grade}>
-              {sel.map((it) => (
-                <CartaoEscolha
-                  key={it.id}
-                  titulo={it.pedido}
-                  subtitulo={it.preco ? `Hoje você cobra ${reais(it.preco)}` : 'Sem preço no cardápio'}
-                  onPress={() => escolherPrimeiroDoCardapio(it)}
-                />
-              ))}
+            <Pergunta titulo="Importe seu cardápio" sub="Foto, print ou PDF. A IA lê os produtos e os preços, e você confere antes de salvar." />
+            <View style={{ gap: 10 }}>
+              {NATIVO ? (
+                <>
+                  <Botao texto="Tirar foto do cardápio" icone="camera" onPress={() => lerCardapio('camera')} />
+                  <Botao texto="Escolher da galeria" tipo="sec" icone="image" onPress={() => lerCardapio('galeria')} />
+                </>
+              ) : (
+                <Botao texto="Escolher arquivo" icone="upload" onPress={() => lerCardapio('arquivo')} />
+              )}
             </View>
+            <View style={s.privado}>
+              <Feather name="lock" size={15} color={VERDE} />
+              <Text style={s.privadoTexto}>A IA lê só os produtos e os preços do arquivo.</Text>
+            </View>
+            <Link texto="Prefiro escrever o produto" onPress={() => setCardapio(null)} />
           </>
         ),
         rodape: null,
       };
     }
+    if (cardapio.etapa === 'salvos') {
+      const prods = cardapio.produtos || [];
+      const faltam = prods.filter((p) => p.semReceita);
+      const novos = Number(cardapio.novos) || 0;
+      const titulo = novos === 0 ? 'Esses produtos já estavam no app' : novos === 1 ? 'Pronto! 1 produto salvo' : `Pronto! ${novos} produtos salvos`;
+      const sub = faltam.length
+        ? 'Estão em Produtos, com o preço que você cobra hoje. Agora descubra se cada preço dá lucro: escolha um para montar a receita (cerca de 1 minuto cada).'
+        : 'Estão em Produtos, com o preço que você cobra hoje.';
+      return {
+        corpo: (
+          <>
+            <View style={{ alignItems: 'center', marginBottom: 6 }}>
+              <View style={s.trofeu}><Feather name="check" size={40} color={VERDE_ESC} /></View>
+            </View>
+            <Pergunta titulo={titulo} sub={sub} />
+            {faltam.length ? (
+              <>
+                <Text style={s.rotuloPeq}>{faltam.length === 1 ? 'FALTA A RECEITA DE 1' : `FALTA A RECEITA DE ${faltam.length}`}</Text>
+                <View style={s.grade}>
+                  {faltam.map((p) => (
+                    <CartaoEscolha
+                      key={p.produtoId}
+                      titulo={p.nome}
+                      subtitulo={p.preco ? `Você cobra ${reais(p.preco)}` : 'Sem preço no cardápio'}
+                      destaque="Calcular →"
+                      onPress={() => calcularDoCardapio(p)}
+                      accessibilityLabel={`Calcular ${p.nome}`}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </>
+        ),
+        rodape: modo === 'proximo' || !faltam.length
+          ? <Botao texto="Ver meus produtos" tipo={faltam.length ? 'sec' : 'pri'} icone="arrow-right" onPress={() => irParaApp([], 'Produtos')} />
+          : <Link texto="Fazer depois" onPress={() => setSair(true)} />,
+      };
+    }
+    const itens = cardapio.itens || [];
+    const sel = marcadosDoCardapio();
     const n = itens.length;
     const todos = sel.length === n;
     const alternar = (id) => setCardapio((c) => ({ ...c, marcados: { ...c.marcados, [id]: !c.marcados[id] } }));
@@ -873,7 +976,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo={n === 1 ? 'Encontrei 1 item. Marque se você vende.' : `Encontrei ${n} itens. Marque os que você vende.`} sub="O preço ao lado é o que você cobra hoje." />
+          <Pergunta titulo={n === 1 ? 'Encontrei 1 item. Marque se você vende.' : `Encontrei ${n} itens. Marque os que você vende.`} sub="Os marcados vão para Produtos com o preço que você cobra hoje. Depois você descobre se cada um dá lucro." />
           <View style={s.lista}>
             <View style={s.listaTopo}>
               <Text style={[s.listaTitulo, { flex: 1 }]}>{sel.length} DE {n} MARCADOS</Text>
@@ -906,7 +1009,7 @@ export default function EntradaScreen({ navigation, route }) {
           <Link texto="Prefiro escrever o produto" onPress={() => setCardapio(null)} />
         </>
       ),
-      rodape: <Botao texto={sel.length > 1 ? `Continuar com ${sel.length}` : 'Continuar'} icone="arrow-right" disabled={!sel.length} onPress={continuarCardapio} />,
+      rodape: <Botao texto={sel.length === 1 ? 'Salvar 1 produto' : `Salvar ${sel.length} produtos`} icone="check" disabled={!sel.length} carregando={!!cardapio.salvando} onPress={salvarCardapio} />,
     };
   }
 
@@ -1409,7 +1512,7 @@ export default function EntradaScreen({ navigation, route }) {
     // Fila do cardápio: o próximo botão já abre o próximo item dela.
     const proxC = r.proximoCardapio || null;
     const faltam = Number(r.faltamCardapio) || 0;
-    const proximoTexto = proxC ? `Calcular ${proxC.pedido}` : `Fazer o ${nProd + 1}º produto (15 s)`;
+    const proximoTexto = proxC ? `Calcular ${proxC.nome || proxC.pedido}` : `Fazer o ${nProd + 1}º produto (15 s)`;
     const fazerProximo = () => navigation.dispatch(StackActions.replace('Entrada', proxC ? { modo: 'proximo', itemCardapio: proxC, k: Date.now() } : { modo: 'proximo', k: Date.now() }));
     // Mesma unidade: pacote (cento, dúzia) vira preço por unidade; peso diferente da porção não compara.
     const itemC = ui.itemCardapio || {};
@@ -1421,24 +1524,49 @@ export default function EntradaScreen({ navigation, route }) {
       pesoPorcao: ui.semReceita ? null : pesoDaPorcao(estado.receita, estado.receita?.rende),
     }, r.preco);
     const perde = comparacao?.tipo === 'perde';
+    // Produto do cardápio: o preço de hoje ficou gravado; a pessoa escolhe se troca.
+    const manter = Number(r.precoManter) > 0 ? Number(r.precoManter) : null;
+    const gravado = Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco;
+    const temEscolha = !!(r.produtoId && manter && Math.abs(manter - r.preco) >= 0.01);
     return {
       corpo: (
         <>
           <View style={{ alignItems: 'center' }}>
             <View style={s.trofeu}><Feather name="award" size={44} color={VERDE_ESC} /></View>
             <Text style={[s.h1, { textAlign: 'center' }]}>{modo === 'proximo' ? 'Mais um preço pronto!' : 'Seu primeiro preço!'}</Text>
-            <Text style={[s.sub, { textAlign: 'center' }]}>{estado.produto}</Text>
+            <Text style={[s.sub, { textAlign: 'center' }]}>{r.nome || estado.produto}</Text>
           </View>
           <View style={s.precoCard}>
-            <Text style={s.precoCardL}>Venda cada {porcao} por</Text>
+            <Text style={s.precoCardL}>{temEscolha ? `Preço certo de cada ${porcao}` : `Venda cada ${porcao} por`}</Text>
             <Text style={s.precoCardP}>{formatCurrency(r.preco)}</Text>
             {lucro && Number(lucro.valor) > 0 ? <Text style={s.precoCardU}>Em cada venda, {formatCurrency(lucro.valor)} é lucro. Seu salário e as contas já estão pagos.</Text> : null}
-            <View style={s.salvo}><Feather name="check-circle" size={14} color={VERDE_ESC} /><Text style={s.salvoTexto}>Já está salvo no app</Text></View>
+            {!temEscolha ? <View style={s.salvo}><Feather name="check-circle" size={14} color={VERDE_ESC} /><Text style={s.salvoTexto}>Já está salvo no app</Text></View> : null}
           </View>
           {comparacao ? (
             <View style={[s.comparacao, perde ? s.comparacaoPerde : s.comparacaoGanha]} accessibilityLiveRegion="polite">
               <Feather name={perde ? 'alert-triangle' : comparacao.tipo === 'ganha' ? 'trending-up' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
               <Text style={[s.comparacaoTexto, { color: perde ? '#6b5208' : VERDE }]}>{comparacao.texto}</Text>
+            </View>
+          ) : null}
+          {temEscolha ? (
+            <View style={{ marginTop: 14 }}>
+              <Text style={s.rotuloPeq}>QUAL PREÇO FICA NO APP?</Text>
+              <View style={s.grade}>
+                <CartaoEscolha
+                  titulo={`Manter ${reais(manter)}`}
+                  subtitulo="O que você cobra hoje"
+                  destaque={!perde ? 'Você já ganha mais com ele' : null}
+                  selecionado={Math.abs(gravado - manter) < 0.005}
+                  onPress={() => escolherPreco(manter)}
+                />
+                <CartaoEscolha
+                  titulo={`Usar ${reais(r.preco)}`}
+                  subtitulo={perde ? 'O preço certo: cobre tudo e dá o seu lucro' : 'O preço calculado (menor que o seu)'}
+                  destaque={perde ? 'Recomendado' : null}
+                  selecionado={Math.abs(gravado - r.preco) < 0.005}
+                  onPress={() => escolherPreco(r.preco)}
+                />
+              </View>
             </View>
           ) : null}
           <View style={s.explica}>
@@ -1450,7 +1578,7 @@ export default function EntradaScreen({ navigation, route }) {
             </View>
           </View>
           {tabela ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>Com 3 preços, sua tabela para o WhatsApp está pronta.</Text> : null}
-          {faltam > 0 ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>{faltam === 1 ? 'Falta 1 produto do seu cardápio.' : `Faltam ${faltam} produtos do seu cardápio.`}</Text> : null}
+          {faltam > 0 ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>{faltam === 1 ? 'Falta a receita de 1 produto.' : `Falta a receita de ${faltam} produtos.`}</Text> : null}
         </>
       ),
       rodape: (
@@ -1502,6 +1630,7 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   const ehResultado = passo === 'resultado';
+  const telaDoCardapio = passo === 'pedido' && !!cardapio;
   const tela = passo === 'buscando'
     ? { corpo: <Buscando produto={estado.produto || texto} />, rodape: null }
     : passo === 'pedido' && cardapio ? telaCardapio()
@@ -1519,16 +1648,21 @@ export default function EntradaScreen({ navigation, route }) {
             <Pressable onPress={voltar} style={s.voltar} accessibilityRole="button" accessibilityLabel="Voltar">
               <Feather name="arrow-left" size={22} color={VERDE} />
             </Pressable>
-            {modo === 'proximo'
-              ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>Próximo produto · só a receita</Text></View>
-              : <BarraFases atual={numFase} titulo={tituloFase} />}
+            {telaDoCardapio
+              ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>Seu cardápio</Text></View>
+              : modo === 'proximo'
+                ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>Próximo produto · só a receita</Text></View>
+                : <BarraFases atual={numFase} titulo={tituloFase} />}
             <Pressable onPress={() => (modo === 'proximo' ? irParaApp() : setSair(true))} style={s.depois} accessibilityRole="button" accessibilityLabel="Fazer depois">
               <Text style={s.depoisTexto}>Depois</Text>
             </Pressable>
           </View>
-          <View style={{ paddingHorizontal: 16 }}>
-            <PilhaDoPreco pilha={pilha} estrelas={estrelas} frase={frase} porcao={porcao} vazio={passo === 'pedido' || passo === 'buscando'} />
-          </View>
+          {/* Nas telas do cardápio a pilha do preço (R$ 0,00) não tem o que mostrar. */}
+          {!telaDoCardapio ? (
+            <View style={{ paddingHorizontal: 16 }}>
+              <PilhaDoPreco pilha={pilha} estrelas={estrelas} frase={frase} porcao={porcao} vazio={passo === 'pedido' || passo === 'buscando'} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 
