@@ -193,9 +193,10 @@ function Botao({ texto, onPress, tipo = 'pri', disabled, icone, carregando }) {
   );
 }
 
-function Link({ texto, onPress }) {
+function Link({ texto, onPress, icone }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={s.link}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={texto} style={[s.link, icone && s.linkIcone]}>
+      {icone ? <Feather name={icone} size={17} color={VERDE} /> : null}
       <Text style={s.linkTexto}>{texto}</Text>
     </Pressable>
   );
@@ -319,6 +320,8 @@ export default function EntradaScreen({ navigation, route }) {
   // Resultado: "quanto você cobra hoje?" (quem não veio do cardápio) e vendas no mês.
   const [precoHoje, setPrecoHoje] = useState(null);
   const [qtdMes, setQtdMes] = useState(100);
+  // "Ver como chegamos nesse preço": recolhido por padrão (só abre se a pessoa tocar).
+  const [verComo, setVerComo] = useState(false);
   const [frase, setFrase] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
@@ -907,8 +910,9 @@ export default function EntradaScreen({ navigation, route }) {
           <View style={s.chips}>
             {exemplosDoSegmento(segmento).map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
           </View>
-          <Text style={s.rotuloPeq}>Ou use seu cardápio</Text>
-          <Botao texto="Tenho cardápio: foto ou arquivo" tipo="sec" icone={NATIVO ? 'camera' : 'upload'} onPress={abrirCardapio} />
+          <View style={{ marginTop: 12 }}>
+            <Link texto="Tenho cardápio: foto ou arquivo" icone={NATIVO ? 'camera' : 'upload'} onPress={abrirCardapio} />
+          </View>
           <View style={s.privado}>
             <Feather name="lock" size={15} color={VERDE} />
             <Text style={s.privadoTexto}>Para montar a receita, a IA recebe só o nome do produto.</Text>
@@ -925,7 +929,7 @@ export default function EntradaScreen({ navigation, route }) {
       return {
         corpo: (
           <>
-            <Pergunta titulo="Importe seu cardápio" sub="Foto, print ou PDF. A IA lê os produtos e os preços, e você confere antes de salvar." />
+            <Pergunta titulo="Importe seu cardápio" sub="Foto, print ou PDF. Você confere antes de salvar." />
             <View style={{ gap: 10 }}>
               {NATIVO ? (
                 <>
@@ -952,8 +956,8 @@ export default function EntradaScreen({ navigation, route }) {
       const novos = Number(cardapio.novos) || 0;
       const titulo = novos === 0 ? 'Esses produtos já estavam no app' : novos === 1 ? 'Pronto! 1 produto salvo' : `Pronto! ${novos} produtos salvos`;
       const sub = faltam.length
-        ? 'Estão em Produtos, com o preço que você cobra hoje. Agora descubra se cada preço dá lucro: escolha um para montar a receita (cerca de 1 minuto cada).'
-        : 'Estão em Produtos, com o preço que você cobra hoje.';
+        ? 'Já estão em Produtos. Agora toque em um para ver se o preço dá lucro (1 minuto cada).'
+        : 'Já estão em Produtos, com o preço que você cobra hoje.';
       return {
         corpo: (
           <>
@@ -963,7 +967,7 @@ export default function EntradaScreen({ navigation, route }) {
             <Pergunta titulo={titulo} sub={sub} />
             {faltam.length ? (
               <>
-                <Text style={s.rotuloPeq}>{faltam.length === 1 ? 'FALTA A RECEITA DE 1' : `FALTA A RECEITA DE ${faltam.length}`}</Text>
+                <Text style={s.rotuloPeq}>{faltam.length === 1 ? 'Falta a receita de 1' : `Falta a receita de ${faltam.length}`}</Text>
                 <View style={s.grade}>
                   {faltam.map((p) => (
                     <CartaoEscolha
@@ -994,7 +998,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo={n === 1 ? 'Encontrei 1 item. Marque se você vende.' : `Encontrei ${n} itens. Marque os que você vende.`} sub="Os marcados vão para Produtos com o preço que você cobra hoje. Depois você descobre se cada um dá lucro." />
+          <Pergunta titulo={n === 1 ? 'Encontrei 1 item. Marque se você vende.' : `Encontrei ${n} itens. Marque os que você vende.`} sub="Eles vão para Produtos com o preço de hoje." />
           <View style={s.lista}>
             <View style={s.listaTopo}>
               <Text style={[s.listaTitulo, { flex: 1 }]}>{sel.length} DE {n} MARCADOS</Text>
@@ -1037,9 +1041,9 @@ export default function EntradaScreen({ navigation, route }) {
     const titulo = ui.parecida ? 'Não achei a receita exata. Esta parecida serve?'
       : fonte === 'nicho' || fonte === 'falhou' ? 'Comecei com o básico do seu ramo'
         : 'Parece com a sua receita?';
-    const sub = ui.parecida ? `É a de ${String(ui.parecida).toLowerCase()}. Mude as quantidades ou tire o que não usa.`
-      : fonte === 'nicho' || fonte === 'falhou' ? 'Não achei essa receita. Ajuste a lista ou digite quanto gasta na receita.'
-        : `Uma receita comum de ${estado.produto.toLowerCase()}. Não precisa ser igual: mude as quantidades ou tire o que não usa.`;
+    const sub = ui.parecida ? `É a de ${String(ui.parecida).toLowerCase()}. Ajuste o que precisar.`
+      : fonte === 'nicho' || fonte === 'falhou' ? 'Ajuste a lista ou digite quanto gasta.'
+        : `Uma receita comum de ${estado.produto.toLowerCase()}. Ajuste as quantidades ou tire o que não usa.`;
     return {
       corpo: (
         <>
@@ -1126,7 +1130,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo="Quanto essa receita rende?" sub={`Conte em ${porcoes}. A receita inteira, com tudo da lista.`} />
+          <Pergunta titulo="Quanto essa receita rende?" sub={`Conte em ${porcoes}, a receita inteira.`} />
           <View style={s.contador}>
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende - 1)} accessibilityRole="button" accessibilityLabel="Menos um"><Text style={s.contadorSinal}>−</Text></Pressable>
             <View style={{ alignItems: 'center', minWidth: 110 }}>
@@ -1187,7 +1191,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo={titulo} sub={emb ? `Uma por ${porcao}.` : 'São os que mais pesam no custo. Já coloquei o preço médio do mercado.'} />
+          <Pergunta titulo={titulo} sub={emb ? `Uma por ${porcao}.` : 'Os que mais pesam no custo, com o preço médio do mercado.'} />
           <Pontos total={cartoes.length} atual={idx} />
           <View style={s.cartao}>
             <View style={s.cartaoIcone}><Feather name={emb ? 'package' : 'shopping-bag'} size={24} color="#a17d12" /></View>
@@ -1218,8 +1222,8 @@ export default function EntradaScreen({ navigation, route }) {
                     </Pressable>
                   )) : <Text style={s.porTexto}>{Number(ed.qtd) === 1 ? 'unidade' : 'unidades'}</Text>}
                 </View>
-                {fora ? <Aviso texto={`Esse valor está bem longe da média (${formatCurrency(item.medio)} ${emb || unBase === 'un' ? 'a unidade' : `o ${rotuloCompra(unBase)}`}). Confira se o preço e a quantidade estão certos.`} /> : null}
-                {semPreco && !emb ? <Text style={s.dica}>Sem preço, ele fica fora do custo. Você pode completar depois em Ingredientes.</Text> : null}
+                {fora ? <Aviso texto={`Bem longe da média (${formatCurrency(item.medio)} ${emb || unBase === 'un' ? 'a unidade' : `o ${rotuloCompra(unBase)}`}). Confira o preço e a quantidade.`} /> : null}
+                {semPreco && !emb ? <Text style={s.dica}>Sem preço, ele fica fora do custo por enquanto.</Text> : null}
               </View>
             )}
           </View>
@@ -1283,7 +1287,7 @@ export default function EntradaScreen({ navigation, route }) {
   function telaSalario() {
     return telaOpcoes({
       titulo: 'Quanto você quer ganhar por mês com isso?',
-      sub: 'É o seu salário. Ele entra aos poucos no preço de cada venda.',
+      sub: 'É o seu salário. Entra um pouco em cada venda.',
       opcoes: padroes.salarioOpcoes,
       atual: estado.salario,
       seu: Number(atual?.salario) > 0 ? atual.salario : null,
@@ -1390,7 +1394,7 @@ export default function EntradaScreen({ navigation, route }) {
   function telaFaturamento() {
     return telaOpcoes({
       titulo: 'Quanto você vende por mês, somando tudo?',
-      sub: 'Uma ideia já serve. Se está começando, coloque quanto espera vender.',
+      sub: 'Uma ideia já serve. Começando agora? Ponha quanto espera vender.',
       opcoes: padroes.faturamentoOpcoes,
       atual: estado.faturamento,
       // Média sem arredondar: igual à do banco, então "manter" não grava nada.
@@ -1402,7 +1406,7 @@ export default function EntradaScreen({ navigation, route }) {
         : null,
       rotulo: fmtReais,
       metade: true,
-      nota: 'Seu salário e suas contas se dividem pelas vendas do mês. Quanto mais você vende, menos cada produto paga.',
+      nota: 'Quanto mais você vende, menos cada produto paga de salário e contas.',
       onEscolher: (v, direto) => (direto ? avancar({ faturamento: v }) : escolherEAvancar({ faturamento: v })),
       outro: { campo: (v, set) => <CampoDinheiro valor={v} onValor={set} label="Quanto vende por mês" autoFocus sufixo="por mês" />, valido: (v) => Number(v) > 0, converter: Number },
     });
@@ -1452,7 +1456,7 @@ export default function EntradaScreen({ navigation, route }) {
     const opcoes = normOpcoes([...new Set(base.map((x) => Math.round(x * 1000) / 1000))].sort((a, b) => a - b), base, { fracao: true });
     const t = telaOpcoes({
       titulo: 'Quanto você paga de imposto sobre as vendas?',
-      sub: 'No Simples, quem está começando paga perto de 6%. Seu contador sabe o número certo.',
+      sub: 'Quem está começando paga perto de 6%. Seu contador sabe o certo.',
       opcoes,
       atual: estado.impostoPerc,
       seu: Number(atual?.impostoPerc) > 0 ? atual.impostoPerc : null,
@@ -1482,7 +1486,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo="Quanto costuma sobrar ou estragar?" sub="Massa que gruda na panela, doce que quebra, o que sobra no fim do dia." />
+          <Pergunta titulo="Quanto costuma sobrar ou estragar?" sub="Massa que gruda, doce que quebra, o que sobra no dia." />
           <View style={s.grade}>
             {ops.map((o, i) => (
               <CartaoEscolha key={String(o.valor)} titulo={o.rotulo || (doPadrao(o.valor) >= 0 ? nomes[Math.min(doPadrao(o.valor), nomes.length - 1)] : fmtPerc(o.valor))} subtitulo={o.valor > 0 ? `${fmtPerc(o.valor)} a mais no custo` : 'Não muda o custo'} destaque={seuP != null && Math.abs(o.valor - seuP) < 1e-9 ? 'Seu valor atual' : null} selecionado={estado.perdas != null && Math.abs(estado.perdas - o.valor) < 1e-9} onPress={() => escolherEAvancar({ perdas: o.valor })} />
@@ -1499,7 +1503,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo="De cada R$ 100 vendidos, quanto quer de lucro?" sub="É o que sobra depois de pagar tudo, até o seu salário. É o dinheiro para o negócio crescer." />
+          <Pergunta titulo="De cada R$ 100 vendidos, quanto quer de lucro?" sub="O que sobra depois de pagar tudo, até o seu salário." />
           <View style={[s.grade, s.gradeDupla]}>
             {(Number(atual?.lucro) > 0 ? opcoesComAtual(padroes.lucroOpcoes, atual.lucro) : padroes.lucroOpcoes).map((o) => (
               <CartaoEscolha
@@ -1554,42 +1558,42 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
+          {/* Preço primeiro, sem cartão: número grande, rótulo e "salvo" em cinza. */}
           <View style={{ alignItems: 'center' }}>
-            <View style={s.trofeu}><Feather name="award" size={44} color={VERDE_ESC} /></View>
             <Text style={[s.h1, { textAlign: 'center' }]}>{modo === 'proximo' ? 'Mais um preço pronto!' : 'Seu primeiro preço!'}</Text>
             <Text style={[s.sub, { textAlign: 'center' }]}>{r.nome || estado.produto}</Text>
-          </View>
-          <View style={s.precoCard}>
-            <Text style={s.precoCardL}>{temEscolha ? `Preço certo de cada ${porcao}` : `Venda cada ${porcao} por`}</Text>
-            <Text style={s.precoCardP}>{formatCurrency(r.preco)}</Text>
-            {lucro && Number(lucro.valor) > 0 ? <Text style={s.precoCardU}>Em cada venda, {formatCurrency(lucro.valor)} é lucro. Seu salário e as contas já estão pagos.</Text> : null}
-            {!temEscolha ? <View style={s.salvo}><Feather name="check-circle" size={14} color={VERDE_ESC} /><Text style={s.salvoTexto}>Já está salvo no app</Text></View> : null}
+            <Text style={s.resPrecoL}>{temEscolha ? `Preço certo de cada ${porcao}` : `Venda cada ${porcao} por`}</Text>
+            <Text style={s.resPreco}>{formatCurrency(r.preco)}</Text>
+            {lucro && Number(lucro.valor) > 0 ? <Text style={s.resPrecoU}>{formatCurrency(lucro.valor)} de lucro em cada venda, com salário e contas pagos.</Text> : null}
+            {!temEscolha ? <View style={s.salvo}><Feather name="check-circle" size={14} color={VERDE} /><Text style={s.salvoTexto}>Já está salvo no app</Text></View> : null}
           </View>
           {!comparacao && !temEscolha ? (
             <View style={s.cobraHoje}>
-              <Text style={s.cobraHojeT}>Quanto você cobra hoje por cada {porcao}?</Text>
+              <Text style={s.cobraHojeT}>Quanto você cobra hoje? <Text style={s.cobraHojeOp}>(opcional)</Text></Text>
               <CampoDinheiro valor={precoHoje} onValor={setPrecoHoje} label="Quanto você cobra hoje" />
-              {!compHoje ? <Text style={s.dica}>Opcional. Mostra quanto você ganha ou perde com o preço de hoje.</Text> : null}
             </View>
           ) : null}
           {comp ? (
             <View style={[s.comparacao, perde ? s.comparacaoPerde : s.comparacaoGanha]} accessibilityLiveRegion="polite">
-              <Feather name={perde ? 'alert-triangle' : comp.tipo === 'ganha' ? 'trending-up' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
-              <Text style={[s.comparacaoTexto, { color: perde ? '#6b5208' : VERDE }]}>{comp.texto}</Text>
-            </View>
-          ) : null}
-          {perdaMes ? (
-            <View style={s.perdaMes} accessibilityLiveRegion="polite">
-              <Text style={s.perdaMesT}>Vendendo por mês:</Text>
-              <View style={s.chips}>
-                {QUANTIDADES_MES.map((q) => <ChipToque key={q} texto={String(q)} ativo={qtdMes === q} onPress={() => setQtdMes(q)} />)}
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                <Feather name={perde ? 'alert-triangle' : comp.tipo === 'ganha' ? 'trending-up' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
+                <Text style={[s.comparacaoTexto, { color: perde ? '#6b5208' : VERDE }]}>{comp.texto}</Text>
               </View>
-              <Text style={s.perdaMesV}>você deixa de ganhar {formatCurrency(perdaMes)} por mês</Text>
+              {/* Perda no mês: continua no mesmo bloco (sem caixa dentro de caixa). */}
+              {perdaMes ? (
+                <View style={s.perdaMes}>
+                  <Text style={s.perdaMesT}>Vendendo por mês:</Text>
+                  <View style={s.chips}>
+                    {QUANTIDADES_MES.map((q) => <ChipToque key={q} texto={String(q)} ativo={qtdMes === q} onPress={() => setQtdMes(q)} />)}
+                  </View>
+                  <Text style={s.perdaMesV}>você deixa de ganhar {formatCurrency(perdaMes)} por mês</Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
           {temEscolha ? (
             <View style={{ marginTop: 14 }}>
-              <Text style={s.rotuloPeq}>QUAL PREÇO FICA NO APP?</Text>
+              <Text style={s.rotuloPeq}>Qual preço fica no app?</Text>
               <View style={s.grade}>
                 <CartaoEscolha
                   titulo={`Manter ${reais(manter)}`}
@@ -1600,7 +1604,7 @@ export default function EntradaScreen({ navigation, route }) {
                 />
                 <CartaoEscolha
                   titulo={`Usar ${reais(r.preco)}`}
-                  subtitulo={perde ? 'O preço certo: cobre tudo e dá o seu lucro' : 'O preço calculado (menor que o seu)'}
+                  subtitulo={perde ? 'Cobre tudo e dá o seu lucro' : 'O preço calculado, menor que o seu'}
                   destaque={perde ? 'Recomendado' : null}
                   selecionado={Math.abs(gravado - r.preco) < 0.005}
                   onPress={() => escolherPreco(r.preco)}
@@ -1608,26 +1612,51 @@ export default function EntradaScreen({ navigation, route }) {
               </View>
             </View>
           ) : null}
-          <View style={s.explica}>
-            <Text style={s.explicaTitulo}>Como chegamos nesse preço</Text>
-            <ListaCamadas camadas={camadas} explicar />
-            <View style={s.explicaTotal}>
-              <Text style={s.explicaTotalT}>Preço certo</Text>
-              <Text style={s.explicaTotalV}>{formatCurrency(r.preco)}</Text>
-            </View>
+          {/* Extras: links discretos, um embaixo do outro. */}
+          <View style={s.extras}>
+            {!tabela && linkZap ? (
+              <Pressable
+                onPress={() => { trackEvent('EntradaWhatsApp', { content_name: modo || 'entrada' }); Linking.openURL(linkZap).catch(() => {}); }}
+                style={s.extraLinha}
+                accessibilityRole="button"
+              >
+                <Feather name="message-circle" size={18} color={VERDE} />
+                <Text style={s.extraTexto}>Mandar meu preço no WhatsApp</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => setVerComo((v) => !v)}
+              style={[s.extraLinha, !tabela && linkZap && s.extraLinhaBorda]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: verComo }}
+            >
+              <Feather name="layers" size={18} color={VERDE} />
+              <Text style={s.extraTexto}>{verComo ? 'Esconder como chegamos nesse preço' : 'Ver como chegamos nesse preço'}</Text>
+              <Feather name={verComo ? 'chevron-up' : 'chevron-down'} size={18} color={VERDE} />
+            </Pressable>
+            {verComo ? (
+              <View style={s.explica}>
+                <ListaCamadas camadas={camadas} explicar escuro={false} />
+                <View style={s.explicaTotal}>
+                  <Text style={s.explicaTotalT}>Preço certo</Text>
+                  <Text style={s.explicaTotalV}>{formatCurrency(r.preco)}</Text>
+                </View>
+              </View>
+            ) : null}
           </View>
           {tabela ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>Com 3 preços, sua tabela para o WhatsApp está pronta.</Text> : null}
           {faltam > 0 ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>{faltam === 1 ? 'Falta a receita de 1 produto.' : `Falta a receita de ${faltam} produtos.`}</Text> : null}
         </>
       ),
+      // Uma ação principal; o resto vira link.
       rodape: (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 4 }}>
           {tabela ? <Botao texto="Ver minha tabela de preços" icone="share-2" onPress={() => irParaApp([{ name: 'TabelaPrecos', params: { pronta: true } }])} /> : null}
-          <Botao texto={proximoTexto} tipo={tabela ? 'sec' : 'pri'} icone="plus" onPress={fazerProximo} />
-          {!tabela && linkZap ? (
-            <Botao texto="Mandar meu preço no WhatsApp" tipo="sec" icone="message-circle" onPress={() => { trackEvent('EntradaWhatsApp', { content_name: modo || 'entrada' }); Linking.openURL(linkZap).catch(() => {}); }} />
-          ) : null}
-          <Botao texto="Ir para o app" tipo={tabela ? 'link' : 'sec'} onPress={() => irParaApp()} />
+          {!tabela ? <Botao texto={proximoTexto} icone="plus" onPress={fazerProximo} /> : null}
+          <View style={s.linksRodape}>
+            {tabela ? <Link texto={proximoTexto} onPress={fazerProximo} /> : null}
+            <Link texto="Ir para o app" onPress={() => irParaApp()} />
+          </View>
         </View>
       ),
     };
@@ -1795,7 +1824,7 @@ const s = StyleSheet.create({
   caixaTexto: { backgroundColor: '#fff', borderRadius: 20, borderWidth: 2, borderColor: '#00c9a7', padding: 16, minHeight: 110 },
   textoGrande: { fontSize: 20, lineHeight: 27, fontFamily: fontFamily.semiBold, color: colors.text, minHeight: 76, textAlignVertical: 'top', ...Platform.select({ web: { outlineStyle: 'none' } }) },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  privado: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 20 },
+  privado: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12 },
   privadoTexto: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673' },
   btn: { minHeight: 56, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16 },
   btn_pri: { backgroundColor: VERDE },
@@ -1807,6 +1836,7 @@ const s = StyleSheet.create({
   btnTexto_sec: { color: VERDE },
   btnTexto_link: { color: VERDE, textDecorationLine: 'underline' },
   link: { minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 8, marginTop: 6 },
+  linkIcone: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   linkTexto: { fontSize: 14.5, fontFamily: fontFamily.semiBold, color: VERDE, textDecorationLine: 'underline' },
   aviso: { flexDirection: 'row', gap: 8, backgroundColor: AMARELO_CL, borderRadius: 12, padding: 12, marginTop: 12 },
   avisoTexto: { flex: 1, fontSize: 13.5, lineHeight: 19, fontFamily: fontFamily.medium, color: '#6b5208' },
@@ -1847,12 +1877,13 @@ const s = StyleSheet.create({
   marcarOn: { backgroundColor: VERDE, borderColor: VERDE },
   itemPreco: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, paddingRight: 10, fontVariant: ['tabular-nums'] },
   itemSemPreco: { fontSize: 13, fontFamily: fontFamily.regular, color: '#8a929c' },
-  cobraHoje: { marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e3e8e6', gap: 8 },
-  cobraHojeT: { fontSize: 15, fontFamily: fontFamily.semiBold, color: '#22302d' },
-  perdaMes: { marginTop: 10, padding: 14, borderRadius: 18, backgroundColor: '#fff7df', gap: 8 },
-  perdaMesT: { fontSize: 13, fontFamily: fontFamily.semiBold, color: '#6b5208' },
-  perdaMesV: { fontSize: 17, fontFamily: fontFamily.bold, color: '#6b5208' },
-  comparacao: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 18, padding: 14, marginTop: 14 },
+  cobraHoje: { marginTop: 22, gap: 8 },
+  cobraHojeT: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  cobraHojeOp: { fontSize: 14, fontFamily: fontFamily.regular, color: '#8a929c' },
+  perdaMes: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#6b520826', gap: 8 },
+  perdaMesT: { fontSize: 14, fontFamily: fontFamily.regular, color: '#6b5208' },
+  perdaMesV: { fontSize: 15, fontFamily: fontFamily.bold, color: '#6b5208' },
+  comparacao: { borderRadius: 18, padding: 14, marginTop: 14 },
   comparacaoPerde: { backgroundColor: AMARELO_CL },
   comparacaoGanha: { backgroundColor: MENTA_CL },
   comparacaoTexto: { flex: 1, fontSize: 15, lineHeight: 21, fontFamily: fontFamily.semiBold },
@@ -1876,7 +1907,7 @@ const s = StyleSheet.create({
   pesoBarra: { height: 8, borderRadius: 4, backgroundColor: '#eef2f0', overflow: 'hidden', marginTop: 12 },
   pesoBarraDentro: { height: 8, borderRadius: 4, backgroundColor: AMARELO },
   pesoTexto: { fontSize: 12.5, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 6 },
-  precoGrande: { marginTop: 16, padding: 16, borderRadius: 18, backgroundColor: '#f4f6f5' },
+  precoGrande: { marginTop: 16 },
   precoGrandeValor: { fontSize: 38, fontFamily: fontFamily.extraBold || fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
   precoGrandeQ: { fontSize: 14.5, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
   seloAm: { alignSelf: 'flex-start', backgroundColor: AMARELO_CL, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, marginTop: 10 },
@@ -1899,17 +1930,20 @@ const s = StyleSheet.create({
   salvandoTexto: { fontSize: 15, fontFamily: fontFamily.semiBold, color: VERDE },
   // Resultado
   trofeu: { width: 92, height: 92, borderRadius: 30, backgroundColor: AMARELO, alignItems: 'center', justifyContent: 'center', marginTop: 8, marginBottom: 18 },
-  precoCard: { marginTop: 18, borderRadius: 26, padding: 20, backgroundColor: VERDE },
-  precoCardL: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#bfe0da' },
-  precoCardP: { fontSize: 54, lineHeight: 60, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#fff', fontVariant: ['tabular-nums'], marginTop: 2 },
-  precoCardU: { fontSize: 14.5, lineHeight: 20, fontFamily: fontFamily.regular, color: '#d8ece8', marginTop: 6 },
-  salvo: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, backgroundColor: '#00c9a7', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, marginTop: 14 },
-  salvoTexto: { fontSize: 12.5, fontFamily: fontFamily.bold, color: VERDE_ESC },
-  explica: { marginTop: 14, borderRadius: 22, padding: 18, backgroundColor: VERDE_ESC },
-  explicaTitulo: { fontSize: 15, fontFamily: fontFamily.bold, color: '#fff', marginBottom: 14 },
-  explicaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#ffffff26', marginTop: 14, paddingTop: 12 },
-  explicaTotalT: { fontSize: 15, fontFamily: fontFamily.bold, color: '#fff' },
-  explicaTotalV: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#fff' },
+  resPrecoL: { fontSize: 14, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 22 },
+  resPreco: { fontSize: 54, lineHeight: 62, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'], marginTop: 2 },
+  resPrecoU: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: '#5d6673', textAlign: 'center', marginTop: 4 },
+  salvo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  salvoTexto: { fontSize: 14, fontFamily: fontFamily.regular, color: VERDE },
+  extras: { marginTop: 18, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', overflow: 'hidden' },
+  extraLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 },
+  extraLinhaBorda: { borderTopWidth: 1, borderTopColor: '#eef2f0' },
+  extraTexto: { flex: 1, fontSize: 15, fontFamily: fontFamily.semiBold, color: VERDE },
+  explica: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 4 },
+  explicaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 14, paddingTop: 12 },
+  explicaTotalT: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  explicaTotalV: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'] },
+  linksRodape: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16 },
   // Modal
   modalFundo: { flex: 1, backgroundColor: '#00000066', alignItems: 'center', justifyContent: 'flex-end', padding: 16 },
   modalCaixa: { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: 24, padding: 22, marginBottom: 12 },

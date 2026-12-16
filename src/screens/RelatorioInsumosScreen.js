@@ -35,22 +35,41 @@ const safe = (v) => {
 // generoso) com header colorido. Resolve o problema de "tudo grudado" — agora
 // há separação visual clara entre Precisa atenção / Tendências / Oportunidades /
 // Análise / Histórico.
-function SectionBlock({ icon, color, title, subtitle, children }) {
+//
+// UX 16/12/2026: `recolhivel` deixa o bloco fechado por padrão (detalhe a um
+// toque); subtítulo só se couber numa linha curta.
+function SectionBlock({ icon, color, title, subtitle, recolhivel = false, children }) {
+  const [aberto, setAberto] = useState(!recolhivel);
+  const header = (
+    <View style={sectionBlockStyles.headerRow}>
+      <Feather name={icon} size={18} color={color} />
+      <View style={{ flex: 1 }}>
+        <Text style={sectionBlockStyles.title}>{title}</Text>
+        {subtitle ? <Text style={sectionBlockStyles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      {recolhivel && (
+        <Feather name={aberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+      )}
+    </View>
+  );
   return (
     <View style={sectionBlockStyles.card}>
-      <View style={sectionBlockStyles.headerRow}>
-        <View style={[sectionBlockStyles.iconCircle, { backgroundColor: color + '18' }]}>
-          <Feather name={icon} size={16} color={color} />
+      {recolhivel ? (
+        <TouchableOpacity
+          onPress={() => setAberto(a => !a)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: aberto }}
+          accessibilityLabel={aberto ? `Recolher ${title}` : `Ver ${title}`}
+        >
+          {header}
+        </TouchableOpacity>
+      ) : header}
+      {aberto && (
+        <View style={sectionBlockStyles.body}>
+          {children}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={sectionBlockStyles.title}>{title}</Text>
-          {subtitle ? <Text style={sectionBlockStyles.subtitle}>{subtitle}</Text> : null}
-        </View>
-      </View>
-      <View style={sectionBlockStyles.divider} />
-      <View style={sectionBlockStyles.body}>
-        {children}
-      </View>
+      )}
     </View>
   );
 }
@@ -263,6 +282,10 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
     };
   }, [insumos, historico, categoriaStats]);
 
+  // Resumo do topo: soma das pendências da seção "Precisa de atenção".
+  const pendencias = (insights.semPrecoCount || 0) + (insights.desatualizadosCount || 0)
+    + (insights.semHistoricoCount || 0) + (insights.kitOnlyCount || 0);
+
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -290,7 +313,9 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Relatório de Ingredientes</Text>
               <Text style={styles.subtitle}>
-                Saúde do seu cadastro: pendências, variações e oportunidades de redução de custo.
+                {pendencias > 0
+                  ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`
+                  : 'Seus ingredientes estão em dia'}
               </Text>
             </View>
             <TouchableOpacity
@@ -302,10 +327,13 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             </TouchableOpacity>
           </View>
         )}
-        {embedded && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm }}>
-            <Text style={styles.subtitle}>
-              Saúde do cadastro: pendências, variações e oportunidades.
+        {embedded && insumos.length > 0 && (
+          <View style={styles.resumo}>
+            {/* UX 16/12/2026: UM resumo no topo, em frase. */}
+            <Text style={[styles.resumoTexto, { color: pendencias > 0 ? colors.warning : colors.success }]}>
+              {pendencias > 0
+                ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`
+                : 'Seus ingredientes estão em dia'}
             </Text>
             <TouchableOpacity
               onPress={carregar}
@@ -338,8 +366,8 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             <SectionBlock
               icon="grid"
               color={colors.primary}
-              title="Panorama"
-              subtitle="Números-chave do seu cadastro de ingredientes"
+              title="Números do cadastro"
+              recolhivel
             >
               <View style={styles.kpiGrid}>
                 <View style={styles.kpiTile}>
@@ -368,15 +396,15 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 </View>
                 <View style={styles.kpiTile}>
                   <Text style={styles.kpiTileLabel}>Categoria mais cara</Text>
-                  <Text style={[styles.kpiTileValue, { fontSize: 14 }]} numberOfLines={1}>
-                    {insights.catMaisCara?.nome || '—'}
+                  <Text style={[styles.kpiTileValue, { fontSize: fonts.regular }]} numberOfLines={1}>
+                    {insights.catMaisCara?.nome || '-'}
                   </Text>
                   <Text style={styles.kpiTileSub}>
-                    {insights.catMaisCara ? formatCurrency(insights.catMaisCara.media) : '—'}
+                    {insights.catMaisCara ? formatCurrency(insights.catMaisCara.media) : '-'}
                   </Text>
                 </View>
                 <View style={[styles.kpiTile, insights.variacoesCount > 0 && styles.kpiTileInfo]}>
-                  <Text style={styles.kpiTileLabel}>Variações ≥5%</Text>
+                  <Text style={styles.kpiTileLabel}>Preço mudou 5% ou mais</Text>
                   <Text style={[styles.kpiTileValue, insights.variacoesCount > 0 && { color: colors.info }]}>{insights.variacoesCount}</Text>
                   <Text style={styles.kpiTileSub}>preço alterado</Text>
                 </View>
@@ -388,20 +416,17 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               <SectionBlock
                 icon="zap"
                 color={colors.error}
-                title="Precisa atenção"
-                subtitle="Pendências que afetam o cálculo dos seus produtos"
+                title="Precisa de atenção"
               >
                 {insights.kitOnlyCount > 0 && (
-                  <View style={[styles.alertPanel, { borderLeftColor: colors.warning, backgroundColor: colors.warning + '0a' }]}>
+                  <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
                       <Feather name="info" size={16} color={colors.warning} />
                       <Text style={[styles.alertPanelTitle, { color: colors.warning }]}>
                         Preços ainda do Kit de Início ({insights.kitOnlyCount})
                       </Text>
                     </View>
-                    <Text style={styles.alertPanelDesc}>
-                      Valores foram pré-preenchidos pelo Kit. Atualize com o preço real que você paga pra o relatório ficar fiel.
-                    </Text>
+                    <Text style={styles.alertPanelDesc}>Troque pelo preço que você paga.</Text>
                     {insights.kitOnly.map((i, idx) => (
                       <TouchableOpacity
                         key={i.id || idx}
@@ -420,16 +445,14 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 )}
 
                 {insights.semPrecoCount > 0 && (
-                  <View style={[styles.alertPanel, { borderLeftColor: colors.error, backgroundColor: colors.error + '0a' }]}>
+                  <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
                       <Feather name="alert-triangle" size={16} color={colors.error} />
                       <Text style={[styles.alertPanelTitle, { color: colors.error }]}>
                         Sem o seu preço ({insights.semPrecoCount})
                       </Text>
                     </View>
-                    <Text style={styles.alertPanelDesc}>
-                      Esses ingredientes NÃO entram no cálculo dos seus produtos. Atualize agora.
-                    </Text>
+                    <Text style={styles.alertPanelDesc}>Ficam fora da conta dos seus produtos.</Text>
                     {insights.semPreco.map((i, idx) => (
                       <TouchableOpacity
                         key={i.id || idx}
@@ -447,16 +470,14 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 )}
 
                 {insights.desatualizadosCount > 0 && (
-                  <View style={[styles.alertPanel, { borderLeftColor: colors.warning, backgroundColor: colors.warning + '0a' }]}>
+                  <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
                       <Feather name="clock" size={16} color={colors.warning} />
                       <Text style={[styles.alertPanelTitle, { color: colors.warning }]}>
-                        Preços desatualizados (&gt;60 dias)
+                        Preço antigo, mais de 60 dias ({insights.desatualizadosCount})
                       </Text>
                     </View>
-                    <Text style={styles.alertPanelDesc}>
-                      Preço pode ter mudado no mercado. Confirme com seu fornecedor.
-                    </Text>
+                    <Text style={styles.alertPanelDesc}>Confira se o preço mudou.</Text>
                     {insights.desatualizados.map((i, idx) => (
                       <TouchableOpacity
                         key={i.id || idx}
@@ -475,16 +496,14 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 )}
 
                 {insights.semHistoricoCount > 0 && (
-                  <View style={[styles.alertPanel, { borderLeftColor: colors.info, backgroundColor: colors.info + '0a' }]}>
+                  <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
                       <Feather name="help-circle" size={16} color={colors.info} />
                       <Text style={[styles.alertPanelTitle, { color: colors.info }]}>
                         Sem data de atualização ({insights.semHistoricoCount})
                       </Text>
                     </View>
-                    <Text style={styles.alertPanelDesc}>
-                      Não há registro de quando esses preços foram atualizados. Se faz tempo, confirme com seu fornecedor.
-                    </Text>
+                    <Text style={styles.alertPanelDesc}>Não sabemos quando o preço foi atualizado.</Text>
                     {insights.semHistorico.map((i, idx) => (
                       <TouchableOpacity
                         key={i.id || idx}
@@ -508,8 +527,9 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               <SectionBlock
                 icon="trending-up"
                 color={colors.info}
-                title="Últimas mudanças de preço"
-                subtitle="Variações ≥5% na última atualização — reveja preços de venda afetados"
+                title="Preços que mudaram"
+                subtitle="Mudou 5% ou mais na última compra"
+                recolhivel
               >
                 {insights.variacoes.slice(0, 8).map((v, i) => {
                   const subiu = v.delta > 0;
@@ -543,8 +563,9 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               <SectionBlock
                 icon="dollar-sign"
                 color={colors.success}
-                title="Oportunidades de custo"
-                subtitle={`${insights.top5Caros.length === 1 ? 'O ingrediente mais caro' : `Os ${insights.top5Caros.length} ingredientes mais caros`}: vale renegociar ou buscar alternativa`}
+                title="Ingredientes mais caros"
+                subtitle="Vale pesquisar outro fornecedor"
+                recolhivel
               >
                 {insights.top5Caros.map((i, idx) => (
                   <TouchableOpacity
@@ -569,14 +590,14 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               <SectionBlock
                 icon="pie-chart"
                 color={colors.primary}
-                title="Análise por categoria"
-                subtitle="Faixa de preços por grupo — dispersão alta sugere padronização"
+                title="Preços por categoria"
+                recolhivel
               >
                 {categoriaStats.map((cat, i) => (
                   <View key={i} style={styles.catRow}>
                     <View style={styles.catRowHead}>
                       <Text style={styles.catRowNome}>{cat.nome}</Text>
-                      <Text style={styles.catRowCount}>{cat.count} insumo{cat.count !== 1 ? 's' : ''}</Text>
+                      <Text style={styles.catRowCount}>{cat.count} ingrediente{cat.count !== 1 ? 's' : ''}</Text>
                     </View>
                     <View style={styles.catRowStats}>
                       <View style={styles.catRowStat}>
@@ -623,8 +644,8 @@ const sectionBlockStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: 14,
-    marginBottom: spacing.lg + 4,
-    padding: spacing.md + 2,
+    marginBottom: spacing.md,
+    padding: spacing.md,
     // Sombra discreta — separa visualmente do background sem competir
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -637,35 +658,32 @@ const sectionBlockStyles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
   },
-  iconCircle: {
-    width: 36, height: 36, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
   title: {
-    fontSize: fonts.regular + 1, fontFamily: fontFamily.bold, color: colors.text,
-    fontWeight: '700',
+    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text,
+    fontWeight: '600',
   },
   subtitle: {
-    fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2,
-    lineHeight: 16,
+    fontSize: 13, color: colors.textSecondary, marginTop: 2,
+    lineHeight: 18,
   },
-  divider: {
-    height: 1, backgroundColor: colors.border,
-    marginTop: spacing.md, marginBottom: spacing.md,
-    opacity: 0.6,
-  },
-  body: {},
+  body: { marginTop: spacing.sm },
 });
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, maxWidth: 960, alignSelf: 'center', width: '100%' },
   header: { marginBottom: spacing.md },
-  title: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 4 },
-  subtitle: { fontSize: fonts.small, color: colors.textSecondary, lineHeight: 18 },
+  title: { fontSize: fonts.title, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: 4 },
+  resumo: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.surface, borderRadius: borderRadius.md,
+    padding: spacing.md, marginBottom: spacing.md,
+  },
+  resumoTexto: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  subtitle: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
   empty: { alignItems: 'center', padding: spacing.lg, backgroundColor: colors.surface, borderRadius: borderRadius.md },
   emptyTitle: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text, marginTop: 8 },
-  emptyDesc: { fontSize: fonts.small, color: colors.textSecondary, textAlign: 'center', marginTop: 4 },
+  emptyDesc: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: 4 },
   btnPrimary: {
     backgroundColor: colors.primary, paddingVertical: 12, paddingHorizontal: spacing.lg,
     borderRadius: borderRadius.md, marginTop: spacing.md,
@@ -698,35 +716,31 @@ const styles = StyleSheet.create({
   kpiTile: {
     // 3 colunas em linhas: width = (100% - 2*gap) / 3 ≈ 32%; flexBasis garante quebra
     flexGrow: 1, flexShrink: 1, flexBasis: '30%', minWidth: 100,
-    backgroundColor: colors.background,
-    padding: spacing.md - 2,
-    borderRadius: 10,
-    borderWidth: 1, borderColor: colors.border + '80',
+    // UX 16/12/2026: número solto, sem caixa dentro da caixa; a cor do valor já sinaliza.
+    paddingVertical: spacing.sm,
     alignItems: 'flex-start',
   },
-  kpiTileError: { borderColor: colors.error + '40', backgroundColor: colors.error + '06' },
-  kpiTileWarn:  { borderColor: colors.warning + '40', backgroundColor: colors.warning + '06' },
-  kpiTileInfo:  { borderColor: colors.info + '40', backgroundColor: colors.info + '06' },
-  kpiTileLabel: { fontSize: fonts.tiny, color: colors.textSecondary, marginBottom: 6, fontFamily: fontFamily.medium },
-  kpiTileValue: { fontSize: 24, fontFamily: fontFamily.bold, color: colors.text, fontWeight: '700', lineHeight: 28 },
-  kpiTileSub:   { fontSize: 11, color: colors.textSecondary, marginTop: 4 },
+  kpiTileError: {},
+  kpiTileWarn:  {},
+  kpiTileInfo:  {},
+  kpiTileLabel: { fontSize: 13, color: colors.textSecondary, marginBottom: 6, fontFamily: fontFamily.medium },
+  kpiTileValue: { fontSize: fonts.title, fontFamily: fontFamily.semiBold, color: colors.text, fontWeight: '600', lineHeight: 28 },
+  kpiTileSub:   { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
 
   // Sessão 28.41: alertPanel — sub-bloco dentro de "Precisa atenção"
+  // UX 16/12/2026: sem fundo/borda própria (era caixa dentro da caixa).
   alertPanel: {
-    borderRadius: 10,
-    padding: spacing.md - 2,
-    marginBottom: spacing.sm + 2,
-    borderLeftWidth: 3,
+    marginBottom: spacing.md,
   },
   alertPanelHead: {
     flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4,
   },
   alertPanelTitle: {
-    fontSize: fonts.small + 1, fontFamily: fontFamily.bold,
+    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600',
   },
   alertPanelDesc: {
-    fontSize: fonts.tiny + 1, color: colors.textSecondary,
-    marginBottom: spacing.sm, lineHeight: 17,
+    fontSize: 13, color: colors.textSecondary,
+    marginBottom: 4, lineHeight: 18,
   },
 
   // Sessão 28.41: listRow — usado em variações, top, kit-only, sem-preço, desatualizados.
@@ -737,23 +751,23 @@ const styles = StyleSheet.create({
     paddingVertical: 10, paddingHorizontal: 2,
     borderBottomWidth: 1, borderBottomColor: colors.border + '80',
   },
-  listRowNome: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.text },
-  listRowSub:  { fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 },
-  listRowValor: { fontSize: fonts.tiny, color: colors.textSecondary, fontFamily: fontFamily.medium },
+  listRowNome: { flex: 1, fontSize: 13, fontFamily: fontFamily.medium, color: colors.text },
+  listRowSub:  { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  listRowValor: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.medium },
   listMore: {
-    fontSize: fonts.tiny, color: colors.textSecondary, fontStyle: 'italic',
+    fontSize: 13, color: colors.textSecondary, fontStyle: 'italic',
     marginTop: 8, textAlign: 'center',
   },
   deltaBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
   },
-  deltaBadgeText: { fontSize: fonts.tiny, fontFamily: fontFamily.bold, fontWeight: '700' },
+  deltaBadgeText: { fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700' },
   rankBadge: {
     width: 26, height: 26, borderRadius: 13,
     alignItems: 'center', justifyContent: 'center',
   },
-  rankBadgeText: { fontSize: fonts.tiny, fontFamily: fontFamily.bold, fontWeight: '700' },
+  rankBadgeText: { fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700' },
 
   // Sessão 28.41: catRow — cards mais slim dentro do SectionBlock
   catRow: {
@@ -761,11 +775,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: colors.border + '80',
   },
   catRowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  catRowNome: { fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, color: colors.text },
-  catRowCount: { fontSize: fonts.tiny, color: colors.textSecondary },
+  catRowNome: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
+  catRowCount: { fontSize: 13, color: colors.textSecondary },
   catRowStats: { flexDirection: 'row', gap: spacing.sm },
   catRowStat: { flex: 1 },
-  catRowStatLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 0.4 },
+  catRowStatLabel: { fontSize: 13, color: colors.textSecondary, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 0.4 },
   catRowStatValue: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
 
   // Histórico
@@ -773,15 +787,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border + '80',
   },
-  histNome: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.text },
-  histData: { fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 },
+  histNome: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text },
+  histData: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   histPreco: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary },
   histEmpty: {
     alignItems: 'center', padding: spacing.md,
     backgroundColor: colors.background, borderRadius: 8,
   },
   histEmptyText: {
-    fontSize: fonts.small, color: colors.textSecondary,
+    fontSize: 13, color: colors.textSecondary,
     textAlign: 'center', marginTop: 6, lineHeight: 18,
   },
 });

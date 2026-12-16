@@ -3,13 +3,14 @@ import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Aler
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
 import { excluirPaiPrimeiro } from '../utils/gravacaoSegura';
 import FAB from '../components/FAB';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
-import { formatCurrency, formatPercent, formatPercentBR, calcDespesasFixasPercentual, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual } from '../utils/calculations';
+import { formatCurrency, formatPercent, formatPercentBR, calcDespesasFixasPercentual, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, getTipoVenda } from '../utils/calculations';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import Skeleton from '../components/Skeleton';
@@ -22,7 +23,6 @@ import HighlightedText from '../components/HighlightedText';
 import usePersistedState from '../hooks/usePersistedState';
 import useListDensity from '../hooks/useListDensity';
 import BulkPriceAdjustModal from '../components/BulkPriceAdjustModal';
-import ListStatsStrip from '../components/ListStatsStrip';
 import { exportToCSV, isCsvExportSupported } from '../utils/exportCsv';
 import ItemPreviewModal from '../components/ItemPreviewModal';
 import EntityCreateModal from '../components/EntityCreateModal';
@@ -44,7 +44,6 @@ import { supabase } from '../config/supabase';
 import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
 import TecladoNoModal from '../components/TecladoNoModal';
-import { margemMediaPercent } from '../utils/margemMedia';
 import { itemDoProduto } from '../utils/cardapio';
 
 // Cores para categorias
@@ -120,6 +119,7 @@ function getProdutoSortFn(sortBy) {
 
 export default function ProdutosListScreen({ navigation, route }) {
   const { isDesktop } = useResponsiveLayout();
+  const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const [sections, setSections] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -138,6 +138,9 @@ export default function ProdutosListScreen({ navigation, route }) {
   // Persiste entre navegações pela mesma chave usada pra sortBy/viewMode.
   const [filtroLucro, setFiltroLucro] = usePersistedState('produtos.filtroLucro', null);
   const [totalSemReceita, setTotalSemReceita] = useState(0);
+  // Celular: categorias e faixas de lucro ficam numa janela "Filtrar" (antes
+  // eram 2 faixas de chips + "Importar cardápio" + números acima da lista).
+  const [filtroSheetVisible, setFiltroSheetVisible] = useState(false);
   // Bug fix: no mobile o grid renderiza apenas chips com preço (sem nome). Força lista no mobile.
   const isGrid = isDesktop;
   const { rowOverride, nameOverride, isCompact, rowMinHeight, titleFontSize, listItemSubtitleFontSize } = useListDensity();
@@ -924,15 +927,15 @@ export default function ProdutosListScreen({ navigation, route }) {
     : totalProdutos === 0
       ? {
           icon: 'box',
-          title: 'Nenhum produto ainda',
-          description: 'Monte o primeiro — ex.: Bolo de cenoura',
+          title: 'Seu primeiro produto',
+          description: 'Cadastre o que você vende e veja quanto sobra em cada venda.',
           ctaLabel: 'Criar produto',
           onPress: () => abrirCriacao(),
         }
       : {
           icon: 'filter',
           title: 'Nenhum produto com esse filtro',
-          description: 'Tente outra faixa de lucro ou categoria.',
+          description: 'Tente outro filtro ou mostre todos.',
           ctaLabel: 'Limpar filtros',
           ctaIcon: 'x',
           onPress: () => { setFiltroLucro(null); setFiltroCategoria(null); },
@@ -947,18 +950,10 @@ export default function ProdutosListScreen({ navigation, route }) {
     </TouchableOpacity>
   );
 
-  // P3-B Stats summary
   const visibleItems = visibleSections.flatMap((s) => s.data);
-  const visCount = visibleItems.length;
-  const totalLucro = visibleItems.reduce((acc, it) => acc + (Number(it.lucro) || 0), 0);
-  // Os itens trazem `margem` em fração (o antigo `margemPercent` não existia →
-  // "Margem média" sempre 0,0%). Sem preço (-1) fica fora.
-  const avgMargin = margemMediaPercent(visibleItems);
-  const statsList = visCount > 0 ? [
-    { icon: 'shopping-bag', label: 'Produtos', value: String(visCount), color: colors.primary },
-    { icon: 'percent', label: 'Margem média', value: avgMargin == null ? '—' : formatPercentBR(avgMargin, 1), color: colors.accent || '#FFD37A' },
-    { icon: 'trending-up', label: 'Lucro/un. total', value: formatCurrency(totalLucro), color: colors.success || '#1a8a4f' },
-  ] : [];
+  // Simplificação 12/2026: a faixa de números (Produtos / Margem média /
+  // Lucro/un. total) saiu do celular. Conteúdo primeiro; os números por
+  // produto estão na própria linha e no detalhe.
 
   // Celular (auditoria Play 12/2026): só a busca + ordenação ficam fixas numa
   // linha; categorias, "Importar cardápio" e faixas de lucro rolam com a lista
@@ -979,7 +974,7 @@ export default function ProdutosListScreen({ navigation, route }) {
             key={String(item.id)}
             style={[styles.filtroChip, isActive && { backgroundColor: chipColor, borderColor: chipColor }]}
             onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
-            onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
+            onLongPress={() => { if (item.id !== null) { setFiltroSheetVisible(false); removerCategoria(item.id); } }}
           >
             {item.id === null ? (
               <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
@@ -992,7 +987,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           </TouchableOpacity>
         );
       })}
-      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) { setFiltroSheetVisible(false); setModalVisible(true); } }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
         <Feather name="plus" size={14} color={colors.primary} />
       </TouchableOpacity>
     </ScrollView>
@@ -1005,18 +1000,25 @@ export default function ProdutosListScreen({ navigation, route }) {
     </TouchableOpacity>
   ) : null;
 
-  const faixasLucro = config.margemMeta != null ? (() => {
+  // Faixas de lucro em linguagem simples ("Sobra 20% ou mais"). Mesmas chaves
+  // de filtro de antes (acima/medio/abaixo/sem_preco/sem_receita).
+  function itensFaixaLucro() {
+    if (config.margemMeta == null) return null;
     const metaPct = Math.round(config.margemMeta * 100);
     const limiteInf = Math.max(0, metaPct - Math.round(FAIXA_ATENCAO_MARGEM * 100));
     const items = [
-      { key: 'acima', label: `Lucro ≥${metaPct}%`, bg: colors.success + '12', border: colors.success + '50', active: colors.success },
-      { key: 'medio', label: `Lucro ${limiteInf}-${metaPct}%`, bg: YELLOW + '18', border: YELLOW + '60', active: YELLOW },
-      { key: 'abaixo', label: `Lucro <${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
+      { key: 'acima', label: `Sobra ${metaPct}% ou mais`, bg: colors.success + '12', border: colors.success + '50', active: colors.success },
+      { key: 'medio', label: `Sobra de ${limiteInf} a ${metaPct}%`, bg: YELLOW + '18', border: YELLOW + '60', active: YELLOW },
+      { key: 'abaixo', label: `Sobra menos de ${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
       { key: 'sem_preco', label: 'Sem preço', bg: colors.disabled + '0C', border: colors.disabled + '40', active: colors.disabled },
     ];
     if (totalSemReceita > 0 || filtroLucro === 'sem_receita') {
       items.unshift({ key: 'sem_receita', label: `Falta a receita (${totalSemReceita})`, bg: colors.primary + '08', border: colors.primary + '45', active: colors.primary });
     }
+    return items;
+  }
+  const faixasLucro = config.margemMeta != null ? (() => {
+    const items = itensFaixaLucro();
     return (
       <ScrollView
         horizontal
@@ -1082,11 +1084,64 @@ export default function ProdutosListScreen({ navigation, route }) {
         { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
         { key: 'preco_desc', label: 'Preço (maior)', icon: 'trending-up' },
         { key: 'preco_asc', label: 'Preço (menor)', icon: 'trending-down' },
-        { key: 'lucro_desc', label: 'Maior lucro', icon: 'award' },
-        { key: 'margem_asc', label: 'Menor margem', icon: 'alert-triangle' },
+        { key: 'lucro_desc', label: 'Sobra mais', icon: 'award' },
+        { key: 'margem_asc', label: 'Sobra menos (%)', icon: 'alert-triangle' },
       ]}
     />
   );
+
+  // Celular: o filtro ativo aparece numa linha só, com "x" para tirar.
+  const filtrosAtivos = [];
+  if (filtroCategoria !== null) {
+    const cat = categorias.find((c) => c.id === filtroCategoria);
+    filtrosAtivos.push({ key: 'cat', label: cat ? cat.nome : 'Categoria', onClear: () => setFiltroCategoria(null) });
+  }
+  if (filtroLucro) {
+    const faixa = (itensFaixaLucro() || []).find((it) => it.key === filtroLucro);
+    const label = filtroLucro === 'sem_receita' ? 'Falta a receita' : faixa ? faixa.label : 'Filtro de lucro';
+    filtrosAtivos.push({ key: 'lucro', label, onClear: () => setFiltroLucro(null) });
+  }
+
+  const botaoFiltrar = (
+    <TouchableOpacity
+      style={[styles.filtrarBtn, filtrosAtivos.length > 0 && styles.filtrarBtnAtivo]}
+      onPress={() => setFiltroSheetVisible(true)}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+      accessibilityRole="button"
+      accessibilityLabel={filtrosAtivos.length > 0 ? `Filtrar (${filtrosAtivos.length} ${filtrosAtivos.length === 1 ? 'filtro ativo' : 'filtros ativos'})` : 'Filtrar por categoria ou quanto sobra'}
+    >
+      <Feather name="sliders" size={16} color={filtrosAtivos.length > 0 ? colors.primary : colors.textSecondary} />
+    </TouchableOpacity>
+  );
+
+  // Antes da lista no celular: no máximo o filtro ativo OU o atalho "Falta a receita".
+  const linhaFiltroMobile = filtrosAtivos.length > 0 ? (
+    <View style={styles.filtroAtivoLinha}>
+      {filtrosAtivos.map((f) => (
+        <TouchableOpacity
+          key={f.key}
+          style={styles.filtroAtivoChip}
+          onPress={f.onClear}
+          accessibilityRole="button"
+          accessibilityLabel={`Tirar o filtro ${f.label}`}
+        >
+          <Text style={styles.filtroAtivoTexto} numberOfLines={1}>{f.label}</Text>
+          <Feather name="x" size={12} color={colors.primary} style={{ marginLeft: 4 }} />
+        </TouchableOpacity>
+      ))}
+    </View>
+  ) : totalSemReceita > 0 ? (
+    <View style={styles.filtroAtivoLinha}>
+      <TouchableOpacity
+        style={styles.semReceitaChip}
+        onPress={() => setFiltroLucro('sem_receita')}
+        accessibilityRole="button"
+        accessibilityLabel={`Ver os ${totalSemReceita} produtos em que falta a receita`}
+      >
+        <Text style={styles.filtroAtivoTexto}>Falta a receita ({totalSemReceita})</Text>
+      </TouchableOpacity>
+    </View>
+  ) : null;
 
   return (
     <View style={styles.container}>
@@ -1103,7 +1158,10 @@ export default function ProdutosListScreen({ navigation, route }) {
               {botaoImportarCardapio}
             </View>
           ) : (
-            <View style={styles.sortMenuWrapMobile}>{menuOrdenar}</View>
+            <View style={[styles.sortMenuWrapMobile, styles.filtrarOrdenarLinha]}>
+              {botaoFiltrar}
+              {menuOrdenar}
+            </View>
           )}
         </View>
         {/* Chips clicáveis de filtro por faixa de lucro (substituem a legenda passiva).
@@ -1157,16 +1215,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={
-            <View>
-              <View style={styles.cabecalhoRolavel}>
-                {filtrosCategoria}
-                {botaoImportarCardapio ? <View style={styles.importarLinhaMobile}>{botaoImportarCardapio}</View> : null}
-                {faixasLucro}
-              </View>
-              {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
-            </View>
-          }
+          ListHeaderComponent={linhaFiltroMobile}
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1210,15 +1259,24 @@ export default function ProdutosListScreen({ navigation, route }) {
           renderItem={({ item, index, section }) => {
             const isFirst = index === 0;
             const isLast = index === section.data.length - 1;
-            const catColor = catColorMap[item.categoria_id] || catColorMap['null'] || colors.disabled;
-            const hasCatColor = !!(item.categoria_id && catColorMap[item.categoria_id]);
             const selected = bulk.isSelected(item.id);
+            // Linha = nome + 1 detalhe cinza + preço. Duplicar/Excluir saíram da
+            // linha: seguram-se no toque longo (barra de ações) e no detalhe.
+            const porQue = getTipoVenda(item) === 'kg' ? 'por kg' : getTipoVenda(item) === 'litro' ? 'por litro' : 'por venda';
+            const prejuizo = !item.semReceita && item.margem !== -1 && item.lucro < 0;
+            const sobraBaixa = !item.semReceita && getMargemClass(item.margem, config.margemMeta) === 'abaixo';
+            const detalhe = item.semReceita
+              ? (item.precoVenda > 0 ? `Falta a receita · vende a ${formatCurrency(item.precoVenda)}` : 'Falta a receita')
+              : item.margem === -1
+                ? 'Sem preço de venda'
+                : prejuizo
+                  ? `Prejuízo de ${formatCurrency(Math.abs(item.lucro))} ${porQue}`
+                  : `Sobra ${formatCurrency(item.lucro)} ${porQue}`;
 
             return (
               <TouchableOpacity
                 style={[
                   styles.row,
-                  { backgroundColor: getHealthBgColor(item.margem, config.margemMeta), borderLeftWidth: 3, borderLeftColor: getHealthBorderColor(item.margem, config.margemMeta) },
                   isFirst && styles.rowFirst,
                   isLast && styles.rowLast,
                   !isLast && styles.rowBorder,
@@ -1229,14 +1287,12 @@ export default function ProdutosListScreen({ navigation, route }) {
                 onPress={() => handleRowPress(item)}
                 onLongPress={() => handleRowLongPress(item)}
                 activeOpacity={0.6}
+                accessibilityHint="Toque e segure para selecionar, duplicar ou excluir"
               >
-                {/* Checkbox em modo bulk OU ponto de cor da categoria (UX audit 09/09, item 13) */}
-                {bulk.active ? (
+                {bulk.active && (
                   <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: spacing.sm }]}>
                     {selected && <Feather name="check" size={14} color="#fff" />}
                   </View>
-                ) : (
-                  <View style={[styles.catDot, hasCatColor ? { backgroundColor: catColor } : { backgroundColor: 'transparent' }]} />
                 )}
 
                 {/* Info */}
@@ -1247,30 +1303,15 @@ export default function ProdutosListScreen({ navigation, route }) {
                     )}
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride]} numberOfLines={1} />
                   </View>
-                  <View style={styles.itemMeta}>
-                    {item.semReceita ? (
-                      <Text numberOfLines={1} style={styles.itemMetaText}>Sem receita · {item.precoVenda > 0 ? formatCurrency(item.precoVenda) : 'sem preço'}</Text>
-                    ) : (
-                      <>
-                        <Text numberOfLines={1} style={styles.itemMetaText}>Custo {formatCurrency(item.custoTotal)}</Text>
-                        <Text style={styles.itemMetaSep}>•</Text>
-                        <Text numberOfLines={1} style={styles.itemMetaText}>Venda {formatCurrency(item.precoVenda)}</Text>
-                      </>
-                    )}
-                    {/* Design embalagem-delivery-no-produto (2026-09-09) */}
-                    {item.temEmbDelivery && (
-                      <Feather
-                        name="truck"
-                        size={12}
-                        color={colors.textSecondary}
-                        style={{ marginLeft: 4 }}
-                        {...(isWeb ? { title: `Delivery: + ${formatCurrency(item.embDeliveryCusto)} de embalagem` } : {})}
-                      />
-                    )}
-                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.itemMetaText, styles.itemMeta, (prejuizo || sobraBaixa) && { color: colors.error }]}
+                  >
+                    {detalhe}
+                  </Text>
                 </View>
 
-                {/* Lucro (sem receita: botão para calcular) */}
+                {/* Preço (sem receita: botão para calcular) */}
                 {item.semReceita ? (
                   <TouchableOpacity
                     onPress={() => calcularReceita(item)}
@@ -1281,46 +1322,17 @@ export default function ProdutosListScreen({ navigation, route }) {
                   >
                     <Text style={styles.calcularTexto}>Calcular</Text>
                   </TouchableOpacity>
-                ) : (
-                  <View style={styles.rowRight}>
-                    <Text style={[styles.itemLucro, { color: item.lucro >= 0 ? colors.success : colors.error }]}>
-                      {formatCurrency(item.lucro)}
-                    </Text>
-                    <Text style={styles.itemLucroLabel}>lucro</Text>
-                  </View>
-                )}
-
-                {/* Duplicar + Excluir (escondidos no modo bulk) */}
-                {!bulk.active && (
-                  <>
-                    {!item.semReceita && (
-                    <TouchableOpacity
-                      onPress={() => duplicarProduto(item)}
-                      style={styles.copyBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Duplicar produto"
-                      {...(Platform.OS === 'web' ? { title: 'Duplicar produto' } : {})}
-                    >
-                      <Feather name="copy" size={13} color={colors.disabled} />
-                    </TouchableOpacity>
-                    )}
-                    <TouchableOpacity
-                      onPress={() => solicitarExclusao(item.id, item.nome)}
-                      style={styles.deleteBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Excluir produto"
-                      {...(Platform.OS === 'web' ? { title: 'Excluir produto' } : {})}
-                    >
-                      <Feather name="trash-2" size={13} color={colors.disabled} />
-                    </TouchableOpacity>
-                  </>
-                )}
+                ) : item.precoVenda > 0 ? (
+                  <Text style={styles.itemPreco}>{formatCurrency(item.precoVenda)}</Text>
+                ) : null}
               </TouchableOpacity>
             );
           }}
-          ListFooterComponent={<View style={{ height: 20 }} />}
+          ListFooterComponent={
+            botaoImportarCardapio && visibleSections.length > 0
+              ? <View style={styles.rodapeLista}>{botaoImportarCardapio}</View>
+              : <View style={{ height: 20 }} />
+          }
         />
       )}
 
@@ -1356,6 +1368,36 @@ export default function ProdutosListScreen({ navigation, route }) {
           ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
         ]}
       />
+
+      {/* Celular: categorias e faixas de lucro (antes 2 faixas de chips acima da lista). */}
+      {!isDesktop && (
+        <Modal visible={filtroSheetVisible} transparent animationType="fade" onRequestClose={() => setFiltroSheetVisible(false)}>
+          <View style={styles.sheetOverlay}>
+            <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setFiltroSheetVisible(false)} accessibilityRole="button" accessibilityLabel="Fechar filtros" />
+            <View style={[styles.sheetContent, { paddingBottom: spacing.lg + (insets?.bottom || 0) }]}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>Filtrar</Text>
+                {filtrosAtivos.length > 0 && (
+                  <TouchableOpacity onPress={() => { setFiltroCategoria(null); setFiltroLucro(null); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
+                    <Text style={styles.sheetLimpar}>Mostrar todos</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <Text style={styles.sheetLabel}>Categoria</Text>
+              {filtrosCategoria}
+              {faixasLucro ? (
+                <>
+                  <Text style={styles.sheetLabel}>Quanto sobra</Text>
+                  {faixasLucro}
+                </>
+              ) : null}
+              <TouchableOpacity style={styles.sheetPronto} onPress={() => setFiltroSheetVisible(false)} accessibilityRole="button">
+                <Text style={styles.sheetProntoTexto}>Ver produtos</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
 
       <CategoryPickerModal
         visible={showMoveModal}
@@ -1395,8 +1437,8 @@ export default function ProdutosListScreen({ navigation, route }) {
           { label: 'Categoria', value: previewItem.categoria_nome || previewItem.categoria || 'Sem categoria' },
           { label: 'Preço de venda', value: formatCurrency(previewItem.preco_venda) },
           { label: 'Custo dos itens', value: formatCurrency(previewItem.custoTotal) },
-          { label: 'Lucro/un.', value: formatCurrency(previewItem.lucro) },
-          { label: 'Margem', value: typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '—', accent: true },
+          { label: 'Sobra por venda', value: previewItem.semReceita ? 'Falta a receita' : formatCurrency(previewItem.lucro) },
+          { label: '% que sobra', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '-', accent: true },
         ] : []}
         onEdit={() => {
           const id = previewItem?.id;
@@ -1572,6 +1614,44 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   importarLinhaMobile: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.xs },
+  // Celular: botão "Filtrar" ao lado da ordenação + linha do filtro ativo.
+  filtrarOrdenarLinha: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  filtrarBtn: {
+    width: 40, height: 40, borderRadius: borderRadius.md,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  filtrarBtnAtivo: { borderColor: colors.primary, backgroundColor: colors.primary + '10' },
+  filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: -spacing.xs, marginBottom: spacing.xs },
+  filtroAtivoChip: {
+    flexDirection: 'row', alignItems: 'center', maxWidth: '100%',
+    paddingHorizontal: spacing.sm + 2, minHeight: 32,
+    borderRadius: 16, backgroundColor: colors.primary + '12',
+  },
+  semReceitaChip: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: spacing.sm + 2, minHeight: 32,
+    borderRadius: 16, borderWidth: 1, borderColor: colors.primary + '55', backgroundColor: colors.surface,
+  },
+  filtroAtivoTexto: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary },
+  rodapeLista: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
+  // Janela "Filtrar" (celular)
+  sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  sheetContent: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: borderRadius.lg || 16, borderTopRightRadius: borderRadius.lg || 16,
+    paddingTop: spacing.md, paddingBottom: spacing.lg,
+  },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, marginBottom: spacing.xs },
+  sheetTitle: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  sheetLimpar: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary },
+  sheetLabel: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.textSecondary, paddingHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },
+  sheetPronto: {
+    marginHorizontal: spacing.md, marginTop: spacing.md, minHeight: 44,
+    borderRadius: borderRadius.md, backgroundColor: colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  sheetProntoTexto: { color: '#fff', fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   filtroChip: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.inputBg,
@@ -1620,7 +1700,8 @@ const styles = StyleSheet.create({
   // Rows agrupados
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 10, paddingLeft: spacing.sm + 2, paddingRight: 4,
+    paddingVertical: 10, paddingLeft: spacing.md, paddingRight: spacing.md,
+    backgroundColor: colors.surface,
   },
   rowFirst: {
     borderTopLeftRadius: borderRadius.md, borderTopRightRadius: borderRadius.md,
@@ -1699,6 +1780,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end', marginRight: 2,
   },
   itemLucro: { fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700' },
+  itemPreco: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, flexShrink: 0 },
   itemLucroLabel: { fontSize: 11, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase' },
   calcularBtn: {
     backgroundColor: colors.primary, borderRadius: 999,

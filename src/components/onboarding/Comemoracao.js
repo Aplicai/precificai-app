@@ -99,5 +99,6 @@ export function EstrelaPulo({ ativa, tamanho = 16 }) {
 }
 
 const styles = StyleSheet.create({
-  estrelaVazia: { borderWidth: 1.5, borderColor: '#ffffff55' },
+  // Pilha do preço em fundo claro.
+  estrelaVazia: { borderWidth: 1.5, borderColor: '#cfdcd8' },
 });

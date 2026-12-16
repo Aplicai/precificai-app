@@ -11,27 +11,22 @@ import usePlan from '../hooks/usePlan';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../config/plans';
 
 /**
- * Hub "Ferramentas" reorganizado (audit S9 — Sprint 4).
+ * Menu "Mais" no padrão "Ajustes do iPhone" / "menu de ajustes" do Nubank
+ * (UX 16/12/2026): ícone + título curto + seta, uma caixa por grupo, linhas
+ * separadas por divisória fina. `hint` só quando o nome sozinho não explica,
+ * em uma linha curta. Itens mais usados primeiro (Embalagens fica em 1º por
+ * decisão do dono). Rotas/params (`tab`, `screen`) seguem os mesmos.
  *
- * MUDANÇAS SPRINT 4 S9:
- *  - Grupo "Ferramentas" (1 item: Exportar PDF) removido → movido para Operação.
- *  - Grupo "Negócio" (1 item: Financeiro) removido → Financeiro movido para
- *    Operação (aumenta discoverability; resolve N2/N21 sem precisar adicionar
- *    tab nativa e ultrapassar o limite de 6 tabs no mobile).
- *  - 1 cor por grupo (não por item): cada grupo tem `groupColor` que sobrescreve
- *    a cor individual do item — reduz ruído visual.
- *
- * Grupos finais (4):
- *  1. Operação — dia-a-dia: Financeiro, Atualizar Preços, Lista Compras,
- *     Fornecedores (flag), Exportar PDF
- *  2. Análise — visões estratégicas: Ranking de Produtos, Relatório
- *  3. Delivery — tudo de delivery (escondido até `usa_delivery` = true)
- *  4. Conta & Ajuda — Notificações, Configurações, Suporte
+ * Grupos (3):
+ *  1. Dia a dia: Embalagens, Financeiro, Atualizar preços, Tabela de preços,
+ *     Lista de compras, Combos e kits, Fichas técnicas, Delivery
+ *  2. Ver resultados: Relatórios, Ranking de produtos (+ Fluxo de caixa beta)
+ *  3. Sua conta: Configurações, Notificações, Ajuda
  */
 const MENU_GROUPS = [
   {
     key: 'operacao',
-    title: 'Operação',
+    title: 'Dia a dia',
     groupColor: colors.primary,
     items: [
       // 16/12/2026: Embalagens saiu da barra de abas no celular (5 abas, padrão
@@ -39,7 +34,6 @@ const MENU_GROUPS = [
       {
         key: 'embalagens',
         title: 'Embalagens',
-        desc: 'Caixas, potes, sacos e etiquetas',
         icon: 'package',
         set: 'feather',
         tab: 'Embalagens',
@@ -48,15 +42,14 @@ const MENU_GROUPS = [
       {
         key: 'financeiro',
         title: 'Financeiro',
-        desc: 'Lucro, custos do mês e faturamento',
+        hint: 'Custos e vendas do mês',
         icon: 'dollar-sign',
         set: 'feather',
         screen: 'FinanceiroMain',
       },
       {
         key: 'atualizar_precos',
-        title: 'Atualizar Preços',
-        desc: 'Atualize preços de ingredientes e produtos rapidamente',
+        title: 'Atualizar preços',
         icon: 'refresh-cw', // Sprint 4 S9 — alinhado com Sidebar (N22)
         set: 'feather',
         screen: 'AtualizarPrecos',
@@ -64,116 +57,100 @@ const MENU_GROUPS = [
       {
         key: 'tabela_precos',
         title: 'Tabela de preços',
-        desc: 'Seus preços prontos para enviar no WhatsApp',
+        hint: 'Para mandar no WhatsApp',
         icon: 'list',
         set: 'feather',
         screen: 'TabelaPrecos',
       },
       {
         key: 'listacompras',
-        title: 'Lista de Compras',
-        desc: 'Gere sua lista de compras automática',
+        title: 'Lista de compras',
         icon: 'shopping-cart',
         set: 'feather',
         screen: 'ListaCompras',
         feature: 'lista_compras', // Planos: Pro+
       },
       // Combos: livre em todos os planos (limite numérico tratado dentro da tela).
-      // Planos Fase 0: visível por padrão (removida a flag opt-in modo_avancado_combos).
       {
         key: 'combos',
-        title: 'Combos / Kits',
-        desc: 'Pacotes de produtos vendidos juntos (combo executivo, kit lanche...)',
+        title: 'Combos e kits',
+        hint: 'Produtos vendidos juntos',
         icon: 'layers',
         set: 'feather',
         tab: 'Produtos',
         screen: 'CombosScreen',
       },
-      // Sessão 28.40: "Relatório de Insumos" unificado com "Relatório" geral
-      // num único item "Relatórios" no grupo Análise (mais abaixo).
       {
         key: 'exportpdf',
-        title: 'Fichas Técnicas',
-        desc: 'Gere fichas técnicas em PDF para impressão',
+        title: 'Fichas técnicas',
+        hint: 'Receita de cada produto em PDF',
         icon: 'file-text',
         set: 'feather',
         screen: 'ExportPDF',
         // Planos: tela LIVRE (produzir/ver ficha). Só o botão "Exportar PDF"
         // dentro da tela é Pro (gate em ExportPDFScreen).
       },
-    ],
-  },
-  {
-    key: 'analise',
-    title: 'Análise',
-    groupColor: colors.accent,
-    items: [
-      {
-        key: 'bcg',
-        title: 'Ranking de Produtos',
-        desc: 'Veja quais produtos vendem mais e dão mais lucro',
-        icon: 'award',
-        set: 'feather',
-        screen: 'MatrizBCG',
-        feature: 'ranking_bcg', // Planos: exclusivo Ilimitado
-      },
-      // Sessão 28.40: Relatório geral + Relatório de Insumos unificados em
-      // uma única página "Relatórios" com tabs internas (Geral / Insumos),
-      // estilo do DeliveryHub.
-      {
-        key: 'relatorio',
-        title: 'Relatórios',
-        desc: 'Visão geral do negócio e saúde do cadastro de ingredientes',
-        icon: 'bar-chart-2',
-        set: 'feather',
-        screen: 'Relatorios',
-      },
-    ],
-  },
-  {
-    key: 'delivery_grp',
-    title: 'Delivery',
-    groupColor: colors.coral,
-    items: [
+      // Item "Comparativo Canais" removido do menu. A rota ComparativoCanais
+      // segue registrada no MaisStack para preservar deep-links antigos.
       {
         key: 'delivery',
         title: 'Delivery',
-        desc: 'Plataformas, taxas e preço de cada produto no delivery',
+        hint: 'Preço com as taxas do iFood e outros',
         icon: 'moped-outline',
         set: 'material',
         screen: 'DeliveryHub',
         feature: 'delivery', // Planos: Pro+ (módulo inteiro)
       },
-      // Item "Comparativo Canais" removido do menu (mobile e desktop). A rota
-      // ComparativoCanais segue registrada no MaisStack para preservar deep-links
-      // antigos, mas não há mais entrada de menu apontando para ela.
+    ],
+  },
+  {
+    key: 'analise',
+    title: 'Ver resultados',
+    groupColor: colors.accent,
+    items: [
+      // Sessão 28.40: Relatório geral + Relatório de Insumos unificados em
+      // "Relatórios" com abas internas (Geral / Ingredientes).
+      {
+        key: 'relatorio',
+        title: 'Relatórios',
+        icon: 'bar-chart-2',
+        set: 'feather',
+        screen: 'Relatorios',
+      },
+      {
+        key: 'bcg',
+        title: 'Ranking de produtos',
+        hint: 'O que mais vende e dá lucro',
+        icon: 'award',
+        set: 'feather',
+        screen: 'MatrizBCG',
+        feature: 'ranking_bcg', // Planos: exclusivo Ilimitado
+      },
     ],
   },
   {
     key: 'conta',
-    title: 'Conta & Ajuda',
+    title: 'Sua conta',
     groupColor: colors.purple,
     items: [
       {
-        key: 'notificacoes',
-        title: 'Notificações',
-        desc: 'Estoque baixo, margem crítica e resumo diário',
-        icon: 'bell',
-        set: 'feather',
-        screen: 'Notificacoes',
-      },
-      {
         key: 'config',
         title: 'Configurações',
-        desc: 'Ajustes e preferências do app',
         icon: 'settings',
         set: 'feather',
         screen: 'Configuracoes',
       },
       {
+        key: 'notificacoes',
+        title: 'Notificações',
+        icon: 'bell',
+        set: 'feather',
+        screen: 'Notificacoes',
+      },
+      {
         key: 'suporte',
-        title: 'Suporte',
-        desc: 'Perguntas frequentes e contato',
+        title: 'Ajuda',
+        hint: 'Dúvidas e contato',
         icon: 'help-circle',
         set: 'feather',
         screen: 'Suporte',
@@ -194,7 +171,7 @@ export default function MaisScreen({ navigation }) {
   const [dreActive] = usePersistedState('feature_dre_fluxo_caixa_active', false);
   const showDre = !!featureFlags.dreFluxoCaixa && !!dreActive;
   // Sessão 28.6 — densidade aplicada em cards e títulos
-  const { isCompact, cardPadding, sectionGap, titleFontSize, iconSize, listItemSubtitleFontSize, bodyLineHeight } = useListDensity();
+  const { isCompact } = useListDensity();
   // Área 9 — esconder itens marcados como desktopOnly quando em mobile
   const { isDesktop } = useResponsiveLayout();
   // Planos: itens pagos levam a tag "PRO" mas ABREM normalmente — a tela mostra
@@ -224,8 +201,8 @@ export default function MaisScreen({ navigation }) {
           ...items,
           {
             key: 'fluxo_dre',
-            title: 'Fluxo de caixa e resultado do mês',
-            desc: 'Entradas e saídas do mês e quanto sobrou',
+            title: 'Entradas e saídas',
+            hint: 'Quanto sobrou no mês',
             icon: 'trending-up',
             set: 'feather',
             screen: 'FluxoCaixaDRE',
@@ -238,56 +215,57 @@ export default function MaisScreen({ navigation }) {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {visibleGroups.map((group, gIdx) => {
-        // Sprint 4 S9 — 1 cor por grupo. Item.color é fallback legacy.
+        // Sprint 4 S9 — 1 cor por grupo.
         const c = group.groupColor || colors.primary;
         return (
-          <View key={group.key} style={[styles.group, gIdx > 0 && { marginTop: sectionGap }]}>
-            <Text style={[styles.sectionTitle, { fontSize: titleFontSize, marginBottom: isCompact ? 8 : 12 }]}>{group.title}</Text>
-            {group.items.map((item) => {
-              // Planos: feature paga fora do plano → tag "PRO" no item, mas a
-              // navegação segue livre (a tela trava só a ação final).
-              const isPro = !!item.feature && !hasFeature(item.feature);
-              const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;
-              return (
-              <TouchableOpacity
-                key={item.key}
-                style={[styles.menuCard, { padding: cardPadding, marginBottom: isCompact ? 6 : 10 }]}
-                activeOpacity={0.6}
-                onPress={() => {
-                  // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
-                  if (item.tab) {
-                    navigation.navigate(item.tab, { screen: item.screen });
-                  } else {
-                    navigation.navigate(item.screen);
-                  }
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={isPro ? `${item.title}. ${item.desc}. Recurso ${proLabel}` : `${item.title}. ${item.desc}`}
-              >
-                <View style={[styles.iconCircle, { backgroundColor: c + '12', borderWidth: 1, borderColor: c + '30', width: isCompact ? 36 : 44, height: isCompact ? 36 : 44, borderRadius: isCompact ? 18 : 22, marginRight: isCompact ? 10 : spacing.md }]}>
-                  {item.set === 'material' ? (
-                    <MaterialCommunityIcons name={item.icon} size={isCompact ? 18 : 22} color={c} />
-                  ) : (
-                    <Feather name={item.icon} size={isCompact ? 18 : 22} color={c} />
-                  )}
-                </View>
-                <View style={styles.menuBody}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={[styles.menuTitle, { flexShrink: 1 }]} numberOfLines={1}>{item.title}</Text>
-                    {isPro && (
-                      <View style={styles.proTag}>
-                        <Text style={styles.proTagText}>{proLabel.toUpperCase()}</Text>
-                      </View>
+          <View key={group.key} style={gIdx > 0 && { marginTop: spacing.lg }}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">{group.title}</Text>
+            <View style={styles.groupBox}>
+              {group.items.map((item, idx) => {
+                // Planos: feature paga fora do plano → tag "PRO" no item, mas a
+                // navegação segue livre (a tela trava só a ação final).
+                const isPro = !!item.feature && !hasFeature(item.feature);
+                const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;
+                const a11y = [item.title, item.hint, isPro ? `Recurso ${proLabel}` : null].filter(Boolean).join('. ');
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.row, { paddingVertical: isCompact ? 10 : 14 }, idx > 0 && styles.rowDivider]}
+                    activeOpacity={0.6}
+                    onPress={() => {
+                      // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
+                      if (item.tab) {
+                        navigation.navigate(item.tab, { screen: item.screen });
+                      } else {
+                        navigation.navigate(item.screen);
+                      }
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={a11y}
+                  >
+                    {item.set === 'material' ? (
+                      <MaterialCommunityIcons name={item.icon} size={22} color={c} style={styles.rowIcon} />
+                    ) : (
+                      <Feather name={item.icon} size={20} color={c} style={styles.rowIcon} />
                     )}
-                  </View>
-                  <Text style={[styles.menuDesc, { fontSize: listItemSubtitleFontSize, lineHeight: bodyLineHeight }]} numberOfLines={2}>
-                    {item.desc}
-                  </Text>
-                </View>
-                <Feather name="chevron-right" size={iconSize} color={colors.textSecondary} />
-              </TouchableOpacity>
-              );
-            })}
+                    <View style={styles.rowBody}>
+                      <View style={styles.rowTitleLine}>
+                        <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
+                        {isPro && (
+                          <View style={styles.proTag}>
+                            <Text style={styles.proTagText}>{proLabel.toUpperCase()}</Text>
+                          </View>
+                        )}
+                      </View>
+                      {item.hint ? (
+                        <Text style={styles.rowHint} numberOfLines={1}>{item.hint}</Text>
+                      ) : null}
+                    </View>
+                    <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         );
       })}
@@ -304,39 +282,39 @@ const styles = StyleSheet.create({
     padding: spacing.md, paddingBottom: 100,
     maxWidth: 720, alignSelf: 'center', width: '100%',
   },
-  group: {},
-  // Restaurado para o tipo da marca Precificaí — mesma família/peso dos demais
-  // títulos (fontFamily.bold, fontWeight 700, fonts.regular). Sem caixa-alta
-  // tracked: a hierarquia entre grupos vem do espaçamento (marginTop: lg).
+  // Nome do grupo: legenda discreta acima da caixa (padrão Ajustes do iPhone).
   sectionTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700',
-    color: colors.text,
-    marginBottom: spacing.md, marginLeft: spacing.xs,
+    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    color: colors.textSecondary,
+    marginBottom: spacing.sm, marginLeft: spacing.xs,
   },
-  menuCard: {
-    flexDirection: 'row', alignItems: 'center',
+  // Uma caixa por grupo; as linhas não têm caixa própria.
+  groupBox: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md,
-    padding: spacing.md, marginBottom: spacing.sm,
-    shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 4, elevation: 1,
+    borderWidth: 1, borderColor: colors.border,
+    overflow: 'hidden',
   },
-  iconCircle: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center', marginRight: spacing.md,
+  row: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: spacing.md, minHeight: 52,
   },
-  menuBody: { flex: 1 },
-  menuTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700',
-    color: colors.text, marginBottom: 2,
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  rowIcon: { width: 24, textAlign: 'center', marginRight: spacing.md },
+  rowBody: { flex: 1, marginRight: spacing.sm },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowTitle: {
+    flexShrink: 1,
+    fontSize: fonts.regular, fontFamily: fontFamily.regular,
+    color: colors.text,
   },
-  menuDesc: {
-    fontSize: fonts.tiny, fontFamily: fontFamily.regular,
-    color: colors.textSecondary, lineHeight: 16,
+  rowHint: {
+    fontSize: 13, fontFamily: fontFamily.regular,
+    color: colors.textSecondary, marginTop: 2,
   },
   // Tag "PRO" nos itens pagos — a tela abre, só a ação final pede assinatura.
   proTag: {
     backgroundColor: colors.primary + '14', borderWidth: 1, borderColor: colors.primary + '40',
-    borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, marginBottom: 2,
+    borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1,
   },
-  proTagText: { fontSize: 9, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, letterSpacing: 0.5 },
+  proTagText: { fontSize: 10, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary, letterSpacing: 0.5 },
 });

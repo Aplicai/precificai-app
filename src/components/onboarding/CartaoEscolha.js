@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   selecionado: { borderColor: VERDE, backgroundColor: '#e8f1f0' },
   pressionado: { transform: [{ scale: 0.98 }] },
   icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
-  titulo: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
+  titulo: { fontSize: 16, fontFamily: fontFamily.semiBold, color: colors.text },
   sub: { fontSize: 13.5, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
   destaque: { fontSize: 11, fontFamily: fontFamily.bold, color: '#0a8f78', marginTop: 4, letterSpacing: 0.4, textTransform: 'uppercase' },
   check: { width: 22, height: 22, borderRadius: 11, backgroundColor: VERDE, alignItems: 'center', justifyContent: 'center' },

@@ -36,6 +36,9 @@ export const EXPLICA_CAMADA = {
   lucro: 'O que sobra para o negócio crescer, depois de pagar tudo.',
 };
 
+// Fundo claro (pilha e resultado): o lucro branco some, vira verde.
+const corClara = (chave) => (chave === 'lucro' ? '#004d47' : COR_CAMADA[chave] || '#004d47');
+
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Preço que sobe contando até o valor novo. */
@@ -81,7 +84,7 @@ function BarraEmpilhada({ camadas, preco }) {
         return (
           <Animated.View
             key={c.chave}
-            style={[styles.segmento, { width: anims[c.chave], backgroundColor: ativa ? (COR_CAMADA[c.chave] || '#fff') : '#ffffff26' }]}
+            style={[styles.segmento, { width: anims[c.chave], backgroundColor: ativa ? corClara(c.chave) : '#e8eeec' }]}
           />
         );
       }) : null}
@@ -123,7 +126,7 @@ function LinhaCamada({ c, explicar, escuro }) {
   );
 }
 
-export function ListaCamadas({ camadas, explicar = false, escuro = true }) {
+export function ListaCamadas({ camadas, explicar = false, escuro = false }) {
   return (
     <View style={{ gap: explicar ? 12 : 6 }}>
       {(camadas || []).map((c) => <LinhaCamada key={c.chave} c={c} explicar={explicar} escuro={escuro} />)}
@@ -168,7 +171,7 @@ export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'uni
       >
         <View style={{ flex: 1 }}>
           <Text style={styles.rotulo}>{algo ? `Seu preço por ${porcao}, até agora` : 'Seu preço vai se montar aqui'}</Text>
-          {algo ? <PrecoContando valor={preco} style={styles.preco} /> : <Text style={[styles.preco, { color: '#ffffff55' }]}>R$ 0,00</Text>}
+          {algo ? <PrecoContando valor={preco} style={styles.preco} /> : <Text style={[styles.preco, { color: '#c4ccca' }]}>R$ 0,00</Text>}
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <View style={styles.estrelas}>
@@ -177,13 +180,13 @@ export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'uni
           {algo ? (
             <View style={styles.verMais}>
               <Text style={styles.verMaisTexto}>{aberta ? 'Fechar' : 'Ver partes'}</Text>
-              <Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={14} color="#bff3e9" />
+              <Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={14} color="#004d47" />
             </View>
           ) : null}
         </View>
       </Pressable>
       <BarraEmpilhada camadas={vazio ? camadas.map((c) => ({ ...c, pendente: true })) : camadas} preco={preco} />
-      {aberta && algo ? <View style={{ marginTop: 10 }}><ListaCamadas camadas={camadas} /></View> : null}
+      {aberta && algo ? <View style={{ marginTop: 10 }}><ListaCamadas camadas={camadas} escuro={false} /></View> : null}
       {fraseTexto ? (
         <Animated.View
           style={[styles.frase, { opacity: fraseV, transform: [{ translateY: fraseV.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}
@@ -197,21 +200,22 @@ export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'uni
 }
 
 const styles = StyleSheet.create({
-  caixa: { backgroundColor: '#004d47', borderRadius: 20, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, overflow: 'hidden' },
+  // Fundo claro: o verde-escuro sólido fica só no botão principal da tela.
+  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 20, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, overflow: 'hidden' },
   topo: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  rotulo: { fontSize: 12.5, fontFamily: fontFamily.semiBold, color: '#bfe0da' },
-  preco: { fontSize: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#fff', fontVariant: ['tabular-nums'], marginTop: 1 },
+  rotulo: { fontSize: 12.5, fontFamily: fontFamily.regular, color: '#5d6673' },
+  preco: { fontSize: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'], marginTop: 1 },
   estrelas: { flexDirection: 'row', gap: 2 },
   verMais: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 24 },
-  verMaisTexto: { fontSize: 12, fontFamily: fontFamily.bold, color: '#bff3e9' },
+  verMaisTexto: { fontSize: 12.5, fontFamily: fontFamily.semiBold, color: '#004d47' },
   barra: { flexDirection: 'row', gap: 2, height: 12, marginTop: 10, borderRadius: 6, overflow: 'hidden' },
   segmento: { height: 12 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 22 },
   ponto: { width: 12, height: 12, borderRadius: 4 },
-  linhaRotulo: { fontSize: 14, fontFamily: fontFamily.semiBold },
+  linhaRotulo: { fontSize: 14, fontFamily: fontFamily.regular },
   linhaExplica: { fontSize: 12.5, fontFamily: fontFamily.regular, marginTop: 1, lineHeight: 17 },
-  linhaValor: { fontSize: 14.5, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'] },
-  frase: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: '#ffffff1a', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
+  linhaValor: { fontSize: 14, fontFamily: fontFamily.semiBold, fontVariant: ['tabular-nums'] },
+  frase: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   fraseEstrela: { color: '#e3b842', fontSize: 15 },
-  fraseTexto: { flex: 1, color: '#fff', fontSize: 13.5, fontFamily: fontFamily.semiBold },
+  fraseTexto: { flex: 1, color: '#003833', fontSize: 13.5, fontFamily: fontFamily.semiBold },
 });

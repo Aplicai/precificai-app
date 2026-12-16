@@ -332,7 +332,7 @@ export default function PerfilScreen({ navigation, route }) {
               : <Feather name="briefcase" size={30} color={colors.primary} />}
           </View>
         )}
-        <Text style={styles.avatarName}>{perfil.nome_negocio || 'Seu Negócio'}</Text>
+        <Text style={styles.avatarName}>{perfil.nome_negocio || 'Seu negócio'}</Text>
         {perfil.segmento ? <Text style={styles.avatarSub}>{perfil.segmento}</Text> : null}
 
         <View style={styles.avatarActions}>
@@ -404,7 +404,7 @@ export default function PerfilScreen({ navigation, route }) {
 
         <View style={styles.field}>
           <Text style={styles.label}>
-            {isSetup ? 'Nome do negócio ' : 'Nome do Negócio'}
+            {isSetup ? 'Nome do negócio ' : 'Nome do negócio'}
             {isSetup ? <Text style={styles.optionalHint}>(opcional)</Text> : null}
           </Text>
           <TextInput
@@ -419,13 +419,14 @@ export default function PerfilScreen({ navigation, route }) {
 
         {!isSetup && (
           <View style={styles.field}>
-            <Text style={styles.label}>Segmento</Text>
+            <Text style={styles.label}>O que você vende</Text>
             <TextInput
               style={styles.input}
               value={perfil.segmento}
               onChangeText={(v) => updateField('segmento', v)}
-              placeholder="Ex: Confeitaria, Marmitas..."
+              placeholder="Ex.: Confeitaria, Marmitas"
               placeholderTextColor={colors.placeholder}
+              accessibilityLabel="O que você vende"
             />
           </View>
         )}
@@ -433,7 +434,7 @@ export default function PerfilScreen({ navigation, route }) {
         {/* Telefone fica fora do setup: o WhatsApp é pedido no Primeiro preço. */}
         {!isSetup && (
           <View style={styles.field}>
-            <Text style={styles.label}>Telefone / WhatsApp</Text>
+            <Text style={styles.label}>WhatsApp</Text>
             <TextInput
               style={styles.input}
               value={perfil.telefone}

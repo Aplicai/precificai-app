@@ -125,6 +125,10 @@ export default function FinanceiroConfigScreen() {
   // A decisão de ENTRAR no wizard acontece UMA vez por montagem (wizardDecidedRef),
   // pra não expulsar o usuário do formulário completo a cada autosave/refocus.
   const [wizardMode, setWizardMode] = useState(null);
+  // UX 16/12/2026: no celular o resumo começa fechado (o essencial são os
+  // 4 passos) e a margem de segurança fica em "mais opções".
+  const [resumoAberto, setResumoAberto] = useState(false);
+  const [folgaAberta, setFolgaAberta] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
   // Feedback inline do wizard (no web o Alert.alert não aparecia de forma confiável):
   // `wizardTentativa` = chave do passo em que o usuário tentou continuar sem
@@ -746,16 +750,39 @@ export default function FinanceiroConfigScreen() {
   function SummaryPanel({ fullWidth = false } = {}) {
     const slices = [
       { label: 'Ingredientes', value: custoMaxPerc, color: colors.primary },
-      { label: 'Custos Fixos', value: despFixasPerc, color: colors.coral },
-      { label: 'Custos Variáveis', value: totalVariaveis, color: colors.purple },
-      { label: 'Margem de Lucro', value: lucroPerc, color: colors.success },
+      { label: 'Custos do mês', value: despFixasPerc, color: colors.coral },
+      { label: 'Custos por venda', value: totalVariaveis, color: colors.purple },
+      { label: 'Seu lucro', value: lucroPerc, color: colors.success },
     ].filter(sl => sl.value > 0);
     const total = slices.reduce((a, sl) => a + sl.value, 0);
+    // Celular (fora do wizard): começa recolhido, mostrando só o multiplicador.
+    const recolhivel = !isDesktop && !fullWidth;
+    const mostrarDetalhe = !recolhivel || resumoAberto;
 
     return (
       <View style={[s.summaryPanel, isDesktop && !fullWidth && s.summaryPanelDesktop]}>
-        <Text style={s.summaryTitle}>Resumo Financeiro</Text>
+        {recolhivel ? (
+          <TouchableOpacity
+            style={s.summaryHeaderRow}
+            onPress={() => setResumoAberto(v => !v)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: resumoAberto }}
+            accessibilityLabel={resumoAberto ? 'Recolher seu resumo' : 'Ver seu resumo'}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[s.summaryTitle, { marginBottom: 0 }]}>Seu resumo</Text>
+              {markupValido && !resumoAberto && (
+                <Text style={s.summaryHeaderHint}>Seu preço = ingredientes x {markupDisplay}</Text>
+              )}
+            </View>
+            <Feather name={resumoAberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : (
+          <Text style={s.summaryTitle}>Seu resumo</Text>
+        )}
 
+        {mostrarDetalhe && (<>
         {/* KPI Cards */}
         <View style={s.kpiRow}>
           <View style={s.kpiCard}>
@@ -769,14 +796,14 @@ export default function FinanceiroConfigScreen() {
             </View>
           </View>
           <View style={s.kpiCard}>
-            <Text style={s.kpiValue}>{totalFixas > 0 && !(faturamentoMedio > 0) ? '—' : formatPercent(despFixasPerc)}</Text>
-            <Text style={s.kpiLabel}>{totalFixas > 0 && !(faturamentoMedio > 0) ? 'Custos Fixos · falta faturamento' : 'Custos Fixos'}</Text>
+            <Text style={s.kpiValue}>{totalFixas > 0 && !(faturamentoMedio > 0) ? '-' : formatPercent(despFixasPerc)}</Text>
+            <Text style={s.kpiLabel}>{totalFixas > 0 && !(faturamentoMedio > 0) ? 'Custos do mês · falta quanto você vende' : 'Custos do mês'}</Text>
           </View>
         </View>
         <View style={s.kpiRow}>
           <View style={s.kpiCard}>
             <Text style={s.kpiValue}>{formatPercent(totalVariaveis)}</Text>
-            <Text style={s.kpiLabel}>Custos Variáveis</Text>
+            <Text style={s.kpiLabel}>Custos por venda</Text>
           </View>
           <View style={s.kpiCard}>
             <Text style={[s.kpiValue, custoMaxPerc < 0.2 && { color: colors.error }]}>
@@ -799,7 +826,7 @@ export default function FinanceiroConfigScreen() {
               <View style={s.saudeBox}>
                 <Feather name="info" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
                 <Text style={s.saudeBoxTextMuted}>
-                  Preencha seu faturamento para ver a análise de custos.
+                  Preencha quanto você vende por mês para ver esta análise.
                 </Text>
               </View>
             );
@@ -814,46 +841,23 @@ export default function FinanceiroConfigScreen() {
                          : colors.error;
           const corValor = corBorda;
           const tituloFaixa = FAIXAS_SAUDE_CUSTO_FIXO[faixa].label;
-          const textoExpl = faixa === 'saudavel'
-            ? 'Nível saudável: no setor, o comum é ficar abaixo de 30% do faturamento.'
-            : faixa === 'atencao'
-            ? 'Faixa de atenção: vale revisar contas que podem ser reduzidas.'
-            : 'Acima do saudável: no setor, o comum é ficar abaixo de 30% do faturamento.';
+          // UX 16/12/2026: faixas e explicação foram para a dica (i); no
+          // cartão fica só o número, o status e uma linha.
           return (
             <View style={[s.saudeBox, { backgroundColor: corFundo, borderLeftColor: corBorda }]}>
-              <Text style={s.saudeBoxTitle}>Saúde dos seus custos fixos</Text>
-              <View style={s.saudeBoxRow}>
-                <Text style={s.saudeBoxLabel}>Faturamento mensal:</Text>
-                <Text style={s.saudeBoxValue}>{formatCurrency(faturamentoMedio)}</Text>
-              </View>
-              <View style={s.saudeBoxRow}>
-                <Text style={s.saudeBoxLabel}>Custos fixos do mês:</Text>
-                <Text style={s.saudeBoxValue}>{formatCurrency(totalFixasR)}</Text>
-              </View>
-              <View style={[s.saudeBoxRow, { marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }]}>
-                <Text style={[s.saudeBoxLabel, { fontFamily: fontFamily.bold }]}>% do faturamento:</Text>
-                <Text style={[s.saudeBoxValue, { color: corValor, fontSize: fonts.body, fontFamily: fontFamily.bold }]}>
-                  {formatPercentBR(despFixasPerc * 100, 1)}
+              <View style={s.saudeBoxHead}>
+                <Text style={s.saudeBoxTitle}>
+                  Custos do mês: <Text style={{ color: corValor }}>{formatPercentBR(despFixasPerc * 100, 1)}</Text> do que você vende
                 </Text>
+                <InfoTooltip
+                  title="Custos do mês: quanto é bom?"
+                  text={'Até 25%: saudável.\n25% a 35%: atenção, vale revisar contas que dá para reduzir.\nAcima de 35%: crítico.\n\nNo setor, o comum é ficar abaixo de 30% do que você vende.'}
+                />
               </View>
-              <Text style={[s.saudeBoxStatus, { color: corValor }]}>
-                {tituloFaixa}
+              <Text style={[s.saudeBoxStatus, { color: corValor }]}>{tituloFaixa}</Text>
+              <Text style={s.saudeBoxExplain}>
+                {formatCurrency(totalFixasR)} de {formatCurrency(faturamentoMedio)} por mês
               </Text>
-              <Text style={s.saudeBoxExplain}>{textoExpl}</Text>
-              <View style={s.saudeBoxFaixas}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success, marginRight: 6 }} />
-                  <Text style={s.saudeBoxFaixasItem}>Até 25% — Saudável</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.warning, marginRight: 6 }} />
-                  <Text style={s.saudeBoxFaixasItem}>25% a 35% — Atenção</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.error, marginRight: 6 }} />
-                  <Text style={s.saudeBoxFaixasItem}>Acima de 35% — Crítico</Text>
-                </View>
-              </View>
             </View>
           );
         })()}
@@ -861,7 +865,7 @@ export default function FinanceiroConfigScreen() {
         {/* Composition bar */}
         {total > 0 && (
           <View style={s.compositionSection}>
-            <Text style={s.compositionTitle}>Composição do Preço</Text>
+            <Text style={s.compositionTitle}>Do que é feito seu preço</Text>
             <View style={s.stackedBar}>
               {slices.map((sl, i) => (
                 <View key={i} style={{
@@ -887,6 +891,8 @@ export default function FinanceiroConfigScreen() {
           </View>
         )}
 
+        </>)}
+
         {modeloInviavel && (
           <View style={s.inviabilityBanner}>
             <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 6 }} />
@@ -899,7 +905,7 @@ export default function FinanceiroConfigScreen() {
         {finStatus && !finStatus.completo && (
           <View style={s.summaryWarning}>
             <Feather name="info" size={13} color={colors.primary} style={{ marginRight: 4 }} />
-            <Text style={s.summaryWarningText}>Preencha os 4 passos para o preço sugerido ficar certo. {textoPendenciaFinanceiro(finStatus)}</Text>
+            <Text style={s.summaryWarningText}>{textoPendenciaFinanceiro(finStatus) || 'Preencha os 4 passos para o preço sugerido ficar certo.'}</Text>
           </View>
         )}
       </View>
@@ -1502,9 +1508,22 @@ export default function FinanceiroConfigScreen() {
               const acimaDoComum = Number.isFinite(valorAtual) && valorAtual > 30;
               return (
                 <View style={s.subSection}>
-                  <View style={s.subSectionHeader}>
+                  <TouchableOpacity
+                    style={s.subSectionHeader}
+                    onPress={() => setFolgaAberta(v => !v)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: folgaAberta }}
+                    accessibilityLabel={`Folga para aumentos de preço, atual ${margemSeguranca}%`}
+                  >
                     <Feather name="shield" size={14} color={colors.info} />
-                    <Text style={s.subSectionTitle}>Margem de Segurança</Text>
+                    <Text style={[s.subSectionTitle, { flex: 1 }]}>Folga para aumentos</Text>
+                    <Text style={s.subSectionValue}>{margemSeguranca}%</Text>
+                    <Feather name={folgaAberta ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                  {folgaAberta && (<>
+                  <View style={s.subSectionHeader}>
+                    <Text style={[s.fieldMicroCopy, { flex: 1, marginTop: 0 }]}>Cobre aumentos de fornecedor. Sugestão: {sug.label}.</Text>
                     <InfoTooltip
                       title="Margem de Segurança"
                       text={
@@ -1559,17 +1578,16 @@ export default function FinanceiroConfigScreen() {
                     </Text>
                     <Feather name="edit-2" size={12} color={colors.textSecondary} />
                   </TouchableOpacity>
-                  {/* APP-30 — microcopy abaixo do campo */}
-                  <Text style={s.fieldMicroCopy}>Cobre aumentos de fornecedor. Sugestão: {sug.label}.</Text>
                   {/* APP-30 — aviso amarelo se acima do comum */}
                   {acimaDoComum && (
                     <View style={s.warningInline}>
                       <Feather name="alert-triangle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
                       <Text style={s.warningInlineText}>
-                        Margem de segurança acima de 30% é incomum. Confirme se faz sentido para seu negócio.
+                        Acima de 30% é incomum. Confira se faz sentido para você.
                       </Text>
                     </View>
                   )}
+                  </>)}
                 </View>
               );
             })()}
@@ -1595,7 +1613,7 @@ export default function FinanceiroConfigScreen() {
 
           <View style={s.stepBody}>
             {/* APP-31 — Mode toggle com legendas explicativas */}
-            <Text style={s.modeToggleHeader}>Como você quer informar seu faturamento?</Text>
+            <Text style={s.modeToggleHeader}>Como prefere informar?</Text>
             <View style={s.modeToggle}>
               <TouchableOpacity
                 style={[s.modeBtnCard, faturamentoMode === 'media' && s.modeBtnCardActive]}
@@ -1607,12 +1625,9 @@ export default function FinanceiroConfigScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                   <Feather name="dollar-sign" size={14} color={faturamentoMode === 'media' ? colors.primary : colors.textSecondary} />
                   <Text style={[s.modeBtnCardTitle, faturamentoMode === 'media' && s.modeBtnCardTitleActive]}>
-                    Faturamento médio mensal
+                    Um valor médio
                   </Text>
                 </View>
-                <Text style={s.modeBtnCardSubtitle}>
-                  Mais rápido. Use se seu faturamento é parecido todo mês.
-                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[s.modeBtnCard, faturamentoMode === 'mensal' && s.modeBtnCardActive]}
@@ -1624,18 +1639,20 @@ export default function FinanceiroConfigScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                   <Feather name="calendar" size={14} color={faturamentoMode === 'mensal' ? colors.primary : colors.textSecondary} />
                   <Text style={[s.modeBtnCardTitle, faturamentoMode === 'mensal' && s.modeBtnCardTitleActive]}>
-                    Faturamento mês a mês
+                    Mês a mês
                   </Text>
                 </View>
-                <Text style={s.modeBtnCardSubtitle}>
-                  Mais preciso. Use se você tem datas sazonais fortes.
-                </Text>
               </TouchableOpacity>
             </View>
+            <Text style={[s.fieldMicroCopy, { marginBottom: spacing.sm }]}>
+              {faturamentoMode === 'media'
+                ? 'Mais rápido, se você vende parecido todo mês.'
+                : 'Melhor se tem meses fortes, como Páscoa e Natal.'}
+            </Text>
 
             {faturamentoMode === 'media' ? (
               <View>
-                <Text style={s.fieldHint}>Faturamento médio por mês:</Text>
+                <Text style={s.fieldHint}>Quanto você vende por mês, em média:</Text>
                 <TouchableOpacity
                   style={s.bigValueBtn}
                   activeOpacity={0.7}
@@ -1887,14 +1904,11 @@ export default function FinanceiroConfigScreen() {
                   }, 600);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Salvar e voltar para o painel"
+                accessibilityLabel="Tudo já está salvo. Voltar para o painel"
               >
                 <Feather name="check" size={18} color="#fff" style={{ marginRight: 8 }} />
-                <Text style={s.stickyFooterBtnText}>Salvar e voltar ao painel</Text>
+                <Text style={s.stickyFooterBtnText}>Pronto, voltar ao painel</Text>
               </TouchableOpacity>
-              <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 8, textAlign: 'center' }}>
-                Já está tudo salvo. Esse botão só volta ao painel.
-              </Text>
             </View>
           </View>
         )}
@@ -2063,10 +2077,6 @@ const s = StyleSheet.create({
     color: colors.textSecondary, marginLeft: 6,
   },
   modeBtnCardTitleActive: { color: colors.primary },
-  modeBtnCardSubtitle: {
-    fontSize: fonts.tiny, color: colors.textSecondary,
-    lineHeight: 14,
-  },
   replicarBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingVertical: 8, paddingHorizontal: 12,
@@ -2089,30 +2099,19 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     flexDirection: 'column',
   },
+  saudeBoxHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   saudeBoxTitle: {
-    fontSize: fonts.small, fontFamily: fontFamily.bold,
-    color: colors.text, marginBottom: spacing.sm,
+    flexShrink: 1, fontSize: 13, fontFamily: fontFamily.semiBold,
+    color: colors.text,
   },
-  saudeBoxRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 2,
-  },
-  saudeBoxLabel: { fontSize: fonts.tiny, color: colors.textSecondary, fontFamily: fontFamily.medium },
-  saudeBoxValue: { fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.semiBold },
   saudeBoxStatus: {
-    fontSize: fonts.body, fontFamily: fontFamily.bold,
-    marginTop: spacing.sm, marginBottom: 4, textAlign: 'center',
+    fontSize: fonts.regular, fontFamily: fontFamily.semiBold,
+    marginTop: spacing.xs,
   },
   saudeBoxExplain: {
-    fontSize: fonts.tiny, color: colors.textSecondary,
-    lineHeight: 15, marginBottom: spacing.sm,
+    fontSize: 13, color: colors.textSecondary,
+    lineHeight: 18, marginTop: 2,
   },
-  saudeBoxFaixas: {
-    paddingTop: spacing.sm,
-    borderTopWidth: 1, borderTopColor: colors.border,
-    gap: 2,
-  },
-  saudeBoxFaixasItem: { fontSize: fonts.tiny, color: colors.textSecondary, lineHeight: 16 },
   saudeBoxTextMuted: {
     flex: 1, fontSize: fonts.small, color: colors.textSecondary, fontStyle: 'italic',
   },
@@ -2213,28 +2212,29 @@ const s = StyleSheet.create({
     marginBottom: 0,
   },
   summaryTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700',
+    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.text, marginBottom: spacing.sm + 2,
   },
+  summaryHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  summaryHeaderHint: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   kpiRow: {
     flexDirection: 'row',
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },
+  // UX 16/12/2026: número solto (sem caixa dentro do painel).
   kpiCard: {
     flex: 1,
-    backgroundColor: colors.primary + '08',
-    borderRadius: borderRadius.sm,
-    padding: spacing.sm + 2,
+    paddingVertical: spacing.sm,
     alignItems: 'center',
   },
   kpiValue: {
-    fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '800',
+    fontSize: fonts.title, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.primary, marginBottom: 2,
   },
   kpiLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   kpiLabel: {
-    fontSize: 10, color: colors.textSecondary, fontFamily: fontFamily.medium,
+    fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center',
   },
   compositionSection: {
     marginTop: spacing.sm,
@@ -2243,7 +2243,7 @@ const s = StyleSheet.create({
     borderTopColor: colors.border,
   },
   compositionTitle: {
-    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.text, marginBottom: spacing.sm,
   },
   stackedBar: {
@@ -2267,10 +2267,10 @@ const s = StyleSheet.create({
     width: 8, height: 8, borderRadius: 4, marginRight: 5,
   },
   legendLabel: {
-    fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, flex: 1,
+    fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, flex: 1,
   },
   legendValue: {
-    fontSize: 11, fontFamily: fontFamily.bold, fontWeight: '700',
+    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
   },
   summaryWarning: {
     flexDirection: 'row',
@@ -2281,7 +2281,7 @@ const s = StyleSheet.create({
     borderTopColor: colors.border,
   },
   summaryWarningText: {
-    fontSize: 11, color: colors.primary, flex: 1,
+    fontSize: 13, color: colors.primary, flex: 1,
   },
   kpiValueNaoFecha: {
     fontSize: 11, lineHeight: 15, color: colors.error, textAlign: 'center',
@@ -2503,8 +2503,12 @@ const s = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   subSectionTitle: {
-    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.text, marginLeft: spacing.xs + 2,
+  },
+  subSectionValue: {
+    fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary,
+    marginRight: spacing.xs,
   },
   inlineValueBtn: {
     flexDirection: 'row',

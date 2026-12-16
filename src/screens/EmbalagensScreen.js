@@ -103,6 +103,9 @@ export default function EmbalagensScreen({ navigation }) {
   const [showPriceModal, setShowPriceModal] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
   const [infoToast, setInfoToast] = useState(null);
+  // Simplificação 12/2026: ordenar, categorias, nota fiscal e resumo ficam
+  // atrás do botão "Filtrar" (lista primeiro, como Nubank/Shopify).
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -591,6 +594,8 @@ export default function EmbalagensScreen({ navigation }) {
     .map((s) => ({ ...s, data: s.data.filter((it) => !undoDelete.hiddenIds.has(it.id) && casaBusca(it)) }))
     .filter((s) => s.data.length > 0 || (filtroCategoria !== null && filtroCategoria === s.catId));
 
+  const soSemCategoria = visibleSections.length === 1 && (visibleSections[0].catId === null || visibleSections[0].catId === 'null');
+
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de busca
   // quando a lista está vazia só por causa da busca.
   const emptyProps = busca.trim()
@@ -598,8 +603,8 @@ export default function EmbalagensScreen({ navigation }) {
     : {
         icon: 'package',
         title: 'Nenhuma embalagem ainda',
-        description: 'Cadastre a primeira — ex.: Caixa para bolo, R$ 2,50',
-        ctaLabel: 'Cadastrar embalagem',
+        description: 'Caixas, potes e sacos que você usa para entregar.',
+        ctaLabel: 'Cadastre sua primeira embalagem',
         onPress: novaEmbalagem,
       };
 
@@ -616,9 +621,8 @@ export default function EmbalagensScreen({ navigation }) {
     { icon: 'shopping-cart', label: 'Total estoque', value: formatCurrency(totalEmb), color: colors.success || '#1a8a4f' },
   ] : [];
 
-  // Celular (auditoria Play 12/2026): só a busca + ordenação ficam fixas numa
-  // linha; os chips de categoria e o botão de nota fiscal rolam com a
-  // lista (ListHeaderComponent). Desktop continua com tudo fixo no topo.
+  // Simplificação 12/2026: antes da lista só a busca + "Filtrar". Categorias,
+  // ordenação, nota fiscal e o resumo moram no painel que abre no botão.
   const filtrosCategoria = (
     <ScrollView
       horizontal
@@ -657,7 +661,6 @@ export default function EmbalagensScreen({ navigation }) {
     <SortMenu
       value={sortBy}
       onChange={setSortBy}
-      compact
       options={[
         { key: 'favoritos', label: 'Favoritos primeiro', icon: 'star' },
         { key: 'nome_asc', label: 'Nome (A→Z)', icon: 'arrow-down' },
@@ -685,6 +688,56 @@ export default function EmbalagensScreen({ navigation }) {
     </View>
   );
 
+  const filtrosAtivos = filtroCategoria !== null ? 1 : 0;
+  const botaoFiltrar = (
+    <TouchableOpacity
+      style={[styles.filtrarBtn, (filtrosAbertos || filtrosAtivos > 0) && styles.filtrarBtnAtivo]}
+      onPress={() => setFiltrosAbertos((v) => !v)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: filtrosAbertos }}
+      accessibilityLabel="Filtrar e ordenar"
+    >
+      <Feather name="sliders" size={14} color={colors.primary} />
+      <Text style={styles.filtrarTexto}>{filtrosAtivos > 0 ? `Filtrar (${filtrosAtivos})` : 'Filtrar'}</Text>
+    </TouchableOpacity>
+  );
+
+  const painelFiltros = filtrosAbertos ? (
+    <View style={styles.painelFiltros}>
+      <View style={styles.painelLinha}>{menuOrdenar}</View>
+      {filtrosCategoria}
+      {filtroCategoria !== null ? (
+        <TouchableOpacity
+          style={styles.painelLink}
+          onPress={() => removerCategoria(filtroCategoria)}
+          accessibilityRole="button"
+          accessibilityLabel="Excluir esta categoria"
+        >
+          <Feather name="x" size={14} color={colors.error} />
+          <Text style={[styles.painelLinkTexto, { color: colors.error }]}>Excluir esta categoria</Text>
+        </TouchableOpacity>
+      ) : null}
+      {botaoImportarNota}
+      {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
+    </View>
+  ) : null;
+
+  // Painel fechado com filtro ligado: mostra qual é, com "x" para tirar.
+  const catFiltrada = filtroCategoria !== null ? categorias.find((c) => c.id === filtroCategoria) : null;
+  const linhaFiltroAtivo = !filtrosAbertos && filtroCategoria !== null ? (
+    <View style={styles.filtroAtivoLinha}>
+      <TouchableOpacity
+        style={styles.filtroAtivoChip}
+        onPress={() => setFiltroCategoria(null)}
+        accessibilityRole="button"
+        accessibilityLabel={`Tirar o filtro ${catFiltrada ? catFiltrada.nome : 'de categoria'}`}
+      >
+        <Text style={styles.filtroAtivoTexto} numberOfLines={1}>{catFiltrada ? catFiltrada.nome : 'Categoria'}</Text>
+        <Feather name="x" size={12} color={colors.primary} />
+      </TouchableOpacity>
+    </View>
+  ) : null;
+
   return (
     <View style={styles.container}>
       {loadError && (
@@ -696,18 +749,16 @@ export default function EmbalagensScreen({ navigation }) {
           </TouchableOpacity>
         </View>
       )}
-      {/* Filtros + busca */}
+      {/* Busca + Filtrar (o resto fica no painel recolhido) */}
       <View style={styles.headerBar}>
-        {isDesktop && filtrosCategoria}
-        <View style={[styles.searchSortRow, !isDesktop && styles.searchSortRowMobile]}>
+        <View style={styles.searchSortRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder={isDesktop ? 'Buscar...' : 'Buscar embalagem...'} />
+            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar embalagem..." />
           </View>
-          <View style={[styles.sortMenuWrap, !isDesktop && styles.sortMenuWrapMobile]}>
-            {menuOrdenar}
-          </View>
+          {botaoFiltrar}
         </View>
-        {isDesktop && botaoImportarNota}
+        {linhaFiltroAtivo}
+        {painelFiltros}
       </View>
 
       {/* UX audit 09/09: barra tracejada "Nova Embalagem" removida — CTA duplicada com o FAB. */}
@@ -816,17 +867,6 @@ export default function EmbalagensScreen({ navigation }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={
-            <View>
-              {!isDesktop ? (
-                <View style={styles.cabecalhoRolavel}>
-                  {filtrosCategoria}
-                  {botaoImportarNota}
-                </View>
-              ) : null}
-              {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
-            </View>
-          }
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -845,6 +885,8 @@ export default function EmbalagensScreen({ navigation }) {
             )
           }
           renderSectionHeader={({ section }) => {
+            // Sem categorias criadas: não mostra o cabeçalho "Sem categoria".
+            if (soSemCategoria) return <View style={{ height: spacing.xs }} />;
             const isCollapsed = collapsedSections[section.catId];
             return (
               <TouchableOpacity
@@ -852,7 +894,6 @@ export default function EmbalagensScreen({ navigation }) {
                 onPress={() => setCollapsedSections(prev => ({ ...prev, [section.catId]: !prev[section.catId] }))}
                 activeOpacity={0.6}
               >
-                <View style={[styles.sectionDot, { backgroundColor: section.catColor }]} />
                 <Text style={[styles.sectionTitle, { fontSize: isCompact ? 11 : titleFontSize }]}>{section.title}</Text>
                 <Text style={styles.sectionCount}>{section.totalCount}</Text>
                 <Feather
@@ -867,10 +908,12 @@ export default function EmbalagensScreen({ navigation }) {
           renderItem={({ item, index, section }) => {
             const isFirst = index === 0;
             const isLast = index === section.data.length - 1;
-            const catColor = catColorMap[item.categoria_id] || catColorMap['null'] || colors.disabled;
             const unidadeInfo = getUnidadeInfo(item.unidade_medida);
             const selected = bulk.isSelected(item.id);
 
+            // Simplificação 12/2026: linha = nome + 1 detalhe cinza + valor.
+            // Duplicar/excluir saíram da linha: ficam na tela da embalagem
+            // (botões "Duplicar" e "Excluir") e no modo seleção (segurar a linha).
             return (
               <TouchableOpacity
                 style={[
@@ -885,65 +928,30 @@ export default function EmbalagensScreen({ navigation }) {
                 onPress={() => handleRowPress(item)}
                 onLongPress={() => handleRowLongPress(item)}
                 activeOpacity={0.6}
+                accessibilityHint="Toque para editar. Segure para selecionar várias."
               >
-                {/* Checkbox no modo bulk (avatar-letra removido — UX audit 09/09, item 13;
-                    a cor da categoria já aparece no chip ao lado do nome) */}
                 {bulk.active && (
                   <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: spacing.sm }]}>
                     {selected && <Feather name="check" size={14} color="#fff" />}
                   </View>
                 )}
 
-                {/* Info */}
                 <View style={styles.rowInfo}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    {/* Sessão Mobile-29 — chip de cor da categoria (badge sutil) */}
-                    <View
-                      style={[styles.catChip, { backgroundColor: catColor }]}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    />
                     {Number(item.favorito) === 1 && (
                       <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} />
                     )}
-                    <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride, { flexShrink: 1 }]} numberOfLines={1} />
+                    <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride, { flexShrink: 1 }]} numberOfLines={2} />
                   </View>
                   {item.marca ? (
                     <HighlightedText text={item.marca} query={busca} style={[styles.rowMarca, { fontSize: listItemSubtitleFontSize }]} numberOfLines={1} />
                   ) : null}
                 </View>
 
-                {/* Preço + unidade */}
-                <View style={styles.rowRight}>
-                  <Text style={styles.rowPreco}>{formatCurrency(item.preco_unitario)}</Text>
-                  <View style={[styles.unidadeBadge, { backgroundColor: unidadeInfo.color + '12' }]}>
-                    <Text style={[styles.unidadeText, { color: unidadeInfo.color }]}>{unidadeInfo.label}</Text>
-                  </View>
-                </View>
-
-                {/* Duplicar + Excluir (escondidos no modo bulk) */}
-                {!bulk.active && (
-                  <>
-                    <TouchableOpacity
-                      onPress={() => duplicarEmbalagem(item)}
-                      style={styles.copyBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Duplicar embalagem"
-                    >
-                      <Feather name="copy" size={13} color={colors.disabled} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => solicitarExclusao(item.id, item.nome)}
-                      style={styles.deleteBtn}
-                      hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Excluir embalagem"
-                    >
-                      <Feather name="trash-2" size={13} color={colors.disabled} />
-                    </TouchableOpacity>
-                  </>
-                )}
+                <Text style={styles.rowPreco} numberOfLines={1}>
+                  {formatCurrency(item.preco_unitario)}
+                  <Text style={styles.rowPrecoUn}>/{unidadeInfo.label}</Text>
+                </Text>
               </TouchableOpacity>
             );
           }}
@@ -1103,33 +1111,38 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
 
+  // Simplificação 12/2026: botão "Filtrar" + painel recolhido (mesmo padrão
+  // em Ingredientes, Embalagens e Receitas base).
+  filtrarBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    minHeight: 40, paddingHorizontal: 12, marginTop: spacing.xs,
+    borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.md,
+    backgroundColor: colors.surface,
+  },
+  filtrarBtnAtivo: { borderColor: colors.primary, backgroundColor: colors.primary + '0E' },
+  filtrarTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.primary },
+  painelFiltros: { paddingTop: spacing.xs, gap: spacing.xs },
+  painelLinha: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md },
+  painelLink: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4,
+    minHeight: 36, paddingHorizontal: spacing.md,
+  },
+  filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.md, marginBottom: spacing.xs },
+  filtroAtivoChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    minHeight: 32, paddingHorizontal: 12,
+    borderRadius: 16, backgroundColor: colors.primary + '14',
+  },
+  filtroAtivoTexto: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary, maxWidth: 200 },
+  painelLinkTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium },
+  rowPrecoUn: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
   // Filtros
   filtrosList: { paddingHorizontal: spacing.md, gap: 2 },
   searchSortRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.md,
-  },
-  // Celular: busca e ordenação na MESMA linha (ordenação só com ícone).
-  searchSortRowMobile: {
     gap: spacing.xs,
-  },
-  sortMenuWrap: {
-    paddingTop: spacing.xs,
-  },
-  sortMenuWrapMobile: {
-    paddingTop: 0,
-    paddingHorizontal: 0,
-    paddingBottom: 0,
-  },
-  // Anula o padding da lista para os chips (e o botão de nota) ficarem
-  // alinhados com a busca (mesmo recuo de quando eram fixos).
-  cabecalhoRolavel: {
-    marginHorizontal: -spacing.md,
-    marginTop: -spacing.md,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xs,
+    paddingRight: spacing.md,
   },
   importarNotaWrap: { paddingHorizontal: spacing.md },
   // Refinamento visual 09/09: chips 30px de altura, raio 15, sem preenchimento
@@ -1168,9 +1181,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     backgroundColor: colors.background,
   },
-  sectionDot: {
-    width: 8, height: 8, borderRadius: 4, marginRight: 6,
-  },
   sectionTitle: {
     fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.textSecondary, flex: 1, textTransform: 'uppercase',
@@ -1185,7 +1195,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface,
-    paddingVertical: 10, paddingLeft: spacing.sm + 2, paddingRight: 4,
+    paddingVertical: 10, paddingLeft: spacing.sm + 2, paddingRight: spacing.sm + 2,
   },
   rowFirst: {
     borderTopLeftRadius: borderRadius.md, borderTopRightRadius: borderRadius.md,
@@ -1230,34 +1240,12 @@ const styles = StyleSheet.create({
     color: colors.textSecondary, marginTop: 1,
   },
 
-  // Chip de cor da categoria — badge sutil pré-nome
-  catChip: {
-    width: 6, height: 6, borderRadius: 3,
-  },
 
-  // Preço + unidade
-  rowRight: {
-    alignItems: 'flex-end', marginRight: 2,
-  },
   rowPreco: {
     fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700',
     color: colors.primary,
   },
-  unidadeBadge: {
-    paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6, marginTop: 2,
-  },
-  unidadeText: {
-    fontSize: 11, fontFamily: fontFamily.bold, fontWeight: '700',
-  },
 
-  // Duplicar
-  copyBtn: {
-    padding: 6,
-  },
-  // Excluir
-  deleteBtn: {
-    padding: 8,
-  },
 
   // Desktop grid
   desktopContentWrap: {

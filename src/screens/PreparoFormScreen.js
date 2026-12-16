@@ -393,6 +393,12 @@ export default function PreparoFormScreen({ route, navigation }) {
   const rendimento = parseNum(form.rendimento_total);
   const custoKg = calcCustoPorKgPreparo(custoTotal, rendimento, form.unidade_medida);
   const temCustos = ingredientes.length > 0 || subpreparos.length > 0 || preparoEmbalagens.length > 0;
+  // Simplificação 12/2026: embalagens entram no custo, então se a receita base
+  // já tem alguma, "Mais opções" abre sozinho para ela não ficar escondida.
+  const temEmbalagens = preparoEmbalagens.length > 0;
+  useEffect(() => {
+    if (temEmbalagens) setShowInfoAdicional(true);
+  }, [temEmbalagens]);
 
   function openQuantityPrompt(mpId) {
     const mp = materiasPrimas.find(m => m.id === mpId);
@@ -793,18 +799,6 @@ export default function PreparoFormScreen({ route, navigation }) {
             error={errors.nome}
           />
 
-          <View style={styles.pickerContainer}>
-            <Text style={styles.pickerLabel}>Subcategoria</Text>
-            <TouchableOpacity style={styles.pickerSelector} onPress={() => { setCatPickerVisible(true); setNovaCatMode(false); }}>
-              <Text style={[styles.pickerText, !form.categoria_id && styles.pickerPlaceholder]}>
-                {form.categoria_id
-                  ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione...'; })()
-                  : 'Selecione uma subcategoria'}
-              </Text>
-              <Feather name="chevron-down" size={14} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
           <View style={rowStyle}>
             <View style={{ flex: 1 }}>
               <InputField
@@ -812,7 +806,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                 value={form.rendimento_total}
                 onChangeText={(v) => { setForm(p => ({ ...p, rendimento_total: v })); setErrors(p => ({ ...p, rendimento_total: undefined })); }}
                 keyboardType="decimal-pad"
-                placeholder="Ex: 500 (use vírgula para decimais)"
+                placeholder="Ex: 500"
                 error={errors.rendimento_total}
                 rightLabel={
                   <InfoTooltip
@@ -1007,10 +1001,61 @@ export default function PreparoFormScreen({ route, navigation }) {
           )}
         </Card>
 
+        {/* Custos Calculados */}
+        {/* Simplificação 12/2026: uma frase só (antes: 3 caixinhas, uma
+            repetindo o rendimento digitado). Mesmos valores. */}
+        {temCustos && rendimento > 0 ? (
+          <View style={[styles.resultChip, styles.resultChipHighlight, styles.resultadoUnico]}>
+            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.large }]}>
+              Isso dá {formatCurrency(custoKg)} {form.unidade_medida === 'L' || form.unidade_medida === 'mL' ? 'por litro' : form.unidade_medida === 'un' ? 'por unidade' : 'por kg'}
+            </Text>
+            <Text numberOfLines={1} style={styles.resultadoDetalhe}>
+              Custo total da receita: {formatCurrency(custoTotal)}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.resultEmpty}>
+            <Feather name="bar-chart-2" size={14} color={colors.disabled} />
+            <Text style={styles.resultEmptyText}>
+              {ingredientes.length === 0
+                ? 'Adicione ingredientes e informe o rendimento para ver os custos.'
+                : 'Informe o rendimento total para calcular o custo por kg.'}
+            </Text>
+          </View>
+        )}
+
+        {/* Mais opções (recolhido): categoria, embalagens, modo de preparo,
+            observações, validade e conservação */}
+        <TouchableOpacity
+          style={styles.collapsibleHeader}
+          onPress={() => setShowInfoAdicional(!showInfoAdicional)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showInfoAdicional }}
+          accessibilityLabel="Mais opções"
+        >
+          <Text style={styles.collapsibleText}>Mais opções <Text style={styles.collapsibleDica}>(categoria, embalagens e mais)</Text></Text>
+          <Feather name={showInfoAdicional ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+
+        {showInfoAdicional && (
+          <View style={styles.infoAdicionalBody}>
+          <View style={styles.pickerContainer}>
+            <Text style={styles.pickerLabel}>Categoria</Text>
+            <TouchableOpacity style={styles.pickerSelector} onPress={() => { setCatPickerVisible(true); setNovaCatMode(false); }}>
+              <Text style={[styles.pickerText, !form.categoria_id && styles.pickerPlaceholder]}>
+                {form.categoria_id
+                  ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione...'; })()
+                  : 'Selecione'}
+              </Text>
+              <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
         {/* D-20: Embalagens opcionais (ex: pote pra armazenar a calda, saco pra massa) */}
-        <Card title={`Embalagens${preparoEmbalagens.length > 0 ? ` (${preparoEmbalagens.length})` : ' (opcional)'}`} style={{ marginTop: spacing.sm }}>
-          <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: spacing.sm }}>
-            Adicione embalagens se este preparo for armazenado (ex: pote pra calda, saco pra massa). O custo entra no total do preparo.
+        <Card title={`Embalagens${preparoEmbalagens.length > 0 ? ` (${preparoEmbalagens.length})` : ''}`} style={{ marginTop: spacing.xs, marginBottom: spacing.sm }}>
+          <Text numberOfLines={1} style={styles.dica}>
+            Pote ou saco para guardar. O custo entra no total.
           </Text>
           <PickerSelect
             key={`pick-embalagem-${pickerResetKey}`}
@@ -1086,48 +1131,6 @@ export default function PreparoFormScreen({ route, navigation }) {
           )}
         </Card>
 
-        {/* Custos Calculados */}
-        {temCustos && rendimento > 0 ? (
-          <View style={styles.resultBar}>
-            <View style={styles.resultChip}>
-              <Text style={styles.resultChipLabel}>Custo Total</Text>
-              <Text style={styles.resultChipValue}>{formatCurrency(custoTotal)}</Text>
-            </View>
-            <View style={[styles.resultChip, styles.resultChipHighlight]}>
-              <Text style={styles.resultChipLabel}>
-                Custo/{form.unidade_medida === 'L' || form.unidade_medida === 'mL' ? 'L' : form.unidade_medida === 'un' ? 'Un' : 'Kg'}
-              </Text>
-              <Text style={[styles.resultChipValue, { color: colors.primary }]}>{formatCurrency(custoKg)}</Text>
-            </View>
-            <View style={styles.resultChip}>
-              <Text style={styles.resultChipLabel}>Rendimento</Text>
-              <Text style={styles.resultChipValue}>{rendimento}{form.unidade_medida}</Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.resultEmpty}>
-            <Feather name="bar-chart-2" size={14} color={colors.disabled} />
-            <Text style={styles.resultEmptyText}>
-              {ingredientes.length === 0
-                ? 'Adicione ingredientes e informe o rendimento para ver os custos.'
-                : 'Informe o rendimento total para calcular o custo por kg.'}
-            </Text>
-          </View>
-        )}
-
-        {/* Informações Adicionais */}
-        <TouchableOpacity
-          style={styles.collapsibleHeader}
-          onPress={() => setShowInfoAdicional(!showInfoAdicional)}
-          activeOpacity={0.7}
-        >
-          <Feather name="file-text" size={14} color={colors.textSecondary} />
-          <Text style={styles.collapsibleText}>Informações Adicionais <Text style={{ fontSize: 11, color: colors.disabled }}>(opcional)</Text></Text>
-          <Feather name={showInfoAdicional ? 'chevron-up' : 'chevron-down'} size={16} color={colors.disabled} />
-        </TouchableOpacity>
-
-        {showInfoAdicional && (
-          <View style={styles.infoAdicionalBody}>
             <InputField
               label="Modo de Preparo"
               value={form.modo_preparo}
@@ -1591,12 +1594,19 @@ const styles = StyleSheet.create({
   btnSaveText: { color: colors.textLight, fontWeight: '700', fontSize: fonts.regular },
 
   // Excluir
+  // Simplificação 12/2026 — mesmo padrão nos 3 formulários (ingrediente,
+  // embalagem, receita base): "Mais opções" recolhido, dica de 1 linha e
+  // resultado em 1 frase.
   collapsibleHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingVertical: spacing.xs, marginTop: spacing.sm,
-    borderTopWidth: 1, borderTopColor: colors.border + '40',
+    minHeight: 44, marginTop: spacing.md,
+    borderTopWidth: 1, borderTopColor: colors.border,
   },
-  collapsibleText: { flex: 1, fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  collapsibleText: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  collapsibleDica: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
+  dica: { fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: spacing.sm },
+  resultadoUnico: { flex: 0, alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.sm },
+  resultadoDetalhe: { fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
   infoAdicionalBody: { paddingTop: spacing.xs },
   conservInput: {
     // Android: 32 dp + padding vertical padrão cortava o texto.

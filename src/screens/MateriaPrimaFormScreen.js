@@ -169,6 +169,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // (antes só o incompleto avisava — clicar fora descartava o trabalho em silêncio).
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
   const [historicoPrecos, setHistoricoPrecos] = useState([]);
+  // Simplificação 12/2026: categoria, marca e histórico ficam em "Mais opções"
+  // (recolhido). Visíveis só nome e a frase de compra.
+  const [maisOpcoes, setMaisOpcoes] = useState(false);
   const pendingNavAction = useRef(null);
 
   // Auto-save state
@@ -1115,23 +1118,6 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* Categoria (Frase de compra 2026-10: "Marca" desceu pra baixo da frase) */}
-        <View style={styles.pickerContainer}>
-          <Text style={styles.pickerLabel}>Categoria</Text>
-          <TouchableOpacity style={styles.pickerSelector} onPress={() => { setCatPickerVisible(true); setNovaCatMode(false); }}>
-            {form.categoria_id && (() => {
-                const idx = categorias.findIndex(x => x.id === form.categoria_id);
-                return idx >= 0 ? <View style={[styles.catDot, { backgroundColor: getCategoryColor(idx) }]} /> : null;
-              })()}
-            <Text style={[styles.pickerText, !form.categoria_id && styles.pickerPlaceholder, form.categoria_id && { flex: 1 }]} numberOfLines={1}>
-              {form.categoria_id
-                ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione'; })()
-                : 'Selecione'}
-            </Text>
-            <Feather name="chevron-down" size={14} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
-
         {/* Frase de compra 2026-10: "Comprei [5] [kg] por R$ [25,00]".
             Substitui Unidade / Qtd. Bruta / Valor pago. Mesmo estado e mesmas
             colunas salvas (quantidade_bruta, unidade_medida, valor_pago) — só a
@@ -1201,7 +1187,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <View style={styles.estimadoBadge}>
             <Feather name="info" size={14} color={colors.warning} style={{ marginRight: 6 }} />
             <Text style={styles.estimadoBadgeText}>
-              Valor estimado a partir de média de mercado. Atualize com o seu preço real.
+              Preço estimado. Troque pelo que você pagou.
             </Text>
           </View>
         )}
@@ -1255,8 +1241,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     />
                   }
                 />
-                <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, lineHeight: 16, marginBottom: spacing.sm }}>
-                  Na mesma unidade da compra ({sufixoUnidade()}). Se sobra menos do que comprou, o custo {sufixoPrecoBase(form.unidade_medida)} sobe na mesma proporção (fator de correção).
+                <Text numberOfLines={1} style={maisStyles.dica}>
+                  Na mesma unidade da compra ({sufixoUnidade()}).
                 </Text>
               </>
             )}
@@ -1272,45 +1258,14 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.large }]}>
                 {fraseCustoResultado(precoBase, form.unidade_medida)}
               </Text>
+              {/* Simplificação 12/2026: antes eram mais 2 caixinhas (Aproveitamento /
+                  Perda) + 2 textos longos. Agora uma linha só, mesmos números. */}
               {perdaPercent > 0 && (
-                <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 }}>
-                  já descontando o que vai pro lixo
+                <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 }}>
+                  Já descontando a perda de {perdaPercent.toFixed(0)}% (aproveita {aproveitamento}%)
                 </Text>
               )}
             </View>
-            {perdaPercent > 0 && (
-              <View style={styles.resultBar}>
-                <View style={styles.resultChip}>
-                  <View style={styles.resultChipLabelRow}>
-                    <Text style={styles.resultChipLabel}>Aproveitamento</Text>
-                    <InfoTooltip
-                      title="Aproveitamento"
-                      text="Percentual do que sobra pronto pra uso depois das perdas na limpeza (casca, osso, semente, talo etc). Quanto menor o aproveitamento, maior a perda do ingrediente."
-                      examples={['100% = sem perda', '80% = 20% de perda na limpeza', '50% = metade descartada']}
-                    />
-                  </View>
-                  <Text style={styles.resultChipValue}>{aproveitamento}%</Text>
-                </View>
-                <View style={[styles.resultChip, { backgroundColor: colors.warning + '10' }]}>
-                  <Text style={styles.resultChipLabel}>Perda</Text>
-                  <Text style={[styles.resultChipValue, { color: colors.warning }]}>{perdaPercent.toFixed(0)}%</Text>
-                </View>
-              </View>
-            )}
-            {perdaPercent > 0 && (
-              <Text style={styles.perdaHint}>
-                Perda estimada: {perdaPercent.toFixed(0)}%. O custo real é {fatorCorrecao > 0 ? formatNumberBR(1 / fatorCorrecao, 1) : '-'}x o preço pago
-              </Text>
-            )}
-            {/* APP-17: nota sobre origem dos fatores de perda pré-preenchidos pelo kit */}
-            {perdaPercent > 0 && (
-              <View style={styles.fatorNote}>
-                <Feather name="info" size={12} color={colors.textSecondary} />
-                <Text style={styles.fatorNoteText}>
-                  Fatores de perda baseados em referências do setor (Tabela TACO e literatura de food cost). Ajuste se o seu rendimento real for diferente.
-                </Text>
-              </View>
-            )}
           </>
         ) : (
           <View style={styles.resultEmpty}>
@@ -1321,13 +1276,47 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* Marca — opcional, abaixo da frase de compra (Frase de compra 2026-10) */}
+        {/* Mais opções (recolhido): categoria, marca e histórico de preço */}
+        <TouchableOpacity
+          style={maisStyles.header}
+          onPress={() => setMaisOpcoes(v => !v)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: maisOpcoes }}
+          accessibilityLabel="Mais opções"
+        >
+          <Text style={maisStyles.titulo}>
+            Mais opções <Text style={maisStyles.tituloDica}>(categoria, marca)</Text>
+          </Text>
+          <Feather name={maisOpcoes ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+
+        {maisOpcoes && (
+        <View style={maisStyles.corpo}>
+        {/* Categoria (Frase de compra 2026-10: "Marca" desceu pra baixo da frase) */}
+        <View style={styles.pickerContainer}>
+          <Text style={styles.pickerLabel}>Categoria</Text>
+          <TouchableOpacity style={styles.pickerSelector} onPress={() => { setCatPickerVisible(true); setNovaCatMode(false); }}>
+            {form.categoria_id && (() => {
+                const idx = categorias.findIndex(x => x.id === form.categoria_id);
+                return idx >= 0 ? <View style={[styles.catDot, { backgroundColor: getCategoryColor(idx) }]} /> : null;
+              })()}
+            <Text style={[styles.pickerText, !form.categoria_id && styles.pickerPlaceholder, form.categoria_id && { flex: 1 }]} numberOfLines={1}>
+              {form.categoria_id
+                ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione'; })()
+                : 'Selecione'}
+            </Text>
+            <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Marca — opcional */}
         <InputField
           label="Marca (opcional)"
           value={form.marca}
           onChangeText={(v) => setForm(p => ({ ...p, marca: v }))}
           placeholder="Pode deixar em branco"
-          style={[styles.fieldCompact, { marginTop: spacing.md }]}
+          style={styles.fieldCompact}
         />
 
         {/* Histórico de preços */}
@@ -1408,6 +1397,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               })()}
             </View>
           </View>
+        )}
+
+        </View>
         )}
 
         {/* Salvar (edição) */}
@@ -1672,3 +1664,21 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     </ModalFormWrapper>
   );
 }
+
+// Simplificação 12/2026 — mesmo padrão nos 3 formulários (ingrediente,
+// embalagem, receita base): dica de 1 linha e "Mais opções" recolhido.
+// (Os estilos principais desta tela ficam em styles/materiaPrimaForm.styles.js.)
+const maisStyles = {
+  dica: {
+    fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular,
+    marginBottom: spacing.sm,
+  },
+  header: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: 44, marginTop: spacing.md,
+    borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  titulo: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  tituloDica: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
+  corpo: { paddingTop: spacing.xs },
+};

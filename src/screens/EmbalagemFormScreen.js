@@ -31,6 +31,13 @@ const UNIDADES_EMBALAGEM = [
   { label: 'Rolos', value: 'Rolos' },
 ];
 
+// "por unidade" / "por metro" / "por rolo" na frase do resultado.
+function sufixoUnidadeEmbalagem(unidade) {
+  if (unidade === 'Metros') return 'por metro';
+  if (unidade === 'Rolos') return 'por rolo';
+  return 'por unidade';
+}
+
 export default function EmbalagemFormScreen({ route, navigation }) {
   const editId = route.params?.id;
   // Sessão 28.71: modo modal empilhado (cascata do EntityCreateModal via
@@ -69,6 +76,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const [errors, setErrors] = useState({});
   const [historicoPrecos, setHistoricoPrecos] = useState([]);
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
+  // Simplificação 12/2026: marca, categoria, padrão e histórico ficam em
+  // "Mais opções" (recolhido). Visíveis só nome, preço, quantidade e unidade.
+  const [maisOpcoes, setMaisOpcoes] = useState(false);
   const pendingNavAction = useRef(null);
 
   // Auto-save state
@@ -511,6 +521,80 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           style={styles.fieldCompact}
         />
 
+        {/* Simplificação 12/2026: ordem do que a pessoa tem na mão (quanto
+            pagou, quanto veio, unidade). Marca e categoria foram para
+            "Mais opções". */}
+        {/* Sprint 1 Q11 — o valor é o do PACOTE inteiro, não unitário. */}
+        <InputField
+          label="Preço do pacote (R$)"
+          value={form.preco_embalagem}
+          onChangeText={(v) => { setForm(p => ({ ...p, preco_embalagem: v })); setErrors(p => ({ ...p, preco_embalagem: undefined })); }}
+          keyboardType="decimal-pad"
+          placeholder="Ex: 25,00"
+          error={errors.preco_embalagem}
+          style={styles.fieldCompact}
+        />
+        <Text numberOfLines={1} style={styles.dica}>
+          O valor do pacote inteiro, como está na nota.
+        </Text>
+
+        {/* Quantidade + Unidade */}
+        <View style={rowStyle}>
+          <View style={{ flex: 1 }}>
+            <InputField
+              label="Quantas vêm no pacote"
+              value={form.quantidade}
+              onChangeText={(v) => { setForm(p => ({ ...p, quantidade: v })); setErrors(p => ({ ...p, quantidade: undefined })); }}
+              keyboardType="numeric"
+              placeholder="Ex: 100"
+              error={errors.quantidade}
+              style={styles.fieldCompact}
+            />
+          </View>
+          <View style={{ flex: isMobile ? 1 : 0.7 }}>
+            <PickerSelect
+              label="Unidade"
+              value={form.unidade_medida}
+              onValueChange={(v) => setForm(p => ({ ...p, unidade_medida: v }))}
+              options={UNIDADES_EMBALAGEM.map(u => ({ label: u.label, value: u.value }))}
+              displayValue={form.unidade_medida}
+            />
+          </View>
+        </View>
+
+        {/* Resultado: uma frase só (antes: 3 caixinhas repetindo o que foi digitado) */}
+        {temDadosCalculo ? (
+          <View style={[styles.resultChip, styles.resultChipHighlight, styles.resultadoUnico]}>
+            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.large }]}>
+              Isso dá {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.resultEmpty}>
+            <Feather name="bar-chart-2" size={14} color={colors.disabled} />
+            <Text style={styles.resultEmptyText}>
+              Preencha o preço e a quantidade para ver o custo de cada uma.
+            </Text>
+          </View>
+        )}
+
+        {/* Mais opções (recolhido) */}
+        <TouchableOpacity
+          style={styles.maisOpcoesHeader}
+          onPress={() => setMaisOpcoes(v => !v)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: maisOpcoes }}
+          accessibilityLabel="Mais opções"
+        >
+          <Text style={styles.maisOpcoesTitulo}>
+            Mais opções <Text style={styles.maisOpcoesDica}>(marca, categoria)</Text>
+          </Text>
+          <Feather name={maisOpcoes ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+
+        {maisOpcoes && (
+        <View style={styles.maisOpcoesCorpo}>
         {/* Marca + Categoria */}
         <View style={rowStyle}>
           <View style={{ flex: 1 }}>
@@ -537,92 +621,17 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           </View>
         </View>
 
-        {/* Unidade + Quantidade */}
-        <View style={rowStyle}>
-          <View style={{ flex: isMobile ? 1 : 0.7 }}>
-            <PickerSelect
-              label="Unidade"
-              value={form.unidade_medida}
-              onValueChange={(v) => setForm(p => ({ ...p, unidade_medida: v }))}
-              options={UNIDADES_EMBALAGEM.map(u => ({ label: u.label, value: u.value }))}
-              displayValue={form.unidade_medida}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <InputField
-              label="Quantidade"
-              value={form.quantidade}
-              onChangeText={(v) => { setForm(p => ({ ...p, quantidade: v })); setErrors(p => ({ ...p, quantidade: undefined })); }}
-              keyboardType="numeric"
-              placeholder="Ex: 100"
-              error={errors.quantidade}
-              style={styles.fieldCompact}
-            />
-          </View>
-        </View>
-
-        {/* Sprint 1 Q11 — label + helper text esclarecem que o valor é o do PACOTE inteiro,
-            não unitário. Antes só "Preço Embalagem (R$)" → usuário digitava o valor unitário
-            e via custo absurdamente baixo nos produtos. */}
-        <InputField
-          label="Preço do pacote (R$)"
-          value={form.preco_embalagem}
-          onChangeText={(v) => { setForm(p => ({ ...p, preco_embalagem: v })); setErrors(p => ({ ...p, preco_embalagem: undefined })); }}
-          keyboardType="decimal-pad"
-          placeholder="Ex: 25,00"
-          error={errors.preco_embalagem}
-          style={styles.fieldCompact}
-        />
-        <Text
-          numberOfLines={2}
-          style={{
-            fontSize: 12,
-            color: colors.textSecondary,
-            marginTop: -spacing.xs,
-            marginBottom: spacing.sm,
-            fontFamily: fontFamily.regular,
-            lineHeight: 16,
-          }}
-        >
-          Valor pago no pacote inteiro. O preço por unidade é calculado abaixo.
-        </Text>
-
-        {/* Resultado Calculado */}
-        {temDadosCalculo ? (
-          <View style={styles.resultBar}>
-            <View style={[styles.resultChip, styles.resultChipHighlight]}>
-              <Text style={styles.resultChipLabel}>Preço Unitário</Text>
-              <Text style={[styles.resultChipValue, { color: colors.primary }]}>{formatCurrency(precoUn)}</Text>
-            </View>
-            <View style={styles.resultChip}>
-              <Text style={styles.resultChipLabel}>Pacote</Text>
-              <Text style={styles.resultChipValue}>{formatCurrency(preco)}</Text>
-            </View>
-            <View style={styles.resultChip}>
-              <Text style={styles.resultChipLabel}>Qtd</Text>
-              <Text style={styles.resultChipValue}>{qtd}</Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.resultEmpty}>
-            <Feather name="bar-chart-2" size={14} color={colors.disabled} />
-            <Text style={styles.resultEmptyText}>
-              Preencha os campos para ver o custo calculado.
-            </Text>
-          </View>
-        )}
-
         {/* APP-36 — Definir como embalagem padrão para categorias de produto.
             Design embalagem-delivery-no-produto (2026-09-09): duas linhas de chip,
             uma por canal — a mesma embalagem pode ser padrão de categorias
             diferentes no balcão e no delivery (são leituras/gravações independentes). */}
         {categoriasProduto.length > 0 && (
-          <View style={{ marginTop: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderRadius: borderRadius.md }}>
-            <Text style={{ fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: 4 }}>
-              Definir como padrão para:
+          <View style={{ marginTop: spacing.sm }}>
+            <Text style={{ fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: 2 }}>
+              Usar como padrão para:
             </Text>
-            <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary, marginBottom: spacing.sm, lineHeight: 14 }}>
-              Quando você cadastrar um novo produto nessas categorias, esta embalagem virá pré-selecionada.
+            <Text numberOfLines={1} style={styles.dica}>
+              Já vem marcada nos produtos novos destas categorias.
             </Text>
 
             <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.3 }}>
@@ -755,7 +764,10 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* Excluir */}
+        </View>
+        )}
+
+        {/* Duplicar + Excluir */}
         {editId && (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md, marginTop: spacing.sm }}>
             {isFormComplete(form) && <TouchableOpacity style={[styles.btnDelete, { borderColor: colors.primary + '30' }]} onPress={async () => {
@@ -962,6 +974,22 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.md },
   row: { flexDirection: 'row', gap: spacing.sm },
   fieldCompact: { marginBottom: spacing.sm },
+  // Simplificação 12/2026 — mesmo padrão nos 3 formulários (ingrediente,
+  // embalagem, receita base): dica de 1 linha, resultado em 1 frase e
+  // "Mais opções" recolhido.
+  dica: {
+    fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular,
+    marginTop: -spacing.xs, marginBottom: spacing.sm,
+  },
+  resultadoUnico: { flex: 0, alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.xs },
+  maisOpcoesHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: 44, marginTop: spacing.md,
+    borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  maisOpcoesTitulo: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  maisOpcoesDica: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
+  maisOpcoesCorpo: { paddingTop: spacing.xs },
 
   // Resultado calculado (compacto)
   resultBar: {

@@ -53,6 +53,29 @@ function textoTendencia(t) {
   return `${periodo}, seu faturamento ${t.direcao} ${t.variacaoTexto}% (de ${formatCurrency(t.valorDe)} para ${formatCurrency(t.valorPara)}).`;
 }
 
+// UX 16/12/2026: bloco de detalhe recolhível (fechado por padrão). Para quem
+// acabou de chegar, o resumo no topo basta; gráfico e tabela ficam a um toque.
+function SecaoRecolhivel({ titulo, icone, children }) {
+  const [aberta, setAberta] = useState(false);
+  return (
+    <View style={styles.card}>
+      <TouchableOpacity
+        style={styles.secaoHeader}
+        onPress={() => setAberta(a => !a)}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: aberta }}
+        accessibilityLabel={aberta ? `Recolher ${titulo}` : `Ver ${titulo}`}
+      >
+        <Feather name={icone} size={18} color={colors.textSecondary} style={styles.cardIcon} />
+        <Text style={styles.secaoTitle}>{titulo}</Text>
+        <Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+      </TouchableOpacity>
+      {aberta && <View style={{ marginTop: spacing.sm }}>{children}</View>}
+    </View>
+  );
+}
+
 // Sessão 28.40: prop `embedded` — quando true, renderizado dentro do
 // RelatoriosHubScreen (sem header próprio).
 export default function RelatorioSimplesScreen({ navigation, embedded = false }) {
@@ -366,7 +389,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   function construirTextoResumido() {
     if (!data) return '';
     const linhas = [];
-    linhas.push(`Relatório Precificaí — ${perfilNome || 'Meu Negócio'}`);
+    linhas.push(`Relatório Precificaí · ${perfilNome || 'Meu Negócio'}`);
     linhas.push(new Date().toLocaleDateString('pt-BR'));
     linhas.push('');
 
@@ -403,7 +426,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       linhas.push('');
     }
 
-    linhas.push('Gerado por Precificaí — www.precificaiapp.com');
+    linhas.push('Gerado por Precificaí · www.precificaiapp.com');
     return linhas.join('\n');
   }
 
@@ -531,7 +554,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           <span style="color: #78350f;"> ${escapeHtml(_categoriaAtivaNomeNoPdf)}</span>
         </div>`
       : '';
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório Precificaí — ${escapeHtml(perfilNome)}</title>
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório Precificaí · ${escapeHtml(perfilNome)}</title>
     <style>
       * { box-sizing: border-box; }
       body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; max-width: 820px; margin: 0 auto; padding: 24px; color: #1f2937; background: #f9fafb; }
@@ -556,7 +579,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     </style></head><body>
     <div class="header">
       <h1>Precificaí</h1>
-      <p class="sub">${escapeHtml(perfilNome)} — Relatório de gestão</p>
+      <p class="sub">${escapeHtml(perfilNome)} · Relatório de gestão</p>
       <p class="date">Gerado em ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
     </div>
     ${filtroCatHtml}
@@ -729,35 +752,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         </View>
       )}
 
-      {/* Download button (web: impressão / app: PDF no compartilhar) */}
-      {(
-        <TouchableOpacity
-          style={styles.downloadBtn}
-          activeOpacity={0.7}
-          onPress={baixarRelatorio}
-          accessibilityRole="button"
-          accessibilityLabel="Baixar relatório completo em PDF"
-        >
-          <Feather name="download" size={16} color="#fff" />
-          <Text style={styles.downloadBtnText}>{Platform.OS === 'web' ? 'Baixar Relatório Completo' : 'Relatório completo em PDF'}</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Share button (mobile-only) */}
-      {Platform.OS !== 'web' && (
-        <TouchableOpacity
-          style={styles.downloadBtn}
-          activeOpacity={0.7}
-          onPress={handleShare}
-          accessibilityRole="button"
-          accessibilityLabel="Compartilhar resumo do relatório"
-        >
-          <Feather name="share-2" size={16} color="#fff" />
-          <Text style={styles.downloadBtnText}>Compartilhar resumo</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Resumo Geral */}
+      {/* Falta dado para o resumo */}
       {!data.resumo && (
         <EmptyState
           icon="file-text"
@@ -768,43 +763,167 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         />
       )}
 
+      {/* UX 16/12/2026: UM resumo no topo (frase + número). O detalhe vem
+          depois, recolhido. O "ponto de equilíbrio" virou a 2ª linha daqui. */}
       {data.resumo && (
-        <View style={[styles.card, styles.cardResumo]}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.primary + '15' }]}>
-              <Feather name="pie-chart" size={18} color={colors.primary} />
-            </View>
-            <Text style={styles.cardTitle}>Resumo Geral</Text>
-          </View>
-          <Text style={styles.cardText}>
-            De cada{' '}
-            <Text style={styles.highlight}>R$ 10,00</Text>
-            {' '}que entra no seu caixa:
+        <View style={styles.hero}>
+          <Text style={styles.heroLabel}>De cada R$ 10,00 que você vende</Text>
+          <Text style={[styles.heroValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
+            {data.resumo.lucroPositivo ? `sobram R$ ${data.resumo.lucro}` : `faltam R$ ${data.resumo.lucro}`}
           </Text>
+          {data.pontoEquilibrio && (
+            <Text style={styles.heroHint}>
+              Para não ter prejuízo, venda pelo menos{' '}
+              <Text style={styles.strong}>{formatCurrency(data.pontoEquilibrio.valorDiario)}</Text> por dia
+              {data.pontoEquilibrio.produtoNome
+                ? ` (${data.pontoEquilibrio.qtdProduto} un. de ${data.pontoEquilibrio.produtoNome}).`
+                : '.'}
+            </Text>
+          )}
+        </View>
+      )}
+      {!data.resumo && data.pontoEquilibrio && (
+        <View style={styles.hero}>
+          <Text style={styles.heroHint}>
+            Para não ter prejuízo, venda pelo menos{' '}
+            <Text style={styles.strong}>{formatCurrency(data.pontoEquilibrio.valorDiario)}</Text> por dia.
+          </Text>
+        </View>
+      )}
+
+      {/* Atenção: o que fazer agora vem logo depois do resumo */}
+      {data.atencao.length > 0 && (
+        <View style={[styles.card, data.atencao.some(vendeNoPrejuizo) ? styles.cardError : styles.cardWarning]}>
+          <View style={styles.cardHeader}>
+            <Feather name="alert-triangle" size={18} color={colors.warning} style={styles.cardIcon} />
+            <Text style={styles.cardTitle}>Revise estes preços</Text>
+          </View>
+          {data.atencao.slice(0, 5).map(p => {
+            return (
+              <View key={p.id} style={styles.insightRow}>
+                <Text style={styles.cardText}>
+                  {vendeNoPrejuizo(p) ? (
+                    <>
+                      <Text style={styles.highlightError}>{p.nome}</Text>: você perde{' '}
+                      <Text style={styles.highlightError}>{formatCurrency(Math.abs(p.lucro))}</Text> a cada venda.
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.highlightWarning}>{p.nome}</Text> {frasePoucaMargem(p)}
+                    </>
+                  )}
+                  {deveSugerirAumento(p) ? (
+                    <>
+                      {' '}O preço sugerido é{' '}
+                      <Text style={styles.highlightWarning}>{formatCurrency(p.precoSugerido)}</Text>
+                      {' '}(hoje: {formatCurrency(p.precoVenda)}).
+                    </>
+                  ) : ' Revise os custos e o preço desse produto.'}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Melhores Produtos */}
+      {data.melhores.length > 0 && (
+        <View style={[styles.card, styles.cardSuccess]}>
+          <View style={styles.cardHeader}>
+            <Feather name="award" size={18} color={colors.success} style={styles.cardIcon} />
+            <Text style={styles.cardTitle}>Seus melhores produtos</Text>
+          </View>
+          {data.melhores.map((p, i) => (
+            <View key={p.id} style={styles.insightRow}>
+              <Text style={styles.cardText}>
+                {i === 0 ? (
+                  <>
+                    O <Text style={styles.highlightSuccess}>{p.nome}</Text> é seu campeão: você ganha{' '}
+                    <Text style={styles.highlightSuccess}>{formatCurrency(p.margemReais)}</Text> a cada unidade vendida
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.highlightSuccess}>{p.nome}</Text>: lucro de{' '}
+                    <Text style={styles.highlightSuccess}>{formatCurrency(p.margemReais)}</Text> por unidade
+                  </>
+                )}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Tendência: dois meses reais do Financeiro; 0% é neutro, sem projeção */}
+      {data.tendencia && (() => {
+        const t = data.tendencia;
+        const tom = t.direcao === 'subiu'
+          ? { cor: colors.success, destaque: styles.highlightSuccess, icone: 'trending-up' }
+          : t.direcao === 'desceu'
+            ? { cor: colors.error, destaque: styles.highlightError, icone: 'trending-down' }
+            : { cor: colors.primary, destaque: styles.strong, icone: 'minus' };
+        return (
+          <View style={styles.card}>
+            <View style={styles.lineRow}>
+              <Feather name={tom.icone} size={18} color={tom.cor} style={styles.cardIcon} />
+              <Text style={[styles.cardText, { flex: 1 }]}>
+                De {t.mesDe} para {t.mesPara}, você vendeu{' '}
+                {t.direcao === 'estavel' ? (
+                  <>
+                    <Text style={tom.destaque}>o mesmo</Text> ({formatCurrency(t.valorPara)}).
+                  </>
+                ) : (
+                  <>
+                    <Text style={tom.destaque}>{t.variacaoTexto}% {t.direcao === 'subiu' ? 'a mais' : 'a menos'}</Text>
+                    {' '}({formatCurrency(t.valorDe)} para {formatCurrency(t.valorPara)}).
+                  </>
+                )}
+              </Text>
+            </View>
+          </View>
+        );
+      })()}
+
+      {/* Delivery vs Balcão */}
+      {data.deliveryInsight && (
+        <View style={styles.card}>
+          <View style={styles.lineRow}>
+            <Feather name="truck" size={18} color={colors.warning} style={styles.cardIcon} />
+            <Text style={[styles.cardText, { flex: 1 }]}>
+              No iFood, seu <Text style={styles.strong}>{data.deliveryInsight.produto}</Text> rende{' '}
+              <Text style={styles.highlightWarning}>{data.deliveryInsight.percentMenos}%</Text> menos que no balcão por causa das taxas.
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* ── Detalhes (recolhidos) ─────────────────────────────────────── */}
+
+      {data.resumo && (
+        <SecaoRecolhivel titulo="Para onde vai o dinheiro" icone="pie-chart">
           <View style={styles.breakdownList}>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: colors.coral }]} />
               <Text style={styles.breakdownText}>
-                <Text style={styles.breakdownValue}>R$ {data.resumo.ingredientes}</Text> vai pra ingredientes
+                <Text style={styles.strong}>R$ {data.resumo.ingredientes}</Text> vai pra ingredientes
               </Text>
             </View>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: colors.accent }]} />
               <Text style={styles.breakdownText}>
-                <Text style={styles.breakdownValue}>R$ {data.resumo.fixas}</Text> vai pra custos do mês
+                <Text style={styles.strong}>R$ {data.resumo.fixas}</Text> vai pra custos do mês
               </Text>
             </View>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: colors.purple }]} />
               <Text style={styles.breakdownText}>
-                <Text style={styles.breakdownValue}>R$ {data.resumo.variaveis}</Text> vai pra custos por venda
+                <Text style={styles.strong}>R$ {data.resumo.variaveis}</Text> vai pra custos por venda
               </Text>
             </View>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: data.resumo.lucroPositivo ? colors.success : colors.error }]} />
               <Text style={styles.breakdownText}>
                 {data.resumo.lucroPositivo ? 'e sobram ' : 'e faltam '}
-                <Text style={[styles.breakdownValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
+                <Text style={[styles.strong, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
                   R$ {data.resumo.lucro}
                 </Text>
                 {data.resumo.lucroPositivo ? ' de lucro' : ' (prejuízo)'}
@@ -840,64 +959,42 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                   />
                   {slices.map((s, i) => s.pct >= 0.04 && (
                     <View key={i} style={{ position: 'absolute', left: labelPositions[i].x - 18, top: labelPositions[i].y - 8, width: 36, alignItems: 'center' }}>
-                      <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, fontWeight: '700', color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }}>
+                      <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }}>
                         {labelPositions[i].pctStr}%
                       </Text>
                     </View>
                   ))}
                 </View>
-                <View style={styles.chartLegend}>
-                  {[
-                    { label: 'Custo dos ingredientes', color: colors.coral, pct: formatNumberBR(data.resumo.percIng * 100, 1) },
-                    { label: 'Custos do mês', color: colors.accent, pct: formatNumberBR(data.resumo.percFixas * 100, 1) },
-                    { label: 'Custos por venda', color: colors.purple, pct: formatNumberBR(data.resumo.percVar * 100, 1) },
-                    { label: data.resumo.lucroPositivo ? 'Lucro' : 'Prejuízo', color: data.resumo.lucroPositivo ? colors.success : colors.error, pct: formatNumberBR(Math.abs(data.resumo.percLucro) * 100, 1) },
-                  ].map(item => (
-                    <View key={item.label} style={styles.chartLegendItem}>
-                      <View style={[styles.chartLegendDot, { backgroundColor: item.color }]} />
-                      <Text style={styles.chartLegendText}>{item.label}: {item.pct}%</Text>
-                    </View>
-                  ))}
-                </View>
                 {data.resumo.fatMedio > 0 && (
                   <Text style={styles.chartCaption}>
-                    Base: faturamento médio de {formatCurrency(data.resumo.fatMedio)}/mês
+                    Base: você vende em média {formatCurrency(data.resumo.fatMedio)} por mês
                   </Text>
                 )}
               </View>
             );
           })()}
-        </View>
+        </SecaoRecolhivel>
       )}
 
       {/* Sessão 28.8 — Precificação detalhada por produto */}
       {data.precificacao && data.precificacao.length > 0 && (
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.primary + '15' }]}>
-              <Feather name="dollar-sign" size={18} color={colors.primary} />
-            </View>
-            <Text style={styles.cardTitle}>Precificação por Produto</Text>
-          </View>
-          <Text style={styles.cardText}>
-            {data.precificacao.length} produto{data.precificacao.length === 1 ? '' : 's'} com preço de venda. Toque em cada linha para editar.
-          </Text>
+        <SecaoRecolhivel titulo={`Preço de cada produto (${data.precificacao.length})`} icone="tag">
+          <Text style={styles.mutedText}>Toque num produto para editar.</Text>
 
           {/* Cabeçalho da tabela (só desktop) */}
           {Platform.OS === 'web' && (
             <View style={styles.precHeader}>
               <Text style={[styles.precHeaderText, { flex: 2 }]}>Produto</Text>
-              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Custo dos ingredientes</Text>
+              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Ingredientes</Text>
               <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Preço</Text>
               <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Lucro</Text>
-              <Text style={[styles.precHeaderText, { flex: 0.8, textAlign: 'right' }]}>Margem</Text>
+              <Text style={[styles.precHeaderText, { flex: 0.8, textAlign: 'right' }]}>Lucro %</Text>
             </View>
           )}
 
           {data.precificacao.map((p, idx) => {
             const margemPos = !isMargemBaixa(p.margem, data.margemMeta);
             const margemAlerta = !margemPos && p.margem >= 0;
-            const margemNeg = p.margem < 0;
             const corMargem = margemPos ? colors.success : margemAlerta ? colors.warning : colors.error;
 
             // Layout desktop: linha de tabela
@@ -920,251 +1017,59 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                     {p.nome}
                   </Text>
                   <Text style={[styles.precCell, { flex: 1, textAlign: 'right' }]}>{formatCurrency(p.cmv)}</Text>
-                  <Text style={[styles.precCell, { flex: 1, textAlign: 'right', fontWeight: '600' }]}>{formatCurrency(p.precoVenda)}</Text>
+                  <Text style={[styles.precCell, { flex: 1, textAlign: 'right' }]}>{formatCurrency(p.precoVenda)}</Text>
                   <Text style={[styles.precCell, { flex: 1, textAlign: 'right', color: p.lucro >= 0 ? colors.success : colors.error }]}>{formatCurrency(p.lucro)}</Text>
-                  <Text style={[styles.precCell, { flex: 0.8, textAlign: 'right', color: corMargem, fontWeight: '600' }]}>{formatPercent(p.margem)}</Text>
+                  <Text style={[styles.precCell, { flex: 0.8, textAlign: 'right', color: corMargem }]}>{formatPercent(p.margem)}</Text>
                 </TouchableOpacity>
               );
             }
-            // Layout mobile: card empilhado
+            // Layout mobile: linha simples (sem caixa dentro da caixa)
             return (
               <TouchableOpacity
                 key={p.id}
-                style={styles.precCardMobile}
+                style={[styles.precCardMobile, idx === 0 && { borderTopWidth: 0 }]}
                 activeOpacity={0.7}
                 onPress={() => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openProductEdit: p.id } })}
                 accessibilityRole="button"
                 accessibilityLabel={`Editar ${p.nome}`}
               >
                 <View style={styles.precCardHeader}>
-                  <Text
-                    style={styles.precCardTitle}
-                    numberOfLines={2}
-                    {...(Platform.OS === 'web' ? { title: p.nome } : {})}
-                  >{p.nome}</Text>
-                  <View style={[styles.precMargemBadge, { backgroundColor: corMargem + '15' }]}>
-                    <Text style={[styles.precMargemBadgeText, { color: corMargem }]}>{formatPercent(p.margem)}</Text>
-                  </View>
+                  <Text style={styles.precCardTitle} numberOfLines={2}>{p.nome}</Text>
+                  <Text style={[styles.precCardItemValue, { color: corMargem }]}>{formatPercent(p.margem)} de lucro</Text>
                 </View>
-                <View style={styles.precCardGrid}>
-                  <View style={styles.precCardItem}>
-                    <Text style={styles.precCardItemLabel}>Custo dos ingredientes</Text>
-                    <Text style={styles.precCardItemValue}>{formatCurrency(p.cmv)}</Text>
-                  </View>
-                  <View style={styles.precCardItem}>
-                    <Text style={styles.precCardItemLabel}>Preço Venda</Text>
-                    <Text style={[styles.precCardItemValue, { fontWeight: '700' }]}>{formatCurrency(p.precoVenda)}</Text>
-                  </View>
-                  <View style={styles.precCardItem}>
-                    <Text style={styles.precCardItemLabel}>Lucro/un</Text>
-                    <Text style={[styles.precCardItemValue, { color: p.lucro >= 0 ? colors.success : colors.error }]}>{formatCurrency(p.lucro)}</Text>
-                  </View>
-                  <View style={styles.precCardItem}>
-                    <Text style={styles.precCardItemLabel}>Multiplicador do custo</Text>
-                    <Text style={styles.precCardItemValue}>{p.markup ? formatNumberBR(p.markup, 2) + '×' : '—'}</Text>
-                  </View>
-                </View>
+                <Text style={styles.mutedText}>
+                  Vende por {formatCurrency(p.precoVenda)} · ingredientes {formatCurrency(p.cmv)} · lucro{' '}
+                  <Text style={{ color: p.lucro >= 0 ? colors.success : colors.error }}>{formatCurrency(p.lucro)}</Text>
+                  {p.markup ? ` · ${formatNumberBR(p.markup, 2)}× o custo` : ''}
+                </Text>
               </TouchableOpacity>
             );
           })}
-        </View>
+        </SecaoRecolhivel>
       )}
-
-      {/* Melhores Produtos */}
-      {data.melhores.length > 0 && (
-        <View style={[styles.card, styles.cardSuccess]}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.success + '15' }]}>
-              <Feather name="award" size={18} color={colors.success} />
-            </View>
-            <Text style={styles.cardTitle}>Seus Melhores Produtos</Text>
-          </View>
-          {data.melhores.map((p, i) => (
-            <View key={p.id} style={styles.insightRow}>
-              <Feather
-                name="check-circle"
-                size={16}
-                color={colors.success}
-                style={{ marginRight: 8, marginTop: 2 }}
-              />
-              <Text style={styles.cardText}>
-                {i === 0 ? (
-                  <>
-                    O <Text style={styles.highlightSuccess}>{p.nome}</Text> é seu campeão: você ganha{' '}
-                    <Text style={styles.highlightSuccess}>{formatCurrency(p.margemReais)}</Text> a cada unidade vendida
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.highlightSuccess}>{p.nome}</Text>: lucro de{' '}
-                    <Text style={styles.highlightSuccess}>{formatCurrency(p.margemReais)}</Text> por unidade
-                  </>
-                )}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Atenção */}
-      {data.atencao.length > 0 && (
-        <View style={[styles.card, data.atencao.some(vendeNoPrejuizo) ? styles.cardError : styles.cardWarning]}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.warning + '15' }]}>
-              <Feather name="alert-triangle" size={18} color={colors.warning} />
-            </View>
-            <Text style={styles.cardTitle}>Atenção!</Text>
-          </View>
-          {data.atencao.slice(0, 5).map(p => {
-            return (
-              <View key={p.id} style={styles.insightRow}>
-                <Feather
-                  name="alert-circle"
-                  size={16}
-                  color={vendeNoPrejuizo(p) ? colors.error : colors.warning}
-                  style={{ marginRight: 8, marginTop: 2 }}
-                />
-                <Text style={styles.cardText}>
-                  {vendeNoPrejuizo(p) ? (
-                    <>
-                      <Text style={styles.highlightError}>{p.nome}</Text>: você perde{' '}
-                      <Text style={styles.highlightError}>{formatCurrency(Math.abs(p.lucro))}</Text> a cada venda.
-                    </>
-                  ) : (
-                    <>
-                      <Text style={styles.highlightWarning}>{p.nome}</Text> {frasePoucaMargem(p)}
-                    </>
-                  )}
-                  {deveSugerirAumento(p) ? (
-                    <>
-                      {' '}O preço sugerido é{' '}
-                      <Text style={styles.highlightWarning}>{formatCurrency(p.precoSugerido)}</Text>
-                      {' '}(hoje: {formatCurrency(p.precoVenda)}).
-                    </>
-                  ) : ' Revise os custos e o preço desse produto.'}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      {/* Ponto de Equilíbrio */}
-      {data.pontoEquilibrio && (
-        <View style={[styles.card]}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.accent + '15' }]}>
-              <Feather name="target" size={18} color={colors.accent} />
-            </View>
-            <Text style={[styles.cardTitle, { letterSpacing: 0.5 }]}>Ponto de Equilíbrio Traduzido</Text>
-          </View>
-          <View style={styles.insightRow}>
-            <Feather name="info" size={16} color={colors.accent} style={{ marginRight: 8, marginTop: 2 }} />
-            <Text style={styles.cardText}>
-              Você precisa vender pelo menos{' '}
-              <Text style={styles.highlightAccent}>{formatCurrency(data.pontoEquilibrio.valorDiario)}</Text>
-              {' '}por dia para não ter prejuízo.
-              {data.pontoEquilibrio.produtoNome ? (
-                <>
-                  {' '}Isso equivale a{' '}
-                  <Text style={styles.highlightAccent}>{data.pontoEquilibrio.qtdProduto}</Text>
-                  {' '}unidades de {data.pontoEquilibrio.produtoNome} por dia.
-                </>
-              ) : null}
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {/* Delivery vs Balcão */}
-      {data.deliveryInsight && (
-        <View style={[styles.card, styles.cardWarning]}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.warning + '15' }]}>
-              <Feather name="truck" size={18} color={colors.warning} />
-            </View>
-            <Text style={styles.cardTitle}>Delivery vs Balcão</Text>
-          </View>
-          <View style={styles.insightRow}>
-            <Feather name="alert-circle" size={16} color={colors.warning} style={{ marginRight: 8, marginTop: 2 }} />
-            <Text style={styles.cardText}>
-              No iFood, seu <Text style={styles.highlightWarning}>{data.deliveryInsight.produto}</Text> rende{' '}
-              <Text style={styles.highlightWarning}>{data.deliveryInsight.percentMenos}%</Text> menos que no balcão por causa das taxas
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {/* Tendência: dois meses reais do Financeiro; 0% é neutro, sem projeção */}
-      {data.tendencia && (() => {
-        const t = data.tendencia;
-        const tom = t.direcao === 'subiu'
-          ? { cor: colors.success, card: styles.cardSuccess, destaque: styles.highlightSuccess, icone: 'trending-up' }
-          : t.direcao === 'desceu'
-            ? { cor: colors.error, card: styles.cardError, destaque: styles.highlightError, icone: 'trending-down' }
-            : { cor: colors.primary, card: null, destaque: styles.highlightNeutral, icone: 'minus' };
-        return (
-          <View style={[styles.card, tom.card]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.iconCircle, { backgroundColor: tom.cor + '15' }]}>
-                <Feather name={tom.icone} size={18} color={tom.cor} />
-              </View>
-              <Text style={styles.cardTitle}>Tendência</Text>
-            </View>
-            <View style={styles.insightRow}>
-              <Feather name="activity" size={16} color={tom.cor} style={{ marginRight: 8, marginTop: 2 }} />
-              <Text style={styles.cardText}>
-                De {t.mesDe} para {t.mesPara}, seu faturamento{' '}
-                {t.direcao === 'estavel' ? (
-                  <>
-                    ficou <Text style={tom.destaque}>estável</Text> em {formatCurrency(t.valorPara)}.
-                  </>
-                ) : (
-                  <>
-                    {t.direcao}{' '}
-                    <Text style={tom.destaque}>{t.variacaoTexto}%</Text>
-                    {' '}(de {formatCurrency(t.valorDe)} para {formatCurrency(t.valorPara)}).
-                  </>
-                )}
-              </Text>
-            </View>
-          </View>
-        );
-      })()}
-
-      {/* Sessão 28.8 — Histórico de Faturamento removido daqui.
-          Visualização disponível em Painel/Financeiro (evita duplicação
-          de informação financeira no relatório de precificação). */}
 
       {/* Top 5 Produtos por Lucro */}
       {data.topProdutos && data.topProdutos.length > 0 && (() => {
         const maxL = Math.max(...data.topProdutos.map(p => p.lucro)) || 1;
         return (
-          <View style={[styles.card]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.success + '15' }]}>
-                <Feather name="trending-up" size={18} color={colors.success} />
-              </View>
-              <Text style={styles.cardTitle}>Top {data.topProdutos.length} por Lucro</Text>
-            </View>
-            <View style={{ marginTop: spacing.sm }}>
-              {data.topProdutos.map((p, i) => {
-                const pct = (p.lucro / maxL) * 100;
-                return (
-                  <View key={i} style={styles.hbarRow}>
-                    <Text
-                      style={styles.hbarName}
-                      numberOfLines={1}
-                      {...(Platform.OS === 'web' ? { title: p.nome } : {})}
-                    >{p.nome}</Text>
-                    <View style={styles.hbarTrack}>
-                      <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: colors.success }]} />
-                    </View>
-                    <Text style={styles.hbarValue}>{formatCurrency(p.lucro)}</Text>
+          <SecaoRecolhivel titulo="Os que mais dão lucro" icone="trending-up">
+            {data.topProdutos.map((p, i) => {
+              const pct = (p.lucro / maxL) * 100;
+              return (
+                <View key={i} style={styles.hbarRow}>
+                  <Text
+                    style={styles.hbarName}
+                    numberOfLines={1}
+                    {...(Platform.OS === 'web' ? { title: p.nome } : {})}
+                  >{p.nome}</Text>
+                  <View style={styles.hbarTrack}>
+                    <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: colors.success }]} />
                   </View>
-                );
-              })}
-            </View>
-          </View>
+                  <Text style={styles.hbarValue}>{formatCurrency(p.lucro)}</Text>
+                </View>
+              );
+            })}
+          </SecaoRecolhivel>
         );
       })()}
 
@@ -1172,32 +1077,49 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {data.margemPorCategoria && data.margemPorCategoria.length > 0 && (() => {
         const maxM = Math.max(...data.margemPorCategoria.map(c => Math.abs(c.margem))) || 1;
         return (
-          <View style={[styles.card]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.accent + '15' }]}>
-                <Feather name="layers" size={18} color={colors.accent} />
-              </View>
-              <Text style={styles.cardTitle}>Margem Média por Categoria</Text>
-            </View>
-            <View style={{ marginTop: spacing.sm }}>
-              {data.margemPorCategoria.map((c, i) => {
-                const pct = (Math.abs(c.margem) / maxM) * 100;
-                const positiva = c.margem >= 0;
-                return (
-                  <View key={i} style={styles.hbarRow}>
-                    <Text style={styles.hbarName} numberOfLines={1}>{c.nome}</Text>
-                    <View style={styles.hbarTrack}>
-                      <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: positiva ? colors.accent : colors.error }]} />
-                    </View>
-                    <Text style={styles.hbarValue}>{formatPercent(c.margem)}</Text>
+          <SecaoRecolhivel titulo="Lucro por categoria" icone="layers">
+            {data.margemPorCategoria.map((c, i) => {
+              const pct = (Math.abs(c.margem) / maxM) * 100;
+              const positiva = c.margem >= 0;
+              return (
+                <View key={i} style={styles.hbarRow}>
+                  <Text style={styles.hbarName} numberOfLines={1}>{c.nome}</Text>
+                  <View style={styles.hbarTrack}>
+                    <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: positiva ? colors.accent : colors.error }]} />
                   </View>
-                );
-              })}
-            </View>
-          </View>
+                  <Text style={styles.hbarValue}>{formatPercent(c.margem)}</Text>
+                </View>
+              );
+            })}
+          </SecaoRecolhivel>
         );
       })()}
 
+      {/* Baixar / compartilhar: ações secundárias, no fim da página */}
+      <View style={styles.actionsRow}>
+        <TouchableOpacity
+          style={styles.downloadBtn}
+          activeOpacity={0.7}
+          onPress={baixarRelatorio}
+          accessibilityRole="button"
+          accessibilityLabel="Baixar relatório completo em PDF"
+        >
+          <Feather name="download" size={16} color={colors.primary} />
+          <Text style={styles.downloadBtnText}>Baixar PDF</Text>
+        </TouchableOpacity>
+        {Platform.OS !== 'web' && (
+          <TouchableOpacity
+            style={styles.downloadBtn}
+            activeOpacity={0.7}
+            onPress={handleShare}
+            accessibilityRole="button"
+            accessibilityLabel="Compartilhar resumo do relatório"
+          >
+            <Feather name="share-2" size={16} color={colors.primary} />
+            <Text style={styles.downloadBtnText}>Compartilhar</Text>
+          </TouchableOpacity>
+        )}
+      </View>
       <View style={{ height: 40 }} />
     </ScrollView>
   );
@@ -1242,7 +1164,7 @@ const styles = StyleSheet.create({
     minHeight: 4,
   },
   barLabel: {
-    fontSize: 11,
+    fontSize: 13,
     color: colors.textSecondary,
     fontFamily: fontFamily.regular,
     marginTop: 4,
@@ -1259,7 +1181,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   precHeaderText: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.textSecondary,
@@ -1280,55 +1202,25 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     color: colors.text,
   },
+  // UX 16/12/2026: linha com divisória (antes: caixa dentro do card).
   precCardMobile: {
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.sm,
-    padding: 12,
-    marginTop: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   precCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 4,
     gap: 8,
   },
   precCardTitle: {
     flex: 1,
-    fontSize: 14,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  precMargemBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  precMargemBadgeText: {
-    fontSize: 11,
+    fontSize: fonts.regular,
     fontFamily: fontFamily.semiBold,
-    fontWeight: '700',
-  },
-  precCardGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  precCardItem: {
-    flex: 1,
-    minWidth: '47%',
-    paddingVertical: 4,
-  },
-  precCardItemLabel: {
-    fontSize: 11,
-    fontFamily: fontFamily.medium,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    marginBottom: 2,
+    fontWeight: '600',
+    color: colors.text,
   },
   precCardItemValue: {
     fontSize: 13,
@@ -1343,7 +1235,7 @@ const styles = StyleSheet.create({
   },
   hbarName: {
     width: 90,
-    fontSize: fonts.tiny,
+    fontSize: 13,
     color: colors.text,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
@@ -1362,30 +1254,37 @@ const styles = StyleSheet.create({
   hbarValue: {
     width: 70,
     textAlign: 'right',
-    fontSize: fonts.tiny,
+    fontSize: 13,
     color: colors.textSecondary,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
   },
 
   // Download button
+  // UX 16/12/2026: ações secundárias (contorno) no fim da página.
+  actionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
   downloadBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.primary,
     borderRadius: borderRadius.md,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    marginBottom: spacing.md,
-    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
   },
   downloadBtnText: {
     fontSize: fonts.regular,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.primary,
   },
 
   // Loading / Empty
@@ -1404,14 +1303,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     marginTop: spacing.md,
-    fontSize: fonts.large,
+    fontSize: fonts.regular,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,
   },
   emptyDesc: {
     marginTop: spacing.xs,
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     textAlign: 'center',
@@ -1431,7 +1330,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   headerSub: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     marginTop: spacing.xs,
@@ -1448,39 +1347,75 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 4,
     elevation: 2,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.primary,
   },
-  cardResumo: {
-    borderLeftColor: colors.primary,
+  // UX 16/12/2026: resumo único no topo (frase + número).
+  hero: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  heroLabel: {
+    fontSize: fonts.regular,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+  },
+  heroValue: {
+    fontSize: fonts.title,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  heroHint: {
+    fontSize: fonts.regular,
+    fontFamily: fontFamily.regular,
+    color: colors.text,
+    lineHeight: 22,
+    marginTop: spacing.sm,
+  },
+  strong: {
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  mutedText: {
+    fontSize: 13,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  cardIcon: { marginRight: spacing.sm },
+  lineRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  secaoHeader: { flexDirection: 'row', alignItems: 'center' },
+  secaoTitle: {
+    flex: 1,
+    fontSize: fonts.regular,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
+    color: colors.text,
   },
   cardSuccess: {
+    borderLeftWidth: 4,
     borderLeftColor: colors.success,
   },
   cardWarning: {
+    borderLeftWidth: 4,
     borderLeftColor: colors.warning,
   },
   cardError: {
+    borderLeftWidth: 4,
     borderLeftColor: colors.error,
   },
 
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.sm + 4,
-  },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.sm,
+    marginBottom: spacing.sm,
   },
   cardTitle: {
-    fontSize: fonts.large,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontSize: fonts.regular,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.text,
     flex: 1,
   },
@@ -1515,11 +1450,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     flex: 1,
   },
-  breakdownValue: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
-    color: colors.text,
-  },
 
   // Insight row
   insightRow: {
@@ -1529,36 +1459,20 @@ const styles = StyleSheet.create({
   },
 
   // Highlights
-  highlight: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
-    color: colors.primary,
-    fontSize: fonts.large,
-  },
   highlightSuccess: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.success,
   },
   highlightWarning: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.warning,
   },
-  highlightAccent: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
-    color: colors.accent,
-  },
   highlightError: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.error,
-  },
-  highlightNeutral: {
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
-    color: colors.text,
   },
 
   // Pie chart
@@ -1574,28 +1488,8 @@ const styles = StyleSheet.create({
     height: 160,
     borderRadius: 80,
   },
-  chartLegend: {
-    marginTop: spacing.md,
-    alignSelf: 'stretch',
-  },
-  chartLegendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  chartLegendDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 8,
-  },
-  chartLegendText: {
-    fontSize: fonts.small,
-    fontFamily: fontFamily.medium,
-    color: colors.text,
-  },
   chartCaption: {
-    fontSize: fonts.tiny,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     fontStyle: 'italic',
@@ -1610,7 +1504,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   errorBannerText: {
-    flex: 1, fontSize: fonts.small, color: colors.error,
+    flex: 1, fontSize: 13, color: colors.error,
     fontFamily: fontFamily.regular,
   },
   errorBannerBtn: {
@@ -1619,7 +1513,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   errorBannerBtnText: {
-    fontSize: fonts.tiny, color: '#fff',
+    fontSize: 13, color: '#fff',
     fontFamily: fontFamily.semiBold, fontWeight: '600',
   },
 
@@ -1641,7 +1535,7 @@ const styles = StyleSheet.create({
     width: 6, height: 6, borderRadius: 3, marginRight: 4,
   },
   filtroTexto: {
-    fontSize: 11, fontWeight: '600', color: colors.text, maxWidth: 90,
+    fontSize: 13, fontWeight: '600', color: colors.text, maxWidth: 90,
     fontFamily: fontFamily.semiBold,
   },
   filtroTextoAtivo: { color: '#fff' },
@@ -1659,7 +1553,7 @@ const styles = StyleSheet.create({
   },
   filtroAtivoText: {
     flex: 1,
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.text,
   },
@@ -1680,7 +1574,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary + '40',
   },
   filtroLimparText: {
-    fontSize: fonts.tiny,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.primary,
@@ -1702,7 +1596,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary + '40',
   },
   clearFilterBtnText: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.primary,

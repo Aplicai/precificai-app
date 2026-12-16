@@ -346,6 +346,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   // Collapsible section
   const [showInfoAdicionais, setShowInfoAdicionais] = useState(false);
+  // Celular: os números do custo ficam recolhidos em "Ver detalhes do custo".
+  const [showDetalhesCusto, setShowDetalhesCusto] = useState(false);
 
   // Delete modal
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -1086,7 +1088,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return Alert.alert(
         'Não dá pra salvar ainda',
-        'Não conseguimos carregar a ficha deste produto. Toque em "Tentar novamente" no topo da tela — nada foi apagado.'
+        'Não conseguimos carregar a ficha deste produto. Toque em "Tentar novamente" no topo da tela. Nada foi apagado.'
       );
     }
     const errs = validateForm(form);
@@ -1169,7 +1171,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           for (const id of newEmbIds) { try { await db.runAsync('DELETE FROM produto_embalagens WHERE id = ?', [id]); } catch (_) {} }
           allowExit.current = false;
           if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.salvar.rollback]', insertErr);
-          Alert.alert('Não foi possível salvar', 'Sua receita anterior foi mantida — tente de novo.');
+          Alert.alert('Não foi possível salvar', 'Sua receita anterior foi mantida. Tente de novo.');
           return; // NÃO navega
         }
         // Todos os inserts OK → apaga as linhas ANTIGAS uma a uma.
@@ -1295,15 +1297,217 @@ export default function ProdutoFormScreen({ route, navigation }) {
       <TelaComTeclado>
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, isDesktop && { maxWidth: 960, alignSelf: 'center', width: '100%' }]} keyboardShouldPersistTaps="handled">
         <CargaErroBanner
-          mensagem={erroCarga ? 'Não conseguimos carregar a ficha deste produto. Salvar fica bloqueado até carregar — nada foi apagado.' : null}
+          mensagem={erroCarga ? 'Não conseguimos carregar a ficha deste produto. Salvar fica bloqueado até carregar. Nada foi apagado.' : null}
           onRetry={loadProduto}
         />
         <SomenteLeituraFaixa />
         <View style={isDesktop ? styles.desktopRow : undefined}>
         <View style={isDesktop ? styles.desktopLeftCol : undefined}>
-        {/* Bloco 1: Informações do Produto */}
-        <Card title="Informações do Produto">
-          <InputField label="Nome do Produto *" value={form.nome} onChangeText={(v) => { setForm(p => ({ ...p, nome: v })); setErrors(p => ({ ...p, nome: undefined })); }} placeholder="Ex: Hambúrguer Artesanal" error={errors.nome} errorText="Informe o nome do produto" />
+        {/* Bloco 1 (simplificação 12/2026): nome, preço e UMA frase de resultado.
+            Os números do custo ficam em "Ver detalhes do custo" (celular) ou na
+            coluna da direita (computador). */}
+        <Card>
+          <InputField label="Nome do produto *" value={form.nome} onChangeText={(v) => { setForm(p => ({ ...p, nome: v })); setErrors(p => ({ ...p, nome: undefined })); }} placeholder="Ex: Bolo de cenoura" error={errors.nome} errorText="Informe o nome do produto" />
+
+          <InputField
+            label={tipoVenda === 'kg' ? 'Preço de venda por kg (R$)' : tipoVenda === 'litro' ? 'Preço de venda por litro (R$)' : 'Preço de venda /un (R$)'}
+            value={form.preco_venda}
+            onChangeText={(v) => { setForm(p => ({ ...p, preco_venda: v })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
+            keyboardType="decimal-pad"
+            placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
+            error={errors.preco_venda}
+            errorText="Informe o preço de venda"
+          />
+          {configStatus === 'erro' && (
+            <Text style={styles.precoHint} accessibilityRole="alert">
+              Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
+              <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => loadAuxData()} accessibilityRole="button">tente de novo</Text>.
+            </Text>
+          )}
+
+          {/* Resultado em uma frase (Nubank/Square): quanto sobra em cada venda. */}
+          {(() => {
+            const emCada = tipoVenda === 'kg' ? 'em cada kg vendido' : tipoVenda === 'litro' ? 'em cada litro vendido' : 'em cada venda';
+            const precoDigitado = parseMoney(form.preco_venda) > 0;
+            if (!temCustos) {
+              return <Text style={styles.resultadoDica}>Adicione os ingredientes abaixo para ver quanto sobra {emCada}.</Text>;
+            }
+            if (!precoDigitado && !(precoSugerido > 0)) {
+              return <Text style={styles.resultadoDica}>Digite o preço de venda para ver quanto sobra {emCada}.</Text>;
+            }
+            const sobra = lucroLiquido >= 0;
+            const valor = formatCurrency(Math.abs(lucroLiquido));
+            const frase = precoDigitado
+              ? (sobra ? `Sobra ${valor} ${emCada}` : `Prejuízo de ${valor} ${emCada}`)
+              : (sobra ? `No preço sugerido, sobra ${valor} ${emCada}` : `No preço sugerido, prejuízo de ${valor} ${emCada}`);
+            return (
+              <View style={styles.resultadoBloco} accessibilityLiveRegion="polite">
+                <Text style={[styles.resultadoFrase, { color: sobra ? colors.success : colors.error }]}>{frase}</Text>
+                {(!precoDigitado || !sobra) && precoSugerido > 0 && (
+                  <Text style={styles.resultadoDica}>
+                    Preço sugerido: {formatCurrency(precoSugerido)}.{' '}
+                    <Text
+                      style={styles.resultadoLink}
+                      onPress={() => { setForm(p => ({ ...p, preco_venda: formatNumberBR(precoSugerido, 2) })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
+                      accessibilityRole="button"
+                    >
+                      Usar este preço
+                    </Text>
+                  </Text>
+                )}
+              </View>
+            );
+          })()}
+
+          {/* Detalhes do custo (celular): recolhido por padrão. */}
+          {!isDesktop && temCustos && (
+            <TouchableOpacity
+              style={styles.detalhesToggle}
+              onPress={() => setShowDetalhesCusto(v => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showDetalhesCusto }}
+            >
+              <Text style={styles.detalhesToggleText}>{showDetalhesCusto ? 'Esconder detalhes do custo' : 'Ver detalhes do custo'}</Text>
+              <Feather name={showDetalhesCusto ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+          {!isDesktop && temCustos && showDetalhesCusto && (
+            <View style={styles.detalhesBloco}>
+              <View style={styles.custoRow}>
+                <Text style={styles.custoLabel}>Custo dos itens {tipoVenda === 'kg' ? 'por kg' : tipoVenda === 'litro' ? 'por litro' : 'por unidade'}</Text>
+                <Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.custoRow}
+                onPress={() => setComoCalculadoVisible(true)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Ver como o preço sugerido foi calculado"
+              >
+                <Text style={styles.custoLabel}>Preço sugerido <Feather name="info" size={12} color={colors.primary} /></Text>
+                <Text style={[styles.custoValue, { color: colors.primary }]}>{formatCurrency(precoSugerido)}</Text>
+              </TouchableOpacity>
+              <View style={styles.custoRow}>
+                <Text style={styles.custoLabel}>% que sobra{noSugerido}</Text>
+                <Text style={[styles.custoValue, { color: corFaixaMargem(classificarMargem(lucroPerc, lucroEfetivo)) }]}>{formatPercent(lucroPerc)}</Text>
+              </View>
+              <View style={styles.costsChartWrap}>
+                <CostBreakdownChart
+                  segments={[
+                    { label: 'Ingredientes', value: custoInsumos, color: colors.primary },
+                    { label: 'Receitas base', value: custoPreparos, color: colors.accent },
+                    { label: 'Embalagens', value: custoEmbalagens, color: colors.coral },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.separator} />
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Ingredientes</Text><Text style={styles.custoValue}>{formatCurrency(custoInsumos)}</Text></View>
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Receitas base</Text><Text style={styles.custoValue}>{formatCurrency(custoPreparos)}</Text></View>
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Embalagens</Text><Text style={styles.custoValue}>{formatCurrency(custoEmbalagens)}</Text></View>
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo da receita inteira</Text><Text style={styles.custoValue}>{formatCurrency(custoTotalReceita)}</Text></View>
+              {tipoVenda === 'unidade' ? (
+                rendUn > 1 && <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo por unidade ({rendUn} un)</Text><Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text></View>
+              ) : (
+                <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo por {tipoVenda === 'kg' ? 'kg' : 'litro'}</Text><Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text></View>
+              )}
+
+              <View style={styles.separator} />
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo dos itens no preço</Text><Text style={styles.custoValue}>{formatPercent(cmvPerc)}</Text></View>
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
+              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
+              <View style={[styles.custoRow, styles.custoTotal]}>
+                <Text style={styles.custoLabel}>Sobra por venda{noSugerido}</Text>
+                <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
+                  {formatCurrency(lucroLiquido)} ({formatPercent(lucroPerc)})
+                </Text>
+              </View>
+
+              <View style={styles.separator} />
+              <InputField
+                label="% de lucro só deste produto"
+                value={form.margem_lucro_produto}
+                onChangeText={(v) => setForm(p => ({ ...p, margem_lucro_produto: v }))}
+                keyboardType="numeric"
+                placeholder={`${formatNumberBR(config.lucroDesejado * 100, 1)} (padrão)`}
+                rightLabel={
+                  <InfoTooltip
+                    title="% de lucro só deste produto"
+                    text="Deixe em branco para usar o lucro padrão da aba Financeiro. O preço sugerido muda na hora."
+                    examples={[
+                      'Produto caro: reduza para 8-10%',
+                      'Produto premium: aumente para 20-25%',
+                    ]}
+                  />
+                }
+              />
+              {/* Sugestão de preço (M1-23, local, sem IA). Desativado sem custo. */}
+              <TouchableOpacity
+                style={[styles.aiSuggestBtn, custoUnitario <= 0 && { opacity: 0.5 }]}
+                onPress={abrirSugestaoIA}
+                disabled={custoUnitario <= 0}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: custoUnitario <= 0 }}
+                accessibilityLabel={custoUnitario <= 0 ? 'Sugerir preço (adicione custos primeiro)' : 'Sugerir preço com base no custo e no mercado'}
+              >
+                <Feather name="zap" size={16} color={custoUnitario <= 0 ? colors.textSecondary : colors.primary} />
+                <Text style={[styles.aiSuggestText, custoUnitario <= 0 && { color: colors.textSecondary }]}>
+                  {custoUnitario <= 0 ? 'Sugerir preço (adicione custos)' : 'Sugerir preço'}
+                </Text>
+              </TouchableOpacity>
+              {/* Sessão 26: Simulador como ação contextual da Ficha Técnica */}
+              <TouchableOpacity
+                style={styles.simuladorBtn}
+                onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador' })}
+                activeOpacity={0.7}
+              >
+                <Feather name="zap" size={14} color={colors.coral} style={{ marginRight: 6 }} />
+                <Text style={styles.simuladorBtnText}>Simular impacto de preços</Text>
+                <Feather name="arrow-right" size={14} color={colors.coral} style={{ marginLeft: 4 }} />
+              </TouchableOpacity>
+            </View>
+          )}
+        </Card>
+
+        {/* Bloco 2: como vende, rendimento e categoria */}
+        <Card title="Como você vende">
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: spacing.sm }}>
+            {[
+              { label: 'Por unidade', value: 'unidade', icon: 'box' },
+              { label: 'Por kg', value: 'kg', icon: 'package' },
+              { label: 'Por litro', value: 'litro', icon: 'droplet' },
+            ].map(opt => (
+              <TouchableOpacity key={opt.value} style={[styles.vendaChip, tipoVenda === opt.value && styles.vendaChipActive]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: tipoVenda === opt.value }}
+                onPress={() => {
+                  const map = { unidade: 'por_unidade', kg: 'por_kg', litro: 'por_litro' };
+                  setForm(p => ({ ...p, unidade_rendimento: map[opt.value] }));
+                }}>
+                <Feather name={opt.icon} size={14} color={tipoVenda === opt.value ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
+                <Text style={[styles.vendaChipText, tipoVenda === opt.value && styles.vendaChipTextActive]}>{opt.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {tipoVenda === 'unidade' ? (
+            <InputField
+              label="Quantas unidades a receita rende"
+              value={form.rendimento_unidades}
+              onChangeText={(v) => setForm(p => ({ ...p, rendimento_unidades: v }))}
+              keyboardType="decimal-pad"
+              placeholder="Ex: 10"
+            />
+          ) : (
+            <InputField
+              label={`Quanto a receita rende (${tipoVenda === 'kg' ? 'kg' : 'L'})`}
+              value={form.rendimento_total}
+              onChangeText={(v) => setForm(p => ({ ...p, rendimento_total: v }))}
+              keyboardType="decimal-pad"
+              placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
+            />
+          )}
 
           <View style={styles.pickerContainer}>
             <Text style={styles.pickerLabel}>Categoria</Text>
@@ -1316,263 +1520,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <Feather name="chevron-down" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
-
-          {(() => {
-
-            return (
-              <>
-                <View style={styles.pickerContainer}>
-                  <Text style={styles.pickerLabel}>Como você vende?</Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                    {[
-                      { label: 'Por unidade', value: 'unidade', icon: 'box' },
-                      { label: 'Por kg', value: 'kg', icon: 'package' },
-                      { label: 'Por litro', value: 'litro', icon: 'droplet' },
-                    ].map(opt => (
-                      <TouchableOpacity key={opt.value} style={[styles.vendaChip, tipoVenda === opt.value && styles.vendaChipActive]}
-                        onPress={() => {
-                          const map = { unidade: 'por_unidade', kg: 'por_kg', litro: 'por_litro' };
-                          setForm(p => ({ ...p, unidade_rendimento: map[opt.value] }));
-                        }}>
-                        <Feather name={opt.icon} size={14} color={tipoVenda === opt.value ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
-                        <Text style={[styles.vendaChipText, tipoVenda === opt.value && styles.vendaChipTextActive]}>{opt.label}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                {tipoVenda === 'unidade' ? (
-                  <View style={[styles.tempoRow, !isDesktop && { flexDirection: 'column' }]}>
-                    <View style={{ flex: 1, marginRight: isDesktop ? spacing.sm : 0 }}>
-                      <InputField
-                        label="Unidades por receita"
-                        value={form.rendimento_unidades}
-                        onChangeText={(v) => setForm(p => ({ ...p, rendimento_unidades: v }))}
-                        keyboardType="decimal-pad"
-                        placeholder="Ex: 10"
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <InputField
-                        label="Preço de Venda /un (R$)"
-                        value={form.preco_venda}
-                        onChangeText={(v) => { setForm(p => ({ ...p, preco_venda: v })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
-                        keyboardType="decimal-pad"
-                        placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
-                        error={errors.preco_venda}
-                        errorText="Informe o preço de venda"
-                      />
-                    </View>
-                  </View>
-                ) : (
-                  <View style={[styles.tempoRow, !isDesktop && { flexDirection: 'column' }]}>
-                    <View style={{ flex: 1, marginRight: isDesktop ? spacing.sm : 0 }}>
-                      <InputField
-                        label={`Rendimento total (${tipoVenda === 'kg' ? 'kg' : 'L'})`}
-                        value={form.rendimento_total}
-                        onChangeText={(v) => setForm(p => ({ ...p, rendimento_total: v }))}
-                        keyboardType="decimal-pad"
-                        placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <InputField
-                        label={`Preço por ${tipoVenda === 'kg' ? 'kg' : 'litro'} (R$)`}
-                        value={form.preco_venda}
-                        onChangeText={(v) => { setForm(p => ({ ...p, preco_venda: v })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
-                        keyboardType="decimal-pad"
-                        placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
-                        error={errors.preco_venda}
-                        errorText="Informe o preço de venda"
-                      />
-                    </View>
-                  </View>
-                )}
-                {configStatus === 'erro' && (
-                  <Text style={styles.precoHint} accessibilityRole="alert">
-                    Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
-                    <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => loadAuxData()} accessibilityRole="button">tente de novo</Text>.
-                  </Text>
-                )}
-              </>
-            );
-          })()}
         </Card>
 
-        {/* Bloco 2: Custos e Precificação - DESTAQUE (mobile only, desktop goes to sidebar) */}
-        {!isDesktop && temCustos && (
-          <View style={styles.costsSummaryCard}>
-            <View style={styles.costsHeader}>
-              <Feather name="dollar-sign" size={16} color={colors.primary} />
-              <Text style={styles.costsTitle}>Resumo de Custos</Text>
-              <InfoTooltip
-                title="Precificação"
-                text="Preço sugerido = custo unitário × multiplicador. O multiplicador (markup) considera custos do mês, custos por venda e margem de lucro."
-                examples={['Altere a margem individual abaixo', 'Preço sugerido se ajusta automaticamente']}
-              />
-            </View>
-            <View style={styles.costsGrid}>
-              <View style={styles.costsItem}>
-                <Text style={styles.costsItemLabel}>Custo dos itens{tipoVenda === 'kg' ? '/kg' : tipoVenda === 'litro' ? '/L' : '/un'}</Text>
-                <Text style={styles.costsItemValue}>{formatCurrency(custoUnitario)}</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.costsItem}
-                onPress={() => setComoCalculadoVisible(true)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Ver como o preço sugerido foi calculado"
-              >
-                <Text style={styles.costsItemLabel}>Sugerido <Feather name="info" size={11} color={colors.primary} /></Text>
-                <Text style={[styles.costsItemValue, { color: colors.primary }]}>{formatCurrency(precoSugerido)}</Text>
-              </TouchableOpacity>
-              <View style={styles.costsItem}>
-                {/* APP-21: nomenclatura padronizada — "Lucro Líquido" deixa explícito que é após custos fixos+variáveis */}
-                <Text style={styles.costsItemLabel}>Lucro Líquido{noSugerido}</Text>
-                <Text style={[styles.costsItemValue, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
-                  {formatCurrency(lucroLiquido)}
-                </Text>
-              </View>
-              <View style={styles.costsItem}>
-                <Text style={styles.costsItemLabel}>Margem Líq.{noSugerido}</Text>
-                <Text style={[styles.costsItemValue, { color: corFaixaMargem(classificarMargem(lucroPerc, lucroEfetivo)) }]}>
-                  {formatPercent(lucroPerc)}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.costsChartWrap}>
-              <CostBreakdownChart
-                segments={[
-                  { label: 'Ingredientes', value: custoInsumos, color: colors.primary },
-                  { label: 'Receitas base', value: custoPreparos, color: colors.accent },
-                  { label: 'Embalagens', value: custoEmbalagens, color: colors.coral },
-                ]}
-              />
-            </View>
-            {/* Sessão 26 — Simulador como ação contextual da Ficha Técnica */}
-            <TouchableOpacity
-              style={styles.simuladorBtn}
-              onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador' })}
-              activeOpacity={0.7}
-            >
-              <Feather name="zap" size={14} color={colors.coral} style={{ marginRight: 6 }} />
-              <Text style={styles.simuladorBtnText}>Simular impacto de preços</Text>
-              <Feather name="arrow-right" size={14} color={colors.coral} style={{ marginLeft: 4 }} />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Bloco 3: Preparos (autocomplete + inline table) */}
-        <Card
-          title={`Receitas base${produtoPreparos.length > 0 ? ` (${produtoPreparos.length})` : ''}`}
-          style={{ marginTop: spacing.md }}
-          headerRight={
-            <InfoTooltip
-              title="O que é uma Receita base?"
-              text="Receitas base são receitas intermediárias (ex: caldas, massas, recheios) que você faz antes de montar o produto final."
-              examples={[
-                'Calda de chocolate: usada em bolos e sobremesas',
-                'Massa base de bolo: usada em vários sabores',
-                'Cadastre na aba "Receitas base" e selecione aqui',
-              ]}
-            />
-          }
-        >
-          {/* Table of added items FIRST */}
-          {produtoPreparos.length > 0 && (
-            <View style={styles.tableBlock}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, { flex: 2 }]}>Receita base</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: 'center' }]}>Qtd</Text>
-                <Text style={[styles.tableHeaderText, { flex: 0.8, textAlign: 'center' }]}>Un</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: 'right' }]}>Custo</Text>
-                <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
-              </View>
-              {produtoPreparos.map((pp, idx) => {
-                const pr = preparosList.find(p => p.id === pp.preparo_id);
-                const unidade = pp.unidade || pr?.unidade_medida || 'g';
-                return (
-                  <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, { flex: 2 }]} numberOfLines={2}>{pp.pr_nome || pr?.nome}</Text>
-                    <CampoNumero
-                      ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
-                      style={[styles.inlineQtyInput, { flex: 1 }]}
-                      valor={pp.quantidade_utilizada}
-                      tipo="quantidade"
-                      onChange={(n) => updateQuantidade('preparo', idx, n)}
-                      accessibilityLabel="Quantidade"
-                    />
-                    <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{unidade}</Text>
-                    {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
-                    <TouchableOpacity
-                      style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
-                      onPress={() => setEditPrecoModal({ tipo: 'preparo', pp, idx })}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Editar custo da receita base"
-                    >
-                      <Text style={[styles.tableCellCusto, { textAlign: 'right' }]}>{formatCurrency(custoPreparo(pp))}</Text>
-                      <Feather name="edit-2" size={11} color={colors.primary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
-                      <Text style={styles.removeBtn}>✕</Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-              <View style={styles.tableFooter}>
-                <Text style={styles.tableFooterLabel}>Total Receitas base:</Text>
-                <Text style={styles.tableFooterValue}>{formatCurrency(custoPreparos)}</Text>
-              </View>
-            </View>
-          )}
-
-          {/* Autocomplete search to add */}
-          <View style={styles.searchAddInput}>
-            <Feather name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
-            <TextInput
-              style={[styles.searchInput, { flex: 1 }]}
-              placeholder="Adicionar receita base..."
-              placeholderTextColor={colors.placeholder}
-              value={buscaPreparo}
-              onChangeText={(v) => { setBuscaPreparo(v); setActiveSearch('preparo'); }}
-              onFocus={() => setActiveSearch('preparo')}
-              onBlur={() => setTimeout(() => { if (activeSearch === 'preparo') setActiveSearch(null); }, 200)}
-            />
-          </View>
-
-          {/* Dropdown - only visible when active */}
-          {activeSearch === 'preparo' && (
-            <View style={styles.dropdownContainer}>
-              <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                {preparosList
-                  .filter(p => !buscaPreparo || normalizeSearch(p.nome).includes(normalizeSearch(buscaPreparo)))
-                  .map(p => (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={styles.dropdownItem}
-                      onPress={() => { addPreparo(p.id); setBuscaPreparo(''); setActiveSearch(null); }}
-                    >
-                      <Text style={styles.dropdownItemName}>{p.nome}</Text>
-                      <Text style={styles.dropdownItemDetail}>
-                        {formatCustoListaPreparo(p.custo_por_kg, p.unidade_medida)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                {preparosList.filter(p => !buscaPreparo || normalizeSearch(p.nome).includes(normalizeSearch(buscaPreparo))).length === 0 && (
-                  <Text style={styles.listEmpty}>Nenhuma receita base encontrada</Text>
-                )}
-              </ScrollView>
-              <Pressable style={styles.createNewBtn} onPress={() => { setActiveSearch(null); navigation.navigate('PreparoForm'); }}>
-                <Feather name="plus-circle" size={14} color={colors.primary} />
-                <Text style={styles.createNewBtnText}>Criar nova receita base</Text>
-              </Pressable>
-            </View>
-          )}
-          {prepAdicionado && <Text style={styles.feedbackText}>Receita base adicionada!</Text>}
-        </Card>
-
-        {/* Bloco 4: Insumos (autocomplete + inline table) */}
+        {/* Bloco 3: Ingredientes (vem primeiro: é o que todo produto tem) */}
         <Card
           title={`Ingredientes${ingredientes.length > 0 ? ` (${ingredientes.length})` : ''}`}
           style={{ marginTop: spacing.md }}
@@ -1682,6 +1632,116 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {ingAdicionado && <Text style={styles.feedbackText}>Ingrediente adicionado!</Text>}
         </Card>
 
+        {/* Bloco 4: Receitas base (autocomplete + inline table) */}
+        <Card
+          title={`Receitas base${produtoPreparos.length > 0 ? ` (${produtoPreparos.length})` : ''}`}
+          style={{ marginTop: spacing.md }}
+          headerRight={
+            <InfoTooltip
+              title="O que é uma Receita base?"
+              text="Receitas base são receitas intermediárias (ex: caldas, massas, recheios) que você faz antes de montar o produto final."
+              examples={[
+                'Calda de chocolate: usada em bolos e sobremesas',
+                'Massa base de bolo: usada em vários sabores',
+                'Cadastre na aba "Receitas base" e selecione aqui',
+              ]}
+            />
+          }
+        >
+          {/* Table of added items FIRST */}
+          {produtoPreparos.length > 0 && (
+            <View style={styles.tableBlock}>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableHeaderText, { flex: 2 }]}>Receita base</Text>
+                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: 'center' }]}>Qtd</Text>
+                <Text style={[styles.tableHeaderText, { flex: 0.8, textAlign: 'center' }]}>Un</Text>
+                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: 'right' }]}>Custo</Text>
+                <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
+              </View>
+              {produtoPreparos.map((pp, idx) => {
+                const pr = preparosList.find(p => p.id === pp.preparo_id);
+                const unidade = pp.unidade || pr?.unidade_medida || 'g';
+                return (
+                  <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
+                    <Text style={[styles.tableCell, { flex: 2 }]} numberOfLines={2}>{pp.pr_nome || pr?.nome}</Text>
+                    <CampoNumero
+                      ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
+                      style={[styles.inlineQtyInput, { flex: 1 }]}
+                      valor={pp.quantidade_utilizada}
+                      tipo="quantidade"
+                      onChange={(n) => updateQuantidade('preparo', idx, n)}
+                      accessibilityLabel="Quantidade"
+                    />
+                    <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{unidade}</Text>
+                    {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
+                    <TouchableOpacity
+                      style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
+                      onPress={() => setEditPrecoModal({ tipo: 'preparo', pp, idx })}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Editar custo da receita base"
+                    >
+                      <Text style={[styles.tableCellCusto, { textAlign: 'right' }]}>{formatCurrency(custoPreparo(pp))}</Text>
+                      <Feather name="edit-2" size={11} color={colors.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
+                      <Text style={styles.removeBtn}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+              <View style={styles.tableFooter}>
+                <Text style={styles.tableFooterLabel}>Total Receitas base:</Text>
+                <Text style={styles.tableFooterValue}>{formatCurrency(custoPreparos)}</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Autocomplete search to add */}
+          <View style={styles.searchAddInput}>
+            <Feather name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
+            <TextInput
+              style={[styles.searchInput, { flex: 1 }]}
+              placeholder="Adicionar receita base..."
+              placeholderTextColor={colors.placeholder}
+              value={buscaPreparo}
+              onChangeText={(v) => { setBuscaPreparo(v); setActiveSearch('preparo'); }}
+              onFocus={() => setActiveSearch('preparo')}
+              onBlur={() => setTimeout(() => { if (activeSearch === 'preparo') setActiveSearch(null); }, 200)}
+            />
+          </View>
+
+          {/* Dropdown - only visible when active */}
+          {activeSearch === 'preparo' && (
+            <View style={styles.dropdownContainer}>
+              <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                {preparosList
+                  .filter(p => !buscaPreparo || normalizeSearch(p.nome).includes(normalizeSearch(buscaPreparo)))
+                  .map(p => (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={styles.dropdownItem}
+                      onPress={() => { addPreparo(p.id); setBuscaPreparo(''); setActiveSearch(null); }}
+                    >
+                      <Text style={styles.dropdownItemName}>{p.nome}</Text>
+                      <Text style={styles.dropdownItemDetail}>
+                        {formatCustoListaPreparo(p.custo_por_kg, p.unidade_medida)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                {preparosList.filter(p => !buscaPreparo || normalizeSearch(p.nome).includes(normalizeSearch(buscaPreparo))).length === 0 && (
+                  <Text style={styles.listEmpty}>Nenhuma receita base encontrada</Text>
+                )}
+              </ScrollView>
+              <Pressable style={styles.createNewBtn} onPress={() => { setActiveSearch(null); navigation.navigate('PreparoForm'); }}>
+                <Feather name="plus-circle" size={14} color={colors.primary} />
+                <Text style={styles.createNewBtnText}>Criar nova receita base</Text>
+              </Pressable>
+            </View>
+          )}
+          {prepAdicionado && <Text style={styles.feedbackText}>Receita base adicionada!</Text>}
+        </Card>
+
         {/* Bloco 5: Embalagens (autocomplete + inline table) */}
         <Card title={`Embalagens${produtoEmbalagens.length > 0 ? ` (${produtoEmbalagens.length})` : ''}`} style={{ marginTop: spacing.md }}>
           {/* Table of added items FIRST */}
@@ -1767,10 +1827,25 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {embAdicionado && <Text style={styles.feedbackText}>Embalagem adicionada!</Text>}
         </Card>
 
+        {/* Bloco 6: "Mais opções" (recolhido): delivery, validade, conservação,
+            modo de preparo e observações. Nada saiu, só ficou guardado. */}
+        <TouchableOpacity
+          style={styles.collapsibleBtn}
+          onPress={() => setShowInfoAdicionais(!showInfoAdicionais)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showInfoAdicionais }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.collapsibleText}>Mais opções</Text>
+            <Text style={styles.collapsibleOpcional}>{deliveryOn ? 'Delivery ligado, validade, modo de preparo' : 'Delivery, validade, modo de preparo'}</Text>
+          </View>
+          <Feather name={showInfoAdicionais ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+        </TouchableOpacity>
         {/* Design embalagem-delivery-no-produto (2026-09-09) — seção "Delivery".
             Reaproveita o mesmo padrão de busca/dropdown da seção Embalagens acima.
             A busca adiciona à lista e continua aberta, pra escolher várias seguidas. */}
-        <Card title="Delivery" style={{ marginTop: spacing.md }}>
+        {showInfoAdicionais && (
+        <Card title="Delivery" style={{ marginTop: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
             <Text style={{ fontSize: fonts.regular, color: colors.text, fontFamily: fontFamily.medium }}>Vende no delivery?</Text>
             <Switch
@@ -1829,7 +1904,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ fontSize: fonts.regular, color: l.apagada ? colors.error : colors.text }} numberOfLines={1}>{l.nome}</Text>
                       <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary }} numberOfLines={1}>
-                        {l.apagada ? 'Não existe mais — remova da lista' : `${formatCurrency(l.preco)} cada • ${formatCurrency(l.custo)} no pedido`}
+                        {l.apagada ? 'Não existe mais, remova da lista' : `${formatCurrency(l.preco)} cada • ${formatCurrency(l.custo)} no pedido`}
                       </Text>
                     </View>
                     <TextInput
@@ -1930,7 +2005,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 )}
                 <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
                   <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 16, flex: 1, minWidth: 180 }}>
-                    Escolha todas que vão no pedido (marmita, sacola, talher). Não tem a embalagem cadastrada? Cadastre aqui sem sair da ficha.
+                    Marque tudo que vai no pedido (marmita, sacola, talher).
                   </Text>
                   <TouchableOpacity
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '10' }}
@@ -1948,154 +2023,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
           })()}
         </Card>
 
-        {/* Bloco 5: Custos e Precificação (hidden on desktop - sidebar has it) */}
-        {!isDesktop && <Card
-          title="Custos e Precificação"
-          style={{ marginTop: spacing.md }}
-          headerRight={
-            <InfoTooltip
-              title="Precificação"
-              text="O preço sugerido é o custo unitário vezes um multiplicador (o markup). O multiplicador considera custos do mês, custos por venda e a margem de lucro desejada."
-              examples={[
-                'Multiplicador = 1 / (1 − custos do mês % − custos por venda % − lucro %)',
-                'Preço sugerido = custo unitário × multiplicador',
-                'Altere a margem abaixo para ajustar só este produto',
-              ]}
-            />
-          }
-        >
-          {temCustos ? (
-            <>
-              {/* Resumo executivo */}
-              <View style={styles.resultGrid}>
-                <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>Custo Unitário</Text>
-                  <Text style={styles.resultValue}>{formatCurrency(custoUnitario)}</Text>
-                </View>
-                <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>Preço Sugerido</Text>
-                  <Text style={[styles.resultValue, { color: colors.primary }]}>{formatCurrency(precoSugerido)}</Text>
-                </View>
-              </View>
-
-              <View style={styles.separator} />
-
-              {/* Composição do custo */}
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Ingredientes</Text><Text style={styles.custoValue}>{formatCurrency(custoInsumos)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Receitas base</Text><Text style={styles.custoValue}>{formatCurrency(custoPreparos)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Embalagens</Text><Text style={styles.custoValue}>{formatCurrency(custoEmbalagens)}</Text></View>
-              <View style={[styles.custoRow, styles.custoTotal]}><Text style={[styles.custoLabel, styles.custoTotalText]}>Custo Total da Receita</Text><Text style={[styles.custoValue, styles.custoTotalText]}>{formatCurrency(custoTotalReceita)}</Text></View>
-              {tipoVenda === 'unidade' ? (
-                rendUn > 1 && <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo por Unidade ({rendUn} un)</Text><Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text></View>
-              ) : (
-                <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo por {tipoVenda === 'kg' ? 'kg' : 'litro'}</Text><Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text></View>
-              )}
-
-              <View style={styles.separator} />
-
-              {/* Margem e preço */}
-              <InputField
-                label="Margem de Lucro deste Produto (%)"
-                value={form.margem_lucro_produto}
-                onChangeText={(v) => setForm(p => ({ ...p, margem_lucro_produto: v }))}
-                keyboardType="numeric"
-                placeholder={`${formatNumberBR(config.lucroDesejado * 100, 1)} (padrão)`}
-                rightLabel={
-                  <InfoTooltip
-                    title="Margem Individual"
-                    text="Defina uma margem específica para este produto. Se deixar em branco, será usada a margem padrão da aba Financeiro."
-                    examples={[
-                      'Produto caro: reduza para 8-10%',
-                      'Produto premium: aumente para 20-25%',
-                      'Vazio ou 0 = margem padrão do Financeiro',
-                    ]}
-                  />
-                }
-              />
-
-              <View style={styles.precoSugeridoBox}>
-                <Text style={styles.precoSugeridoLabel}>Preço Sugerido (multiplicador {formatNumberBR(markupEfetivo, 2)}x)</Text>
-                <Text style={styles.precoSugeridoValor}>{formatCurrency(precoSugerido)}</Text>
-              </View>
-
-              {/* Sugestão de preço (M1-23 — local, sem IA) */}
-              {/* Sprint 1 Q13 — disable visualmente quando CMV=0 (antes mostrava Alert ao clicar,
-                  causando frustração; agora o botão fica claramente desativado e explica o porquê). */}
-              <TouchableOpacity
-                style={[styles.aiSuggestBtn, custoUnitario <= 0 && { opacity: 0.5 }]}
-                onPress={abrirSugestaoIA}
-                disabled={custoUnitario <= 0}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: custoUnitario <= 0 }}
-                accessibilityLabel={custoUnitario <= 0
-                  ? 'Sugerir preço (desativado — adicione custos primeiro)'
-                  : 'Sugerir preço com base no custo e no mercado'}
-              >
-                <Feather name="zap" size={16} color={custoUnitario <= 0 ? colors.textSecondary : colors.primary} />
-                <Text style={[styles.aiSuggestText, custoUnitario <= 0 && { color: colors.textSecondary }]}>
-                  {custoUnitario <= 0 ? 'Sugerir preço (adicione custos)' : 'Sugerir preço'}
-                </Text>
-              </TouchableOpacity>
-
-              <InputField
-                label="Preço de Venda (R$)"
-                value={form.preco_venda}
-                onChangeText={(v) => { setForm(p => ({ ...p, preco_venda: v })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
-                keyboardType="numeric"
-                placeholder={formatNumberBR(precoSugerido, 2)}
-                error={errors.preco_venda}
-                errorText="Informe o preço de venda"
-              />
-              {form.preco_venda && parseMoney(form.preco_venda) !== precoSugerido && precoSugerido > 0 && (
-                <Text style={styles.precoHint}>
-                  {parseMoney(form.preco_venda) > precoSugerido
-                    ? `Acima do sugerido (+${formatCurrency(parseMoney(form.preco_venda) - precoSugerido)})`
-                    : `Abaixo do sugerido (${formatCurrency(parseMoney(form.preco_venda) - precoSugerido)})`}
-                </Text>
-              )}
-              {configStatus === 'erro' && (
-                <Text style={styles.precoHint} accessibilityRole="alert">
-                  Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
-                  <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => loadAuxData()} accessibilityRole="button">tente de novo</Text>.
-                </Text>
-              )}
-
-              <View style={styles.separator} />
-
-              {/* Análise final */}
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo dos ingredientes</Text><Text style={styles.custoValue}>{formatPercent(cmvPerc)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
-              <View style={[styles.custoRow, styles.custoTotal]}>
-                <Text style={[styles.custoLabel, styles.custoTotalText]}>Lucro Líquido{noSugerido}</Text>
-                <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>
-                  {formatCurrency(lucroLiquido)} ({formatPercent(lucroPerc)})
-                </Text>
-              </View>
-            </>
-          ) : (
-            <View style={styles.custoEmpty}>
-              <Feather name="bar-chart-2" size={28} color={colors.disabled} style={{ marginBottom: spacing.sm }} />
-              <Text style={styles.custoEmptyText}>Adicione ingredientes, receitas base ou embalagens para ver os custos calculados</Text>
-            </View>
-          )}
-        </Card>}
-
-        {/* Bloco 6: Informações Adicionais - Collapsible */}
-        <TouchableOpacity style={styles.collapsibleBtn} onPress={() => setShowInfoAdicionais(!showInfoAdicionais)}>
-          <Text style={styles.collapsibleIcon}>{showInfoAdicionais ? '▼' : '▶'}</Text>
-          <Text style={styles.collapsibleText}>Informações Adicionais <Text style={styles.collapsibleOpcional}>(opcional)</Text></Text>
-        </TouchableOpacity>
+        )}
         {showInfoAdicionais && (
-          <Card style={{ marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
+          <Card title="Validade e preparo" style={{ marginTop: spacing.sm }}>
             <Text style={styles.subSectionTitle}>Validade</Text>
             <InputField label="Validade do produto (dias)" value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" />
 
-            <Text style={[styles.subSectionTitle, { marginTop: spacing.md }]}>Formas de Conservação</Text>
-            <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: spacing.sm }}>
-              Selecione como o produto pode ser conservado e informe temperatura e duração.
-            </Text>
+            <Text style={[styles.subSectionTitle, { marginTop: spacing.md }]}>Como conservar</Text>
             {CONSERVACAO_OPCOES.map(opt => (
               <View key={opt.key} style={styles.conservBlock}>
                 <Pressable
@@ -2135,8 +2069,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
             <View style={styles.separator} />
 
-            <Text style={styles.subSectionTitle}>Modo de Preparo e Observações</Text>
-            <InputField label="Modo de Preparo" value={form.modo_preparo} onChangeText={(v) => setForm(p => ({ ...p, modo_preparo: v }))} multiline numberOfLines={4} placeholder="Descreva os passos..." />
+            <Text style={styles.subSectionTitle}>Modo de preparo e observações</Text>
+            <InputField label="Modo de preparo" value={form.modo_preparo} onChangeText={(v) => setForm(p => ({ ...p, modo_preparo: v }))} multiline numberOfLines={4} placeholder="Descreva os passos..." />
             <InputField label="Observações" value={form.observacoes} onChangeText={(v) => setForm(p => ({ ...p, observacoes: v }))} multiline numberOfLines={3} />
           </Card>
         )}
@@ -2203,7 +2137,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.costsSummaryCard}>
               <View style={styles.costsHeader}>
                 <Feather name="dollar-sign" size={16} color={colors.primary} />
-                <Text style={styles.costsTitle}>Resumo de Custos</Text>
+                <Text style={styles.costsTitle}>Resumo do custo</Text>
                 <InfoTooltip
                   title="Precificação"
                   text="Preço sugerido = custo unitário × multiplicador. O multiplicador (markup) considera custos do mês, custos por venda e margem de lucro."
@@ -2220,13 +2154,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   <Text style={[styles.costsItemValue, { color: colors.primary }]}>{formatCurrency(precoSugerido)}</Text>
                 </View>
                 <View style={[styles.costsItem, { minWidth: '45%' }]}>
-                  <Text style={styles.costsItemLabel}>Lucro{noSugerido}</Text>
+                  <Text style={styles.costsItemLabel}>Sobra por venda{noSugerido}</Text>
                   <Text style={[styles.costsItemValue, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
                     {formatCurrency(lucroLiquido)}
                   </Text>
                 </View>
                 <View style={[styles.costsItem, { minWidth: '45%' }]}>
-                  <Text style={styles.costsItemLabel}>Margem{noSugerido}</Text>
+                  <Text style={styles.costsItemLabel}>% que sobra{noSugerido}</Text>
                   <Text style={[styles.costsItemValue, { color: corFaixaMargem(classificarMargem(lucroPerc, lucroEfetivo)) }]}>
                     {formatPercent(lucroPerc)}
                   </Text>
@@ -2274,7 +2208,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
                     <View style={[styles.custoRow, styles.custoTotal]}>
-                      <Text style={[styles.custoLabel, styles.custoTotalText]}>Lucro Líquido{noSugerido}</Text>
+                      <Text style={[styles.custoLabel, styles.custoTotalText]}>Sobra por venda{noSugerido}</Text>
                       <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>
                         {formatCurrency(lucroLiquido)} ({formatPercent(lucroPerc)})
                       </Text>
@@ -2309,7 +2243,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 )}
                 {produtoPreparos.length > 0 && (
                   <>
-                    <Text style={[styles.costsTitle, { fontSize: 13, marginTop: 10, marginBottom: 6 }]}>Preparos ({produtoPreparos.length})</Text>
+                    <Text style={[styles.costsTitle, { fontSize: 13, marginTop: 10, marginBottom: 6 }]}>Receitas base ({produtoPreparos.length})</Text>
                     {produtoPreparos.map((pr, i) => {
                       const custoPr = custoPreparo(pr);
                       return (
@@ -2368,7 +2302,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                                 style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: colors.error + '12', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
                                 onPress={() => setConfirmDelete({
                                   titulo: 'Excluir registro de preço',
-                                  nome: `${data || 'Registro'} — ${formatCurrency(p)}`,
+                                  nome: `${data || 'Registro'}: ${formatCurrency(p)}`,
                                   onConfirm: async () => {
                                     try {
                                       const db = await getDatabase();
@@ -2436,7 +2370,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             accessibilityRole="button"
             accessibilityState={{ disabled: saving, busy: saving }}
           >
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar Produto'}</Text>
+            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar produto'}</Text>
           </Pressable>
         </View>
       )}
@@ -2769,6 +2703,18 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.bold, fontWeight: '700',
   },
   aiSuggestEmoji: { fontSize: fonts.small },
+
+  // Resultado em uma frase (topo do formulário)
+  resultadoBloco: { marginTop: spacing.xs },
+  resultadoFrase: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  resultadoDica: { fontSize: fonts.small, color: colors.textSecondary, marginTop: 2 },
+  resultadoLink: { color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', textDecorationLine: 'underline' },
+  detalhesToggle: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    alignSelf: 'flex-start', minHeight: 44, marginTop: spacing.xs,
+  },
+  detalhesToggleText: { fontSize: fonts.small, color: colors.primary, fontFamily: fontFamily.medium },
+  detalhesBloco: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.xs },
 
   // Preço hint
   precoHint: { fontSize: fonts.tiny, color: colors.textSecondary, fontStyle: 'italic', marginTop: -spacing.xs, marginBottom: spacing.xs },

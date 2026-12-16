@@ -21,13 +21,15 @@ const APP_VERSION = Constants?.expoConfig?.version || Constants?.manifest?.versi
 
 // Sessão 28.48: removido mapBackupError (helper só do JSON backup, agora extinto).
 
+// UX 16/12/2026: lista estilo "Ajustes do iPhone" (uma caixa, linhas com
+// divisória). `desc` só quando o nome não basta, numa linha curta.
 const OPCOES = [
-  { key: 'perfil', icon: 'user', label: 'Perfil do Negócio', desc: 'Nome, segmento e telefone', screen: 'Perfil', color: colors.primary },
-  { key: 'conta', icon: 'lock', label: 'Conta e Segurança', desc: 'Senha, plano e excluir conta', screen: 'ContaSeguranca', color: colors.blue },
-  { key: 'kitinicio', icon: 'gift', label: 'Carregar kit de início rápido', desc: 'Ingredientes, embalagens e produtos de exemplo do seu segmento (opcional)', screen: 'KitInicio', color: colors.coral },
-  { key: 'sobre', icon: 'info', label: 'Sobre o App', desc: 'Versão e informações', screen: 'Sobre', color: colors.accent },
-  { key: 'termos', icon: 'file-text', label: 'Termos de Uso', desc: 'Condições de uso do aplicativo', screen: 'Termos', color: colors.primary },
-  { key: 'privacidade', icon: 'shield', label: 'Política de Privacidade', desc: 'Como tratamos seus dados (LGPD)', screen: 'Privacidade', color: colors.accent },
+  { key: 'perfil', icon: 'user', label: 'Perfil do negócio', desc: 'Nome, segmento e telefone', screen: 'Perfil', color: colors.primary },
+  { key: 'conta', icon: 'lock', label: 'Conta e segurança', desc: 'Senha, plano e excluir conta', screen: 'ContaSeguranca', color: colors.primary },
+  { key: 'kitinicio', icon: 'gift', label: 'Kit de início', desc: 'Exemplos prontos do seu segmento', screen: 'KitInicio', color: colors.primary },
+  { key: 'sobre', icon: 'info', label: 'Sobre o app', screen: 'Sobre', color: colors.primary },
+  { key: 'termos', icon: 'file-text', label: 'Termos de uso', screen: 'Termos', color: colors.primary },
+  { key: 'privacidade', icon: 'shield', label: 'Privacidade', screen: 'Privacidade', color: colors.primary },
 ];
 
 // Sessão 28.48: removido BACKUP_TABLES (era usado só pelo backup JSON, agora removido).
@@ -147,10 +149,11 @@ export default function ConfiguracoesScreen({ navigation }) {
         </View>
       )}
 
-      {OPCOES.map((op) => (
+      <View style={styles.groupBox}>
+      {OPCOES.map((op, idx) => (
         <TouchableOpacity
           key={op.key}
-          style={styles.row}
+          style={[styles.row, idx > 0 && styles.rowDivider]}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           onPress={() => {
@@ -161,16 +164,15 @@ export default function ConfiguracoesScreen({ navigation }) {
             }
           }}
         >
-          <View style={[styles.iconBox, { backgroundColor: (op.color || colors.primary) + '12' }]}>
-            <Feather name={op.icon} size={18} color={op.color || colors.primary} />
-          </View>
+          <Feather name={op.icon} size={20} color={op.color || colors.primary} style={styles.rowIcon} />
           <View style={styles.rowBody}>
             <Text style={styles.rowLabel}>{op.label}</Text>
-            <Text style={styles.rowDesc}>{op.desc}</Text>
+            {op.desc ? <Text style={styles.rowDesc} numberOfLines={1}>{op.desc}</Text> : null}
           </View>
-          <Feather name="chevron-right" size={18} color={colors.disabled} />
+          <Feather name="chevron-right" size={18} color={colors.textSecondary} />
         </TouchableOpacity>
       ))}
+      </View>
 
       {/* Aparência: densidade das listas
           Sessão 28.6 — toggle reformulado: compact agora é o padrão mobile real.
@@ -184,8 +186,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             <Feather name="layout" size={18} color={colors.purple} />
           </View>
           <View style={styles.rowBody}>
-            <Text style={styles.rowLabel}>Aparência</Text>
-            <Text style={styles.rowDesc}>Densidade das listas (Ingredientes, Produtos, etc.)</Text>
+            <Text style={styles.rowLabel}>Tamanho das listas</Text>
           </View>
         </View>
         <View style={styles.densityRow}>
@@ -198,7 +199,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             ]}
             accessibilityRole="radio"
             accessibilityLabel="Densidade compacta"
-            accessibilityHint="Mais denso, melhor no celular"
+            accessibilityHint="Cabe mais na tela"
             accessibilityState={{ selected: density === 'compact' }}
           >
             <Feather
@@ -213,7 +214,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             <Text style={[
               styles.densityBtnSubText,
               density === 'compact' && styles.densityBtnSubTextActive,
-            ]}>mais denso, melhor no celular</Text>
+            ]}>cabe mais na tela</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setDensity('comfortable')}
@@ -224,7 +225,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             ]}
             accessibilityRole="radio"
             accessibilityLabel="Densidade confortável"
-            accessibilityHint="Mais ar, melhor no computador"
+            accessibilityHint="Letras com mais espaço"
             accessibilityState={{ selected: density === 'comfortable' }}
           >
             <Feather
@@ -239,67 +240,10 @@ export default function ConfiguracoesScreen({ navigation }) {
             <Text style={[
               styles.densityBtnSubText,
               density === 'comfortable' && styles.densityBtnSubTextActive,
-            ]}>mais ar, melhor no computador</Text>
+            ]}>letras com mais espaço</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Preview row — exemplo ao vivo de uma linha de lista no modo escolhido.
-            Usa os mesmos tokens do hook (rowMinHeight + paddingVertical + fontSize),
-            então reflete exatamente o que o usuário verá em Insumos/Produtos. */}
-        <Text style={styles.densityPreviewLabel}>Pré-visualização</Text>
-        <View style={styles.densityPreviewBox}>
-          <View
-            style={[
-              styles.densityPreviewRow,
-              {
-                minHeight: density === 'compact' ? 48 : 60,
-                paddingVertical: density === 'compact' ? 8 : 14,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.densityPreviewAvatar,
-                {
-                  width: density === 'compact' ? 32 : 44,
-                  height: density === 'compact' ? 32 : 44,
-                },
-              ]}
-            >
-              <Feather
-                name="package"
-                size={density === 'compact' ? 16 : 20}
-                color={colors.primary}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[
-                  styles.densityPreviewTitle,
-                  { fontSize: density === 'compact' ? 13 : 15 },
-                ]}
-                numberOfLines={1}
-              >
-                Tomate italiano
-              </Text>
-              <Text
-                style={[
-                  styles.densityPreviewSubtitle,
-                  { fontSize: density === 'compact' ? 11 : 13 },
-                ]}
-                numberOfLines={1}
-              >
-                R$ 8,50 / kg
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Helper inline — explica impacto da escolha em PT-BR.
-            Mantém o usuário ciente de que a escolha vale para todo o app. */}
-        <Text style={styles.densityHelper}>
-          O modo compacto deixa mais conteúdo visível e é o padrão recomendado no celular. O confortável dá mais espaço para leitura, ideal em tablets e no computador.
-        </Text>
       </View>
 
       {/* Planos — a antiga seção "Recursos avançados" (toggles de Delivery /
@@ -318,14 +262,13 @@ export default function ConfiguracoesScreen({ navigation }) {
               <Feather name="zap" size={18} color={colors.accent} />
             </View>
             <View style={styles.rowBody}>
-              <Text style={styles.rowLabel}>Recursos Beta</Text>
-              <Text style={styles.rowDesc}>Funcionalidades em teste. Liberadas individualmente por e-mail.</Text>
+              <Text style={styles.rowLabel}>Recursos em teste</Text>
             </View>
           </View>
           <FlagToggleRow
             icon="trending-up"
             label="Fluxo de caixa"
-            desc="Inclui controle de entradas/saídas mensais e demonstração de resultados."
+            desc="Entradas e saídas do mês"
             value={dreActive}
             onChange={setDreActive}
           />
@@ -341,8 +284,8 @@ export default function ConfiguracoesScreen({ navigation }) {
             <Feather name="file-text" size={18} color={colors.blue} />
           </View>
           <View style={styles.rowBody}>
-            <Text style={styles.rowLabel}>Exportar Dados</Text>
-            <Text style={styles.rowDesc}>Baixe um CSV com tudo cadastrado pra Excel / contador</Text>
+            <Text style={styles.rowLabel}>Exportar dados</Text>
+            <Text style={styles.rowDesc}>Planilha com tudo, para Excel ou contador</Text>
           </View>
         </View>
 
@@ -505,14 +448,16 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   // Sessão 28 — paddingBottom 40→100 para não ficar atrás do BottomTab (66pt)
   content: { padding: spacing.md, paddingBottom: 100, maxWidth: 600, width: '100%', alignSelf: 'center' },
+  groupBox: {
+    backgroundColor: colors.surface, borderRadius: borderRadius.md,
+    borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
+  },
   row: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md, marginBottom: spacing.sm,
-    shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
+    paddingHorizontal: spacing.md, paddingVertical: 14, minHeight: 52,
   },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  rowIcon: { width: 24, textAlign: 'center', marginRight: spacing.md },
   iconBox: {
     width: 40, height: 40, borderRadius: borderRadius.md,
     backgroundColor: colors.inputBg, justifyContent: 'center', alignItems: 'center',
@@ -520,8 +465,8 @@ const styles = StyleSheet.create({
   },
   icon: { fontSize: 18 },
   rowBody: { flex: 1 },
-  rowLabel: { fontSize: fonts.regular, fontWeight: '700', color: colors.text, marginBottom: 2 },
-  rowDesc: { fontSize: fonts.tiny, color: colors.textSecondary },
+  rowLabel: { fontSize: fonts.regular, color: colors.text },
+  rowDesc: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   chevron: { fontSize: 24, color: colors.disabled, marginLeft: spacing.sm },
   backupSection: {
     backgroundColor: colors.surface,
@@ -619,47 +564,6 @@ const styles = StyleSheet.create({
   },
   densityBtnSubTextActive: {
     color: colors.primary,
-  },
-  densityPreviewLabel: {
-    marginTop: spacing.md,
-    marginBottom: 6,
-    fontSize: fonts.tiny,
-    fontFamily: fontFamily.semiBold,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  densityPreviewBox: {
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border + '80',
-    paddingHorizontal: spacing.sm,
-  },
-  densityPreviewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  densityPreviewAvatar: {
-    borderRadius: borderRadius.md,
-    backgroundColor: colors.primary + '12',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.sm,
-  },
-  densityPreviewTitle: {
-    fontFamily: fontFamily.semiBold,
-    color: colors.text,
-  },
-  densityPreviewSubtitle: {
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  densityHelper: {
-    marginTop: spacing.sm,
-    fontSize: fonts.tiny,
-    lineHeight: 16,
-    color: colors.textSecondary,
   },
   // Recursos avançados (Sessão 26)
   advancedSection: {
