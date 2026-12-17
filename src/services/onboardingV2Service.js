@@ -117,26 +117,19 @@ export async function gravarFinanceiro(db, estado, { sobrescrever = false } = {}
   const atuais = await lerFinanceiro(db);
   const plano = planejarFinanceiro(atuais, estado, { sobrescrever });
   conferirPreco(plano.final);
-  // Tudo ao mesmo tempo (filasDoPlano). INSERTs de uma tabela com colunas
-  // diferentes (não acontece hoje) ficam numa fila só, na ordem.
+  // Tabelas diferentes ao mesmo tempo; as linhas NOVAS de uma mesma tabela
+  // numa fila só, na ordem do plano. Assim os ids saem na ordem (o Financeiro
+  // mostra pela ordem do id: 1º = Jan) sem reordenar depois. Reordenar trocando
+  // campos entre linhas batia no índice único (user_id, mes) de
+  // faturamento_mensal e o salvamento falhava (17/12).
   const porTabela = new Map();
   for (const op of plano.ops) if (op.acao === 'insert') porTabela.set(op.tabela, [...(porTabela.get(op.tabela) || []), op]);
-  const emFila = new Set([...porTabela.values()].filter((l) => l.length > 1 && !mesmasColunas(l)).flat());
-  const ids = new Map();
+  const emFila = new Set([...porTabela.values()].filter((l) => l.length > 1).flat());
   const filas = filasDoPlano(plano.ops.filter((op) => !emFila.has(op)));
-  if (emFila.size) filas.push(plano.ops.filter((op) => emFila.has(op)));
+  for (const l of porTabela.values()) if (l.length > 1) filas.push(l);
   await emParalelo(filas.map((fila) => async () => {
-    for (const op of fila) {
-      const r = await executar(db, op);
-      if (op.acao === 'insert') ids.set(op, r?.lastInsertRowId ?? null);
-    }
+    for (const op of fila) await executar(db, op);
   }));
-  const trocas = [];
-  for (const [tabela, l] of porTabela) {
-    if (l.length < 2 || emFila.has(l[0])) continue;
-    for (const t of correcoesDeOrdem(l, l.map((op) => ids.get(op)))) trocas.push({ tabela, acao: 'update', id: t.id, campos: t.campos });
-  }
-  if (trocas.length) await emParalelo(trocas.map((op) => () => executar(db, op)));
   return plano;
 }
 

@@ -414,3 +414,23 @@ test('gravação fora de ordem (rede): mesmas linhas, na mesma ordem de id, que 
     .map((l) => bd.t.materias_primas.find((m) => m.id === l.materia_prima_id).nome);
   assert.deepEqual(nomes(db, b.produtoId), nomes(rapido, a.produtoId));
 });
+
+test('conta nova com rede lenta: nenhum UPDATE em faturamento_mensal (índice único user_id+mes)', async () => {
+  // Bug 17/12: reordenar meses trocando campos entre linhas batia no índice
+  // único e o "Montando seu preço" falhava. Linhas novas da mesma tabela vão
+  // em fila, na ordem; nada precisa ser reordenado.
+  const db = bancoFalso({ perfil: [{ nome_negocio: '', segmento: '' }] });
+  const original = db.runAsync.bind(db);
+  const updatesFat = [];
+  let n = 0;
+  db.runAsync = async (sql, args) => {
+    n += 1;
+    if (/^\s*INSERT/i.test(sql)) await new Promise((ok) => setTimeout(ok, (n * 7) % 13));
+    if (/^\s*UPDATE\s+faturamento_mensal/i.test(sql)) updatesFat.push(sql);
+    return original(sql, args);
+  };
+  await salvarEntrada(db, estadoBase(), { financeiroJaFeito: false });
+  assert.deepEqual(updatesFat, []);
+  const meses = [...db.t.faturamento_mensal].sort((x, y) => x.id - y.id).map((r) => r.mes);
+  assert.deepEqual(meses, ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
+});
