@@ -540,7 +540,10 @@ export default function EntradaScreen({ navigation, route }) {
   function anotarEntrou(e, origem) {
     const pn = pilhaSegura(e);
     const novo = pn.bloqueado ? 0 : Number(pn.preco) || 0;
-    const t = origem && !pn.bloqueado ? textoEntrou(origem, novo - precoTelaRef.current) : null;
+    // Próximo produto: salário, contas e lucro já estão salvos, então a 1ª
+    // parte que aparece é o preço inteiro — não é "o que entrou da receita".
+    const primeiraDoProximo = modo === 'proximo' && !(precoTelaRef.current > 0);
+    const t = origem && !pn.bloqueado && !primeiraDoProximo ? textoEntrou(origem, novo - precoTelaRef.current) : null;
     setEntrou(t ? { id: Date.now(), texto: t } : null);
     precoTelaRef.current = novo;
   }
@@ -1386,7 +1389,7 @@ export default function EntradaScreen({ navigation, route }) {
           {emb && edit?.nomeEmb !== undefined ? (
             <TextInput style={s.nomeEmbInput} value={edit.nomeEmb} onChangeText={(t) => setEdit({ nomeEmb: t })} autoFocus placeholder="Nome da embalagem" placeholderTextColor={colors.placeholder} onSubmitEditing={() => { if (edit.nomeEmb.trim()) mudarEmbalagem({ nome: edit.nomeEmb.trim(), contaId: null }); setEdit(null); }} accessibilityLabel="Nome da embalagem" />
           ) : <Text style={s.cartaoNomePeq} numberOfLines={2}>{item.nome}</Text>}
-          {!emb ? <Text style={s.cartaoUso}>{idx + 1} de {nIng}{peso > 0 ? ` · pesa ${Math.round(peso * 100)}% no custo` : ''}</Text> : null}
+          {!emb ? <Text style={s.cartaoUso}>{idx + 1} de {nIng}{peso > 0 ? ` · ${Math.round(peso * 100)}% do custo da receita` : ''}</Text> : null}
         </View>
         {emb ? (
           edit?.nomeEmb !== undefined
@@ -2534,7 +2537,7 @@ const s = StyleSheet.create({
   resLinkTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE },
   fadeFim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 56, justifyContent: 'flex-end' },
   fadeFaixa: { height: 8, backgroundColor: '#f4f6f5' },
-  fadeTextoLinha: { position: 'absolute', left: 0, right: 0, bottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  fadeTextoLinha: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 6, backgroundColor: colors.background, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   fadeTexto: { fontSize: 12.5, fontFamily: fontFamily.medium, color: '#8a929c' },
   // Modal
   modalFundo: { flex: 1, backgroundColor: '#00000066', alignItems: 'center', justifyContent: 'flex-end', padding: 16 },

@@ -155,9 +155,10 @@ export function ComemoracaoProdutoHost({ navigation }) {
       let vistas = [];
       try { vistas = JSON.parse((await AsyncStorage.getItem(CHAVE_VISTAS)) || '[]'); } catch (_) { vistas = []; }
       if (!Array.isArray(vistas)) vistas = [];
-      if (vistas.includes(pedido.numero)) { pendente = null; return; }
-      AsyncStorage.setItem(CHAVE_VISTAS, JSON.stringify([...vistas, pedido.numero])).catch(() => {});
-      pendente = null;
+      if (vistas.includes(pedido.numero)) { if (pendente === pedido) pendente = null; return; }
+      // Só marca como vista e solta o pedido ao FECHAR: o fim da Entrada faz
+      // reset da navegação, o MainTabs é recriado e o host novo precisa
+      // encontrar o pedido ainda pendente (antes ele se perdia no remount).
       setAtual(pedido);
     };
     ouvintes.add(ouvir);
@@ -165,7 +166,20 @@ export function ComemoracaoProdutoHost({ navigation }) {
     return () => { ouvintes.delete(ouvir); };
   }, []);
 
-  const fechar = () => setAtual(null);
+  const fechar = () => {
+    setAtual((a) => {
+      if (a) {
+        AsyncStorage.getItem(CHAVE_VISTAS).then((v) => {
+          let vistas = [];
+          try { vistas = JSON.parse(v || '[]'); } catch (_) { vistas = []; }
+          if (!Array.isArray(vistas)) vistas = [];
+          if (!vistas.includes(a.numero)) AsyncStorage.setItem(CHAVE_VISTAS, JSON.stringify([...vistas, a.numero])).catch(() => {});
+        }).catch(() => {});
+      }
+      return null;
+    });
+    pendente = null;
+  };
   const voltar = () => {
     fechar();
     try { navigation && navigation.navigate('MainTabs', { screen: 'Início', params: { screen: 'HomeMain' } }); } catch (_) {}
