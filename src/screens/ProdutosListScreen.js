@@ -10,7 +10,8 @@ import FAB from '../components/FAB';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
-import { formatCurrency, formatPercent, formatPercentBR, calcDespesasFixasPercentual, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, getTipoVenda } from '../utils/calculations';
+import { formatCurrency, formatPercent, formatPercentBR, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, getTipoVenda, buildPricingConfig } from '../utils/calculations';
+import { calcLucroVendaConfig } from '../utils/breakeven';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import Skeleton from '../components/Skeleton';
@@ -321,7 +322,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       db.getAllAsync('SELECT * FROM preparos').then(rows => aplicarCustosPreparos(db, rows)),
       db.getAllAsync('SELECT * FROM produto_embalagens'),
       db.getAllAsync('SELECT * FROM embalagens'),
-      db.getAllAsync('SELECT lucro_desejado FROM configuracao LIMIT 1'),
+      db.getAllAsync('SELECT * FROM configuracao'),
     ]);
     // Falha de leitura vira erro (banner "Tentar de novo"), nunca "Nenhum produto ainda".
     [fixas, variaveis, fat, cats, prods, rawProdIngs, rawMPs, rawProdPreps, rawPreparos, rawProdEmbs, rawEmbalagens, configRows].forEach(rowsOrThrow);
@@ -347,11 +348,11 @@ export default function ProdutosListScreen({ navigation, route }) {
       return { produto_id: pe.produto_id, quantidade_utilizada: pe.quantidade_utilizada, preco_unitario: em.preco_unitario || 0 };
     });
 
-    const totalFixas = fixas.reduce((a, d) => a + (d.valor || 0), 0);
-    const totalVar = variaveis.reduce((a, d) => a + (d.percentual || 0), 0);
-    const mesesComFat = fat.filter(f => f.valor > 0);
-    const fatMedio = mesesComFat.length > 0 ? mesesComFat.reduce((a, f) => a + f.valor, 0) / mesesComFat.length : 0;
-    const dfPerc = calcDespesasFixasPercentual(totalFixas, fatMedio);
+    // Mesma config do preço (buildPricingConfig): custos do mês %, custos por
+    // venda % e perdas (margem_seguranca). O lucro tira TUDO, igual à Home.
+    const pc = buildPricingConfig({ cfgs: configRows, fixas, vars: variaveis, fat });
+    const dfPerc = pc.despFixasPerc;
+    const totalVar = pc.despVarPerc;
     const margemMeta = resolverMargemMeta(configRows?.[0]?.lucro_desejado);
     setConfig({ despFixasPerc: dfPerc, despVarPerc: totalVar, margemMeta });
 
@@ -400,10 +401,16 @@ export default function ProdutosListScreen({ navigation, route }) {
       // Sessão 28.9 — Auditoria P0-02: usar funções centrais
       const despFixasVal = precoVenda * dfPerc;
       const despVarVal = precoVenda * totalVar;
-      const lucro = calcLucroLiquido(precoVenda, custoUn, despFixasVal, despVarVal);
+      // Lucro da venda com ingredientes, embalagem, perdas, custos do mês e
+      // taxas tirados (breakeven.calcLucroVendaConfig, a conta da Home).
+      const venda = calcLucroVendaConfig(precoVenda, custoUn, pc);
+      const lucro = precoVenda > 0 ? venda.lucro : -custoUn * (1 + (pc.margemSeguranca || 0));
       const cmv = calcCMVPercentual(custoUn, precoVenda);
-      // -1 = sentinel "sem preço" (calcMargemLiquida retornaria 0, mas a UI distingue)
-      const margem = semReceita ? MARGEM_SEM_RECEITA : precoVenda > 0 ? calcMargemLiquida(precoVenda, custoUn, despFixasVal, despVarVal) : -1;
+      // -1 = sentinel "sem preço" (a margem seria 0, mas a UI distingue)
+      const margem = semReceita ? MARGEM_SEM_RECEITA : precoVenda > 0 ? venda.margem : -1;
+      // Para comparar com a meta: o preço gravado é arredondado ao centavo e
+      // pode ficar meio centavo abaixo do exato (Home faz igual).
+      const margemParaMeta = semReceita || !(precoVenda > 0) ? margem : venda.margemParaMeta;
       // Design embalagem-delivery-no-produto (2026-09-09) — ícone de delivery no
       // card quando o produto tem embalagem de delivery própria. embMap já
       // carrega TODAS as embalagens (usado acima pra custo de balcão).
@@ -412,7 +419,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       const embDelivery = embalagemDeliveryDoProduto(p, embMap);
       const embDeliveryCusto = embDelivery.custo;
       const temEmbDelivery = embDelivery.itens.length > 0;
-      result.push({ ...p, custoTotal: custoUn, precoVenda, lucro: semReceita ? null : lucro, cmv, despFixasVal, despVarVal, margem, semReceita, embDeliveryCusto, temEmbDelivery });
+      result.push({ ...p, custoTotal: custoUn, precoVenda, lucro: semReceita ? null : lucro, cmv, despFixasVal, despVarVal, margem, margemParaMeta, semReceita, embDeliveryCusto, temEmbDelivery });
     }
 
     setTotalProdutos(result.length);
@@ -812,7 +819,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                 return (
                 <TouchableOpacity
                   key={item.id}
-                  style={[styles.gridCard, { backgroundColor: getHealthBgColor(item.margem, config.margemMeta), borderLeftWidth: 3, borderLeftColor: getHealthBorderColor(item.margem, config.margemMeta) }, isWeb && { cursor: 'pointer' }, selected && styles.rowSelected]}
+                  style={[styles.gridCard, { backgroundColor: getHealthBgColor(item.margemParaMeta ?? item.margem, config.margemMeta), borderLeftWidth: 3, borderLeftColor: getHealthBorderColor(item.margemParaMeta ?? item.margem, config.margemMeta) }, isWeb && { cursor: 'pointer' }, selected && styles.rowSelected]}
                   activeOpacity={0.7}
                   onPress={() => handleRowPress(item)}
                   onLongPress={() => handleRowLongPress(item)}
@@ -862,10 +869,10 @@ export default function ProdutosListScreen({ navigation, route }) {
                       ) : null}
                       {typeof item.margem === 'number' && item.margem !== -1 && item.margem !== -2 && (
                         <View style={[styles.gridCardMargemPill, {
-                          backgroundColor: getHealthBgColor(item.margem, config.margemMeta),
-                          borderColor: getHealthBorderColor(item.margem, config.margemMeta),
+                          backgroundColor: getHealthBgColor(item.margemParaMeta ?? item.margem, config.margemMeta),
+                          borderColor: getHealthBorderColor(item.margemParaMeta ?? item.margem, config.margemMeta),
                         }]}>
-                          <Text style={[styles.gridCardMargemPillText, { color: getHealthColor(item.margem, config.margemMeta) }]}>
+                          <Text style={[styles.gridCardMargemPillText, { color: getHealthColor(item.margemParaMeta ?? item.margem, config.margemMeta) }]}>
                             sobra {Math.round(item.margem * 100)}%
                           </Text>
                         </View>
@@ -912,7 +919,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       ...s,
       data: s.data.filter((it) => {
         if (undoDelete.hiddenIds.has(it.id)) return false;
-        if (filtroLucro && getMargemClass(it.margem, config.margemMeta) !== filtroLucro) return false;
+        if (filtroLucro && getMargemClass(it.margemParaMeta ?? it.margem, config.margemMeta) !== filtroLucro) return false;
         // Walkthrough 10/09 (P0): o filtro de busca só entrava quando o loadData
         // assíncrono voltava; nesse intervalo a lista mostrava TUDO e o 1º "Excluir"
         // visível podia ser outro item (apagou um produto QA no e2e). Filtra na
@@ -1267,7 +1274,7 @@ export default function ProdutosListScreen({ navigation, route }) {
             // linha: seguram-se no toque longo (barra de ações) e no detalhe.
             const porQue = getTipoVenda(item) === 'kg' ? 'por kg' : getTipoVenda(item) === 'litro' ? 'por litro' : 'por venda';
             const prejuizo = !item.semReceita && item.margem !== -1 && item.lucro < 0;
-            const sobraBaixa = !item.semReceita && getMargemClass(item.margem, config.margemMeta) === 'abaixo';
+            const sobraBaixa = !item.semReceita && getMargemClass(item.margemParaMeta ?? item.margem, config.margemMeta) === 'abaixo';
             const detalhe = item.semReceita
               ? (item.precoVenda > 0 ? `Falta a receita · vende a ${formatCurrency(item.precoVenda)}` : 'Falta a receita')
               : item.margem === -1

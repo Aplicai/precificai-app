@@ -41,10 +41,11 @@ import {
   formatCurrency, formatPercent, formatPercentBR,
   calcMarkup, calcPrecoSugerido, buildPricingConfig,
   calcCustoIngrediente, calcCustoPreparo, calcCustoEmbalagem,
-  calcLucroLiquido, calcCMVPercentual, calcMargem, calcMargemLiquida,
+  calcCMVPercentual, calcMargem,
   safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero,
   calcCustoPorKgPreparo, calcCustoListaPreparo,
 } from '../utils/calculations';
+import { calcLucroVendaConfig } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 // Área 4 (Preparos) — toast de confirmação ao salvar preparo via modal
 import { showToast } from '../utils/toastBus';
@@ -1295,7 +1296,7 @@ export default function EntityCreateModal({
                   {/* Cor pela meta de margem (a mesma da lista e do Painel). */}
                   <Text style={[styles.resumoDestaqueValue, {
                     color: precoEfetivo > 0
-                      ? ({ acima: colors.success, medio: colors.accent, abaixo: colors.error }[classificarMargem(lucroLiquidoPerc, lucroAlvoEfetivo)] || colors.textSecondary)
+                      ? ({ acima: colors.success, medio: colors.accent, abaixo: colors.error }[classificarMargem(lucroLiquidoPercMeta, lucroAlvoEfetivo)] || colors.textSecondary)
                       : colors.textSecondary,
                   }]}>
                     {!pricingPronto
@@ -1396,6 +1397,12 @@ export default function EntityCreateModal({
                       <View style={styles.analiseLinha}>
                         <Text style={styles.analiseLabel}>Custos por venda</Text>
                         <Text style={styles.analiseValor}>{formatCurrency(despVarValor)} <Text style={styles.analisePerc}>({formatPercent(pc.despVarPerc)})</Text></Text>
+                      </View>
+                    )}
+                    {perdasValor > 0 && (
+                      <View style={styles.analiseLinha}>
+                        <Text style={styles.analiseLabel}>Perdas</Text>
+                        <Text style={styles.analiseValor}>{formatCurrency(perdasValor)} <Text style={styles.analisePerc}>({formatPercent(pc.margemSeguranca)} do custo)</Text></Text>
                       </View>
                     )}
                     <View style={[styles.analiseLinha, styles.analiseLinhaTotal]}>
@@ -1688,8 +1695,12 @@ export default function EntityCreateModal({
   const precoEfetivo = precoVendaNum > 0 ? precoVendaNum : precoSugerido;
   const despFixasValor = precoEfetivo * pc.despFixasPerc;
   const despVarValor = precoEfetivo * pc.despVarPerc;
-  const lucroLiquido = calcLucroLiquido(precoEfetivo, cmvUnitario, despFixasValor, despVarValor);
-  const lucroLiquidoPerc = calcMargemLiquida(precoEfetivo, cmvUnitario, despFixasValor, despVarValor);
+  // Perdas (margem_seguranca) entram no sugerido e saem do lucro (a conta da Home).
+  const perdasValor = cmvUnitario * (pc.margemSeguranca || 0);
+  const vendaCalc = calcLucroVendaConfig(precoEfetivo, cmvUnitario, pc);
+  const lucroLiquido = precoEfetivo > 0 ? vendaCalc.lucro : -(cmvUnitario + perdasValor);
+  const lucroLiquidoPerc = vendaCalc.margem;
+  const lucroLiquidoPercMeta = vendaCalc.margemParaMeta;
   const cmvPerc = calcCMVPercentual(cmvUnitario, precoEfetivo);
   // Bruto e líquido sobre o MESMO preço: sem preço digitado, os dois saem do
   // sugerido (antes "Lucro bruto R$ -36,98" no preço 0 ao lado de uma "Sobra

@@ -189,6 +189,7 @@ export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'uni
       {aberta && algo ? <View style={{ marginTop: 10 }}><ListaCamadas camadas={camadas} escuro={false} /></View> : null}
       {fraseTexto ? (
         <Animated.View
+          pointerEvents="none"
           style={[styles.frase, { opacity: fraseV, transform: [{ translateY: fraseV.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}
         >
           <Text style={styles.fraseEstrela}>★</Text>
@@ -215,7 +216,9 @@ const styles = StyleSheet.create({
   linhaRotulo: { fontSize: 14, fontFamily: fontFamily.regular },
   linhaExplica: { fontSize: 12.5, fontFamily: fontFamily.regular, marginTop: 1, lineHeight: 17 },
   linhaValor: { fontSize: 14, fontFamily: fontFamily.semiBold, fontVariant: ['tabular-nums'] },
-  frase: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
+  // Sobreposta (absolute): a frase aparece e some sozinha; se ocupasse espaço,
+  // a tela subiria ao sumir e o toque cairia na opção de baixo (bug 17/12).
+  frase: { position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   fraseEstrela: { color: '#e3b842', fontSize: 15 },
   fraseTexto: { flex: 1, color: '#003833', fontSize: 13.5, fontFamily: fontFamily.semiBold },
 });

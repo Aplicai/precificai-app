@@ -26,7 +26,8 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { calcLucroVendaConfig } from '../utils/breakeven';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
 import { calcularPrecoBalcao } from '../utils/precificacao';
@@ -745,9 +746,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   const despFixasValor = precoVenda * config.despFixasPerc;
   const despVarValor = precoVenda * config.despVarPerc;
-  // Sessão 28.9 — Auditoria P0-02: usar funções centrais
-  const lucroLiquido = calcLucroLiquido(precoVenda, custoUnitario, despFixasValor, despVarValor);
-  const lucroPerc = calcMargemLiquida(precoVenda, custoUnitario, despFixasValor, despVarValor);
+  // Perdas (margem_seguranca): o preço sugerido cobre custo × (1 + perdas), então
+  // a sobra também tira. Mesma conta da Home e da lista (calcLucroVendaConfig).
+  const perdasValor = custoUnitario * (config.margemSeguranca || 0);
+  const vendaCalc = calcLucroVendaConfig(precoVenda, custoUnitario, config);
+  const lucroLiquido = precoVenda > 0 ? vendaCalc.lucro : -(custoUnitario + perdasValor);
+  const lucroPerc = vendaCalc.margem;
+  // Cor da faixa: o preço em centavos pode ficar meio centavo abaixo do exato.
+  const lucroPercMeta = vendaCalc.margemParaMeta;
   const cmvPerc = calcCMVPercentual(custoUnitario, precoVenda);
 
   function showFeedback(setter) {
@@ -1389,7 +1395,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               </TouchableOpacity>
               <View style={styles.custoRow}>
                 <Text style={styles.custoLabel}>% que sobra{noSugerido}</Text>
-                <Text style={[styles.custoValue, { color: corFaixaMargem(classificarMargem(lucroPerc, lucroEfetivo)) }]}>{formatPercent(lucroPerc)}</Text>
+                <Text style={[styles.custoValue, { color: corFaixaMargem(classificarMargem(lucroPercMeta, lucroEfetivo)) }]}>{formatPercent(lucroPerc)}</Text>
               </View>
               <View style={styles.costsChartWrap}>
                 <CostBreakdownChart
@@ -1416,6 +1422,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo dos itens no preço</Text><Text style={styles.custoValue}>{formatPercent(cmvPerc)}</Text></View>
               <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
               <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
+              {perdasValor > 0 ? <View style={styles.custoRow}><Text style={styles.custoLabel}>Perdas</Text><Text style={styles.custoValue}>{formatCurrency(perdasValor)} ({formatPercent(config.margemSeguranca)} do custo)</Text></View> : null}
               <View style={[styles.custoRow, styles.custoTotal]}>
                 <Text style={styles.custoLabel}>Sobra por venda{noSugerido}</Text>
                 <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
@@ -2161,7 +2168,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 </View>
                 <View style={[styles.costsItem, { minWidth: '45%' }]}>
                   <Text style={styles.costsItemLabel}>% que sobra{noSugerido}</Text>
-                  <Text style={[styles.costsItemValue, { color: corFaixaMargem(classificarMargem(lucroPerc, lucroEfetivo)) }]}>
+                  <Text style={[styles.costsItemValue, { color: corFaixaMargem(classificarMargem(lucroPercMeta, lucroEfetivo)) }]}>
                     {formatPercent(lucroPerc)}
                   </Text>
                 </View>
@@ -2207,6 +2214,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <View style={styles.separator} />
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
+                    {perdasValor > 0 ? <View style={styles.custoRow}><Text style={styles.custoLabel}>Perdas</Text><Text style={styles.custoValue}>{formatCurrency(perdasValor)} ({formatPercent(config.margemSeguranca)} do custo)</Text></View> : null}
                     <View style={[styles.custoRow, styles.custoTotal]}>
                       <Text style={[styles.custoLabel, styles.custoTotalText]}>Sobra por venda{noSugerido}</Text>
                       <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>

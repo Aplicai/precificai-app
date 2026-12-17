@@ -4,18 +4,17 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcLucroLiquido, calcMargemLiquida, safeNum, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig, roundMoney } from '../utils/calculations';
+import { calcLucroVendaConfig, calcPrecoParaMargem } from '../utils/breakeven';
 import { getFinanceiroStatus } from '../utils/financeiroStatus';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 
-// Calcula preço sugerido para atingir meta de margem.
-// Fórmula: novoPreco = CMV / (1 - meta - dfPerc - varPerc)
-// Retorna null se denominador <= 0 (modelo inviável).
-function calcPrecoMetaMargem(cmv, meta, dfPerc, varPerc) {
-  const denom = 1 - safeNum(meta) - safeNum(dfPerc) - safeNum(varPerc);
-  if (!Number.isFinite(denom) || denom <= 0) return null;
-  const novo = safeNum(cmv) / denom;
-  return Number.isFinite(novo) && novo > 0 ? novo : null;
+// Preço para atingir a meta de margem: a MESMA conta do preço sugerido,
+// com as perdas (margem_seguranca):
+//   novoPreco = custo × (1 + perdas) / (1 − meta − fixas% − variáveis%)
+// null se o denominador <= 0 (modelo inviável). Ver breakeven.calcPrecoParaMargem.
+function calcPrecoMetaMargem(cmv, meta, dfPerc, varPerc, perdasPerc = 0) {
+  return calcPrecoParaMargem({ custo: cmv, margem: meta, fixasPerc: dfPerc, variaveisPerc: varPerc, perdasPerc });
 }
 
 export default function MargemBaixaScreen({ navigation }) {
@@ -26,7 +25,7 @@ export default function MargemBaixaScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(null);
   // Coeficientes para calcular preço sugerido por meta
-  const [coefs, setCoefs] = useState({ dfPerc: 0, varPerc: 0 });
+  const [coefs, setCoefs] = useState({ dfPerc: 0, varPerc: 0, perdasPerc: 0 });
   // Modal de bulk update
   const [bulkPreviewVisible, setBulkPreviewVisible] = useState(false);
   const [bulkApplying, setBulkApplying] = useState(false);
@@ -53,16 +52,16 @@ export default function MargemBaixaScreen({ navigation }) {
         db.getAllAsync('SELECT pi.produto_id, pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id'),
         db.getAllAsync('SELECT pp.produto_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
         db.getAllAsync('SELECT pe.produto_id, pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id'),
-        db.getAllAsync('SELECT lucro_desejado FROM configuracao LIMIT 1'),
+        db.getAllAsync('SELECT * FROM configuracao'),
       ]);
       // Mesma meta do Painel e da lista de Produtos (utils/margemMeta.js).
       const meta = resolverMargemMeta(cfgs?.[0]?.lucro_desejado);
       setMargemMeta(meta);
-      const totalFixas = fixas.reduce((a, x) => a + (x.valor || 0), 0);
-      const totalVar = variaveis.reduce((a, x) => a + (x.percentual || 0), 0);
-      const mesesComFat = fat.filter(f => f.valor > 0);
-      const fatMedio = mesesComFat.length > 0 ? mesesComFat.reduce((a, f) => a + f.valor, 0) / mesesComFat.length : 0;
-      const dfPerc = calcDespesasFixasPercentual(totalFixas, fatMedio);
+      // Mesma config do preço e da Home: custos do mês %, custos por venda % e perdas.
+      const pc = buildPricingConfig({ cfgs, fixas, vars: variaveis, fat });
+      const dfPerc = pc.despFixasPerc;
+      const totalVar = pc.despVarPerc;
+      const perdasPerc = pc.margemSeguranca;
 
       // Build lookup maps
       const ingsByProd = {};
@@ -96,13 +95,12 @@ export default function MargemBaixaScreen({ navigation }) {
 
         const preco = safeNum(p.preco_venda);
         if (preco > 0) {
-          // Sessão 28.9 — Auditoria P0-02: usar funções centrais
-          const despFixasVal = preco * safeNum(dfPerc);
-          const despVarVal = preco * safeNum(totalVar);
-          const lucro = calcLucroLiquido(preco, custoUnit, despFixasVal, despVarVal);
-          const margem = calcMargemLiquida(preco, custoUnit, despFixasVal, despVarVal);
+          // Lucro com TUDO tirado, perdas inclusive (a conta da Home e do preço).
+          // margemParaMeta: o preço gravado é arredondado ao centavo; o preço
+          // calculado pelo próprio app não vira "margem baixa" por meio centavo.
+          const { margem, margemParaMeta } = calcLucroVendaConfig(preco, custoUnit, pc);
 
-          if (isMargemBaixa(margem, meta)) {
+          if (isMargemBaixa(margemParaMeta, meta)) {
             result.push({
               id: p.id,
               nome: p.nome,
@@ -116,7 +114,7 @@ export default function MargemBaixaScreen({ navigation }) {
 
       result.sort((a, b) => a.margem - b.margem);
       setProdutos(result);
-      setCoefs({ dfPerc: safeNum(dfPerc), varPerc: safeNum(totalVar) });
+      setCoefs({ dfPerc: safeNum(dfPerc), varPerc: safeNum(totalVar), perdasPerc: safeNum(perdasPerc) });
     } catch (e) {
       console.error('[MargemBaixa.loadData]', e);
       // Auditoria Play 12/2026: mensagem técnica crua (e.message) não vai para a tela.
@@ -128,8 +126,10 @@ export default function MargemBaixaScreen({ navigation }) {
   // Constrói preview de ajuste em massa para meta
   const previewItems = produtos
     .map(p => {
-      const novo = calcPrecoMetaMargem(p.cmv, margemMeta, coefs.dfPerc, coefs.varPerc);
-      if (novo === null) return { ...p, precoNovo: null, inviavel: true };
+      const exato = calcPrecoMetaMargem(p.cmv, margemMeta, coefs.dfPerc, coefs.varPerc, coefs.perdasPerc);
+      if (exato === null) return { ...p, precoNovo: null, inviavel: true };
+      // Em centavos, como todo preço gravado no app (o que a tela mostra é o que grava).
+      const novo = roundMoney(exato);
       return { ...p, precoNovo: novo, delta: novo - p.preco, deltaPerc: p.preco > 0 ? (novo - p.preco) / p.preco : 0, inviavel: false };
     });
   const previewViaveis = previewItems.filter(i => !i.inviavel);

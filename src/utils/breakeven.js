@@ -78,3 +78,50 @@ export function calcLucroPorVenda({ preco, custo, fixasPerc, variaveisPerc, perd
   const lucro = p - custoComPerdas - p * (safe(fixasPerc) + safe(variaveisPerc));
   return { lucro, margem: lucro / p, margemParaMeta: (lucro + 0.005) / p };
 }
+
+/**
+ * Lucro de uma venda com a config do Financeiro (buildPricingConfig):
+ * despFixasPerc, despVarPerc e margemSeguranca (perdas). Atalho para todas as
+ * telas usarem a MESMA conta da Home e do preço (calcLucroPorVenda).
+ *
+ * @param {number} preco
+ * @param {number} custo  custo da unidade (ingredientes + receitas base + embalagem)
+ * @param {{ despFixasPerc:number, despVarPerc:number, margemSeguranca:number }} pc
+ * @param {{ variaveisExtra?: number }} [opts] % extra sobre a venda (ex.: comissão do app)
+ */
+export function calcLucroVendaConfig(preco, custo, pc, { variaveisExtra = 0 } = {}) {
+  const c = pc || {};
+  return calcLucroPorVenda({
+    preco,
+    custo,
+    fixasPerc: c.despFixasPerc,
+    variaveisPerc: safe(c.despVarPerc) + safe(variaveisExtra),
+    perdasPerc: c.margemSeguranca,
+  });
+}
+
+/**
+ * Preço que deixa `margem` de lucro (fração) depois de TUDO: a mesma conta
+ * do preço sugerido (calcPrecoSugerido + calcMarkup):
+ *   preço = custo × (1 + perdas) / (1 − fixas% − variáveis% − margem)
+ * null quando os percentuais somam 100% ou mais (nenhum preço fecha a conta).
+ */
+export function calcPrecoParaMargem({ custo, margem, fixasPerc, variaveisPerc, perdasPerc = 0 }) {
+  const denom = 1 - safe(margem) - safe(fixasPerc) - safe(variaveisPerc);
+  if (!(denom > 0)) return null;
+  const preco = safe(custo) * (1 + Math.max(0, safe(perdasPerc))) / denom;
+  return Number.isFinite(preco) && preco > 0 ? preco : null;
+}
+
+/**
+ * Faturamento do mês para pagar as contas E sobrar `lucroMes` (R$):
+ *   (fixas + lucroMes) / (1 − variáveis% − CMV% × (1 + perdas))
+ * lucroMes = 0 → ponto de equilíbrio (calcPontoEquilibrio). 0 quando a
+ * margem de contribuição é ≤ 0.
+ */
+export function calcFaturamentoParaLucro({ fixas, lucroMes = 0, variaveisPerc, cmvPerc, perdasPerc = 0 }) {
+  const alvo = safe(fixas) + Math.max(0, safe(lucroMes));
+  const denominador = 1 - safe(variaveisPerc) - safe(cmvPerc) * (1 + Math.max(0, safe(perdasPerc)));
+  if (!(alvo > 0) || !(denominador > 0)) return 0;
+  return alvo / denominador;
+}

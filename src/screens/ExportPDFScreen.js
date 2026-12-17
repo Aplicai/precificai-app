@@ -7,7 +7,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
-import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade } from '../utils/calculations';
+import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade } from '../utils/calculations';
+import { calcLucroVendaConfig } from '../utils/breakeven';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { margemDoProduto } from '../utils/margemMeta';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -484,11 +485,13 @@ export default function ExportPDFScreen({ navigation }) {
         // quando > 0; 0/vazio (Kit, cadastro rápido) = margem do Financeiro.
         const lucroDesejado = margemDoProduto(produto.margem_lucro_produto, config.lucro_desejado);
 
-        const despFixasVal = precoVenda * despFixasPerc;
-        // Sessão 28.9 — Auditoria P0-02: usar funções centrais
-        const despVarVal = precoVenda * despVarPerc;
-        const lucroVal = calcLucroLiquido(precoVenda, cmv, despFixasVal, despVarVal);
-        const margemVal = calcMargemLiquida(precoVenda, cmv, despFixasVal, despVarVal);
+        // Perdas (margem_seguranca): entram no preço sugerido e saem do lucro,
+        // como na Home e na tela do produto (calcLucroVendaConfig).
+        const perdasPerc = Math.max(0, Number(config.margem_seguranca) || 0);
+        const venda = calcLucroVendaConfig(precoVenda, cmv, { despFixasPerc, despVarPerc, margemSeguranca: perdasPerc });
+        const lucroVal = precoVenda > 0 ? venda.lucro : -cmv * (1 + perdasPerc);
+        const margemVal = venda.margem;
+        const perdasPercPreco = precoVenda > 0 ? (cmv * perdasPerc) / precoVenda : 0;
         const markup = calcMarkup(despFixasPerc, despVarPerc, lucroDesejado);
         const precoSugerido = calcPrecoSugerido(cmv, markup, config.margem_seguranca || 0);
         const cmvPerc = calcCMVPercentual(cmv, precoVenda);
@@ -502,7 +505,7 @@ export default function ExportPDFScreen({ navigation }) {
           custoPrep,
           custoEmb,
           cmv,
-          precoSugerido, lucroVal, margemVal,
+          precoSugerido, lucroVal, margemVal, perdasPercPreco,
           cmvPerc, despFixasPerc, despVarPerc,
         });
       }
@@ -780,7 +783,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
   const nomeNegocio = perfil.nome_negocio || '';
 
   const fichaCards = fichas.map((f, idx) => {
-    const { produto, ings, preps, embs, cmv, precoSugerido, lucroVal, margemVal, cmvPerc, despFixasPerc, despVarPerc } = f;
+    const { produto, ings, preps, embs, cmv, precoSugerido, lucroVal, margemVal, perdasPercPreco = 0, cmvPerc, despFixasPerc, despVarPerc } = f;
 
     // Walkthrough 2026-10: linhas somavam R$ 12,03 e o Total dizia R$ 12,04
     // (total arredondado da soma crua). Agora cada linha é arredondada pra
@@ -948,6 +951,11 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
             <span class="comp-label">Custos Variáveis</span>
             <span class="comp-value">${fmtPct(despVarPerc)}</span>
           </div>
+          ${perdasPercPreco > 0 ? `<div class="comp-item">
+            <div class="comp-bar" style="width:${Math.min(perdasPercPreco * 100, 100)}%; background-color:#9a7bb5;"></div>
+            <span class="comp-label">Perdas</span>
+            <span class="comp-value">${fmtPct(perdasPercPreco)}</span>
+          </div>` : ''}
           <div class="comp-item">
             <div class="comp-bar" style="width:${Math.min(Math.max(margemVal, 0) * 100, 100)}%; background-color:#2E7D32;"></div>
             <span class="comp-label">Margem</span>

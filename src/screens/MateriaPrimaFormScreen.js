@@ -23,8 +23,9 @@ import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
-import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, calcMargem, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, buildPricingConfig, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
+import { calcLucroVendaConfig } from '../utils/breakeven';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Sprint 2 S5 — checagem de dependências antes de DELETE (evita órfãos em preparo_ingredientes / produto_ingredientes).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
@@ -626,18 +627,28 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         lastMarginCheckRef.current = now;
         try {
           const affectedRaw = await db.getAllAsync(
-            'SELECT pi.produto_id, p.nome, p.preco_venda FROM produto_ingredientes pi JOIN produtos p ON p.id = pi.produto_id WHERE pi.materia_prima_id = ?',
+            'SELECT pi.produto_id, p.nome, p.preco_venda, p.rendimento_unidades, p.rendimento_total, p.unidade_rendimento FROM produto_ingredientes pi JOIN produtos p ON p.id = pi.produto_id WHERE pi.materia_prima_id = ?',
             [editId]
           );
           // Audit A5: filtro em coluna da tabela joinada feito em JS + dedupe por produto
           // (antes `AND p.preco_venda > 0` no SQL → 42703 → alerta nunca aparecia).
           const seen = new Set();
           const affected = (affectedRaw || []).filter(r => r.preco_venda > 0 && !seen.has(r.produto_id) && seen.add(r.produto_id))
-            .map(r => ({ id: r.produto_id, nome: r.nome, preco_venda: r.preco_venda }));
+            .map(r => ({ id: r.produto_id, nome: r.nome, preco_venda: r.preco_venda, rendimento_unidades: r.rendimento_unidades, rendimento_total: r.rendimento_total, unidade_rendimento: r.unidade_rendimento }));
           if (affected.length > 0) {
             const warnings = [];
             // "Margem em risco" = abaixo da meta da conta (utils/margemMeta).
-            const cfgMeta = await db.getAllAsync('SELECT lucro_desejado FROM configuracao LIMIT 1').catch(() => null);
+            // Mesma conta da Home e da lista: lucro da UNIDADE depois de perdas,
+            // custos do mês e custos por venda (antes: custo da receita INTEIRA
+            // contra o preço da unidade e margem bruta contra a meta líquida).
+            const [cfgMeta, fixasM, varsM, fatM] = await Promise.all([
+              db.getAllAsync('SELECT * FROM configuracao'),
+              db.getAllAsync('SELECT * FROM despesas_fixas'),
+              db.getAllAsync('SELECT * FROM despesas_variaveis'),
+              db.getAllAsync('SELECT * FROM faturamento_mensal'),
+            ].map(q => q.catch(() => null)));
+            const lista = (r) => (Array.isArray(r) ? r : []);
+            const pcMeta = buildPricingConfig({ cfgs: lista(cfgMeta), fixas: lista(fixasM), vars: lista(varsM), fat: lista(fatM) });
             const margemMeta = resolverMargemMeta(cfgMeta?.[0]?.lucro_desejado);
             for (const prod of affected) {
               const ings = await db.getAllAsync('SELECT pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?', [prod.id]);
@@ -650,10 +661,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               }, 0);
               const embs = await db.getAllAsync('SELECT pe.quantidade_utilizada, e.preco_unitario FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id WHERE pe.produto_id = ?', [prod.id]);
               const custoEmb = embs.reduce((a, pe) => a + (pe.quantidade_utilizada || 0) * (pe.preco_unitario || 0), 0);
-              const custoTotal = custoIng + custoPr + custoEmb;
-              // Sessão 28.9 — Auditoria P0-02: usar calcMargem (alerta de margem baixa do produto)
-              const margem = calcMargem(prod.preco_venda, custoTotal);
-              if (isMargemBaixa(margem, margemMeta)) {
+              const divisor = getDivisorRendimento(prod);
+              const custoUnit = divisor > 0 ? (custoIng + custoPr + custoEmb) / divisor : 0;
+              const { margem, margemParaMeta } = calcLucroVendaConfig(prod.preco_venda, custoUnit, pcMeta);
+              if (isMargemBaixa(margemParaMeta, margemMeta)) {
                 warnings.push(`${prod.nome}: margem ${formatPercentBR(margem * 100, 1)}`);
               }
             }

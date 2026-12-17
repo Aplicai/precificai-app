@@ -732,7 +732,12 @@ export default function FinanceiroConfigScreen() {
   const modeloInviavel = Number.isFinite(custoBruto) && custoBruto <= 0 && (despFixasPerc > 0 || totalVariaveis > 0 || lucroPerc > 0);
   const markupValido = Number.isFinite(markup) && markup > 0;
   // Sem "∞": quando custos + lucro ≥ 100% o dono vê uma frase que explica o que fazer.
-  const markupDisplay = markupValido ? formatMarkup(markup) : MARKUP_NAO_FECHA;
+  // Perdas (margem de segurança) também multiplicam o custo no preço
+  // (calcPrecoSugerido: custo × (1 + perdas) × markup): o multiplicador mostrado
+  // é o que de fato vira preço.
+  const perdasPercRaw = parseDecimalBR(margemSeguranca);
+  const perdasPerc = Number.isFinite(perdasPercRaw) && perdasPercRaw > 0 ? perdasPercRaw / 100 : 0;
+  const markupDisplay = markupValido ? formatMarkup(markup * (1 + perdasPerc)) : MARKUP_NAO_FECHA;
 
   const faturamentoOrdenado = [...faturamento].sort((a, b) => mesesCurtos.indexOf(a.mes) - mesesCurtos.indexOf(b.mes));
 
@@ -791,7 +796,7 @@ export default function FinanceiroConfigScreen() {
               <Text style={s.kpiLabel}>Multiplicador do custo</Text>
               <InfoTooltip
                 title="Como o mark-up é calculado"
-                text={'Quantas vezes o custo dos ingredientes vira preço de venda (o mark-up).\n\nConta: 1 / (1 - custos do mês % - custos por venda % - margem de lucro %).\n\nPreço de venda = custo dos ingredientes x multiplicador.'}
+                text={'Quantas vezes o custo dos ingredientes vira preço de venda (o mark-up).\n\nConta: (1 + perdas %) / (1 - custos do mês % - custos por venda % - margem de lucro %).\n\nPreço de venda = custo dos ingredientes x multiplicador.'}
               />
             </View>
           </View>

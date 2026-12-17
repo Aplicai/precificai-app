@@ -5,7 +5,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, formatPercent, formatPercentBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum } from '../utils/calculations';
+import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum } from '../utils/calculations';
+import { calcLucroVendaConfig, calcFaturamentoParaLucro } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import InfoTooltip from '../components/InfoTooltip';
@@ -45,6 +46,9 @@ export default function SimuladorScreen({ navigation }) {
   const [custoFixoMensal, setCustoFixoMensal] = useState(0);
   const [totalVarDecimal, setTotalVarDecimal] = useState(0);
   const [metaCmvPercent, setMetaCmvPercent] = useState(0);
+  // Config do preço (custos do mês %, custos por venda %, perdas): a margem do
+  // "E se?" e as metas usam a mesma conta da Home.
+  const [pcSim, setPcSim] = useState({ despFixasPerc: 0, despVarPerc: 0, margemSeguranca: 0 });
   const [metaResultado, setMetaResultado] = useState(null);
   const [loadError, setLoadError] = useState(null);
   // Faturamento real do mês corrente (vendas registradas × preço de venda).
@@ -71,7 +75,7 @@ export default function SimuladorScreen({ navigation }) {
       setLoading(true);
       const db = await getDatabase();
 
-      const [mps, prodsR, fixas, variaveis, allIngs, allPreps, allEmbs, todasVendas, cfgRows] = await Promise.all([
+      const [mps, prodsR, fixas, variaveis, allIngs, allPreps, allEmbs, todasVendas, cfgRows, fatRows] = await Promise.all([
         db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome'),
         db.getAllAsync('SELECT * FROM produtos WHERE preco_venda > 0'),
         db.getAllAsync('SELECT * FROM despesas_fixas'),
@@ -82,16 +86,19 @@ export default function SimuladorScreen({ navigation }) {
         // Vendas registradas — alimentam o chart "Meta vs Realidade".
         // Filtramos por mês em JS (web DB não suporta funções SQL de data).
         db.getAllAsync('SELECT produto_id, data, quantidade FROM vendas'),
-        db.getAllAsync('SELECT lucro_desejado FROM configuracao LIMIT 1'),
+        db.getAllAsync('SELECT * FROM configuracao'),
+        db.getAllAsync('SELECT * FROM faturamento_mensal'),
       ]);
 
       setInsumos(mps);
       setMargemMeta(resolverMargemMeta(cfgRows?.[0]?.lucro_desejado));
 
-      const totalFixas = fixas.reduce((a, d) => a + (d.valor || 0), 0);
-      const totalVar = variaveis.reduce((a, d) => a + (d.percentual || 0), 0); // percentual already decimal (0.06 = 6%)
+      const totalFixas = fixas.reduce((a, d) => a + safeNum(d.valor), 0);
+      const pc = buildPricingConfig({ cfgs: cfgRows, fixas, vars: variaveis, fat: Array.isArray(fatRows) ? fatRows : [] });
+      const totalVar = pc.despVarPerc; // percentual already decimal (0.06 = 6%)
       setCustoFixoMensal(totalFixas);
       setTotalVarDecimal(totalVar);
+      setPcSim(pc);
 
       // Build lookup maps
       const ingsByProd = {};
@@ -112,16 +119,21 @@ export default function SimuladorScreen({ navigation }) {
         // Audit P0 (Fase 2 - Fix #8): guard contra divisor 0 (rendimento mal cadastrado).
         const divisor = getDivisorRendimento(p);
         const custoUnit = divisor > 0 ? (custoIng + custoPr + custoEmb) / divisor : (custoIng + custoPr + custoEmb);
-        // Sessão 28.9 — Auditoria P0-02: usar calcMargem (bruta — simulador "what-if" só compara CMV)
-        const margem = calcMargem(p.preco_venda, custoUnit);
+        // Margem = lucro da venda depois de TUDO (perdas, custos do mês, taxas):
+        // a mesma da Home e da lista de produtos (antes: margem bruta contra a meta líquida).
+        const margem = calcLucroVendaConfig(p.preco_venda, custoUnit, pc).margem;
         return { id: p.id, nome: p.nome, preco_venda: p.preco_venda, custoAtual: custoUnit, margemAtual: margem, ingredientes: ings, preparos: preps, embalagens: embs, rendimento_unidades: p.rendimento_unidades || 1, unidade_rendimento: p.unidade_rendimento, rendimento_total: p.rendimento_total };
       });
       setProdutos(prodData);
 
-      // Calculate average CMV% for Meta de Faturamento
-      let somaCmvPerc = 0;
-      let countCmv = 0;
+      // CMV médio para a Meta de Faturamento e o ponto de equilíbrio: a MESMA
+      // conta da Home (Σ custo ÷ Σ preço dos produtos com receita e preço).
+      // Antes: média simples dos CMV% e produto sem receita (custo 0) entrando.
+      let somaCustos = 0;
+      let somaPrecos = 0;
       for (const p of prodsR) {
+        const temReceita = (ingsByProd[p.id] || []).length || (prepsByProd[p.id] || []).length || (embsByProd[p.id] || []).length;
+        if (!temReceita) continue;
         const custoIng = (ingsByProd[p.id] || []).reduce((a, ing) => a + calcCustoIngrediente(ing.preco_por_kg || 0, ing.quantidade_utilizada, ing.unidade_medida, ing.unidade_medida || 'g'), 0);
         const custoPr = (prepsByProd[p.id] || []).reduce((a, pp) => a + calcCustoPreparo(pp.custo_por_kg || 0, pp.quantidade_utilizada, pp.unidade_medida || 'g'), 0);
         const custoEmb = (embsByProd[p.id] || []).reduce((a, e) => a + (e.preco_unitario || 0) * (e.quantidade_utilizada || 0), 0);
@@ -129,11 +141,11 @@ export default function SimuladorScreen({ navigation }) {
         const divisor = getDivisorRendimento(p);
         const custoUnit = divisor > 0 ? (custoIng + custoPr + custoEmb) / divisor : (custoIng + custoPr + custoEmb);
         if (p.preco_venda > 0 && Number.isFinite(custoUnit)) {
-          somaCmvPerc += custoUnit / p.preco_venda;
-          countCmv++;
+          somaCustos += custoUnit;
+          somaPrecos += safeNum(p.preco_venda);
         }
       }
-      const cmvMedioPerc = countCmv > 0 ? somaCmvPerc / countCmv : 0;
+      const cmvMedioPerc = calcCMVPercentual(somaCustos, somaPrecos);
       setMetaCmvPercent(cmvMedioPerc);
       setMetaProdutos(prodsR); // keep only for empty state check
 
@@ -179,8 +191,8 @@ export default function SimuladorScreen({ navigation }) {
         if (!insumoSelecionado || ing.materia_prima_id === insumoSelecionado) {
           preco = preco * (1 + pct);
         }
-        if ((ing.unidade_medida || '').toLowerCase() === 'un') return a + safeNum(ing.quantidade_utilizada) * preco;
-        return a + (converterParaBase(safeNum(ing.quantidade_utilizada), ing.unidade_medida || 'g') / 1000) * preco;
+        // Mesma conta do custo atual (calcCustoIngrediente: "Unidade(s)" legado também é unidade).
+        return a + calcCustoIngrediente(preco, ing.quantidade_utilizada, ing.unidade_medida, ing.unidade_medida || 'g');
       }, 0);
       const custoPr = p.preparos.reduce((a, pp) => a + calcCustoPreparo(safeNum(pp.custo_por_kg), pp.quantidade_utilizada, pp.unidade_medida || 'g'), 0);
       const custoEmb = p.embalagens.reduce((a, pe) => a + safeNum(pe.quantidade_utilizada) * safeNum(pe.preco_unitario), 0);
@@ -188,14 +200,16 @@ export default function SimuladorScreen({ navigation }) {
       const divisor = getDivisorRendimento(p);
       const novoCusto = divisor > 0 ? safeNum((novoCustoIng + custoPr + custoEmb) / divisor) : 0;
       const preco = safeNum(p.preco_venda);
-      const novaMargemVal = preco - novoCusto;
-      const novaMargem = preco > 0 ? safeNum(novaMargemVal / preco) : 0;
+      const novaVenda = calcLucroVendaConfig(preco, novoCusto, pcSim);
+      const novaMargem = safeNum(novaVenda.margem);
       const impacto = novoCusto - safeNum(p.custoAtual);
 
       return {
         ...p,
         custoNovo: novoCusto,
         margemNova: novaMargem,
+        // Cor/alerta contra a meta: meio centavo de tolerância do preço em centavos (igual à Home).
+        margemNovaMeta: safeNum(novaVenda.margemParaMeta),
         impacto,
         impactoPercent: safeNum(p.custoAtual) > 0 ? safeNum(impacto / p.custoAtual) : 0,
       };
@@ -217,20 +231,20 @@ export default function SimuladorScreen({ navigation }) {
       return;
     }
 
-    const margemDisponivel = 1 - safeNum(metaCmvPercent) - safeNum(totalVarDecimal);
-    if (!Number.isFinite(margemDisponivel) || margemDisponivel <= 0) {
-      // CMV + custos variáveis ≥ 100% → modelo inviável (lucro impossível)
+    // Perdas (margem_seguranca) pesam sobre o custo dos ingredientes, como no preço e na Home.
+    const perdasPerc = safeNum(pcSim.margemSeguranca);
+    const faturamentoMensal = calcFaturamentoParaLucro({ fixas: custoFixoMensal, lucroMes: lucro, variaveisPerc: totalVarDecimal, cmvPerc: metaCmvPercent, perdasPerc });
+    if (!(faturamentoMensal > 0)) {
+      // CMV (com perdas) + custos variáveis ≥ 100% → modelo inviável (lucro impossível)
       setMetaResultado({ inviavel: true });
       return;
     }
-
-    const faturamentoMensal = safeNum((safeNum(custoFixoMensal) + lucro) / margemDisponivel);
     const faturamentoDiario = safeNum(faturamentoMensal / 30);
 
     setMetaResultado({
       faturamentoMensal,
       faturamentoDiario,
-      cmvValor: safeNum(faturamentoMensal * metaCmvPercent),
+      cmvValor: safeNum(faturamentoMensal * metaCmvPercent * (1 + perdasPerc)),
       varValor: safeNum(faturamentoMensal * totalVarDecimal),
     });
   }
@@ -360,16 +374,16 @@ export default function SimuladorScreen({ navigation }) {
               <View style={styles.resumoItem}>
                 <Text style={styles.resumoLabel}>Margens em risco</Text>
                 <Text style={[styles.resumoValue, { color: colors.error }]}>
-                  {resultados.filter(r => isMargemBaixa(r.margemNova, margemMeta)).length}
+                  {resultados.filter(r => isMargemBaixa(r.margemNovaMeta, margemMeta)).length}
                 </Text>
               </View>
             </View>
 
             {/* Lista de produtos (filtrada pelo insumo selecionado) */}
             {(insumoSelecionado ? resultados.filter(r => r.ingredientes.some(ing => ing.materia_prima_id === insumoSelecionado)) : resultados).map(r => {
-              const faixaMargem = classificarMargem(r.margemNova, margemMeta);
+              const faixaMargem = classificarMargem(r.margemNovaMeta, margemMeta);
               const margemColor = faixaMargem === 'acima' ? colors.success : faixaMargem === 'medio' ? colors.warning : colors.error;
-              const margemRisco = isMargemBaixa(r.margemNova, margemMeta);
+              const margemRisco = isMargemBaixa(r.margemNovaMeta, margemMeta);
               const margemNegativa = r.margemNova < 0;
               // Audit P0 (Fase 2 - Fix #6): se margem negativa, avisar antes de
               // navegar — usuário pode estar prestes a "salvar" um preço que
@@ -443,9 +457,9 @@ export default function SimuladorScreen({ navigation }) {
 
         {/* Ponto de Equilíbrio */}
         {metaProdutos.length > 0 && custoFixoMensal > 0 && (() => {
-          const margemDisp = 1 - metaCmvPercent - totalVarDecimal;
-          if (margemDisp <= 0) return null;
-          const pe = custoFixoMensal / margemDisp;
+          // Mesma conta do "Mínimo pra pagar as contas" da Home (com as perdas).
+          const pe = calcFaturamentoParaLucro({ fixas: custoFixoMensal, variaveisPerc: totalVarDecimal, cmvPerc: metaCmvPercent, perdasPerc: pcSim.margemSeguranca });
+          if (!(pe > 0)) return null;
           return (
             <View style={[styles.metaCard, { borderLeftWidth: 3, borderLeftColor: colors.warning }]}>
               <Text style={{ fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.warning, marginBottom: 4 }}>Ponto de Equilíbrio</Text>

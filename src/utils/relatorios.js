@@ -164,8 +164,11 @@ export function statsPorCategoria(insumos) {
  * quem dá prejuízo aparece no topo.
  */
 export function selecionarAtencao(produtos, limite = 0.10) {
+  // margemParaMeta (breakeven.calcLucroPorVenda): o preço em centavos pode
+  // ficar meio centavo abaixo do exato; o preço do próprio app não entra aqui.
+  const paraMeta = (p) => Number(p?.margemParaMeta ?? p?.margem);
   return (produtos || [])
-    .filter((p) => Number.isFinite(Number(p?.margem)) && Number(p.margem) < limite)
+    .filter((p) => Number.isFinite(Number(p?.margem)) && paraMeta(p) < limite)
     .sort((a, b) => Number(a.margem) - Number(b.margem));
 }
 

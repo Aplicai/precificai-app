@@ -4,14 +4,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, formatPercent, formatPercentBR, formatNumberBR, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
+import { formatCurrency, formatPercent, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
 import {
   calcTendenciaFaturamento, indiceDoMes, precoSugeridoProduto,
   selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos,
 } from '../utils/relatorios';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
-import { calcPontoEquilibrio } from '../utils/breakeven';
+import { calcPontoEquilibrio, calcLucroVendaConfig } from '../utils/breakeven';
 import EmptyState from '../components/EmptyState';
 import Loader from '../components/Loader';
 import usePersistedState from '../hooks/usePersistedState';
@@ -147,15 +147,17 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       // Meta de margem da conta (lucro_desejado; 15% se vazio) — fonte única.
       const margemMeta = resolverMargemMeta(configRows?.[0]?.lucro_desejado);
 
-      const totalFixas = fixas.reduce((a, d) => a + (d.valor || 0), 0);
-      const totalVar = variaveis.reduce((a, d) => a + (d.percentual || 0), 0);
-      const mesesComFat = fat.filter(f => f.valor > 0);
+      const totalFixas = fixas.reduce((a, d) => a + safeNum(d.valor), 0);
+      const mesesComFat = fat.filter(f => safeNum(f.valor) > 0);
       const fatMedio = mesesComFat.length > 0
-        ? mesesComFat.reduce((a, f) => a + f.valor, 0) / mesesComFat.length
+        ? mesesComFat.reduce((a, f) => a + safeNum(f.valor), 0) / mesesComFat.length
         : 0;
-      const dfPerc = calcDespesasFixasPercentual(totalFixas, fatMedio);
-      // Mesma config do "Preço sugerido" da tela do produto (markup do Financeiro).
+      // Mesma config do "Preço sugerido" da tela do produto (markup do Financeiro),
+      // e dela saem os % do lucro: custos do mês, custos por venda e perdas.
       const pricingConfig = buildPricingConfig({ cfgs: configRows, fixas, vars: variaveis, fat });
+      const dfPerc = pricingConfig.despFixasPerc;
+      const totalVar = pricingConfig.despVarPerc;
+      const perdasPerc = pricingConfig.margemSeguranca;
 
       // Build lookup maps
       const ingsByProd = {};
@@ -188,15 +190,17 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         const divisor = getDivisorRendimento(p);
         const custoUn = divisor > 0 ? safeNum(custoTotal / divisor) : 0;
         const precoVenda = safeNum(p.preco_venda);
-        // Sessão 28.9 — Auditoria P0-02: usar funções centrais
         const despFixasVal = safeNum(precoVenda * dfPerc);
         const despVarVal = safeNum(precoVenda * totalVar);
-        const lucro = calcLucroLiquido(precoVenda, custoUn, despFixasVal, despVarVal);
-        const margem = calcMargemLiquida(precoVenda, custoUn, despFixasVal, despVarVal);
+        const perdasVal = safeNum(custoUn * perdasPerc);
+        // Lucro com TUDO tirado, perdas inclusive (a conta da Home e do preço).
+        const venda = calcLucroVendaConfig(precoVenda, custoUn, pricingConfig);
+        const lucro = precoVenda > 0 ? venda.lucro : -(custoUn + perdasVal);
+        const margem = venda.margem;
 
         const precoSugerido = precoSugeridoProduto(custoUn, p, pricingConfig);
 
-        return { ...p, custoUn, precoVenda, lucro, margem, margemReais: lucro, despFixasVal, despVarVal, precoSugerido };
+        return { ...p, custoUn, precoVenda, lucro, margem, margemParaMeta: venda.margemParaMeta, margemReais: lucro, despFixasVal, despVarVal, perdasVal, precoSugerido };
       });
 
       // Load delivery data
@@ -214,7 +218,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       let resumo = null;
       if (fatMedio > 0 && produtosComPreco.length > 0) {
         const totalReceita = produtosComPreco.reduce((a, p) => a + p.precoVenda, 0);
-        const totalCustoIng = produtosComPreco.reduce((a, p) => a + p.custoUn, 0);
+        // Ingredientes com as perdas (o que estraga também sai do caixa): o
+        // lucro daqui fecha com o "Sobra" da Home e da lista de produtos.
+        const totalCustoIng = produtosComPreco.reduce((a, p) => a + p.custoUn + p.perdasVal, 0);
         const percIng = totalReceita > 0 ? totalCustoIng / totalReceita : 0;
         const percFixas = dfPerc;
         const percVar = totalVar;
@@ -253,7 +259,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           produtosComPreco.reduce((a, p) => a + p.custoUn, 0),
           produtosComPreco.reduce((a, p) => a + p.precoVenda, 0),
         );
-        const peMensal = calcPontoEquilibrio({ fixas: totalFixas, variaveisPerc: totalVar, cmvPerc: cmvPercPE });
+        const peMensal = calcPontoEquilibrio({ fixas: totalFixas, variaveisPerc: totalVar, cmvPerc: cmvPercPE, perdasPerc });
         if (peMensal > 0) {
           const peDiario = peMensal / 30;
           // Produto mais vendido = o de menor preço (mais acessível, proxy)
@@ -279,8 +285,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         for (const p of produtosComPreco) {
           const dp = deliveryMap[p.id];
           if (dp && dp.preco_delivery > 0) {
-            const taxas = (dp.comissao_percent || 0) * dp.preco_delivery;
-            const lucroDelivery = dp.preco_delivery - p.custoUn - p.despFixasVal - p.despVarVal - taxas;
+            // Mesma conta do balcão sobre o preço do delivery (custos do mês e
+            // por venda em % do preço DELIVERY, + comissão, + perdas).
+            const lucroDelivery = calcLucroVendaConfig(safeNum(dp.preco_delivery), p.custoUn, pricingConfig, { variaveisExtra: safeNum(dp.comissao_percent) }).lucro;
             const diffPercent = p.lucro > 0 ? ((p.lucro - lucroDelivery) / p.lucro) * 100 : 0;
             if (diffPercent > 0) {
               comparacoes.push({ nome: p.nome, diffPercent });
@@ -327,10 +334,11 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           nome: p.nome,
           categoria_id: p.categoria_id,
           cmv: p.custoUn,                       // custo dos ingredientes/preparos/embalagens
-          custoTotal: p.custoUn + p.despFixasVal + p.despVarVal, // custo + rateio
+          custoTotal: p.custoUn + p.perdasVal + p.despFixasVal + p.despVarVal, // custo + perdas + rateio
           precoVenda: p.precoVenda,
           lucro: p.margemReais,
           margem: p.margem,
+          margemParaMeta: p.margemParaMeta,
           markup: p.custoUn > 0 ? p.precoVenda / p.custoUn : 0,
         }));
 
@@ -994,7 +1002,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           )}
 
           {data.precificacao.map((p, idx) => {
-            const margemPos = !isMargemBaixa(p.margem, data.margemMeta);
+            const margemPos = !isMargemBaixa(p.margemParaMeta ?? p.margem, data.margemMeta);
             const margemAlerta = !margemPos && p.margem >= 0;
             const corMargem = margemPos ? colors.success : margemAlerta ? colors.warning : colors.error;
 
