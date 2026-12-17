@@ -507,7 +507,9 @@ export default function EntradaScreen({ navigation, route }) {
   function avancar(patch = {}, uiPatch = {}) {
     const e = { ...estado, ...patch, _ui: { ...ui, ...uiPatch } };
     const prox = proximoPasso(passo, e, modo);
+    // Frase de conquista só na 1ª tela da fase nova; some na troca de tela, nunca no meio dela.
     if (prox && faseDoPasso(prox) !== fase && passo !== 'buscando') comemorarFase(fase, e);
+    else setFrase(null);
     if (!prox || prox === 'resultado') { finalizar(e); return; }
     irPara(prox, e);
   }
@@ -521,6 +523,7 @@ export default function EntradaScreen({ navigation, route }) {
 
   function voltar() {
     clearTimeout(avancoRef.current);
+    setFrase(null);
     if (edit) { setEdit(null); return; }
     if (passo === 'pedido' && cardapio) {
       // Veio de "Importar cardápio" (Produtos): voltar da escolha do arquivo volta para o app.

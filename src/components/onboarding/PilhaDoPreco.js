@@ -148,17 +148,16 @@ export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'uni
   const [fraseTexto, setFraseTexto] = useState(null);
 
   useEffect(() => {
-    if (!frase?.texto) return undefined;
+    // A frase NÃO some sozinha: se sumisse no meio da tela, tudo subiria e o
+    // toque cairia na opção de baixo (bug 17/12). Ela entra junto com a tela
+    // nova da fase e sai quando a pessoa avança (EntradaScreen manda frase=null).
+    if (!frase?.texto) { setFraseTexto(null); return undefined; }
     setFraseTexto(frase.texto);
     fraseV.setValue(0);
-    const anim = Animated.sequence([
-      Animated.timing(fraseV, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.4)), useNativeDriver: NATIVO }),
-      Animated.delay(2600),
-      Animated.timing(fraseV, { toValue: 0, duration: 300, useNativeDriver: NATIVO }),
-    ]);
-    anim.start(({ finished }) => { if (finished) setFraseTexto(null); });
+    const anim = Animated.timing(fraseV, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.4)), useNativeDriver: NATIVO });
+    anim.start();
     return () => anim.stop();
-  }, [frase?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [frase?.id, frase?.texto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={styles.caixa} accessibilityLiveRegion="polite">
@@ -189,7 +188,6 @@ export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'uni
       {aberta && algo ? <View style={{ marginTop: 10 }}><ListaCamadas camadas={camadas} escuro={false} /></View> : null}
       {fraseTexto ? (
         <Animated.View
-          pointerEvents="none"
           style={[styles.frase, { opacity: fraseV, transform: [{ translateY: fraseV.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}
         >
           <Text style={styles.fraseEstrela}>★</Text>
@@ -216,9 +214,7 @@ const styles = StyleSheet.create({
   linhaRotulo: { fontSize: 14, fontFamily: fontFamily.regular },
   linhaExplica: { fontSize: 12.5, fontFamily: fontFamily.regular, marginTop: 1, lineHeight: 17 },
   linhaValor: { fontSize: 14, fontFamily: fontFamily.semiBold, fontVariant: ['tabular-nums'] },
-  // Sobreposta (absolute): a frase aparece e some sozinha; se ocupasse espaço,
-  // a tela subiria ao sumir e o toque cairia na opção de baixo (bug 17/12).
-  frase: { position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
+  frase: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   fraseEstrela: { color: '#e3b842', fontSize: 15 },
   fraseTexto: { flex: 1, color: '#003833', fontSize: 13.5, fontFamily: fontFamily.semiBold },
 });
