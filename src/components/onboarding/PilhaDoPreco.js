@@ -31,7 +31,7 @@ export const EXPLICA_CAMADA = {
   embalagem: 'Forminha, pote, copo ou caixa de cada um.',
   perdas: 'Uma folga para o que sobra ou estraga.',
   salario: 'Sua parte em cada venda, para fechar o mês com o que você quer ganhar.',
-  contas: 'Aluguel, luz, água, gás e internet, divididos pelas vendas.',
+  contas: 'Aluguel, luz, água, gás, internet e o DAS do MEI, divididos pelas vendas.',
   impostos_taxas: 'Taxa da maquininha e imposto sobre a venda.',
   lucro: 'O que sobra para o negócio crescer, depois de pagar tudo.',
 };
