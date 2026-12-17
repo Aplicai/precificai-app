@@ -23,7 +23,7 @@ import {
   formatCurrency, calcCustoIngrediente, calcCustoPreparo,
   getDivisorRendimento, safeNum, formatPercentBR,
 } from '../utils/calculations';
-import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
+import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao } from '../utils/deliveryPricing';
 import { calcularPrecoBalcao } from '../utils/precificacao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
@@ -216,15 +216,12 @@ export default function SimuladorLoteScreen() {
       const margemBrutaBalcao = prod.precoVendaBalcao > 0
         ? Math.max(0, (prod.precoVendaBalcao - prod.cmv) / prod.precoVendaBalcao)
         : 0;
-      // LUCRO LÍQUIDO % real do balcão (subtraindo custos fixos e variáveis) — exibição
-      const lucroPercBalcaoReal = Math.max(
-        0,
-        margemBrutaBalcao - contexto.fixoPerc - contexto.variavelPerc
-      );
-      // LUCRO LÍQUIDO em R$ do balcão — é o alvo que o "MESMO LUCRO" persegue
-      const lucroLiqBalcaoReais = prod.precoVendaBalcao > 0
-        ? Math.max(0, prod.precoVendaBalcao - prod.cmv - prod.precoVendaBalcao * (contexto.fixoPerc + contexto.variavelPerc))
-        : 0;
+      // LUCRO LÍQUIDO em R$ do balcão — é o alvo que o "MESMO LUCRO" persegue.
+      // Mesma conta da Home: tira perdas, custos fixos e variáveis (auditoria
+      // 12/2026: antes sem as perdas).
+      const lucroLiqBalcaoReais = calcLucroLiquidoBalcao({ precoBalcao: prod.precoVendaBalcao, cmvBalcao: prod.cmv, contexto });
+      // LUCRO LÍQUIDO % real do balcão — exibição
+      const lucroPercBalcaoReal = prod.precoVendaBalcao > 0 ? lucroLiqBalcaoReais / prod.precoVendaBalcao : 0;
       const plataformaCells = plataformas.map(plat => {
         // V1: usando o lucroPerc do FINANCEIRO (configuração)
         // Delivery usa o CUSTO NO DELIVERY (cmv + embalagem de delivery); o lucro

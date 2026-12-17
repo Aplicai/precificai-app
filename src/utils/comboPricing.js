@@ -139,25 +139,29 @@ export function camposComboMudaram(base, atual) {
 }
 
 /**
- * Lucro líquido do combo em R$: preço − custo − preço×(fixo% + variável%).
+ * Lucro líquido do combo em R$: preço − custo×(1 + perdas) − preço×(fixo% + variável%).
  * Mesma fórmula usada em `precificacao.js` (calcularPrecoCombo) pro preço
  * sugerido — antes o card da lista mostrava "Lucro Líquido"/"Margem Líq."
  * mas calculava só `preço − custo` (margem BRUTA), sem descontar despesas
  * fixas/variáveis, o que inflava o lucro exibido.
  */
-export function calcLucroLiquidoCombo(precoVenda, custoTotal, fixoPerc = 0, variavelPerc = 0) {
+export function calcLucroLiquidoCombo(precoVenda, custoTotal, fixoPerc = 0, variavelPerc = 0, perdasPerc = 0) {
   const preco = safeNum(precoVenda);
   const custo = safeNum(custoTotal);
   const fx = Math.max(0, safeNum(fixoPerc));
   const vr = Math.max(0, safeNum(variavelPerc));
-  return preco - custo - preco * (fx + vr);
+  // Perdas (margem_seguranca): o preço sugerido do combo (calcularPrecoCombo)
+  // já cobra custo × (1 + perdas); o lucro tira o mesmo valor (auditoria
+  // 12/2026 — antes o card mostrava lucro maior que a conta do preço).
+  const pd = Math.max(0, safeNum(perdasPerc));
+  return preco - custo * (1 + pd) - preco * (fx + vr);
 }
 
 /** Margem líquida do combo como decimal (0.18 = 18%). Guarda preço<=0 → 0. */
-export function calcMargemLiquidaCombo(precoVenda, custoTotal, fixoPerc = 0, variavelPerc = 0) {
+export function calcMargemLiquidaCombo(precoVenda, custoTotal, fixoPerc = 0, variavelPerc = 0, perdasPerc = 0) {
   const preco = safeNum(precoVenda);
   if (preco <= 0) return 0;
-  return calcLucroLiquidoCombo(preco, custoTotal, fixoPerc, variavelPerc) / preco;
+  return calcLucroLiquidoCombo(preco, custoTotal, fixoPerc, variavelPerc, perdasPerc) / preco;
 }
 
 /**

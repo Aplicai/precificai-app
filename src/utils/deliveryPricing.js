@@ -195,6 +195,15 @@ export function calcPrecoBreakEven(precoVenda, plat) {
 
 import { calcularPrecoDelivery as _engCalcDelivery, compararDeliveryVsBalcao as _engCompara } from './precificacao';
 import { formatPercentBR } from './calculations';
+import { calcLucroPorVenda, calcLucroVendaDelivery, calcPrecoParaLucroReais } from './breakeven';
+
+// Perdas (configuracao.margem_seguranca, decimal) do contexto financeiro
+// (buildContextoFinanceiro → margemSegurancaPerc). O preço do delivery já as
+// inclui (calcularPrecoDelivery); o lucro tem que tirá-las também.
+function perdasDoContexto(contexto) {
+  const n = Number(contexto?.margemSegurancaPerc);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 
 /**
  * Preço sugerido delivery completo (APP-25).
@@ -249,8 +258,9 @@ export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto }) {
  * balcão — o usuário via "Pra ter R$ 1,83 de lucro" mas o preço só rendia R$ 1,39.
  *
  * Aqui invertemos a fórmula para fixar o LUCRO EM R$ (não a margem %):
- *   lucro = preco − cmv − custosAbsolutos − preco×(fixo% + variavel%)
- *   ⟹ preco = (lucroAlvoR$ + cmv + custosAbsolutos) / (1 − fixo% − variavel%)
+ *   lucro = preco − cmv×(1 + perdas) − custosAbsolutos − preco×(fixo% + variavel%)
+ *   ⟹ preco = (lucroAlvoR$ + cmv×(1 + perdas) + custosAbsolutos) / (1 − fixo% − variavel%)
+ * (perdas = contexto.margemSegurancaPerc — calcPrecoParaLucroReais em breakeven.js)
  *
  * onde variavel% = imposto(+desconto) + comissão + outros (mesma base que o
  * delivery usa em calcSugestaoDeliveryCompleta), garantindo que o preço gerado
@@ -260,7 +270,7 @@ export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto }) {
  * @param {number} params.cmv            - CMV em R$ (insumos + embalagem)
  * @param {number} params.lucroAlvoReais - Lucro líquido em R$ que se quer igualar (o do balcão)
  * @param {object} params.plat           - row delivery_config
- * @param {object} params.contexto       - { fixoPerc, impostoPerc } em decimal
+ * @param {object} params.contexto       - { fixoPerc, impostoPerc, margemSegurancaPerc } em decimal
  * @returns {{ preco:number, lucroReais:number, divisor:number, inviavel:boolean, validacao:{ok:boolean, nivel:string, mensagem:string} }}
  */
 export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }) {
@@ -292,10 +302,20 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
     };
   }
 
-  const preco = (lucroAlvo + cmvR + custosAbsolutos) / divisor;
+  // Perdas: o custo pesa (1 + perdas), igual ao preço sugerido e ao lucro
+  // (calcLucroDeliveryLiquido). Antes ficavam de fora e o preço "mesmo lucro"
+  // rendia menos que o lucro prometido.
+  const preco = calcPrecoParaLucroReais({
+    lucroReais: lucroAlvo,
+    custo: cmvR,
+    fixasPerc: fixoPerc,
+    variaveisPerc: variavelPerc,
+    perdasPerc: perdasDoContexto(contexto),
+    custosAbsolutos,
+  });
   const inviavel = !(preco > 0);
   return {
-    preco,
+    preco: Number.isFinite(preco) ? preco : 0,
     lucroReais: lucroAlvo, // por construção, o preço rende exatamente esse R$
     divisor,
     inviavel,
@@ -308,7 +328,10 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
  * composição de "Simulação no <plataforma>" (SimulacaoProdutoScreen) e a
  * inversa exata de calcPrecoMesmoLucroReais:
  *
- *   lucro = preco − cmv − preco×(fixo% + imposto% + comissão% + online% + outros%) − cupomR$ − freteR$
+ *   lucro = preco − cmv×(1 + perdas) − preco×(fixo% + imposto% + comissão% + online% + outros%) − cupomR$ − freteR$
+ *
+ * Auditoria 12/2026: as perdas (margem_seguranca) entram no preço do delivery
+ * mas não saíam do lucro — o delivery sobrava mais que a conta do preço.
  *
  * Bug 2026-11-11: "Preços do Delivery" mostrava calcResultadoDelivery (sem
  * custos do mês nem imposto) — hambúrguer a R$ 30 no iFood 27% aparecia com
@@ -318,7 +341,7 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
  * @param {number} params.precoVenda
  * @param {number} params.cmv        - custo no delivery (CMV + embalagem de delivery)
  * @param {object} params.plat       - row delivery_config
- * @param {object} params.contexto   - { fixoPerc, impostoPerc } em decimal
+ * @param {object} params.contexto   - { fixoPerc, impostoPerc, margemSegurancaPerc } em decimal
  */
 export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -330,22 +353,31 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
   const cupomR = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
   const freteR = safe(plat?.taxa_entrega);
 
+  const perdasPerc = perdasDoContexto(contexto);
   if (!(preco > 0)) {
     return {
-      preco: 0, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, cupomR, freteR,
-      valorFixos: 0, valorImposto: 0, valorComissao: 0,
-      lucro: 0, margem: 0, inviavel: true,
+      preco: 0, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR,
+      valorFixos: 0, valorImposto: 0, valorComissao: 0, valorPerdas: 0,
+      lucro: 0, margem: 0, margemParaMeta: 0, inviavel: true,
     };
   }
 
   const valorFixos = preco * fixoPerc;
   const valorImposto = preco * impostoPerc;
   const valorComissao = preco * comissaoPerc;
-  const lucro = preco - custo - valorFixos - valorImposto - valorComissao - cupomR - freteR;
+  // Mesma conta do balcão (calcLucroPorVenda) + cupom/frete em R$.
+  const v = calcLucroVendaDelivery({
+    preco,
+    custo,
+    fixasPerc: fixoPerc,
+    variaveisPerc: impostoPerc + comissaoPerc,
+    perdasPerc,
+    custosAbsolutos: cupomR + freteR,
+  });
   return {
-    preco, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, cupomR, freteR,
-    valorFixos, valorImposto, valorComissao,
-    lucro, margem: lucro / preco,
+    preco, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR,
+    valorFixos, valorImposto, valorComissao, valorPerdas: v.valorPerdas,
+    lucro: v.lucro, margem: v.margem, margemParaMeta: v.margemParaMeta,
     // Inviável = os % sobre o preço já comem 100% dele (nenhum preço resolve).
     // Prejuízo comum (lucro < 0) NÃO é inviável — a tela mostra o valor em vermelho.
     inviavel: fixoPerc + impostoPerc + comissaoPerc >= 1,
@@ -353,18 +385,22 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
 }
 
 /**
- * Lucro líquido em R$ que o produto rende HOJE no balcão:
- *   preço − custo do balcão − preço × (custos do mês % + custos por venda %)
+ * Lucro líquido em R$ que o produto rende HOJE no balcão — a conta da Home
+ * (calcLucroPorVenda):
+ *   preço − custo do balcão × (1 + perdas) − preço × (custos do mês % + custos por venda %)
  * Nunca negativo (balcão no prejuízo → 0, e quem chama cai no fallback por margem %).
  * O custo é o do BALCÃO (sem a embalagem de delivery) — é o lucro que o
  * delivery tenta igualar.
  */
 export function calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao, contexto }) {
-  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  const preco = safe(precoBalcao);
-  if (!(preco > 0)) return 0;
-  const perc = safe(contexto?.fixoPerc) + safe(contexto?.variavelPerc);
-  return Math.max(0, preco - safe(cmvBalcao) - preco * perc);
+  const { lucro } = calcLucroPorVenda({
+    preco: precoBalcao,
+    custo: cmvBalcao,
+    fixasPerc: contexto?.fixoPerc,
+    variaveisPerc: contexto?.variavelPerc,
+    perdasPerc: perdasDoContexto(contexto),
+  });
+  return Math.max(0, lucro);
 }
 
 /**
@@ -410,7 +446,7 @@ export function calcTaxaMaximaPlataforma({ precoVenda, cmv, plat, contexto }) {
 /**
  * Linhas do "Comparativo Canal vs Delivery" (ComparativoCanaisScreen): balcão +
  * cada plataforma, todas em lucro LÍQUIDO.
- *   balcão:   preço − custo − preço×(fixos% + variáveis%)
+ *   balcão:   preço − custo×(1 + perdas) − preço×(fixos% + variáveis%)
  *   delivery: calcLucroDeliveryLiquido no preço que repassa a taxa (calcPrecoBreakEven)
  * Antes (até 2026-11-11) os dois canais eram lucro bruto (sem custos do mês,
  * maquininha nem imposto).
@@ -418,7 +454,7 @@ export function calcTaxaMaximaPlataforma({ precoVenda, cmv, plat, contexto }) {
  * @param {object} params
  * @param {object} params.item        - { precoVenda, custoUnitario, custoDelivery? }
  * @param {Array}  params.plataformas - rows delivery_config ativas
- * @param {object} params.contexto    - { fixoPerc, impostoPerc, variavelPerc } em decimal
+ * @param {object} params.contexto    - { fixoPerc, impostoPerc, variavelPerc, margemSegurancaPerc } em decimal
  * @returns {{ canais: Array, melhorIdx:number, piorIdx:number, temPrejuizo:boolean }}
  */
 export function montarCanaisComparativo({ item, plataformas, contexto }) {
@@ -429,9 +465,13 @@ export function montarCanaisComparativo({ item, plataformas, contexto }) {
   const precoBalcao = safe(item?.precoVenda);
 
   const canais = [];
-  const lucroBalcao = precoBalcao > 0
-    ? precoBalcao - custo - precoBalcao * (safe(contexto?.fixoPerc) + safe(contexto?.variavelPerc))
-    : 0;
+  const lucroBalcao = calcLucroPorVenda({
+    preco: precoBalcao,
+    custo,
+    fixasPerc: contexto?.fixoPerc,
+    variaveisPerc: contexto?.variavelPerc,
+    perdasPerc: perdasDoContexto(contexto),
+  }).lucro;
   canais.push({
     key: 'balcao',
     nome: 'Balcão',
@@ -471,6 +511,53 @@ export function montarCanaisComparativo({ item, plataformas, contexto }) {
   });
   const temPrejuizo = canais.some(c => !c.inviavel && c.lucro < 0);
   return { canais, melhorIdx, piorIdx, temPrejuizo };
+}
+
+/**
+ * Insight "Delivery vs Balcão" do Relatório: o produto que mais perde lucro
+ * no delivery, comparando o lucro por venda no balcão com o lucro no preço
+ * SALVO de cada plataforma ativa.
+ *
+ * Fonte dos dados (auditoria 12/2026): o Relatório lia `delivery_produtos`
+ * (produtos só de delivery: nome + preco_venda) procurando `produto_id`,
+ * `preco_delivery` e `comissao_percent` — colunas que não existem. O insight
+ * nunca aparecia e a comissão nunca era contada. Os preços de delivery dos
+ * produtos ficam em `produto_preco_delivery` (produto × plataforma) e a
+ * comissão na plataforma (`delivery_config.taxa_plataforma` + `comissao_app`
+ * + `outros_perc`). O lucro no delivery é o de "Preços do Delivery"
+ * (calcLucroDeliveryLiquido: perdas, custos do mês, imposto, comissão, cupom, frete).
+ *
+ * @param {object} p
+ * @param {Array<{id:any, nome:string, lucro:number, custoDelivery:number}>} p.produtos
+ *   lucro = lucro de uma venda no balcão; custoDelivery = custo com a embalagem de delivery
+ * @param {Array<{produto_id:any, plataforma_id:any, preco_venda:number}>} p.precosDelivery
+ * @param {Array} p.plataformas - rows delivery_config ATIVAS
+ * @param {object} p.contexto   - { fixoPerc, impostoPerc, margemSegurancaPerc } em decimal
+ * @returns {{ produto:string, plataforma:string, diffPercent:number, lucroBalcao:number, lucroDelivery:number } | null}
+ */
+export function piorProdutoNoDelivery({ produtos, precosDelivery, plataformas, contexto }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const platPorId = {};
+  (plataformas || []).forEach((pl) => { if (pl && pl.id != null) platPorId[String(pl.id)] = pl; });
+  const prodPorId = {};
+  (produtos || []).forEach((pr) => { if (pr && pr.id != null) prodPorId[String(pr.id)] = pr; });
+
+  let pior = null;
+  for (const row of precosDelivery || []) {
+    const prod = prodPorId[String(row?.produto_id)];
+    const plat = platPorId[String(row?.plataforma_id)];
+    const preco = safe(row?.preco_venda);
+    if (!prod || !plat || !(preco > 0)) continue;
+    const lucroBalcao = safe(prod.lucro);
+    if (!(lucroBalcao > 0)) continue;
+    const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: prod.custoDelivery, plat, contexto });
+    const diffPercent = ((lucroBalcao - r.lucro) / lucroBalcao) * 100;
+    if (!(diffPercent > 0)) continue;
+    if (!pior || diffPercent > pior.diffPercent) {
+      pior = { produto: prod.nome, plataforma: plat.plataforma, diffPercent, lucroBalcao, lucroDelivery: r.lucro };
+    }
+  }
+  return pior;
 }
 
 /**

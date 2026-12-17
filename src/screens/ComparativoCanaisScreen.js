@@ -31,7 +31,7 @@ function parseNum(v) {
 export default function ComparativoCanaisScreen() {
   const [plataformas, setPlataformas] = useState([]);
   // Custos do mês / variáveis / imposto — lucro líquido nos dois canais.
-  const [contextoFinanceiro, setContextoFinanceiro] = useState({ fixoPerc: 0, impostoPerc: 0, variavelPerc: 0 });
+  const [contextoFinanceiro, setContextoFinanceiro] = useState({ fixoPerc: 0, impostoPerc: 0, variavelPerc: 0, margemSegurancaPerc: 0 });
   const [items, setItems] = useState([]); // produtos + combos com custo unitário
   const [searchText, setSearchText] = usePersistedState('comparativoCanais.busca', '');
   const [expandedItems, setExpandedItems] = useState({});
@@ -77,7 +77,8 @@ export default function ComparativoCanaisScreen() {
 
       setPlataformas(plats || []);
       const ctx = buildContextoFinanceiro({ cfgRows, fixasRows, varsRows, fatRows });
-      setContextoFinanceiro({ fixoPerc: ctx.fixoPerc, impostoPerc: ctx.impostoPerc, variavelPerc: ctx.variavelPerc });
+      // Perdas (margem_seguranca) entram no lucro dos dois canais (auditoria 12/2026).
+      setContextoFinanceiro({ fixoPerc: ctx.fixoPerc, impostoPerc: ctx.impostoPerc, variavelPerc: ctx.variavelPerc, margemSegurancaPerc: ctx.margemSegurancaPerc });
 
       // Mapas auxiliares
       const ingsByProd = {};

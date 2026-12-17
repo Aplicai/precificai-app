@@ -22,7 +22,7 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 import { isMargemBaixa } from '../utils/margemMeta';
-import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais } from '../utils/deliveryPricing';
+import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao, calcLucroDeliveryLiquido } from '../utils/deliveryPricing';
 import { buildContextoFinanceiro, normalizePlataforma, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 // Sessão 28.26: service unificado de upsert do preço delivery
@@ -137,15 +137,11 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
       const margemBrutaBalcao = precoBalcao > 0
         ? Math.max(0, (precoBalcao - cmv) / precoBalcao)
         : 0;
+      // Lucro líquido em R$ do balcão = preço − CMV × (1 + perdas) − custos fixos
+      // − custos variáveis (R$) — a conta da Home (auditoria 12/2026: antes sem perdas).
+      const lucroLiqBalcaoReais = calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao: cmv, contexto });
       // Lucro líquido % do balcão (só pra exibição informativa)
-      const lucroPercBalcaoReal = Math.max(
-        0,
-        margemBrutaBalcao - contexto.fixoPerc - contexto.variavelPerc
-      );
-      // Lucro líquido em R$ do balcão = preço − CMV − custos fixos − custos variáveis (R$)
-      const lucroLiqBalcaoReais = precoBalcao > 0
-        ? Math.max(0, precoBalcao - cmv - precoBalcao * (contexto.fixoPerc + contexto.variavelPerc))
-        : 0;
+      const lucroPercBalcaoReal = precoBalcao > 0 ? lucroLiqBalcaoReais / precoBalcao : 0;
       const sugMantemMargem = (precoBalcao > 0 && lucroLiqBalcaoReais > 0)
         ? calcPrecoMesmoLucroReais({ cmv: cmvDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto })
         : null;
@@ -243,15 +239,23 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   const outrosPct = platN.outrosPct;
   const cupomR = platN.cupomR;
   const freteR = platN.freteSubsidiadoR;
-  // Composição com o preço escolhido (igual à do simulador)
+  // Composição com o preço escolhido (igual à do simulador). Lucro e margem vêm
+  // de calcLucroDeliveryLiquido — a mesma conta de "Preços do Delivery", com as
+  // perdas (auditoria 12/2026: antes a composição não as tirava).
+  const perdasPerc = Math.max(0, contexto.margemSegurancaPerc || 0);
+  const valPerdas = precoValido ? cmvDelivery * perdasPerc : 0;
   const valFixos = precoValido ? numEscolhido * (contexto.fixoPerc || 0) : 0;
   const valImposto = precoValido ? numEscolhido * (contexto.impostoPerc || 0) : 0;
   const valComissao = precoValido ? numEscolhido * comissaoPct : 0;
   const valTaxaOnline = precoValido ? numEscolhido * taxaOnlinePct : 0;
   const valOutros = precoValido ? numEscolhido * outrosPct : 0;
-  const totalGastos = cmvDelivery + valFixos + valImposto + valComissao + valTaxaOnline + valOutros + cupomR + freteR;
-  const lucroLiquido = precoValido ? numEscolhido - totalGastos : 0;
-  const margemLiquida = precoValido && numEscolhido > 0 ? lucroLiquido / numEscolhido : 0;
+  const resLiquido = precoValido
+    ? calcLucroDeliveryLiquido({ precoVenda: numEscolhido, cmv: cmvDelivery, plat, contexto })
+    : null;
+  const lucroLiquido = resLiquido ? resLiquido.lucro : 0;
+  const margemLiquida = resLiquido ? resLiquido.margem : 0;
+  // Preço com centavos arredondados pode ficar meio centavo abaixo da meta.
+  const margemParaMeta = resLiquido ? resLiquido.margemParaMeta : 0;
 
   // Auditoria Play 12/2026: no app instalado o teclado cobria o campo de preço.
   // Na janela (isPopup) quem cuida é o TecladoNoModal do Simulador; na tela, o
@@ -357,6 +361,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             {[
               { label: 'Preço cobrado', val: numEscolhido, color: colors.text, bold: true },
               { label: embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem', val: -cmvDelivery, color: colors.error },
+              ...(valPerdas > 0 ? [{ label: `Perdas (${formatPercentBR(perdasPerc * 100, 1)} do custo)`, val: -valPerdas, color: colors.error }] : []),
               { label: `Custos fixos (${formatPercentBR((contexto.fixoPerc || 0) * 100, 1)})`, val: -valFixos, color: colors.error },
               { label: `Imposto (${formatPercentBR((contexto.impostoPerc || 0) * 100, 1)})`, val: -valImposto, color: colors.error },
               { label: `Comissão plataforma (${formatPercentBR(comissaoPct * 100, 1)})`, val: -valComissao, color: colors.error },
@@ -380,7 +385,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             </View>
             <View style={styles.compRow}>
               <Text style={styles.compLabel}>Margem líquida</Text>
-              <Text style={[styles.compVal, { fontFamily: fontFamily.bold, color: !isMargemBaixa(margemLiquida, contexto.lucroPerc) ? colors.success : margemLiquida >= 0 ? colors.warning : colors.error }]}>
+              <Text style={[styles.compVal, { fontFamily: fontFamily.bold, color: !isMargemBaixa(margemParaMeta, contexto.lucroPerc) ? colors.success : margemLiquida >= 0 ? colors.warning : colors.error }]}>
                 {formatPercentBR(margemLiquida * 100, 1)}
               </Text>
             </View>

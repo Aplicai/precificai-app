@@ -300,13 +300,11 @@ const PROD = {
   plat: { id: 1, plataforma: 'iFood', taxa_plataforma: 12, comissao_app: 3.2, outros_perc: 0, desconto_promocao: 0, embalagem_extra: 0, taxa_entrega: 0, ativo: 1 },
 };
 
-// Réplica de DeliveryPrecosScreen.js `calcLucroLiquidoBalcao` (= DeliveryHubScreen loadSim):
-// preço − CMV − preço × (fixo% + variável%), nunca negativo.
+// Lucro líquido do balcão (deliveryPricing.calcLucroLiquidoBalcao, usado por
+// Preços do Delivery, Visão Geral e Hub). Auditoria 12/2026: agora tira as
+// perdas como a Home — preço − CMV × (1 + perdas) − preço × (fixo% + variável%).
 function calcLucroLiquidoBalcao(precoBalcao, cmv, contexto) {
-  const preco = calc.safeNum(precoBalcao);
-  if (preco <= 0) return 0;
-  const perc = calc.safeNum(contexto?.fixoPerc) + calc.safeNum(contexto?.variavelPerc);
-  return Math.max(0, preco - calc.safeNum(cmv) - preco * perc);
+  return dp.calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao: cmv, contexto });
 }
 
 // Réplica de DeliveryPrecosScreen.js `calcSugestaoLinha`.
@@ -324,27 +322,27 @@ function calcSugestaoLinha(item, plat, contexto) {
   return { preco: r?.preco > 0 ? r.preco : null, modo: 'margem', lucroAlvo: 0 };
 }
 
-test('B5 lucro líquido do balcão = 25 − 4,13 − 25 × (0,2278 + 0,115) = 12,30; prejuízo → 0; sem preço → 0', () => {
-  assert.equal(r2(calcLucroLiquidoBalcao(25, 4.13, PROD.contexto)), 12.3);
+test('B5 lucro líquido do balcão = 25 − 4,13 × 1,05 − 25 × (0,2278 + 0,115) = 12,09; prejuízo → 0; sem preço → 0', () => {
+  assert.equal(r2(calcLucroLiquidoBalcao(25, 4.13, PROD.contexto)), 12.09);
   assert.equal(calcLucroLiquidoBalcao(5, 4.13, PROD.contexto), 0); // 5 − 4,13 − 1,71 < 0
   assert.equal(calcLucroLiquidoBalcao(0, 4.13, PROD.contexto), 0);
 });
 
-test('B5 sugerido da tela Preços = (12,30 + 4,13) / (1 − 0,2278 − 0,152) = 26,49 — o MESMO da Visão Geral (calcPrecoMesmoLucroReais)', () => {
+test('B5 sugerido da tela Preços = (12,09 + 4,13 × 1,05) / (1 − 0,2278 − 0,152) = 26,49 — o MESMO da Visão Geral (calcPrecoMesmoLucroReais)', () => {
   const item = { custoUnitario: PROD.cmv, precoVenda: PROD.precoBalcao };
   const s = calcSugestaoLinha(item, PROD.plat, PROD.contexto);
   assert.equal(s.modo, 'mesmo_lucro');
-  assert.equal(r2(s.lucroAlvo), 12.3);
+  assert.equal(r2(s.lucroAlvo), 12.09);
   assert.equal(r2(s.preco), 26.49);
   assert.ok(close(s.preco, 16.43 / 0.6202, 1e-4));
 
   // Visão Geral / popup do Hub (DeliveryHubScreen:390-394) — mesma função, mesmo número
-  const hub = dp.calcPrecoMesmoLucroReais({ cmv: PROD.cmv, lucroAlvoReais: 12.3, plat: PROD.plat, contexto: PROD.contexto });
+  const hub = dp.calcPrecoMesmoLucroReais({ cmv: PROD.cmv, lucroAlvoReais: s.lucroAlvo, plat: PROD.plat, contexto: PROD.contexto });
   assert.ok(close(s.preco, hub.preco));
 
-  // Round-trip: com esse preço sobra exatamente o lucro do balcão
-  const sobra = s.preco - PROD.cmv - s.preco * (PROD.contexto.fixoPerc + 0 + 0.152);
-  assert.equal(r2(sobra), 12.3);
+  // Round-trip: com esse preço sobra exatamente o lucro do balcão (perdas incluídas)
+  const sobra = s.preco - PROD.cmv * 1.05 - s.preco * (PROD.contexto.fixoPerc + 0 + 0.152);
+  assert.equal(r2(sobra), 12.09);
 
   // Antes (calcSugestaoDeliveryCompleta, lucro 15% sobre o preço) dava 9,22 — abaixo do balcão
   const antigo = dp.calcSugestaoDeliveryCompleta({ cmv: PROD.cmv, plat: PROD.plat, contexto: PROD.contexto });

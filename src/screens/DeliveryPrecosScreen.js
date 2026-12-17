@@ -48,9 +48,10 @@ function getCategoryColor(index) {
 // Auditoria 2026-09-09 [B5] — monta o `resultado` no formato que o
 // ComoCalculadoModal espera (composicao + percentuais) a partir do preço
 // "mesmo lucro" (calcPrecoMesmoLucroReais não devolve composição).
-// Identidade: cmv + absolutos + lucroR + fixoR + variavelR = preco.
+// Identidade: cmv + perdasR + absolutos + lucroR + fixoR + variavelR = preco.
 function buildResultadoMesmoLucro(r, { cmv, lucroAlvo, plat, contexto }) {
   const preco = safeNum(r?.preco);
+  const perdasR = safeNum(cmv) * Math.max(0, safeNum(contexto?.margemSegurancaPerc));
   const fixoPerc = safeNum(contexto?.fixoPerc);
   const impostoPerc = safeNum(contexto?.impostoPerc);
   // Mesma partição de calcPrecoMesmoLucroReais: comissão = taxa_plataforma + comissao_app; outros separado.
@@ -66,6 +67,7 @@ function buildResultadoMesmoLucro(r, { cmv, lucroAlvo, plat, contexto }) {
     composicao: {
       cmv: safeNum(cmv),
       cmvPercDoPreco: preco > 0 ? safeNum(cmv) / preco : 0,
+      perdasR,
       custosAbsolutos,
       lucroR: lucroAlvo,
       fixoR: preco * fixoPerc,
@@ -524,6 +526,7 @@ export default function DeliveryPrecosScreen() {
     const descontoValor = r.cupomR;
     const fixosValor = r.valorFixos;
     const impostoValor = r.valorImposto;
+    const perdasValor = r.valorPerdas || 0;
     const lucro = Number.isFinite(r.lucro) ? r.lucro : 0;
     const margem = (!inviavelInicial && precoDelivery > 0) ? r.margem * 100 : 0;
     const inviavel = inviavelInicial || r.inviavel;
@@ -731,6 +734,11 @@ export default function DeliveryPrecosScreen() {
           {comissaoApp > 0 && (
             <View style={styles.breakdownChip}>
               <Text style={styles.breakdownChipText}>Com. {formatCurrency(comissaoApp)}</Text>
+            </View>
+          )}
+          {perdasValor > 0 && (
+            <View style={styles.breakdownChip}>
+              <Text style={styles.breakdownChipText}>Perdas {formatCurrency(perdasValor)}</Text>
             </View>
           )}
           {fixosValor > 0 && (

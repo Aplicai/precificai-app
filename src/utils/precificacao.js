@@ -112,6 +112,8 @@ export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, 
   // Composição em R$ pra tela de transparência (APP-19, 25)
   const composicao = {
     cmv: cmvR,
+    // Perdas em R$ (custo × perdas): com elas a composição fecha no preço.
+    perdasR: cmvProtegido - cmvR,
     custosAbsolutos: cAbs,
     lucroR: preco * lucro,
     fixoR: preco * fixo,
@@ -248,8 +250,10 @@ export function calcularPrecoCombo({
   const composicaoFinal = base.composicao && precoFinal > 0
     ? {
         cmv: base.cmv,
+        perdasR: base.cmv * Math.max(0, safe(margemSegurancaPerc)),
         custosAbsolutos: 0,
-        lucroR: precoFinal - base.cmv - precoFinal * (base.fixoPerc + base.variavelPerc),
+        // Perdas: o preço cobra cmv × (1 + perdas); o lucro tira o mesmo.
+        lucroR: precoFinal - base.cmv * (1 + Math.max(0, safe(margemSegurancaPerc))) - precoFinal * (base.fixoPerc + base.variavelPerc),
         fixoR: precoFinal * base.fixoPerc,
         variavelR: precoFinal * base.variavelPerc,
         cmvPercDoPreco: base.cmv / precoFinal,

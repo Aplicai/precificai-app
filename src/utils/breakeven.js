@@ -125,3 +125,40 @@ export function calcFaturamentoParaLucro({ fixas, lucroMes = 0, variaveisPerc, c
   if (!(alvo > 0) || !(denominador > 0)) return 0;
   return alvo / denominador;
 }
+
+/**
+ * Lucro de UMA venda no DELIVERY — a mesma conta de calcLucroPorVenda, mais
+ * os valores em R$ que a plataforma tira do pedido (cupom, frete subsidiado):
+ *   lucro = preço − custo × (1 + perdas) − preço × (fixas% + variáveis%) − custosAbsolutos
+ * variáveis% do delivery = imposto + comissão da plataforma + pagamento online
+ * + outras taxas (todas sobre o preço do delivery). custo = custo no delivery
+ * (ingredientes + embalagem de delivery).
+ *
+ * Antes o delivery não tirava as perdas do lucro, embora o preço sugerido do
+ * delivery (calcularPrecoDelivery) já as incluísse: o mesmo produto sobrava
+ * mais no delivery do que a conta do preço prometia.
+ *
+ * @returns {{ lucro:number, margem:number, margemParaMeta:number, valorPerdas:number }}
+ */
+export function calcLucroVendaDelivery({ preco, custo, fixasPerc, variaveisPerc, perdasPerc = 0, custosAbsolutos = 0 }) {
+  const p = safe(preco);
+  const valorPerdas = safe(custo) * Math.max(0, safe(perdasPerc));
+  if (!(p > 0)) return { lucro: 0, margem: 0, margemParaMeta: 0, valorPerdas };
+  const base = calcLucroPorVenda({ preco: p, custo, fixasPerc, variaveisPerc, perdasPerc });
+  const lucro = base.lucro - safe(custosAbsolutos);
+  return { lucro, margem: lucro / p, margemParaMeta: (lucro + 0.005) / p, valorPerdas };
+}
+
+/**
+ * Inversa de calcLucroVendaDelivery: preço que deixa `lucroReais` (R$) por
+ * venda depois de TUDO (custo + perdas, fixas%, variáveis%, custos em R$):
+ *   preço = (lucroReais + custo × (1 + perdas) + custosAbsolutos) / (1 − fixas% − variáveis%)
+ * null quando os percentuais somam 100% ou mais.
+ */
+export function calcPrecoParaLucroReais({ lucroReais = 0, custo, fixasPerc, variaveisPerc, perdasPerc = 0, custosAbsolutos = 0 }) {
+  const divisor = 1 - safe(fixasPerc) - safe(variaveisPerc);
+  if (!(divisor > 0)) return null;
+  const custoComPerdas = safe(custo) * (1 + Math.max(0, safe(perdasPerc)));
+  const preco = (safe(lucroReais) + custoComPerdas + safe(custosAbsolutos)) / divisor;
+  return Number.isFinite(preco) ? preco : null;
+}

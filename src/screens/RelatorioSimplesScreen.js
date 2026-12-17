@@ -12,6 +12,8 @@ import {
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { calcPontoEquilibrio, calcLucroVendaConfig } from '../utils/breakeven';
+import { piorProdutoNoDelivery } from '../utils/deliveryPricing';
+import { custoDelivery, embalagemDeliveryDoProduto, extrairImpostoPercentual } from '../utils/deliveryAdapter';
 import EmptyState from '../components/EmptyState';
 import Loader from '../components/Loader';
 import usePersistedState from '../hooks/usePersistedState';
@@ -203,11 +205,20 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         return { ...p, custoUn, precoVenda, lucro, margem, margemParaMeta: venda.margemParaMeta, margemReais: lucro, despFixasVal, despVarVal, perdasVal, precoSugerido };
       });
 
-      // Load delivery data
-      let deliveryProdutos = [];
+      // Load delivery data — preços salvos por produto × plataforma e as
+      // plataformas ativas (comissão = delivery_config.taxa_plataforma + ...).
+      // Antes lia delivery_produtos (produtos SÓ de delivery, sem produto_id,
+      // preco_delivery nem comissao_percent) e o insight nunca aparecia.
+      let precosDelivery = [];
+      let plataformasDelivery = [];
+      let embalagensCatalogo = [];
       try {
-        deliveryProdutos = await db.getAllAsync('SELECT * FROM delivery_produtos');
-      } catch (e) { /* no delivery table */ }
+        [precosDelivery, plataformasDelivery, embalagensCatalogo] = await Promise.all([
+          db.getAllAsync('SELECT produto_id, plataforma_id, preco_venda FROM produto_preco_delivery'),
+          db.getAllAsync('SELECT * FROM delivery_config WHERE ativo = 1'),
+          db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens'),
+        ]);
+      } catch (e) { /* sem delivery: insight fica de fora */ }
 
       // Build insights
       const produtosComPreco = produtos.filter(p => p.precoVenda > 0);
@@ -276,28 +287,33 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       }
 
       // --- Delivery vs Balcão ---
+      // Lucro no preço SALVO de cada plataforma ativa, com a conta de "Preços do
+      // Delivery" (calcLucroDeliveryLiquido): custo no delivery × (1 + perdas),
+      // custos do mês, imposto, comissão/taxas da plataforma, cupom e frete.
       let deliveryInsight = null;
-      if (deliveryProdutos.length > 0) {
-        const deliveryMap = {};
-        deliveryProdutos.forEach(dp => { deliveryMap[dp.produto_id] = dp; });
-
-        const comparacoes = [];
-        for (const p of produtosComPreco) {
-          const dp = deliveryMap[p.id];
-          if (dp && dp.preco_delivery > 0) {
-            // Mesma conta do balcão sobre o preço do delivery (custos do mês e
-            // por venda em % do preço DELIVERY, + comissão, + perdas).
-            const lucroDelivery = calcLucroVendaConfig(safeNum(dp.preco_delivery), p.custoUn, pricingConfig, { variaveisExtra: safeNum(dp.comissao_percent) }).lucro;
-            const diffPercent = p.lucro > 0 ? ((p.lucro - lucroDelivery) / p.lucro) * 100 : 0;
-            if (diffPercent > 0) {
-              comparacoes.push({ nome: p.nome, diffPercent });
-            }
-          }
-        }
-        if (comparacoes.length > 0) {
-          const pior = comparacoes.sort((a, b) => b.diffPercent - a.diffPercent)[0];
+      if (Array.isArray(precosDelivery) && precosDelivery.length > 0 && Array.isArray(plataformasDelivery) && plataformasDelivery.length > 0) {
+        const pior = piorProdutoNoDelivery({
+          produtos: produtosComPreco.map((p) => {
+            const emb = embalagemDeliveryDoProduto(p, embalagensCatalogo || []);
+            return {
+              id: p.id,
+              nome: p.nome,
+              lucro: p.lucro,
+              custoDelivery: custoDelivery({ cmv: p.custoUn, embalagemDeliveryPreco: emb.preco, embalagemDeliveryQtd: emb.qtd }),
+            };
+          }),
+          precosDelivery,
+          plataformas: plataformasDelivery,
+          contexto: {
+            fixoPerc: dfPerc,
+            impostoPerc: extrairImpostoPercentual(variaveis),
+            margemSegurancaPerc: perdasPerc,
+          },
+        });
+        if (pior) {
           deliveryInsight = {
-            produto: pior.nome,
+            produto: pior.produto,
+            plataforma: pior.plataforma,
             percentMenos: pior.diffPercent.toFixed(0),
           };
         }
@@ -488,7 +504,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     if (data.deliveryInsight) {
       sections.push({
         title: 'Delivery vs Balcão',
-        text: `No iFood, seu ${data.deliveryInsight.produto} rende ${data.deliveryInsight.percentMenos}% menos que no balcão por causa das taxas.`,
+        text: `No ${data.deliveryInsight.plataforma || 'delivery'}, seu ${data.deliveryInsight.produto} rende ${data.deliveryInsight.percentMenos}% menos que no balcão por causa das taxas.`,
       });
     }
 
@@ -898,7 +914,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           <View style={styles.lineRow}>
             <Feather name="truck" size={18} color={colors.warning} style={styles.cardIcon} />
             <Text style={[styles.cardText, { flex: 1 }]}>
-              No iFood, seu <Text style={styles.strong}>{data.deliveryInsight.produto}</Text> rende{' '}
+              No {data.deliveryInsight.plataforma || 'delivery'}, seu <Text style={styles.strong}>{data.deliveryInsight.produto}</Text> rende{' '}
               <Text style={styles.highlightWarning}>{data.deliveryInsight.percentMenos}%</Text> menos que no balcão por causa das taxas.
             </Text>
           </View>

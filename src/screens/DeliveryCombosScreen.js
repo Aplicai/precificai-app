@@ -919,8 +919,8 @@ export default function DeliveryCombosScreen() {
   // variáveis (contextoFin.fixoPerc/variavelPerc, já carregadas em loadData).
   // Agora o resumo do modal e os cards usam a mesma fórmula líquida
   // (preço − custo − preço×(fixo%+variável%)) que o preço sugerido já usa.
-  const lucroCombo = calcLucroLiquidoCombo(precoVendaModal, custoTotal, contextoFin.fixoPerc, contextoFin.variavelPerc);
-  const margemModal = calcMargemLiquidaCombo(precoVendaModal, custoTotal, contextoFin.fixoPerc, contextoFin.variavelPerc) * 100;
+  const lucroCombo = calcLucroLiquidoCombo(precoVendaModal, custoTotal, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc);
+  const margemModal = calcMargemLiquidaCombo(precoVendaModal, custoTotal, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100;
   const isEditing = editingCombo !== null;
 
   // Breakdown by type
@@ -987,9 +987,11 @@ export default function DeliveryCombosScreen() {
     // calculava só preço−custo (margem BRUTA, calcMargem), sem descontar despesas
     // fixas/variáveis (contextoFin), inflando o lucro exibido. Agora usa a mesma
     // fórmula líquida do resumo do modal e do preço sugerido.
-    const lucro = calcLucroLiquidoCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc);
-    const margem = calcMargemLiquidaCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc) * 100;
-    const margemColor = corMargemCombo(margem, contextoFin.lucroPerc);
+    const lucro = calcLucroLiquidoCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc);
+    const margem = calcMargemLiquidaCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100;
+    // Preço com centavos arredondados pode ficar meio centavo abaixo da meta
+    // (mesma folga de calcLucroPorVenda.margemParaMeta).
+    const margemColor = corMargemCombo(precoV > 0 ? ((lucro + 0.005) / precoV) * 100 : margem, contextoFin.lucroPerc);
     const comboColor = getComboColor(index);
     const itens = combo.itens || [];
     const itemCount = itens.length;
@@ -1067,9 +1069,11 @@ export default function DeliveryCombosScreen() {
     const custoC = safeNum(combo.custo);
     // Auditoria 2026-09-09: mesmo fix de renderComboCard — margem LÍQUIDA (com
     // despesas fixas/variáveis), não bruta.
-    const lucro = calcLucroLiquidoCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc);
-    const margem = calcMargemLiquidaCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc) * 100;
-    const margemColor = corMargemCombo(margem, contextoFin.lucroPerc);
+    const lucro = calcLucroLiquidoCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc);
+    const margem = calcMargemLiquidaCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100;
+    // Preço com centavos arredondados pode ficar meio centavo abaixo da meta
+    // (mesma folga de calcLucroPorVenda.margemParaMeta).
+    const margemColor = corMargemCombo(precoV > 0 ? ((lucro + 0.005) / precoV) * 100 : margem, contextoFin.lucroPerc);
     const comboColor = getComboColor(index);
     const itens = combo.itens || [];
     const itemCount = itens.length;
@@ -1144,7 +1148,7 @@ export default function DeliveryCombosScreen() {
   // e ao resumo do modal — antes somava preço−custo (bruto), inflando o "lucro
   // potencial" mostrado no cabeçalho da tela.
   const totalLucroPotencial = combos.reduce((acc, c) => {
-    const lp = calcLucroLiquidoCombo(safeNum(c.preco_venda), safeNum(c.custo), contextoFin.fixoPerc, contextoFin.variavelPerc);
+    const lp = calcLucroLiquidoCombo(safeNum(c.preco_venda), safeNum(c.custo), contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc);
     return acc + (lp > 0 ? lp : 0);
   }, 0);
 

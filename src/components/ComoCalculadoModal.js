@@ -69,6 +69,9 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
                 {/* Quebra detalhada em formato tabela */}
                 <View style={styles.table}>
                   <Row label="Custo dos ingredientes (CMV: ingredientes + receitas base + embalagem)" value={`R$ ${fmt(c.cmv)}`} pct={pct(c.cmvPercDoPreco)} bold />
+                  {c.perdasR > 0 && (
+                    <Row label="+ Perdas (desperdício, quebra)" value={`R$ ${fmt(c.perdasR)}`} />
+                  )}
                   {c.custosAbsolutos > 0 && (
                     <Row label="+ Custos absolutos (cupons, frete subsidiado)" value={`R$ ${fmt(c.custosAbsolutos)}`} />
                   )}
@@ -97,7 +100,7 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
                   </Text>
                   <View style={styles.formulaBox}>
                     <Text style={styles.formulaText}>
-                      Preço = (CMV + custos absolutos) ÷ (1 − lucro% − fixo% − variável%)
+                      Preço = (CMV + perdas + custos absolutos) ÷ (1 − lucro% − fixo% − variável%)
                     </Text>
                   </View>
                   <Text style={styles.explainText}>
