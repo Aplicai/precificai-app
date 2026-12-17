@@ -16,7 +16,7 @@ import {
   ActivityIndicator, Platform, Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calculations';
@@ -440,7 +440,7 @@ export default function ImportarNotaScreen({ navigation }) {
       <StatusBarDaTela />
       <View style={[styles.topo, topoSeguro ? { paddingTop: spacing.sm + topoSeguro } : null]}>
         <TouchableOpacity onPress={voltar} style={styles.voltar} accessibilityRole="button" accessibilityLabel="Voltar">
-          <Feather name="arrow-left" size={22} color={colors.text} />
+          <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.topoTitulo} numberOfLines={1}>{titulo}</Text>
       </View>
@@ -469,7 +469,7 @@ export default function ImportarNotaScreen({ navigation }) {
             ) : null}
             {base.carregando ? <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.sm }} /> : null}
             <View style={styles.privacidade}>
-              <Feather name="lock" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
+              <Icon name="lock" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
               <Text style={styles.privacidadeTexto}>A IA lê a foto para achar os itens. Nada da nota fica guardado.</Text>
             </View>
           </View>
@@ -504,7 +504,7 @@ export default function ImportarNotaScreen({ navigation }) {
                 </Text>
                 {nNovos ? (
                   <TouchableOpacity style={styles.criarTodos} onPress={() => setLinhas((ls) => aplicarCriarTodos(ls))} accessibilityRole="button">
-                    <Feather name="plus-circle" size={16} color={colors.primary} />
+                    <Icon name="plus-circle" size={16} color={colors.primary} />
                     <Text style={styles.criarTodosTexto}>Criar todos os itens novos ({nNovos})</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -551,7 +551,7 @@ export default function ImportarNotaScreen({ navigation }) {
                       <Text style={styles.qtdEditavel}>{fmtQtd(l.it.qtdCompra, l.it.unidadeCompra)}</Text>
                       {' · '}{l.it.valorPago > 0 ? formatCurrency(l.it.valorPago) : 'sem valor'}
                     </Text>
-                    <Feather name="edit-2" size={12} color={colors.textSecondary} style={{ marginLeft: 6 }} />
+                    <Icon name="edit-2" size={12} color={colors.textSecondary} style={{ marginLeft: 6 }} />
                   </TouchableOpacity>
                 )}
                 <Text style={styles.itemNota} numberOfLines={1}>Na nota: {l.descricao}</Text>
@@ -569,7 +569,7 @@ export default function ImportarNotaScreen({ navigation }) {
                   accessibilityLabel={`${textoAcao(l, grupo && grupo.plano)}. Toque para mudar`}
                 >
                   <Text style={[styles.chipTexto, l.acao.tipo === 'atualizar' && { color: colors.primary }]} numberOfLines={2}>{textoAcao(l, grupo && grupo.plano)}</Text>
-                  <Feather name="chevron-down" size={16} color={colors.textSecondary} style={{ marginLeft: 6 }} />
+                  <Icon name="chevron-down" size={16} color={colors.textSecondary} style={{ marginLeft: 6 }} />
                 </TouchableOpacity>
                 {l.motivo === 'variacao' && l.acao.tipo === 'ignorar' && l.alvoSugerido ? (
                   <TouchableOpacity
@@ -603,7 +603,7 @@ export default function ImportarNotaScreen({ navigation }) {
       {passo === 'pronto' && resultado ? (
         <ScrollView contentContainerStyle={styles.conteudo}>
           <View style={[styles.coluna, { alignItems: 'center' }]}>
-            <View style={styles.selo}><Feather name="check" size={28} color="#fff" /></View>
+            <View style={styles.selo}><Icon name="check" size={28} color="#fff" /></View>
             <Text style={[styles.h1, { textAlign: 'center' }]}>
               {resultado.atualizados === 1 ? '1 preço atualizado' : `${resultado.atualizados} preços atualizados`}
             </Text>
@@ -702,12 +702,12 @@ export default function ImportarNotaScreen({ navigation }) {
 function Opcao({ icone, titulo, sub, onPress }) {
   return (
     <TouchableOpacity style={styles.opcao} onPress={onPress} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={titulo}>
-      <View style={styles.opcaoIcone}><Feather name={icone} size={20} color={colors.primary} /></View>
+      <View style={styles.opcaoIcone}><Icon name={icone} size={20} color={colors.primary} /></View>
       <View style={{ flex: 1 }}>
         <Text style={styles.opcaoTitulo}>{titulo}</Text>
         <Text style={styles.itemSub}>{sub}</Text>
       </View>
-      <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+      <Icon name="chevron-right" size={18} color={colors.textSecondary} />
     </TouchableOpacity>
   );
 }

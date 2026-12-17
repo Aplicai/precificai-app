@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, Keyboard, Pressable, TouchableOpacity, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { getDatabase } from '../database/database';
@@ -290,7 +290,7 @@ export default function PerfilScreen({ navigation, route }) {
           estilo usado no Financeiro. */}
       {!isSetup && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm, paddingHorizontal: 4 }}>
-          <Feather name="check-circle" size={13} color={colors.success} />
+          <Icon name="check-circle" size={13} color={colors.success} />
           <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary }}>
             Salvo automaticamente.
           </Text>
@@ -300,7 +300,7 @@ export default function PerfilScreen({ navigation, route }) {
       {/* Audit P0: banner de erro de carregamento (antes era silent) */}
       {loadError ? (
         <TouchableOpacity style={styles.errorBanner} onPress={loadPerfil} activeOpacity={0.8}>
-          <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
         </TouchableOpacity>
       ) : null}
@@ -329,7 +329,7 @@ export default function PerfilScreen({ navigation, route }) {
           >
             {inicial
               ? <Text style={styles.avatarInitialText}>{inicial}</Text>
-              : <Feather name="briefcase" size={30} color={colors.primary} />}
+              : <Icon name="briefcase" size={30} color={colors.primary} />}
           </View>
         )}
         <Text style={styles.avatarName}>{perfil.nome_negocio || 'Seu negócio'}</Text>
@@ -344,7 +344,7 @@ export default function PerfilScreen({ navigation, route }) {
             accessibilityLabel="Trocar foto de perfil"
             activeOpacity={0.8}
           >
-            <Feather name="camera" size={14} color={colors.primary} style={{ marginRight: 6 }} />
+            <Icon name="camera" size={14} color={colors.primary} style={{ marginRight: 6 }} />
             <Text style={styles.avatarBtnText}>Trocar foto</Text>
           </TouchableOpacity>
           {avatarUri ? (
@@ -356,7 +356,7 @@ export default function PerfilScreen({ navigation, route }) {
               accessibilityLabel="Remover foto de perfil"
               activeOpacity={0.8}
             >
-              <Feather name="trash-2" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
+              <Icon name="trash-2" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
               <Text style={styles.avatarBtnGhostText}>Remover</Text>
             </TouchableOpacity>
           ) : null}
@@ -461,7 +461,7 @@ export default function PerfilScreen({ navigation, route }) {
             accessibilityLabel="Continuar"
           >
             <Text style={styles.continueBtnText}>Continuar</Text>
-            <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+            <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.skipBtn}
@@ -483,17 +483,17 @@ export default function PerfilScreen({ navigation, route }) {
       <View style={[styles.toast, saveStatus === 'error' && styles.toastError]}>
         {saveStatus === 'saving' ? (
           <>
-            <Feather name="loader" size={13} color="#fff" style={{ marginRight: 6 }} />
+            <Icon name="loader" size={13} color="#fff" style={{ marginRight: 6 }} />
             <Text style={styles.toastText}>Salvando...</Text>
           </>
         ) : saveStatus === 'error' ? (
           <>
-            <Feather name="alert-circle" size={13} color="#fff" style={{ marginRight: 6 }} />
+            <Icon name="alert-circle" size={13} color="#fff" style={{ marginRight: 6 }} />
             <Text style={styles.toastText}>Falha ao salvar. Tente de novo.</Text>
           </>
         ) : (
           <>
-            <Feather name="check-circle" size={13} color="#fff" style={{ marginRight: 6 }} />
+            <Icon name="check-circle" size={13} color="#fff" style={{ marginRight: 6 }} />
             <Text style={styles.toastText}>Salvo</Text>
           </>
         )}
@@ -637,7 +637,7 @@ function LojasSection({ userId }) {
     <View style={lojasStyles.section}>
       <View style={lojasStyles.header}>
         <View style={lojasStyles.headerIcon}>
-          <Feather name="home" size={18} color={colors.primary} />
+          <Icon name="home" size={18} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={lojasStyles.title}>Minhas Lojas</Text>
@@ -648,7 +648,7 @@ function LojasSection({ userId }) {
       {/* Loja atual em destaque */}
       {current && (
         <View style={lojasStyles.currentCard}>
-          <Feather name="check-circle" size={14} color={colors.success} />
+          <Icon name="check-circle" size={14} color={colors.success} />
           <Text style={lojasStyles.currentText}>
             Trabalhando na loja: <Text style={{ fontFamily: fontFamily.bold, color: colors.text }}>{current.nome}</Text>
           </Text>
@@ -680,10 +680,10 @@ function LojasSection({ userId }) {
                       if (renameVal.trim()) await renomear(loja.id, renameVal.trim());
                       setRenameId(null); setRenameVal('');
                     }}>
-                      <Feather name="check" size={18} color={colors.success} />
+                      <Icon name="check" size={18} color={colors.success} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => { setRenameId(null); setRenameVal(''); }}>
-                      <Feather name="x" size={18} color={colors.textSecondary} />
+                      <Icon name="x" size={18} color={colors.textSecondary} />
                     </TouchableOpacity>
                   </>
                 ) : (
@@ -704,10 +704,10 @@ function LojasSection({ userId }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => { setRenameId(loja.id); setRenameVal(loja.nome); }} style={{ padding: 6 }}>
-                      <Feather name="edit-2" size={14} color={colors.textSecondary} />
+                      <Icon name="edit-2" size={14} color={colors.textSecondary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => remover(loja.id)} style={{ padding: 6 }}>
-                      <Feather name="trash-2" size={14} color={colors.error} />
+                      <Icon name="trash-2" size={14} color={colors.error} />
                     </TouchableOpacity>
                   </>
                 )}
@@ -743,14 +743,14 @@ function LojasSection({ userId }) {
           disabled={!novaNome.trim()}
           activeOpacity={0.85}
         >
-          <Feather name="plus" size={16} color="#fff" />
+          <Icon name="plus" size={16} color="#fff" />
           <Text style={{ color: '#fff', fontFamily: fontFamily.bold }}>Adicionar</Text>
         </TouchableOpacity>
       </View>
 
       {/* Aviso sobre roadmap */}
       <View style={lojasStyles.note}>
-        <Feather name="info" size={12} color={colors.textSecondary} />
+        <Icon name="info" size={12} color={colors.textSecondary} />
         <Text style={lojasStyles.noteText}>
           Por enquanto, a seleção de loja é apenas um marcador visual. A separação completa de dados (insumos, produtos etc) por loja vem na próxima atualização.
         </Text>

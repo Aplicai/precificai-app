@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { View, TextInput, StyleSheet, TouchableOpacity, Platform, Text } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { colors, spacing, fonts, borderRadius, fontFamily, radius } from '../utils/theme';
+import Icon from './Icon';
+import { colors, spacing, fonts, borderRadius, fontFamily, radius, layout } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 
 /**
@@ -72,7 +72,7 @@ export default function SearchBar({
 
   return (
     <View style={[styles.container, { height: containerHeight }, isModal && styles.containerModal, style]}>
-      <Feather name="search" size={16} color={colors.disabled} style={styles.icon} />
+      <Icon name="search" size={16} color={colors.disabled} style={styles.icon} />
       <TextInput
         ref={inputRef}
         style={[styles.input, { height: inputInnerHeight }]}
@@ -84,7 +84,7 @@ export default function SearchBar({
       />
       {local ? (
         <TouchableOpacity onPress={handleClear} style={styles.clearBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Feather name="x" size={14} color={colors.textSecondary} />
+          <Icon name="x" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
       ) : isWeb && enableShortcut ? (
         <View style={styles.kbdHint} pointerEvents="none">
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.sm + 2,
-    marginHorizontal: spacing.md,
+    marginHorizontal: layout.screenX,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
     height: 44, // Sessão 28 — WCAG touch target 44pt

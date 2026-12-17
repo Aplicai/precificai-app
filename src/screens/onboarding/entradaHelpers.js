@@ -9,74 +9,86 @@
  * "Confira os preços" e a leitura do Financeiro para o 2º produto.
  */
 
-/** Fases na ordem do contrato (FASES de onboardingV2 tem os mesmos `chave`). */
+import { SALARIO_MINIMO_VIGENTE } from '../../config/financeiro';
+
+/**
+ * As 3 partes da entrada (rodada de UX de 17/12/2026; antes eram 5 fases).
+ * FASES de onboardingV2 tem os mesmos `chave`.
+ */
 export const FASES_ENTRADA = [
-  { chave: 'receita', titulo: 'Receita' },
-  { chave: 'salario', titulo: 'Seu salário' },
-  { chave: 'contas', titulo: 'Contas do mês' },
-  { chave: 'vendas', titulo: 'Vendas e taxas' },
-  { chave: 'lucro', titulo: 'Perdas e lucro' },
+  { chave: 'receita', titulo: 'A receita' },
+  { chave: 'custos', titulo: 'Seus custos' },
+  { chave: 'vendas', titulo: 'Vendas e lucro' },
 ];
 
-/** Passo (uma pergunta por tela) → fase. */
+/** Passo (uma pergunta por tela) → parte. */
 const FASE_DO_PASSO = {
+  inicio: 'receita',
   pedido: 'receita',
   buscando: 'receita',
   receita: 'receita',
   custo: 'receita',
   rende: 'receita',
   precos: 'receita',
-  salario: 'salario',
-  aluguel: 'contas',
-  contas: 'contas',
-  mei: 'contas',
+  receitaPronta: 'receita',
+  salario: 'custos',
+  local: 'custos',
+  aluguel: 'custos',
+  contas: 'custos',
+  mei: 'custos',
+  imposto: 'custos',
   faturamento: 'vendas',
   pagamento: 'vendas',
-  imposto: 'vendas',
-  perdas: 'lucro',
-  lucro: 'lucro',
-  resultado: 'lucro',
+  perdas: 'vendas',
+  lucro: 'vendas',
+  resultado: 'vendas',
 };
 
-/** Frase curta de incentivo quando a fase termina (estrela na pilha). */
+/** Fases antigas (5) gravadas no progresso → passo onde retomar. */
+const PASSO_DA_FASE_ANTIGA = { salario: 'salario', contas: 'aluguel', vendas: 'faturamento', lucro: 'perdas' };
+
+/** Frase curta quando a parte termina. */
 export const FRASE_DA_FASE = {
-  receita: 'Receita pronta! O custo já entrou no preço.',
-  salario: 'Seu salário entrou no preço.',
-  contas: 'Contas do mês no lugar.',
-  vendas: 'Taxas e impostos incluídos.',
-  lucro: 'Lucro garantido. Preço completo!',
+  receita: 'Parte 1 de 3 feita!',
+  custos: 'Parte 2 de 3 feita!',
+  vendas: 'Preço completo!',
 };
 
 export function faseDoPasso(passo) {
   return FASE_DO_PASSO[passo] || 'receita';
 }
 
-/** 1 a 5. */
+/** 1 a 3. */
 export function numeroDaFase(chave) {
   const i = FASES_ENTRADA.findIndex((f) => f.chave === chave);
   return i >= 0 ? i + 1 : 1;
 }
 
 /**
- * Sequência de telas. Fase 3: 'aluguel' (sim ou não) e 'contas' (luz, água,
- * gás e internet numa tela só). `semReceita` = a pessoa preferiu digitar o custo da
- * receita (tela 'custo' no lugar de 'receita'). Imposto só para quem tem
- * empresa e não é MEI (MEI paga o DAS fixo; sem CNPJ não paga imposto).
+ * Sequência de telas.
+ *   Parte 1: 'inicio' (o que vamos fazer), o produto, a receita (ou 'custo',
+ *     quando a pessoa prefere digitar quanto gasta: `semReceita`), quanto
+ *     rende, os preços (ingredientes e embalagem) e 'receitaPronta'.
+ *   Parte 2: salário, onde produz ('local'), aluguel (pula quando produz em
+ *     casa: estado.local === 'casa'), as contas do mês e o imposto ('mei':
+ *     MEI → DAS; empresa → % sobre as vendas na mesma tela; sem CNPJ → nada).
+ *   Parte 3: vendas do mês, como os clientes pagam, perdas e lucro.
  * Modo 'proximo' (2º e 3º produto): só a receita e o resultado.
  */
 export function passosDoFluxo(estado, modo) {
   const ui = estado?._ui || {};
   const receita = ['pedido', ui.semReceita ? 'custo' : 'receita', 'rende', 'precos'];
   if (modo === 'proximo') return [...receita, 'resultado'];
-  const vendas = ['faturamento', 'pagamento'];
-  if (ui.cnpj === 'empresa') vendas.push('imposto');
-  return [...receita, 'salario', 'aluguel', 'contas', 'mei', ...vendas, 'perdas', 'lucro', 'resultado'];
+  const custos = ['salario', 'local'];
+  if (estado?.local !== 'casa') custos.push('aluguel');
+  custos.push('contas', 'mei');
+  return ['inicio', ...receita, 'receitaPronta', ...custos, 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado'];
 }
 
 /** Próximo passo depois de `passo` (null = acabou). */
 export function proximoPasso(passo, estado, modo) {
   const l = passosDoFluxo(estado, modo);
-  if (passo === 'buscando') return l[1];
+  if (passo === 'buscando') return l[l.indexOf('pedido') + 1];
   const i = l.indexOf(passo);
   return i >= 0 && i < l.length - 1 ? l[i + 1] : null;
 }
@@ -87,6 +99,33 @@ export function passoAnterior(passo, estado, modo) {
   const l = passosDoFluxo(estado, modo);
   const i = l.indexOf(passo);
   return i > 0 ? l[i - 1] : null;
+}
+
+/** Nome da parte do preço que a resposta da tela mexe ("do seu salário"). */
+const DE_ONDE = {
+  pedido: 'da receita', receita: 'da receita', custo: 'da receita', rende: 'da receita', precos: 'da receita',
+  salario: 'do seu salário',
+  local: 'das contas', aluguel: 'das contas', contas: 'das contas',
+  mei: 'do imposto',
+  pagamento: 'das taxas',
+  perdas: 'das perdas',
+  lucro: 'do lucro',
+};
+
+/**
+ * Linha "o que acabou de entrar" da pilha: "R$ 0,34 entrou do seu salário".
+ * delta = preço depois − preço antes da resposta. Menos de meio centavo: null.
+ * Vendas do mês mexem no salário e nas contas de cada unidade: "O preço
+ * baixou R$ 0,30 com as vendas do mês" (ou subiu).
+ */
+export function textoEntrou(passo, delta) {
+  const d = Math.round((Number(delta) || 0) * 100) / 100;
+  if (!(Math.abs(d) >= 0.01)) return null;
+  const v = fmtReais2(Math.abs(d));
+  if (passo === 'faturamento') return d > 0 ? `O preço subiu ${v} com as vendas do mês` : `O preço baixou ${v} com as vendas do mês`;
+  const de = DE_ONDE[passo];
+  if (!de) return null;
+  return d > 0 ? `${v} entrou ${de}` : `${v} saiu ${de}`;
 }
 
 // ── Receita ─────────────────────────────────────────────────────────────
@@ -252,7 +291,8 @@ export function comoFracao(v, padrao) {
   return n > 1 ? n / 100 : n;
 }
 
-export const SALARIO_MINIMO = 1621;
+/** Do config (atualizado todo ano; teste __tests__/salarioMinimoAno.test.mjs). */
+export const SALARIO_MINIMO = SALARIO_MINIMO_VIGENTE;
 
 export const PADROES = {
   salarioOpcoes: [1000, SALARIO_MINIMO, 2000, 3000],
@@ -326,6 +366,13 @@ export function fmtReais(v) {
   if (Math.abs(r - Math.round(r)) < 0.005) return `R$ ${milhar(String(Math.round(r)))}`;
   const [i, d] = r.toFixed(2).split('.');
   return `R$ ${milhar(i)},${d}`;
+}
+
+/** "R$ 0,34", "R$ 1.234,50" (sempre com centavos). */
+export function fmtReais2(v) {
+  const n = Math.round((Number(v) || 0) * 100) / 100;
+  const [i, d] = Math.abs(n).toFixed(2).split('.');
+  return `${n < 0 ? '−' : ''}R$ ${milhar(i)},${d}`;
 }
 
 /** Fração → "3,5%". */
@@ -489,7 +536,14 @@ export function estadoInicial() {
     impostoPerc: null,
     perdas: null,
     lucro: null,
-    _ui: { passo: 'pedido', porcao: ['unidade', 'unidades'], fonte: null, parecida: null },
+    // Rodada de 17/12/2026: onde produz ('casa'|'espaco'|'ambos'), Pix ×
+    // cartão ({ cartao, taxaCartao, taxaPix }) e as perdas em 2 partes.
+    // taxaCartao/perdas continuam com o total (é o que vai para o Financeiro).
+    local: null,
+    pagamento: null,
+    perdasProducao: null,
+    perdasDepois: null,
+    _ui: { passo: 'inicio', porcao: ['unidade', 'unidades'], fonte: null, parecida: null },
   };
 }
 
@@ -506,10 +560,14 @@ export function retomada(entrada) {
   const e = { ...base, ...estado, receita: { ...base.receita, ...(estado.receita || {}) }, _ui: { ...base._ui, ...(estado._ui || {}) } };
   let passo = estado._ui?.passo;
   const validos = passosDoFluxo(e, 'completo');
+  // Imposto de empresa agora fica na mesma tela do MEI.
+  if (passo === 'imposto') passo = 'mei';
   if (!validos.includes(passo) || passo === 'resultado') {
     let fase = entrada.fase;
     if (typeof fase === 'number') fase = FASES_ENTRADA[fase - 1]?.chave;
-    passo = validos.find((p) => faseDoPasso(p) === fase && p !== 'pedido') || 'pedido';
+    const antigo = PASSO_DA_FASE_ANTIGA[fase];
+    passo = antigo && validos.includes(antigo) ? antigo
+      : validos.find((p) => faseDoPasso(p) === fase && !['inicio', 'pedido'].includes(p)) || 'pedido';
     if (passo === 'resultado') passo = 'lucro';
   }
   // Retomada de antes da tela única das contas (um cartão por conta, contaIdx):
@@ -521,9 +579,9 @@ export function retomada(entrada) {
     CONTAS.forEach((c, i) => { if (i >= idx) delete contas[c.chave]; });
     e.contas = contas;
   }
-  if (passo === 'contas' && (e.contas == null || e.contas.aluguel == null)) passo = 'aluguel';
+  if (passo === 'contas' && e.local !== 'casa' && (e.contas == null || e.contas.aluguel == null)) passo = 'aluguel';
   // Sem receita montada não dá para seguir: volta ao pedido.
-  if (!e.receita.ingredientes?.length && !['pedido'].includes(passo)) passo = 'pedido';
+  if (!e.receita.ingredientes?.length && !['inicio', 'pedido'].includes(passo)) passo = 'pedido';
   return { passo, estado: { ...e, _ui: { ...e._ui, passo } } };
 }
 

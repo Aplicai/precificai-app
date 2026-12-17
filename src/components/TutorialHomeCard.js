@@ -9,7 +9,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { abrirTutorial } from '../utils/tutorialBus';
@@ -45,7 +45,7 @@ export default function TutorialHomeCard() {
         accessibilityLabel="Assistir o vídeo de primeiros passos"
       >
         <View style={styles.play}>
-          <Feather name="play" size={22} color="#fff" />
+          <Icon name="play" size={22} color="#fff" />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Precifique seu primeiro produto em {TUTORIAL_DURACAO}</Text>
@@ -62,7 +62,7 @@ export default function TutorialHomeCard() {
         accessibilityLabel="Fechar aviso do vídeo"
         style={styles.close}
       >
-        <Feather name="x" size={16} color={colors.textSecondary} />
+        <Icon name="x" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );

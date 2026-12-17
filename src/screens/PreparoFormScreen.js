@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Alert, Modal, TextInput, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
 import { serializarSalvamento, piorErroCarga, podeGravarComposicao } from '../utils/gravacaoSegura';
@@ -957,7 +957,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                 return (
                   <View key={`sub-${sp.sub_preparo_id}`} style={[styles.ingRow, rowIdx % 2 === 0 && styles.ingRowEven]}>
                     <View style={{ flex: 2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Feather name="layers" size={11} color={colors.textSecondary} />
+                      <Icon name="layers" size={11} color={colors.textSecondary} />
                       <Text style={[styles.ingCell, { flex: 1 }]} numberOfLines={1}>{live?.nome || sp.sub_nome}</Text>
                     </View>
                     <CampoNumero
@@ -1015,7 +1015,7 @@ export default function PreparoFormScreen({ route, navigation }) {
           </View>
         ) : (
           <View style={styles.resultEmpty}>
-            <Feather name="bar-chart-2" size={14} color={colors.disabled} />
+            <Icon name="bar-chart-2" size={14} color={colors.disabled} />
             <Text style={styles.resultEmptyText}>
               {ingredientes.length === 0
                 ? 'Adicione ingredientes e informe o rendimento para ver os custos.'
@@ -1035,7 +1035,7 @@ export default function PreparoFormScreen({ route, navigation }) {
           accessibilityLabel="Mais opções"
         >
           <Text style={styles.collapsibleText}>Mais opções <Text style={styles.collapsibleDica}>(categoria, embalagens e mais)</Text></Text>
-          <Feather name={showInfoAdicional ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+          <Icon name={showInfoAdicional ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
         </TouchableOpacity>
 
         {showInfoAdicional && (
@@ -1048,7 +1048,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                   ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione...'; })()
                   : 'Selecione'}
               </Text>
-              <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+              <Icon name="chevron-down" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -1169,7 +1169,7 @@ export default function PreparoFormScreen({ route, navigation }) {
               { key: 'ambiente', icon: 'sun', label: 'Ambiente', tempKey: 'temp_ambiente', tempoKey: 'tempo_ambiente' },
             ].map(c => (
               <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: 6 }}>
-                <Feather name={c.icon} size={13} color={colors.textSecondary} />
+                <Icon name={c.icon} size={13} color={colors.textSecondary} />
                 <Text style={{ fontSize: 12, fontFamily: fontFamily.medium, color: colors.text, width: 80 }}>{c.label}</Text>
                 <TextInput
                   style={styles.conservInput}
@@ -1234,11 +1234,11 @@ export default function PreparoFormScreen({ route, navigation }) {
                 navigation.replace('PreparoForm', { id: newId });
               }
             }}>
-              <Feather name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
               <Text style={[styles.btnDeleteText, { color: colors.primary }]}>Duplicar</Text>
             </TouchableOpacity>}
             <TouchableOpacity style={styles.btnDelete} onPress={solicitarExclusao}>
-              <Feather name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
+              <Icon name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
               <Text style={styles.btnDeleteText}>Excluir</Text>
             </TouchableOpacity>
           </View>
@@ -1284,7 +1284,7 @@ export default function PreparoFormScreen({ route, navigation }) {
               } catch (_) {}
             }
             const returnTo = route.params?.returnTo; if (returnTo) { navigation.navigate(returnTo); } else { navigation.goBack(); } }}>
-            <Feather name="check" size={16} color="#fff" />
+            <Icon name="check" size={16} color="#fff" />
             <Text style={styles.saveBackBtnText}>Salvar e voltar</Text>
           </TouchableOpacity>
         </View>
@@ -1329,14 +1329,14 @@ export default function PreparoFormScreen({ route, navigation }) {
                       >
                         <View style={[styles.catOptionDot, { backgroundColor: dotColor }]} />
                         <Text style={[styles.catOptionText, form.categoria_id === c.id && styles.catOptionTextAtivo]}>{c.nome}</Text>
-                        {form.categoria_id === c.id && <Feather name="check" size={16} color={colors.primary} />}
+                        {form.categoria_id === c.id && <Icon name="check" size={16} color={colors.primary} />}
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
 
                 <TouchableOpacity style={styles.novaCatBtn} onPress={() => setNovaCatMode(true)}>
-                  <Feather name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Icon name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
                   <Text style={styles.novaCatBtnText}>Criar nova subcategoria</Text>
                 </TouchableOpacity>
 
@@ -1442,18 +1442,18 @@ export default function PreparoFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>
-              <Feather name="alert-circle" size={28} color={colors.error} />
+              <Icon name="alert-circle" size={28} color={colors.error} />
             </View>
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta receita base ou continuar editando?
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
-              <Feather name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Feather name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnDeleteText}>Excluir receita base</Text>
             </TouchableOpacity>
           </View>

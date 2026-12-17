@@ -10,10 +10,10 @@ import BCGQuadranteModal from '../components/BCGQuadranteModal';
 import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum } from '../utils/calculations';
-import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG } from '../utils/bcgClassify';
+import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, SEM_VENDAS } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
 import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
@@ -56,6 +56,16 @@ const CLASSIFICATIONS = {
 };
 
 const CLASSIFICATION_ORDER = ['Estrela', 'Cavalo de Batalha', 'Quebra-Cabeça', 'Abacaxi'];
+
+// 17/12/2026: produto sem venda anotada fica fora dos 4 grupos (não é "Repensar").
+CLASSIFICATIONS[SEM_VENDAS] = {
+  icon: 'clock', label: 'Sem vendas', emoji: '',
+  bg: '#FFFFFF', border: '#90A4AE', color: '#5F706E',
+  desc: 'Ainda sem venda anotada no mês anterior. Anote as vendas para o ranking avaliar.',
+  acao: 'Anotar vendas',
+  short: 'Sem vendas',
+};
+const cfgDe = (p) => CLASSIFICATIONS[classeExibidaBCG(p)] || CLASSIFICATIONS['Abacaxi'];
 
 // Mapeia a chave interna de classificação (PT gastronômico) para a chave aceita
 // pelo BCGQuadranteModal (semântica BCG). Isso desacopla o domínio (nomes
@@ -413,27 +423,9 @@ export default function MatrizBCGScreen({ navigation }) {
     }
   }
 
-  // Gera explicação didática para leigos
+  // Explicação didática para leigos (texto em src/utils/bcgClassify.js, testado).
   function getExplicacaoItem(item) {
-    const margem = item.margemPerc;
-    // O texto e a classificação usam a MESMA métrica: `qtdVendida` (mês de
-    // referência = mês anterior fechado, que o usuário digita/vê). Mantê-las
-    // alinhadas evita o selo contradizer o número (ex.: "Repensar" + "15 un").
-    const vendas = item.qtdVendida;
-    const cls = item.classificacao;
-
-    // Margem "alta/baixa" é RELATIVA aos seus produtos (mediana), igual à
-    // classificação e à cor do selo.
-    const tipica = `${medianaMargem.toFixed(0)}%`;
-    if (cls === 'Estrela') {
-      return `Margem de ${margem.toFixed(0)}% está entre as maiores dos seus produtos (típica: ${tipica}) e vendeu bem (${vendas} un no mês anterior). Continue investindo nele!`;
-    } else if (cls === 'Cavalo de Batalha') {
-      return `Vendeu bem (${vendas} un no mês anterior), mas a margem de ${margem.toFixed(0)}% está abaixo da típica dos seus produtos (${tipica}). Tente reduzir custos ou aumentar o preço.`;
-    } else if (cls === 'Quebra-Cabeça') {
-      return `Margem de ${margem.toFixed(0)}% está entre as maiores dos seus produtos (típica: ${tipica}), mas vendeu pouco (${vendas} un no mês anterior). Divulgue mais ou crie combos com ele.`;
-    } else {
-      return `Margem de ${margem.toFixed(0)}% abaixo da típica dos seus produtos (${tipica}) e poucas vendas (${vendas} un no mês anterior). Considere reformular, aumentar o preço ou retirar do cardápio.`;
-    }
+    return explicarItemBCG(item, medianaMargem);
   }
 
   const medianaMargem = useMemo(() => medianaMargemBCG(produtos), [produtos]);
@@ -442,7 +434,7 @@ export default function MatrizBCGScreen({ navigation }) {
   const sortedProducts = useMemo(() => {
     let filtered = produtos.filter(p => p.precoVenda > 0);
     if (filterClass) {
-      filtered = filtered.filter(p => p.classificacao === filterClass);
+      filtered = filtered.filter(p => classeExibidaBCG(p) === filterClass);
     }
     if (searchText.trim()) {
       const term = searchText.toLowerCase().trim();
@@ -454,7 +446,7 @@ export default function MatrizBCGScreen({ navigation }) {
       if (sortBy === 'nome') cmp = (a.nome || '').localeCompare(b.nome || '');
       else if (sortBy === 'margem') cmp = a.margemPerc - b.margemPerc;
       else if (sortBy === 'vendas') cmp = a.qtdVendida - b.qtdVendida;
-      else if (sortBy === 'classificacao') cmp = (classOrder[a.classificacao] || 0) - (classOrder[b.classificacao] || 0);
+      else if (sortBy === 'classificacao') cmp = (classOrder[classeExibidaBCG(a)] ?? 4) - (classOrder[classeExibidaBCG(b)] ?? 4);
       return sortDir === 'desc' ? -cmp : cmp;
     });
     return filtered;
@@ -471,9 +463,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
   // Count by classification
   const counts = useMemo(() => {
-    const c = { 'Estrela': 0, 'Cavalo de Batalha': 0, 'Quebra-Cabeça': 0, 'Abacaxi': 0 };
-    produtos.filter(p => p.precoVenda > 0).forEach(p => { if (c[p.classificacao] !== undefined) c[p.classificacao]++; });
-    return c;
+    return contarClassesBCG(produtos);
   }, [produtos]);
 
   const vendasProducts = useMemo(() => produtos.filter(p => p.precoVenda > 0), [produtos]);
@@ -510,7 +500,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
   function renderSortIcon(col) {
     if (sortBy !== col) return null;
-    return <Feather name={sortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={12} color={colors.primary} style={{ marginLeft: 2 }} />;
+    return <Icon name={sortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={12} color={colors.primary} style={{ marginLeft: 2 }} />;
   }
 
   return (
@@ -531,7 +521,7 @@ export default function MatrizBCGScreen({ navigation }) {
       {!loading && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 14 }}>
           <TouchableOpacity onPress={() => changeMonth(-1)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 6 }} accessibilityLabel="Mês anterior">
-            <Feather name="chevron-left" size={22} color={colors.primary} />
+            <Icon name="chevron-left" size={22} color={colors.primary} />
           </TouchableOpacity>
           <View style={{ alignItems: 'center', minWidth: 150 }}>
             <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>{capitalizeFirst(monthName)}</Text>
@@ -540,14 +530,14 @@ export default function MatrizBCGScreen({ navigation }) {
             )}
           </View>
           <TouchableOpacity onPress={() => changeMonth(1)} disabled={currentMonth >= maxMonth} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 6, opacity: currentMonth >= maxMonth ? 0.3 : 1 }} accessibilityLabel="Próximo mês">
-            <Feather name="chevron-right" size={22} color={colors.primary} />
+            <Icon name="chevron-right" size={22} color={colors.primary} />
           </TouchableOpacity>
         </View>
       )}
 
       {loadError ? (
         <View style={styles.errorBanner}>
-          <Feather name="alert-octagon" size={16} color={colors.error} />
+          <Icon name="alert-octagon" size={16} color={colors.error} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
           <TouchableOpacity style={styles.errorBannerBtn} onPress={loadData} activeOpacity={0.7}>
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -594,7 +584,7 @@ export default function MatrizBCGScreen({ navigation }) {
             backgroundColor: needsUpdate ? colors.warning + '20' : colors.primary + '15',
             alignItems: 'center', justifyContent: 'center',
           }}>
-            <Feather name={needsUpdate ? "alert-circle" : "bar-chart"} size={18} color={needsUpdate ? colors.warning : colors.primary} />
+            <Icon name={needsUpdate ? "alert-circle" : "bar-chart"} size={18} color={needsUpdate ? colors.warning : colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>
@@ -608,7 +598,7 @@ export default function MatrizBCGScreen({ navigation }) {
                 : 'Clique para editar as quantidades vendidas no mês'}
             </Text>
           </View>
-          <Feather name="chevron-right" size={18} color={needsUpdate ? colors.warning : colors.primary} />
+          <Icon name="chevron-right" size={18} color={needsUpdate ? colors.warning : colors.primary} />
         </TouchableOpacity>
       )}
 
@@ -625,7 +615,7 @@ export default function MatrizBCGScreen({ navigation }) {
               style={styles.collapseBtn}
               activeOpacity={0.7}
             >
-              <Feather name="chevron-up" size={18} color={colors.textSecondary} />
+              <Icon name="chevron-up" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -674,7 +664,7 @@ export default function MatrizBCGScreen({ navigation }) {
             activeOpacity={0.7}
             onPress={handleSairVendas}
           >
-            <Feather name="refresh-cw" size={14} color="#fff" />
+            <Icon name="refresh-cw" size={14} color="#fff" />
             <Text style={styles.updateBtnText}>Atualizar análise</Text>
           </TouchableOpacity>
         </View>
@@ -686,7 +676,7 @@ export default function MatrizBCGScreen({ navigation }) {
         </View>
       ) : produtos.length === 0 ? (
         <View style={styles.emptyState}>
-          <Feather name="bar-chart-2" size={48} color={colors.disabled} />
+          <Icon name="bar-chart-2" size={48} color={colors.disabled} />
           <Text style={styles.emptyTitle}>Sem dados para análise</Text>
           <Text style={styles.emptyDesc}>Cadastre produtos com preço de venda para ver a classificação</Text>
         </View>
@@ -694,7 +684,7 @@ export default function MatrizBCGScreen({ navigation }) {
         <>
           {/* Step 3: Summary badges */}
           <View style={styles.summaryRow}>
-            {CLASSIFICATION_ORDER.map(key => {
+            {[...CLASSIFICATION_ORDER, ...(counts[SEM_VENDAS] > 0 ? [SEM_VENDAS] : [])].map(key => {
               const cfg = CLASSIFICATIONS[key];
               const isActive = filterClass === key;
               return (
@@ -707,7 +697,7 @@ export default function MatrizBCGScreen({ navigation }) {
                   accessibilityLabel={`${cfg.label}: ${counts[key]} produtos. ${isActive ? 'Filtro ativo, toque para limpar' : 'Toque para filtrar'}`}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Feather name={cfg.icon} size={12} color={cfg.color} />
+                    <Icon name={cfg.icon} size={12} color={cfg.color} />
                   </View>
                   <Text style={[styles.summaryCount, { color: cfg.color }]}>{counts[key]}</Text>
                   <Text style={[styles.summaryLabel, { color: cfg.color }]}>{cfg.label}</Text>
@@ -724,7 +714,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
             {/* Search bar */}
             <View style={styles.searchRow}>
-              <Feather name="search" size={14} color={colors.textSecondary} />
+              <Icon name="search" size={14} color={colors.textSecondary} />
               <TextInput
                 style={[styles.searchInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
                 placeholder="Buscar produto..."
@@ -734,7 +724,7 @@ export default function MatrizBCGScreen({ navigation }) {
               />
               {searchText.length > 0 && (
                 <TouchableOpacity onPress={() => setSearchText('')} activeOpacity={0.7}>
-                  <Feather name="x" size={14} color={colors.textSecondary} />
+                  <Icon name="x" size={14} color={colors.textSecondary} />
                 </TouchableOpacity>
               )}
             </View>
@@ -763,7 +753,7 @@ export default function MatrizBCGScreen({ navigation }) {
                         {opt.label}
                       </Text>
                       {active && (
-                        <Feather
+                        <Icon
                           name={sortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
                           size={12}
                           color="#fff"
@@ -808,7 +798,7 @@ export default function MatrizBCGScreen({ navigation }) {
               /* Sessão 28+ — mobile-web: cada produto vira card empilhado em vez de linha de tabela apertada */
               <View style={styles.cardList}>
                 {sortedProducts.map((p) => {
-                  const cfg = CLASSIFICATIONS[p.classificacao] || CLASSIFICATIONS['Abacaxi'];
+                  const cfg = cfgDe(p);
                   const marginColor = getMarginColor(p.margemPerc, medianaMargem);
                   return (
                     <TouchableOpacity
@@ -833,14 +823,14 @@ export default function MatrizBCGScreen({ navigation }) {
                           style={[styles.classBadge, { backgroundColor: cfg.bg, borderColor: cfg.border }]}
                           accessibilityLabel={`Classificação: ${cfg.label}`}
                         >
-                          <Feather name={cfg.icon} size={12} color={cfg.color} />
+                          <Icon name={cfg.icon} size={12} color={cfg.color} />
                           <Text style={[styles.classBadgeText, { color: cfg.color, fontSize: 12 }]} numberOfLines={1}>
                             {cfg.label}
                           </Text>
                         </View>
                         <View style={[styles.marginBadge, { backgroundColor: marginColor + '18' }]}>
                           <Text style={[styles.marginText, { color: marginColor, fontSize: 14 }]}>
-                            {p.margemPerc.toFixed(0)}% margem bruta
+                            {p.margemPerc.toFixed(0)}% sobra após ingredientes
                           </Text>
                         </View>
                       </View>
@@ -859,7 +849,7 @@ export default function MatrizBCGScreen({ navigation }) {
                       </View>
 
                       <View style={[styles.explicacaoRow, { borderLeftColor: cfg.border, marginTop: 8 }]}>
-                        <Feather name="info" size={12} color={cfg.color} />
+                        <Icon name="info" size={12} color={cfg.color} />
                         <Text style={[styles.explicacaoText, { color: cfg.color, fontSize: 12 }]}>{getExplicacaoItem(p)}</Text>
                       </View>
                     </TouchableOpacity>
@@ -868,7 +858,7 @@ export default function MatrizBCGScreen({ navigation }) {
               </View>
             ) : (
               sortedProducts.map((p, idx) => {
-                const cfg = CLASSIFICATIONS[p.classificacao] || CLASSIFICATIONS['Abacaxi'];
+                const cfg = cfgDe(p);
                 const marginColor = getMarginColor(p.margemPerc, medianaMargem);
                 return (
                   <TouchableOpacity
@@ -913,7 +903,7 @@ export default function MatrizBCGScreen({ navigation }) {
                           style={[styles.classBadge, { backgroundColor: cfg.bg, borderColor: cfg.border }]}
                           accessibilityLabel={`Classificação: ${cfg.label}`}
                         >
-                          <Feather name={cfg.icon} size={11} color={cfg.color} />
+                          <Icon name={cfg.icon} size={11} color={cfg.color} />
                           <Text style={[styles.classBadgeText, { color: cfg.color }]} numberOfLines={1}>
                             {cfg.short}
                           </Text>
@@ -924,7 +914,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
                     {/* Explicação didática para leigos */}
                     <View style={[styles.explicacaoRow, { borderLeftColor: cfg.border }]}>
-                      <Feather name="info" size={11} color={cfg.color} />
+                      <Icon name="info" size={11} color={cfg.color} />
                       <Text style={[styles.explicacaoText, { color: cfg.color }]}>{getExplicacaoItem(p)}</Text>
                     </View>
                   </TouchableOpacity>
@@ -958,7 +948,7 @@ export default function MatrizBCGScreen({ navigation }) {
                     return (
                       <View key={key} style={{ flex: 1, backgroundColor: cfg.bg, borderRadius: borderRadius.md, borderWidth: 1, borderColor: cfg.border + '40', padding: spacing.sm }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
-                          <Feather name={cfg.icon} size={14} color={cfg.color} />
+                          <Icon name={cfg.icon} size={14} color={cfg.color} />
                           <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: cfg.color, flex: 1 }}>{cfg.label}</Text>
                           <View style={{ backgroundColor: cfg.color + '20', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
                             <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: cfg.color }}>{counts[key]}</Text>
@@ -970,7 +960,7 @@ export default function MatrizBCGScreen({ navigation }) {
                             accessibilityLabel={`Saiba mais sobre quadrante ${cfg.label}`}
                             style={{ padding: 2 }}
                           >
-                            <Feather name="help-circle" size={14} color={cfg.color} />
+                            <Icon name="help-circle" size={14} color={cfg.color} />
                           </TouchableOpacity>
                         </View>
                         <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 14 }}>{cfg.desc}</Text>
@@ -987,7 +977,7 @@ export default function MatrizBCGScreen({ navigation }) {
                     return (
                       <View key={key} style={{ flex: 1, backgroundColor: cfg.bg, borderRadius: borderRadius.md, borderWidth: 1, borderColor: cfg.border + '40', padding: spacing.sm }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
-                          <Feather name={cfg.icon} size={14} color={cfg.color} />
+                          <Icon name={cfg.icon} size={14} color={cfg.color} />
                           <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: cfg.color, flex: 1 }}>{cfg.label}</Text>
                           <View style={{ backgroundColor: cfg.color + '20', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
                             <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: cfg.color }}>{counts[key]}</Text>
@@ -999,7 +989,7 @@ export default function MatrizBCGScreen({ navigation }) {
                             accessibilityLabel={`Saiba mais sobre quadrante ${cfg.label}`}
                             style={{ padding: 2 }}
                           >
-                            <Feather name="help-circle" size={14} color={cfg.color} />
+                            <Icon name="help-circle" size={14} color={cfg.color} />
                           </TouchableOpacity>
                         </View>
                         <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 14 }}>{cfg.desc}</Text>

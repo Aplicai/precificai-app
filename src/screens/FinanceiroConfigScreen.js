@@ -8,8 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
 import { isDbErrorResult } from '../database/supabaseDb';
 import InfoTooltip from '../components/InfoTooltip';
-import Chip from '../components/Chip';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius } from '../utils/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -26,10 +25,17 @@ import {
 } from '../components/financeiro/wizardSteps';
 // APP-30/33/34 — config centralizada de constantes financeiras
 import {
-  SALARIO_MINIMO_VIGENTE, SALARIO_MINIMO_FMT,
-  getSugestaoMargemSeguranca,
-  classificarSaudeCustoFixo, FAIXAS_SAUDE_CUSTO_FIXO,
+  SALARIO_MINIMO_VIGENTE, SALARIO_MINIMO_FMT, FAIXAS_SAUDE_CUSTO_FIXO,
 } from '../config/financeiro';
+// Rodada de UX 17/12/2026: imposto, Pix × cartão e perdas em 2 partes (as
+// mesmas perguntas do onboarding), gravados pelas mesmas regras da entrada.
+import { financeiroParaEstado, categoriaFixa, categoriaVariavel, taxaEfetiva, combinarPerdas } from '../utils/onboardingV2';
+import { partesConferidas, partesParaGuardar } from '../utils/ajustesPreco';
+import { lerAjustes, salvarAjustes } from '../services/ajustesPreco';
+import { gravarRespostasFinanceiro } from '../services/onboardingV2Service';
+import { saudeCustosDoMes } from '../utils/saudeCustos';
+import { DAS_MEI, TAXA_CARTAO_PADRAO } from '../data/contasPadrao';
+import { normTexto } from '../utils/montarReceita';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { validarValorCusto } from '../utils/validarCusto';
 
@@ -128,7 +134,15 @@ export default function FinanceiroConfigScreen() {
   // UX 16/12/2026: no celular o resumo começa fechado (o essencial são os
   // 4 passos) e a margem de segurança fica em "mais opções".
   const [resumoAberto, setResumoAberto] = useState(false);
-  const [folgaAberta, setFolgaAberta] = useState(false);
+  // Seções em acordeão (UX 17/12/2026): uma caixa aberta por vez.
+  const [aberta, setAberta] = useState(null);
+  // Respostas do Financeiro no formato do onboarding (financeiroParaEstado) e
+  // as partes guardadas (Pix × cartão, 2 perdas, regime), conferidas com os totais.
+  const [finEstado, setFinEstado] = useState(null);
+  const [partes, setPartes] = useState(null);
+  // Edição local de pagamento e perdas (salva no botão).
+  const [edPag, setEdPag] = useState(null);
+  const [edPerdas, setEdPerdas] = useState(null);
   const [wizardStep, setWizardStep] = useState(0);
   // Feedback inline do wizard (no web o Alert.alert não aparecia de forma confiável):
   // `wizardTentativa` = chave do passo em que o usuário tentou continuar sem
@@ -183,7 +197,7 @@ export default function FinanceiroConfigScreen() {
           accessibilityRole="button"
           accessibilityLabel="Voltar"
         >
-          <Feather name="chevron-left" size={22} color="#fff" />
+          <Icon name="chevron-left" size={22} color="#fff" />
         </TouchableOpacity>
       ),
     });
@@ -238,7 +252,7 @@ export default function FinanceiroConfigScreen() {
     return (
       <View style={s.suspeitosBox} accessibilityRole="alert">
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs }}>
-          <Feather name="alert-circle" size={16} color="#E65100" style={{ marginRight: 6 }} />
+          <Icon name="alert-circle" size={16} color="#E65100" style={{ marginRight: 6 }} />
           <Text style={s.suspeitosTitulo}>Confira {suspeitos.length === 1 ? 'este valor' : 'estes valores'}</Text>
         </View>
         {suspeitos.map((item) => {
@@ -292,14 +306,20 @@ export default function FinanceiroConfigScreen() {
     try {
       setLoadError(false);
     const db = await getDatabase();
-    const [configs, fixas, variaveis, fatRaw, perfilRows] = await Promise.all([
+    const [configs, fixas, variaveis, fatRaw, perfilRows, ajustes] = await Promise.all([
       db.getAllAsync('SELECT * FROM configuracao'),
       db.getAllAsync('SELECT * FROM despesas_fixas ORDER BY id'),
       db.getAllAsync('SELECT * FROM despesas_variaveis ORDER BY id'),
       db.getAllAsync('SELECT * FROM faturamento_mensal ORDER BY id'),
       // APP-30 — segmento pra sugestões contextualizadas
       db.getAllAsync('SELECT segmento FROM perfil LIMIT 1'),
+      lerAjustes(),
     ]);
+    if (!isDbErrorResult(fixas) && !isDbErrorResult(variaveis) && !isDbErrorResult(configs)) {
+      const fe = financeiroParaEstado({ despesasFixas: fixas, despesasVariaveis: variaveis, faturamentoMensal: fatRaw, configuracao: configs });
+      setFinEstado(fe);
+      setPartes(partesConferidas(ajustes, fe));
+    }
     setSegmentoUsuario(perfilRows?.[0]?.segmento || '');
     let config = configs?.[0];
     let avgStr = '';
@@ -427,39 +447,32 @@ export default function FinanceiroConfigScreen() {
     }
   }
 
-  async function salvarMargemSeguranca() {
-    const db = await getDatabase();
-    const valor = parseDecimalBR(margemSeguranca);
-    // APP-30 — só bloqueia valores realmente inválidos (negativo/NaN). >30% vira warning, não bloqueia.
-    if (isNaN(valor) || valor < 0) {
-      return Alert.alert('Valor inválido', 'A margem de segurança não pode ser negativa.');
-    }
-    if (valor > 30) {
-      // Aviso não-bloqueante (proxy via Alert porque FinanceiroConfigScreen ainda usa modais antigos)
-      Alert.alert(
-        'Valor incomum',
-        'Margem de segurança acima de 30% é incomum. Confirme se faz sentido para seu negócio.',
-        [{ text: 'Cancelar', style: 'cancel' }, { text: 'Salvar mesmo assim', onPress: async () => {
-          try {
-            await db.runAsync('UPDATE configuracao SET margem_seguranca = ? WHERE id > 0', [valor / 100]);
-            showSaved('Margem de segurança salva');
-            loadData();
-          } catch (e) {
-            if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.salvarMargemSeguranca]', e);
-            showError('Não foi possível salvar. Tente de novo.');
-          }
-        }}]
-      );
-      return;
-    }
+  /**
+   * Imposto, Pix × cartão e perdas: as mesmas regras de gravação do
+   * onboarding (gravarRespostasFinanceiro → planejarFinanceiro): casa a linha
+   * pela categoria, não duplica, não apaga. As partes vão para ajustesPreco.
+   */
+  async function salvarRespostas(estado, msg) {
+    if (!exigirEscrita()) return false;
     try {
-      await db.runAsync('UPDATE configuracao SET margem_seguranca = ? WHERE id > 0', [valor / 100]);
-      showSaved('Margem de segurança salva');
-      loadData();
+      const db = await getDatabase();
+      await gravarRespostasFinanceiro(db, estado);
+      await salvarAjustes(partesParaGuardar(estado));
+      showSaved(msg || 'Salvo');
+      await loadData();
+      return true;
     } catch (e) {
-      if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.salvarMargemSeguranca]', e);
+      if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.salvarRespostas]', e);
       showError('Não foi possível salvar. Tente de novo.');
+      return false;
     }
+  }
+
+  /** Regime de imposto: MEI (DAS fixo), empresa (% sobre as vendas) ou sem CNPJ. */
+  function salvarImposto(regime, { das, perc } = {}) {
+    if (regime === 'mei') return salvarRespostas({ mei: true, das: Number(das) > 0 ? Number(das) : DAS_MEI, impostoPerc: 0, regime }, 'Imposto salvo');
+    if (regime === 'empresa') return salvarRespostas({ mei: false, das: null, impostoPerc: Number(perc) >= 0 ? Number(perc) : 0.06, regime }, 'Imposto salvo');
+    return salvarRespostas({ mei: false, das: null, impostoPerc: 0, regime: 'nenhum' }, 'Imposto salvo');
   }
 
   async function adicionarDespesaFixa() {
@@ -736,19 +749,16 @@ export default function FinanceiroConfigScreen() {
   // (calcPrecoSugerido: custo × (1 + perdas) × markup): o multiplicador mostrado
   // é o que de fato vira preço.
   const perdasPercRaw = parseDecimalBR(margemSeguranca);
-  const perdasPerc = Number.isFinite(perdasPercRaw) && perdasPercRaw > 0 ? perdasPercRaw / 100 : 0;
+  // Perdas exatas do banco (as 2 partes combinadas); o texto arredondado só se ainda não leu.
+  const perdasPerc = finEstado && finEstado.perdas != null ? Math.max(0, Number(finEstado.perdas) || 0)
+    : Number.isFinite(perdasPercRaw) && perdasPercRaw > 0 ? perdasPercRaw / 100 : 0;
   const markupDisplay = markupValido ? formatMarkup(markup * (1 + perdasPerc)) : MARKUP_NAO_FECHA;
 
-  const faturamentoOrdenado = [...faturamento].sort((a, b) => mesesCurtos.indexOf(a.mes) - mesesCurtos.indexOf(b.mes));
+  // Custos por venda que não são taxa do cartão/Pix nem imposto (esses têm caixa própria).
+  const outrosVariaveis = despesasVariaveis.filter((d) => !categoriaVariavel(d.descricao));
+  const totalOutrosVar = outrosVariaveis.reduce((acc, d) => acc + (Number.isFinite(d.percentual) ? d.percentual : 0), 0);
 
-  // ===== STEP NUMBER CIRCLE =====
-  function StepNumber({ number, color }) {
-    return (
-      <View style={[s.stepCircle, { backgroundColor: color }]}>
-        <Text style={s.stepCircleText}>{number}</Text>
-      </View>
-    );
-  }
+  const faturamentoOrdenado = [...faturamento].sort((a, b) => mesesCurtos.indexOf(a.mes) - mesesCurtos.indexOf(b.mes));
 
   // ===== SUMMARY PANEL =====
   // `fullWidth`: no wizard (resumo) o painel ocupa a coluna inteira, sem sticky.
@@ -781,7 +791,7 @@ export default function FinanceiroConfigScreen() {
                 <Text style={s.summaryHeaderHint}>Seu preço = ingredientes x {markupDisplay}</Text>
               )}
             </View>
-            <Feather name={resumoAberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+            <Icon name={resumoAberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         ) : (
           <Text style={s.summaryTitle}>Seu resumo</Text>
@@ -802,7 +812,7 @@ export default function FinanceiroConfigScreen() {
           </View>
           <View style={s.kpiCard}>
             <Text style={s.kpiValue}>{totalFixas > 0 && !(faturamentoMedio > 0) ? '-' : formatPercent(despFixasPerc)}</Text>
-            <Text style={s.kpiLabel}>{totalFixas > 0 && !(faturamentoMedio > 0) ? 'Custos do mês · falta quanto você vende' : 'Custos do mês'}</Text>
+            <Text style={s.kpiLabel}>{totalFixas > 0 && !(faturamentoMedio > 0) ? 'Custos do mês · falta quanto você vende' : 'Custos do mês (com seu salário)'}</Text>
           </View>
         </View>
         <View style={s.kpiRow}>
@@ -829,40 +839,45 @@ export default function FinanceiroConfigScreen() {
           if (!(faturamentoMedio > 0)) {
             return (
               <View style={s.saudeBox}>
-                <Feather name="info" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
+                <Icon name="info" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
                 <Text style={s.saudeBoxTextMuted}>
                   Preencha quanto você vende por mês para ver esta análise.
                 </Text>
               </View>
             );
           }
-          const totalFixasR = (despesasFixas || []).reduce((acc, d) => acc + (Number.isFinite(d.valor) ? d.valor : 0), 0);
-          const faixa = classificarSaudeCustoFixo(despFixasPerc);
+          // UX 17/12/2026: a faixa (saudável/atenção/crítico) olha só as CONTAS.
+          // O salário da dona aparece à parte, sem cor: com ele junto, quem vende
+          // R$ 4.000 e tira R$ 2.000 via "61,1% Crítico" com o preço certo.
+          const sc = saudeCustosDoMes(despesasFixas, faturamentoMedio);
+          const faixa = sc.faixa || 'saudavel';
           const corFundo = faixa === 'saudavel' ? colors.success + '12'
                          : faixa === 'atencao' ? colors.warning + '14'
                          : colors.error + '14';
           const corBorda = faixa === 'saudavel' ? colors.success
                          : faixa === 'atencao' ? colors.warning
                          : colors.error;
-          const corValor = corBorda;
           const tituloFaixa = FAIXAS_SAUDE_CUSTO_FIXO[faixa].label;
-          // UX 16/12/2026: faixas e explicação foram para a dica (i); no
-          // cartão fica só o número, o status e uma linha.
           return (
             <View style={[s.saudeBox, { backgroundColor: corFundo, borderLeftColor: corBorda }]}>
               <View style={s.saudeBoxHead}>
                 <Text style={s.saudeBoxTitle}>
-                  Custos do mês: <Text style={{ color: corValor }}>{formatPercentBR(despFixasPerc * 100, 1)}</Text> do que você vende
+                  Contas do mês: <Text style={{ color: corBorda }}>{formatPercentBR(sc.percContas * 100, 1)}</Text> do que você vende
                 </Text>
                 <InfoTooltip
-                  title="Custos do mês: quanto é bom?"
-                  text={'Até 25%: saudável.\n25% a 35%: atenção, vale revisar contas que dá para reduzir.\nAcima de 35%: crítico.\n\nNo setor, o comum é ficar abaixo de 30% do que você vende.'}
+                  title="Contas do mês: quanto é bom?"
+                  text={'Olha só as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários), sem o seu salário.\n\nAté 25%: saudável.\n25% a 35%: atenção, vale revisar contas que dá para reduzir.\nAcima de 35%: crítico.\n\nSeu salário não entra nessa conta: ele é o que o preço paga para você.'}
                 />
               </View>
-              <Text style={[s.saudeBoxStatus, { color: corValor }]}>{tituloFaixa}</Text>
+              <Text style={[s.saudeBoxStatus, { color: corBorda }]}>{tituloFaixa}</Text>
               <Text style={s.saudeBoxExplain}>
-                {formatCurrency(totalFixasR)} de {formatCurrency(faturamentoMedio)} por mês
+                Contas: {formatCurrency(sc.contas)} de {formatCurrency(faturamentoMedio)} por mês
               </Text>
+              {sc.salario > 0 ? (
+                <Text style={s.saudeBoxExplain}>
+                  Seu salário: {formatCurrency(sc.salario)} ({formatPercentBR(sc.percSalario * 100, 1)} das vendas)
+                </Text>
+              ) : null}
             </View>
           );
         })()}
@@ -900,7 +915,7 @@ export default function FinanceiroConfigScreen() {
 
         {modeloInviavel && (
           <View style={s.inviabilityBanner}>
-            <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 6 }} />
+            <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 6 }} />
             <Text style={s.inviabilityText}>
               {MARKUP_NAO_FECHA} (Hoje somam {formatPercent(despFixasPerc + totalVariaveis + lucroPerc)}.)
             </Text>
@@ -909,7 +924,7 @@ export default function FinanceiroConfigScreen() {
 
         {finStatus && !finStatus.completo && (
           <View style={s.summaryWarning}>
-            <Feather name="info" size={13} color={colors.primary} style={{ marginRight: 4 }} />
+            <Icon name="info" size={13} color={colors.primary} style={{ marginRight: 4 }} />
             <Text style={s.summaryWarningText}>{textoPendenciaFinanceiro(finStatus) || 'Preencha os 4 passos para o preço sugerido ficar certo.'}</Text>
           </View>
         )}
@@ -921,7 +936,7 @@ export default function FinanceiroConfigScreen() {
   function renderMarkupPreview() {
     return (
       <View style={s.markupPreview}>
-        <Feather name="zap" size={13} color={colors.accent} />
+        <Icon name="zap" size={13} color={colors.accent} />
         <Text style={s.markupPreviewText}>
           {markupValido ? 'Multiplicador do custo: ' : ''}<Text style={{ fontWeight: '800', color: markupValido ? colors.primary : colors.error }}>{markupDisplay}</Text>
         </Text>
@@ -1022,7 +1037,7 @@ export default function FinanceiroConfigScreen() {
               accessibilityRole="button"
               accessibilityLabel="Concluir configuração e ver o formulário completo"
             >
-              <Feather name="check" size={18} color="#fff" style={{ marginRight: 8 }} />
+              <Icon name="check" size={18} color="#fff" style={{ marginRight: 8 }} />
               <Text style={s.wizardPrimaryBtnText}>Concluir</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -1101,7 +1116,7 @@ export default function FinanceiroConfigScreen() {
 
         {!isResumo && (wizardErro || mensagemPendenteWizard(finStatus, step.key, wizardTentativa)) ? (
           <View style={s.wizardPendente} accessibilityRole="alert" accessibilityLiveRegion="polite">
-            <Feather name="alert-circle" size={14} color={colors.error} style={{ marginRight: 6, marginTop: 1 }} />
+            <Icon name="alert-circle" size={14} color={colors.error} style={{ marginRight: 6, marginTop: 1 }} />
             <Text style={s.wizardPendenteText}>
               {wizardErro || mensagemPendenteWizard(finStatus, step.key, wizardTentativa)}
             </Text>
@@ -1128,7 +1143,7 @@ export default function FinanceiroConfigScreen() {
               accessibilityLabel="Continuar para o próximo passo"
             >
               <Text style={s.wizardPrimaryBtnText}>Continuar</Text>
-              <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+              <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
             </TouchableOpacity>
           </View>
         )}
@@ -1146,8 +1161,11 @@ export default function FinanceiroConfigScreen() {
       <View>
         {/* Sugestões como lista selecionável */}
         {(() => {
-          const existentes = despesasFixas.map(d => d.descricao?.toLowerCase());
-          const disponiveis = SUGESTOES_FIXAS.filter(s => !existentes.includes(s.toLowerCase()));
+          // UX 17/12/2026: não oferece o que já está cadastrado, nem com outro
+          // nome da mesma conta ("Energia elétrica" com "Energia" na lista).
+          const existentes = despesasFixas.map(d => normTexto(d.descricao));
+          const catsExistentes = new Set(despesasFixas.map(d => categoriaFixa(d.descricao)).filter(Boolean));
+          const disponiveis = SUGESTOES_FIXAS.filter(sug => !existentes.includes(normTexto(sug)) && !catsExistentes.has(categoriaFixa(sug)));
           if (disponiveis.length === 0) return null;
           return (
             <View style={s.suggestionsList}>
@@ -1163,7 +1181,7 @@ export default function FinanceiroConfigScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Adicionar custo mensal: ${sug}`}
                   >
-                    <Feather name="plus" size={12} color={colors.primary} />
+                    <Icon name="plus" size={12} color={colors.primary} />
                     <Text style={s.suggestionChipText}>{sug}</Text>
                   </TouchableOpacity>
                 ))}
@@ -1224,7 +1242,7 @@ export default function FinanceiroConfigScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Excluir ${d.descricao}`}
                 >
-                  <Feather name="trash-2" size={14} color={colors.disabled} />
+                  <Icon name="trash-2" size={14} color={colors.disabled} />
                 </TouchableOpacity>
               </View>
             ))}
@@ -1260,7 +1278,7 @@ export default function FinanceiroConfigScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.addCircleBtn} onPress={adicionarDespesaFixa} accessibilityRole="button" accessibilityLabel="Adicionar custo mensal">
-            <Feather name="plus" size={18} color="#fff" />
+            <Icon name="plus" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
 
@@ -1276,13 +1294,19 @@ export default function FinanceiroConfigScreen() {
     );
   }
 
-  function renderVariaveisBody() {
+  // soOutros: no formulário em acordeão as taxas do cartão/Pix e o imposto
+  // têm caixa própria e ficam fora desta lista. O wizard mostra tudo.
+  function renderVariaveisBody({ soOutros = false } = {}) {
+    const lista = soOutros ? outrosVariaveis : despesasVariaveis;
     return (
       <View>
         {/* Sugestões como lista selecionável */}
         {(() => {
-          const existentes = despesasVariaveis.map(d => d.descricao?.toLowerCase());
-          const disponiveis = SUGESTOES_VARIAVEIS.filter(s => !existentes.includes(s.toLowerCase()));
+          // Taxas do cartão/Pix e imposto têm caixa própria: não viram chip.
+          const existentes = despesasVariaveis.map(d => normTexto(d.descricao));
+          const catsExistentes = new Set(despesasVariaveis.map(d => categoriaVariavel(d.descricao)).filter(Boolean));
+          const disponiveis = SUGESTOES_VARIAVEIS.filter(sug => !existentes.includes(normTexto(sug))
+            && (soOutros ? !categoriaVariavel(sug) : !catsExistentes.has(categoriaVariavel(sug))));
           if (disponiveis.length === 0) return null;
           return (
             <View style={s.suggestionsList}>
@@ -1296,7 +1320,7 @@ export default function FinanceiroConfigScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Adicionar custo por venda: ${sug}`}
                   >
-                    <Feather name="plus" size={12} color={colors.primary} />
+                    <Icon name="plus" size={12} color={colors.primary} />
                     <Text style={s.suggestionChipText}>{sug}</Text>
                   </TouchableOpacity>
                 ))}
@@ -1306,14 +1330,14 @@ export default function FinanceiroConfigScreen() {
         })()}
 
         {/* Clean table */}
-        {despesasVariaveis.length > 0 && (
+        {lista.length > 0 && (
           <View style={s.despTable}>
             <View style={s.despTableHeader}>
               <Text style={[s.despTableHeaderText, { flex: 1 }]}>Descrição</Text>
               <Text style={[s.despTableHeaderText, { width: 80, textAlign: 'right' }]}>Percentual</Text>
               <View style={{ width: 32 }} />
             </View>
-            {despesasVariaveis.map((d, index) => (
+            {lista.map((d, index) => (
               <View key={d.id} style={[s.despTableRow, index % 2 === 0 && s.despTableRowAlt]}>
                 <TouchableOpacity
                   style={{ flex: 1 }}
@@ -1355,7 +1379,7 @@ export default function FinanceiroConfigScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Excluir ${d.descricao}`}
                 >
-                  <Feather name="trash-2" size={14} color={colors.disabled} />
+                  <Icon name="trash-2" size={14} color={colors.disabled} />
                 </TouchableOpacity>
               </View>
             ))}
@@ -1368,7 +1392,7 @@ export default function FinanceiroConfigScreen() {
             style={[s.addInput, { flex: 1 }]}
             value={novaVariavel.descricao}
             onChangeText={(v) => setNovaVariavel(prev => ({ ...prev, descricao: v }))}
-            placeholder="Descrição (ex: Impostos)"
+            placeholder="Descrição (ex: Comissão)"
             placeholderTextColor={colors.placeholder}
           />
           <TouchableOpacity
@@ -1391,15 +1415,241 @@ export default function FinanceiroConfigScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.addCircleBtn} onPress={adicionarDespesaVariavel} accessibilityRole="button" accessibilityLabel="Adicionar custo por venda">
-            <Feather name="plus" size={18} color="#fff" />
+            <Icon name="plus" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
 
         {/* Total */}
         <View style={s.totalRow}>
-          <Text style={s.totalLabel}>Total variável</Text>
+          <Text style={s.totalLabel}>Todos os custos por venda</Text>
           <Text style={s.totalValue}>{formatPercent(totalVariaveis)}</Text>
         </View>
+      </View>
+    );
+  }
+
+  // ===== SEÇÕES EM ACORDEÃO (UX 17/12/2026) =====
+  // Chamar como função (secao(...)), nunca <Secao />: ver nota da Sessão 28.50.
+  function secao(chave, { icone, cor, titulo, resumo, pendente }, corpo) {
+    const aberto = aberta === chave;
+    return (
+      <View key={chave} style={[s.stepCard, s.secaoCard, aberto && s.secaoCardAberta]}>
+        <TouchableOpacity
+          style={s.secaoHeader}
+          onPress={() => setAberta(aberto ? null : chave)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: aberto }}
+          accessibilityLabel={`${titulo}${resumo ? `: ${resumo}` : ''}`}
+        >
+          <View style={[s.secaoIcone, { backgroundColor: cor + '18' }]}>
+            <Icon name={icone} size={20} color={cor} duotone />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.secaoTitulo}>{titulo}</Text>
+            {resumo ? <Text style={[s.secaoResumo, pendente && s.secaoResumoPendente]} numberOfLines={2}>{resumo}</Text> : null}
+          </View>
+          <Icon name={aberto ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
+        </TouchableOpacity>
+        {aberto ? <View style={s.secaoCorpo}>{corpo()}</View> : null}
+      </View>
+    );
+  }
+
+  /** 'mei' | 'empresa' | 'nenhum' | null (sem resposta). */
+  function regimeAtual() {
+    if (finEstado?.mei) return 'mei';
+    if (Number(finEstado?.impostoPerc) > 0) return 'empresa';
+    return partes?.regime || null;
+  }
+
+  function resumoImposto() {
+    const r = regimeAtual();
+    if (r === 'mei') return `MEI · DAS de ${formatCurrency(finEstado?.das || 0)} por mês`;
+    if (r === 'empresa') return `Empresa · ${formatPercentBR((Number(finEstado?.impostoPerc) || 0) * 100, 1)} sobre as vendas`;
+    if (r === 'nenhum') return 'Sem CNPJ · sem imposto no preço';
+    return 'Toque para escolher';
+  }
+
+  function resumoPagamento() {
+    const p = partes?.pagamento;
+    if (!p) return 'Toque para responder';
+    const media = formatPercentBR(taxaEfetiva(p) * 100, 1);
+    if (p.cartao >= 1) return `Tudo no cartão · ${media} por venda`;
+    if (p.cartao <= 0) return taxaEfetiva(p) > 0 ? `Tudo no Pix · ${media} por venda` : 'Tudo no Pix · sem taxa';
+    return `Cartão ${Math.round(p.cartao * 100)}% · na média ${media} por venda`;
+  }
+
+  function resumoPerdas() {
+    const pr = partes?.perdasProducao;
+    const dp = partes?.perdasDepois;
+    if (pr == null && dp == null) return 'Toque para responder';
+    return `Na produção ${formatPercentBR((pr || 0) * 100, 1)} · depois de pronto ${formatPercentBR((dp || 0) * 100, 1)}`;
+  }
+
+  function renderImpostoBody() {
+    const r = regimeAtual();
+    const das = Number(finEstado?.das) > 0 ? Number(finEstado.das) : DAS_MEI;
+    const perc = Number(finEstado?.impostoPerc) > 0 ? Number(finEstado.impostoPerc) : null;
+    const op = (chave, titulo, sub, icone) => (
+      <TouchableOpacity
+        key={chave}
+        style={[s.opcaoCard, r === chave && s.opcaoCardOn]}
+        onPress={() => { if (r !== chave) salvarImposto(chave, { das, perc: perc ?? 0.06 }); }}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: r === chave }}
+      >
+        <Icon name={icone} size={20} color={colors.primary} duotone />
+        <View style={{ flex: 1 }}>
+          <Text style={s.opcaoTitulo}>{titulo}</Text>
+          <Text style={s.opcaoSub}>{sub}</Text>
+        </View>
+        {r === chave ? <Icon name="check-circle" size={20} color={colors.primary} weight="fill" /> : null}
+      </TouchableOpacity>
+    );
+    return (
+      <View style={{ gap: 10 }}>
+        {op('mei', 'Sou MEI', 'Pago o DAS todo mês', 'briefcase')}
+        {op('empresa', 'Tenho empresa, mas não sou MEI', 'Pago imposto sobre as vendas', 'file-text')}
+        {op('nenhum', 'Ainda não tenho CNPJ', 'Vendo como pessoa física', 'user')}
+        {r === 'mei' ? (
+          <TouchableOpacity
+            style={s.inlineValueBtn}
+            onPress={() => setCurrencyModal({
+              title: 'Seu DAS por mês', value: String(das).replace('.', ','), prefix: 'R$', placeholder: '82,05',
+              onConfirm: async (val) => { setCurrencyModal(null); const v = parseMoney(val); if (Number.isFinite(v) && v > 0) await salvarImposto('mei', { das: v }); },
+            })}
+            accessibilityRole="button"
+            accessibilityLabel={`DAS por mês, ${formatCurrency(das)}. Editar`}
+          >
+            <Text style={[s.inlineValueText, s.inlineValueTextFilled]}>DAS: {formatCurrency(das)} por mês</Text>
+            <Icon name="edit-2" size={12} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+        {r === 'empresa' ? (
+          <View>
+            <Text style={s.fieldHint}>Quanto paga sobre as vendas?</Text>
+            <View style={s.suggestionsRow}>
+              {[0.04, 0.06, 0.08, 0.1].map((v) => (
+                <TouchableOpacity key={v} style={[s.suggestionChip, perc != null && Math.abs(perc - v) < 1e-9 && s.chipOn]} onPress={() => salvarImposto('empresa', { perc: v })} accessibilityRole="button">
+                  <Text style={s.suggestionChipText}>{formatPercentBR(v * 100, 0)}</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                style={[s.suggestionChip, perc != null && ![0.04, 0.06, 0.08, 0.1].some((v) => Math.abs(perc - v) < 1e-9) && s.chipOn]}
+                onPress={() => setCurrencyModal({
+                  title: 'Imposto sobre as vendas', value: perc != null ? formatNumberBR(perc * 100, 1) : '', suffix: '%', placeholder: '6',
+                  onConfirm: async (val) => { setCurrencyModal(null); const v = parseNum(val); if (Number.isFinite(v) && v >= 0 && v < 50) await salvarImposto('empresa', { perc: v / 100 }); },
+                })}
+                accessibilityRole="button"
+              >
+                <Text style={s.suggestionChipText}>{perc != null && ![0.04, 0.06, 0.08, 0.1].some((v) => Math.abs(perc - v) < 1e-9) ? `Outro: ${formatPercentBR(perc * 100, 1)}` : 'Outro'}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={s.fieldMicroCopy}>No Simples Nacional, comércio começa em 4% e alimentação costuma ficar perto de 6%. Pergunte ao contador.</Text>
+          </View>
+        ) : null}
+        {r === 'nenhum' ? <Text style={s.fieldMicroCopy}>Sem imposto no preço por enquanto. Quando abrir o MEI, é só mudar aqui e os preços se atualizam.</Text> : null}
+      </View>
+    );
+  }
+
+  function renderPagamentoBody() {
+    const base = partes?.pagamento || { cartao: 0.6, taxaCartao: TAXA_CARTAO_PADRAO, taxaPix: 0 };
+    const p = edPag || base;
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    const mudar = (patch) => setEdPag({ ...p, ...patch });
+    const mudou = !!edPag && (Math.abs(edPag.cartao - base.cartao) > 1e-9 || Math.abs(edPag.taxaCartao - base.taxaCartao) > 1e-9 || Math.abs(edPag.taxaPix - base.taxaPix) > 1e-9 || !partes?.pagamento);
+    const ajuste = (rotulo, valor, menos, mais, desligado) => (
+      <View style={[s.ajusteLinha, desligado && { opacity: 0.45 }]}>
+        <Text style={s.ajusteRotulo}>{rotulo}</Text>
+        <TouchableOpacity style={s.ajusteBtn} onPress={menos} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Diminuir ${rotulo}`}><Text style={s.ajusteSinal}>−</Text></TouchableOpacity>
+        <Text style={s.ajusteValor}>{valor}</Text>
+        <TouchableOpacity style={s.ajusteBtn} onPress={mais} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Aumentar ${rotulo}`}><Text style={s.ajusteSinal}>+</Text></TouchableOpacity>
+      </View>
+    );
+    return (
+      <View>
+        <Text style={s.stepSubtitle}>De cada R$ 100 que você vende, quanto vem no cartão?</Text>
+        {Array.isArray(finEstado?.duplicados?.taxaCartao) && finEstado.duplicados.taxaCartao.length > 1 ? (
+          <Text style={[s.fieldMicroCopy, { marginBottom: spacing.sm }]}>
+            Hoje você tem {finEstado.duplicados.taxaCartao.length} taxas de cartão ({finEstado.duplicados.taxaCartao.map((d) => `${d.descricao} ${formatPercentBR((d.percentual || 0) * 100, 1)}`).join(', ')}). Ao salvar, elas viram uma taxa média só.
+          </Text>
+        ) : null}
+        <View style={s.suggestionsRow}>
+          {[0, 0.25, 0.5, 0.75, 1].map((v) => (
+            <TouchableOpacity key={v} style={[s.suggestionChip, Math.abs(p.cartao - v) < 1e-9 && s.chipOn]} onPress={() => mudar({ cartao: v })} accessibilityRole="button">
+              <Text style={s.suggestionChipText}>{v === 0 ? 'Tudo no Pix' : v === 1 ? 'Tudo no cartão' : `${Math.round(v * 100)}%`}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {ajuste('No cartão', `${Math.round(p.cartao * 100)}%`, () => mudar({ cartao: Math.max(0, r3(p.cartao - 0.05)) }), () => mudar({ cartao: Math.min(1, r3(p.cartao + 0.05)) }))}
+        {ajuste('Taxa da maquininha', formatPercentBR(p.taxaCartao * 100, 1), () => mudar({ taxaCartao: Math.max(0, r3(p.taxaCartao - 0.005)) }), () => mudar({ taxaCartao: Math.min(0.15, r3(p.taxaCartao + 0.005)) }), p.cartao === 0)}
+        {ajuste('Taxa no Pix', formatPercentBR(p.taxaPix * 100, 1), () => mudar({ taxaPix: Math.max(0, r3(p.taxaPix - 0.005)) }), () => mudar({ taxaPix: Math.min(0.05, r3(p.taxaPix + 0.005)) }), p.cartao === 1)}
+        <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>Na média, você paga {formatPercentBR(taxaEfetiva(p) * 100, 1)} de taxa em cada venda. É essa taxa média que entra no preço.</Text>
+        {mudou ? (
+          <TouchableOpacity
+            style={s.salvarSecaoBtn}
+            onPress={async () => { const ok = await salvarRespostas({ pagamento: p, taxaCartao: taxaEfetiva(p) }, 'Pagamento salvo'); if (ok) setEdPag(null); }}
+            accessibilityRole="button"
+          >
+            <Text style={s.salvarSecaoBtnText}>Salvar</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  }
+
+  function renderPerdasBody() {
+    const base = { producao: partes?.perdasProducao ?? 0, depois: partes?.perdasDepois ?? 0 };
+    const v = edPerdas || base;
+    const mudou = !!edPerdas && (Math.abs(edPerdas.producao - base.producao) > 1e-9 || Math.abs(edPerdas.depois - base.depois) > 1e-9 || partes?.perdasProducao == null);
+    const OPS = [{ v: 0, t: 'Quase nada' }, { v: 0.05, t: 'Um pouco (5%)' }, { v: 0.1, t: 'Bastante (10%)' }];
+    const bloco = (campo, titulo, desc) => {
+      const atual = v[campo];
+      const outro = !OPS.some((o) => Math.abs(o.v - atual) < 1e-9);
+      return (
+        <View style={{ marginTop: spacing.sm }}>
+          <Text style={s.opcaoTitulo}>{titulo}</Text>
+          <Text style={s.opcaoSub}>{desc}</Text>
+          <View style={[s.suggestionsRow, { marginTop: 6 }]}>
+            {OPS.map((o) => (
+              <TouchableOpacity key={o.v} style={[s.suggestionChip, !outro && Math.abs(atual - o.v) < 1e-9 && s.chipOn]} onPress={() => setEdPerdas({ ...v, [campo]: o.v })} accessibilityRole="button">
+                <Text style={s.suggestionChipText}>{o.t}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={[s.suggestionChip, outro && s.chipOn]}
+              onPress={() => setCurrencyModal({
+                title: titulo, value: formatNumberBR(atual * 100, 1), suffix: '%', placeholder: '5',
+                onConfirm: (val) => { setCurrencyModal(null); const n = parseNum(val); if (Number.isFinite(n) && n >= 0 && n < 90) setEdPerdas({ ...v, [campo]: n / 100 }); },
+              })}
+              accessibilityRole="button"
+            >
+              <Text style={s.suggestionChipText}>{outro ? `Outro: ${formatPercentBR(atual * 100, 1)}` : 'Outro valor'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    };
+    const total = combinarPerdas(v.producao, v.depois);
+    return (
+      <View>
+        <Text style={s.stepSubtitle}>Quanto se perde do que você produz? Conte as duas coisas.</Text>
+        {bloco('producao', 'Na produção', 'Massa que gruda, doce que sai feio')}
+        {bloco('depois', 'Depois de pronto', 'Quebra, sobra e estraga sem vender')}
+        <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>
+          {total > 0 ? `Juntas, as perdas põem ${formatPercentBR(total * 100, 1)} a mais no custo dos ingredientes.` : 'Sem perdas: o custo fica como está.'}
+        </Text>
+        {mudou ? (
+          <TouchableOpacity
+            style={s.salvarSecaoBtn}
+            onPress={async () => { const ok = await salvarRespostas({ perdasProducao: v.producao, perdasDepois: v.depois, perdas: total }, 'Perdas salvas'); if (ok) setEdPerdas(null); }}
+            accessibilityRole="button"
+          >
+            <Text style={s.salvarSecaoBtnText}>Salvar</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -1430,7 +1680,7 @@ export default function FinanceiroConfigScreen() {
             <View style={s.pendenciasRow}>
               {finStatus.etapas.filter(e => !e.done).map(e => (
                 <View key={e.key} style={s.pendenciaChip}>
-                  <Feather name="circle" size={8} color="#E65100" style={{ marginRight: 4 }} />
+                  <Icon name="circle" size={8} color="#E65100" style={{ marginRight: 4 }} />
                   <Text style={s.pendenciaText}>{e.label}</Text>
                 </View>
               ))}
@@ -1440,7 +1690,7 @@ export default function FinanceiroConfigScreen() {
         {finStatus && finStatus.completo && mostrarCompleto && (
           <View style={[s.progressSection, { backgroundColor: colors.success + '10', borderColor: colors.success + '30' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-              <Feather name="check-circle" size={20} color={colors.success} />
+              <Icon name="check-circle" size={20} color={colors.success} />
               <View style={{ flex: 1 }}>
                 <Text style={[s.progressLabel, { color: colors.success }]}>Configuração completa!</Text>
                 <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>
@@ -1459,164 +1709,15 @@ export default function FinanceiroConfigScreen() {
           </View>
         )}
 
-        {/* STEP 1: Margem de Lucro */}
-        <View style={s.stepCard}>
-          <View style={s.stepHeader}>
-            <StepNumber number={1} color={colors.success} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.stepTitle}>De cada R$ 100 que você vende, quanto quer que sobre pra você?</Text>
-              <Text style={s.stepSubtitle}>{exemploMargemEmReais(lucroDesejado) || 'Margem de lucro, em %'}</Text>
-            </View>
-            {lucroPerc > 0 && (
-              <Chip
-                label={`${(lucroPerc * 100).toFixed(0)}%`}
-                color={colors.success}
-                style={s.stepBadge}
-              />
-            )}
-          </View>
-
-          <View style={s.stepBody}>
-            <TouchableOpacity
-              style={s.bigValueBtn}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel={lucroDesejado ? `Editar margem de lucro, atual ${lucroDesejado}%` : 'Definir margem de lucro'}
-              onPress={() => setCurrencyModal({
-                title: 'Margem de Lucro',
-                value: lucroDesejado,
-                suffix: '%',
-                placeholder: '15',
-                onConfirm: async (val) => {
-                  setLucroDesejado(val);
-                  setCurrencyModal(null);
-                  await persistLucro(val);
-                },
-              })}
-            >
-              <Text style={[s.bigValueText, !lucroDesejado && { color: colors.disabled }]}>
-                {lucroDesejado ? `${lucroDesejado}%` : 'Definir lucro desejado'}
-              </Text>
-              <Feather name="edit-2" size={14} color={colors.primary} style={{ marginLeft: 8 }} />
-            </TouchableOpacity>
-
-            <Text style={s.fieldMicroCopy}>Referência: confeitaria 15-30%, marmitas 10-20%, padaria 10-18%.</Text>
-
-            {/* Real-time markup preview */}
-            {renderMarkupPreview()}
-
-
-            {/* APP-30 — Margem de Segurança com sugestão dinâmica por segmento + warning >30% */}
-            {(() => {
-              const sug = getSugestaoMargemSeguranca(segmentoUsuario);
-              const valorAtual = parseDecimalBR(margemSeguranca);
-              const acimaDoComum = Number.isFinite(valorAtual) && valorAtual > 30;
-              return (
-                <View style={s.subSection}>
-                  <TouchableOpacity
-                    style={s.subSectionHeader}
-                    onPress={() => setFolgaAberta(v => !v)}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: folgaAberta }}
-                    accessibilityLabel={`Folga para aumentos de preço, atual ${margemSeguranca}%`}
-                  >
-                    <Feather name="shield" size={14} color={colors.info} />
-                    <Text style={[s.subSectionTitle, { flex: 1 }]}>Folga para aumentos</Text>
-                    <Text style={s.subSectionValue}>{margemSeguranca}%</Text>
-                    <Feather name={folgaAberta ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                  {folgaAberta && (<>
-                  <View style={s.subSectionHeader}>
-                    <Text style={[s.fieldMicroCopy, { flex: 1, marginTop: 0 }]}>Cobre aumentos de fornecedor. Sugestão: {sug.label}.</Text>
-                    <InfoTooltip
-                      title="Margem de Segurança"
-                      text={
-                        'É um percentual extra que você adiciona aos custos dos ingredientes para se proteger contra variações de preço dos fornecedores.\n\n' +
-                        'Exemplo: se a farinha pode subir até 10% sem aviso, coloque 10% de margem de segurança. Assim você não precisa atualizar todos os preços toda vez que um ingrediente aumentar.'
-                      }
-                      examples={[
-                        'Confeitaria: 5-10%',
-                        'Lanchonete: 5-8%',
-                        'Pizzaria: 8-12%',
-                        'Restaurante: 5-10%',
-                        'Food truck: 8-15%',
-                        segmentoUsuario ? `Seu segmento (${segmentoUsuario}): sugerimos ${sug.label}` : '',
-                      ].filter(Boolean)}
-                    />
-                  </View>
-                  <TouchableOpacity
-                    style={s.inlineValueBtn}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Editar margem de segurança, atual ${margemSeguranca}%`}
-                    onPress={() => setCurrencyModal({
-                      title: 'Margem de Segurança',
-                      value: margemSeguranca,
-                      suffix: '%',
-                      // APP-30 — placeholder dinâmico baseado no segmento
-                      placeholder: sug.label,
-                      onConfirm: async (val) => {
-                        setMargemSeguranca(val);
-                        setCurrencyModal(null);
-                        // D-04: parse robusto + remove "%" se vier do input + log de erro pro usuário
-                        const cleanVal = String(val).replace(/[^\d,.\-]/g, '').replace(',', '.');
-                        const parsed = parseFloat(cleanVal);
-                        if (isNaN(parsed) || parsed < 0) {
-                          Alert.alert('Valor inválido', 'A margem de segurança não pode ser negativa.');
-                          return;
-                        }
-                        try {
-                          const db = await getDatabase();
-                          await db.runAsync('UPDATE configuracao SET margem_seguranca = ? WHERE id > 0', [parsed / 100]);
-                          showSaved('Margem de segurança salva');
-                          await loadData();
-                        } catch (e) {
-                          console.error('[FinanceiroConfigScreen.salvarMargemSeguranca]', e);
-                          showError('Falha ao salvar margem de segurança. Tente de novo.');
-                        }
-                      },
-                    })}
-                  >
-                    <Text style={[s.inlineValueText, parseDecimalBR(margemSeguranca) > 0 && s.inlineValueTextFilled]}>
-                      {margemSeguranca}%
-                    </Text>
-                    <Feather name="edit-2" size={12} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                  {/* APP-30 — aviso amarelo se acima do comum */}
-                  {acimaDoComum && (
-                    <View style={s.warningInline}>
-                      <Feather name="alert-triangle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
-                      <Text style={s.warningInlineText}>
-                        Acima de 30% é incomum. Confira se faz sentido para você.
-                      </Text>
-                    </View>
-                  )}
-                  </>)}
-                </View>
-              );
-            })()}
-          </View>
-        </View>
-
-        {/* STEP 2: Faturamento Mensal */}
-        <View style={s.stepCard}>
-          <View style={s.stepHeader}>
-            <StepNumber number={2} color={colors.accent} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.stepTitle}>Quanto entra na sua loja por mês, mais ou menos?</Text>
-              <Text style={s.stepSubtitle}>Faturamento mensal</Text>
-            </View>
-            {faturamentoMedio > 0 && (
-              <Chip
-                label={formatCurrency(faturamentoMedio)}
-                color={colors.accent}
-                style={s.stepBadge}
-              />
-            )}
-          </View>
-
-          <View style={s.stepBody}>
+        {/* UX 17/12/2026: seções em acordeão (cada caixa abre para preencher),
+            na ordem do onboarding. */}
+        {secao('vendas', {
+          icone: 'trending-up', cor: colors.accent,
+          titulo: 'Quanto o negócio vende por mês',
+          resumo: faturamentoMedio > 0 ? `${formatCurrency(faturamentoMedio)} por mês` : 'Falta preencher',
+          pendente: !(faturamentoMedio > 0),
+        }, () => (
+          <View>
             {/* APP-31 — Mode toggle com legendas explicativas */}
             <Text style={s.modeToggleHeader}>Como prefere informar?</Text>
             <View style={s.modeToggle}>
@@ -1628,7 +1729,7 @@ export default function FinanceiroConfigScreen() {
                 accessibilityState={{ selected: faturamentoMode === 'media' }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                  <Feather name="dollar-sign" size={14} color={faturamentoMode === 'media' ? colors.primary : colors.textSecondary} />
+                  <Icon name="dollar-sign" size={14} color={faturamentoMode === 'media' ? colors.primary : colors.textSecondary} />
                   <Text style={[s.modeBtnCardTitle, faturamentoMode === 'media' && s.modeBtnCardTitleActive]}>
                     Um valor médio
                   </Text>
@@ -1642,7 +1743,7 @@ export default function FinanceiroConfigScreen() {
                 accessibilityState={{ selected: faturamentoMode === 'mensal' }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                  <Feather name="calendar" size={14} color={faturamentoMode === 'mensal' ? colors.primary : colors.textSecondary} />
+                  <Icon name="calendar" size={14} color={faturamentoMode === 'mensal' ? colors.primary : colors.textSecondary} />
                   <Text style={[s.modeBtnCardTitle, faturamentoMode === 'mensal' && s.modeBtnCardTitleActive]}>
                     Mês a mês
                   </Text>
@@ -1678,7 +1779,7 @@ export default function FinanceiroConfigScreen() {
                   <Text style={s.bigValueText}>
                     {faturamentoMedio > 0 ? formatCurrency(faturamentoMedio) : 'R$ 0,00'}
                   </Text>
-                  <Feather name="edit-2" size={14} color={colors.primary} style={{ marginLeft: 8 }} />
+                  <Icon name="edit-2" size={14} color={colors.primary} style={{ marginLeft: 8 }} />
                 </TouchableOpacity>
                 {/* APP-31 — total anual também no modo média (×12) */}
                 {faturamentoMedio > 0 && (
@@ -1745,68 +1846,77 @@ export default function FinanceiroConfigScreen() {
               </View>
             )}
 
-            {/* D-10: Volume de vendas por canal removido (Daniele achou esquisito).
-                Dados ainda persistem no schema (não quebra nada) — só não exibimos UI. */}
           </View>
-        </View>
+        ))}
 
-        {/* STEP 3: Custos Mensais (audit P1-08 — antes "Despesas Fixas") */}
-        <View style={s.stepCard}>
-          <View style={s.stepHeader}>
-            <StepNumber number={3} color={colors.coral} />
-            <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }]}>
-              <Text style={s.stepTitle}>Custos do mês</Text>
-            </View>
-            {totalFixas > 0 && (
-              <Chip
-                label={formatCurrency(totalFixas)}
-                color={colors.coral}
-                style={s.stepBadge}
-              />
-            )}
-          </View>
-
-          <View style={s.stepBody}>
-            <Text style={s.stepSubtitle}>O que você paga todo mês mesmo sem vender (aluguel, luz, salários)</Text>
+        {secao('custos', {
+          icone: 'home', cor: colors.coral,
+          titulo: 'Custos do mês',
+          resumo: totalFixas > 0 ? `${formatCurrency(totalFixas)} por mês` : 'Falta preencher',
+          pendente: !(totalFixas > 0),
+        }, () => (
+          <View>
+            <Text style={s.stepSubtitle}>O que você paga todo mês, mesmo sem vender: seu salário, aluguel, luz, funcionários.</Text>
             {renderFixasBody()}
           </View>
-        </View>
+        ))}
 
-        {/* STEP 4: Custos por venda (audit P1-08 — antes "Despesas Variáveis") */}
-        <View style={s.stepCard}>
-          <View style={s.stepHeader}>
-            <StepNumber number={4} color={colors.purple} />
-            <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }]}>
-              <Text style={s.stepTitle}>Custos por venda</Text>
-              <InfoTooltip
-                title="O que são Custos por venda?"
-                text={
-                  'São porcentagens que somam da sua venda toda vez que alguém compra: imposto, taxa do cartão, etc.\n\n' +
-                  'IMPORTANTE — Taxas do cartão (maquininha):\n' +
-                  'NÃO cadastre as taxas de débito e crédito separadas. Se você cadastrar as duas, o sistema vai aplicar AS DUAS sobre cada produto e o preço vai ficar errado.\n\n' +
-                  'Use só UMA "Taxa maquininha" e coloque a MAIOR taxa que você cobra (normalmente a do crédito parcelado). Assim o preço cobre o pior caso e você nunca sai no prejuízo — se receber no PIX ou débito, ganha um pouco a mais.'
-                }
-                examples={[
-                  'Imposto (Simples Nacional): 4-6%',
-                  'Taxa maquininha (a MAIOR que você cobra): 3-5%',
-                  'Comissão de vendedor: 5-10%',
-                ]}
-              />
-            </View>
-            {totalVariaveis > 0 && (
-              <Chip
-                label={formatPercent(totalVariaveis)}
-                color={colors.purple}
-                style={s.stepBadge}
-              />
-            )}
-          </View>
+        {secao('imposto', { icone: 'file-text', cor: colors.primary, titulo: 'Como você paga imposto', resumo: resumoImposto(), pendente: !regimeAtual() }, renderImpostoBody)}
 
-          <View style={s.stepBody}>
-            <Text style={s.stepSubtitle}>O que sai de cada venda (taxa do cartão, imposto, embalagem do delivery)</Text>
-            {renderVariaveisBody()}
+        {secao('pagamento', { icone: 'credit-card', cor: colors.purple, titulo: 'Como seus clientes pagam', resumo: resumoPagamento(), pendente: !partes?.pagamento }, renderPagamentoBody)}
+
+        {secao('outros', {
+          icone: 'percent', cor: colors.purple,
+          titulo: 'Outros custos por venda',
+          resumo: outrosVariaveis.length ? `${formatPercentBR(totalOutrosVar * 100, 1)} de cada venda` : 'Comissão, marketplace...',
+        }, () => (
+          <View>
+            <Text style={s.stepSubtitle}>O que sai de cada venda além das taxas do cartão/Pix e do imposto (essas ficam nas caixas acima): comissão, taxa de marketplace...</Text>
+            {renderVariaveisBody({ soOutros: true })}
           </View>
-        </View>
+        ))}
+
+        {secao('perdas', { icone: 'trash-2', cor: colors.warning, titulo: 'Perdas', resumo: resumoPerdas() }, renderPerdasBody)}
+
+        {secao('lucro', {
+          icone: 'award', cor: colors.success,
+          titulo: 'Lucro do negócio',
+          resumo: lucroPerc > 0 ? `${formatPercentBR(lucroPerc * 100, 1)} de cada venda, além do seu salário` : 'Falta preencher',
+          pendente: !(lucroPerc > 0),
+        }, () => (
+          <View>
+            <Text style={s.stepSubtitle}>De cada R$ 100 que o negócio vende, quanto deve sobrar para a empresa depois de pagar tudo, até o seu salário?</Text>
+            <TouchableOpacity
+              style={s.bigValueBtn}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={lucroDesejado ? `Editar margem de lucro, atual ${lucroDesejado}%` : 'Definir margem de lucro'}
+              onPress={() => setCurrencyModal({
+                title: 'Lucro do negócio',
+                value: lucroDesejado,
+                suffix: '%',
+                placeholder: '15',
+                onConfirm: async (val) => {
+                  setLucroDesejado(val);
+                  setCurrencyModal(null);
+                  await persistLucro(val);
+                },
+              })}
+            >
+              <Text style={[s.bigValueText, !lucroDesejado && { color: colors.disabled }]}>
+                {lucroDesejado ? `${lucroDesejado}%` : 'Definir lucro desejado'}
+              </Text>
+              <Icon name="edit-2" size={14} color={colors.primary} style={{ marginLeft: 8 }} />
+            </TouchableOpacity>
+
+            <Text style={s.fieldMicroCopy}>O mais comum é 15%. Seu salário já está nos custos do mês.</Text>
+
+            {/* Real-time markup preview */}
+            {renderMarkupPreview()}
+
+
+          </View>
+        ))}
 
         <View style={{ height: 20 }} />
       </View>
@@ -1828,7 +1938,7 @@ export default function FinanceiroConfigScreen() {
       >
         {loadError && (
           <View style={s.errorBanner}>
-            <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+            <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
             <Text style={s.errorBannerText}>Não foi possível carregar a configuração financeira.</Text>
             <TouchableOpacity onPress={loadData} style={s.errorBannerBtn} activeOpacity={0.7}>
               <Text style={s.errorBannerBtnText}>Tentar de novo</Text>
@@ -1840,7 +1950,7 @@ export default function FinanceiroConfigScreen() {
         {/* Page header */}
         <View style={s.pageHeader}>
           <View style={s.pageHeaderIcon}>
-            <Feather name="settings" size={18} color={colors.primary} />
+            <Icon name="settings" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.pageTitle}>Configuração Financeira</Text>
@@ -1855,7 +1965,7 @@ export default function FinanceiroConfigScreen() {
         {/* APP-11 → UX audit 09/09: o aviso de auto-save era uma faixa verde em
             toda visita; virou uma legenda discreta (a informação continua). */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm, paddingHorizontal: 4 }}>
-          <Feather name="check-circle" size={13} color={colors.success} />
+          <Icon name="check-circle" size={13} color={colors.success} />
           <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary }}>
             Salvo automaticamente a cada valor confirmado.
           </Text>
@@ -1911,7 +2021,7 @@ export default function FinanceiroConfigScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Tudo já está salvo. Voltar para o painel"
               >
-                <Feather name="check" size={18} color="#fff" style={{ marginRight: 8 }} />
+                <Icon name="check" size={18} color="#fff" style={{ marginRight: 8 }} />
                 <Text style={s.stickyFooterBtnText}>Pronto, voltar ao painel</Text>
               </TouchableOpacity>
             </View>
@@ -1924,7 +2034,7 @@ export default function FinanceiroConfigScreen() {
       {/* Save feedback toast */}
       {savedFeedback && (
         <View style={s.toast}>
-          <Feather name="check-circle" size={14} color="#fff" style={{ marginRight: 6 }} />
+          <Icon name="check-circle" size={14} color="#fff" style={{ marginRight: 6 }} />
           <Text style={s.toastText}>{savedFeedback}</Text>
         </View>
       )}
@@ -1964,7 +2074,7 @@ export default function FinanceiroConfigScreen() {
                 <Text style={s.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={s.modalSaveBtn} onPress={salvarEdicao}>
-                <Feather name="check" size={16} color="#fff" style={{ marginRight: 4 }} />
+                <Icon name="check" size={16} color="#fff" style={{ marginRight: 4 }} />
                 <Text style={s.modalSaveText}>Salvar</Text>
               </TouchableOpacity>
             </View>
@@ -2816,4 +2926,25 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   modalSaveText: { color: '#fff', fontWeight: '700', fontSize: fonts.regular },
+  // Acordeão (UX 17/12/2026)
+  secaoCard: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
+  secaoCardAberta: { borderColor: colors.primary + '55' },
+  secaoHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
+  secaoIcone: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  secaoTitulo: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
+  secaoResumo: { fontSize: 13.5, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  secaoResumoPendente: { color: '#B54708', fontFamily: fontFamily.semiBold },
+  secaoCorpo: { paddingHorizontal: 16, paddingBottom: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
+  opcaoCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: '#fff' },
+  opcaoCardOn: { borderColor: colors.primary, backgroundColor: colors.primary + '0D' },
+  opcaoTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  opcaoSub: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
+  chipOn: { borderColor: colors.primary, backgroundColor: colors.primary + '14' },
+  ajusteLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  ajusteRotulo: { flex: 1, fontSize: 14.5, fontFamily: fontFamily.medium, color: colors.text },
+  ajusteBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '12', alignItems: 'center', justifyContent: 'center' },
+  ajusteSinal: { fontSize: 22, fontFamily: fontFamily.bold, color: colors.primary },
+  ajusteValor: { minWidth: 60, textAlign: 'center', fontSize: 15.5, fontFamily: fontFamily.bold, color: colors.text },
+  salvarSecaoBtn: { marginTop: 14, minHeight: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  salvarSecaoBtnText: { color: '#fff', fontSize: 15.5, fontFamily: fontFamily.bold },
 });

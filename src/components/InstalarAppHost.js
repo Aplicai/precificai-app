@@ -27,7 +27,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { deveOferecerChrome, deveOferecerSafari, ehIPhone, urlAbrirNoChrome, urlAbrirNoSafari, pedeInstalar, comParametroInstalar, semParametroInstalar, lembreteLiberado, proximoLembrete } from '../utils/navegadorInterno';
 import { canInstall, isInstalled, promptInstall, subscribe } from '../utils/pwaInstall';
@@ -150,7 +150,7 @@ export default function InstalarAppHost() {
 
   return (
     <View style={[styles.faixa, styles.topo]} accessibilityRole="alert">
-      <View style={styles.icone}><Feather name="smartphone" size={18} color="#fff" /></View>
+      <View style={styles.icone}><Icon name="smartphone" size={18} color="#fff" /></View>
       <View style={{ flex: 1 }}>
         <Text style={styles.titulo}>Instale o app Precificaí</Text>
         <Text style={styles.texto}>{texto}</Text>
@@ -161,7 +161,7 @@ export default function InstalarAppHost() {
         </TouchableOpacity>
       ) : null}
       <TouchableOpacity onPress={fechar} style={styles.fechar} accessibilityRole="button" accessibilityLabel="Fechar aviso" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-        <Feather name="x" size={16} color={colors.textSecondary} />
+        <Icon name="x" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );

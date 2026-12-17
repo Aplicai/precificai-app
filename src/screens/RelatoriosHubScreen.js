@@ -17,7 +17,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRoute } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import usePlan from '../hooks/usePlan';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -57,7 +57,7 @@ export default function RelatoriosHubScreen({ navigation }) {
         {isDesktop && (
         <View style={styles.pageHeader}>
           <View style={styles.pageHeaderIcon}>
-            <Feather name="bar-chart-2" size={20} color={colors.primary} />
+            <Icon name="bar-chart-2" size={20} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.pageHeaderTitle}>Relatórios</Text>
@@ -80,7 +80,7 @@ export default function RelatoriosHubScreen({ navigation }) {
                 accessibilityState={{ selected: isActive }}
                 accessibilityLabel={isPro ? `${tab.label} (recurso Pro)` : tab.label}
               >
-                <Feather name={tab.icon} size={14} color={isActive ? colors.primary : colors.textSecondary} />
+                <Icon name={tab.icon} size={14} color={isActive ? colors.primary : colors.textSecondary} />
                 <Text style={[styles.tabText, isActive && styles.tabTextActive]}>{tab.label}</Text>
                 {isPro && (
                   <View style={styles.proTag}>

@@ -14,7 +14,7 @@ import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
@@ -1020,7 +1020,7 @@ export default function DeliveryCombosScreen() {
         {/* Header: ícone + nome + delete */}
         <View style={styles.comboCardV2Header}>
           <View style={[styles.comboCardV2Icon, { backgroundColor: comboColor + '18', borderColor: comboColor + '40' }]}>
-            <Feather name="layers" size={16} color={comboColor} />
+            <Icon name="layers" size={16} color={comboColor} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.comboCardV2Nome} numberOfLines={1}>{combo.nome || '(sem nome)'}</Text>
@@ -1033,7 +1033,7 @@ export default function DeliveryCombosScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Remover combo ${combo.nome}`}
           >
-            <Feather name="trash-2" size={16} color={colors.textSecondary} />
+            <Icon name="trash-2" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -1100,7 +1100,7 @@ export default function DeliveryCombosScreen() {
       >
         <View style={styles.comboCardV2Header}>
           <View style={[styles.comboCardV2Icon, { backgroundColor: comboColor + '18', borderColor: comboColor + '40' }]}>
-            <Feather name="layers" size={16} color={comboColor} />
+            <Icon name="layers" size={16} color={comboColor} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.comboCardV2Nome} numberOfLines={1}>{combo.nome || '(sem nome)'}</Text>
@@ -1113,7 +1113,7 @@ export default function DeliveryCombosScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Remover combo ${combo.nome}`}
           >
-            <Feather name="trash-2" size={16} color={colors.textSecondary} />
+            <Icon name="trash-2" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
         <View style={styles.comboCardV2Metrics}>
@@ -1158,7 +1158,7 @@ export default function DeliveryCombosScreen() {
       <View style={[styles.screenHeader, isDesktop && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}>
         <View style={styles.screenHeaderTop}>
           <View style={styles.screenHeaderIconCircle}>
-            <Feather name="layers" size={isDesktop ? 22 : 18} color={colors.primary} />
+            <Icon name="layers" size={isDesktop ? 22 : 18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -1304,7 +1304,7 @@ export default function DeliveryCombosScreen() {
             {/* Sessão 28.8 — Modal header com ícone, título e X claro */}
             <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderIcon}>
-                  <Feather name="layers" size={18} color={colors.primary} />
+                  <Icon name="layers" size={18} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.modalTitle} numberOfLines={1}>
@@ -1319,7 +1319,7 @@ export default function DeliveryCombosScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Fechar"
                 >
-                  <Feather name="x" size={18} color={colors.textSecondary} />
+                  <Icon name="x" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
@@ -1352,7 +1352,7 @@ export default function DeliveryCombosScreen() {
               {novoCombo.itens.length > 0 && (
                 <View style={styles.comboResumo}>
                   <View style={styles.comboResumoHeader}>
-                    <Feather name="dollar-sign" size={14} color={colors.primary} />
+                    <Icon name="dollar-sign" size={14} color={colors.primary} />
                     <Text style={styles.comboResumoTitle}>Custo e preço sugerido</Text>
                   </View>
                   <View style={styles.comboResumoGrid}>
@@ -1400,7 +1400,7 @@ export default function DeliveryCombosScreen() {
               {novoCombo.itens.length > 0 && (
                 <View style={styles.comboResumo}>
                   <View style={styles.comboResumoHeader}>
-                    <Feather name="trending-up" size={14} color={colors.primary} />
+                    <Icon name="trending-up" size={14} color={colors.primary} />
                     <Text style={styles.comboResumoTitle}>Sobra por combo</Text>
                   </View>
                   <View style={styles.comboResumoGrid}>
@@ -1464,7 +1464,7 @@ export default function DeliveryCombosScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Remover ${item.nome}`}
                       >
-                        <Feather name="trash-2" size={15} color={colors.textSecondary} />
+                        <Icon name="trash-2" size={15} color={colors.textSecondary} />
                       </TouchableOpacity>
                     </View>
                     {/* Linha 2 — stepper + custo */}
@@ -1477,7 +1477,7 @@ export default function DeliveryCombosScreen() {
                           accessibilityRole="button"
                           accessibilityLabel="Diminuir quantidade"
                         >
-                          <Feather name="minus" size={14} color={colors.text} />
+                          <Icon name="minus" size={14} color={colors.text} />
                         </TouchableOpacity>
                         <TextInput
                           value={String(item.quantidade)}
@@ -1493,7 +1493,7 @@ export default function DeliveryCombosScreen() {
                           accessibilityRole="button"
                           accessibilityLabel="Aumentar quantidade"
                         >
-                          <Feather name="plus" size={14} color={colors.text} />
+                          <Icon name="plus" size={14} color={colors.text} />
                         </TouchableOpacity>
                       </View>
                       {/* Sessão 28.54: unidade FORA do stepper (era visualmente "colada" no botão +). */}
@@ -1543,7 +1543,7 @@ export default function DeliveryCombosScreen() {
                 return (
                   <View style={styles.comboResumo}>
                     <View style={styles.comboResumoHeader}>
-                      <Feather name="truck" size={14} color={colors.primary} />
+                      <Icon name="truck" size={14} color={colors.primary} />
                       <Text style={styles.comboResumoTitle}>Embalagens do delivery</Text>
                     </View>
                     {linhas.length === 0 && (
@@ -1588,7 +1588,7 @@ export default function DeliveryCombosScreen() {
                           accessibilityLabel={`Remover ${l.nome} do delivery`}
                           style={{ padding: 4 }}
                         >
-                          <Feather name="x" size={16} color={colors.error} />
+                          <Icon name="x" size={16} color={colors.error} />
                         </TouchableOpacity>
                       </View>
                     ))}
@@ -1603,7 +1603,7 @@ export default function DeliveryCombosScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Adicionar embalagens do delivery ao combo"
                       >
-                        <Feather name="plus" size={14} color={colors.primary} />
+                        <Icon name="plus" size={14} color={colors.primary} />
                         <Text style={{ fontSize: fonts.regular, color: colors.primary, fontFamily: fontFamily.semiBold }}>
                           {linhas.length > 0 ? 'Adicionar mais embalagens' : 'Adicionar embalagens'}
                         </Text>
@@ -1634,7 +1634,7 @@ export default function DeliveryCombosScreen() {
                                 accessibilityState={{ checked: marcada }}
                                 accessibilityLabel={e.nome}
                               >
-                                <Feather
+                                <Icon
                                   name={marcada ? 'check-square' : 'square'}
                                   size={18}
                                   color={marcada ? colors.primary : colors.textSecondary}
@@ -1658,7 +1658,7 @@ export default function DeliveryCombosScreen() {
                             accessibilityRole="button"
                             accessibilityLabel="Cadastrar nova embalagem para o delivery"
                           >
-                            <Feather name="plus-circle" size={14} color={colors.primary} />
+                            <Icon name="plus-circle" size={14} color={colors.primary} />
                             <Text style={{ fontSize: fonts.small, color: colors.primary, fontFamily: fontFamily.semiBold }}>Cadastrar embalagem</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
@@ -1691,8 +1691,8 @@ export default function DeliveryCombosScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Cadastrar nova embalagem para o delivery"
                       >
-                        <Feather name="plus" size={11} color={colors.primary} />
-                        <Feather name="package" size={11} color={colors.primary} />
+                        <Icon name="plus" size={11} color={colors.primary} />
+                        <Icon name="package" size={11} color={colors.primary} />
                         <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Cadastrar embalagem</Text>
                       </TouchableOpacity>
                     </View>
@@ -1735,7 +1735,7 @@ export default function DeliveryCombosScreen() {
                       {opt.material ? (
                         <MaterialCommunityIcons name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
                       ) : (
-                        <Feather name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
+                        <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
                       )}
                       <Text style={[styles.tipoFilterChipText, isActive && styles.tipoFilterChipTextActive]}>{opt.label}</Text>
                     </TouchableOpacity>
@@ -1771,7 +1771,7 @@ export default function DeliveryCombosScreen() {
                         <Text style={styles.modalAddItemV2Custo}>{formatCurrency(custo)}</Text>
                       )}
                       <View style={styles.modalAddItemV2PlusBtn}>
-                        <Feather name="plus" size={14} color={colors.primary} />
+                        <Icon name="plus" size={14} color={colors.primary} />
                       </View>
                     </TouchableOpacity>
                   );
@@ -1802,7 +1802,7 @@ export default function DeliveryCombosScreen() {
                         accessibilityState={{ expanded }}
                         accessibilityLabel={`${label}, ${items.length} ${items.length === 1 ? 'item' : 'itens'}`}
                       >
-                        <Feather
+                        <Icon
                           name={expanded ? 'chevron-down' : 'chevron-right'}
                           size={14}
                           color={colors.textSecondary}
@@ -1851,7 +1851,7 @@ export default function DeliveryCombosScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Duplicar combo"
                     >
-                      <Feather name="copy" size={14} color={colors.textSecondary} />
+                      <Icon name="copy" size={14} color={colors.textSecondary} />
                       <Text style={styles.duplicarBtnText}>Duplicar combo</Text>
                     </TouchableOpacity>
                   )}
@@ -1875,7 +1875,7 @@ export default function DeliveryCombosScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Salvar e voltar"
                     >
-                      <Feather name="check" size={16} color="#fff" />
+                      <Icon name="check" size={16} color="#fff" />
                       <Text style={styles.saveBackBtnText}>Salvar e voltar</Text>
                     </TouchableOpacity>
                   </View>
@@ -1896,7 +1896,7 @@ export default function DeliveryCombosScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Salvar combo"
                   >
-                    <Feather name="check" size={14} color="#fff" />
+                    <Icon name="check" size={14} color="#fff" />
                     <Text style={styles.modalSaveText}>Salvar combo</Text>
                   </TouchableOpacity>
                 </View>
@@ -1929,7 +1929,7 @@ export default function DeliveryCombosScreen() {
         <View style={styles.incompleteOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>
-              <Feather name="alert-circle" size={28} color={colors.error} />
+              <Icon name="alert-circle" size={28} color={colors.error} />
             </View>
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
@@ -1942,7 +1942,7 @@ export default function DeliveryCombosScreen() {
               accessibilityRole="button"
               accessibilityLabel="Continuar editando"
             >
-              <Feather name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -1952,7 +1952,7 @@ export default function DeliveryCombosScreen() {
               accessibilityRole="button"
               accessibilityLabel="Excluir combo"
             >
-              <Feather name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnDeleteText}>Excluir combo</Text>
             </TouchableOpacity>
           </View>

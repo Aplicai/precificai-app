@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
-import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
-import { useTopoSeguro } from '../components/TelaSemCabecalho';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { AuthTela, LinkAbaixo, authStyles } from '../components/AuthLayout';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import useListDensity from '../hooks/useListDensity';
@@ -18,7 +18,6 @@ const LOGIN_TIMEOUT_MS = 30000;
 
 export default function LoginScreen({ navigation }) {
   const { signIn, signInWithGoogle, setRememberMe, resendConfirmation } = useAuth();
-  const topoSeguro = useTopoSeguro();
   // E-mail ainda não confirmado: guarda o endereço pra oferecer "Reenviar".
   const [naoConfirmado, setNaoConfirmado] = useState(null); // email | null
   const [reenvio, setReenvio] = useState({ estado: 'idle', espera: 0, erro: '' }); // idle | enviando | enviado
@@ -165,24 +164,13 @@ export default function LoginScreen({ navigation }) {
   const googleDisabled = googleLoading || loading;
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
-      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoArea}>
-          <Image
-            source={require('../../assets/images/logo-header-white.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <Text style={styles.subtitle}>Precificação inteligente{'\n'}para seu negócio</Text>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Entrar</Text>
-          <Text style={styles.cardSubtitle}>Bom te ver de novo!</Text>
+    <AuthTela rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.replace('Register')} />}>
+        <View style={authStyles.card}>
+          <Text style={authStyles.titulo}>Que bom te ver!</Text>
 
           {error ? (
             <View style={styles.errorBox}>
-              <Feather name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
+              <Icon name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -207,7 +195,7 @@ export default function LoginScreen({ navigation }) {
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
                   <>
-                    <Feather name="mail" size={15} color={colors.primary} />
+                    <Icon name="mail" size={15} color={colors.primary} />
                     <Text style={styles.resendBtnText}>
                       {reenvio.espera > 0 ? `Reenviar de novo em ${reenvio.espera}s` : 'Reenviar e-mail de confirmação'}
                     </Text>
@@ -243,7 +231,7 @@ export default function LoginScreen({ navigation }) {
             <View style={styles.dividerLine} />
           </View>
 
-          <Text style={styles.label}>Email</Text>
+          <Text style={authStyles.label}>E-mail</Text>
           <TextInput
             style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }]}
             value={email}
@@ -259,7 +247,7 @@ export default function LoginScreen({ navigation }) {
             placeholderTextColor={colors.placeholder}
           />
 
-          <Text style={styles.label}>Senha</Text>
+          <Text style={authStyles.label}>Senha</Text>
           <View style={[styles.passwordContainer, { minHeight: inputHeight }]}>
             <TextInput
               ref={passwordRef}
@@ -279,7 +267,7 @@ export default function LoginScreen({ navigation }) {
               onPress={() => setShowPassword(!showPassword)}
               activeOpacity={0.7}
             >
-              <Feather name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
+              <Icon name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -292,7 +280,7 @@ export default function LoginScreen({ navigation }) {
             accessibilityLabel="Lembrar de mim por 30 dias"
           >
             <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-              {rememberMe ? <Feather name="check" size={14} color="#fff" /> : null}
+              {rememberMe ? <Icon name="check" size={14} color="#fff" /> : null}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rememberLabel}>Lembrar de mim por 30 dias</Text>
@@ -301,7 +289,7 @@ export default function LoginScreen({ navigation }) {
           </TouchableOpacity>}
 
           <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} style={styles.forgotBtn}>
-            <Text style={styles.forgotText}>Esqueci minha senha</Text>
+            <Text style={styles.forgotText}>Esqueci a senha</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -316,7 +304,7 @@ export default function LoginScreen({ navigation }) {
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={styles.primaryBtnText}>Entrar</Text>
-                <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
               </View>
             )}
           </TouchableOpacity>
@@ -331,15 +319,8 @@ export default function LoginScreen({ navigation }) {
             </Text>
           ) : null}
 
-          <View style={styles.registerRow}>
-            <Text style={styles.registerText}>Ainda não tem conta? </Text>
-            <TouchableOpacity style={styles.registerLinkBtn} onPress={() => navigation.replace('Register')} accessibilityRole="link">
-              <Text style={styles.registerLink}>Criar conta</Text>
-            </TouchableOpacity>
-          </View>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </AuthTela>
   );
 }
 
@@ -374,7 +355,7 @@ const styles = StyleSheet.create({
   // que esquecem a senha e não conseguem encontrar o link.
   // Sessão 28 — paddingVertical 4→12 (touch target 44pt ao invés de 21pt)
   // Sessão 28.9 — APP-02: link aumentado (era 13pt, ficou pequeno demais segundo feedback de teste)
-  forgotBtn: { alignSelf: 'flex-end', marginTop: 4, marginBottom: 22, paddingVertical: 14, paddingHorizontal: 10, minHeight: 48, justifyContent: 'center' },
+  forgotBtn: { alignSelf: 'flex-end', marginTop: 4, marginBottom: 12, paddingVertical: 12, paddingLeft: 10, minHeight: 44, justifyContent: 'center' },
   // M-2: linha de "Lembrar de mim" — checkbox + texto principal + hint secundário
   rememberRow: {
     flexDirection: 'row',
@@ -400,7 +381,7 @@ const styles = StyleSheet.create({
     fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 1,
   },
   forgotText: {
-    fontSize: 15, color: colors.primary, fontFamily: fontFamily.semiBold,
+    fontSize: 14, color: colors.primary, fontFamily: fontFamily.semiBold,
     fontWeight: '700', textDecorationLine: 'underline',
   },
   primaryBtn: {
@@ -448,8 +429,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    minHeight: 48,
-    marginTop: 8,
+    minHeight: 52,
+    marginTop: 24,
   },
   googleBtnDisabled: { opacity: 0.5 },
   googleBtnText: {

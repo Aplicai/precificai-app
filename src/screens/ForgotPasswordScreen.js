@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
 import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro } from '../components/TelaSemCabecalho';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import useListDensity from '../hooks/useListDensity';
@@ -92,7 +92,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           {sent ? (
             <>
               <View style={styles.successIconCircle}>
-                <Feather name="mail" size={28} color={colors.primary} />
+                <Icon name="mail" size={28} color={colors.primary} />
               </View>
               <Text style={styles.cardTitle}>Email enviado!</Text>
               <Text style={styles.desc}>
@@ -106,7 +106,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Login')} activeOpacity={0.8}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text style={styles.primaryBtnText}>Voltar ao Login</Text>
-                  <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                  <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
                 </View>
               </TouchableOpacity>
             </>
@@ -117,7 +117,7 @@ export default function ForgotPasswordScreen({ navigation }) {
 
               {error ? (
                 <View style={styles.errorBox}>
-                  <Feather name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
+                  <Icon name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
@@ -150,13 +150,13 @@ export default function ForgotPasswordScreen({ navigation }) {
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Text style={styles.primaryBtnText}>Enviar Link</Text>
-                    <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                    <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
                   </View>
                 )}
               </TouchableOpacity>
 
               <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.backBtn}>
-                <Feather name="arrow-left" size={16} color={colors.primary} style={{ marginRight: 4 }} />
+                <Icon name="arrow-left" size={16} color={colors.primary} style={{ marginRight: 4 }} />
                 <Text style={styles.backText}>Voltar ao Login</Text>
               </TouchableOpacity>
             </>

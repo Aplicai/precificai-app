@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import Constants from 'expo-constants';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, Switch } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
@@ -39,7 +40,7 @@ const OPCOES = [
  * Mantém visual coerente com as demais linhas (icon box + label/desc + control à direita).
  */
 function FlagToggleRow({ icon, materialIcon, label, desc, value, onChange }) {
-  const Icon = materialIcon ? MaterialCommunityIcons : Feather;
+  const IconComp = materialIcon ? MaterialCommunityIcons : Icon;
   // Sessão 28.16: BUG FIX — antes a TouchableOpacity envolvendo o row chamava onChange(!value)
   // junto com o Switch.onValueChange — no mobile o tap no switch dispara AMBOS, gerando
   // duplo-toggle (volta pro estado anterior). Agora a row é só layout (View), e o
@@ -47,7 +48,7 @@ function FlagToggleRow({ icon, materialIcon, label, desc, value, onChange }) {
   return (
     <View style={styles.flagRow} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: !!value }}>
       <View style={[styles.flagIconBox, { backgroundColor: (value ? colors.primary : colors.textSecondary) + '12' }]}>
-        <Icon name={icon} size={18} color={value ? colors.primary : colors.textSecondary} />
+        <IconComp name={icon} size={18} color={value ? colors.primary : colors.textSecondary} />
       </View>
       <TouchableOpacity
         style={styles.rowBody}
@@ -164,12 +165,12 @@ export default function ConfiguracoesScreen({ navigation }) {
             }
           }}
         >
-          <Feather name={op.icon} size={20} color={op.color || colors.primary} style={styles.rowIcon} />
+          <Icon name={op.icon} size={20} color={op.color || colors.primary} style={styles.rowIcon} />
           <View style={styles.rowBody}>
             <Text style={styles.rowLabel}>{op.label}</Text>
             {op.desc ? <Text style={styles.rowDesc} numberOfLines={1}>{op.desc}</Text> : null}
           </View>
-          <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+          <Icon name="chevron-right" size={18} color={colors.textSecondary} />
         </TouchableOpacity>
       ))}
       </View>
@@ -183,7 +184,7 @@ export default function ConfiguracoesScreen({ navigation }) {
       <View style={styles.aparenciaSection}>
         <View style={styles.backupHeader}>
           <View style={[styles.iconBox, { backgroundColor: colors.purple + '12' }]}>
-            <Feather name="layout" size={18} color={colors.purple} />
+            <Icon name="layout" size={18} color={colors.purple} />
           </View>
           <View style={styles.rowBody}>
             <Text style={styles.rowLabel}>Tamanho das listas</Text>
@@ -202,7 +203,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             accessibilityHint="Cabe mais na tela"
             accessibilityState={{ selected: density === 'compact' }}
           >
-            <Feather
+            <Icon
               name="align-justify"
               size={18}
               color={density === 'compact' ? colors.primary : colors.textSecondary}
@@ -228,7 +229,7 @@ export default function ConfiguracoesScreen({ navigation }) {
             accessibilityHint="Letras com mais espaço"
             accessibilityState={{ selected: density === 'comfortable' }}
           >
-            <Feather
+            <Icon
               name="menu"
               size={18}
               color={density === 'comfortable' ? colors.primary : colors.textSecondary}
@@ -259,7 +260,7 @@ export default function ConfiguracoesScreen({ navigation }) {
         <View style={styles.advancedSection}>
           <View style={styles.backupHeader}>
             <View style={[styles.iconBox, { backgroundColor: colors.accent + '12' }]}>
-              <Feather name="zap" size={18} color={colors.accent} />
+              <Icon name="zap" size={18} color={colors.accent} />
             </View>
             <View style={styles.rowBody}>
               <Text style={styles.rowLabel}>Recursos em teste</Text>
@@ -281,7 +282,7 @@ export default function ConfiguracoesScreen({ navigation }) {
       <View style={styles.backupSection}>
         <View style={styles.backupHeader}>
           <View style={[styles.iconBox, { backgroundColor: colors.blue + '12' }]}>
-            <Feather name="file-text" size={18} color={colors.blue} />
+            <Icon name="file-text" size={18} color={colors.blue} />
           </View>
           <View style={styles.rowBody}>
             <Text style={styles.rowLabel}>Exportar dados</Text>
@@ -417,7 +418,7 @@ export default function ConfiguracoesScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Exportar CSV para Excel"
         >
-          <Feather name="download" size={16} color="#fff" />
+          <Icon name="download" size={16} color="#fff" />
           <Text style={styles.backupBtnText}>Baixar CSV (Excel / contador)</Text>
         </TouchableOpacity>
       </View>
@@ -431,7 +432,7 @@ export default function ConfiguracoesScreen({ navigation }) {
         accessibilityRole="button"
         accessibilityLabel="Sair da conta"
       >
-        <Feather name="log-out" size={16} color={colors.error} style={{ marginRight: 8 }} />
+        <Icon name="log-out" size={16} color={colors.error} style={{ marginRight: 8 }} />
         <Text style={styles.logoutBtnText}>{signingOut ? 'Saindo...' : 'Sair da conta'}</Text>
       </TouchableOpacity>
       {user?.email ? (

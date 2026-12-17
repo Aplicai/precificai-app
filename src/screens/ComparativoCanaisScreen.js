@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
@@ -237,7 +237,7 @@ export default function ComparativoCanaisScreen() {
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <Feather name="alert-triangle" size={14} color={colors.error} style={{ marginRight: 6 }} />
+          <Icon name="alert-triangle" size={14} color={colors.error} style={{ marginRight: 6 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
           <TouchableOpacity
             onPress={loadData}
@@ -314,10 +314,10 @@ export default function ComparativoCanaisScreen() {
                       </View>
                       {temPrejuizo && (
                         <View style={styles.alertDot} accessibilityLabel="Algum canal está com prejuízo">
-                          <Feather name="alert-triangle" size={12} color={colors.error} />
+                          <Icon name="alert-triangle" size={12} color={colors.error} />
                         </View>
                       )}
-                      <Feather
+                      <Icon
                         name={expanded ? 'chevron-down' : 'chevron-right'}
                         size={18}
                         color={colors.disabled}
@@ -331,7 +331,7 @@ export default function ComparativoCanaisScreen() {
                             style={styles.prejuizoBanner}
                             accessibilityRole="alert"
                           >
-                            <Feather name="alert-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
+                            <Icon name="alert-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
                             <Text style={styles.prejuizoText}>
                               Há canal com prejuízo — revise preço ou custos.
                             </Text>
@@ -366,14 +366,14 @@ export default function ComparativoCanaisScreen() {
                                 accessibilityLabel={`${c.nome}, preço ${c.inviavel ? 'indisponível' : formatCurrency(c.preco)}, lucro ${c.inviavel ? 'indisponível' : formatCurrency(c.lucro)}, margem ${c.inviavel ? 'indisponível' : formatPercentBR(c.margem, 1)}`}
                               >
                                 <View style={styles.canalCardHeader}>
-                                  <Feather name={c.icon} size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
+                                  <Icon name={c.icon} size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
                                   <Text style={styles.canalCardTitle} numberOfLines={1}>{c.nome}</Text>
                                   {isMelhor && (
                                     <View
                                       style={[styles.badge, { backgroundColor: colors.success + '18' }]}
                                       accessibilityLabel={`Melhor margem: ${c.nome}`}
                                     >
-                                      <Feather name="trending-up" size={10} color={colors.success} />
+                                      <Icon name="trending-up" size={10} color={colors.success} />
                                       <Text style={[styles.badgeText, { color: colors.success, fontSize: 10 }]}>melhor</Text>
                                     </View>
                                   )}
@@ -382,7 +382,7 @@ export default function ComparativoCanaisScreen() {
                                       style={[styles.badge, { backgroundColor: colors.error + '18' }]}
                                       accessibilityLabel={`Pior margem: ${c.nome}`}
                                     >
-                                      <Feather name="trending-down" size={10} color={colors.error} />
+                                      <Icon name="trending-down" size={10} color={colors.error} />
                                       <Text style={[styles.badgeText, { color: colors.error, fontSize: 10 }]}>pior</Text>
                                     </View>
                                   )}
@@ -412,14 +412,14 @@ export default function ComparativoCanaisScreen() {
                           return (
                             <View key={c.key} style={styles.canalRow}>
                               <View style={[styles.canalCol, { flex: 1.4, flexDirection: 'row', alignItems: 'center' }]}>
-                                <Feather name={c.icon} size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
+                                <Icon name={c.icon} size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
                                 <Text style={styles.canalNome} numberOfLines={1}>{c.nome}</Text>
                                 {isMelhor && (
                                   <View
                                     style={[styles.badge, { backgroundColor: colors.success + '18' }]}
                                     accessibilityLabel={`Melhor margem: ${c.nome}`}
                                   >
-                                    <Feather name="trending-up" size={9} color={colors.success} />
+                                    <Icon name="trending-up" size={9} color={colors.success} />
                                     <Text style={[styles.badgeText, { color: colors.success }]}>melhor</Text>
                                   </View>
                                 )}
@@ -428,7 +428,7 @@ export default function ComparativoCanaisScreen() {
                                     style={[styles.badge, { backgroundColor: colors.error + '18' }]}
                                     accessibilityLabel={`Pior margem: ${c.nome}`}
                                   >
-                                    <Feather name="trending-down" size={9} color={colors.error} />
+                                    <Icon name="trending-down" size={9} color={colors.error} />
                                     <Text style={[styles.badgeText, { color: colors.error }]}>pior</Text>
                                   </View>
                                 )}

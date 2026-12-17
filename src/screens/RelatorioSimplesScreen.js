@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform, Share } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercent, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
@@ -69,9 +69,9 @@ function SecaoRecolhivel({ titulo, icone, children }) {
         accessibilityState={{ expanded: aberta }}
         accessibilityLabel={aberta ? `Recolher ${titulo}` : `Ver ${titulo}`}
       >
-        <Feather name={icone} size={18} color={colors.textSecondary} style={styles.cardIcon} />
+        <Icon name={icone} size={18} color={colors.textSecondary} style={styles.cardIcon} />
         <Text style={styles.secaoTitle}>{titulo}</Text>
-        <Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+        <Icon name={aberta ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
       </TouchableOpacity>
       {aberta && <View style={{ marginTop: spacing.sm }}>{children}</View>}
     </View>
@@ -686,7 +686,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             accessibilityRole="button"
             accessibilityLabel="Limpar filtro de categoria"
           >
-            <Feather name="x" size={14} color={colors.primary} />
+            <Icon name="x" size={14} color={colors.primary} />
             <Text style={styles.clearFilterBtnText}>Limpar filtro</Text>
           </TouchableOpacity>
         )}
@@ -698,7 +698,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
           <TouchableOpacity onPress={loadData} style={styles.errorBannerBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Tentar carregar relatório novamente">
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -708,7 +708,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {/* Header — escondido em embedded (RelatoriosHub já tem header global) */}
       {!embedded && (
         <View style={styles.header}>
-          <Feather name="book-open" size={24} color={colors.primary} />
+          <Icon name="book-open" size={24} color={colors.primary} />
           <Text style={styles.headerTitle}>Relatório</Text>
         </View>
       )}
@@ -742,7 +742,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                     : `Filtrar por categoria ${item.nome}`}
                 >
                   {item.id === 'todas' ? (
-                    <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+                    <Icon name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
                   ) : (
                     <View style={[styles.chipDot, { backgroundColor: isActive ? '#fff' : chipColor }]} />
                   )}
@@ -759,7 +759,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {/* Indicador de filtro ativo + botão limpar */}
       {categoriaAtivaNome && (
         <View style={styles.filtroAtivoBadge} accessibilityRole="status">
-          <Feather name="filter" size={13} color={colors.primary} />
+          <Icon name="filter" size={13} color={colors.primary} />
           <Text style={styles.filtroAtivoText} numberOfLines={1}>
             Filtrando: <Text style={styles.filtroAtivoNome}>{categoriaAtivaNome}</Text>
           </Text>
@@ -770,7 +770,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             accessibilityRole="button"
             accessibilityLabel="Limpar filtro de categoria"
           >
-            <Feather name="x" size={12} color={colors.primary} />
+            <Icon name="x" size={12} color={colors.primary} />
             <Text style={styles.filtroLimparText}>Limpar filtro</Text>
           </TouchableOpacity>
         </View>
@@ -820,7 +820,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {data.atencao.length > 0 && (
         <View style={[styles.card, data.atencao.some(vendeNoPrejuizo) ? styles.cardError : styles.cardWarning]}>
           <View style={styles.cardHeader}>
-            <Feather name="alert-triangle" size={18} color={colors.warning} style={styles.cardIcon} />
+            <Icon name="alert-triangle" size={18} color={colors.warning} style={styles.cardIcon} />
             <Text style={styles.cardTitle}>Revise estes preços</Text>
           </View>
           {data.atencao.slice(0, 5).map(p => {
@@ -855,7 +855,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {data.melhores.length > 0 && (
         <View style={[styles.card, styles.cardSuccess]}>
           <View style={styles.cardHeader}>
-            <Feather name="award" size={18} color={colors.success} style={styles.cardIcon} />
+            <Icon name="award" size={18} color={colors.success} style={styles.cardIcon} />
             <Text style={styles.cardTitle}>Seus melhores produtos</Text>
           </View>
           {data.melhores.map((p, i) => (
@@ -889,7 +889,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         return (
           <View style={styles.card}>
             <View style={styles.lineRow}>
-              <Feather name={tom.icone} size={18} color={tom.cor} style={styles.cardIcon} />
+              <Icon name={tom.icone} size={18} color={tom.cor} style={styles.cardIcon} />
               <Text style={[styles.cardText, { flex: 1 }]}>
                 De {t.mesDe} para {t.mesPara}, você vendeu{' '}
                 {t.direcao === 'estavel' ? (
@@ -912,7 +912,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {data.deliveryInsight && (
         <View style={styles.card}>
           <View style={styles.lineRow}>
-            <Feather name="truck" size={18} color={colors.warning} style={styles.cardIcon} />
+            <Icon name="truck" size={18} color={colors.warning} style={styles.cardIcon} />
             <Text style={[styles.cardText, { flex: 1 }]}>
               No {data.deliveryInsight.plataforma || 'delivery'}, seu <Text style={styles.strong}>{data.deliveryInsight.produto}</Text> rende{' '}
               <Text style={styles.highlightWarning}>{data.deliveryInsight.percentMenos}%</Text> menos que no balcão por causa das taxas.
@@ -1129,7 +1129,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           accessibilityRole="button"
           accessibilityLabel="Baixar relatório completo em PDF"
         >
-          <Feather name="download" size={16} color={colors.primary} />
+          <Icon name="download" size={16} color={colors.primary} />
           <Text style={styles.downloadBtnText}>Baixar PDF</Text>
         </TouchableOpacity>
         {Platform.OS !== 'web' && (
@@ -1140,7 +1140,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             accessibilityRole="button"
             accessibilityLabel="Compartilhar resumo do relatório"
           >
-            <Feather name="share-2" size={16} color={colors.primary} />
+            <Icon name="share-2" size={16} color={colors.primary} />
             <Text style={styles.downloadBtnText}>Compartilhar</Text>
           </TouchableOpacity>
         )}

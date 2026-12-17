@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -88,14 +88,14 @@ export default function UndoToast({
       ]}
     >
       <View style={styles.toast}>
-        <Feather name="trash-2" size={16} color="#fff" style={{ marginRight: spacing.sm }} />
+        <Icon name="trash-2" size={16} color="#fff" style={{ marginRight: spacing.sm }} />
         <Text style={styles.message} numberOfLines={2}>{message}</Text>
         <TouchableOpacity onPress={onUndo} style={styles.undoBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
           <Text style={styles.undoText}>{actionLabel}</Text>
         </TouchableOpacity>
         {onDismiss && (
           <TouchableOpacity onPress={onDismiss} style={styles.closeBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-            <Feather name="x" size={14} color="rgba(255,255,255,0.7)" />
+            <Icon name="x" size={14} color="rgba(255,255,255,0.7)" />
           </TouchableOpacity>
         )}
         <Animated.View style={[styles.progressBar, { width: widthPct }]} />

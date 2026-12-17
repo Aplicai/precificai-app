@@ -16,7 +16,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
 
@@ -86,7 +86,7 @@ export default function PrecosZeradosBanner() {
 
   return (
     <TouchableOpacity style={styles.banner} activeOpacity={0.85} onPress={goToInsumos}>
-      <Feather name="alert-circle" size={16} color="#B45309" style={{ marginRight: spacing.sm }} />
+      <Icon name="alert-circle" size={16} color="#B45309" style={{ marginRight: spacing.sm }} />
       <View style={styles.body}>
         {/* Revisão 16/12/2026: 1 linha de título + 1 curta (antes 4 linhas). */}
         <Text style={styles.title}>
@@ -101,7 +101,7 @@ export default function PrecosZeradosBanner() {
         accessibilityRole="button"
         accessibilityLabel="Dispensar por 24h"
       >
-        <Feather name="x" size={14} color="#B45309" />
+        <Icon name="x" size={14} color="#B45309" />
       </TouchableOpacity>
     </TouchableOpacity>
   );

@@ -16,7 +16,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { Alert } from 'react-native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -272,7 +272,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
 
         {/* Tooltip estratégia */}
         <View style={styles.tooltip}>
-          <Feather name="info" size={14} color="#92400E" style={{ marginTop: 2 }} />
+          <Icon name="info" size={14} color="#92400E" style={{ marginTop: 2 }} />
           <Text style={styles.tooltipText}>
             <Text style={{ fontFamily: fontFamily.bold }}>Estratégia: </Text>
             avalie o preço como parte do conjunto. Itens vitrine podem ter margem menor pra atrair pedidos.
@@ -417,7 +417,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Feather name="check" size={18} color="#fff" />
+              <Icon name="check" size={18} color="#fff" />
               <Text style={styles.saveBtnText}>
                 {precoSalvo ? 'Atualizar meu preço delivery' : 'Salvar como meu preço delivery'}
               </Text>
@@ -427,7 +427,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
 
         {savedFlash && (
           <View style={styles.flashOK}>
-            <Feather name="check-circle" size={14} color={colors.success} />
+            <Icon name="check-circle" size={14} color={colors.success} />
             <Text style={{ color: colors.success, fontSize: fonts.small, fontFamily: fontFamily.medium }}>
               Preço salvo! A Visão Geral já reflete esse valor.
             </Text>

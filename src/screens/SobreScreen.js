@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, Image, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import Constants from 'expo-constants';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
@@ -71,7 +71,7 @@ export default function SobreScreen() {
       <BackToSettings navigation={navigation} />
       {linkError && (
         <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-          <Feather name="alert-circle" size={16} color="#dc2626" />
+          <Icon name="alert-circle" size={16} color="#dc2626" />
           <Text style={styles.errorBannerText}>{linkError}</Text>
         </View>
       )}
@@ -108,7 +108,7 @@ export default function SobreScreen() {
         {FEATURES_ESSENCIAIS.map((f, i) => (
           <View key={`ess-${i}`} style={styles.featureRow}>
             <View style={styles.featureIcon}>
-              <Feather name={f.icon} size={16} color={colors.primary} />
+              <Icon name={f.icon} size={16} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.featureLabel}>{f.label}</Text>
@@ -129,7 +129,7 @@ export default function SobreScreen() {
         {FEATURES_AVANCADAS.map((f, i) => (
           <View key={`adv-${i}`} style={styles.featureRow}>
             <View style={styles.featureIcon}>
-              <Feather name={f.icon} size={16} color={colors.primary} />
+              <Icon name={f.icon} size={16} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.featureLabel}>{f.label}</Text>
@@ -151,9 +151,9 @@ export default function SobreScreen() {
           accessibilityRole="link"
           accessibilityLabel="Abrir site www.precificaiapp.com"
         >
-          <Feather name="globe" size={16} color={colors.primary} />
+          <Icon name="globe" size={16} color={colors.primary} />
           <Text style={styles.linkText}>www.precificaiapp.com</Text>
-          <Feather name="external-link" size={14} color={colors.disabled} />
+          <Icon name="external-link" size={14} color={colors.disabled} />
         </TouchableOpacity>
         )}
         <TouchableOpacity
@@ -163,9 +163,9 @@ export default function SobreScreen() {
           accessibilityRole="link"
           accessibilityLabel="Enviar e-mail para contato@precificaiapp.com"
         >
-          <Feather name="mail" size={16} color={colors.primary} />
+          <Icon name="mail" size={16} color={colors.primary} />
           <Text style={styles.linkText}>contato@precificaiapp.com</Text>
-          <Feather name="external-link" size={14} color={colors.disabled} />
+          <Icon name="external-link" size={14} color={colors.disabled} />
         </TouchableOpacity>
       </View>
 
@@ -179,9 +179,9 @@ export default function SobreScreen() {
           accessibilityRole="button"
           accessibilityLabel="Abrir Termos de Uso"
         >
-          <Feather name="file-text" size={16} color={colors.primary} />
+          <Icon name="file-text" size={16} color={colors.primary} />
           <Text style={styles.linkText}>Termos de Uso</Text>
-          <Feather name="chevron-right" size={16} color={colors.disabled} />
+          <Icon name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.linkRow}
@@ -190,9 +190,9 @@ export default function SobreScreen() {
           accessibilityRole="button"
           accessibilityLabel="Abrir Política de Privacidade"
         >
-          <Feather name="shield" size={16} color={colors.primary} />
+          <Icon name="shield" size={16} color={colors.primary} />
           <Text style={styles.linkText}>Política de Privacidade</Text>
-          <Feather name="chevron-right" size={16} color={colors.disabled} />
+          <Icon name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
       </View>
 

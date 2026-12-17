@@ -11,7 +11,7 @@ import InputField from '../components/InputField';
 import InfoTooltip from '../components/InfoTooltip';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -348,7 +348,7 @@ export default function DeliveryProdutosScreen() {
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
           >
-            <Feather name="alert-triangle" size={14} color={colors.error} style={{ marginRight: 6 }} />
+            <Icon name="alert-triangle" size={14} color={colors.error} style={{ marginRight: 6 }} />
             <Text style={styles.errorBannerText}>{loadError || saveError}</Text>
             {loadError && (
               <TouchableOpacity
@@ -386,7 +386,7 @@ export default function DeliveryProdutosScreen() {
             backgroundColor: colors.primary + '0c', borderRadius: borderRadius.md,
             padding: spacing.sm, marginBottom: spacing.md,
           }}>
-            <Feather name="info" size={13} color={colors.primary} style={{ marginTop: 1 }} />
+            <Icon name="info" size={13} color={colors.primary} style={{ marginTop: 1 }} />
             <Text style={{ fontSize: fonts.small, color: colors.text, flex: 1, lineHeight: 17 }}>
               Produtos do cardápio já entram no delivery automaticamente — aqui só o que não existe no balcão.
             </Text>
@@ -463,13 +463,13 @@ export default function DeliveryProdutosScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Remover produto delivery ${dp.nome}`}
                     >
-                      <Feather name="trash-2" size={13} color={colors.disabled} />
+                      <Icon name="trash-2" size={13} color={colors.disabled} />
                     </TouchableOpacity>
                   </TouchableOpacity>
                 );
               })}
               <TouchableOpacity style={styles.createBtn} onPress={abrirModalCriar}>
-                <Feather name="plus" size={14} color="#fff" style={{ marginRight: 4 }} />
+                <Icon name="plus" size={14} color="#fff" style={{ marginRight: 4 }} />
                 <Text style={styles.createBtnText}>Criar Produto Delivery</Text>
               </TouchableOpacity>
             </>
@@ -494,7 +494,7 @@ export default function DeliveryProdutosScreen() {
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
               <View style={styles.modalHeader}>
-                <Feather name="truck" size={18} color={colors.primary} />
+                <Icon name="truck" size={18} color={colors.primary} />
                 <Text style={styles.modalTitle}>
                   {editingProdutoId ? 'Editar Produto Delivery' : 'Criar Produto Delivery'}
                 </Text>
@@ -537,7 +537,7 @@ export default function DeliveryProdutosScreen() {
                       ]}>
                         {/* Item type icon */}
                         <View style={[styles.modalItemIcon, { backgroundColor: badge.color + '12' }]}>
-                          <Feather name={badge.icon} size={12} color={badge.color} />
+                          <Icon name={badge.icon} size={12} color={badge.color} />
                         </View>
                         <View style={styles.modalItemInfo}>
                           <Text style={styles.modalItemName} numberOfLines={1}>{item.nome}</Text>
@@ -554,7 +554,7 @@ export default function DeliveryProdutosScreen() {
                           style={styles.modalItemDeleteBtn}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                          <Feather name="trash-2" size={13} color={colors.disabled} />
+                          <Icon name="trash-2" size={13} color={colors.disabled} />
                         </TouchableOpacity>
                       </View>
                     );
@@ -588,7 +588,7 @@ export default function DeliveryProdutosScreen() {
                       <View key={section.key}>
                         <View style={styles.modalSectionHeader}>
                           <View style={[styles.modalSectionDot, { backgroundColor: cfg.color }]} />
-                          <Feather name={cfg.icon} size={12} color={cfg.color} style={{ marginRight: 4 }} />
+                          <Icon name={cfg.icon} size={12} color={cfg.color} style={{ marginRight: 4 }} />
                           <Text style={[styles.modalCatLabel, { color: cfg.color }]}>{section.label}</Text>
                         </View>
                         <View style={styles.modalItemList}>
@@ -598,7 +598,7 @@ export default function DeliveryProdutosScreen() {
                               style={styles.modalAddItem}
                               onPress={() => adicionarItemAoProduto(section.key, item)}
                             >
-                              <Feather name="plus" size={10} color={colors.primary} style={{ marginRight: 3 }} />
+                              <Icon name="plus" size={10} color={colors.primary} style={{ marginRight: 3 }} />
                               <Text style={styles.modalAddItemText} numberOfLines={1}>{item.nome}</Text>
                             </TouchableOpacity>
                           ))}
@@ -617,7 +617,7 @@ export default function DeliveryProdutosScreen() {
                   <Text style={styles.modalCancelText}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.modalSaveBtn} onPress={salvarProdutoDelivery}>
-                  <Feather name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
+                  <Icon name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
                   <Text style={styles.modalSaveText}>{editingProdutoId ? 'Atualizar' : 'Salvar'}</Text>
                 </TouchableOpacity>
               </View>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -37,7 +37,7 @@ export default function ListStatsStrip({ stats = [], compact = false }) {
           {idx > 0 && <View style={[styles.separator, isNarrow && { marginHorizontal: 4 }]} />}
           <View style={styles.cell}>
             {!hideIcon && !!stat.icon && (
-              <Feather
+              <Icon
                 name={stat.icon}
                 size={iconSize}
                 color={stat.color || colors.primary}

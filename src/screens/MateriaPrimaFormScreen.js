@@ -6,7 +6,7 @@ import { ScrollView, View, TouchableOpacity, Text, Alert, Modal, TextInput, Keyb
 import { showToast } from '../utils/toastBus';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 366 linhas inline)
 import { materiaPrimaFormStyles as styles } from './styles/materiaPrimaForm.styles';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import InputField from '../components/InputField';
 import Card from '../components/Card';
@@ -1013,7 +1013,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {sugestao && (
           <View style={styles.sugestaoBanner} accessibilityLiveRegion="polite">
             <View style={styles.sugestaoHeader}>
-              <Feather name="zap" size={14} color={colors.primary} />
+              <Icon name="zap" size={14} color={colors.primary} />
               <Text style={styles.sugestaoTitulo}>Sugestão automática</Text>
             </View>
             <Text style={styles.sugestaoTexto}>
@@ -1111,7 +1111,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Usar sugestão"
               >
-                <Feather name="check" size={12} color="#fff" />
+                <Icon name="check" size={12} color="#fff" />
                 <Text style={styles.sugestaoBtnPrimarioText}>Usar</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1196,7 +1196,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {/* APP-14: badge "valor estimado" quando o item veio pré-preenchido pelo Kit de Início */}
         {ehValorEstimado && (
           <View style={styles.estimadoBadge}>
-            <Feather name="info" size={14} color={colors.warning} style={{ marginRight: 6 }} />
+            <Icon name="info" size={14} color={colors.warning} style={{ marginRight: 6 }} />
             <Text style={styles.estimadoBadgeText}>
               Preço estimado. Troque pelo que você pagou.
             </Text>
@@ -1223,7 +1223,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               accessibilityLabel="Tem perda? (casca, osso, aparas)"
               activeOpacity={0.7}
             >
-              <Feather name={temPerda ? 'check-square' : 'square'} size={20} color={temPerda ? colors.primary : colors.textSecondary} />
+              <Icon name={temPerda ? 'check-square' : 'square'} size={20} color={temPerda ? colors.primary : colors.textSecondary} />
               <Text style={{ fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.medium, fontWeight: '500' }}>
                 Tem perda? (casca, osso, aparas)
               </Text>
@@ -1280,7 +1280,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           </>
         ) : (
           <View style={styles.resultEmpty}>
-            <Feather name="bar-chart-2" size={14} color={colors.disabled} />
+            <Icon name="bar-chart-2" size={14} color={colors.disabled} />
             <Text style={styles.resultEmptyText}>
               Complete a frase acima pra ver quanto custa por kg, litro ou unidade.
             </Text>
@@ -1299,7 +1299,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <Text style={maisStyles.titulo}>
             Mais opções <Text style={maisStyles.tituloDica}>(categoria, marca)</Text>
           </Text>
-          <Feather name={maisOpcoes ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+          <Icon name={maisOpcoes ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
         </TouchableOpacity>
 
         {maisOpcoes && (
@@ -1317,7 +1317,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione'; })()
                 : 'Selecione'}
             </Text>
-            <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+            <Icon name="chevron-down" size={14} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -1334,7 +1334,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {editId && historicoPrecos.length > 1 && (
           <View style={styles.historicoSection}>
             <View style={styles.historicoHeader}>
-              <Feather name="trending-up" size={14} color={colors.textSecondary} />
+              <Icon name="trending-up" size={14} color={colors.textSecondary} />
               <Text style={styles.historicoTitle}>Histórico de Preço</Text>
             </View>
             <View style={styles.historicoChart}>
@@ -1390,7 +1390,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                               accessibilityLabel="Excluir este registro de preço"
                               {...(Platform.OS === 'web' ? { title: 'Excluir este registro de preço' } : {})}
                             >
-                              <Feather name="x" size={9} color={colors.error + '80'} />
+                              <Icon name="x" size={9} color={colors.error + '80'} />
                             </TouchableOpacity>
                           </View>
                         );
@@ -1471,7 +1471,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             }
             goBackSafe();
           }}>
-            <Feather name="check" size={14} color={colors.primary} style={{ marginRight: 5 }} />
+            <Icon name="check" size={14} color={colors.primary} style={{ marginRight: 5 }} />
             <Text style={styles.btnSaveEditText}>Salvar e voltar</Text>
           </TouchableOpacity>
         )}
@@ -1493,11 +1493,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 [f.nome.trim() + ' (cópia)', f.marca, f.categoria_id, parseNum(f.quantidade_bruta) ?? 0, liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0, parseNum(f.fator_correcao) ?? 1, f.unidade_medida, parseMoney(f.valor_pago) ?? 0, parseNum(f.preco_por_kg) ?? 0]);
               if (result?.lastInsertRowId) { allowExit.current = true; navigation.replace('MateriaPrimaForm', { id: result.lastInsertRowId }); }
             }}>
-              <Feather name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
               <Text style={[styles.btnDeleteText, { color: colors.primary }]}>Duplicar</Text>
             </TouchableOpacity>}
             <TouchableOpacity style={styles.btnDelete} onPress={solicitarExclusao}>
-              <Feather name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
+              <Icon name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
               <Text style={styles.btnDeleteText}>Excluir</Text>
             </TouchableOpacity>
           </View>
@@ -1553,13 +1553,13 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     >
                       <View style={[styles.catDot, { backgroundColor: getCategoryColor(idx) }]} />
                       <Text style={[styles.catOptionText, { flex: 1 }, form.categoria_id === c.id && styles.catOptionTextAtivo]}>{c.nome}</Text>
-                      {form.categoria_id === c.id && <Feather name="check" size={16} color={colors.primary} />}
+                      {form.categoria_id === c.id && <Icon name="check" size={16} color={colors.primary} />}
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
 
                 <TouchableOpacity style={styles.novaCatBtn} onPress={() => setNovaCatMode(true)}>
-                  <Feather name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Icon name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
                   <Text style={styles.novaCatBtnText}>Criar nova categoria</Text>
                 </TouchableOpacity>
 
@@ -1627,22 +1627,22 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={[styles.incompleteIconCircle, { backgroundColor: colors.primary + '15' }]}>
-              <Feather name="save" size={28} color={colors.primary} />
+              <Icon name="save" size={28} color={colors.primary} />
             </View>
             <Text style={styles.incompleteTitle}>Salvar antes de sair?</Text>
             <Text style={styles.incompleteDesc}>
               Você preencheu este ingrediente mas ainda não salvou. Se sair agora, os dados serão perdidos.
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleSaveAndExit} activeOpacity={0.7}>
-              <Feather name="check" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="check" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Salvar e sair</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
-              <Feather name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDiscardAndExit} activeOpacity={0.7}>
-              <Feather name="x" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Icon name="x" size={15} color={colors.error} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnDeleteText}>Descartar</Text>
             </TouchableOpacity>
           </View>
@@ -1653,18 +1653,18 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>
-              <Feather name="alert-circle" size={28} color={colors.error} />
+              <Icon name="alert-circle" size={28} color={colors.error} />
             </View>
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir este ingrediente ou continuar editando?
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
-              <Feather name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Feather name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnDeleteText}>Excluir ingrediente</Text>
             </TouchableOpacity>
           </View>

@@ -7,7 +7,7 @@ import {
   Animated,
   Platform,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -138,7 +138,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
     return (
       <Animated.View style={[styles.banner, { opacity: fade }]}>
         <View style={styles.bannerIconWrap}>
-          <Feather name="compass" size={18} color={colors.primary} />
+          <Icon name="compass" size={18} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle}>Por onde começar?</Text>
@@ -154,7 +154,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
           accessibilityLabel="Ver passos do onboarding"
         >
           <Text style={styles.bannerCtaText}>Ver</Text>
-          <Feather name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
+          <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => close(false)}
@@ -163,7 +163,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Fechar onboarding"
         >
-          <Feather name="x" size={16} color={colors.textSecondary} />
+          <Icon name="x" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
       </Animated.View>
     );
@@ -174,7 +174,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
     <Animated.View style={[styles.card, { opacity: fade }]}>
       <View style={styles.cardHeader}>
         <View style={[styles.stepIcon, { backgroundColor: step.color + '20' }]}>
-          <Feather name={step.icon} size={18} color={step.color} />
+          <Icon name={step.icon} size={18} color={step.color} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.cardEyebrow}>Passo {step.n} de {STEPS.length}</Text>
@@ -187,7 +187,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Fechar onboarding"
         >
-          <Feather name="x" size={18} color={colors.textSecondary} />
+          <Icon name="x" size={18} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -216,7 +216,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             activeOpacity={0.7}
             accessibilityRole="button"
           >
-            <Feather name="arrow-left" size={14} color={colors.primary} />
+            <Icon name="arrow-left" size={14} color={colors.primary} />
             <Text style={styles.secondaryBtnText}>Voltar</Text>
           </TouchableOpacity>
         ) : (
@@ -238,7 +238,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             accessibilityRole="button"
           >
             <Text style={styles.primaryBtnText}>Próximo</Text>
-            <Feather name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
+            <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -249,7 +249,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             accessibilityLabel="Montar meu primeiro produto"
           >
             <Text style={styles.primaryBtnText}>Montar meu primeiro produto</Text>
-            <Feather name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
+            <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
           </TouchableOpacity>
         )}
       </View>

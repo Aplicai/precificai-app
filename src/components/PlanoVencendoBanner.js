@@ -16,7 +16,7 @@
  */
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import usePlan from '../hooks/usePlan';
 import { calcAvisoVencimento, textoPrazo } from '../utils/avisoVencimento';
 import UpgradeModal from './UpgradeModal';
@@ -38,7 +38,7 @@ export default function PlanoVencendoBanner() {
 
   return (
     <View style={styles.banner} accessibilityRole="alert">
-      <Feather name="calendar" size={18} color="#B45309" style={{ marginRight: spacing.sm }} />
+      <Icon name="calendar" size={18} color="#B45309" style={{ marginRight: spacing.sm }} />
       <View style={styles.body}>
         <Text style={styles.title}>Seu plano anual {textoPrazo(aviso.dias)} ({data})</Text>
         <Text style={styles.desc}>

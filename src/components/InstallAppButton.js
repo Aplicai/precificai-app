@@ -19,7 +19,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, ScrollView, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { canInstall, isInstalled, promptInstall, subscribe, detectPlatform } from '../utils/pwaInstall';
 
@@ -58,7 +58,7 @@ export default function InstallAppButton() {
       <View style={styles.section}>
         <View style={styles.header}>
           <View style={[styles.iconBox, { backgroundColor: colors.primary + '12' }]}>
-            <Feather name="download" size={18} color={colors.primary} />
+            <Icon name="download" size={18} color={colors.primary} />
           </View>
           <View style={styles.headerBody}>
             <Text style={styles.title}>Aplicativo</Text>
@@ -73,7 +73,7 @@ export default function InstallAppButton() {
         {installed ? (
           <>
             <View style={styles.installedBox}>
-              <Feather name="check-circle" size={16} color={colors.success} style={{ marginRight: 6 }} />
+              <Icon name="check-circle" size={16} color={colors.success} style={{ marginRight: 6 }} />
               <Text style={styles.installedText}>App instalado</Text>
             </View>
             <TouchableOpacity
@@ -83,7 +83,7 @@ export default function InstallAppButton() {
               accessibilityRole="button"
               accessibilityLabel="Como desinstalar o app"
             >
-              <Feather name="help-circle" size={14} color={colors.primary} style={{ marginRight: 6 }} />
+              <Icon name="help-circle" size={14} color={colors.primary} style={{ marginRight: 6 }} />
               <Text style={styles.secondaryBtnText}>Como desinstalar</Text>
             </TouchableOpacity>
           </>
@@ -95,7 +95,7 @@ export default function InstallAppButton() {
             accessibilityRole="button"
             accessibilityLabel="Instalar app"
           >
-            <Feather name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
+            <Icon name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
             <Text style={styles.primaryBtnText}>Instalar app</Text>
           </TouchableOpacity>
         ) : (
@@ -111,7 +111,7 @@ export default function InstallAppButton() {
               accessibilityRole="button"
               accessibilityLabel="Ver como instalar manualmente"
             >
-              <Feather name="info" size={16} color="#fff" style={{ marginRight: 8 }} />
+              <Icon name="info" size={16} color="#fff" style={{ marginRight: 8 }} />
               <Text style={styles.primaryBtnText}>Como instalar</Text>
             </TouchableOpacity>
           </>
@@ -128,7 +128,7 @@ export default function InstallAppButton() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View style={[styles.iconBox, { backgroundColor: colors.primary + '12' }]}>
-                <Feather name={installed ? 'log-out' : 'smartphone'} size={16} color={colors.primary} />
+                <Icon name={installed ? 'log-out' : 'smartphone'} size={16} color={colors.primary} />
               </View>
               <Text style={styles.modalTitle}>
                 {installed ? 'Como desinstalar' : 'Como instalar o Precificaí'}
@@ -139,7 +139,7 @@ export default function InstallAppButton() {
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
               >
-                <Feather name="x" size={18} color={colors.textSecondary} />
+                <Icon name="x" size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -194,7 +194,7 @@ function InstallInstructions({ platform }) {
         <Step n="2" text='Role para baixo e toque em "Adicionar à Tela de Início".' />
         <Step n="3" text='Confirme o nome "Precificaí" e toque em Adicionar.' />
         <View style={styles.tip}>
-          <Feather name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
+          <Icon name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
           <Text style={styles.tipText}>
             Precisa ser o <Text style={{ fontWeight: '700' }}>Safari</Text>. O Chrome no iPhone não instala PWA.
           </Text>
@@ -227,7 +227,7 @@ function InstallInstructions({ platform }) {
     return (
       <Section title="Firefox">
         <View style={styles.tip}>
-          <Feather name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
+          <Icon name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
           <Text style={styles.tipText}>
             O Firefox no desktop não suporta instalação de PWA. Use o{' '}
             <Text style={{ fontWeight: '700' }}>Chrome</Text> ou{' '}
@@ -254,7 +254,7 @@ function InstallInstructions({ platform }) {
         <Step n="1" text='Menu "Arquivo" → "Adicionar ao Dock…" (Safari 17+).' hint="Em versões mais antigas do Safari a instalação não está disponível." />
       </Section>
       <View style={styles.tip}>
-        <Feather name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
+        <Icon name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
         <Text style={styles.tipText}>
           Depois de instalar, o Precificaí aparece como aplicativo normal — sem barra de navegador.
         </Text>
@@ -287,7 +287,7 @@ function UninstallInstructions({ platform }) {
         <Step n="2" text='Clique no menu (⋮ ou ...) da janela do app → "Desinstalar Precificaí".' hint='Ou acesse chrome://apps (Chrome) ou edge://apps (Edge), clique direito no ícone → "Remover".' />
       </Section>
       <View style={styles.tip}>
-        <Feather name="info" size={12} color={colors.warning} style={{ marginRight: 6 }} />
+        <Icon name="info" size={12} color={colors.warning} style={{ marginRight: 6 }} />
         <Text style={styles.tipText}>
           Depois de desinstalar, o navegador pode não oferecer a instalação automática de novo.
           Volte aqui e use <Text style={{ fontWeight: '700' }}>"Como instalar"</Text> se precisar reinstalar.

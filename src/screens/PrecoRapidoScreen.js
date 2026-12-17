@@ -30,7 +30,7 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -317,7 +317,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
               {/* O vídeo só toca no web; no app a tela Como funciona volta sozinha. */}
               {Platform.OS === 'web' && (
               <TouchableOpacity style={styles.videoLink} onPress={() => navigation.navigate('ComoFunciona')} accessibilityRole="button">
-                <Feather name="play-circle" size={15} color={colors.primary} style={{ marginRight: 6 }} />
+                <Icon name="play-circle" size={15} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.linkTexto}>Ver como funciona (1 min)</Text>
               </TouchableOpacity>
               )}
@@ -361,12 +361,12 @@ export default function PrecoRapidoScreen({ navigation, route }) {
             ) : (
             <>
             <TouchableOpacity style={styles.montar} onPress={abrirMontar} accessibilityRole="button" accessibilityLabel="Não sei o custo. Montar a receita tocando nos ingredientes">
-              <Feather name="list" size={18} color="#fff" style={{ marginRight: 10 }} />
+              <Icon name="list" size={18} color="#fff" style={{ marginRight: 10 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.montarTitulo}>Não sei. Montar a receita</Text>
                 <Text style={styles.montarSub}>Toque nos ingredientes que você usa. O preço aparece na hora.</Text>
               </View>
-              <Feather name="chevron-right" size={18} color="#fff" />
+              <Icon name="chevron-right" size={18} color="#fff" />
             </TouchableOpacity>
             {avisoMontar ? <Text style={[styles.erro, { marginTop: spacing.sm, marginBottom: 0 }]} accessibilityLiveRegion="polite">{avisoMontar}</Text> : null}
             <Text style={[styles.dica, { marginTop: spacing.sm }]}>Ou, se você já sabe:</Text>
@@ -447,7 +447,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
             {salvando ? <ActivityIndicator color="#fff" /> : (
               <>
                 <Text style={styles.botaoTexto}>{proximo ? 'Salvar o preço' : 'Salvar e entrar no app'}</Text>
-                <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
               </>
             )}
           </TouchableOpacity>

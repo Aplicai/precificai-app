@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Pressable } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -31,13 +31,13 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
         onPress={() => setOpen(true)}
         activeOpacity={0.7}
       >
-        <Feather name="bar-chart-2" size={13} color={colors.textPrimary} style={{ transform: [{ rotate: '90deg' }] }} />
+        <Icon name="bar-chart-2" size={13} color={colors.textPrimary} style={{ transform: [{ rotate: '90deg' }] }} />
         {!compact && (
           <Text style={styles.btnText} numberOfLines={1}>
             {current?.label || label}
           </Text>
         )}
-        <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+        <Icon name="chevron-down" size={14} color={colors.textSecondary} />
       </TouchableOpacity>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -54,7 +54,7 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
                   activeOpacity={0.7}
                 >
                   {opt.icon && (
-                    <Feather
+                    <Icon
                       name={opt.icon}
                       size={14}
                       color={isActive ? colors.primary : colors.textSecondary}
@@ -65,7 +65,7 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
                     {opt.label}
                   </Text>
                   {isActive && (
-                    <Feather name="check" size={14} color={colors.primary} style={{ marginLeft: 'auto' }} />
+                    <Icon name="check" size={14} color={colors.primary} style={{ marginLeft: 'auto' }} />
                   )}
                 </TouchableOpacity>
               );

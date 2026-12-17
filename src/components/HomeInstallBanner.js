@@ -22,7 +22,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform, Modal, ScrollView } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -115,7 +115,7 @@ export default function HomeInstallBanner() {
       <View style={styles.banner}>
         <View style={styles.headerRow}>
           <View style={styles.iconBox}>
-            <Feather name="smartphone" size={18} color={colors.primary} />
+            <Icon name="smartphone" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             {isNewUser && (
@@ -130,7 +130,7 @@ export default function HomeInstallBanner() {
             accessibilityRole="button"
             accessibilityLabel="Dispensar por 30 dias"
           >
-            <Feather name="x" size={16} color={colors.textSecondary} />
+            <Icon name="x" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -147,7 +147,7 @@ export default function HomeInstallBanner() {
           accessibilityRole="button"
           accessibilityLabel={ctaLabel}
         >
-          <Feather name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
+          <Icon name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
           <Text style={styles.installBtnText}>{ctaLabel}</Text>
         </TouchableOpacity>
       </View>
@@ -162,7 +162,7 @@ export default function HomeInstallBanner() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View style={styles.iconBox}>
-                <Feather name="smartphone" size={16} color={colors.primary} />
+                <Icon name="smartphone" size={16} color={colors.primary} />
               </View>
               <Text style={styles.modalTitle}>
                 {platform === 'ios' ? 'Instalar no iPhone' : 'Como instalar o Precificaí'}
@@ -173,7 +173,7 @@ export default function HomeInstallBanner() {
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
               >
-                <Feather name="x" size={18} color={colors.textSecondary} />
+                <Icon name="x" size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -226,7 +226,7 @@ function Instructions({ platform }) {
           hint="Pronto! O ícone aparece na tela inicial."
         />
         <View style={styles.tip}>
-          <Feather name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
+          <Icon name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
           <Text style={styles.tipText}>
             Importante: precisa estar no <Text style={{ fontWeight: '700' }}>Safari</Text>.
             O Chrome no iPhone não permite instalar PWA.
@@ -272,7 +272,7 @@ function Instructions({ platform }) {
         text="Confirme. O Precificaí ficará disponível como aplicativo."
       />
       <View style={styles.tip}>
-        <Feather name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
+        <Icon name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
         <Text style={styles.tipText}>
           Se não encontrar a opção, abra esta página no <Text style={{ fontWeight: '700' }}>Chrome</Text>
           {' '}(Android) ou <Text style={{ fontWeight: '700' }}>Safari</Text> (iPhone).

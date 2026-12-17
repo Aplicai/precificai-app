@@ -10,6 +10,9 @@
 // Decreto 12.797/2025 fixou em R$ 1.621,00 desde Jan/2026 (antes R$ 1.518,00).
 // Atualizar anualmente (geralmente em Janeiro).
 export const SALARIO_MINIMO_VIGENTE = 1621;
+// Ano do valor acima. O teste __tests__/salarioMinimoAno.test.mjs FALHA a
+// partir de 1º de janeiro de outro ano: é o lembrete de atualizar os dois.
+export const SALARIO_MINIMO_ANO = 2026;
 
 // String formatada pra exibir em tooltips/placeholders.
 export const SALARIO_MINIMO_FMT = 'R$ 1.621,00';

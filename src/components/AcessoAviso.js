@@ -4,9 +4,10 @@
  *
  *   modo="faixa" → topo de todas as telas (StackWithBanner):
  *       só leitura                 → faixa vermelha, sem fechar
- *       teste nos 2 últimos dias   → faixa amarela
+ *       teste no último dia        → faixa amarela
  *       pagamento vencido, ainda no período pago → faixa vermelha
- *   modo="chip"  → Home, teste com mais de 2 dias: "Teste grátis: faltam N dias"
+ *   modo="chip"  → desligado (17/12/2026): antes do último dia o teste não
+ *       aparece em lugar nenhum. Mantido para não quebrar quem ainda monta.
  *   modo="popup" → montado UMA vez (MainTabs): abre 1x por dia no só leitura /
  *       pagamento vencido, e sempre que alguém tenta gravar no só leitura
  *       (onPedirAssinatura, disparado pelo supabaseDb e pelos botões "Novo").
@@ -18,7 +19,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
 import { UPGRADE_HIGHLIGHTS } from '../config/plans';
@@ -30,6 +31,7 @@ import { onPedirAssinatura } from '../utils/somenteLeitura';
 import { spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 const CHAVE_POPUP = 'aviso_acesso_dia';
+const CHIP_DESLIGADO = true;
 
 export default function AcessoAviso({ modo = 'faixa' }) {
   const { acesso, planStatus, planExpiresAt, planCiclo, planOrigem } = usePlan();
@@ -75,11 +77,12 @@ export default function AcessoAviso({ modo = 'faixa' }) {
   if (!aviso) return null;
 
   if (modo === 'chip') {
-    if (acesso.modo !== 'teste' || aviso.tom !== 'leve') return null;
+    // Aviso só no último dia (faixa); o chip "faltam N dias" saiu da Home.
+    if (CHIP_DESLIGADO || acesso.modo !== 'teste' || aviso.tom !== 'leve') return null;
     if (!vende) {
       return (
         <View style={styles.chip} accessibilityRole="text">
-          <Feather name="clock" size={14} color="#004D47" />
+          <Icon name="clock" size={14} color="#004D47" />
           <Text style={styles.chipTexto}>{aviso.chip}</Text>
         </View>
       );
@@ -88,7 +91,7 @@ export default function AcessoAviso({ modo = 'faixa' }) {
       <View>
         <TouchableOpacity style={styles.chip} onPress={() => setAberto(true)} activeOpacity={0.8}
           accessibilityRole="button" accessibilityLabel={`${aviso.chip}. Ver planos`}>
-          <Feather name="clock" size={14} color="#004D47" />
+          <Icon name="clock" size={14} color="#004D47" />
           <Text style={styles.chipTexto}>{aviso.chip}</Text>
           <Text style={styles.chipLink}>Ver planos</Text>
         </TouchableOpacity>
@@ -102,7 +105,7 @@ export default function AcessoAviso({ modo = 'faixa' }) {
   const erro = aviso.tom === 'erro';
   return (
     <View style={[styles.faixa, erro ? styles.faixaErro : styles.faixaAlerta]} accessibilityRole="alert">
-      <Feather name={erro ? 'alert-circle' : 'clock'} size={18} color={erro ? '#B42318' : '#B45309'} style={{ marginRight: spacing.sm }} />
+      <Icon name={erro ? 'alert-circle' : 'clock'} size={18} color={erro ? '#B42318' : '#B45309'} style={{ marginRight: spacing.sm }} />
       <Text style={[styles.texto, { color: erro ? '#912018' : '#92400E' }]}>{aviso.faixa}</Text>
       {/* Google Play com a cobrança recusada: resolver na loja, não assinar de novo. */}
       {aviso.loja && (

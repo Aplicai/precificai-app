@@ -39,15 +39,14 @@ export const NICHOS = ['confeitaria', 'salgados', 'marmitas', 'hamburgueria', 'p
 export const LIMITE_ATENCAO = 0.70;
 
 /**
- * As 5 fases da 1ª entrada, na ordem. `passos` = chaves das telas da fase
- * (uma pergunta por tela); `camadas` = camadas da pilha que a fase preenche.
+ * As 3 partes da 1ª entrada, na ordem (rodada de UX de 17/12/2026; antes eram
+ * 5 fases). `passos` = chaves das telas da parte (uma pergunta por tela);
+ * `camadas` = camadas da pilha que a parte preenche.
  */
 export const FASES = [
-  { chave: 'receita', titulo: 'Receita', passos: ['pedido', 'receita', 'rende', 'precos', 'embalagem'], camadas: ['ingredientes', 'embalagem'] },
-  { chave: 'salario', titulo: 'Seu salário', passos: ['salario'], camadas: ['salario'] },
-  { chave: 'contas', titulo: 'Contas do mês', passos: ['aluguel', 'energia', 'agua', 'gas', 'internet', 'mei'], camadas: ['contas'] },
-  { chave: 'vendas', titulo: 'Vendas, impostos e taxas', passos: ['faturamento', 'pagamento'], camadas: ['impostos_taxas'] },
-  { chave: 'lucro', titulo: 'Perdas e lucro', passos: ['perdas', 'lucro'], camadas: ['perdas', 'lucro'] },
+  { chave: 'receita', titulo: 'A receita', passos: ['inicio', 'pedido', 'receita', 'rende', 'precos', 'receitaPronta'], camadas: ['ingredientes', 'embalagem'] },
+  { chave: 'custos', titulo: 'Seus custos', passos: ['salario', 'local', 'aluguel', 'contas', 'mei'], camadas: ['salario', 'contas'] },
+  { chave: 'vendas', titulo: 'Vendas e lucro', passos: ['faturamento', 'pagamento', 'perdas', 'lucro'], camadas: ['impostos_taxas', 'perdas', 'lucro'] },
 ];
 
 /** Descrições gravadas no Financeiro (contrato). */
@@ -105,6 +104,67 @@ function fracao(v) {
 
 const centavos = (v) => Math.round(v * 100);
 const pct = (f) => `${Math.round(f * 100)}%`;
+
+// ─────────────── pagamento e perdas por partes (17/12/2026) ───────────────
+//
+// Pagamento: de cada R$ 100, quanto vem no cartão; a taxa da maquininha e a
+// taxa do Pix. O que entra no preço é a taxa MÉDIA por venda:
+//   taxa efetiva = %cartão × taxa do cartão + (1 − %cartão) × taxa do Pix
+// (60% × 3,5% + 40% × 0% = 2,1%). Ela vai para despesas_variaveis no lugar
+// da taxa da maquininha, então todo o resto do app continua igual.
+//
+// Perdas: "na produção" (fator de segurança: massa que gruda, doce que sai
+// feio) e "depois de pronto" (quebra, sobra, estraga sem vender). Uma vem
+// depois da outra, então elas se multiplicam:
+//   custo efetivo = custo × (1 + produção) × (1 + depois)
+// O fator combinado (1 + a)(1 + b) − 1 é o que vai para
+// configuracao.margem_seguranca (o mesmo campo de sempre: breakeven, delivery,
+// combos e a tela do produto continuam exatos). As partes ficam guardadas à
+// parte (src/services/ajustesPreco.js) só para reabrir as telas.
+
+/** Fração de 0 a 1 (60 ou 0,6 → 0,6). */
+function fracao01(v) {
+  const n = num(v);
+  if (n == null || !(n > 0)) return 0;
+  const f = n > 1 ? n / 100 : n;
+  return Math.min(1, Math.round(f * 1e6) / 1e6);
+}
+
+/** Taxa média por venda (fração) de { cartao, taxaCartao, taxaPix }. */
+export function taxaEfetiva(pagamento) {
+  const p = pagamento || {};
+  const cartao = fracao01(p.cartao);
+  const t = cartao * fracao(p.taxaCartao) + (1 - cartao) * fracao(p.taxaPix);
+  return Math.round(t * 1e6) / 1e6;
+}
+
+/** Perdas na produção e depois de pronto → fator combinado (1 + a)(1 + b) − 1. */
+export function combinarPerdas(producao, depois) {
+  const f = (1 + fracao(producao)) * (1 + fracao(depois)) - 1;
+  return Math.round(f * 1e6) / 1e6;
+}
+
+/** A pessoa respondeu como os clientes pagam (taxa única antiga ou por partes). */
+export function respondeuPagamento(e) {
+  return e?.taxaCartao != null || (e?.pagamento != null && typeof e.pagamento === 'object');
+}
+
+/** A pessoa respondeu as perdas (valor único antigo ou por partes). */
+export function respondeuPerdas(e) {
+  return e?.perdas != null || e?.perdasProducao != null || e?.perdasDepois != null;
+}
+
+/** Taxa que entra no preço: a média das partes, ou a taxa única antiga. */
+export function taxaDoEstado(e) {
+  return e?.pagamento && typeof e.pagamento === 'object' ? taxaEfetiva(e.pagamento) : fracao(e?.taxaCartao);
+}
+
+/** Perdas que entram no preço: as duas partes combinadas, ou o valor único antigo. */
+export function perdasDoEstado(e) {
+  return e?.perdasProducao != null || e?.perdasDepois != null
+    ? combinarPerdas(e.perdasProducao, e.perdasDepois)
+    : fracao(e?.perdas);
+}
 
 // ───────────────────────── entender o pedido ─────────────────────────
 
@@ -265,11 +325,18 @@ function precoBaseDoIngrediente(ing, un) {
   return { preco: 0, semPreco: true, incompativel: false };
 }
 
+/** Quantas embalagens vão em cada unidade vendida: 1 a 50, padrão 1. */
+export function porUnidadeEmbalagem(e) {
+  const n = num(e?.porUnidade);
+  return n != null && n > 0 ? Math.min(50, Math.round(n * 100) / 100) : 1;
+}
+
 /**
  * Linhas da receita no formato de salvarPrecoMontado
  * (src/services/montarReceitaService.js): [{ nome, q, un, emb, preco, contaId?, contaTabela? }].
  * q = quantidade da receita inteira (g/ml/un); preco por kg/L/un. Embalagem:
- * 1 por unidade vendida, preço por unidade = preço do pacote ÷ quantidade.
+ * q = quantas por unidade vendida (porUnidade, padrão 1), preço por unidade =
+ * preço do pacote ÷ quantidade do pacote.
  * Ingrediente sem nome ou sem quantidade fica de fora (como no salvar).
  */
 export function itensDaReceita(estado) {
@@ -285,12 +352,17 @@ export function itensDaReceita(estado) {
     if (ing.contaId != null) { it.contaId = ing.contaId; it.contaTabela = ing.contaTabela || 'materias_primas'; }
     itens.push(it);
   }
-  const e = r.embalagem;
-  const nomeEmb = String(e?.nome ?? '').trim();
-  if (e && nomeEmb) {
+  // Embalagem principal + outras (caixinha, saquinho, etiqueta). preco = o
+  // pacote, quantidade = quantas vêm nele, porUnidade = quantas vão em cada
+  // unidade vendida (padrão 1).
+  const embs = [r.embalagem, ...(Array.isArray(r.outrasEmbalagens) ? r.outrasEmbalagens : [])];
+  for (const e of embs) {
+    const nomeEmb = String(e?.nome ?? '').trim();
+    if (!e || !nomeEmb) continue;
     const qtd = num(e.quantidade);
+    const por = porUnidadeEmbalagem(e);
     const unit = calcPrecoUnitarioEmbalagem(num(e.preco) || 0, qtd != null && qtd > 0 ? qtd : 1);
-    const it = { nome: nomeEmb, q: 1, un: 'un', emb: true, preco: unit > 0 ? unit : 0, semPreco: !(unit > 0), incompativel: false };
+    const it = { nome: nomeEmb, q: por, un: 'un', emb: true, preco: unit > 0 ? unit : 0, semPreco: !(unit > 0), incompativel: false };
     if (e.contaId != null) { it.contaId = e.contaId; it.contaTabela = e.contaTabela || 'embalagens'; }
     itens.push(it);
   }
@@ -342,7 +414,9 @@ function valorDas(estado) {
  *     celular, MEI (DAS) → despesas_fixas (R$/mês);
  *   despesasVariaveis: Taxa da maquininha, Impostos → despesas_variaveis (fração);
  *   faturamentoMensal → faturamento_mensal (o mesmo valor nos 12 meses);
- *   configuracao: lucro_desejado, margem_seguranca (perdas).
+ *   configuracao: lucro_desejado, margem_seguranca (perdas: as duas partes
+ *     combinadas, perdasDoEstado).
+ * Taxa da maquininha = a taxa média de Pix e cartão (taxaDoEstado).
  * Valores 0 não viram linha. MEI: o imposto é o DAS fixo; "Impostos" (% da
  * venda) não entra, para não contar duas vezes. Sem lucro: o padrão do app (15%).
  */
@@ -356,7 +430,7 @@ export function montarFinanceiro(estado) {
   fixa('das', valorDas(e));
 
   const despesasVariaveis = [];
-  const taxa = fracao(e.taxaCartao);
+  const taxa = taxaDoEstado(e);
   if (taxa > 0) despesasVariaveis.push({ descricao: DESCRICOES_VARIAVEIS.taxaCartao, percentual: taxa });
   const imposto = e.mei === true ? 0 : fracao(e.impostoPerc);
   if (imposto > 0) despesasVariaveis.push({ descricao: DESCRICOES_VARIAVEIS.impostoPerc, percentual: imposto });
@@ -368,7 +442,7 @@ export function montarFinanceiro(estado) {
     faturamentoMensal: dinheiro(e.faturamento),
     configuracao: {
       lucro_desejado: lucro > 0 ? lucro : LUCRO_PADRAO,
-      margem_seguranca: fracao(e.perdas),
+      margem_seguranca: perdasDoEstado(e),
     },
   };
 }
@@ -578,7 +652,7 @@ export function planejarFinanceiro(atuais = {}, estado, { sobrescrever = false }
   if (cfg) {
     const campos = {};
     if (e.lucro != null && pode(cfg.lucro_desejado) && difere(cfg.lucro_desejado, fin.configuracao.lucro_desejado, 1e-9)) campos.lucro_desejado = fin.configuracao.lucro_desejado;
-    if (e.perdas != null && pode(cfg.margem_seguranca) && difere(cfg.margem_seguranca, fin.configuracao.margem_seguranca, 1e-9)) campos.margem_seguranca = fin.configuracao.margem_seguranca;
+    if (respondeuPerdas(e) && pode(cfg.margem_seguranca) && difere(cfg.margem_seguranca, fin.configuracao.margem_seguranca, 1e-9)) campos.margem_seguranca = fin.configuracao.margem_seguranca;
     if (!((num(cfg.lucro_desejado) || 0) > 0) && campos.lucro_desejado == null) campos.lucro_desejado = fin.configuracao.lucro_desejado;
     if (Object.keys(campos).length) atualizar('configuracao', cfg, campos);
   } else {
@@ -635,7 +709,7 @@ export function planejarFinanceiro(atuais = {}, estado, { sobrescrever = false }
   // despesas_variaveis
   const vr = classificar(final.vars, categoriaVariavel);
   const alvoVar = {
-    taxaCartao: e.taxaCartao != null ? fracao(e.taxaCartao) : undefined,
+    taxaCartao: respondeuPagamento(e) ? taxaDoEstado(e) : undefined,
     impostoPerc: e.impostoPerc == null ? undefined : e.mei === true ? 0 : fracao(e.impostoPerc),
   };
   for (const [k] of CATEGORIAS_VARIAVEIS) aplicar('despesas_variaveis', vr.grupos[k], 'percentual', alvoVar[k], DESCRICOES_VARIAVEIS[k], 1e-6, true);
@@ -657,7 +731,7 @@ const ROTULOS = {
   contas: 'Contas do mês',
   impostos_taxas: 'Impostos e taxas',
   perdas: 'Perdas',
-  lucro: 'Lucro',
+  lucro: 'Lucro do negócio',
 };
 /** Ordem da pilha = ordem das fases (de baixo para cima). */
 const ORDEM = ['ingredientes', 'embalagem', 'salario', 'contas', 'impostos_taxas', 'perdas', 'lucro'];
@@ -696,8 +770,8 @@ export function pilhaDoPreco(estado) {
     salario: e.salario != null,
     contas: e.contas != null || e.mei != null || dinheiro(e.outrosFixos) > 0,
     vendas: num(e.faturamento) > 0,
-    taxas: e.taxaCartao != null || e.impostoPerc != null || (num(e.outrosVariaveis) || 0) > 0,
-    perdas: e.perdas != null,
+    taxas: respondeuPagamento(e) || e.impostoPerc != null || (num(e.outrosVariaveis) || 0) > 0,
+    perdas: respondeuPerdas(e),
     lucro: e.lucro != null,
   };
   // Mesmos números que montarFinanceiro grava.

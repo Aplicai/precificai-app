@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, Modal, Pressable, ScrollView, StyleSheet, Platform, Linking } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { subscribeTutorial } from '../utils/tutorialBus';
 import { CAPITULOS, ORDEM_CAPITULOS, TUTORIAL_TITULO, urlEmbed, urlYoutube, formatarTempo } from '../config/tutorial';
@@ -34,10 +34,10 @@ export default function TutorialVideoHost() {
       <Pressable style={styles.overlay} onPress={fechar} accessibilityLabel="Fechar vídeo">
         <Pressable style={styles.card} onPress={() => {}}>
           <View style={styles.header}>
-            <Feather name="play-circle" size={18} color={colors.primary} />
+            <Icon name="play-circle" size={18} color={colors.primary} />
             <Text style={styles.title} numberOfLines={1}>{TUTORIAL_TITULO}</Text>
             <Pressable onPress={fechar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar vídeo" style={styles.close}>
-              <Feather name="x" size={20} color={colors.text} />
+              <Icon name="x" size={20} color={colors.text} />
             </Pressable>
           </View>
 

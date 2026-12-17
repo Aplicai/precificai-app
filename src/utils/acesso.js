@@ -19,8 +19,12 @@ import { vendeNoApp } from './vendaNoAppRegras';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-/** A partir de quantos dias restantes o aviso do teste vira faixa em todas as telas. */
-export const DIAS_AVISO_FORTE = 2;
+/**
+ * A partir de quantos dias restantes o aviso do teste aparece (faixa em todas
+ * as telas). 17/12/2026: só no último dia (antes 2); nos outros dias o teste
+ * fica em silêncio — o bloqueio no 8º dia continua igual.
+ */
+export const DIAS_AVISO_FORTE = 1;
 
 /**
  * @param {object} p

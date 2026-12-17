@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import usePlan from '../hooks/usePlan';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
@@ -20,7 +20,7 @@ export default function SomenteLeituraFaixa() {
 
   return (
     <View style={styles.faixa} accessibilityRole="alert">
-      <Feather name="lock" size={14} color="#B42318" />
+      <Icon name="lock" size={14} color="#B42318" />
       <Text style={styles.texto}>Modo só leitura: suas alterações não são salvas.</Text>
       {/* App instalado: sem botão de assinar (política das lojas). */}
       {podeVenderNoApp() && (

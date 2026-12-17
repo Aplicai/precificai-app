@@ -7,7 +7,7 @@ import {
 import { deliveryHubStyles as styles } from './styles/deliveryHub.styles';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -415,7 +415,7 @@ export default function DeliveryHubScreen({ navigation }) {
       {/* Page Header */}
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderIcon}>
-          <Feather name="truck" size={20} color={colors.primary} />
+          <Icon name="truck" size={20} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.pageHeaderTitle}>Delivery</Text>
@@ -437,7 +437,7 @@ export default function DeliveryHubScreen({ navigation }) {
               onPress={() => setActiveTab(tab.key)}
               activeOpacity={0.7}
             >
-              <Feather name={tab.icon} size={14} color={isActive ? colors.primary : colors.textSecondary} />
+              <Icon name={tab.icon} size={14} color={isActive ? colors.primary : colors.textSecondary} />
               <Text style={[styles.tabText, isActive && styles.tabTextActive]}>{tab.label}</Text>
             </TouchableOpacity>
           );
@@ -454,7 +454,7 @@ export default function DeliveryHubScreen({ navigation }) {
           accessibilityLiveRegion="polite"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: spacing.md, marginTop: spacing.sm, padding: spacing.sm, borderRadius: borderRadius.md, backgroundColor: colors.error + '14' }}
         >
-          <Feather name="alert-triangle" size={14} color={colors.error} />
+          <Icon name="alert-triangle" size={14} color={colors.error} />
           <Text style={{ flex: 1, fontSize: fonts.small, color: colors.error, fontFamily: fontFamily.medium }}>{saveError || loadError}</Text>
         </TouchableOpacity>
       )}
@@ -470,7 +470,7 @@ export default function DeliveryHubScreen({ navigation }) {
           <>
             {/* Info */}
             <View style={styles.infoCard}>
-              <Feather name="info" size={16} color={colors.primary} />
+              <Icon name="info" size={16} color={colors.primary} />
               <Text style={styles.infoText}>
                 Cadastre as plataformas de delivery e suas taxas. O simulador usará esses dados para calcular o preço ideal.
               </Text>
@@ -505,7 +505,7 @@ export default function DeliveryHubScreen({ navigation }) {
                       <Text style={[styles.platStatus, { color: plat.ativo ? colors.success : colors.disabled }]}>
                         {plat.ativo ? 'Ativa' : 'Inativa'}
                       </Text>
-                      <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+                      <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
                     </View>
                   </TouchableOpacity>
 
@@ -545,7 +545,7 @@ export default function DeliveryHubScreen({ navigation }) {
                         activeOpacity={0.7}
                       >
                         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center' }}>
-                          <Feather name="dollar-sign" size={16} color={colors.primary} />
+                          <Icon name="dollar-sign" size={16} color={colors.primary} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: colors.text, fontFamily: fontFamily.semiBold, fontSize: fonts.small }}>
@@ -555,13 +555,13 @@ export default function DeliveryHubScreen({ navigation }) {
                             Cadastre quanto você cobra de cada produto
                           </Text>
                         </View>
-                        <Feather name="chevron-right" size={16} color={colors.textSecondary} />
+                        <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.deleteBtn}
                         onPress={() => setDeleteModal(plat)}
                       >
-                        <Feather name="trash-2" size={14} color={colors.error} />
+                        <Icon name="trash-2" size={14} color={colors.error} />
                         <Text style={styles.deleteBtnText}>Remover plataforma</Text>
                       </TouchableOpacity>
                     </View>
@@ -582,7 +582,7 @@ export default function DeliveryHubScreen({ navigation }) {
                   placeholderTextColor={colors.placeholder}
                 />
                 <TouchableOpacity style={styles.addBtn} onPress={addPlataforma}>
-                  <Feather name="plus" size={18} color="#fff" />
+                  <Icon name="plus" size={18} color="#fff" />
                 </TouchableOpacity>
               </View>
               {/* Quick add suggestions */}
@@ -637,7 +637,7 @@ export default function DeliveryHubScreen({ navigation }) {
                   </Text>
                 </View>
                 <TouchableOpacity onPress={fecharPrecosPopup} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ padding: 6 }}>
-                  <Feather name="x" size={22} color={colors.textSecondary} />
+                  <Icon name="x" size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               {/* Sessão 28.47: indicador de auto-save removido por ruído visual. */}
@@ -650,7 +650,7 @@ export default function DeliveryHubScreen({ navigation }) {
               </View>
             ) : precosProdutos.length === 0 ? (
               <View style={{ padding: spacing.lg, alignItems: 'center' }}>
-                <Feather name="package" size={36} color={colors.disabled} />
+                <Icon name="package" size={36} color={colors.disabled} />
                 <Text style={{ color: colors.text, fontFamily: fontFamily.bold, marginTop: 8 }}>Sem produtos cadastrados</Text>
                 <Text style={{ color: colors.textSecondary, marginTop: 4, textAlign: 'center', maxWidth: 280 }}>
                   Cadastre produtos primeiro pra definir preços de venda em cada plataforma.
@@ -772,7 +772,7 @@ export default function DeliveryHubScreen({ navigation }) {
                 onPress={fecharPrecosPopup}
                 activeOpacity={0.85}
               >
-                <Feather name="check" size={16} color="#fff" />
+                <Icon name="check" size={16} color="#fff" />
                 <Text style={{ color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.regular }}>Salvar todos e fechar</Text>
               </TouchableOpacity>
             </View>

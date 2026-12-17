@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
@@ -110,7 +110,7 @@ export default function OnboardingChecklist({
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.headerIcon}>
-            <Feather name="compass" size={16} color={colors.primary} />
+            <Icon name="compass" size={16} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>Primeiros passos</Text>
@@ -127,7 +127,7 @@ export default function OnboardingChecklist({
           accessibilityLabel="Ocultar guia de primeiros passos"
           activeOpacity={0.7}
         >
-          <Feather name="x" size={16} color={colors.textSecondary} />
+          <Icon name="x" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -160,7 +160,7 @@ export default function OnboardingChecklist({
                 ]}
               >
                 {s.done ? (
-                  <Feather name="check" size={14} color="#fff" />
+                  <Icon name="check" size={14} color="#fff" />
                 ) : (
                   <Text style={[styles.stepNumberText, isNext && { color: '#fff' }]}>{s.n}</Text>
                 )}
@@ -176,11 +176,11 @@ export default function OnboardingChecklist({
               </View>
 
               {s.done ? (
-                <Feather name="check-circle" size={16} color={colors.success} />
+                <Icon name="check-circle" size={16} color={colors.success} />
               ) : isNext ? (
-                <Feather name="arrow-right" size={16} color={colors.primary} />
+                <Icon name="arrow-right" size={16} color={colors.primary} />
               ) : (
-                <Feather name="chevron-right" size={16} color={colors.disabled} />
+                <Icon name="chevron-right" size={16} color={colors.disabled} />
               )}
             </TouchableOpacity>
           );

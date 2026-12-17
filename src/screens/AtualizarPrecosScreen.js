@@ -3,7 +3,7 @@ import { View, Text, FlatList, ScrollView, StyleSheet, TextInput, TouchableOpaci
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR } from '../utils/calculations';
 import { firstOrThrow } from '../database/dbResult';
@@ -286,7 +286,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 accessibilityLabel={`Preço de ${item.displayName || item.nome} salvo com sucesso`}
                 accessibilityLiveRegion="polite"
               >
-                <Feather name="check" size={12} color={colors.success} />
+                <Icon name="check" size={12} color={colors.success} />
                 <Text style={styles.savedText}>Salvo</Text>
               </View>
             )}
@@ -294,7 +294,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
               {formatCurrency(item.price || 0)}
             </Text>
             <View style={[styles.editIcon, isWeb && { cursor: 'pointer' }]}>
-              <Feather name="edit-2" size={13} color={colors.primary} />
+              <Icon name="edit-2" size={13} color={colors.primary} />
             </View>
           </View>
         </View>
@@ -324,7 +324,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[catIdx % CATEGORY_COLORS.length] }} />
                 <Text style={styles.gridCatTitle}>{cat}</Text>
                 <Text style={{ fontSize: 12, color: colors.textSecondary }}>({catItems.length})</Text>
-                <Feather name={collapsedDesktop[cat] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
+                <Icon name={collapsedDesktop[cat] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
               </TouchableOpacity>
               {!collapsedDesktop[cat] && (<View style={styles.gridContainer}>
                 {catItems.map((item) => {
@@ -383,7 +383,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                   activeOpacity={0.7}
                 >
                   {isDesktop && (
-                    <Feather
+                    <Icon
                       name={tab.icon}
                       size={14}
                       color={isActive ? colors.primary : colors.textSecondary}
@@ -419,13 +419,13 @@ export default function AtualizarPrecosScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Tentar carregar preços novamente"
         >
-          <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
         </TouchableOpacity>
       ) : null}
       {saveError ? (
         <View style={styles.errorBanner} accessibilityRole="alert">
-          <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{saveError}</Text>
         </View>
       ) : null}
@@ -472,11 +472,11 @@ export default function AtualizarPrecosScreen({ navigation }) {
                     <TouchableOpacity
                       style={styles.emptyCtaBtn}
                       activeOpacity={0.7}
-                      onPress={() => navigation.navigate('Produtos', { screen: 'CombosScreen' })}
+                      onPress={() => navigation.navigate('CombosScreen')}
                       accessibilityRole="button"
                       accessibilityLabel="Criar primeiro combo"
                     >
-                      <Feather name="plus" size={14} color="#fff" />
+                      <Icon name="plus" size={14} color="#fff" />
                       <Text style={styles.emptyCtaBtnText}>Criar primeiro combo</Text>
                     </TouchableOpacity>
                   )}
@@ -510,11 +510,11 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 <TouchableOpacity
                   style={styles.emptyCtaBtn}
                   activeOpacity={0.7}
-                  onPress={() => navigation.navigate('Produtos', { screen: 'CombosScreen' })}
+                  onPress={() => navigation.navigate('CombosScreen')}
                   accessibilityRole="button"
                   accessibilityLabel="Criar primeiro combo"
                 >
-                  <Feather name="plus" size={14} color="#fff" />
+                  <Icon name="plus" size={14} color="#fff" />
                   <Text style={styles.emptyCtaBtnText}>Criar primeiro combo</Text>
                 </TouchableOpacity>
               )}
@@ -605,7 +605,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalSaveBtn} onPress={confirmSave}>
-                <Feather name="check" size={16} color="#fff" />
+                <Icon name="check" size={16} color="#fff" />
                 <Text style={styles.modalSaveText}>Salvar</Text>
               </TouchableOpacity>
             </View>

@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import { getFinanceiroStatus, textoPendenciaFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
@@ -116,14 +116,14 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
         accessibilityRole="button"
         accessibilityLabel={`Deixe seu preço mais certo. ${faltando ? `${faltando} ` : ''}Abrir o Financeiro`}
       >
-        <Feather name="info" size={isMobile ? 16 : 18} color={colors.primary} style={styles.icon} />
+        <Icon name="info" size={isMobile ? 16 : 18} color={colors.primary} style={styles.icon} />
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={isMobile ? 1 : undefined}>Deixe seu preço mais certo</Text>
           {!isMobile && (
             <Text style={styles.desc}>{faltando ? `${faltando} ` : ''}Complete o Financeiro para o preço sugerido incluir seus custos do mês.</Text>
           )}
         </View>
-        <Feather name="chevron-right" size={18} color={colors.primary} />
+        <Icon name="chevron-right" size={18} color={colors.primary} />
       </TouchableOpacity>
       <TouchableOpacity
         onPress={dispensar}
@@ -131,7 +131,7 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
         accessibilityRole="button"
         accessibilityLabel="Dispensar este aviso por 24 horas"
       >
-        <Feather name="x" size={16} color={colors.textSecondary} />
+        <Icon name="x" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );

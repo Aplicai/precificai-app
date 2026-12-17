@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, Modal, ActivityIndicator } from 'react-native';
 import { useFocusEffect, CommonActions } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, borderRadius, fontFamily } from '../utils/theme';
 import { getSetupStatus } from '../utils/setupStatus';
@@ -153,7 +153,7 @@ export default function OnboardingScreen({ navigation }) {
   if (loadError) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: spacing.lg }]}>
-        <Feather name="alert-circle" size={32} color={colors.warning} />
+        <Icon name="alert-circle" size={32} color={colors.warning} />
         <Text style={{ marginTop: 12, fontSize: fonts.regular, color: colors.text, textAlign: 'center', marginBottom: 16 }}>
           {loadError}
         </Text>
@@ -208,7 +208,7 @@ export default function OnboardingScreen({ navigation }) {
         {!profileAnswered && (
           <View style={styles.profileCard}>
             <View style={styles.profileHeader}>
-              <Feather name="briefcase" size={18} color={colors.primary} style={{ marginRight: 6 }} />
+              <Icon name="briefcase" size={18} color={colors.primary} style={{ marginRight: 6 }} />
               <Text style={styles.profileTitle}>Em quais canais você vende?</Text>
             </View>
             <Text style={styles.profileDesc}>
@@ -235,7 +235,7 @@ export default function OnboardingScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Vendo apenas no balcão ou salão"
               >
-                <Feather name="shopping-bag" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                <Icon name="shopping-bag" size={16} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.profileBtnTextSecondary}>Só balcão</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -249,7 +249,7 @@ export default function OnboardingScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Vendo apenas por delivery"
               >
-                <Feather name="truck" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                <Icon name="truck" size={16} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.profileBtnTextSecondary}>Só delivery</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -263,7 +263,7 @@ export default function OnboardingScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Vendo no balcão e por delivery"
               >
-                <Feather name="layers" size={16} color="#fff" style={{ marginRight: 6 }} />
+                <Icon name="layers" size={16} color="#fff" style={{ marginRight: 6 }} />
                 <Text style={styles.profileBtnTextPrimary}>Os dois</Text>
               </TouchableOpacity>
             </View>
@@ -277,7 +277,7 @@ export default function OnboardingScreen({ navigation }) {
         {!finStep.done && (
           <View style={styles.finAlert}>
             <View style={styles.finAlertHeader}>
-              <Feather name="trending-up" size={18} color="#E65100" style={{ marginRight: 6 }} />
+              <Icon name="trending-up" size={18} color="#E65100" style={{ marginRight: 6 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.finAlertTitle}>Financeiro (obrigatório)</Text>
                 <Text style={styles.finAlertDesc}>
@@ -289,7 +289,7 @@ export default function OnboardingScreen({ navigation }) {
             <View style={styles.finSubProgress}>
               {finStep.detalhes.map(d => (
                 <View key={d.label} style={styles.finSubItem}>
-                  <Feather
+                  <Icon
                     name={d.done ? 'check-circle' : 'circle'}
                     size={14}
                     color={d.done ? colors.success : colors.disabled}
@@ -327,9 +327,9 @@ export default function OnboardingScreen({ navigation }) {
               <View style={styles.stepLeft}>
                 <View style={[styles.stepNumber, etapa.done && styles.stepNumberDone, locked && styles.stepNumberLocked]}>
                   {etapa.done ? (
-                    <Feather name="check" size={16} color="#fff" />
+                    <Icon name="check" size={16} color="#fff" />
                   ) : locked ? (
-                    <Feather name="lock" size={14} color={colors.disabled} />
+                    <Icon name="lock" size={14} color={colors.disabled} />
                   ) : (
                     <Text style={styles.stepNumberText}>{index + 1}</Text>
                   )}
@@ -337,7 +337,7 @@ export default function OnboardingScreen({ navigation }) {
               </View>
               <View style={styles.stepBody}>
                 <View style={styles.stepHeader}>
-                  <Feather name={etapa.icon} size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Icon name={etapa.icon} size={16} color={colors.primary} style={{ marginRight: 6 }} />
                   <Text style={[styles.stepTitle, locked && styles.stepTitleLocked]}>{etapa.label}</Text>
                   {etapa.done && etapa.count > 0 && (
                     <View style={styles.stepBadge}>
@@ -366,7 +366,7 @@ export default function OnboardingScreen({ navigation }) {
           <Text style={styles.skipText}>
             {finStep.done ? 'Ir para a Home' : 'Pular por enquanto'}
           </Text>
-          <Feather name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 4 }} />
+          <Icon name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 4 }} />
         </TouchableOpacity>
 
         <View style={{ height: 40 }} />
@@ -377,7 +377,7 @@ export default function OnboardingScreen({ navigation }) {
         <View style={styles.completeOverlay}>
           <View style={styles.completeCard}>
             <View style={styles.completeIconCircle}>
-              <Feather name="check" size={36} color="#fff" />
+              <Icon name="check" size={36} color="#fff" />
             </View>
             <Text style={styles.completeTitle}>Configuração concluída!</Text>
             <Text style={styles.completeDesc}>
@@ -385,7 +385,7 @@ export default function OnboardingScreen({ navigation }) {
             </Text>
             <TouchableOpacity style={styles.completeBtn} onPress={goToHome} activeOpacity={0.7}>
               <Text style={styles.completeBtnText}>Ir para o Início</Text>
-              <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 6 }} />
+              <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
           </View>
         </View>

@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
 import { excluirPaiPrimeiro } from '../utils/gravacaoSegura';
 import FAB from '../components/FAB';
-import { Feather } from '@expo/vector-icons';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import Icon from '../components/Icon';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { formatCurrency, formatPercent, formatPercentBR, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, getTipoVenda, buildPricingConfig } from '../utils/calculations';
 import { calcLucroVendaConfig } from '../utils/breakeven';
@@ -811,7 +811,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: section.catColor }} />
               <Text style={styles.gridCatTitle}>{section.title}</Text>
               <Text style={{ fontSize: 12, color: colors.textSecondary }}>({section.totalCount})</Text>
-              <Feather name={collapsedDesktop[section.title] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
+              <Icon name={collapsedDesktop[section.title] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
             </TouchableOpacity>
             {!collapsedDesktop[section.title] && (<View style={styles.gridContainer}>
               {section.data.map((item) => {
@@ -827,11 +827,11 @@ export default function ProdutosListScreen({ navigation, route }) {
                   <View style={styles.gridCardTop}>
                     {bulk.active && (
                       <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: 8 }]}>
-                        {selected && <Feather name="check" size={12} color="#fff" />}
+                        {selected && <Icon name="check" size={12} color="#fff" />}
                       </View>
                     )}
                     {Number(item.favorito) === 1 && (
-                      <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
+                      <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
                     )}
                     <HighlightedText text={item.nome} query={busca} style={styles.gridCardName} numberOfLines={1} />
                   </View>
@@ -846,7 +846,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                       {/* Design embalagem-delivery-no-produto (2026-09-09) — indica que
                           o produto tem embalagem de delivery própria cadastrada. */}
                       {item.temEmbDelivery && (
-                        <Feather
+                        <Icon
                           name="truck"
                           size={12}
                           color={colors.textSecondary}
@@ -888,7 +888,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                           accessibilityLabel="Duplicar produto"
                           {...(isWeb ? { title: 'Duplicar produto' } : {})}
                         >
-                          <Feather name="copy" size={12} color={colors.disabled} />
+                          <Icon name="copy" size={12} color={colors.disabled} />
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={(e) => { e.stopPropagation && e.stopPropagation(); solicitarExclusao(item.id, item.nome); }}
@@ -898,7 +898,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                           accessibilityLabel="Excluir produto"
                           {...(isWeb ? { title: 'Excluir produto' } : {})}
                         >
-                          <Feather name="trash-2" size={12} color={colors.error || '#dc2626'} />
+                          <Icon name="trash-2" size={12} color={colors.error || '#dc2626'} />
                         </TouchableOpacity>
                       </View>
                     )}
@@ -955,7 +955,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   const vazioDeVerdade = !busca.trim() && totalProdutos === 0;
   const botaoImportarVazio = (
     <TouchableOpacity style={styles.importarVazio} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
-      <Feather name="book-open" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+      <Icon name="book-open" size={16} color={colors.primary} style={{ marginRight: 6 }} />
       <Text style={styles.importarTexto}>Importar cardápio</Text>
     </TouchableOpacity>
   );
@@ -987,7 +987,7 @@ export default function ProdutosListScreen({ navigation, route }) {
             onLongPress={() => { if (item.id !== null) { setFiltroSheetVisible(false); removerCategoria(item.id); } }}
           >
             {item.id === null ? (
-              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+              <Icon name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
             ) : (
               <View style={[styles.chipDot, { backgroundColor: isActive ? '#fff' : chipColor }]} />
             )}
@@ -998,14 +998,14 @@ export default function ProdutosListScreen({ navigation, route }) {
         );
       })}
       <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) { setFiltroSheetVisible(false); setModalVisible(true); } }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
-        <Feather name="plus" size={14} color={colors.primary} />
+        <Icon name="plus" size={14} color={colors.primary} />
       </TouchableOpacity>
     </ScrollView>
   );
 
   const botaoImportarCardapio = totalProdutos > 0 ? (
     <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
-      <Feather name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+      <Icon name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
       <Text style={styles.importarChipTexto} numberOfLines={1}>Importar cardápio</Text>
     </TouchableOpacity>
   ) : null;
@@ -1047,7 +1047,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           ]}
         >
           {filtroLucro === null && (
-            <Feather name="check" size={11} color={colors.primary} style={{ marginRight: 4 }} />
+            <Icon name="check" size={11} color={colors.primary} style={{ marginRight: 4 }} />
           )}
           <Text style={[styles.lucroChipText, filtroLucro === null && { color: colors.primary, fontWeight: '700' }]}>
             Todos
@@ -1069,7 +1069,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               ]}
             >
               {isActive && (
-                <Feather name="check" size={11} color={it.active} style={{ marginRight: 4 }} />
+                <Icon name="check" size={11} color={it.active} style={{ marginRight: 4 }} />
               )}
               <Text style={[styles.lucroChipText, isActive && { color: it.active, fontWeight: '700' }]}>
                 {it.label}
@@ -1120,7 +1120,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       accessibilityRole="button"
       accessibilityLabel={filtrosAtivos.length > 0 ? `Filtrar (${filtrosAtivos.length} ${filtrosAtivos.length === 1 ? 'filtro ativo' : 'filtros ativos'})` : 'Filtrar por categoria ou quanto sobra'}
     >
-      <Feather name="sliders" size={16} color={filtrosAtivos.length > 0 ? colors.primary : colors.textSecondary} />
+      <Icon name="sliders" size={16} color={filtrosAtivos.length > 0 ? colors.primary : colors.textSecondary} />
     </TouchableOpacity>
   );
 
@@ -1136,7 +1136,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           accessibilityLabel={`Tirar o filtro ${f.label}`}
         >
           <Text style={styles.filtroAtivoTexto} numberOfLines={1}>{f.label}</Text>
-          <Feather name="x" size={12} color={colors.primary} style={{ marginLeft: 4 }} />
+          <Icon name="x" size={12} color={colors.primary} style={{ marginLeft: 4 }} />
         </TouchableOpacity>
       ))}
     </View>
@@ -1160,7 +1160,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         {isDesktop && filtrosCategoria}
         <View style={[styles.searchSortRow, !isDesktop && styles.searchSortRowMobile]}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder={isDesktop ? 'Buscar...' : 'Buscar produto...'} />
+            <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder={isDesktop ? 'Buscar...' : 'Buscar produto...'} />
           </View>
           {isDesktop ? (
             <View style={[styles.sortMenuWrap, styles.sortImportarLinha]}>
@@ -1183,7 +1183,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       {/* Banner de erro de carregamento (P1) */}
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.errorBannerTitle}>Não conseguimos carregar seus produtos</Text>
             <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
@@ -1257,7 +1257,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                 <View style={[styles.sectionDot, { backgroundColor: section.catColor }]} />
                 <Text style={[styles.sectionTitle, { fontSize: isCompact ? 11 : titleFontSize }]}>{section.title}</Text>
                 <Text style={styles.sectionCount}>{section.totalCount}</Text>
-                <Feather
+                <Icon
                   name={isCollapsed ? 'chevron-right' : 'chevron-down'}
                   size={14}
                   color={colors.disabled}
@@ -1301,7 +1301,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               >
                 {bulk.active && (
                   <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: spacing.sm }]}>
-                    {selected && <Feather name="check" size={14} color="#fff" />}
+                    {selected && <Icon name="check" size={14} color="#fff" />}
                   </View>
                 )}
 
@@ -1309,7 +1309,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                 <View style={styles.rowInfo}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     {Number(item.favorito) === 1 && (
-                      <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} />
+                      <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} />
                     )}
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride]} numberOfLines={1} />
                   </View>
@@ -1485,7 +1485,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
-              <Feather name="folder-plus" size={18} color={colors.primary} />
+              <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova Categoria</Text>
             </View>
 
@@ -1504,7 +1504,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalSaveBtn} onPress={adicionarCategoria}>
-                <Feather name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
+                <Icon name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
                 <Text style={styles.modalSaveText}>Adicionar</Text>
               </TouchableOpacity>
             </View>
@@ -1584,12 +1584,12 @@ const styles = StyleSheet.create({
   },
 
   // Filtros
-  filtrosList: { paddingHorizontal: spacing.md, gap: 2 },
+  filtrosList: { paddingHorizontal: layout.screenX, gap: 2 },
   searchSortRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingRight: spacing.md,
+    paddingRight: layout.screenX,
   },
   // Celular: busca e ordenação na MESMA linha (ordenação só com ícone).
   searchSortRowMobile: {
@@ -1618,12 +1618,12 @@ const styles = StyleSheet.create({
   // Anula o padding da lista para categorias / importar / faixas ficarem
   // alinhados com a busca (mesmo recuo de quando eram fixos).
   cabecalhoRolavel: {
-    marginHorizontal: -spacing.md,
+    marginHorizontal: -layout.screenX,
     marginTop: -spacing.md,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
   },
-  importarLinhaMobile: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.xs },
+  importarLinhaMobile: { flexDirection: 'row', paddingHorizontal: layout.screenX, paddingTop: spacing.xs },
   // Celular: botão "Filtrar" ao lado da ordenação + linha do filtro ativo.
   filtrarOrdenarLinha: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   filtrarBtn: {
@@ -1685,7 +1685,7 @@ const styles = StyleSheet.create({
 
   // Lista
   // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
-  list: { padding: spacing.md, paddingBottom: 96 },
+  list: { padding: spacing.md, paddingHorizontal: layout.screenX, paddingBottom: 96 },
 
   // Seção header
   sectionHeader: {

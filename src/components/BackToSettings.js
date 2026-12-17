@@ -20,7 +20,7 @@
  */
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily } from '../utils/theme';
 
 export default function BackToSettings({ navigation, label = 'Voltar para Configurações' }) {
@@ -46,7 +46,7 @@ export default function BackToSettings({ navigation, label = 'Voltar para Config
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Feather name="chevron-left" size={18} color={colors.primary} />
+      <Icon name="chevron-left" size={18} color={colors.primary} />
       <Text style={styles.text}>{label}</Text>
     </TouchableOpacity>
   );

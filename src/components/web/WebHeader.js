@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../Icon';
 import { useNavigationState } from '@react-navigation/native';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors, spacing, fontFamily, webLayout } from '../../utils/theme';
@@ -244,7 +244,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
               width: 44, height: 44, borderRadius: 22,
             }}
           >
-            <Feather name="arrow-left" size={backIconSize} color="#fff" />
+            <Icon name="arrow-left" size={backIconSize} color="#fff" />
           </div>
         )}
         <Text style={[styles.title, { fontSize: titleFontSize }]} numberOfLines={1}>{title}</Text>
@@ -254,7 +254,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
         {/* Notifications */}
         {notifCount > 0 && (
           <TouchableOpacity style={styles.iconBtn} onPress={onNotifPress} activeOpacity={0.7}>
-            <Feather name="bell" size={20} color="#fff" />
+            <Icon name="bell" size={20} color="#fff" />
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{notifCount > 9 ? '9+' : notifCount}</Text>
             </View>
@@ -305,14 +305,14 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); navigation.navigate('Início', { screen: 'Perfil' }); } }}
               role="menuitem" tabIndex={0} aria-label="Meu Perfil"
               style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '10px 16px', cursor: 'pointer', gap: 10 }}>
-              <Feather name="user" size={16} color={colors.text} />
+              <Icon name="user" size={16} color={colors.text} />
               <span style={{ fontSize: 14, color: colors.text, fontFamily: WEB_FONT }}>Meu Perfil</span>
             </div>
             <div onClick={() => { setShowMenu(false); navigation.navigate('Mais', { screen: 'Configuracoes' }); }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); navigation.navigate('Mais', { screen: 'Configuracoes' }); } }}
               role="menuitem" tabIndex={0} aria-label="Configurações"
               style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '10px 16px', cursor: 'pointer', gap: 10 }}>
-              <Feather name="settings" size={16} color={colors.text} />
+              <Icon name="settings" size={16} color={colors.text} />
               <span style={{ fontSize: 14, color: colors.text, fontFamily: WEB_FONT }}>Configurações</span>
             </div>
             <div style={{ height: 1, backgroundColor: colors.border, margin: '4px 0' }} />
@@ -320,7 +320,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); signOut(); } }}
               role="menuitem" tabIndex={0} aria-label="Sair"
               style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '10px 16px', cursor: 'pointer', gap: 10 }}>
-              <Feather name="log-out" size={16} color={colors.error} />
+              <Icon name="log-out" size={16} color={colors.error} />
               <span style={{ fontSize: 14, color: colors.error, fontFamily: WEB_FONT }}>Sair</span>
             </div>
           </div>

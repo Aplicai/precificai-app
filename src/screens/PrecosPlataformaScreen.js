@@ -14,7 +14,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, normalizeSearch } from '../utils/calculations';
@@ -102,7 +102,7 @@ export default function PrecosPlataformaScreen({ route, navigation }) {
         </View>
 
         <View style={styles.searchBox}>
-          <Feather name="search" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
+          <Icon name="search" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
           <TextInput
             style={styles.searchInput}
             placeholder="Buscar produto..."
@@ -114,7 +114,7 @@ export default function PrecosPlataformaScreen({ route, navigation }) {
 
         {produtos.length === 0 ? (
           <View style={styles.empty}>
-            <Feather name="package" size={32} color={colors.disabled} />
+            <Icon name="package" size={32} color={colors.disabled} />
             <Text style={styles.emptyTitle}>Sem produtos cadastrados</Text>
             <Text style={styles.emptyDesc}>
               Cadastre produtos primeiro pra definir os preços de venda em cada plataforma.

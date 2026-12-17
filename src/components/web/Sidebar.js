@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Image, Platform, TouchableOpacity } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../Icon';
 import { useNavigationState, CommonActions, StackActions } from '@react-navigation/native';
 import { colors, spacing, fontFamily, webLayout } from '../../utils/theme';
 import useFeatureFlag from '../../hooks/useFeatureFlag';
@@ -354,7 +355,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
             {section.label && collapsed && sIdx > 0 && <View style={styles.divider} />}
             {section.items.map((item) => {
               const isActive = activeKey === item.key;
-              const IconComp = item.iconSet === 'material' ? MaterialCommunityIcons : Feather;
+              const IconComp = item.iconSet === 'material' ? MaterialCommunityIcons : Icon;
               // Planos: feature paga fora do plano → tag "PRO"; a navegação segue livre.
               const isPro = !!item.feature && !hasFeature(item.feature);
               const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;
@@ -409,7 +410,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
           label={collapsed ? 'Expandir menu' : 'Recolher menu'}
           tooltip={collapsed ? 'Expandir menu' : undefined}
         >
-          <Feather
+          <Icon
             name={collapsed ? 'chevrons-right' : 'chevrons-left'}
             size={18}
             color={NAV_ICON_INACTIVE}

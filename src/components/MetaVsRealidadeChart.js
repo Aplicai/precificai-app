@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Dimensions, Platform } from 'react-native';
 import { BarChart } from 'react-native-chart-kit';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency } from '../utils/calculations';
 
@@ -98,7 +98,7 @@ function MetaVsRealidadeChart({ metaFaturamento = 0, faturamentoRealizado = 0, m
         accessibilityRole="image"
         accessibilityLabel={a11yLabel}
       >
-        <Feather name="bar-chart-2" size={28} color={colors.disabled} />
+        <Icon name="bar-chart-2" size={28} color={colors.disabled} />
         <Text style={styles.emptyTitle}>Meta vs Realidade</Text>
         <Text style={styles.emptyDesc}>
           Defina sua meta de lucro acima e registre vendas no mês para visualizar a comparação.
@@ -120,7 +120,7 @@ function MetaVsRealidadeChart({ metaFaturamento = 0, faturamentoRealizado = 0, m
           {!!mesLabel && <Text style={styles.subtitle}>Mês de referência: {mesLabel}</Text>}
         </View>
         <View style={[styles.statusPill, { backgroundColor: (atingiuMeta ? colors.success : colors.error) + '15' }]}>
-          <Feather
+          <Icon
             name={atingiuMeta ? 'check-circle' : 'alert-circle'}
             size={14}
             color={atingiuMeta ? colors.success : colors.error}

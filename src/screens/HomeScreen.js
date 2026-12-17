@@ -2,7 +2,8 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, Image, Platform, TextInput, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from '../database/database';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,17 +22,17 @@ import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { rowsOrThrow, countOrThrow } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
-import Loader from '../components/Loader';
 import TutorialHomeCard from '../components/TutorialHomeCard';
 import Jornada, { LinhaHome } from '../components/Jornada';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
-import AcessoAviso from '../components/AcessoAviso';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
 import TecladoNoModal from '../components/TecladoNoModal';
+import Skeleton from '../components/Skeleton';
+import { StatusBarDaTela } from '../components/TelaSemCabecalho';
 
 const GAP = spacing.sm;
 
@@ -194,10 +195,14 @@ export default function HomeScreen({ navigation }) {
   useFocusEffect(useCallback(() => {
     // 4 COUNTs rápidos: publica o status (assinatura acima) antes do loadAll.
     getFinanceiroStatus().catch(() => {});
-    loadAll();
+    const primeiraCarga = loadAll();
     if (!syncPreparosFeitoRef.current) {
       syncPreparosFeitoRef.current = true;
+      // Lentidão da Home (17/12/2026): a sincronização baixa as tabelas
+      // inteiras de receitas base e ingredientes e disputava a rede com a 1ª
+      // carga. Agora roda DEPOIS dela, em segundo plano.
       (async () => {
+        await primeiraCarga;
         const custos = await sincronizarCustosPreparos(await getDatabase());
         if (custos && custos.alterados > 0) loadAll();
       })().catch(() => { /* custo gravado continua valendo */ });
@@ -496,13 +501,10 @@ export default function HomeScreen({ navigation }) {
       // "Ingredientes pesando no preço" é montado no render, a partir da MESMA
       // cor do card de CMV (meta editável no card; ver painelSaude.js).
 
-      // APP-43 — busca volumes por canal
-      let vendasMesBalcao = 0, vendasMesDelivery = 0;
-      try {
-        const cfgRow = await db.getFirstAsync('SELECT vendas_mes_balcao, vendas_mes_delivery FROM configuracao LIMIT 1');
-        vendasMesBalcao = Number(cfgRow?.vendas_mes_balcao) || 0;
-        vendasMesDelivery = Number(cfgRow?.vendas_mes_delivery) || 0;
-      } catch (_) { /* coluna pode não existir em build antigo */ }
+      // APP-43 — volumes por canal. Vêm da mesma linha de `configuracao` já lida
+      // acima (antes: mais uma ida ao servidor, em sequência, no fim da carga).
+      const vendasMesBalcao = Number(config?.vendas_mes_balcao) || 0;
+      const vendasMesDelivery = Number(config?.vendas_mes_delivery) || 0;
       let painelEscolhido = false;
       try { painelEscolhido = (await AsyncStorage.getItem(CHAVE_PAINEL_ESCOLHIDO)) === 'true'; } catch (_) {}
       if (seq !== loadSeqRef.current) return;
@@ -552,8 +554,11 @@ export default function HomeScreen({ navigation }) {
   }
 
   function navToProduto(produtoId) {
-    // Navigate within HomeStack so back returns to Home
-    navigation.navigate('ProdutoFormHome', { id: produtoId });
+    // 17/12/2026: abre na aba Produtos (a barra acendia "Início" editando um
+    // produto). `initial: false` deixa a lista por baixo para o voltar.
+    const pai = navigation.getParent();
+    if (pai) pai.navigate('Produtos', { screen: 'ProdutoForm', params: { id: produtoId }, initial: false });
+    else navigation.navigate('ProdutoFormHome', { id: produtoId });
   }
 
   function navToMargemBaixa() {
@@ -599,18 +604,18 @@ export default function HomeScreen({ navigation }) {
   let StatusIcon, statusColor, statusText, statusBg, statusOnPress, statusKey;
   if (financeiroNaFrente) {
     statusKey = 'financeiro';
-    StatusIcon = () => <Feather name="settings" size={20} color="#fff" />;
+    StatusIcon = () => <Icon name="settings" size={20} color="#fff" />;
     statusColor = colors.coral; statusText = 'Configuração pendente'; statusBg = colors.coral;
     statusOnPress = () => nav('Financeiro');
   } else if (baseIncompleta) {
     statusKey = 'base';
-    StatusIcon = () => <Feather name="clipboard" size={20} color="#fff" />;
+    StatusIcon = () => <Icon name="clipboard" size={20} color="#fff" />;
     statusColor = colors.yellow; statusText = 'Base incompleta'; statusBg = colors.yellow;
     // Leva pro que realmente falta: só produtos faltando → Produtos.
     statusOnPress = () => nav(d.totalInsumos === 0 ? 'Insumos' : 'Produtos');
   } else if (d.produtosMargBaixa.length > 0) {
     statusKey = 'margem_baixa';
-    StatusIcon = () => <Feather name="alert-triangle" size={20} color="#fff" />;
+    StatusIcon = () => <Icon name="alert-triangle" size={20} color="#fff" />;
     statusColor = colors.coral;
     statusText = `${d.produtosMargBaixa.length} produto${d.produtosMargBaixa.length > 1 ? 's' : ''} com margem baixa`;
     statusBg = colors.coral;
@@ -620,7 +625,7 @@ export default function HomeScreen({ navigation }) {
     statusKey = 'sem_preco';
     // AUDITORIA QA: operação não é "saudável" enquanto houver produtos sem preço
     // (não dá pra saber a margem deles). Antes caía direto no else "saudável".
-    StatusIcon = () => <Feather name="tag" size={20} color="#fff" />;
+    StatusIcon = () => <Icon name="tag" size={20} color="#fff" />;
     statusColor = colors.yellow;
     statusText = `${d.produtosSemPreco.length} produto${d.produtosSemPreco.length > 1 ? 's' : ''} sem preço`;
     statusBg = colors.yellow;
@@ -635,12 +640,12 @@ export default function HomeScreen({ navigation }) {
     };
     const a = ALERTAS[alertaIndicador];
     statusKey = alertaIndicador;
-    StatusIcon = () => <Feather name={a.icon} size={20} color="#fff" />;
+    StatusIcon = () => <Icon name={a.icon} size={20} color="#fff" />;
     statusColor = colors.coral; statusText = a.texto; statusBg = colors.coral;
     statusOnPress = () => nav(a.tab);
   } else {
     statusKey = 'ok';
-    StatusIcon = () => <Feather name="check-circle" size={20} color="#fff" />;
+    StatusIcon = () => <Icon name="check-circle" size={20} color="#fff" />;
     statusColor = colors.success; statusText = 'Operação saudável'; statusBg = colors.success;
     statusOnPress = null;
   }
@@ -726,7 +731,7 @@ export default function HomeScreen({ navigation }) {
   const mostrarResumo = dadosOk && !pendente && d.prodsComPreco > 0 && !modoComeco;
   const de100 = Math.round((d.margemMedia || 0) * 100);
   const resumo = mostrarResumo ? (
-    <TouchableOpacity style={[simplesStyles.resumo, isDesktop && simplesStyles.resumoDesktop]} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
+    <TouchableOpacity style={simplesStyles.resumo} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
       <Text style={simplesStyles.resumoRotulo}>{de100 >= 0 ? 'Lucro de cada R$ 100 vendidos' : 'Prejuízo em cada R$ 100 vendidos'}</Text>
       <Text style={[simplesStyles.resumoValor, numeric]}>{ocultarValores ? 'R$ ••' : `R$ ${Math.abs(de100)}`}</Text>
       <Text style={simplesStyles.resumoSub}>
@@ -748,8 +753,9 @@ export default function HomeScreen({ navigation }) {
           <Text style={simplesStyles.secaoLink}>Ver todos</Text>
         </TouchableOpacity>
       </View>
-      {d.listaProdutos.map((p) => (
-        <TouchableOpacity key={p.id} style={simplesStyles.produto} onPress={() => navToProduto(p.id)} activeOpacity={0.6} accessibilityRole="button"
+      <View style={simplesStyles.produtosCartao}>
+      {d.listaProdutos.map((p, idx) => (
+        <TouchableOpacity key={p.id} style={[simplesStyles.produto, idx > 0 && simplesStyles.produtoDivisor]} onPress={() => navToProduto(p.id)} activeOpacity={0.6} accessibilityRole="button"
           accessibilityLabel={`${p.nome}: preço ${formatCurrency(p.preco)}, ${p.lucro >= 0 ? 'lucro de' : 'prejuízo de'} ${formatCurrency(Math.abs(p.lucro))} por venda`}>
           <View style={[simplesStyles.produtoInicial, p.lucro < 0 && simplesStyles.produtoInicialRuim]}>
             <Text style={[simplesStyles.produtoInicialTexto, p.lucro < 0 && { color: colors.error }]}>{(p.nome || '?').trim().charAt(0).toUpperCase()}</Text>
@@ -763,54 +769,81 @@ export default function HomeScreen({ navigation }) {
           <Text style={[simplesStyles.produtoPreco, numeric]}>{ocultarValores ? 'R$ ••' : formatCurrency(p.preco)}</Text>
         </TouchableOpacity>
       ))}
+      </View>
+    </View>
+  ) : null;
+
+  // Topo da Home (17/12/2026, refeito): fundo claro, perfil dela à esquerda
+  // (inicial do negócio), "Olá!" + nome do negócio do Perfil, logo pequeno e
+  // discreto em cima. O número de lucro saiu da faixa verde e virou um cartão
+  // branco menor logo abaixo. Aparece já no 1º quadro, com ou sem dados.
+  const inicialNegocio = (nomeNegocio || '').trim().charAt(0).toUpperCase();
+  const topo = !isDesktop ? (
+    <View style={[topoStyles.topo, { paddingTop: insets.top + 12 }]}>
+      <StatusBarDaTela />
+      <Image source={require('../../assets/images/logo-header-green.png')} style={topoStyles.logo} resizeMode="contain" accessibilityLabel="Precificaí" />
+      <View style={topoStyles.linha}>
+        <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={topoStyles.avatar} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
+          {inicialNegocio
+            ? <Text style={topoStyles.avatarLetra}>{inicialNegocio}</Text>
+            : <Icon name="user" size={20} color={colors.primary} />}
+        </TouchableOpacity>
+        <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate('Perfil')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={nomeNegocio ? `${nomeNegocio}. Abrir perfil` : 'Abrir perfil'}>
+          {nomeNegocio ? (
+            <>
+              <Text style={topoStyles.ola}>Olá!</Text>
+              <Text style={topoStyles.nome} numberOfLines={1}>{nomeNegocio}</Text>
+            </>
+          ) : (
+            <Text style={topoStyles.nome}>Olá!</Text>
+          )}
+        </TouchableOpacity>
+        {!loading && (mostrarResumo || (modoComeco && seusProdutos)) ? (
+          <TouchableOpacity onPress={alternarValores} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
+            <Icon name={ocultarValores ? 'eye-off' : 'eye'} size={22} color={colors.text} />
+          </TouchableOpacity>
+        ) : null}
+        {alertas.length > 0 ? (
+          <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Avisos: ${alertas.length}`}>
+            <Icon name="bell" size={22} color={colors.text} />
+            <View style={[styles.bellBadge, { borderColor: colors.background }]}>
+              <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+      </View>
     </View>
   ) : null;
 
   if (loading) {
+    // Esqueleto na hora (antes: ~8 s de "Calculando seus indicadores...").
     return (
       <View style={styles.container}>
-        {!isDesktop && (
-          <View style={[styles.customHeader, { paddingTop: insets.top + 8 }]}>
-            <View style={{ width: 44 }} />
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <Image source={require('../../assets/images/logo-header-white.png')} style={{ width: 150, height: 34 }} resizeMode="contain" />
-            </View>
-            <View style={{ width: 44 }} />
+        {topo}
+        <View style={[styles.content, isMobile && styles.contentMobile]} accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
+          <View style={[simplesStyles.resumo, { gap: 10 }]}>
+            <Skeleton width="55%" height={13} />
+            <Skeleton width={96} height={26} />
+            <Skeleton width="80%" height={13} />
           </View>
-        )}
-        <Loader message="Calculando seus indicadores..." />
+          <View style={simplesStyles.atalhos}>
+            {[0, 1, 2].map((k) => (
+              <View key={k} style={[simplesStyles.atalho, { gap: 10 }]}>
+                <Skeleton width={56} height={56} radius={18} />
+                <Skeleton width={64} height={12} />
+              </View>
+            ))}
+          </View>
+          <Skeleton width={140} height={18} style={{ marginTop: spacing.md, marginBottom: spacing.sm }} />
+          <Skeleton.List count={3} />
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-    {/* Cabeçalho estilo Nubank (16/12/2026): saudação, olho e avisos na faixa
-        verde; logo abaixo, dentro da mesma faixa, o número principal. */}
-    {!isDesktop && (
-    <View style={[styles.customHeader, simplesStyles.faixa, { paddingTop: insets.top + 8 }]}>
-      <View style={simplesStyles.faixaTopo}>
-        <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={simplesStyles.avatar} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
-          <Feather name="user" size={18} color="#fff" />
-        </TouchableOpacity>
-        <Text style={simplesStyles.ola} numberOfLines={1}>{saudacaoHome({ nomeNegocio, user })}</Text>
-        {mostrarResumo || (modoComeco && seusProdutos) ? (
-          <TouchableOpacity onPress={alternarValores} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
-            <Feather name={ocultarValores ? 'eye-off' : 'eye'} size={20} color="#fff" />
-          </TouchableOpacity>
-        ) : null}
-        {alertas.length > 0 ? (
-          <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Avisos: ${alertas.length}`}>
-            <Feather name="bell" size={20} color="#fff" />
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-      {resumo}
-    </View>
-    )}
+    {topo}
 
     <ScrollView
       style={{ flex: 1 }}
@@ -823,8 +856,7 @@ export default function HomeScreen({ navigation }) {
       {/* UX audit 09/09: aviso de preços estimados vive aqui (abaixo do header),
           só em Início e Insumos — antes era global e ficava acima do header. */}
       <PlanoVencendoBanner />
-      {/* 10/12/2026: "Teste grátis: faltam N dias" (os 2 últimos viram faixa global). */}
-      <AcessoAviso modo="chip" />
+      {/* 17/12/2026: o teste grátis só avisa no último dia (faixa global). */}
 
       {/* Home simples até 3 produtos com preço: saudação + Jornada (o único
           "o que fazer agora"). Depois, ou se a pessoa escolher, a Home completa
@@ -852,14 +884,14 @@ export default function HomeScreen({ navigation }) {
           2º banner de instalação. A Home mobile chegava a 5 avisos antes do
           conteúdo; agora: 1 de onboarding + 1 de instalação, ambos dispensáveis. */}
 
-      {/* Desktop: o resumo verde abre o conteúdo (no celular ele vive na faixa do topo). */}
-      {isDesktop ? resumo : null}
+      {/* Cartão branco do lucro (celular e computador), logo abaixo do topo. */}
+      {resumo}
 
       {/* Banner de erro do loadAll — antes era catch silencioso, agora superficie
           a falha pra o usuário poder reagir (P1 da auditoria HomeScreen). */}
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginTop: 1 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginTop: 1 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.errorBannerTitle}>Não conseguimos atualizar seus indicadores</Text>
             <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
@@ -877,7 +909,7 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.setupBannerTop}>
             <View style={styles.setupBannerLeft}>
               <View style={styles.setupIconCircle}>
-                <Feather name="zap" size={16} color={colors.primary} />
+                <Icon name="zap" size={16} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.setupBannerTitle}>Configuração do app</Text>
@@ -894,7 +926,7 @@ export default function HomeScreen({ navigation }) {
           </View>
           {!setupStatus.financeiroCompleto && (
             <View style={styles.setupFinAlert}>
-              <Feather name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
+              <Icon name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
               <Text style={styles.setupFinAlertText}>
                 Complete o Financeiro (margem, quanto vende por mês e seus custos) para o preço sugerido ficar certo
               </Text>
@@ -910,13 +942,13 @@ export default function HomeScreen({ navigation }) {
       {dadosOk && d.prodsComPreco > 0 && (
         <View style={simplesStyles.atalhos}>
           {[
-            { label: 'Novo preço', icon: 'plus', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
-            { label: 'Atualizar', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
-            { label: 'Tabela', icon: 'message-circle', onPress: () => navigation.navigate('TabelaPrecos') },
+            { label: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+            { label: 'Atualizar compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
+            { label: 'Tabela no WhatsApp', icon: 'whatsapp', onPress: () => navigation.navigate('TabelaPrecos') },
           ].map((a) => (
             <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.label}>
-              <View style={simplesStyles.atalhoCirculo}><Feather name={a.icon} size={22} color={colors.primary} /></View>
-              <Text style={simplesStyles.atalhoTexto} numberOfLines={1}>{a.label}</Text>
+              <View style={simplesStyles.atalhoCirculo}><Icon name={a.icon} size={26} color={colors.primary} duotone /></View>
+              <Text style={simplesStyles.atalhoTexto} numberOfLines={2}>{a.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -962,14 +994,14 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.notifHandle} />
           <View style={styles.notifHeader}>
             <View style={styles.notifHeaderLeft}>
-              <Feather name="bell" size={18} color={colors.primary} />
+              <Icon name="bell" size={18} color={colors.primary} />
               <Text style={styles.notifTitle}>Pendências</Text>
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>{alertas.length}</Text>
               </View>
             </View>
             <TouchableOpacity onPress={() => setShowNotif(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Feather name="x" size={20} color={colors.textSecondary} />
+              <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -991,19 +1023,19 @@ export default function HomeScreen({ navigation }) {
                   }}
                 >
                   <View style={[styles.notifIcon, { backgroundColor: ai.color + '12' }]}>
-                    <Feather name={ai.name} size={14} color={ai.color} />
+                    <Icon name={ai.name} size={14} color={ai.color} />
                   </View>
                   <View style={styles.notifBody}>
                     <Text style={styles.notifItemTitle} numberOfLines={2}>{a.texto}</Text>
                     {a.descricao && <Text style={styles.notifItemDesc} numberOfLines={3}>{a.descricao}</Text>}
                   </View>
-                  {hasAction && <Feather name="chevron-right" size={14} color={colors.disabled} />}
+                  {hasAction && <Icon name="chevron-right" size={14} color={colors.disabled} />}
                 </TouchableOpacity>
               );
             })}
             {alertas.length === 0 && (
               <View style={styles.notifEmpty}>
-                <Feather name="check-circle" size={32} color={colors.success} />
+                <Icon name="check-circle" size={32} color={colors.success} />
                 <Text style={styles.notifEmptyText}>Nenhuma pendência</Text>
               </View>
             )}
@@ -1125,25 +1157,38 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
+// Topo claro da Home (17/12/2026).
+const topoStyles = StyleSheet.create({
+  topo: { backgroundColor: colors.background, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  // Logo discreto: pequeno, em cima, longe do avatar (não parece a foto dela).
+  logo: { width: 76, height: 18, opacity: 0.9, marginBottom: spacing.md },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  avatarLetra: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
+  ola: { fontSize: 14, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  nome: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+});
+
 const simplesStyles = StyleSheet.create({
-  faixa: { flexDirection: 'column', alignItems: 'stretch', paddingBottom: spacing.lg },
-  faixaTopo: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginRight: 8 },
-  ola: { flex: 1, color: '#fff', fontSize: 16, fontFamily: fontFamily.semiBold },
-  resumo: { paddingTop: spacing.md },
-  resumoDesktop: { backgroundColor: colors.primary, borderRadius: borderRadius.lg, padding: spacing.lg, marginBottom: spacing.md },
-  resumoRotulo: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontFamily: fontFamily.regular },
-  resumoValor: { color: '#fff', fontSize: 34, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 2 },
-  resumoSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontFamily: fontFamily.regular, marginTop: 2 },
-  atalhos: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: spacing.md },
-  atalho: { width: 84, alignItems: 'center', gap: 8 },
-  atalhoCirculo: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
-  atalhoTexto: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center' },
+  // Cartão branco do lucro (menor que a antiga faixa verde com R$ 34 px).
+  resumo: {
+    backgroundColor: colors.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: spacing.md + 4, paddingVertical: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm,
+  },
+  resumoRotulo: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular },
+  resumoValor: { color: colors.primary, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 2 },
+  resumoSub: { color: colors.textSecondary, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, marginTop: 2 },
+  atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md + 4 },
+  atalho: { flex: 1, alignItems: 'center', gap: 10 },
+  atalhoCirculo: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  atalhoTexto: { fontSize: 13, lineHeight: 17, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 4 },
   secao: { marginBottom: spacing.md },
-  secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md, paddingBottom: spacing.sm },
   secaoTitulo: { fontSize: 17, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
   secaoLink: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary },
-  produto: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 56 },
+  produtosCartao: { backgroundColor: colors.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md },
+  produto: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 64 },
+  produtoDivisor: { borderTopWidth: 1, borderTopColor: colors.border },
   produtoInicial: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   produtoInicialRuim: { backgroundColor: colors.error + '14' },
   produtoInicialTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.primary },
@@ -1171,8 +1216,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   // Sessão 28 — paddingBottom 40→100 garante último card visível acima do BottomTab
   content: { padding: spacing.md, paddingBottom: 100, maxWidth: 960, alignSelf: 'center', width: '100%' },
-  // Sessão 29 — Home mobile mais compacta: padding lateral reduzido (sm).
-  contentMobile: { padding: spacing.sm, paddingBottom: 100 },
+  // 17/12/2026: margens de 24 px no celular (antes 8 — "tudo muito junto").
+  contentMobile: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 100 },
 
   // Sessão 29 — overrides mobile (apenas spacing). Áreas de toque ≥ 44pt preservadas.
   greetingRowMobile: { marginBottom: spacing.sm },

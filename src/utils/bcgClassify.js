@@ -72,3 +72,60 @@ export function nivelMargemBCG(margemPerc, medianaMargem) {
   if (!Number.isFinite(m) || m < 0) return 'negativa';
   return m >= medianaMargem ? 'alta' : 'baixa';
 }
+
+// ─────────────────────────────────────────────────────────────────────
+// 17/12/2026 — produto sem venda anotada e textos do ranking.
+// Antes: "Repensar — margem de 81% abaixo da típica (81%)" para produto sem
+// venda nenhuma (recomendava tirar do cardápio sem ter dado) e a "margem"
+// bruta de 81% se confundia com o lucro de 15% do resto do app.
+// ─────────────────────────────────────────────────────────────────────
+
+export const SEM_VENDAS = 'Sem vendas';
+
+/** Classe mostrada na tela: produto com preço e sem venda anotada fica fora dos 4 grupos. */
+export function classeExibidaBCG(item) {
+  if (!item) return SEM_VENDAS;
+  if (item.precoVenda > 0 && !(Number(item.qtdVendida) > 0)) return SEM_VENDAS;
+  return item.classificacao;
+}
+
+/** Contagem por classe exibida (só itens com preço). */
+export function contarClassesBCG(items) {
+  const c = { 'Estrela': 0, 'Cavalo de Batalha': 0, 'Quebra-Cabeça': 0, 'Abacaxi': 0, [SEM_VENDAS]: 0 };
+  (items || []).filter((p) => p.precoVenda > 0).forEach((p) => {
+    const k = classeExibidaBCG(p);
+    if (c[k] !== undefined) c[k]++;
+  });
+  return c;
+}
+
+/**
+ * Explicação em linguagem simples. A "margem" do ranking é o que sobra do preço
+ * depois dos ingredientes e da embalagem (antes do salário, das contas e das
+ * taxas) — dito assim para não ser lida como o lucro do Painel.
+ * Compara com a média já ARREDONDADA: nunca "81% abaixo da média (81%)".
+ */
+export function explicarItemBCG(item, medianaMargem) {
+  const vendas = Number(item && item.qtdVendida) || 0;
+  const m = Math.round(Number(item && item.margemPerc) || 0);
+  const t = Math.round(Number(medianaMargem) || 0);
+  if (classeExibidaBCG(item) === SEM_VENDAS) {
+    return 'Nenhuma venda anotada no mês anterior. Anote quantas unidades vendeu para o ranking dizer o que fazer com ele.';
+  }
+  const un = `${vendas} un no mês anterior`;
+  const sobra = `sobram ${m}% do preço depois dos ingredientes e da embalagem`;
+  let comparacao;
+  if (m > t) comparacao = `acima da média dos seus produtos (${t}%)`;
+  else if (m < t) comparacao = `abaixo da média dos seus produtos (${t}%)`;
+  else comparacao = `igual à média dos seus produtos (${t}%)`;
+  switch (item.classificacao) {
+    case 'Estrela':
+      return `Vendeu bem (${un}) e ${sobra}, ${comparacao}. Continue investindo nele!`;
+    case 'Cavalo de Batalha':
+      return `Vendeu bem (${un}), mas ${sobra}, ${comparacao}. Tente reduzir custos ou subir o preço aos poucos.`;
+    case 'Quebra-Cabeça':
+      return `Vendeu pouco (${un}), mas ${sobra}, ${comparacao}. Divulgue mais ou crie combos com ele.`;
+    default:
+      return `Vendeu pouco (${un}) e ${sobra}, ${comparacao}. Vale ajustar a receita ou o preço; se continuar parado, pense em tirar do cardápio.`;
+  }
+}

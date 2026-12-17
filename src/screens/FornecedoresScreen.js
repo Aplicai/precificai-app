@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, safeNum } from '../utils/calculations';
@@ -157,7 +157,7 @@ export default function FornecedoresScreen({ navigation }) {
                     </Text>
                     {item.isCheapest && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
-                        <Feather name="check-circle" size={9} color={colors.success} />
+                        <Icon name="check-circle" size={9} color={colors.success} />
                         <Text style={{ fontSize: 10, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.success }}>Melhor preço</Text>
                       </View>
                     )}
@@ -170,7 +170,7 @@ export default function FornecedoresScreen({ navigation }) {
             </View>
             {group.monthlySaving > 0 && (
               <View style={[styles.tipRow, { marginTop: 4, borderRadius: borderRadius.sm }]}>
-                <Feather name="info" size={12} color={colors.accent} />
+                <Icon name="info" size={12} color={colors.accent} />
                 <Text style={styles.tipText}>
                   Comprando de "{group.cheapestMarca}", você economiza {formatCurrency(group.monthlySaving)}/{group.unidadeLabel}
                 </Text>
@@ -205,7 +205,7 @@ export default function FornecedoresScreen({ navigation }) {
                 accessibilityLabel={`Filtrar por ${item.nome}${isActive ? ' (selecionado)' : ''}`}
               >
                 {item.id === null ? (
-                  <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+                  <Icon name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
                 ) : (
                   <View style={[styles.chipDot, { backgroundColor: isActive ? '#fff' : chipColor }]} />
                 )}
@@ -228,7 +228,7 @@ export default function FornecedoresScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Tentar carregar fornecedores novamente"
         >
-          <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
         </TouchableOpacity>
       ) : null}
@@ -245,7 +245,7 @@ export default function FornecedoresScreen({ navigation }) {
         {/* Total savings summary */}
         <View style={styles.savingsCard}>
           <View style={styles.savingsIcon}>
-            <Feather name="trending-down" size={20} color={colors.success} />
+            <Icon name="trending-down" size={20} color={colors.success} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.savingsLabel}>Ingredientes com opção mais barata</Text>
@@ -268,7 +268,7 @@ export default function FornecedoresScreen({ navigation }) {
           groups.map((group, gi) => (
             <View key={gi} style={styles.groupCard}>
               <View style={styles.groupHeader}>
-                <Feather name="package" size={14} color={colors.primary} />
+                <Icon name="package" size={14} color={colors.primary} />
                 <Text style={styles.groupTitle} numberOfLines={1}>{group.baseName}</Text>
                 {group.monthlySaving > 0 && (
                   <View style={styles.savingBadge}>
@@ -294,7 +294,7 @@ export default function FornecedoresScreen({ navigation }) {
                     <Text style={styles.itemMarca} numberOfLines={1}>{item.marca}</Text>
                     {item.isCheapest && (
                       <View style={styles.cheapestBadge}>
-                        <Feather name="check-circle" size={10} color={colors.success} />
+                        <Icon name="check-circle" size={10} color={colors.success} />
                         <Text style={styles.cheapestText}>Melhor preço</Text>
                       </View>
                     )}
@@ -303,14 +303,14 @@ export default function FornecedoresScreen({ navigation }) {
                     <Text style={[styles.itemPreco, item.isCheapest && styles.itemPrecoCheapest]}>
                       {formatCurrency(item.preco_por_kg)}/{item.unidade_medida === 'un' ? 'un' : 'kg'}
                     </Text>
-                    <Feather name="edit-2" size={14} color={colors.textSecondary} />
+                    <Icon name="edit-2" size={14} color={colors.textSecondary} />
                   </View>
                 </TouchableOpacity>
               ))}
 
               {group.monthlySaving > 0 && (
                 <View style={styles.tipRow}>
-                  <Feather name="info" size={12} color={colors.accent} />
+                  <Icon name="info" size={12} color={colors.accent} />
                   <Text style={styles.tipText}>
                     Comprando de "{group.cheapestMarca}", você economiza {formatCurrency(group.monthlySaving)}/{group.unidadeLabel}
                   </Text>

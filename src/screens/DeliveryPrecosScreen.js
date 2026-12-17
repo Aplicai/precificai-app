@@ -3,6 +3,7 @@ import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Alert } from 'rea
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
 import SearchBar from '../components/SearchBar';
@@ -564,12 +565,12 @@ export default function DeliveryPrecosScreen() {
             accessibilityRole="button"
             accessibilityLabel="Salvar como preço oficial desta plataforma"
           >
-            <Feather name="check" size={14} color="#fff" />
+            <Icon name="check" size={14} color="#fff" />
           </TouchableOpacity>
         )}
         {temSalvo && textoDigitado === undefined && (
           <View style={{ paddingHorizontal: 4 }} accessibilityLabel="Preço salvo">
-            <Feather name="check-circle" size={14} color={colors.success} />
+            <Icon name="check-circle" size={14} color={colors.success} />
           </View>
         )}
       </View>
@@ -583,7 +584,7 @@ export default function DeliveryPrecosScreen() {
     return (
       <View key={plat.id} style={styles.platformRow}>
         <View style={styles.platHeader}>
-          <Feather name="smartphone" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
+          <Icon name="smartphone" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
           <Text style={styles.platName}>{plat.plataforma}</Text>
           <Chip
             label={`${plat.taxa_plataforma}%`}
@@ -625,20 +626,20 @@ export default function DeliveryPrecosScreen() {
               ? `Preço inviável em ${plat.plataforma} — toque para ver detalhes e dicas`
               : `Venda com prejuízo em ${plat.plataforma} — toque para ver detalhes e dicas`}
           >
-            <Feather name="alert-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
+            <Icon name="alert-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
             <Text style={styles.inviavelBannerText}>
               {inviavel
                 ? 'Taxa cobre/excede o preço — toque para ver dicas'
                 : `Prejuízo de ${formatCurrency(Math.abs(lucro))} — toque para ver dicas`}
             </Text>
-            <Feather name="chevron-right" size={12} color={colors.error} style={{ marginLeft: 4 }} />
+            <Icon name="chevron-right" size={12} color={colors.error} style={{ marginLeft: 4 }} />
           </TouchableOpacity>
         )}
 
         {/* APP-27/27b: validação automática delivery vs balcão + viabilidade da fórmula */}
         {sugDelivery?.validacao && !sugDelivery.validacao.ok && (
           <View style={[styles.inviavelBanner, { backgroundColor: colors.error + '14' }]}>
-            <Feather name="x-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
+            <Icon name="x-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
             <Text style={styles.inviavelBannerText}>{sugDelivery.validacao.mensagem}</Text>
           </View>
         )}
@@ -722,13 +723,13 @@ export default function DeliveryPrecosScreen() {
 
         <View style={styles.breakdownRow}>
           <View style={styles.breakdownChip}>
-            <Feather name="dollar-sign" size={8} color={colors.textSecondary} style={{ marginRight: 2 }} />
+            <Icon name="dollar-sign" size={8} color={colors.textSecondary} style={{ marginRight: 2 }} />
             <Text style={styles.breakdownChipText}>
               {item.embDeliveryCusto > 0 ? 'Custo no delivery' : 'Custo'} {formatCurrency(custoUn)}
             </Text>
           </View>
           <View style={styles.breakdownChip}>
-            <Feather name="percent" size={8} color={colors.textSecondary} style={{ marginRight: 2 }} />
+            <Icon name="percent" size={8} color={colors.textSecondary} style={{ marginRight: 2 }} />
             <Text style={styles.breakdownChipText}>Taxa {formatCurrency(taxaPlatValor)}</Text>
           </View>
           {comissaoApp > 0 && (
@@ -753,7 +754,7 @@ export default function DeliveryPrecosScreen() {
           )}
           {descontoValor > 0 && (
             <View style={styles.breakdownChip}>
-              <Feather name="tag" size={8} color={colors.textSecondary} style={{ marginRight: 2 }} />
+              <Icon name="tag" size={8} color={colors.textSecondary} style={{ marginRight: 2 }} />
               <Text style={styles.breakdownChipText}>Desc. {formatCurrency(descontoValor)}</Text>
             </View>
           )}
@@ -773,7 +774,7 @@ export default function DeliveryPrecosScreen() {
       {/* D-25: cabeçalho educativo explicando como funciona o preço delivery */}
       <View style={styles.eduCard}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-          <Feather name="info" size={14} color={colors.primary} style={{ marginRight: 6 }} />
+          <Icon name="info" size={14} color={colors.primary} style={{ marginRight: 6 }} />
           <Text style={styles.eduTitle}>Como o preço delivery é calculado</Text>
         </View>
         <Text style={styles.eduText}>
@@ -790,7 +791,7 @@ export default function DeliveryPrecosScreen() {
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <Feather name="alert-triangle" size={14} color={colors.error} style={{ marginRight: 6 }} />
+          <Icon name="alert-triangle" size={14} color={colors.error} style={{ marginRight: 6 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
           <TouchableOpacity
             onPress={loadData}
@@ -808,7 +809,7 @@ export default function DeliveryPrecosScreen() {
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
             <View style={[styles.summaryIconCircle, { backgroundColor: (summaryStats.lucroMedio >= 0 ? colors.success : colors.error) + '14' }]}>
-              <Feather name="trending-up" size={14} color={summaryStats.lucroMedio >= 0 ? colors.success : colors.error} />
+              <Icon name="trending-up" size={14} color={summaryStats.lucroMedio >= 0 ? colors.success : colors.error} />
             </View>
             <Text style={[styles.summaryValue, { color: summaryStats.lucroMedio >= 0 ? colors.success : colors.error }]}>
               {formatCurrency(summaryStats.lucroMedio)}
@@ -817,7 +818,7 @@ export default function DeliveryPrecosScreen() {
           </View>
           <View style={styles.summaryItem}>
             <View style={[styles.summaryIconCircle, { backgroundColor: (summaryStats.negativos > 0 ? colors.error : colors.success) + '14' }]}>
-              <Feather name="alert-triangle" size={14} color={summaryStats.negativos > 0 ? colors.error : colors.success} />
+              <Icon name="alert-triangle" size={14} color={summaryStats.negativos > 0 ? colors.error : colors.success} />
             </View>
             <Text style={[styles.summaryValue, { color: summaryStats.negativos > 0 ? colors.error : colors.success }]}>
               {summaryStats.negativos}
@@ -826,7 +827,7 @@ export default function DeliveryPrecosScreen() {
           </View>
           <View style={styles.summaryItem}>
             <View style={[styles.summaryIconCircle, { backgroundColor: colors.primary + '14' }]}>
-              <Feather name="package" size={14} color={colors.primary} />
+              <Icon name="package" size={14} color={colors.primary} />
             </View>
             <Text style={styles.summaryValue}>{allItems.length}</Text>
             <Text style={styles.summaryLabel}>Itens</Text>
@@ -888,11 +889,11 @@ export default function DeliveryPrecosScreen() {
                     >
                       <View style={[styles.sectionDot, { backgroundColor: catColor }]} />
                       {isCombo && (
-                        <Feather name="gift" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
+                        <Icon name="gift" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
                       )}
                       <Text style={styles.sectionTitle}>{group.nome}</Text>
                       <Text style={styles.sectionCount}>{group.items.length}</Text>
-                      <Feather
+                      <Icon
                         name={isExpanded ? 'chevron-down' : 'chevron-right'}
                         size={14}
                         color={colors.disabled}
@@ -957,7 +958,7 @@ export default function DeliveryPrecosScreen() {
                             <View style={styles.itemBadgeArea}>
                               {item.tipo === 'combo' && (
                                 <View style={styles.comboBadge}>
-                                  <Feather name="gift" size={8} color={colors.textLight} style={{ marginRight: 2 }} />
+                                  <Icon name="gift" size={8} color={colors.textLight} style={{ marginRight: 2 }} />
                                   <Text style={styles.comboBadgeText}>combo</Text>
                                 </View>
                               )}
@@ -968,7 +969,7 @@ export default function DeliveryPrecosScreen() {
                                 style={styles.margemBadge}
                                 textStyle={styles.margemBadgeText}
                                 icon={(
-                                  <Feather
+                                  <Icon
                                     name={margem >= 30 ? 'trending-up' : 'trending-down'}
                                     size={9}
                                     color={margem >= 30 ? colors.success : colors.warning}
@@ -977,7 +978,7 @@ export default function DeliveryPrecosScreen() {
                               />
                             </View>
 
-                            <Feather
+                            <Icon
                               name={isItemExpanded ? 'chevron-down' : 'chevron-right'}
                               size={14}
                               color={colors.disabled}
@@ -1010,7 +1011,7 @@ export default function DeliveryPrecosScreen() {
           onPress={() => setShowLegend(!showLegend)}
           activeOpacity={0.7}
         >
-          <Feather
+          <Icon
             name={showLegend ? 'chevron-down' : 'chevron-right'}
             size={13}
             color={colors.textSecondary}

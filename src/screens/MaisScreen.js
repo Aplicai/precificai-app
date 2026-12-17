@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import useFeatureFlag from '../hooks/useFeatureFlag';
 import useFeatureFlags from '../hooks/useFeatureFlags';
 import usePersistedState from '../hooks/usePersistedState';
@@ -77,7 +78,7 @@ const MENU_GROUPS = [
         hint: 'Produtos vendidos juntos',
         icon: 'layers',
         set: 'feather',
-        tab: 'Produtos',
+        // 17/12/2026: abre dentro do Mais (a barra continua acendendo "Mais").
         screen: 'CombosScreen',
       },
       {
@@ -246,7 +247,7 @@ export default function MaisScreen({ navigation }) {
                     {item.set === 'material' ? (
                       <MaterialCommunityIcons name={item.icon} size={22} color={c} style={styles.rowIcon} />
                     ) : (
-                      <Feather name={item.icon} size={20} color={c} style={styles.rowIcon} />
+                      <Icon name={item.icon} size={20} color={c} style={styles.rowIcon} />
                     )}
                     <View style={styles.rowBody}>
                       <View style={styles.rowTitleLine}>
@@ -261,7 +262,7 @@ export default function MaisScreen({ navigation }) {
                         <Text style={styles.rowHint} numberOfLines={1}>{item.hint}</Text>
                       ) : null}
                     </View>
-                    <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+                    <Icon name="chevron-right" size={18} color={colors.textSecondary} />
                   </TouchableOpacity>
                 );
               })}
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: {
     // Sessão 28 — paddingBottom 40→100 (BottomTab clearance mobile)
-    padding: spacing.md, paddingBottom: 100,
+    padding: spacing.md, paddingHorizontal: layout.screenX, paddingTop: spacing.lg, paddingBottom: 100,
     maxWidth: 720, alignSelf: 'center', width: '100%',
   },
   // Nome do grupo: legenda discreta acima da caixa (padrão Ajustes do iPhone).

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, TextInput, Platform, ActivityIndicator } from 'react-native';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import Constants from 'expo-constants';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { abrirTutorial } from '../utils/tutorialBus';
 import { CAPITULOS, ORDEM_CAPITULOS, TUTORIAL_TITULO, TUTORIAL_DURACAO, formatarTempo } from '../config/tutorial';
@@ -292,7 +292,7 @@ export default function SuporteScreen({ navigation, route }) {
           accessibilityLabel="Assistir o vídeo de primeiros passos"
         >
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name="play" size={24} color="#fff" />
+            <Icon name="play" size={24} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 2 }}>
@@ -314,7 +314,7 @@ export default function SuporteScreen({ navigation, route }) {
             >
               <Text style={{ width: 36, fontSize: 12, fontFamily: fontFamily.bold, color: colors.primary }}>{formatarTempo(CAPITULOS[k].t)}</Text>
               <Text style={{ flex: 1, fontSize: 13, color: colors.text }}>{CAPITULOS[k].titulo}</Text>
-              <Feather name="play-circle" size={14} color={colors.textSecondary} />
+              <Icon name="play-circle" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           ))}
         </View>
@@ -334,7 +334,7 @@ export default function SuporteScreen({ navigation, route }) {
           accessibilityRole="button"
           accessibilityLabel="Ir para a caixa de sugestão e mensagem"
         >
-          <Feather name="mail" size={16} color={colors.primary} />
+          <Icon name="mail" size={16} color={colors.primary} />
           <Text style={{ fontSize: 13, color: colors.primary, fontFamily: fontFamily.semiBold }}>Enviar e-mail · resposta em até 1 dia útil</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -352,14 +352,14 @@ export default function SuporteScreen({ navigation, route }) {
 
       {linkError && (
         <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-          <Feather name="alert-circle" size={16} color="#dc2626" />
+          <Icon name="alert-circle" size={16} color="#dc2626" />
           <Text style={styles.errorBannerText}>{linkError}</Text>
         </View>
       )}
 
       {/* Search bar */}
       <View style={styles.searchBar}>
-        <Feather name="search" size={16} color={colors.textSecondary} />
+        <Icon name="search" size={16} color={colors.textSecondary} />
         <TextInput
           style={[styles.searchInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
           placeholder="Buscar nas perguntas frequentes..."
@@ -375,7 +375,7 @@ export default function SuporteScreen({ navigation, route }) {
             accessibilityRole="button"
             accessibilityLabel="Limpar busca"
           >
-            <Feather name="x" size={16} color={colors.textSecondary} />
+            <Icon name="x" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
       </View>
@@ -385,7 +385,7 @@ export default function SuporteScreen({ navigation, route }) {
       <View style={styles.card}>
         {filteredFaqItems.length === 0 ? (
           <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
-            <Feather name="search" size={32} color={colors.disabled} />
+            <Icon name="search" size={32} color={colors.disabled} />
             <Text style={{ fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: spacing.sm }}>
               Nenhuma pergunta encontrada para "{searchText}"
             </Text>
@@ -396,7 +396,7 @@ export default function SuporteScreen({ navigation, route }) {
               {item.category && (
                 <View style={[styles.faqCategoryRow, index > 0 && { marginTop: spacing.md }]}>
                   <View style={styles.faqCategoryIcon}>
-                    <Feather name={CATEGORY_ICONS[item.category] || 'help-circle'} size={14} color={colors.primary} />
+                    <Icon name={CATEGORY_ICONS[item.category] || 'help-circle'} size={14} color={colors.primary} />
                   </View>
                   <Text style={styles.faqCategory}>
                     {item.category}
@@ -414,7 +414,7 @@ export default function SuporteScreen({ navigation, route }) {
               >
                 <View style={styles.faqHeader}>
                   <Text style={styles.faqQuestion}>{item.question}</Text>
-                  <Feather
+                  <Icon
                     name={expandedFaq === index ? 'chevron-up' : 'chevron-down'}
                     size={18}
                     color={colors.textSecondary}
@@ -448,7 +448,7 @@ export default function SuporteScreen({ navigation, route }) {
         onLayout={(e) => { suggestionBoxY.current = e.nativeEvent.layout.y; }}
       >
         <View style={styles.contactCardHeader}>
-          <Feather name="help-circle" size={20} color={colors.primary} />
+          <Icon name="help-circle" size={20} color={colors.primary} />
           <Text style={styles.contactCardTitle}>Não encontrou sua resposta?</Text>
         </View>
         <Text style={styles.contactCardDesc}>
@@ -463,13 +463,13 @@ export default function SuporteScreen({ navigation, route }) {
           accessibilityLabel="Enviar e-mail para contato@precificaiapp.com"
         >
           <View style={[styles.contactIcon, { backgroundColor: colors.primary + '12' }]}>
-            <Feather name="mail" size={18} color={colors.primary} />
+            <Icon name="mail" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.contactLabel}>E-mail</Text>
             <Text style={styles.contactValue}>contato@precificaiapp.com</Text>
           </View>
-          <Feather name="external-link" size={16} color={colors.textSecondary} />
+          <Icon name="external-link" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
 
         <View style={styles.faqDivider} />
@@ -477,7 +477,7 @@ export default function SuporteScreen({ navigation, route }) {
         {/* Sessão 28.7 — Caixa de sugestões: texto livre → mailto pré-preenchido */}
         <View style={styles.suggestionBox}>
           <View style={styles.suggestionHeader}>
-            <Feather name="message-square" size={16} color={colors.primary} />
+            <Icon name="message-square" size={16} color={colors.primary} />
             <Text style={styles.suggestionTitle}>Tem uma sugestão?</Text>
           </View>
           <Text style={styles.suggestionDesc}>
@@ -511,7 +511,7 @@ export default function SuporteScreen({ navigation, route }) {
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <>
-                  <Feather name="send" size={14} color="#fff" />
+                  <Icon name="send" size={14} color="#fff" />
                   <Text style={styles.suggestionBtnText}>Enviar</Text>
                 </>
               )}
@@ -519,13 +519,13 @@ export default function SuporteScreen({ navigation, route }) {
           </View>
           {suggestionError && (
             <View style={styles.suggestionErrorBox} accessibilityLiveRegion="polite">
-              <Feather name="alert-circle" size={14} color="#dc2626" />
+              <Icon name="alert-circle" size={14} color="#dc2626" />
               <Text style={styles.suggestionErrorText}>{suggestionError}</Text>
             </View>
           )}
           {suggestionSent && (
             <View style={styles.suggestionSuccess} accessibilityLiveRegion="polite">
-              <Feather name="check-circle" size={14} color={colors.success || colors.primary} />
+              <Icon name="check-circle" size={14} color={colors.success || colors.primary} />
               <Text style={styles.suggestionSuccessText}>
                 Sugestão enviada! Nossa equipe lê todas e responde em até 1 dia útil.
               </Text>
@@ -536,7 +536,7 @@ export default function SuporteScreen({ navigation, route }) {
         <View style={styles.faqDivider} />
 
         <View style={styles.responseTimeRow}>
-          <Feather name="clock" size={16} color={colors.success || colors.primary} />
+          <Icon name="clock" size={16} color={colors.success || colors.primary} />
           <Text style={styles.responseTimeText}>Responderemos em até 1 dia útil</Text>
         </View>
       </View>

@@ -5,7 +5,8 @@ import { ROUTE_TITLES } from '../components/web/WebHeader';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text, View, Image, Platform, TouchableOpacity, ActivityIndicator, Dimensions } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, fontFamily } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { parseAssinaturaRetorno, hrefSemParametroAssinatura } from '../utils/assinaturaRetorno';
@@ -15,6 +16,7 @@ import useListDensity from '../hooks/useListDensity';
 import WebLayout from '../components/web/WebLayout';
 import FinanceiroPendenteBanner from '../components/FinanceiroPendenteBanner';
 import AcessoAviso from '../components/AcessoAviso';
+import { ComemoracaoProdutoHost } from '../components/ComemoracaoProduto';
 import { getFinanceiroStatus, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getSetupStatus } from '../utils/setupStatus';
 import { determineInitialRoute, determineInitialRouteSafe } from '../utils/initialRoute';
@@ -150,7 +152,7 @@ const screenOptions = ({ navigation }) => {
       accessibilityRole="button"
       accessibilityLabel="Voltar"
     >
-      <Feather name="chevron-left" size={22} color="#fff" />
+      <Icon name="chevron-left" size={22} color="#fff" />
     </TouchableOpacity>
   ) : undefined,
   // Auditoria Play 12/2026: a logo de 150 dp à direita cortava os títulos em
@@ -198,7 +200,7 @@ function TabIcon({ label, focused, badge, baseSize }) {
       {iconDef.set === 'material' ? (
         <MaterialCommunityIcons name={iconDef.name} size={size} color={color} />
       ) : (
-        <Feather name={iconDef.name} size={size} color={color} />
+        <Icon name={iconDef.name} size={size} color={color} />
       )}
       {badge && (
         <View style={{
@@ -295,7 +297,7 @@ function backToHomeOption(navigation) {
         accessibilityRole="button"
         accessibilityLabel="Voltar para o início"
       >
-        <Feather name="chevron-left" size={22} color="#fff" />
+        <Icon name="chevron-left" size={22} color="#fff" />
       </TouchableOpacity>
     ),
   };
@@ -356,6 +358,9 @@ function DeliveryStack() {
       <Stack.Screen name="DeliveryPrecos" component={DeliveryPrecosScreen} options={{ title: 'Precificação' }} />
       <Stack.Screen name="DeliveryProdutosScreen" component={DeliveryProdutosScreen} options={{ title: 'Produtos Delivery' }} />
       <Stack.Screen name="SimuladorLote" component={SimuladorLoteScreen} options={{ title: 'Simulador em lote' }} />
+      {/* 17/12/2026: Combos aberto pelo "Mais" fica no Mais (antes ia para a pilha de
+          Produtos e a barra acendia "Produtos" com a pessoa vindo do "Mais"). */}
+      <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
     </Stack.Navigator>
   );
 }
@@ -509,7 +514,7 @@ const LAST_MAIS_SCREEN_KEY = 'precificai_last_mais_screen';
 // Ordem segue o fluxo de composição (audit P1-08): Insumos→Preparos→Embalagens→Produtos.
 const VALID_TABS = ['Início', 'Insumos', 'Preparos', 'Embalagens', 'Produtos', 'Mais'];
 
-function MainTabs({ route }) {
+function MainTabs({ route, navigation: rootNavigation }) {
   const savedTab = route.params?.initialTab;
   const [finPendente, setFinPendente] = useState(false);
   // Badge do 'Mais' segue o mesmo broadcast do banner (sem esperar o throttle de 5s).
@@ -595,17 +600,21 @@ function MainTabs({ route }) {
         // o usuário esperava voltar pra MaisMain. Antes o popToTop em setTimeout
         // não estava funcionando confiavelmente. Agora navegamos explicitamente
         // pra screen inicial do stack via { screen: initialRouteName }.
+        // 17/12/2026: também quando a pilha tem UMA tela que não é a inicial
+        // (ex.: Início → Financeiro monta o Mais só com [FinanceiroMain]); antes
+        // o toque em "Mais" reabria a última ferramenta em vez da lista.
         tabPress: (e) => {
           const state = navigation.getState();
           const tab = state.routes.find(r => r.name === route.name);
-          if (tab?.state && tab.state.index > 0) {
+          const inner = tab?.state;
+          const initialScreen = inner?.routeNames && inner.routeNames[0];
+          const foraDoInicio = !!inner && (inner.index > 0 || (initialScreen && inner.routes?.[0]?.name !== initialScreen));
+          if (foraDoInicio && initialScreen) {
             e.preventDefault();
-            const initialScreen = tab.state.routeNames && tab.state.routeNames[0];
-            if (initialScreen) {
-              navigation.navigate(route.name, { screen: initialScreen });
-            } else {
-              navigation.navigate(route.name);
+            if (inner.key) {
+              navigation.dispatch({ ...CommonActions.reset({ index: 0, routes: [{ name: initialScreen }] }), target: inner.key });
             }
+            navigation.navigate(route.name);
           }
         },
       })}
@@ -634,7 +643,13 @@ function MainTabs({ route }) {
 
   // Janela de assinatura (só leitura, pagamento vencido, tentativa de gravar):
   // uma instância só, fora das stacks.
-  const popupPagamento = <AcessoAviso modo="popup" />;
+  // + comemoração do 2º/3º produto (src/components/ComemoracaoProduto.js).
+  const popupPagamento = (
+    <>
+      <AcessoAviso modo="popup" />
+      <ComemoracaoProdutoHost navigation={rootNavigation} />
+    </>
+  );
 
   if (isDesktop) {
     // UX audit 09/09: até o Tab.Navigator publicar seu estado no pai, WebHeader e
@@ -703,14 +718,18 @@ function AppContent() {
       setRouteError(err);
     });
     // Load last active tab
-    AsyncStorage.getItem(LAST_TAB_KEY).then(tab => {
-      if (tab && VALID_TABS.includes(tab)) setSavedTab(tab);
-    }).catch(() => {});
     // Sessão 28.X — restaurar screen interno do MaisStack para que refresh
     // em telas como /Configuracoes não caia em MaisMain. O valor é lido pelo
     // MaisStack via module-level var no momento do mount (initialRouteName).
-    AsyncStorage.getItem(LAST_MAIS_SCREEN_KEY).then(screen => {
-      if (screen && RESTORABLE_MAIS_SCREENS.has(screen)) {
+    // 17/12/2026: só no navegador e só quando o app reabre JÁ na aba Mais
+    // (F5 numa ferramenta). Antes, abrindo no Início, o 1º toque em "Mais"
+    // reabria a última ferramenta (Financeiro/Delivery) em vez da lista.
+    Promise.all([
+      AsyncStorage.getItem(LAST_TAB_KEY).catch(() => null),
+      AsyncStorage.getItem(LAST_MAIS_SCREEN_KEY).catch(() => null),
+    ]).then(([tab, screen]) => {
+      if (tab && VALID_TABS.includes(tab)) setSavedTab(tab);
+      if (Platform.OS === 'web' && tab === 'Mais' && screen && RESTORABLE_MAIS_SCREENS.has(screen)) {
         __pendingMaisRestore = screen;
       }
     }).catch(() => {});
@@ -725,7 +744,7 @@ function AppContent() {
         flex: 1, backgroundColor: colors.background,
         justifyContent: 'center', alignItems: 'center', padding: 24,
       }}>
-        <Feather name="alert-circle" size={36} color={colors.warning || colors.primary} />
+        <Icon name="alert-circle" size={36} color={colors.warning || colors.primary} />
         <Text style={{
           marginTop: 12, fontSize: 16, color: colors.text,
           textAlign: 'center', fontFamily: fontFamily.semiBold,

@@ -13,7 +13,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Linking, Share } from 'react-native';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency } from '../utils/calculations';
@@ -185,12 +185,12 @@ export default function TabelaPrecosScreen({ navigation, route }) {
       <View style={styles.coluna}>
         {!pronta && navigation.canGoBack() ? (
           <TouchableOpacity style={styles.voltar} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Voltar">
-            <Feather name="arrow-left" size={18} color={colors.primary} style={{ marginRight: 6 }} />
+            <Icon name="arrow-left" size={18} color={colors.primary} style={{ marginRight: 6 }} />
             <Text style={styles.linkTexto}>Voltar</Text>
           </TouchableOpacity>
         ) : null}
 
-        {pronta ? <View style={styles.selo}><Feather name="award" size={14} color={colors.primary} style={{ marginRight: 6 }} /><Text style={styles.seloTexto}>{escada.meta} de {escada.meta} preços</Text></View> : null}
+        {pronta ? <View style={styles.selo}><Icon name="award" size={14} color={colors.primary} style={{ marginRight: 6 }} /><Text style={styles.seloTexto}>{escada.meta} de {escada.meta} preços</Text></View> : null}
         <Text style={styles.titulo}>{pronta ? 'Sua tabela de preços está pronta' : 'Sua tabela de preços'}</Text>
         <Text style={styles.subtitulo}>Mande para seus clientes no WhatsApp ou copie e cole onde quiser.</Text>
 
@@ -223,11 +223,11 @@ export default function TabelaPrecosScreen({ navigation, route }) {
             </View>
 
             <TouchableOpacity style={[styles.botao, styles.botaoWhats]} onPress={enviarWhatsApp} accessibilityRole="button">
-              <Feather name="send" size={18} color="#fff" style={{ marginRight: 8 }} />
+              <Icon name="send" size={18} color="#fff" style={{ marginRight: 8 }} />
               <Text style={styles.botaoTexto}>Enviar no WhatsApp</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.botaoSecundario} onPress={copiarTabela} accessibilityRole="button">
-              <Feather name="copy" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+              <Icon name="copy" size={16} color={colors.primary} style={{ marginRight: 8 }} />
               <Text style={styles.botaoSecundarioTexto}>Copiar</Text>
             </TouchableOpacity>
           </>
@@ -235,7 +235,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
 
         {instalar && celular ? (
           <View style={styles.aviso}>
-            <Feather name="smartphone" size={18} color={colors.primary} style={{ marginRight: spacing.sm, marginTop: 2 }} />
+            <Icon name="smartphone" size={18} color={colors.primary} style={{ marginRight: spacing.sm, marginTop: 2 }} />
             <View style={{ flex: 1 }}>
               <Text style={styles.avisoTexto}>Salve o app para atualizar sua tabela quando os preços mudarem.</Text>
               {instalarAjuda ? <Text style={styles.avisoAjuda}>{instalarAjuda}</Text> : (
@@ -250,7 +250,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
         {celular ? (
           <View style={styles.computador}>
             <View style={styles.computadorTopo}>
-              <Feather name="monitor" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
+              <Icon name="monitor" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
               <Text style={styles.computadorTitulo}>No computador você vê tudo</Text>
             </View>
             <Text style={styles.cartaoTexto}>Painel completo, relatórios e a receita com cada ingrediente, numa tela maior. Entre com o mesmo e-mail em {LINK_APP.replace('https://', '')}.</Text>
@@ -272,7 +272,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
 
         <TouchableOpacity style={styles.painel} onPress={irParaPainel} accessibilityRole="button">
           <Text style={styles.painelTexto}>Ir para o painel</Text>
-          <Feather name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
+          <Icon name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
         </TouchableOpacity>
       </View>
     </ScrollView>

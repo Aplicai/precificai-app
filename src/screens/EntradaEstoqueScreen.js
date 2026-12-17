@@ -11,7 +11,7 @@ import {
   ActivityIndicator, Alert, Platform,
 } from 'react-native';
 import { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { registrarEntrada } from '../services/estoque';
@@ -173,7 +173,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         {loadError && (
           <View style={styles.errorBanner}>
-            <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+            <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
             <Text style={styles.errorBannerText}>{loadError}</Text>
             <TouchableOpacity onPress={carregar} style={styles.errorBannerBtn} activeOpacity={0.7}>
               <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -207,7 +207,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
 
         {itemSelecionado && Number(itemSelecionado.custo_medio) > 0 && (
           <View style={styles.infoBox}>
-            <Feather name="info" size={14} color={colors.info} />
+            <Icon name="info" size={14} color={colors.info} />
             <Text style={styles.infoText}>
               Custo médio atual: {formatCurrency(Number(itemSelecionado.custo_medio))}/{unidade}
             </Text>
@@ -268,7 +268,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Feather name="check" size={18} color="#fff" />
+              <Icon name="check" size={18} color="#fff" />
               <Text style={styles.btnPrimaryText}>Registrar entrada</Text>
             </>
           )}

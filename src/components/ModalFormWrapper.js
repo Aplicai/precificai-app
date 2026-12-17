@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Pressable, KeyboardAvoidingView } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -42,7 +42,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
             accessibilityRole="button"
             accessibilityLabel="Voltar"
           >
-            <Feather name="arrow-left" size={iconSize} color={colors.textLight} />
+            <Icon name="arrow-left" size={iconSize} color={colors.textLight} />
           </TouchableOpacity>
           <Text style={[styles.mobileTitle, { fontSize: titleFontSize }]} numberOfLines={1}>{title}</Text>
           <View style={{ width: backBtnDim }} />
@@ -74,7 +74,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
         <View style={styles.desktopHeader}>
           <Text style={styles.desktopTitle} numberOfLines={1}>{title}</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Fechar">
-            <Feather name="x" size={20} color={colors.textSecondary} />
+            <Icon name="x" size={20} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
         <View style={{ flex: 1 }}>

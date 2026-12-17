@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -61,7 +61,7 @@ export default function InfoToast({
       style={[styles.wrap, { opacity, transform: [{ translateY }] }]}
     >
       <View style={styles.toast}>
-        <Feather name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />
+        <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />
         <Text style={styles.message} numberOfLines={3}>{message}</Text>
       </View>
     </Animated.View>

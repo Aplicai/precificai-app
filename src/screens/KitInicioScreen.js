@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, Platform, Modal } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from '../database/database';
 import { clearQueryCache } from '../database/supabaseDb';
@@ -819,7 +820,7 @@ export default function KitInicioScreen({ navigation, route }) {
             onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.replace('ProfileSetup')}
             activeOpacity={0.7}
           >
-            <Feather name="arrow-left" size={18} color={colors.primary} />
+            <Icon name="arrow-left" size={18} color={colors.primary} />
             <Text style={styles.backBtnText}>Voltar</Text>
           </TouchableOpacity>
         )}
@@ -827,7 +828,7 @@ export default function KitInicioScreen({ navigation, route }) {
         {/* Sessão 28.9 — Header limpo, alinhado com padrão dos modais (icon circle + título à esquerda) */}
         <View style={styles.pageHeader}>
           <View style={styles.pageHeaderIcon}>
-            <Feather name="zap" size={20} color={colors.primary} />
+            <Icon name="zap" size={20} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.pageHeaderTitle}>Kit de Início Rápido</Text>
@@ -844,7 +845,7 @@ export default function KitInicioScreen({ navigation, route }) {
             kit só adiciona — o aviso antigo dizia que sempre apagava. */}
         {avisoApagar ? (
           <View style={styles.warningCard}>
-            <Feather name="alert-triangle" size={16} color={colors.warning} />
+            <Icon name="alert-triangle" size={16} color={colors.warning} />
             <Text style={styles.warningText}>{avisoApagar}</Text>
           </View>
         ) : null}
@@ -867,7 +868,7 @@ export default function KitInicioScreen({ navigation, route }) {
                 Cadastre seus próprios ingredientes e produtos do zero. Você pode carregar o kit depois em Configurações.
               </Text>
             </View>
-            <Feather name="arrow-right" size={18} color={colors.primary} />
+            <Icon name="arrow-right" size={18} color={colors.primary} />
           </TouchableOpacity>
         )}
 
@@ -877,7 +878,7 @@ export default function KitInicioScreen({ navigation, route }) {
           {SEGMENTOS.map(seg => {
             const iconDef = SEGMENT_ICONS[seg.key];
             const isSelected = selected === seg.key;
-            const IconComp = iconDef.set === 'material' ? MaterialCommunityIcons : Feather;
+            const IconComp = iconDef.set === 'material' ? MaterialCommunityIcons : Icon;
             const hasFullKit = !!(PRODUTOS_POR_SEGMENTO[seg.key] && PRODUTOS_POR_SEGMENTO[seg.key].length > 0);
 
             return (
@@ -895,14 +896,14 @@ export default function KitInicioScreen({ navigation, route }) {
                   <Text style={styles.segDesc} numberOfLines={2}>{seg.desc}</Text>
                   {hasFullKit && (
                     <View style={styles.segBadgeFull}>
-                      <Feather name="check" size={9} color="#fff" />
+                      <Icon name="check" size={9} color="#fff" />
                       <Text style={styles.segBadgeFullText}>Kit completo</Text>
                     </View>
                   )}
                 </View>
                 {isSelected && (
                   <View style={styles.segCheckCircle}>
-                    <Feather name="check" size={12} color="#fff" />
+                    <Icon name="check" size={12} color="#fff" />
                   </View>
                 )}
               </TouchableOpacity>
@@ -944,7 +945,7 @@ export default function KitInicioScreen({ navigation, route }) {
             </View>
             {/* Aviso forte: preços vêm zerados, user precisa atualizar */}
             <View style={styles.precoZeroWarning}>
-              <Feather name="alert-triangle" size={14} color="#B45309" />
+              <Icon name="alert-triangle" size={14} color="#B45309" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.precoZeroTitle}>Atenção: preços vêm em R$ 0,00</Text>
                 <Text style={styles.precoZeroDesc}>
@@ -995,7 +996,7 @@ export default function KitInicioScreen({ navigation, route }) {
                 backgroundColor: sobrescrever ? '#DC2626' : '#fff',
                 alignItems: 'center', justifyContent: 'center', marginTop: 2,
               }}>
-                {sobrescrever && <Feather name="check" size={14} color="#fff" />}
+                {sobrescrever && <Icon name="check" size={14} color="#fff" />}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: sobrescrever ? '#991B1B' : '#111827' }}>
@@ -1027,7 +1028,7 @@ export default function KitInicioScreen({ navigation, route }) {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <>
-                <Feather name={selected === 'outro' ? 'arrow-right' : 'download'} size={18} color="#fff" />
+                <Icon name={selected === 'outro' ? 'arrow-right' : 'download'} size={18} color="#fff" />
                 <Text style={styles.aplicarBtnText}>
                   {selected === 'outro' ? 'Começar do zero' : `Aplicar Kit ${segmentoInfo?.label}`}
                 </Text>
@@ -1044,7 +1045,7 @@ export default function KitInicioScreen({ navigation, route }) {
             {progressStep === 'sucesso' ? (
               <>
                 <View style={styles.progressIconCircle}>
-                  <Feather name="check" size={28} color="#fff" />
+                  <Icon name="check" size={28} color="#fff" />
                 </View>
                 <Text style={styles.progressTitle}>Kit aplicado!</Text>
                 <Text style={styles.progressMsg}>{progressMsg}</Text>
@@ -1074,7 +1075,7 @@ export default function KitInicioScreen({ navigation, route }) {
                 </View>
                 {/* Aviso forte: precisa atualizar preços */}
                 <View style={styles.sucessoWarning}>
-                  <Feather name="alert-triangle" size={16} color="#B45309" />
+                  <Icon name="alert-triangle" size={16} color="#B45309" />
                   <Text style={styles.sucessoWarningText}>
                     <Text style={{ fontFamily: fontFamily.bold }}>Próximo passo:</Text>{' '}
                     abra cada ingrediente e cadastre o valor pago real do seu fornecedor. Sem isso, custos e margens vão ficar zerados.
@@ -1094,7 +1095,7 @@ export default function KitInicioScreen({ navigation, route }) {
                     accessibilityRole="button"
                     accessibilityLabel="Ver meu primeiro produto"
                   >
-                    <Feather name="eye" size={15} color="#fff" />
+                    <Icon name="eye" size={15} color="#fff" />
                     <Text style={styles.sucessoBtnPrimaryText}>
                       {firstProdutoId ? 'Ver meu primeiro produto' : 'Criar meu primeiro produto'}
                     </Text>
@@ -1112,7 +1113,7 @@ export default function KitInicioScreen({ navigation, route }) {
                       onPress={() => { setProgressStep(null); irParaInsumos(); }}
                       activeOpacity={0.7}
                     >
-                      <Feather name="edit-3" size={13} color={colors.textSecondary} />
+                      <Icon name="edit-3" size={13} color={colors.textSecondary} />
                       <Text style={styles.sucessoBtnSecondaryText}>Atualizar preços</Text>
                     </TouchableOpacity>
                   </View>
@@ -1148,7 +1149,7 @@ export default function KitInicioScreen({ navigation, route }) {
                           isActive && styles.progressStepDotActive,
                         ]}>
                           {isDone ? (
-                            <Feather name="check" size={10} color="#fff" />
+                            <Icon name="check" size={10} color="#fff" />
                           ) : isActive ? (
                             <View style={styles.progressStepInner} />
                           ) : null}

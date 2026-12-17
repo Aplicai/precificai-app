@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Modal, Image } from 'react-native';
-import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, ScrollView, Modal } from 'react-native';
+import { AuthTela, LinkAbaixo, authStyles } from '../components/AuthLayout';
 import { useTopoSeguro } from '../components/TelaSemCabecalho';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import useListDensity from '../hooks/useListDensity';
@@ -182,7 +183,7 @@ export default function RegisterScreen({ navigation }) {
         <View style={styles.innerCenter}>
           <View style={styles.card}>
             <View style={styles.successIconCircle}>
-              <Feather name="mail" size={28} color={colors.primary} />
+              <Icon name="mail" size={28} color={colors.primary} />
             </View>
             <Text style={styles.cardTitle}>Verifique seu email</Text>
             <Text style={styles.successText}>
@@ -208,7 +209,7 @@ export default function RegisterScreen({ navigation }) {
               ) : (
                 <>
                   <Text style={styles.primaryBtnText}>{confirmaForaDoApp ? 'Já confirmei, ir para entrar' : 'Já confirmei, entrar'}</Text>
-                  <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                  <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
                 </>
               )}
             </TouchableOpacity>
@@ -218,70 +219,86 @@ export default function RegisterScreen({ navigation }) {
     );
   }
 
+  const termos = (
+    <Text style={authStyles.termos}>
+      Ao continuar, você aceita os{' '}
+      <Text style={authStyles.termosLink} onPress={() => setShowTerms(true)} accessibilityRole="link">Termos de Uso</Text>
+      {' '}e a{' '}
+      <Text style={authStyles.termosLink} onPress={() => setShowPrivacy(true)} accessibilityRole="link">Política de Privacidade</Text>.
+    </Text>
+  );
+
+  const erroBox = error ? (
+    <View style={styles.errorBox}>
+      <Icon name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
+      <Text style={styles.errorText}>{error}</Text>
+    </View>
+  ) : null;
+
+  const botaoGoogle = (
+    <TouchableOpacity
+      style={[styles.googleBtn, googleDisabled && styles.googleBtnDisabled]}
+      onPress={handleGoogleSignup}
+      disabled={googleDisabled}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel="Continuar com Google"
+      accessibilityState={{ disabled: googleDisabled }}
+    >
+      {googleLoading ? (
+        <ActivityIndicator color="#3c4043" size="small" />
+      ) : (
+        <>
+          <MaterialCommunityIcons name="google" size={18} color="#4285F4" style={{ marginRight: 10 }} />
+          <Text style={styles.googleBtnText}>Continuar com Google</Text>
+        </>
+      )}
+    </TouchableOpacity>
+  );
+
   return (
-    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
-      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoArea}>
-          <Image
-            source={require('../../assets/images/logo-header-white.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Crie sua conta grátis</Text>
-          <Text style={styles.cardSubtitle}>Comece a precificar seus produtos em minutos</Text>
-
-          {error ? (
-            <View style={styles.errorBox}>
-              <Feather name="alert-circle" size={14} color="#dc2626" style={{ marginRight: 6 }} />
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
-          {/* Continuar com Google — Supabase cria a conta automaticamente na 1ª vez. */}
+    <View style={{ flex: 1 }}>
+    <AuthTela rodape={<LinkAbaixo texto="Já tem conta?" link="Entrar" onPress={() => navigation.replace('Login')} />}>
+      {!formEmail ? (
+        // Criar conta limpa (17/12/2026): Google, "Criar com e-mail" e os termos.
+        <View style={authStyles.card}>
+          <Text style={authStyles.titulo}>Comece grátis</Text>
+          <Text style={authStyles.subtitulo}>7 dias para testar tudo, sem compromisso.</Text>
+          {erroBox}
+          <View style={{ height: 24 }} />
+          {botaoGoogle}
           <TouchableOpacity
-            style={[styles.googleBtn, googleDisabled && styles.googleBtnDisabled]}
-            onPress={handleGoogleSignup}
-            disabled={googleDisabled}
+            style={styles.emailBtn}
+            onPress={() => { setError(''); setFormEmail(true); }}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="Continuar com Google"
-            accessibilityState={{ disabled: googleDisabled }}
+            accessibilityLabel="Criar com e-mail"
           >
-            {googleLoading ? (
-              <ActivityIndicator color="#3c4043" size="small" />
-            ) : (
-              <>
-                <MaterialCommunityIcons name="google" size={18} color="#4285F4" style={{ marginRight: 10 }} />
-                <Text style={styles.googleBtnText}>Continuar com Google</Text>
-              </>
-            )}
+            <Icon name="mail" size={18} color={colors.primary} style={{ marginRight: 10 }} />
+            <Text style={styles.emailBtnText}>Criar com e-mail</Text>
           </TouchableOpacity>
-          <Text style={styles.googleHelperText}>
-            Sua conta fica pronta na hora, sem precisar confirmar e-mail.
-          </Text>
-
-          {!formEmail ? (
+          {termos}
+        </View>
+      ) : (
+        <View style={authStyles.card}>
+          <View style={styles.tituloLinha}>
             <TouchableOpacity
-              style={styles.formEmailLink}
-              onPress={() => setFormEmail(true)}
-              activeOpacity={0.7}
+              onPress={() => { setError(''); setFormEmail(false); }}
+              style={styles.voltarBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
+              accessibilityLabel="Voltar"
             >
-              <Feather name="mail" size={15} color={colors.primary} style={{ marginRight: 6 }} />
-              <Text style={styles.formEmailLinkText}>Prefiro cadastrar com e-mail e senha</Text>
+              <Icon name="arrow-left" size={22} color={colors.text} />
             </TouchableOpacity>
-          ) : (
-          <>
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>ou</Text>
-            <View style={styles.dividerLine} />
+            <View style={{ flex: 1 }}>
+              <Text style={[authStyles.titulo, { textAlign: 'left' }]}>Crie sua conta</Text>
+              <Text style={[authStyles.subtitulo, { textAlign: 'left', marginTop: 2 }]}>Leva 30 segundos.</Text>
+            </View>
           </View>
+          {erroBox}
 
-          <Text style={styles.label}>Email</Text>
+          <Text style={authStyles.label}>E-mail</Text>
           <TextInput
             style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }]}
             value={email}
@@ -297,33 +314,24 @@ export default function RegisterScreen({ navigation }) {
             placeholderTextColor={colors.placeholder}
           />
 
+          {/* Gmail: uma linha dentro do quadro (antes uma caixa grande que
+              empurrava os termos para fora do quadro). */}
           {ehContaGoogle(email) ? (
-            <View style={styles.gmailHint}>
-              <Text style={styles.gmailHintText}>
-                Usa Gmail? Entre com o Google: sua conta fica pronta na hora, sem esperar o e-mail de confirmação.
-              </Text>
-              <TouchableOpacity
-                style={[styles.gmailHintBtn, googleDisabled && styles.googleBtnDisabled]}
-                onPress={handleGoogleSignup}
-                disabled={googleDisabled}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Continuar com Google"
-              >
-                <MaterialCommunityIcons name="google" size={16} color="#4285F4" style={{ marginRight: 8 }} />
-                <Text style={styles.googleBtnText}>Continuar com Google</Text>
-              </TouchableOpacity>
-            </View>
+            <Text style={styles.gmailHintText}>
+              Usa Gmail?{' '}
+              <Text style={styles.gmailHintLink} onPress={googleDisabled ? undefined : handleGoogleSignup} accessibilityRole="link">Entre com o Google</Text>
+              {' '}e pule a confirmação de e-mail.
+            </Text>
           ) : null}
 
-          <Text style={styles.label}>Senha</Text>
+          <Text style={authStyles.label}>Senha</Text>
           <View style={[styles.passwordContainer, { minHeight: inputHeight }]}>
             <TextInput
               ref={passwordRef}
               style={[styles.passwordInput, { paddingVertical: isCompact ? 8 : 12 }]}
               value={password}
               onChangeText={onChangePassword}
-              placeholder="Crie uma senha segura"
+              placeholder={`${MIN_PASSWORD_LENGTH} ou mais, com letra e número`}
               secureTextEntry={!showPassword}
               autoComplete="new-password"
               textContentType="newPassword"
@@ -335,26 +343,20 @@ export default function RegisterScreen({ navigation }) {
               style={styles.eyeBtn}
               onPress={() => setShowPassword(!showPassword)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Esconder senha' : 'Mostrar senha'}
             >
-              <Feather name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
+              <Icon name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          {/* Sessão 28.9 — APP-03: hint de critérios visível ANTES de digitar */}
-          {!password && (
-            <Text style={styles.passwordHint}>
-              Use no m&iacute;nimo {MIN_PASSWORD_LENGTH} caracteres, com pelo menos 1 letra e 1 n&uacute;mero.
-            </Text>
-          )}
-
-          {/* Checklist em tempo real — exatamente as 3 regras que `validatePassword`
-              exige, vindas da mesma fonte (passwordCriteria). Nada de critério
-              "recomendado" que não bloqueia: o que aparece aqui é o que vale. */}
+          {/* Checklist em tempo real — exatamente as regras que `validatePassword`
+              exige, vindas da mesma fonte (passwordCriteria). */}
           {password ? (
             <View style={styles.criteriaWrap}>
               {passwordCriteria(password).map((c, i) => (
                 <View key={i} style={styles.criteriaRow}>
-                  <Feather name={c.ok ? 'check-circle' : 'circle'} size={12} color={c.ok ? colors.success : colors.disabled} />
+                  <Icon name={c.ok ? 'check-circle' : 'circle'} size={12} color={c.ok ? colors.success : colors.disabled} />
                   <Text style={[styles.criteriaText, { color: c.ok ? colors.success : colors.textSecondary }]}>{c.label}</Text>
                 </View>
               ))}
@@ -362,7 +364,7 @@ export default function RegisterScreen({ navigation }) {
           ) : null}
 
           <TouchableOpacity
-            style={[styles.primaryBtn, { marginTop: 20, minHeight: buttonHeight, paddingVertical: isCompact ? spacing.sm : spacing.md }, btnDisabled && styles.primaryBtnDisabled]}
+            style={[styles.primaryBtn, { marginTop: 24, minHeight: Math.max(52, buttonHeight || 0), paddingVertical: isCompact ? spacing.sm : spacing.md }, btnDisabled && styles.primaryBtnDisabled]}
             onPress={handleRegister}
             disabled={btnDisabled}
             activeOpacity={0.8}
@@ -372,8 +374,8 @@ export default function RegisterScreen({ navigation }) {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={styles.primaryBtnText}>Criar conta: 7 dias grátis</Text>
-                <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                <Text style={styles.primaryBtnText}>Criar conta</Text>
+                <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
               </View>
             )}
           </TouchableOpacity>
@@ -387,40 +389,11 @@ export default function RegisterScreen({ navigation }) {
               Aguarde {retryIn}s para tentar novamente
             </Text>
           ) : null}
-          </>
-          )}
 
-          <Text style={styles.termsNotice}>
-            Ao criar sua conta, você concorda com os{' '}
-            <Text style={styles.termsLink} onPress={() => setShowTerms(true)}>Termos de Uso</Text>
-            {' '}e a{' '}
-            <Text style={styles.termsLink} onPress={() => setShowPrivacy(true)}>Política de Privacidade</Text>.
-          </Text>
-
-          {/* Trust signals */}
-          <View style={styles.trustRow}>
-            <View style={styles.trustItem}>
-              <Feather name="shield" size={13} color={colors.primaryMid} />
-              <Text style={styles.trustText}>Dados protegidos</Text>
-            </View>
-            <View style={styles.trustItem}>
-              <Feather name="credit-card" size={13} color={colors.primaryMid} />
-              <Text style={styles.trustText}>Sem cartão</Text>
-            </View>
-            <View style={styles.trustItem}>
-              <Feather name="zap" size={13} color={colors.primaryMid} />
-              <Text style={styles.trustText}>Pronto em 2min</Text>
-            </View>
-          </View>
-
-          <View style={styles.registerRow}>
-            <Text style={styles.registerText}>Já tem conta? </Text>
-            <TouchableOpacity style={styles.registerLinkBtn} onPress={() => navigation.replace('Login')} accessibilityRole="link">
-              <Text style={styles.registerLink}>Entrar</Text>
-            </TouchableOpacity>
-          </View>
+          {termos}
         </View>
-      </ScrollView>
+      )}
+    </AuthTela>
 
       {/* Terms of Use Modal */}
       <Modal visible={showTerms} animationType="slide" transparent onRequestClose={() => setShowTerms(false)}>
@@ -429,7 +402,7 @@ export default function RegisterScreen({ navigation }) {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Termos de Uso</Text>
               <TouchableOpacity onPress={() => setShowTerms(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Feather name="x" size={22} color={colors.textSecondary} />
+                <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
@@ -456,7 +429,7 @@ export default function RegisterScreen({ navigation }) {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Política de Privacidade</Text>
               <TouchableOpacity onPress={() => setShowPrivacy(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Feather name="x" size={22} color={colors.textSecondary} />
+                <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
@@ -475,7 +448,7 @@ export default function RegisterScreen({ navigation }) {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -496,6 +469,16 @@ const styles = StyleSheet.create({
 
   // Card
   card: { backgroundColor: '#fff', borderRadius: borderRadius.xl, padding: spacing.lg, paddingTop: 24 },
+  // "Criar com e-mail" (mesmo tamanho do botão do Google)
+  emailBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#dadce0', borderRadius: 8,
+    paddingVertical: 12, paddingHorizontal: 16, minHeight: 52, marginTop: 12,
+  },
+  emailBtnText: { color: colors.primary, fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  tituloLinha: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  voltarBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginTop: 0 },
+  gmailHintLink: { color: colors.primary, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
   cardTitle: { fontSize: 22, fontWeight: '700', fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' },
   cardSubtitle: {
     fontSize: 13, color: colors.textSecondary, textAlign: 'center',
@@ -608,8 +591,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    minHeight: 48,
-    marginTop: 8,
+    minHeight: 52,
   },
   googleBtnDisabled: { opacity: 0.5 },
   googleBtnText: {
@@ -652,8 +634,9 @@ const styles = StyleSheet.create({
   gmailHintText: {
     fontSize: 13,
     lineHeight: 19,
-    color: colors.text,
+    color: colors.textSecondary,
     fontFamily: fontFamily.regular,
+    marginTop: 8,
   },
   gmailHintBtn: {
     flexDirection: 'row',

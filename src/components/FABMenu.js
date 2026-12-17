@@ -27,7 +27,7 @@
 
 import React, { useState } from 'react';
 import { TouchableOpacity, View, Text, StyleSheet, Pressable, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, borderRadius, fonts, fontFamily, spacing } from '../utils/theme';
 
 export default function FABMenu({ primary, actions = [], expanded: controlledExpanded, onExpandedChange }) {
@@ -50,7 +50,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
         accessibilityRole="button"
         accessibilityLabel={primary?.label || 'Adicionar'}
       >
-        <Feather name={primary?.icon || 'plus'} size={24} color={colors.textLight} />
+        <Icon name={primary?.icon || 'plus'} size={24} color={colors.textLight} />
       </TouchableOpacity>
     );
   }
@@ -86,7 +86,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
                 accessibilityRole="button"
                 accessibilityLabel={a.label}
               >
-                <Feather name={a.icon || 'circle'} size={18} color={colors.primary} />
+                <Icon name={a.icon || 'circle'} size={18} color={colors.primary} />
                 <Text style={styles.actionLabel}>{a.label}</Text>
               </TouchableOpacity>
             ))}
@@ -99,7 +99,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
                 accessibilityRole="button"
                 accessibilityLabel={primary.label}
               >
-                <Feather name={primary.icon || 'plus'} size={18} color={colors.textLight} />
+                <Icon name={primary.icon || 'plus'} size={18} color={colors.textLight} />
                 <Text style={[styles.actionLabel, { color: colors.textLight }]}>{primary.label}</Text>
               </TouchableOpacity>
             )}
@@ -114,7 +114,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
           accessibilityLabel={expanded ? 'Fechar menu' : 'Abrir menu de ações'}
           accessibilityState={{ expanded }}
         >
-          <Feather name={expanded ? 'x' : (primary?.icon || 'plus')} size={24} color={colors.textLight} />
+          <Icon name={expanded ? 'x' : (primary?.icon || 'plus')} size={24} color={colors.textLight} />
         </TouchableOpacity>
       </View>
     </>

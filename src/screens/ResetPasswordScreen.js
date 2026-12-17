@@ -16,7 +16,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -124,7 +124,7 @@ export default function ResetPasswordScreen({ navigation }) {
       <View style={styles.center}>
         <StatusBarDaTela />
         <View style={styles.errorIconCircle}>
-          <Feather name="alert-circle" size={32} color={colors.error} />
+          <Icon name="alert-circle" size={32} color={colors.error} />
         </View>
         <Text style={styles.errorTitle}>Link inválido ou expirado</Text>
         <Text style={styles.errorDesc}>
@@ -157,7 +157,7 @@ export default function ResetPasswordScreen({ navigation }) {
       <View style={styles.center}>
         <StatusBarDaTela />
         <View style={styles.successIconCircle}>
-          <Feather name="check" size={32} color="#fff" />
+          <Icon name="check" size={32} color="#fff" />
         </View>
         <Text style={styles.successTitle}>Senha redefinida!</Text>
         <Text style={styles.successDesc}>Levando você de volta pro login...</Text>
@@ -172,7 +172,7 @@ export default function ResetPasswordScreen({ navigation }) {
       <StatusBarDaTela />
       <View style={styles.card}>
         <View style={styles.iconCircle}>
-          <Feather name="lock" size={24} color={colors.primary} />
+          <Icon name="lock" size={24} color={colors.primary} />
         </View>
         <Text style={styles.title}>Redefinir senha</Text>
         <Text style={styles.desc}>Crie uma nova senha pra sua conta. Use no mínimo {MIN_PASSWORD_LENGTH} caracteres, com pelo menos 1 letra e 1 número.</Text>
@@ -193,7 +193,7 @@ export default function ResetPasswordScreen({ navigation }) {
             accessibilityRole="button"
             accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
           >
-            <Feather name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
+            <Icon name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -203,7 +203,7 @@ export default function ResetPasswordScreen({ navigation }) {
           <View style={styles.criteriaWrap}>
             {passwordCriteria(password).map((c, i) => (
               <View key={i} style={styles.criteriaRow}>
-                <Feather name={c.ok ? 'check-circle' : 'circle'} size={12} color={c.ok ? colors.success : colors.disabled} />
+                <Icon name={c.ok ? 'check-circle' : 'circle'} size={12} color={c.ok ? colors.success : colors.disabled} />
                 <Text style={[styles.criteriaText, { color: c.ok ? colors.success : colors.textSecondary, marginLeft: 6 }]}>{c.label}</Text>
               </View>
             ))}

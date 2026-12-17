@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, Platform, Alert } from 'react-native';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum } from '../utils/calculations';
@@ -267,7 +267,7 @@ export default function SimuladorScreen({ navigation }) {
       <>
         {/* Explicacao */}
         <View style={styles.infoCard}>
-          <Feather name="zap" size={18} color={colors.primary} />
+          <Icon name="zap" size={18} color={colors.primary} />
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.infoTitle}>Simulador de Impacto</Text>
             <Text style={styles.infoDesc}>
@@ -341,13 +341,13 @@ export default function SimuladorScreen({ navigation }) {
                 {insumos.find(i => i.id === insumoSelecionado)?.nome}
               </Text>
               <TouchableOpacity onPress={() => setInsumoSelecionado(null)}>
-                <Feather name="x" size={14} color={colors.primary} />
+                <Icon name="x" size={14} color={colors.primary} />
               </TouchableOpacity>
             </View>
           )}
 
           <TouchableOpacity style={styles.simularBtn} onPress={simular}>
-            <Feather name="play" size={16} color="#fff" />
+            <Icon name="play" size={16} color="#fff" />
             <Text style={styles.simularBtnText}>Simular</Text>
           </TouchableOpacity>
         </View>
@@ -422,15 +422,15 @@ export default function SimuladorScreen({ navigation }) {
                   </View>
                   <View style={styles.produtoMargens}>
                     <Text style={[styles.margemText, { color: colors.textSecondary }]}>{formatPercent(r.margemAtual)}</Text>
-                    <Feather name="arrow-right" size={12} color={colors.disabled} />
+                    <Icon name="arrow-right" size={12} color={colors.disabled} />
                     <Text style={[styles.margemText, { color: margemColor, fontFamily: fontFamily.bold }]}>{formatPercent(r.margemNova)}</Text>
                   </View>
-                  <Feather name="chevron-right" size={16} color={colors.disabled} style={{ marginLeft: 6 }} />
+                  <Icon name="chevron-right" size={16} color={colors.disabled} style={{ marginLeft: 6 }} />
                 </TouchableOpacity>
               );
             })}
             <View style={styles.aplicarHint}>
-              <Feather name="info" size={12} color={colors.textSecondary} />
+              <Icon name="info" size={12} color={colors.textSecondary} />
               <Text style={styles.aplicarHintText}>Toque em um produto para ajustar o preço de venda.</Text>
             </View>
           </View>
@@ -445,7 +445,7 @@ export default function SimuladorScreen({ navigation }) {
         {/* Info card */}
         <View style={styles.metaInfoCard}>
           <View style={styles.metaInfoIconWrap}>
-            <Feather name="zap" size={20} color="#fff" />
+            <Icon name="zap" size={20} color="#fff" />
           </View>
           <View style={{ flex: 1, marginLeft: spacing.sm }}>
             <Text style={styles.metaInfoTitle}>Quanto preciso vender?</Text>
@@ -513,7 +513,7 @@ export default function SimuladorScreen({ navigation }) {
         {metaResultado?.inviavel && (
           <View style={[styles.metaResultCard, { backgroundColor: '#fee2e2', borderLeftWidth: 3, borderLeftColor: colors.error }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Feather name="alert-octagon" size={18} color={colors.error} />
+              <Icon name="alert-octagon" size={18} color={colors.error} />
               <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.error }}>Modelo financeiro inviável</Text>
             </View>
             <Text style={{ fontSize: 12, color: colors.text, fontFamily: fontFamily.regular }}>
@@ -598,7 +598,7 @@ export default function SimuladorScreen({ navigation }) {
     <View style={styles.container}>
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
           <TouchableOpacity onPress={loadData} style={styles.errorBannerBtn} activeOpacity={0.7}>
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -623,7 +623,7 @@ export default function SimuladorScreen({ navigation }) {
               activeOpacity={0.7}
             >
               {isDesktop && (
-                <Feather
+                <Icon
                   name={tab.icon}
                   size={15}
                   color={isActive ? colors.primary : colors.textSecondary}

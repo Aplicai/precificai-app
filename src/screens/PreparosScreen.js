@@ -7,8 +7,8 @@ import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
 import FAB from '../components/FAB';
 import SearchBar from '../components/SearchBar';
-import { Feather } from '@expo/vector-icons';
-import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric } from '../utils/theme';
+import Icon from '../components/Icon';
+import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcCustoListaPreparo, formatCustoListaPreparo, calcCustoTotalPreparo, reajusteCustoPreparo, formatRendimentoPreparo } from '../utils/calculations';
 import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { subscribeDataChanged } from '../utils/dataSync';
@@ -76,7 +76,7 @@ function PreparosStatsStripMobile({ stats = [] }) {
           <View style={mobileStatsStyles.cell}>
             <View style={mobileStatsStyles.labelRow}>
               {!!stat.icon && (
-                <Feather
+                <Icon
                   name={stat.icon}
                   size={11}
                   color={stat.color || colors.primary}
@@ -684,7 +684,7 @@ export default function PreparosScreen({ navigation }) {
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: section.catColor }} />
               <Text style={styles.gridCatTitle}>{section.title}</Text>
               <Text style={{ fontSize: 12, color: colors.textSecondary }}>({section.totalCount})</Text>
-              <Feather name={collapsedDesktop[section.title] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
+              <Icon name={collapsedDesktop[section.title] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
             </TouchableOpacity>
             {!collapsedDesktop[section.title] && (<View style={styles.gridContainer}>
               {section.data.map((item) => {
@@ -704,11 +704,11 @@ export default function PreparosScreen({ navigation }) {
                   <View style={styles.gridCardTop}>
                     {bulk.active && (
                       <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: 8 }]}>
-                        {selected && <Feather name="check" size={12} color="#fff" />}
+                        {selected && <Icon name="check" size={12} color="#fff" />}
                       </View>
                     )}
                     {Number(item.favorito) === 1 && (
-                      <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
+                      <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
                     )}
                     <HighlightedText text={item.nome} query={busca} style={styles.gridCardName} numberOfLines={1} />
                   </View>
@@ -731,7 +731,7 @@ export default function PreparosScreen({ navigation }) {
                           accessibilityRole="button"
                           accessibilityLabel="Duplicar receita base"
                         >
-                          <Feather name="copy" size={12} color={colors.disabled} />
+                          <Icon name="copy" size={12} color={colors.disabled} />
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={(e) => { e.stopPropagation && e.stopPropagation(); solicitarExclusao(item.id, item.nome); }}
@@ -740,7 +740,7 @@ export default function PreparosScreen({ navigation }) {
                           accessibilityRole="button"
                           accessibilityLabel="Excluir receita base"
                         >
-                          <Feather name="trash-2" size={12} color={colors.error || '#dc2626'} />
+                          <Icon name="trash-2" size={12} color={colors.error || '#dc2626'} />
                         </TouchableOpacity>
                       </View>
                     )}
@@ -816,7 +816,7 @@ export default function PreparosScreen({ navigation }) {
             onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
           >
             {item.id === null ? (
-              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+              <Icon name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
             ) : (
               <View style={[styles.chipDot, { backgroundColor: chipColor }]} />
             )}
@@ -827,7 +827,7 @@ export default function PreparosScreen({ navigation }) {
         );
       })}
       <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) setModalVisible(true); }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
-        <Feather name="plus" size={14} color={colors.primary} />
+        <Icon name="plus" size={14} color={colors.primary} />
       </TouchableOpacity>
     </ScrollView>
   );
@@ -855,7 +855,7 @@ export default function PreparosScreen({ navigation }) {
       accessibilityState={{ expanded: filtrosAbertos }}
       accessibilityLabel="Filtrar e ordenar"
     >
-      <Feather name="sliders" size={14} color={colors.primary} />
+      <Icon name="sliders" size={14} color={colors.primary} />
       <Text style={styles.filtrarTexto}>{filtrosAtivos > 0 ? `Filtrar (${filtrosAtivos})` : 'Filtrar'}</Text>
     </TouchableOpacity>
   );
@@ -871,7 +871,7 @@ export default function PreparosScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Excluir esta categoria"
         >
-          <Feather name="x" size={14} color={colors.error} />
+          <Icon name="x" size={14} color={colors.error} />
           <Text style={[styles.painelLinkTexto, { color: colors.error }]}>Excluir esta categoria</Text>
         </TouchableOpacity>
       ) : null}
@@ -894,7 +894,7 @@ export default function PreparosScreen({ navigation }) {
         accessibilityLabel={`Tirar o filtro ${catFiltrada ? catFiltrada.nome : 'de categoria'}`}
       >
         <Text style={styles.filtroAtivoTexto} numberOfLines={1}>{catFiltrada ? catFiltrada.nome : 'Categoria'}</Text>
-        <Feather name="x" size={12} color={colors.primary} />
+        <Icon name="x" size={12} color={colors.primary} />
       </TouchableOpacity>
     </View>
   ) : null;
@@ -903,7 +903,7 @@ export default function PreparosScreen({ navigation }) {
     <View style={styles.container}>
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>Não foi possível carregar as receitas base.</Text>
           <TouchableOpacity onPress={loadData} style={styles.errorBannerBtn} activeOpacity={0.7}>
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -914,7 +914,7 @@ export default function PreparosScreen({ navigation }) {
       <View style={styles.headerBar}>
         <View style={styles.searchSortRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar receita..." />
+            <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder="Buscar receita..." />
           </View>
           {botaoFiltrar}
         </View>
@@ -979,7 +979,7 @@ export default function PreparosScreen({ navigation }) {
               >
                 <Text style={[styles.sectionTitle, { fontSize: isCompact ? 11 : titleFontSize }]}>{section.title}</Text>
                 <Text style={styles.sectionCount}>{section.totalCount}</Text>
-                <Feather
+                <Icon
                   name={isCollapsed ? 'chevron-right' : 'chevron-down'}
                   size={14}
                   color={colors.disabled}
@@ -1015,14 +1015,14 @@ export default function PreparosScreen({ navigation }) {
               >
                 {bulk.active && (
                   <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: spacing.sm }]}>
-                    {selected && <Feather name="check" size={14} color="#fff" />}
+                    {selected && <Icon name="check" size={14} color="#fff" />}
                   </View>
                 )}
 
                 <View style={styles.rowInfo}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     {Number(item.favorito) === 1 && (
-                      <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} />
+                      <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} />
                     )}
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride, { flexShrink: 1 }]} numberOfLines={2} />
                   </View>
@@ -1168,7 +1168,7 @@ export default function PreparosScreen({ navigation }) {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
-              <Feather name="folder-plus" size={18} color={colors.primary} />
+              <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova Categoria</Text>
             </View>
 
@@ -1187,7 +1187,7 @@ export default function PreparosScreen({ navigation }) {
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalSaveBtn} onPress={adicionarCategoria}>
-                <Feather name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
+                <Icon name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
                 <Text style={styles.modalSaveText}>Adicionar</Text>
               </TouchableOpacity>
             </View>
@@ -1239,13 +1239,13 @@ const styles = StyleSheet.create({
   filtrarBtnAtivo: { borderColor: colors.primary, backgroundColor: colors.primary + '0E' },
   filtrarTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.primary },
   painelFiltros: { paddingTop: spacing.xs, gap: spacing.xs },
-  painelLinha: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md },
+  painelLinha: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: layout.screenX },
   painelLink: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4,
     minHeight: 36, paddingHorizontal: spacing.md,
   },
   painelLinkTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium },
-  filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.md, marginBottom: spacing.xs },
+  filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: layout.screenX, marginBottom: spacing.xs },
   filtroAtivoChip: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     minHeight: 32, paddingHorizontal: 12,
@@ -1254,12 +1254,12 @@ const styles = StyleSheet.create({
   filtroAtivoTexto: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary, maxWidth: 200 },
   rowPrecoUn: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
   // Filtros
-  filtrosList: { paddingHorizontal: spacing.md, gap: 2 },
+  filtrosList: { paddingHorizontal: layout.screenX, gap: 2 },
   searchSortRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingRight: spacing.md,
+    paddingRight: layout.screenX,
   },
   // Refinamento visual 09/09: chips 30px de altura, raio 15, sem preenchimento
   // quando não selecionados; selecionado = verde-escuro da marca + texto branco.
@@ -1288,7 +1288,7 @@ const styles = StyleSheet.create({
 
   // Lista
   // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
-  list: { padding: spacing.md, paddingBottom: 96 },
+  list: { padding: spacing.md, paddingHorizontal: layout.screenX, paddingBottom: 96 },
 
   // Seção header
   sectionHeader: {

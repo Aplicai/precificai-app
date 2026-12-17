@@ -28,6 +28,7 @@ import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useNavigation } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
@@ -1215,7 +1216,7 @@ export default function EntityCreateModal({
                   accessibilityRole="button"
                   accessibilityLabel={`Remover ${it.nome}`}
                 >
-                  <Feather name="trash-2" size={15} color={colors.textSecondary} />
+                  <Icon name="trash-2" size={15} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               <View style={styles.itemRowFooter}>
@@ -1230,7 +1231,7 @@ export default function EntityCreateModal({
                         onPress={() => alterarQuantidade(index, formatQtdBR(somarQtd(qtd, -passo)))}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       >
-                        <Feather name="minus" size={14} color={colors.text} />
+                        <Icon name="minus" size={14} color={colors.text} />
                       </TouchableOpacity>
                       <TextInput
                         ref={(el) => { itemQtyRefs.current[`${it.tipo}-${it.id}`] = el; }}
@@ -1246,7 +1247,7 @@ export default function EntityCreateModal({
                         onPress={() => alterarQuantidade(index, formatQtdBR(somarQtd(qtd, passo)))}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       >
-                        <Feather name="plus" size={14} color={colors.text} />
+                        <Icon name="plus" size={14} color={colors.text} />
                       </TouchableOpacity>
                     </View>
                   );
@@ -1279,7 +1280,7 @@ export default function EntityCreateModal({
         {(itens.length > 0 || isProduto) && (
           <View style={styles.resumo}>
             <View style={styles.resumoHeader}>
-              <Feather name="dollar-sign" size={14} color={colors.primary} />
+              <Icon name="dollar-sign" size={14} color={colors.primary} />
               <Text style={styles.resumoTitle}>Resumo de Custos</Text>
             </View>
             {isProduto ? (
@@ -1352,7 +1353,7 @@ export default function EntityCreateModal({
                       accessibilityRole="button"
                       accessibilityLabel="Tentar carregar o Financeiro de novo"
                     >
-                      <Feather name="alert-circle" size={11} color={colors.error} />
+                      <Icon name="alert-circle" size={11} color={colors.error} />
                       <Text style={styles.analiseHintText}>
                         <Text>Não foi possível carregar seu Financeiro. </Text>
                         <Text style={{ color: colors.primary }}>Tentar de novo</Text>
@@ -1432,7 +1433,7 @@ export default function EntityCreateModal({
                     accessibilityRole="button"
                     accessibilityLabel="A soma de gastos, taxas e lucro passou de 100% do preço. Revise o Financeiro."
                   >
-                    <Feather name="alert-triangle" size={11} color={colors.error} />
+                    <Icon name="alert-triangle" size={11} color={colors.error} />
                     <Text style={styles.analiseHintText}>
                       <Text>A soma de gastos, taxas e lucro passou de 100% do preço. </Text>
                       <Text style={{ color: colors.primary }}>Revise o Financeiro.</Text>
@@ -1450,7 +1451,7 @@ export default function EntityCreateModal({
                     accessibilityRole="button"
                     accessibilityLabel="Preencher Financeiro para incluir despesas fixas no preço sugerido"
                   >
-                    <Feather name="info" size={11} color={colors.textSecondary} />
+                    <Icon name="info" size={11} color={colors.textSecondary} />
                     <Text style={styles.analiseHintText}>
                       <Text>* Estimativa sem suas despesas fixas (aluguel, salários, etc.). </Text>
                       <Text style={{ color: colors.primary }}>Preencha o Financeiro</Text>
@@ -1520,7 +1521,7 @@ export default function EntityCreateModal({
           return (
             <View style={styles.resumo}>
               <View style={styles.resumoHeader}>
-                <Feather name="truck" size={14} color={colors.primary} />
+                <Icon name="truck" size={14} color={colors.primary} />
                 <Text style={styles.resumoTitle}>Delivery</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
@@ -1589,7 +1590,7 @@ export default function EntityCreateModal({
                         accessibilityLabel={`Remover ${l.nome} do delivery`}
                         style={{ padding: 4 }}
                       >
-                        <Feather name="x" size={16} color={colors.error} />
+                        <Icon name="x" size={16} color={colors.error} />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -1603,7 +1604,7 @@ export default function EntityCreateModal({
                     accessibilityRole="button"
                     accessibilityLabel="Adicionar embalagens do delivery"
                   >
-                    <Feather name="plus" size={14} color={colors.primary} />
+                    <Icon name="plus" size={14} color={colors.primary} />
                     <Text style={{ fontSize: fonts.regular, color: colors.primary, fontFamily: fontFamily.semiBold }}>
                       {linhasDelivery.length > 0 ? 'Adicionar mais embalagens' : 'Adicionar embalagens'}
                     </Text>
@@ -1623,8 +1624,8 @@ export default function EntityCreateModal({
                       accessibilityRole="button"
                       accessibilityLabel="Cadastrar nova embalagem para o delivery"
                     >
-                      <Feather name="plus" size={11} color={colors.primary} />
-                      <Feather name="package" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} />
+                      <Icon name="package" size={11} color={colors.primary} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Cadastrar embalagem</Text>
                     </TouchableOpacity>
                   </View>
@@ -2130,7 +2131,7 @@ export default function EntityCreateModal({
           <Text style={styles.addItemCusto}>{formatCurrency(custo)}</Text>
         )}
         <View style={styles.addItemPlusBtn}>
-          <Feather name="plus" size={14} color={colors.primary} />
+          <Icon name="plus" size={14} color={colors.primary} />
         </View>
       </TouchableOpacity>
     );
@@ -2148,7 +2149,7 @@ export default function EntityCreateModal({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
         >
-          <Feather name={expanded ? 'chevron-down' : 'chevron-right'} size={14} color={colors.textSecondary} />
+          <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={14} color={colors.textSecondary} />
           <Text style={styles.catHeaderLabel}>{label}</Text>
           <View style={styles.catHeaderCount}>
             <Text style={styles.catHeaderCountText}>{items.length}</Text>
@@ -2253,7 +2254,7 @@ export default function EntityCreateModal({
               {usaMaterialIcon ? (
                 <MaterialCommunityIcons name={iconModal} size={18} color={colors.primary} />
               ) : (
-                <Feather name={iconModal} size={18} color={colors.primary} />
+                <Icon name={iconModal} size={18} color={colors.primary} />
               )}
             </View>
             <View style={{ flex: 1 }}>
@@ -2267,7 +2268,7 @@ export default function EntityCreateModal({
               accessibilityRole="button"
               accessibilityLabel="Fechar"
             >
-              <Feather name="x" size={18} color={colors.textSecondary} />
+              <Icon name="x" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -2311,7 +2312,7 @@ export default function EntityCreateModal({
                 <Text style={[styles.catSelectText, !catObj && { color: colors.textSecondary }, { flex: 1 }]}>
                   {catLabel}
                 </Text>
-                <Feather name="chevron-down" size={16} color={colors.textSecondary} />
+                <Icon name="chevron-down" size={16} color={colors.textSecondary} />
               </TouchableOpacity>
 
               {isProduto ? (
@@ -2334,7 +2335,7 @@ export default function EntityCreateModal({
                           accessibilityRole="button"
                           accessibilityState={{ selected: active }}
                         >
-                          <Feather name={opt.icon} size={13} color={active ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
+                          <Icon name={opt.icon} size={13} color={active ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
                           <Text style={[styles.vendaChipText, active && styles.vendaChipTextActive]}>{opt.label}</Text>
                         </TouchableOpacity>
                       );
@@ -2392,7 +2393,7 @@ export default function EntityCreateModal({
                       accessibilityRole="button"
                       accessibilityLabel={`Usar o preço sugerido de ${formatCurrency(precoSugerido)}`}
                     >
-                      <Feather name="zap" size={13} color={colors.primary} />
+                      <Icon name="zap" size={13} color={colors.primary} />
                       <Text style={{ fontSize: fonts.small, color: colors.primary, fontFamily: fontFamily.semiBold }}>
                         Usar sugerido: {formatCurrency(precoSugerido)}
                       </Text>
@@ -2471,8 +2472,8 @@ export default function EntityCreateModal({
                       onPress={() => setNestedInsumoVisible(true)}
                       accessibilityLabel="Cadastrar novo ingrediente"
                     >
-                      <Feather name="plus" size={11} color={colors.primary} />
-                      <Feather name="shopping-bag" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} />
+                      <Icon name="shopping-bag" size={11} color={colors.primary} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Ingrediente</Text>
                     </TouchableOpacity>
                     {/* Sessão 28.37: "+ Preparo" também em mode='preparo' (cascade
@@ -2484,7 +2485,7 @@ export default function EntityCreateModal({
                       onPress={() => setNestedPreparoVisible(true)}
                       accessibilityLabel="Cadastrar nova receita base"
                     >
-                      <Feather name="plus" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} />
                       <MaterialCommunityIcons name="pot-steam-outline" size={11} color={colors.primary} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Receita base</Text>
                     </TouchableOpacity>
@@ -2496,8 +2497,8 @@ export default function EntityCreateModal({
                       onPress={() => abrirCadastroEmbalagem('itens')}
                       accessibilityLabel="Cadastrar nova embalagem"
                     >
-                      <Feather name="plus" size={11} color={colors.primary} />
-                      <Feather name="package" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} />
+                      <Icon name="package" size={11} color={colors.primary} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Embalagem</Text>
                     </TouchableOpacity>
                   </View>
@@ -2531,7 +2532,7 @@ export default function EntityCreateModal({
                         {opt.material ? (
                           <MaterialCommunityIcons name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
                         ) : (
-                          <Feather name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
+                          <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
                         )}
                         <Text style={[styles.tipoFilterChipText, isActive && styles.tipoFilterChipTextActive]}>{opt.label}</Text>
                       </TouchableOpacity>
@@ -2572,7 +2573,7 @@ export default function EntityCreateModal({
               accessibilityLabel="Editar informações da ficha técnica"
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 }}
             >
-              <Feather name="file-text" size={14} color={colors.primary} />
+              <Icon name="file-text" size={14} color={colors.primary} />
               <Text style={{ color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small }}>
                 Editar informações da ficha técnica
               </Text>
@@ -2585,7 +2586,7 @@ export default function EntityCreateModal({
           {/* Footer */}
           {erro && (
             <View style={styles.errorBanner}>
-              <Feather name="alert-circle" size={14} color={colors.error} />
+              <Icon name="alert-circle" size={14} color={colors.error} />
               <Text style={styles.errorText}>{erro}</Text>
             </View>
           )}
@@ -2618,7 +2619,7 @@ export default function EntityCreateModal({
                 accessibilityLabel={isProduto ? 'Excluir produto' : 'Excluir receita base'}
                 disabled={saving}
               >
-                <Feather name="trash-2" size={14} color={colors.error || '#dc2626'} />
+                <Icon name="trash-2" size={14} color={colors.error || '#dc2626'} />
                 <Text style={{ color: colors.error || '#dc2626', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small }}>
                   {isProduto ? 'Excluir produto' : 'Excluir receita base'}
                 </Text>
@@ -2640,7 +2641,7 @@ export default function EntityCreateModal({
               accessibilityLabel="Salvar"
               disabled={saving || loading}
             >
-              <Feather name="check" size={14} color="#fff" />
+              <Icon name="check" size={14} color="#fff" />
               <Text style={styles.btnPrimaryText}>
                 {saving ? 'Salvando...' : (isEditing ? 'Salvar alterações' : 'Salvar')}
               </Text>
@@ -2669,7 +2670,7 @@ export default function EntityCreateModal({
                     {/* Sessão 28.37: padroniza com layout colorido do MateriaPrimaForm */}
                     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.disabled, marginRight: 4 }} />
                     <Text style={[styles.catRowText, !categoriaId && { color: colors.primary, fontFamily: fontFamily.bold }]}>Sem categoria</Text>
-                    {!categoriaId && <Feather name="check" size={14} color={colors.primary} style={{ marginLeft: 'auto' }} />}
+                    {!categoriaId && <Icon name="check" size={14} color={colors.primary} style={{ marginLeft: 'auto' }} />}
                   </TouchableOpacity>
                   {categorias.map((c, idx) => {
                     const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
@@ -2692,14 +2693,14 @@ export default function EntityCreateModal({
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityLabel="Salvar nome"
                           >
-                            <Feather name="check" size={16} color={colors.primary} />
+                            <Icon name="check" size={16} color={colors.primary} />
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => { setEditingCat(null); setEditingCatNome(''); }}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityLabel="Cancelar"
                           >
-                            <Feather name="x" size={16} color={colors.textSecondary} />
+                            <Icon name="x" size={16} color={colors.textSecondary} />
                           </TouchableOpacity>
                         </View>
                       );
@@ -2714,7 +2715,7 @@ export default function EntityCreateModal({
                         >
                           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dotColor, marginRight: 4 }} />
                           <Text style={[styles.catRowText, { flex: 1 }, isActive && { color: colors.primary, fontFamily: fontFamily.bold }]}>{c.nome}</Text>
-                          {isActive && <Feather name="check" size={14} color={colors.primary} />}
+                          {isActive && <Icon name="check" size={14} color={colors.primary} />}
                         </TouchableOpacity>
                         {/* Bug B fix — botões lápis e X só pra categorias criadas pelo
                             usuário (todas vivem na tabela categorias_*, sem flag de
@@ -2727,7 +2728,7 @@ export default function EntityCreateModal({
                           accessibilityRole="button"
                           accessibilityLabel={`Renomear ${c.nome}`}
                         >
-                          <Feather name="edit-2" size={13} color={colors.textSecondary} />
+                          <Icon name="edit-2" size={13} color={colors.textSecondary} />
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => solicitarExclusaoCategoria(c.id, c.nome)}
@@ -2736,14 +2737,14 @@ export default function EntityCreateModal({
                           accessibilityRole="button"
                           accessibilityLabel={`Excluir ${c.nome}`}
                         >
-                          <Feather name="trash-2" size={13} color={colors.error || '#dc2626'} />
+                          <Icon name="trash-2" size={13} color={colors.error || '#dc2626'} />
                         </TouchableOpacity>
                       </View>
                     );
                   })}
                 </ScrollView>
                 <TouchableOpacity style={styles.catNovaBtn} onPress={() => setNovaCatMode(true)}>
-                  <Feather name="plus" size={14} color={colors.primary} />
+                  <Icon name="plus" size={14} color={colors.primary} />
                   <Text style={styles.catNovaBtnText}>Nova categoria</Text>
                 </TouchableOpacity>
               </>
@@ -2799,7 +2800,7 @@ export default function EntityCreateModal({
                 style={[styles.btnPrimary, { flex: 1, backgroundColor: colors.error || '#dc2626' }]}
                 onPress={confirmarExclusaoCategoria}
               >
-                <Feather name="trash-2" size={14} color="#fff" />
+                <Icon name="trash-2" size={14} color="#fff" />
                 <Text style={styles.btnPrimaryText}>Excluir</Text>
               </TouchableOpacity>
             </View>
@@ -2856,7 +2857,7 @@ export default function EntityCreateModal({
                       accessibilityState={{ checked: selected }}
                       accessibilityLabel={e.nome}
                     >
-                      <Feather
+                      <Icon
                         name={selected ? 'check-square' : 'square'}
                         size={18}
                         color={selected ? colors.primary : colors.textSecondary}
@@ -2885,7 +2886,7 @@ export default function EntityCreateModal({
                 accessibilityRole="button"
                 accessibilityLabel="Cadastrar nova embalagem para o delivery"
               >
-                <Feather name="plus" size={14} color={colors.primary} />
+                <Icon name="plus" size={14} color={colors.primary} />
                 <Text style={{ fontSize: fonts.small, color: colors.primary, fontFamily: fontFamily.semiBold }}>Cadastrar embalagem</Text>
               </TouchableOpacity>
               <TouchableOpacity

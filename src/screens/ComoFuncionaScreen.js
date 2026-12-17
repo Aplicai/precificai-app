@@ -13,7 +13,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -68,7 +68,7 @@ export default function ComoFuncionaScreen({ navigation }) {
         </View>
         <TouchableOpacity style={styles.botao} onPress={irParaApp} accessibilityRole="button">
           <Text style={styles.botaoTexto}>Começar</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+          <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
       </View>
     </ScrollView>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, TextInput, ActivityIndicator, Modal, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { getDatabase } from '../database/database';
@@ -402,7 +402,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             <View style={[styles.planCard, { borderColor: colors.border }]}>
               <View style={styles.planHeader}>
                 <View style={[styles.iconBox, { backgroundColor: colors.primary + '12' }]}>
-                  <Feather name="clock" size={18} color={colors.primary} />
+                  <Icon name="clock" size={18} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.planTitle}>Teste grátis</Text>
@@ -417,7 +417,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Ver planos"
               >
-                <Feather name="arrow-up-circle" size={16} color="#fff" />
+                <Icon name="arrow-up-circle" size={16} color="#fff" />
                 <Text style={styles.planCtaText}>Ver planos</Text>
               </TouchableOpacity>
               )}
@@ -431,7 +431,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             <View style={[styles.planCard, { borderColor: '#FDA29B' }]}>
               <View style={styles.planHeader}>
                 <View style={[styles.iconBox, { backgroundColor: '#FEE4E2' }]}>
-                  <Feather name="lock" size={18} color="#B42318" />
+                  <Icon name="lock" size={18} color="#B42318" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.planTitle}>Só leitura</Text>
@@ -450,7 +450,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Assinar o Pro"
               >
-                <Feather name="arrow-up-circle" size={16} color="#fff" />
+                <Icon name="arrow-up-circle" size={16} color="#fff" />
                 <Text style={styles.planCtaText}>Assinar</Text>
               </TouchableOpacity>
               )}
@@ -464,7 +464,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             <View style={[styles.planCard, { borderColor: colors.border }]}>
               <View style={styles.planHeader}>
                 <View style={[styles.iconBox, { backgroundColor: colors.primary + '12' }]}>
-                  <Feather name="zap" size={18} color={colors.primary} />
+                  <Icon name="zap" size={18} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.planTitle}>Plano Grátis</Text>
@@ -478,7 +478,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Ver planos e fazer upgrade"
               >
-                <Feather name="arrow-up-circle" size={16} color="#fff" />
+                <Icon name="arrow-up-circle" size={16} color="#fff" />
                 <Text style={styles.planCtaText}>Ver planos</Text>
               </TouchableOpacity>
               )}
@@ -492,7 +492,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           <View style={[styles.planCard, { borderColor: colors.primary + '33' }]}>
             <View style={styles.planHeader}>
               <View style={[styles.iconBox, { backgroundColor: colors.primary + '12' }]}>
-                <Feather name="award" size={18} color={colors.primary} />
+                <Icon name="award" size={18} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.planTitle}>Plano {planLabel}</Text>
@@ -502,14 +502,14 @@ export default function ContaSegurancaScreen({ navigation }) {
 
             {isCanceledValid ? (
               <View style={styles.planNoticeRow}>
-                <Feather name="info" size={14} color={colors.textSecondary} />
+                <Icon name="info" size={14} color={colors.textSecondary} />
                 <Text style={styles.planNoticeText}>
                   {venc ? `Plano cancelado · acesso até ${venc}` : 'Plano cancelado'}
                 </Text>
               </View>
             ) : (
               <View style={styles.planNoticeRow}>
-                <Feather name="calendar" size={14} color={colors.textSecondary} />
+                <Icon name="calendar" size={14} color={colors.textSecondary} />
                 <Text style={styles.planNoticeText}>
                   {textoValidadePlano({ ciclo: planCiclo, venc, origem: planOrigem })}
                 </Text>
@@ -518,7 +518,7 @@ export default function ContaSegurancaScreen({ navigation }) {
 
             {planStatus === 'past_due' && (
               <View style={styles.planWarnRow}>
-                <Feather name="alert-circle" size={14} color={colors.coral} />
+                <Icon name="alert-circle" size={14} color={colors.coral} />
                 <Text style={styles.planWarnText}>Pagamento pendente</Text>
               </View>
             )}
@@ -528,7 +528,7 @@ export default function ContaSegurancaScreen({ navigation }) {
 
       {/* Current email info */}
       <View style={styles.infoCard}>
-        <Feather name="mail" size={18} color={colors.primary} />
+        <Icon name="mail" size={18} color={colors.primary} />
         <View style={{ marginLeft: spacing.sm, flex: 1 }}>
           <Text style={styles.infoLabel}>E-mail atual</Text>
           <Text style={styles.infoValue}>{user?.email || '—'}</Text>
@@ -541,7 +541,7 @@ export default function ContaSegurancaScreen({ navigation }) {
       {/* Conta só Google: não há senha para trocar. */}
       {!temSenha && (
         <View style={styles.infoCard}>
-          <Feather name="key" size={18} color={colors.textSecondary} />
+          <Icon name="key" size={18} color={colors.textSecondary} />
           <View style={{ marginLeft: spacing.sm, flex: 1 }}>
             <Text style={styles.infoLabel}>Senha</Text>
             <Text style={styles.infoText}>Você entra com o Google, então não há senha para trocar aqui.</Text>
@@ -558,10 +558,10 @@ export default function ContaSegurancaScreen({ navigation }) {
       >
         <View style={styles.optionHeader}>
           <View style={[styles.iconBox, { backgroundColor: colors.coral + '12' }]}>
-            <Feather name="key" size={18} color={colors.coral} />
+            <Icon name="key" size={18} color={colors.coral} />
           </View>
           <Text style={styles.optionTitle}>Alterar Senha</Text>
-          <Feather name={section === 'senha' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.disabled} />
+          <Icon name={section === 'senha' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.disabled} />
         </View>
       </TouchableOpacity>
       )}
@@ -584,7 +584,7 @@ export default function ContaSegurancaScreen({ navigation }) {
               accessibilityLabel={showCurrentPass ? 'Ocultar senha atual' : 'Mostrar senha atual'}
               accessibilityState={{ checked: showCurrentPass }}
             >
-              <Feather name={showCurrentPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
+              <Icon name={showCurrentPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -605,7 +605,7 @@ export default function ContaSegurancaScreen({ navigation }) {
               accessibilityLabel={showNewPass ? 'Ocultar nova senha' : 'Mostrar nova senha'}
               accessibilityState={{ checked: showNewPass }}
             >
-              <Feather name={showNewPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
+              <Icon name={showNewPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -627,7 +627,7 @@ export default function ContaSegurancaScreen({ navigation }) {
               accessibilityLabel={showConfirmPass ? 'Ocultar confirmação' : 'Mostrar confirmação'}
               accessibilityState={{ checked: showConfirmPass }}
             >
-              <Feather name={showConfirmPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
+              <Icon name={showConfirmPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -640,7 +640,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           >
             {loading ? <ActivityIndicator size="small" color="#fff" /> : (
               <>
-                <Feather name="check" size={16} color="#fff" />
+                <Icon name="check" size={16} color="#fff" />
                 <Text style={styles.saveBtnText}>Alterar Senha</Text>
               </>
             )}
@@ -690,7 +690,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
-            <Feather name="alert-triangle" size={40} color="#dc2626" style={{ alignSelf: 'center', marginBottom: 12 }} />
+            <Icon name="alert-triangle" size={40} color="#dc2626" style={{ alignSelf: 'center', marginBottom: 12 }} />
             <Text style={styles.deleteModalTitle}>Confirmar exclusão</Text>
             <Text style={styles.deleteModalDesc}>
               Conforme a LGPD (Lei 13.709/2018), seus dados serão retidos por <Text style={{ fontWeight: '700' }}>30 dias</Text> após a exclusão para fins de auditoria e cumprimento de obrigações legais. Após esse período, todos os dados serão eliminados definitivamente.

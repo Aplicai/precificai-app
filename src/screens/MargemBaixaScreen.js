@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, RefreshControl, Platform, Modal, ScrollView } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig, roundMoney } from '../utils/calculations';
@@ -202,11 +202,11 @@ export default function MargemBaixaScreen({ navigation }) {
         </View>
         <View style={styles.cardRight}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Feather name={getMargemIcon(item.margem)} size={12} color={mc} />
+            <Icon name={getMargemIcon(item.margem)} size={12} color={mc} />
             <Text style={[styles.margemValue, { color: mc }]}>{formatPercent(item.margem)}</Text>
           </View>
           <Text style={[styles.margemBadge, { color: mc }]}>{getMargemLabel(item.margem)}</Text>
-          <Feather name="chevron-right" size={16} color={colors.disabled} />
+          <Icon name="chevron-right" size={16} color={colors.disabled} />
         </View>
       </TouchableOpacity>
     );
@@ -216,7 +216,7 @@ export default function MargemBaixaScreen({ navigation }) {
     <View style={styles.container}>
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
           <TouchableOpacity onPress={loadData} style={styles.errorBannerBtn} activeOpacity={0.7}>
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -225,7 +225,7 @@ export default function MargemBaixaScreen({ navigation }) {
       )}
       <View style={styles.summary}>
         <View style={[styles.summaryIcon, { backgroundColor: colors.coral + '12' }]}>
-          <Feather name="alert-triangle" size={18} color={colors.coral} />
+          <Icon name="alert-triangle" size={18} color={colors.coral} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.summaryTitle}>
@@ -243,7 +243,7 @@ export default function MargemBaixaScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel={`Ajustar todos os ${produtos.length} produtos para a meta de ${(margemMeta * 100).toFixed(0)} por cento`}
         >
-          <Feather name="zap" size={14} color="#fff" />
+          <Icon name="zap" size={14} color="#fff" />
           <Text style={styles.bulkBtnText}>Ajustar todos para meta ({formatPercent(margemMeta)})</Text>
         </TouchableOpacity>
       )}
@@ -259,7 +259,7 @@ export default function MargemBaixaScreen({ navigation }) {
         ) : undefined}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Feather name="check-circle" size={48} color={colors.success} />
+            <Icon name="check-circle" size={48} color={colors.success} />
             <Text style={styles.emptyTitle}>Nenhum produto em risco</Text>
             <Text style={styles.emptyDesc}>Todos os produtos estão com margem saudável</Text>
           </View>
@@ -277,7 +277,7 @@ export default function MargemBaixaScreen({ navigation }) {
 
             {previewInviaveis.length > 0 && (
               <View style={styles.modalAviso}>
-                <Feather name="alert-triangle" size={14} color={colors.error} />
+                <Icon name="alert-triangle" size={14} color={colors.error} />
                 <Text style={styles.modalAvisoText}>
                   {previewInviaveis.length} produto{previewInviaveis.length !== 1 ? 's' : ''} ficou de fora: o custo dos ingredientes + os custos por venda já passam de 100%, não há margem possível com a estrutura atual.
                 </Text>
@@ -286,7 +286,7 @@ export default function MargemBaixaScreen({ navigation }) {
 
             {bulkError && (
               <View style={styles.modalAviso}>
-                <Feather name="alert-octagon" size={14} color={colors.error} />
+                <Icon name="alert-octagon" size={14} color={colors.error} />
                 <Text style={styles.modalAvisoText}>{bulkError}</Text>
               </View>
             )}

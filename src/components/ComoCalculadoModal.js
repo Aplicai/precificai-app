@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import { View, Text, ScrollView, Modal, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 const fmt = (n) => {
@@ -46,7 +46,7 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
               {titulo ? <Text style={styles.subtitle}>{titulo}</Text> : null}
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Fechar">
-              <Feather name="x" size={22} color={colors.text} />
+              <Icon name="x" size={22} color={colors.text} />
             </TouchableOpacity>
           </View>
 
@@ -54,7 +54,7 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
             {/* Diagnóstico */}
             {v && v.mensagem ? (
               <View style={[styles.alertBox, { borderLeftColor: corValidacao, backgroundColor: corValidacao + '12' }]}>
-                <Feather
+                <Icon
                   name={v.nivel === 'ok' ? 'check-circle' : v.nivel === 'inviavel' ? 'x-circle' : 'alert-triangle'}
                   size={16}
                   color={corValidacao}

@@ -18,6 +18,7 @@ import CostBreakdownChart from '../components/CostBreakdownChart';
 import SuggestPriceModal from '../components/SuggestPriceModal';
 import { suggestPrice, gatherFinancialContext, getCategoriaMedia, getHistoricoVendas } from '../services/aiPricing';
 import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
 import { showToast } from '../utils/toastBus';
@@ -1374,7 +1375,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               accessibilityState={{ expanded: showDetalhesCusto }}
             >
               <Text style={styles.detalhesToggleText}>{showDetalhesCusto ? 'Esconder detalhes do custo' : 'Ver detalhes do custo'}</Text>
-              <Feather name={showDetalhesCusto ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
+              <Icon name={showDetalhesCusto ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
             </TouchableOpacity>
           )}
           {!isDesktop && temCustos && showDetalhesCusto && (
@@ -1458,7 +1459,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 accessibilityState={{ disabled: custoUnitario <= 0 }}
                 accessibilityLabel={custoUnitario <= 0 ? 'Sugerir preço (adicione custos primeiro)' : 'Sugerir preço com base no custo e no mercado'}
               >
-                <Feather name="zap" size={16} color={custoUnitario <= 0 ? colors.textSecondary : colors.primary} />
+                <Icon name="zap" size={16} color={custoUnitario <= 0 ? colors.textSecondary : colors.primary} />
                 <Text style={[styles.aiSuggestText, custoUnitario <= 0 && { color: colors.textSecondary }]}>
                   {custoUnitario <= 0 ? 'Sugerir preço (adicione custos)' : 'Sugerir preço'}
                 </Text>
@@ -1469,9 +1470,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador' })}
                 activeOpacity={0.7}
               >
-                <Feather name="zap" size={14} color={colors.coral} style={{ marginRight: 6 }} />
+                <Icon name="zap" size={14} color={colors.coral} style={{ marginRight: 6 }} />
                 <Text style={styles.simuladorBtnText}>Simular impacto de preços</Text>
-                <Feather name="arrow-right" size={14} color={colors.coral} style={{ marginLeft: 4 }} />
+                <Icon name="arrow-right" size={14} color={colors.coral} style={{ marginLeft: 4 }} />
               </TouchableOpacity>
             </View>
           )}
@@ -1492,7 +1493,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   const map = { unidade: 'por_unidade', kg: 'por_kg', litro: 'por_litro' };
                   setForm(p => ({ ...p, unidade_rendimento: map[opt.value] }));
                 }}>
-                <Feather name={opt.icon} size={14} color={tipoVenda === opt.value ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
+                <Icon name={opt.icon} size={14} color={tipoVenda === opt.value ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
                 <Text style={[styles.vendaChipText, tipoVenda === opt.value && styles.vendaChipTextActive]}>{opt.label}</Text>
               </TouchableOpacity>
             ))}
@@ -1524,7 +1525,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   ? (() => { const c = categorias.find(x => x.id === form.categoria_id); return c ? c.nome : 'Selecione...'; })()
                   : 'Selecione uma categoria'}
               </Text>
-              <Feather name="chevron-down" size={14} color={colors.textSecondary} />
+              <Icon name="chevron-down" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
         </Card>
@@ -1596,7 +1597,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
           {/* Autocomplete search to add */}
           <View style={styles.searchAddInput}>
-            <Feather name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
+            <Icon name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
             <TextInput
               style={[styles.searchInput, { flex: 1 }]}
               placeholder="Adicionar ingrediente..."
@@ -1631,7 +1632,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 )}
               </ScrollView>
               <Pressable style={styles.createNewBtn} onPress={() => { setActiveSearch(null); navigation.navigate('MateriaPrimaForm'); }}>
-                <Feather name="plus-circle" size={14} color={colors.primary} />
+                <Icon name="plus-circle" size={14} color={colors.primary} />
                 <Text style={styles.createNewBtnText}>Criar novo ingrediente</Text>
               </Pressable>
             </View>
@@ -1689,7 +1690,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       accessibilityLabel="Editar custo da receita base"
                     >
                       <Text style={[styles.tableCellCusto, { textAlign: 'right' }]}>{formatCurrency(custoPreparo(pp))}</Text>
-                      <Feather name="edit-2" size={11} color={colors.primary} />
+                      <Icon name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
                       <Text style={styles.removeBtn}>✕</Text>
@@ -1706,7 +1707,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
           {/* Autocomplete search to add */}
           <View style={styles.searchAddInput}>
-            <Feather name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
+            <Icon name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
             <TextInput
               style={[styles.searchInput, { flex: 1 }]}
               placeholder="Adicionar receita base..."
@@ -1741,7 +1742,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 )}
               </ScrollView>
               <Pressable style={styles.createNewBtn} onPress={() => { setActiveSearch(null); navigation.navigate('PreparoForm'); }}>
-                <Feather name="plus-circle" size={14} color={colors.primary} />
+                <Icon name="plus-circle" size={14} color={colors.primary} />
                 <Text style={styles.createNewBtnText}>Criar nova receita base</Text>
               </Pressable>
             </View>
@@ -1791,7 +1792,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
           {/* Autocomplete search to add */}
           <View style={styles.searchAddInput}>
-            <Feather name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
+            <Icon name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
             <TextInput
               style={[styles.searchInput, { flex: 1 }]}
               placeholder="Adicionar embalagem..."
@@ -1826,7 +1827,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 )}
               </ScrollView>
               <Pressable style={styles.createNewBtn} onPress={() => { setActiveSearch(null); navigation.navigate('EmbalagemForm'); }}>
-                <Feather name="plus-circle" size={14} color={colors.primary} />
+                <Icon name="plus-circle" size={14} color={colors.primary} />
                 <Text style={styles.createNewBtnText}>Criar nova embalagem</Text>
               </Pressable>
             </View>
@@ -1846,7 +1847,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <Text style={styles.collapsibleText}>Mais opções</Text>
             <Text style={styles.collapsibleOpcional}>{deliveryOn ? 'Delivery ligado, validade, modo de preparo' : 'Delivery, validade, modo de preparo'}</Text>
           </View>
-          <Feather name={showInfoAdicionais ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+          <Icon name={showInfoAdicionais ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
         </TouchableOpacity>
         {/* Design embalagem-delivery-no-produto (2026-09-09) — seção "Delivery".
             Reaproveita o mesmo padrão de busca/dropdown da seção Embalagens acima.
@@ -1933,7 +1934,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   </View>
                 ))}
                 <View style={styles.searchAddInput}>
-                  <Feather name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
+                  <Icon name="search" size={16} color={colors.disabled} style={{ marginRight: spacing.xs }} />
                   <TextInput
                     style={[styles.searchInput, { flex: 1 }]}
                     placeholder={linhasDelivery.length > 0 ? 'Adicionar mais embalagens...' : 'Adicionar embalagens...'}
@@ -1970,7 +1971,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: marcada }}
                           >
-                            <Feather
+                            <Icon
                               name={marcada ? 'check-square' : 'square'}
                               size={16}
                               color={marcada ? colors.primary : colors.textSecondary}
@@ -1989,7 +1990,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     </ScrollView>
                     <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primary + '06', borderTopWidth: 1, borderTopColor: colors.border }}>
                       <Pressable style={[styles.createNewBtn, { flex: 1, borderTopWidth: 0, backgroundColor: 'transparent' }]} onPress={() => { setActiveSearch(null); setCadastroEmbDeliveryVisible(true); }}>
-                        <Feather name="plus-circle" size={14} color={colors.primary} />
+                        <Icon name="plus-circle" size={14} color={colors.primary} />
                         <Text style={styles.createNewBtnText}>Cadastrar embalagem</Text>
                       </Pressable>
                       <Pressable
@@ -2020,8 +2021,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     accessibilityRole="button"
                     accessibilityLabel="Cadastrar nova embalagem para o delivery"
                   >
-                    <Feather name="plus" size={11} color={colors.primary} />
-                    <Feather name="package" size={11} color={colors.primary} />
+                    <Icon name="plus" size={11} color={colors.primary} />
+                    <Icon name="package" size={11} color={colors.primary} />
                     <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Cadastrar embalagem</Text>
                   </TouchableOpacity>
                 </View>
@@ -2043,10 +2044,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   style={[styles.conservToggle, form[`conserv_${opt.key}`] && styles.conservToggleAtivo]}
                   onPress={() => setForm(p => ({ ...p, [`conserv_${opt.key}`]: !p[`conserv_${opt.key}`] }))}
                 >
-                  <Feather name={opt.icon} size={16} color={form[`conserv_${opt.key}`] ? colors.primary : colors.textSecondary} style={{ marginRight: 8 }} />
+                  <Icon name={opt.icon} size={16} color={form[`conserv_${opt.key}`] ? colors.primary : colors.textSecondary} style={{ marginRight: 8 }} />
                   <Text style={[styles.conservLabel, form[`conserv_${opt.key}`] && styles.conservLabelAtivo]}>{opt.label}</Text>
                   <View style={[styles.conservCheckbox, form[`conserv_${opt.key}`] && styles.conservCheckboxAtivo]}>
-                    {form[`conserv_${opt.key}`] && <Feather name="check" size={12} color="#fff" />}
+                    {form[`conserv_${opt.key}`] && <Icon name="check" size={12} color="#fff" />}
                   </View>
                 </Pressable>
                 {form[`conserv_${opt.key}`] && (
@@ -2124,11 +2125,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   : mensagemErroSalvar(e, 'Tente novamente em instantes.'));
               }
             }}>
-              <Feather name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
               <Text style={[styles.deleteProductText, { color: colors.primary }]}>Duplicar</Text>
             </TouchableOpacity>}
             <TouchableOpacity style={styles.deleteProductBtn} onPress={solicitarExclusao}>
-              <Feather name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
+              <Icon name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
               <Text style={styles.deleteProductText}>Excluir</Text>
             </TouchableOpacity>
           </View>
@@ -2143,7 +2144,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           <View style={styles.desktopRightCol}>
             <View style={styles.costsSummaryCard}>
               <View style={styles.costsHeader}>
-                <Feather name="dollar-sign" size={16} color={colors.primary} />
+                <Icon name="dollar-sign" size={16} color={colors.primary} />
                 <Text style={styles.costsTitle}>Resumo do custo</Text>
                 <InfoTooltip
                   title="Precificação"
@@ -2226,7 +2227,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               })()}
               {!temCustos && (
                 <View style={[styles.custoEmpty, { paddingVertical: spacing.md }]}>
-                  <Feather name="bar-chart-2" size={24} color={colors.disabled} style={{ marginBottom: spacing.xs }} />
+                  <Icon name="bar-chart-2" size={24} color={colors.disabled} style={{ marginBottom: spacing.xs }} />
                   <Text style={styles.custoEmptyText}>Adicione ingredientes, receitas base ou embalagens para ver os custos</Text>
                 </View>
               )}
@@ -2325,7 +2326,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                 {...(Platform.OS === 'web' ? { title: 'Excluir este registro de preço' } : {})}
                               >
-                                <Feather name="x" size={9} color={colors.error + '80'} />
+                                <Icon name="x" size={9} color={colors.error + '80'} />
                               </TouchableOpacity>
                             </View>
                           );
@@ -2361,7 +2362,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             // Full save (product + ingredientes + preparos + embalagens)
             salvar();
           }}>
-            <Feather name="check" size={16} color="#fff" />
+            <Icon name="check" size={16} color="#fff" />
             <Text style={styles.saveBackBtnText}>Salvar e Voltar</Text>
           </Pressable>
         </View>
@@ -2402,13 +2403,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       >
                         <View style={[styles.catOptionDot, { backgroundColor: dotColor }]} />
                         <Text style={[styles.catOptionText, form.categoria_id === c.id && styles.catOptionTextAtivo]}>{c.nome}</Text>
-                        {form.categoria_id === c.id && <Feather name="check" size={16} color={colors.primary} />}
+                        {form.categoria_id === c.id && <Icon name="check" size={16} color={colors.primary} />}
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
                 <TouchableOpacity style={styles.novaCatBtn} onPress={() => setNovaCatMode(true)}>
-                  <Feather name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Icon name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
                   <Text style={styles.novaCatBtnText}>Criar nova categoria</Text>
                 </TouchableOpacity>
                 {form.categoria_id && (
@@ -2462,18 +2463,18 @@ export default function ProdutoFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             <View style={styles.incompleteIconCircle}>
-              <Feather name="alert-circle" size={28} color={colors.error} />
+              <Icon name="alert-circle" size={28} color={colors.error} />
             </View>
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir este produto ou continuar editando?
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
-              <Feather name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Feather name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnDeleteText}>Excluir produto</Text>
             </TouchableOpacity>
           </View>

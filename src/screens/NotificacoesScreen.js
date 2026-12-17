@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, Switch, ScrollView, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import { getNotifPrefs, saveNotifPrefs, requestAndRegisterPush, isPushSupported } from '../services/push';
@@ -120,21 +120,21 @@ export default function NotificacoesScreen() {
           accessibilityRole="button"
           accessibilityLabel="Tentar carregar preferências novamente"
         >
-          <Feather name="alert-circle" size={16} color="#dc2626" />
+          <Icon name="alert-circle" size={16} color="#dc2626" />
           <Text style={styles.errorBannerText}>{loadError}</Text>
         </TouchableOpacity>
       )}
 
       {saveError && (
         <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-          <Feather name="alert-circle" size={16} color="#dc2626" />
+          <Icon name="alert-circle" size={16} color="#dc2626" />
           <Text style={styles.errorBannerText}>{saveError}</Text>
         </View>
       )}
 
       {!NOTIFICACOES_PUSH_PRONTAS && (
         <View style={styles.notice}>
-          <Feather name="info" size={16} color={colors.info} />
+          <Icon name="info" size={16} color={colors.info} />
           <Text style={styles.noticeText}>
             As notificações ainda estão em desenvolvimento. Por enquanto, os avisos aparecem dentro do app, nas próprias telas. Quando as notificações chegarem, você poderá escolher aqui quais quer receber.
           </Text>
@@ -154,7 +154,7 @@ export default function NotificacoesScreen() {
           {activating ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Feather name="bell" size={18} color="#fff" />
+            <Icon name="bell" size={18} color="#fff" />
           )}
           <Text style={styles.activateText}>
             {activating ? 'Ativando...' : 'Ativar notificações'}
@@ -225,7 +225,7 @@ function Item({ icon, title, desc, value, onChange, isCompact, cardPadding, desc
       accessibilityState={emBreve ? undefined : { checked: value }}
     >
       <View style={[styles.itemIcon, isCompact ? { width: 32, height: 32, borderRadius: 16, marginRight: 10 } : null]}>
-        <Feather name={icon} size={iconSize || 18} color={colors.primary} />
+        <Icon name={icon} size={iconSize || 18} color={colors.primary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.itemTitle}>{title}</Text>

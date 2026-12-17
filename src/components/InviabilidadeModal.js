@@ -36,7 +36,7 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercentBR, safeNum } from '../utils/calculations';
 
@@ -121,7 +121,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
         <View style={styles.card}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Feather name="alert-octagon" size={20} color={colors.error} />
+              <Icon name="alert-octagon" size={20} color={colors.error} />
               <Text style={styles.title}>{tituloDiagnostico}</Text>
             </View>
             <TouchableOpacity
@@ -130,7 +130,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
               accessibilityRole="button"
               accessibilityLabel="Fechar diagnóstico"
             >
-              <Feather name="x" size={22} color={colors.textSecondary} />
+              <Icon name="x" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -201,7 +201,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
 
               <View style={styles.dicaRow}>
                 <View style={styles.dicaIconBox}>
-                  <Feather name="message-circle" size={14} color={colors.primary} />
+                  <Icon name="message-circle" size={14} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.dicaTitle}>Negocie a taxa</Text>
@@ -216,7 +216,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
 
               <View style={styles.dicaRow}>
                 <View style={styles.dicaIconBox}>
-                  <Feather name="trending-up" size={14} color={colors.primary} />
+                  <Icon name="trending-up" size={14} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.dicaTitle}>Embuta o custo no preço de balcão</Text>
@@ -228,7 +228,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
 
               <View style={styles.dicaRow}>
                 <View style={styles.dicaIconBox}>
-                  <Feather name="package" size={14} color={colors.primary} />
+                  <Icon name="package" size={14} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.dicaTitle}>Reduza o custo unitário</Text>
@@ -240,7 +240,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
 
               <View style={styles.dicaRow}>
                 <View style={styles.dicaIconBox}>
-                  <Feather name="edit-3" size={14} color={colors.primary} />
+                  <Icon name="edit-3" size={14} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.dicaTitle}>Defina manualmente o preço delivery</Text>

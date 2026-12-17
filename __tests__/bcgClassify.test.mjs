@@ -104,3 +104,37 @@ test('cor da margem segue a mesma régua da classificação (mediana), não um l
   assert.equal(nivelMargemBCG(56, med), 'alta');
   assert.equal(nivelMargemBCG(-5, med), 'negativa');
 });
+
+// ─────────────────────────────────────────────────────────────────────
+// 17/12/2026 — produto sem venda e textos do ranking
+// ─────────────────────────────────────────────────────────────────────
+import { classeExibidaBCG, contarClassesBCG, explicarItemBCG, SEM_VENDAS } from '../src/utils/bcgClassify.js';
+
+test('produto com preço e sem venda anotada aparece como "Sem vendas", nunca "Repensar"', () => {
+  const items = classificarMatrizBCG([
+    { nome: 'Bolo', precoVenda: 30, margemPerc: 80.6, qtdVendida: 0 },
+    { nome: 'Torta', precoVenda: 40, margemPerc: 81.4, qtdVendida: 0 },
+  ]);
+  const bolo = items.find((p) => p.nome === 'Bolo');
+  assert.equal(classeExibidaBCG(bolo), SEM_VENDAS);
+  const txt = explicarItemBCG(bolo, medianaMargemBCG(items));
+  assert.match(txt, /Nenhuma venda anotada/);
+  assert.doesNotMatch(txt, /tirar do cardápio|retirar/);
+  const c = contarClassesBCG(items);
+  assert.equal(c[SEM_VENDAS], 2);
+  assert.equal(c['Abacaxi'], 0);
+});
+
+test('texto compara com a média arredondada (sem "81% abaixo da típica (81%)")', () => {
+  const item = { precoVenda: 10, margemPerc: 80.6, qtdVendida: 3, classificacao: 'Abacaxi' };
+  const txt = explicarItemBCG(item, 81.2);
+  assert.match(txt, /igual à média dos seus produtos \(81%\)/);
+  assert.doesNotMatch(txt, /abaixo/);
+  assert.match(txt, /depois dos ingredientes e da embalagem/);
+});
+
+test('texto de cada grupo com vendas', () => {
+  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 70, qtdVendida: 50, classificacao: 'Estrela' }, 60), /acima da média dos seus produtos \(60%\)/);
+  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 40, qtdVendida: 50, classificacao: 'Cavalo de Batalha' }, 60), /abaixo da média/);
+  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 70, qtdVendida: 1, classificacao: 'Quebra-Cabeça' }, 60), /Divulgue mais/);
+});

@@ -16,7 +16,7 @@
  */
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
 import { FEATURE_MIN_PLAN, PLAN_LABELS, UPGRADE_HIGHLIGHTS } from '../config/plans';
@@ -35,7 +35,7 @@ export default function ProPreviewBanner({ feature, tela, acao, style }) {
   if (!podeVenderNoApp()) {
     return (
       <View style={[styles.banner, style]} accessibilityRole="alert">
-        <Feather name="eye" size={16} color="#B45309" />
+        <Icon name="eye" size={16} color="#B45309" />
         <Text style={styles.text}>
           Você está vendo {tela} do {planLabel} com os seus dados. {frasePrevia(acao, planLabel)}
         </Text>
@@ -45,7 +45,7 @@ export default function ProPreviewBanner({ feature, tela, acao, style }) {
 
   return (
     <View style={[styles.banner, style]} accessibilityRole="alert">
-      <Feather name="eye" size={16} color="#B45309" />
+      <Icon name="eye" size={16} color="#B45309" />
       <Text style={styles.text}>
         Você está vendo {tela} do {planLabel} com os seus dados. Assine para {acao}.
       </Text>

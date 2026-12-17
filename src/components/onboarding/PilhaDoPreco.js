@@ -1,18 +1,19 @@
 /**
- * Pilha do preço (onboarding v2): fica fixa no topo da entrada. Cada fase
- * respondida acende uma camada (entra animada), o preço sobe contando e
- * ganha uma estrela. Camadas ainda não respondidas ficam cinza ("falta").
+ * Pilha do preço (onboarding v2): fica fixa no topo da entrada. Cada resposta
+ * soma uma parte ao preço, que sobe contando; a linha "R$ X entrou de..." diz
+ * o que acabou de entrar. "Ver a conta" abre a tela cheia com cada parte
+ * (as que ainda não foram respondidas aparecem como "falta").
  *
  * Recebe o resultado de `pilhaDoPreco(estado)` (src/utils/onboardingV2.js):
  * { camadas: [{ chave, rotulo, valor, pendente }], preco, avisos }.
  * Animações com Animated (driver JS no web).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../Icon';
 import { fontFamily } from '../../utils/theme';
 import { formatCurrency } from '../../utils/calculations';
-import { EstrelaPulo } from './Comemoracao';
 
 const NATIVO = Platform.OS !== 'web';
 
@@ -29,11 +30,11 @@ export const COR_CAMADA = {
 export const EXPLICA_CAMADA = {
   ingredientes: 'O que vai na receita, dividido por unidade.',
   embalagem: 'Forminha, pote, copo ou caixa de cada um.',
-  perdas: 'Uma folga para o que sobra ou estraga.',
+  perdas: 'O que se perde na produção e depois de pronto (quebra, sobra, estraga).',
   salario: 'Sua parte em cada venda, para fechar o mês com o que você quer ganhar.',
   contas: 'Aluguel, luz, água, gás, internet e o DAS do MEI, divididos pelas vendas.',
-  impostos_taxas: 'Taxa da maquininha e imposto sobre a venda.',
-  lucro: 'O que sobra para o negócio crescer, depois de pagar tudo.',
+  impostos_taxas: 'Taxas do cartão e do Pix e o imposto sobre a venda.',
+  lucro: 'O que fica para o negócio crescer, depois de pagar tudo e o seu salário.',
 };
 
 // Fundo claro (pilha e resultado): o lucro branco some, vira verde.
@@ -54,42 +55,6 @@ export function PrecoContando({ valor, style }) {
     Animated.timing(v, { toValue: alvo, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [alvo, v]);
   return <Text style={style} accessibilityLabel={formatCurrency(alvo)}>{formatCurrency(mostra)}</Text>;
-}
-
-/** Barra empilhada: largura de cada camada ∝ valor; pendentes em cinza no fim. */
-function BarraEmpilhada({ camadas, preco }) {
-  const [largura, setLargura] = useState(0);
-  const anims = useRef({}).current;
-  const pend = camadas.filter((c) => c.pendente || !(num(c.valor) > 0));
-  const feitas = camadas.filter((c) => !c.pendente && num(c.valor) > 0);
-  const GRIS = 12;
-  const util = Math.max(0, largura - pend.length * (GRIS + 2));
-  const total = feitas.reduce((a, c) => a + num(c.valor), 0) || num(preco) || 1;
-  useEffect(() => {
-    if (!largura) return;
-    const lista = camadas.map((c) => {
-      if (!anims[c.chave]) anims[c.chave] = new Animated.Value(0);
-      const ativa = !c.pendente && num(c.valor) > 0;
-      const alvo = ativa ? Math.max(4, (num(c.valor) / total) * util) : feitas.length ? GRIS : (largura - (camadas.length - 1) * 2) / camadas.length;
-      return Animated.timing(anims[c.chave], { toValue: alvo, duration: 550, easing: Easing.out(Easing.cubic), useNativeDriver: false });
-    });
-    Animated.parallel(lista).start();
-  }, [camadas, largura, util, total]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ordem = [...feitas, ...pend];
-  return (
-    <View style={styles.barra} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-      {largura ? ordem.map((c) => {
-        if (!anims[c.chave]) anims[c.chave] = new Animated.Value(0);
-        const ativa = !c.pendente && num(c.valor) > 0;
-        return (
-          <Animated.View
-            key={c.chave}
-            style={[styles.segmento, { width: anims[c.chave], backgroundColor: ativa ? corClara(c.chave) : '#e8eeec' }]}
-          />
-        );
-      }) : null}
-    </View>
-  );
 }
 
 /** Uma linha da lista de camadas; entra deslizando quando deixa de ser pendente. */
@@ -135,86 +100,139 @@ export function ListaCamadas({ camadas, explicar = false, escuro = false }) {
 }
 
 /**
- * Pilha fixa do topo.
- * props: pilha, estrelas (fases concluídas, 0-5), frase ({ id, texto } da
- * última conquista), porcao (rótulo singular), vazio (antes da receita).
+ * Barra "Do que é feito o preço": uma cor por parte, largura ∝ valor
+ * (pendentes ficam de fora). Sem legenda aqui: quem usa põe a ListaCamadas.
  */
-export default function PilhaDoPreco({ pilha, estrelas = 0, frase, porcao = 'unidade', vazio = false }) {
-  const [aberta, setAberta] = useState(false);
+export function BarraDoPreco({ camadas, altura = 14 }) {
+  const feitas = (camadas || []).filter((c) => !c.pendente && num(c.valor) > 0);
+  const total = feitas.reduce((a, c) => a + num(c.valor), 0);
+  if (!(total > 0)) return <View style={[styles.barra, { height: altura, backgroundColor: '#e8eeec' }]} />;
+  return (
+    <View style={[styles.barra, { height: altura }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {feitas.map((c) => <View key={c.chave} style={{ flex: num(c.valor) / total, height: altura, backgroundColor: corClara(c.chave) }} />)}
+    </View>
+  );
+}
+
+/**
+ * "Ver a conta": tela cheia (não bottom sheet) com a barra, a legenda das
+ * cores, o valor de cada parte e o total. Durante as perguntas as partes que
+ * faltam aparecem como "falta".
+ */
+export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
+  const insets = useSafeAreaInsets();
+  const lista = Array.isArray(camadas) ? camadas : [];
+  const falta = lista.some((c) => c.pendente);
+  return (
+    <Modal visible={!!visivel} animationType="slide" onRequestClose={onFechar} presentationStyle="fullScreen">
+      <View style={[styles.contaTela, { paddingTop: insets.top + 8, paddingBottom: Math.max(16, insets.bottom + 8) }]}>
+        <View style={styles.contaTopo}>
+          <Pressable onPress={onFechar} style={styles.contaFechar} accessibilityRole="button" accessibilityLabel="Fechar a conta">
+            <Icon name="x" size={24} color="#004d47" />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.contaConteudo}>
+          <Text style={styles.contaTitulo} accessibilityRole="header">Do que é feito o preço</Text>
+          <Text style={styles.contaSub}>
+            {produto ? `${produto}: cada` : 'Cada'} cor da barra é uma parte do preço de {formatCurrency(num(preco))}.
+          </Text>
+          <View style={{ marginTop: 22 }}><BarraDoPreco camadas={lista} altura={18} /></View>
+          <View style={styles.contaLista}>
+            <ListaCamadas camadas={lista} explicar />
+            <View style={styles.contaTotal}>
+              <Text style={styles.contaTotalT}>{falta ? 'Preço até agora' : 'Preço certo'}</Text>
+              <Text style={styles.contaTotalV}>{formatCurrency(num(preco))}</Text>
+            </View>
+          </View>
+          {falta ? <Text style={styles.contaNota}>As partes que faltam entram quando você responder as próximas perguntas.</Text> : null}
+        </ScrollView>
+        <Pressable onPress={onFechar} style={({ pressed }) => [styles.contaBotao, pressed && { opacity: 0.9 }]} accessibilityRole="button">
+          <Text style={styles.contaBotaoTexto}>Voltar</Text>
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * Cabeçalho fixo do preço (rodada de UX de 17/12/2026): "Preço do <produto>
+ * até agora", o valor, a linha do que acabou de entrar ("R$ 0,34 entrou do
+ * seu salário") e o link "Ver a conta" (tela cheia).
+ * props: pilha, produto, vazio (antes da receita), entrou ({ id, texto } | null).
+ */
+export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) {
+  const [conta, setConta] = useState(false);
   const camadas = Array.isArray(pilha?.camadas) ? pilha.camadas : [];
   const preco = num(pilha?.preco);
   const algo = !vazio && camadas.some((c) => !c.pendente && num(c.valor) > 0);
-  const fraseV = useRef(new Animated.Value(0)).current;
-  const [fraseTexto, setFraseTexto] = useState(null);
+  const v = useRef(new Animated.Value(0)).current;
+  const [texto, setTexto] = useState(null);
 
   useEffect(() => {
-    // A frase NÃO some sozinha: se sumisse no meio da tela, tudo subiria e o
-    // toque cairia na opção de baixo (bug 17/12). Ela entra junto com a tela
-    // nova da fase e sai quando a pessoa avança (EntradaScreen manda frase=null).
-    if (!frase?.texto) { setFraseTexto(null); return undefined; }
-    setFraseTexto(frase.texto);
-    fraseV.setValue(0);
-    const anim = Animated.timing(fraseV, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.4)), useNativeDriver: NATIVO });
+    // A linha NÃO some sozinha: se sumisse no meio da tela, tudo subiria e o
+    // toque cairia na opção de baixo (bug 17/12). Ela troca quando a pessoa
+    // responde outra tela.
+    if (!entrou?.texto) { setTexto(null); return undefined; }
+    setTexto(entrou.texto);
+    v.setValue(0);
+    const anim = Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.4)), useNativeDriver: NATIVO });
     anim.start();
     return () => anim.stop();
-  }, [frase?.id, frase?.texto]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [entrou?.id, entrou?.texto]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const nome = String(produto || '').trim();
   return (
     <View style={styles.caixa} accessibilityLiveRegion="polite">
-      <Pressable
-        onPress={() => setAberta((a) => !a)}
-        disabled={!algo}
-        accessibilityRole="button"
-        accessibilityLabel={algo ? `Seu preço até agora: ${formatCurrency(preco)}. ${aberta ? 'Esconder' : 'Ver'} as partes do preço` : 'Seu preço vai se montar aqui'}
-        style={styles.topo}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.rotulo}>{algo ? `Seu preço por ${porcao}, até agora` : 'Seu preço vai se montar aqui'}</Text>
-          {algo ? <PrecoContando valor={preco} style={styles.preco} /> : <Text style={[styles.preco, { color: '#c4ccca' }]}>R$ 0,00</Text>}
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 6 }}>
-          <View style={styles.estrelas}>
-            {[0, 1, 2, 3, 4].map((i) => <EstrelaPulo key={i} ativa={i < estrelas} tamanho={15} />)}
-          </View>
-          {algo ? (
-            <View style={styles.verMais}>
-              <Text style={styles.verMaisTexto}>{aberta ? 'Fechar' : 'Ver partes'}</Text>
-              <Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={14} color="#004d47" />
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
-      <BarraEmpilhada camadas={vazio ? camadas.map((c) => ({ ...c, pendente: true })) : camadas} preco={preco} />
-      {aberta && algo ? <View style={{ marginTop: 10 }}><ListaCamadas camadas={camadas} escuro={false} /></View> : null}
-      {fraseTexto ? (
-        <Animated.View
-          style={[styles.frase, { opacity: fraseV, transform: [{ translateY: fraseV.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}
-        >
-          <Text style={styles.fraseEstrela}>★</Text>
-          <Text style={styles.fraseTexto}>{fraseTexto}</Text>
+      <Text style={styles.rotulo} numberOfLines={1}>
+        {algo ? (nome ? `Preço do ${nome} até agora` : 'Seu preço até agora') : 'Seu preço vai se montar aqui'}
+      </Text>
+      <View style={styles.linhaPreco}>
+        {algo ? <PrecoContando valor={preco} style={styles.preco} /> : <Text style={[styles.preco, { color: '#c4ccca' }]}>R$ 0,00</Text>}
+        {algo ? (
+          <Pressable onPress={() => setConta(true)} style={styles.verConta} accessibilityRole="button" accessibilityLabel="Ver a conta do preço" hitSlop={8}>
+            <Text style={styles.verContaTexto}>Ver a conta</Text>
+            <Icon name="chevron-right" size={16} color="#004d47" />
+          </Pressable>
+        ) : null}
+      </View>
+      {texto ? (
+        <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
+          <Icon name="plus-circle" size={16} color="#00a98d" weight="fill" />
+          <Text style={styles.entrouTexto}>{texto}</Text>
         </Animated.View>
       ) : null}
+      <TelaDaConta visivel={conta} onFechar={() => setConta(false)} camadas={camadas} preco={preco} produto={nome} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   // Fundo claro: o verde-escuro sólido fica só no botão principal da tela.
-  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 20, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, overflow: 'hidden' },
-  topo: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  rotulo: { fontSize: 12.5, fontFamily: fontFamily.regular, color: '#5d6673' },
-  preco: { fontSize: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'], marginTop: 1 },
-  estrelas: { flexDirection: 'row', gap: 2 },
-  verMais: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 24 },
-  verMaisTexto: { fontSize: 12.5, fontFamily: fontFamily.semiBold, color: '#004d47' },
-  barra: { flexDirection: 'row', gap: 2, height: 12, marginTop: 10, borderRadius: 6, overflow: 'hidden' },
-  segmento: { height: 12 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 22 },
-  ponto: { width: 12, height: 12, borderRadius: 4 },
-  linhaRotulo: { fontSize: 14, fontFamily: fontFamily.regular },
-  linhaExplica: { fontSize: 12.5, fontFamily: fontFamily.regular, marginTop: 1, lineHeight: 17 },
-  linhaValor: { fontSize: 14, fontFamily: fontFamily.semiBold, fontVariant: ['tabular-nums'] },
-  frase: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
-  fraseEstrela: { color: '#e3b842', fontSize: 15 },
-  fraseTexto: { flex: 1, color: '#003833', fontSize: 13.5, fontFamily: fontFamily.semiBold },
+  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, overflow: 'hidden' },
+  rotulo: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673' },
+  linhaPreco: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 6 },
+  preco: { fontSize: 28, lineHeight: 34, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
+  verConta: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 36, paddingLeft: 8 },
+  verContaTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: '#004d47' },
+  entrou: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  entrouTexto: { flex: 1, color: '#003833', fontSize: 13.5, fontFamily: fontFamily.semiBold },
+  barra: { flexDirection: 'row', borderRadius: 8, overflow: 'hidden' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 26 },
+  ponto: { width: 14, height: 14, borderRadius: 4 },
+  linhaRotulo: { fontSize: 15, fontFamily: fontFamily.semiBold },
+  linhaExplica: { fontSize: 13, fontFamily: fontFamily.regular, marginTop: 2, lineHeight: 18 },
+  linhaValor: { fontSize: 15, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'] },
+  contaTela: { flex: 1, backgroundColor: '#f4f6f5' },
+  contaTopo: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12 },
+  contaFechar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  contaConteudo: { paddingHorizontal: 24, paddingBottom: 24, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  contaTitulo: { fontSize: 26, lineHeight: 32, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833' },
+  contaSub: { fontSize: 15.5, lineHeight: 23, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 10 },
+  contaLista: { marginTop: 22, backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: '#e2e8e6', padding: 18 },
+  contaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 16, paddingTop: 14 },
+  contaTotalT: { fontSize: 16, fontFamily: fontFamily.bold, color: '#1B2A27' },
+  contaTotalV: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
+  contaNota: { fontSize: 13.5, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 14 },
+  contaBotao: { marginHorizontal: 24, minHeight: 56, borderRadius: 16, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
+  contaBotaoTexto: { color: '#fff', fontSize: 17, fontFamily: fontFamily.bold },
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, borderRadius, fonts, fontFamily } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -29,14 +29,14 @@ export default function FAB({ onPress, iconName = 'plus', size, label, accessibi
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
       >
-        <Feather name={iconName} size={isCompact ? 18 : 20} color={colors.textLight} />
+        <Icon name={iconName} size={isCompact ? 18 : 20} color={colors.textLight} />
         <Text style={styles.fabLabel}>{label}</Text>
       </TouchableOpacity>
     );
   }
   return (
     <TouchableOpacity style={[styles.fab, { width: fabSize, height: fabSize, borderRadius: fabSize / 2, bottom: bottomOffset }]} onPress={onPress} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={a11yLabel}>
-      <Feather name={iconName} size={iconSize} color={colors.textLight} />
+      <Icon name={iconName} size={iconSize} color={colors.textLight} />
     </TouchableOpacity>
   );
 }

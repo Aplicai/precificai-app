@@ -87,6 +87,17 @@ export const spacing = {
   xl: 32,
 };
 
+// Respiro do app (17/12/2026 — o Erick achou tudo "muito junto"):
+// margem lateral das telas 24 (era 16), mais espaço entre título, subtítulo e
+// opções, e subtítulos com linha mais alta. Use estes tokens em código novo.
+export const layout = {
+  screenX: 24,          // margem lateral das telas no celular
+  sectionGap: 24,       // entre blocos/seções
+  titleGap: 8,          // título → subtítulo
+  subtitleGap: 20,      // subtítulo → primeiro campo/opção
+  subtitleLineHeight: 22, // subtítulo 15 px
+};
+
 export const fonts = {
   regular: 16,
   small: 14,

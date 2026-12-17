@@ -14,7 +14,7 @@ import {
 // no Android edge-to-edge (SDK 54).
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { determineInitialRoute } from '../utils/initialRoute';
@@ -292,7 +292,7 @@ export default function WelcomeTourScreen({ navigation }) {
           accessibilityRole="button"
         >
           <Text style={styles.ctaText}>{isLast ? 'Começar' : 'Próximo'}</Text>
-          <Feather
+          <Icon
             name={isLast ? 'check' : 'arrow-right'}
             size={20}
             color={colors.textLight}
@@ -315,7 +315,7 @@ function Slide({ slide, width }) {
             resizeMode="contain"
           />
         ) : (
-          <Feather name={slide.icon} size={64} color={slide.accent} />
+          <Icon name={slide.icon} size={64} color={slide.accent} />
         )}
       </View>
 
@@ -331,7 +331,7 @@ function Slide({ slide, width }) {
                 <Text style={[slideStyles.stepText, { color: slide.accent }]}>{step}</Text>
               </View>
               {i < slide.steps.length - 1 && (
-                <Feather name="chevron-right" size={16} color={colors.textSecondary} />
+                <Icon name="chevron-right" size={16} color={colors.textSecondary} />
               )}
             </React.Fragment>
           ))}

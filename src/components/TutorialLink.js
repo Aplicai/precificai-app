@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, fonts, fontFamily } from '../utils/theme';
 import { abrirTutorial } from '../utils/tutorialBus';
 
@@ -17,7 +17,7 @@ export default function TutorialLink({ capitulo, label = 'Ver como faz (1 min)',
       accessibilityRole="button"
       accessibilityLabel={`${label}: vídeo tutorial`}
     >
-      <Feather name="play-circle" size={14} color={colors.primary} />
+      <Icon name="play-circle" size={14} color={colors.primary} />
       <Text style={styles.text}>{label}</Text>
     </TouchableOpacity>
   );

@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { parseQuantidadeBR } from '../utils/calculations';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { baixarEstoque, registrarEntrada } from '../services/estoque';
@@ -215,7 +215,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         {loadError && (
           <View style={styles.errorBanner}>
-            <Feather name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
+            <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
             <Text style={styles.errorBannerText}>{loadError}</Text>
             <TouchableOpacity onPress={carregar} style={styles.errorBannerBtn} activeOpacity={0.7}>
               <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
@@ -262,7 +262,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
               accessibilityRole="button"
               accessibilityLabel={`Modo ${opt.l}`}
             >
-              <Feather name={opt.icon === 'plus-minus' ? 'repeat' : opt.icon} size={14} color={modo === opt.v ? colors.primary : colors.textSecondary} />
+              <Icon name={opt.icon === 'plus-minus' ? 'repeat' : opt.icon} size={14} color={modo === opt.v ? colors.primary : colors.textSecondary} />
               <Text style={[styles.toggleText, modo === opt.v && styles.toggleTextActive, { marginLeft: 4 }]}>{opt.l}</Text>
             </TouchableOpacity>
           ))}
@@ -287,7 +287,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
                   onPress={() => setDirecao(opt.v)}
                   activeOpacity={0.7}
                 >
-                  <Feather name={opt.icon} size={14} color={direcao === opt.v ? colors.primary : colors.textSecondary} />
+                  <Icon name={opt.icon} size={14} color={direcao === opt.v ? colors.primary : colors.textSecondary} />
                   <Text style={[styles.toggleText, direcao === opt.v && styles.toggleTextActive, { marginLeft: 4 }]}>{opt.l}</Text>
                 </TouchableOpacity>
               ))}
@@ -326,7 +326,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
         {qtdNum != null && itemSelecionado && delta !== 0 && (
           <View style={[styles.previewCard, saldoNegativo && styles.previewCardWarn]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Feather
+              <Icon
                 name={saldoNegativo ? 'alert-triangle' : 'arrow-right-circle'}
                 size={14}
                 color={saldoNegativo ? colors.error : colors.primary}
@@ -351,7 +351,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Feather name="check" size={18} color="#fff" />
+              <Icon name="check" size={18} color="#fff" />
               <Text style={styles.btnPrimaryText}>Registrar ajuste</Text>
             </>
           )}

@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, converterParaBase, safeNum, getTipoUnidade } from '../utils/calculations';
@@ -488,19 +488,19 @@ export default function ListaComprasScreen({ navigation }) {
             accessibilityRole="button"
             accessibilityLabel="Tentar carregar produtos novamente"
           >
-            <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+            <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
             <Text style={styles.errorBannerText}>{loadError}</Text>
           </TouchableOpacity>
         ) : null}
         {gerarError ? (
           <View style={styles.errorBanner} accessibilityRole="alert">
-            <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+            <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
             <Text style={styles.errorBannerText}>{gerarError}</Text>
           </View>
         ) : null}
         {/* Info */}
         <View style={styles.infoCard}>
-          <Feather name="shopping-cart" size={18} color={colors.primary} />
+          <Icon name="shopping-cart" size={18} color={colors.primary} />
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.infoTitle}>Lista de Compras</Text>
             <Text style={styles.infoDesc}>
@@ -514,7 +514,7 @@ export default function ListaComprasScreen({ navigation }) {
           <Text style={styles.cardTitle}>Produção planejada</Text>
           {!loading && produtos.length > 0 && (
             <View style={styles.searchRow}>
-              <Feather name="search" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
+              <Icon name="search" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Buscar produto..."
@@ -524,7 +524,7 @@ export default function ListaComprasScreen({ navigation }) {
               />
               {busca.length > 0 && (
                 <TouchableOpacity onPress={() => setBusca('')}>
-                  <Feather name="x" size={14} color={colors.textSecondary} />
+                  <Icon name="x" size={14} color={colors.textSecondary} />
                 </TouchableOpacity>
               )}
             </View>
@@ -582,7 +582,7 @@ export default function ListaComprasScreen({ navigation }) {
                               accessibilityRole="button"
                               accessibilityLabel={`Diminuir quantidade de ${p.nome}`}
                             >
-                              <Feather name="minus" size={isDesktop ? 12 : 14} color={colors.textSecondary} />
+                              <Icon name="minus" size={isDesktop ? 12 : 14} color={colors.textSecondary} />
                             </TouchableOpacity>
                             <TextInput
                               style={isDesktop ? styles.qtyInputSm : styles.qtyInput}
@@ -602,7 +602,7 @@ export default function ListaComprasScreen({ navigation }) {
                               accessibilityRole="button"
                               accessibilityLabel={`Aumentar quantidade de ${p.nome}`}
                             >
-                              <Feather name="plus" size={isDesktop ? 12 : 14} color={colors.primary} />
+                              <Icon name="plus" size={isDesktop ? 12 : 14} color={colors.primary} />
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -619,7 +619,7 @@ export default function ListaComprasScreen({ navigation }) {
         {lista && (
           <View style={styles.resultCard} onLayout={onLayoutResultado}>
             <View style={styles.resultHeader}>
-              <Feather name="check-circle" size={18} color={colors.success} />
+              <Icon name="check-circle" size={18} color={colors.success} />
               <Text style={styles.resultTitle}>
                 {lista.totalItems} {lista.totalItems === 1 ? 'ingrediente' : 'ingredientes'}
               </Text>
@@ -677,7 +677,7 @@ export default function ListaComprasScreen({ navigation }) {
               accessibilityRole="button"
               accessibilityLabel="Exportar lista de compras em PDF"
             >
-              <Feather name="printer" size={16} color={colors.primary} />
+              <Icon name="printer" size={16} color={colors.primary} />
               <Text style={styles.exportBtnText}>Exportar PDF / Imprimir</Text>
             </TouchableOpacity>
           </View>
@@ -699,7 +699,7 @@ export default function ListaComprasScreen({ navigation }) {
             <ActivityIndicator color="#fff" size="small" />
           ) : (
             <>
-              <Feather name="list" size={16} color="#fff" />
+              <Icon name="list" size={16} color="#fff" />
               <Text style={styles.gerarBtnText}>Gerar Lista</Text>
             </>
           )}

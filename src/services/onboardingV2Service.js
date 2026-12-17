@@ -227,3 +227,21 @@ export async function financeiroCompleto(db) {
     variaveisOk: vars.length > 0,
   }).completo;
 }
+
+/**
+ * Financeiro (rodada de UX de 17/12/2026): grava SÓ as respostas que vierem
+ * no estado (imposto, Pix × cartão, perdas em 2 partes...), com as mesmas
+ * regras da entrada (planejarFinanceiro com `sobrescrever`: casa por
+ * categoria, nunca duplica, nunca apaga). Sem a conferência do preço: no
+ * Financeiro a pessoa pode estar no meio do preenchimento (sem vendas ainda),
+ * e a tela já mostra o aviso quando a conta não fecha.
+ * Pergunta ausente (null/undefined) não mexe em nada. Lança se ler/gravar falhar.
+ */
+export async function gravarRespostasFinanceiro(db, estado) {
+  const atuais = await lerFinanceiro(db);
+  const plano = planejarFinanceiro(atuais, estado, { sobrescrever: true });
+  // Só as linhas das respostas: configuracao só se mexer nas perdas/lucro.
+  const ops = plano.ops.filter((op) => op.tabela !== 'faturamento_mensal');
+  for (const op of ops) await executar(db, op);
+  return { ...plano, ops };
+}

@@ -16,7 +16,7 @@ import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { SimulacaoProdutoContent } from './SimulacaoProdutoScreen';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import {
@@ -254,7 +254,7 @@ export default function SimuladorLoteScreen() {
   if (produtos.length === 0) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: spacing.lg }]}>
-        <Feather name="package" size={48} color={colors.disabled} />
+        <Icon name="package" size={48} color={colors.disabled} />
         <Text style={styles.emptyTitle}>Nenhum produto cadastrado</Text>
         <Text style={styles.emptyDesc}>
           Cadastre produtos primeiro para usar o simulador em lote. Você pode aplicar um Kit de Início pra começar mais rápido.
@@ -266,7 +266,7 @@ export default function SimuladorLoteScreen() {
   if (plataformas.length === 0) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: spacing.lg }]}>
-        <Feather name="smartphone" size={48} color={colors.disabled} />
+        <Icon name="smartphone" size={48} color={colors.disabled} />
         <Text style={styles.emptyTitle}>Nenhuma plataforma ativa</Text>
         <Text style={styles.emptyDesc}>
           Ative pelo menos uma plataforma de delivery para usar o simulador em lote.
@@ -310,7 +310,7 @@ export default function SimuladorLoteScreen() {
           accessibilityLabel="Como ler esta tabela"
           style={styles.legendToggle}
         >
-          <Feather name={legendaAberta ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
+          <Icon name={legendaAberta ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
           <Text style={styles.legendToggleText}>Como ler esta tabela</Text>
         </TouchableOpacity>
 
@@ -318,7 +318,7 @@ export default function SimuladorLoteScreen() {
           <View style={styles.legend}>
             <View style={styles.legendGrid}>
               <View style={styles.legendRow}>
-                <Feather name="info" size={11} color="#92400E" style={{ marginTop: 3 }} />
+                <Icon name="info" size={11} color="#92400E" style={{ marginTop: 3 }} />
                 <Text style={styles.legendText}>
                   <Text style={{ fontFamily: fontFamily.bold }}>Estratégia: </Text>
                   nem todo produto precisa ter lucro alto no delivery. Itens com alta visibilidade (fotos atrativas, posição de destaque) podem ter margem menor pra atrair pedidos. Avalie a precificação como estratégia do negócio como um todo.
@@ -346,13 +346,13 @@ export default function SimuladorLoteScreen() {
                 </Text>
               </View>
               <View style={styles.legendRow}>
-                <Feather name="package" size={11} color={colors.textSecondary} />
+                <Icon name="package" size={11} color={colors.textSecondary} />
                 <Text style={styles.legendText}>
                   Custo no delivery = ingredientes + embalagem de delivery do produto. É esse custo que entra em MESMO LUCRO e MÍNIMO.
                 </Text>
               </View>
               <View style={styles.legendRow}>
-                <Feather name="info" size={11} color={colors.textSecondary} />
+                <Icon name="info" size={11} color={colors.textSecondary} />
                 <Text style={styles.legendText}>
                   Toque em qualquer célula pra abrir simulação completa e cadastrar seu preço.
                 </Text>
@@ -569,7 +569,7 @@ export default function SimuladorLoteScreen() {
                           </View>
                         ) : (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                            <Feather name="info" size={11} color={colors.disabled} />
+                            <Icon name="info" size={11} color={colors.disabled} />
                             <Text style={{ fontSize: 11, color: colors.disabled }}>—</Text>
                           </View>
                         )}
@@ -586,7 +586,7 @@ export default function SimuladorLoteScreen() {
                           </Text>
                         ) : (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                            <Feather name="x-circle" size={11} color={colors.error} />
+                            <Icon name="x-circle" size={11} color={colors.error} />
                             <Text style={{ fontSize: 11, color: colors.error }}>—</Text>
                           </View>
                         )}
@@ -629,7 +629,7 @@ export default function SimuladorLoteScreen() {
             {/* Sessão 28.51: header padronizado (mesmo formato do EntityCreateModal) */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
               <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + '15', alignItems: 'center', justifyContent: 'center' }}>
-                <Feather name="smartphone" size={16} color={colors.primary} />
+                <Icon name="smartphone" size={16} color={colors.primary} />
               </View>
               <Text style={{ flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text }}>
                 Editar preço por plataforma
@@ -641,7 +641,7 @@ export default function SimuladorLoteScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
               >
-                <Feather name="x" size={18} color={colors.textSecondary} />
+                <Icon name="x" size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
             {popupSimulacao && (

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, borderRadius } from '../utils/theme';
 
 /**
@@ -20,14 +20,14 @@ export default function ViewModeToggle({ value, onChange, size = 30 }) {
         onPress={() => onChange('list')}
         style={[styles.btn, { width: size + 6, height: size }, isList && styles.btnActive]}
       >
-        <Feather name="list" size={15} color={isList ? colors.primary : colors.textSecondary} />
+        <Icon name="list" size={15} color={isList ? colors.primary : colors.textSecondary} />
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityLabel="Visualizar em grade"
         onPress={() => onChange('grid')}
         style={[styles.btn, { width: size + 6, height: size }, !isList && styles.btnActive]}
       >
-        <Feather name="grid" size={14} color={!isList ? colors.primary : colors.textSecondary} />
+        <Icon name="grid" size={14} color={!isList ? colors.primary : colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );

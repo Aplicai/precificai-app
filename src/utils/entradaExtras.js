@@ -11,6 +11,8 @@ export const SEGMENTOS = [
   { chave: 'bolos', rotulo: 'Bolos', exemplos: ['Bolo de pote de 250 ml', 'Bolo de cenoura de 1 kg', 'Fatia de bolo de 120 g', 'Torta de limão de 20 cm'] },
   { chave: 'salgados', rotulo: 'Salgados', exemplos: ['Coxinha de 50 g', 'Esfiha de carne', 'Empada de frango', 'Pão de queijo de 30 g'] },
   { chave: 'marmitas', rotulo: 'Marmitas', exemplos: ['Marmita de 400 g', 'Marmita fit de 350 g', 'Feijoada de 500 g', 'Açaí de 500 ml'] },
+  { chave: 'restaurante', rotulo: 'Restaurante', exemplos: ['Prato feito de 500 g', 'Frango à parmegiana', 'Strogonoff de frango', 'Feijoada de 500 g'] },
+  { chave: 'lanches', rotulo: 'Lanches', exemplos: ['Hambúrguer artesanal de 180 g', 'X-salada', 'Cachorro-quente', 'Misto quente'] },
 ];
 
 export const EXEMPLOS_GERAIS = ['Brigadeiro de 25 g', 'Marmita de 400 g', 'Açaí de 500 ml', 'Bolo de pote de 250 ml', 'Coxinha de 50 g'];

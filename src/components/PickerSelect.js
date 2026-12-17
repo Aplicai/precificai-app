@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, TextInput, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { COMPORTAMENTO_TECLADO, TOQUES_COM_TECLADO } from './TecladoNoModal';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 
@@ -88,7 +88,7 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
                 onPress={() => { closeModal(); onCreateNew(); }}
                 activeOpacity={0.7}
               >
-                <Feather name="plus-circle" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                <Icon name="plus-circle" size={16} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.createNewText}>{createLabel || 'Criar novo'}</Text>
               </TouchableOpacity>
             )}

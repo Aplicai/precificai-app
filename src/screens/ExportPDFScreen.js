@@ -4,7 +4,7 @@ import {
   ActivityIndicator, Platform, TextInput,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade } from '../utils/calculations';
@@ -549,20 +549,20 @@ export default function ExportPDFScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Tentar carregar dados novamente"
         >
-          <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{loadError}</Text>
         </TouchableOpacity>
       ) : null}
       {exportError ? (
         <View style={styles.errorBanner} accessibilityRole="alert">
-          <Feather name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
+          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>{exportError}</Text>
         </View>
       ) : null}
 
       {/* Header info */}
       <View style={styles.infoCard}>
-        <Feather name="printer" size={22} color={colors.primary} />
+        <Icon name="printer" size={22} color={colors.primary} />
         <View style={{ flex: 1, marginLeft: spacing.md }}>
           <Text style={styles.infoTitle}>Exportar Fichas Técnicas</Text>
           <Text style={styles.infoDesc}>
@@ -586,7 +586,7 @@ export default function ExportPDFScreen({ navigation }) {
       {/* Select all */}
       <TouchableOpacity style={styles.selectAllRow} onPress={toggleAll} activeOpacity={0.6}>
         <View style={[styles.checkbox, allSelected && styles.checkboxActive]}>
-          {allSelected && <Feather name="check" size={14} color="#fff" />}
+          {allSelected && <Icon name="check" size={14} color="#fff" />}
         </View>
         <Text style={styles.selectAllLabel}>Selecionar Todos</Text>
         <Text style={styles.countLabel}>{selectedCount} de {currentItems.length}</Text>
@@ -594,7 +594,7 @@ export default function ExportPDFScreen({ navigation }) {
 
       {/* Search */}
       <View style={styles.searchRow}>
-        <Feather name="search" size={16} color={colors.textSecondary} style={{ marginRight: 8 }} />
+        <Icon name="search" size={16} color={colors.textSecondary} style={{ marginRight: 8 }} />
         <TextInput
           style={styles.searchInput}
           placeholder={activeTab === 'produtos' ? "Buscar produto..." : "Buscar receita base..."}
@@ -604,7 +604,7 @@ export default function ExportPDFScreen({ navigation }) {
         />
         {busca.length > 0 && (
           <TouchableOpacity onPress={() => setBusca('')}>
-            <Feather name="x" size={16} color={colors.textSecondary} />
+            <Icon name="x" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
       </View>
@@ -612,7 +612,7 @@ export default function ExportPDFScreen({ navigation }) {
       {/* Item list */}
       {currentItems.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Feather name="inbox" size={36} color={colors.disabled} />
+          <Icon name="inbox" size={36} color={colors.disabled} />
           <Text style={styles.emptyText}>{activeTab === 'produtos' ? 'Nenhum produto cadastrado' : 'Nenhuma receita base cadastrada'}</Text>
         </View>
       ) : (
@@ -647,7 +647,7 @@ export default function ExportPDFScreen({ navigation }) {
                         activeOpacity={0.6}
                       >
                         <View style={[isDesktop ? styles.checkboxSm : styles.checkbox, isSelected && styles.checkboxActive]}>
-                          {isSelected && <Feather name="check" size={isDesktop ? 10 : 14} color="#fff" />}
+                          {isSelected && <Icon name="check" size={isDesktop ? 10 : 14} color="#fff" />}
                         </View>
                         {Platform.OS === 'web' ? (
                           // minWidth 0 + marginRight: nome longo vira "..." em vez de
@@ -681,7 +681,7 @@ export default function ExportPDFScreen({ navigation }) {
           activeOpacity={0.6}
         >
           <View style={[styles.checkbox, incluirAdicionais && styles.checkboxActive]}>
-            {incluirAdicionais && <Feather name="check" size={14} color="#fff" />}
+            {incluirAdicionais && <Icon name="check" size={14} color="#fff" />}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.optionLabel}>Incluir informações adicionais</Text>
@@ -722,7 +722,7 @@ export default function ExportPDFScreen({ navigation }) {
               </>
             ) : (
               <>
-                <Feather name="printer" size={18} color="#fff" />
+                <Icon name="printer" size={18} color="#fff" />
                 <Text style={styles.exportBtnText}>
                   {selectedCount === 0
                     ? 'Exportar PDF'

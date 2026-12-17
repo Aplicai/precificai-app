@@ -15,7 +15,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Animated, Easing, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import Svg, { Circle } from 'react-native-svg';
 import { getDatabase } from '../database/database';
 import {
@@ -24,6 +24,7 @@ import {
 import { pendentesDaFila, itemDoProduto } from '../utils/cardapio';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
 import { notifyDataChanged } from '../utils/dataSync';
+import { pedirComemoracaoProduto } from './ComemoracaoProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Copy: PT-BR, "você", sem travessão, sem jargão.
@@ -79,6 +80,11 @@ function copyDa(chave, { feita = false, precos = null } = {}) {
 // tabela ainda não criada), o confete não repete a cada volta à Home.
 const celebradasNaSessao = new Set();
 
+// Comemoração do 2º/3º produto (X72): quantos produtos com preço a Home viu por
+// último NESTA sessão. Subiu para 2 ou 3 → pede a comemoração (o host deduplica
+// por aparelho; a Entrada pode pedir antes, com o lucro já calculado).
+let precosNaSessao = null;
+
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
 
 function AnelProgresso({ feitas, total, tamanho = 64 }) {
@@ -117,7 +123,7 @@ function AnelProgresso({ feitas, total, tamanho = 64 }) {
 export function LinhaHome({ icone, cor = colors.primary, titulo, detalhe, onPress, acao }) {
   return (
     <TouchableOpacity style={styles.linhaHome} onPress={onPress} activeOpacity={0.6} accessibilityRole="button" accessibilityLabel={`${titulo}. ${detalhe || ''}`}>
-      <Feather name={icone} size={20} color={cor} style={{ width: 24 }} />
+      <Icon name={icone} size={20} color={cor} style={{ width: 24 }} />
       <View style={{ flex: 1 }}>
         <Text style={styles.linhaTitulo} numberOfLines={1}>{titulo}</Text>
         {detalhe ? <Text style={styles.linhaDetalhe} numberOfLines={1}>{detalhe}</Text> : null}
@@ -126,7 +132,7 @@ export function LinhaHome({ icone, cor = colors.primary, titulo, detalhe, onPres
         <TouchableOpacity onPress={acao.onPress} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button">
           <Text style={styles.linhaAcao}>{acao.label}</Text>
         </TouchableOpacity>
-      ) : <Feather name="chevron-right" size={18} color={colors.disabled} />}
+      ) : <Icon name="chevron-right" size={18} color={colors.disabled} />}
     </TouchableOpacity>
   );
 }
@@ -194,7 +200,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
       <View style={[styles.missao, styles.missaoAtual, styles.semCaixa]}>
         <View style={styles.missaoLinha}>
           <View style={[styles.bolinha, styles.bolinhaAtual]}>
-            <Feather name="book-open" size={14} color="#fff" />
+            <Icon name="book-open" size={14} color="#fff" />
           </View>
           <Text style={[styles.missaoTitulo, { color: colors.primary }]}>
             {n === 1 ? '1 produto sem receita' : `${n} produtos sem receita`}
@@ -209,7 +215,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
           accessibilityLabel={`Calcular ${proximo.nome}`}
         >
           <Text style={styles.botaoTexto} numberOfLines={1}>Calcular {proximo.nome}</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+          <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
         {n > 1 && onVerTodos ? (
           <TouchableOpacity onPress={onVerTodos} style={styles.secundario} accessibilityRole="button">
@@ -223,7 +229,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
     <View style={[styles.fila, sozinha && styles.filaSozinha]}>
       <View style={styles.missaoLinha}>
         <View style={[styles.bolinha, styles.bolinhaFila]}>
-          <Feather name="book-open" size={13} color={colors.primary} />
+          <Icon name="book-open" size={13} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.missaoTitulo}>
@@ -240,7 +246,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
         accessibilityLabel={`Calcular o próximo: ${proximo.nome}`}
       >
         <Text style={styles.filaBotaoTexto}>Calcular o próximo</Text>
-        <Feather name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
+        <Icon name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
       </TouchableOpacity>
       {n > 1 && onVerTodos ? (
         <TouchableOpacity onPress={onVerTodos} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Ver todos os produtos sem receita" style={{ alignSelf: 'center', paddingVertical: 8 }}>
@@ -282,6 +288,22 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
       });
     } catch (_) { /* só o que está gravado */ }
     if (seq !== seqRef.current) return;
+    if (contagem.precos != null) {
+      const antes = precosNaSessao;
+      precosNaSessao = contagem.precos;
+      if (antes != null && contagem.precos > antes && (contagem.precos === 2 || contagem.precos === 3)) {
+        const numero = contagem.precos;
+        (async () => {
+          let produto = null;
+          try {
+            const db = await getDatabase();
+            const r = await db.getFirstAsync('SELECT nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT 1');
+            if (r && r.nome) produto = { nome: r.nome, preco: Number(r.preco_venda) || 0 };
+          } catch (_) { /* comemora sem o detalhe */ }
+          pedirComemoracaoProduto({ numero, produto });
+        })();
+      }
+    }
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
     setEstado({ concluidas, precos: contagem.precos != null ? contagem.precos : null });
     // Produtos sem receita: só depois do 1º preço (antes, a missão 1 leva à Entrada).
@@ -407,7 +429,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
       <View key={chave} style={[styles.missao, styles.missaoAtual, simples && styles.semCaixa]}>
         <View style={styles.missaoLinha}>
           <View style={[styles.bolinha, styles.bolinhaAtual]}>
-            <Feather name={c.icone} size={14} color="#fff" />
+            <Icon name={c.icone} size={14} color="#fff" />
           </View>
           <Text style={[styles.missaoTitulo, { color: colors.primary }]}>{c.titulo}</Text>
         </View>
@@ -420,7 +442,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
           accessibilityLabel={c.botao}
         >
           <Text style={styles.botaoTexto}>{c.botao}</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+          <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
         {c.secundario ? (
           <TouchableOpacity onPress={jaConferi} style={styles.secundario} accessibilityRole="button">
@@ -455,7 +477,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
         ) : null}
         {celebracao ? (
           <View style={styles.celebracao} accessibilityLiveRegion="polite">
-            <Feather name="award" size={16} color={colors.success} style={{ marginRight: 6 }} />
+            <Icon name="award" size={16} color={colors.success} style={{ marginRight: 6 }} />
             <Text style={styles.celebracaoTexto}>{celebracao.texto}</Text>
           </View>
         ) : null}
@@ -482,7 +504,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
 
       {celebracao ? (
         <View style={styles.celebracao} accessibilityLiveRegion="polite">
-          <Feather name="award" size={16} color={colors.success} style={{ marginRight: 6 }} />
+          <Icon name="award" size={16} color={colors.success} style={{ marginRight: 6 }} />
           <Text style={styles.celebracaoTexto}>{celebracao.texto}</Text>
         </View>
       ) : null}
@@ -496,7 +518,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
           <View key={chave} style={[styles.missao, styles.missaoLinha]}>
             {feita ? (
               <View style={[styles.bolinha, styles.bolinhaFeita]}>
-                <Feather name="award" size={13} color="#fff" />
+                <Icon name="award" size={13} color="#fff" />
               </View>
             ) : (
               <View style={styles.bolinha}>

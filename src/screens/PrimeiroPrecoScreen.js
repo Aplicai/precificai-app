@@ -23,7 +23,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, KeyboardAvoidingView } from 'react-native';
 import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { CommonActions } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency } from '../utils/calculations';
@@ -191,14 +191,14 @@ export default function PrimeiroPrecoScreen({ navigation, route }) {
           {/* b) 2º produto, sem passar pela Home */}
           <TouchableOpacity style={styles.botao} onPress={calcularSegundo} accessibilityRole="button">
             <Text style={styles.botaoTexto}>Calcular o 2º produto (15 s)</Text>
-            <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+            <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
           </TouchableOpacity>
           <Text style={styles.dicaBotao}>Seus gastos e vendas do mês já estão salvos. Com 3 produtos, você ganha sua tabela de preços.</Text>
 
           {/* c) WhatsApp: aceite explícito */}
           <View style={styles.cartao}>
             <View style={styles.cartaoTopo}>
-              <Feather name="message-circle" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
+              <Icon name="message-circle" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
               <Text style={styles.cartaoTitulo}>Quer receber seus preços e lembretes no WhatsApp?</Text>
             </View>
             {whats.estado === 'feito' ? (
@@ -230,7 +230,7 @@ export default function PrimeiroPrecoScreen({ navigation, route }) {
           {noChrome || noSafari ? (
             <View style={styles.cartao}>
               <View style={styles.cartaoTopo}>
-                <Feather name="external-link" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
+                <Icon name="external-link" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
                 <Text style={styles.cartaoTitulo}>Salve seu preço fora do Instagram</Text>
               </View>
               <Text style={styles.cartaoTexto}>

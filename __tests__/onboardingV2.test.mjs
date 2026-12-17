@@ -45,8 +45,8 @@ function casoFixo() {
 }
 
 // ── FASES / valoresPadrao ────────────────────────────────────────────────
-test('FASES: 5 fases na ordem do plano', () => {
-  assert.deepEqual(FASES.map((f) => f.chave), ['receita', 'salario', 'contas', 'vendas', 'lucro']);
+test('FASES: 3 partes na ordem (rodada de 17/12/2026)', () => {
+  assert.deepEqual(FASES.map((f) => f.chave), ['receita', 'custos', 'vendas']);
   for (const f of FASES) { assert.ok(f.titulo); assert.ok(Array.isArray(f.passos) && f.passos.length > 0); }
 });
 

@@ -23,7 +23,7 @@ import {
   TextInput, ActivityIndicator, StyleSheet,
 } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -537,7 +537,7 @@ export default function FluxoCaixaDREScreen() {
   if (!featureFlags.loading && !featureFlags.dreFluxoCaixa) {
     return (
       <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
-        <Feather name="lock" size={32} color={colors.textSecondary} />
+        <Icon name="lock" size={32} color={colors.textSecondary} />
         <Text style={{ marginTop: 12, fontSize: 16, fontFamily: fontFamily.semiBold, color: colors.text, textAlign: 'center' }}>
           Fluxo de caixa está em testes
         </Text>
@@ -559,7 +559,7 @@ export default function FluxoCaixaDREScreen() {
             accessibilityRole="button"
             accessibilityLabel="Mês anterior"
           >
-            <Feather name="chevron-left" size={22} color={colors.primary} />
+            <Icon name="chevron-left" size={22} color={colors.primary} />
           </TouchableOpacity>
           <View style={styles.monthCenter}>
             <Text style={styles.monthEyebrow}>PERÍODO</Text>
@@ -571,7 +571,7 @@ export default function FluxoCaixaDREScreen() {
             accessibilityRole="button"
             accessibilityLabel="Próximo mês"
           >
-            <Feather name="chevron-right" size={22} color={colors.primary} />
+            <Icon name="chevron-right" size={22} color={colors.primary} />
           </TouchableOpacity>
           {monthKey !== getMonthKey(new Date()) ? (
             <TouchableOpacity
@@ -580,7 +580,7 @@ export default function FluxoCaixaDREScreen() {
               accessibilityRole="button"
               accessibilityLabel="Voltar para o mês atual"
             >
-              <Feather name="calendar" size={12} color={colors.primary} />
+              <Icon name="calendar" size={12} color={colors.primary} />
               <Text style={styles.todayChipText}>Hoje</Text>
             </TouchableOpacity>
           ) : null}
@@ -598,7 +598,7 @@ export default function FluxoCaixaDREScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
               >
-                <Feather name={t.icon} size={16} color={active ? colors.primary : colors.textSecondary} />
+                <Icon name={t.icon} size={16} color={active ? colors.primary : colors.textSecondary} />
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
               </TouchableOpacity>
             );
@@ -652,7 +652,7 @@ export default function FluxoCaixaDREScreen() {
             accessibilityRole="button"
             accessibilityLabel="Adicionar movimento"
           >
-            <Feather name="plus" size={isDesktop ? 18 : 22} color="#fff" />
+            <Icon name="plus" size={isDesktop ? 18 : 22} color="#fff" />
             {isDesktop ? <Text style={styles.fabLabel}>Adicionar movimento</Text> : null}
           </TouchableOpacity>
         ) : null}
@@ -668,7 +668,7 @@ export default function FluxoCaixaDREScreen() {
                 {editing ? 'Editar movimento' : 'Novo movimento'}
               </Text>
               <TouchableOpacity onPress={() => setModalOpen(false)} accessibilityLabel="Fechar">
-                <Feather name="x" size={22} color={colors.textSecondary} />
+                <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
             <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 520 }}>
@@ -722,7 +722,7 @@ export default function FluxoCaixaDREScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ selected: sel }}
                     >
-                      <Feather
+                      <Icon
                         name={t === 'entrada' ? 'arrow-down-circle' : 'arrow-up-circle'}
                         size={14}
                         color={sel ? '#fff' : (t === 'entrada' ? colors.success : colors.error)}
@@ -784,7 +784,7 @@ export default function FluxoCaixaDREScreen() {
                 accessibilityState={{ disabled: salvandoMov, busy: salvandoMov }}
                 style={[styles.btn, styles.btnPrimary, salvandoMov && { opacity: 0.6 }]}
               >
-                <Feather name="check" size={16} color="#fff" />
+                <Icon name="check" size={16} color="#fff" />
                 <Text style={styles.btnPrimaryText}>{salvandoMov ? 'Salvando…' : 'Salvar'}</Text>
               </TouchableOpacity>
             </View>
@@ -887,7 +887,7 @@ function FluxoTab({ loading, movimentos, resumo, onAdd, onEdit, onDelete, isDesk
                   styles.movIconBadge,
                   { backgroundColor: (isEntrada ? colors.success : colors.error) + '15' },
                 ]}>
-                  <Feather
+                  <Icon
                     name={isEntrada ? 'arrow-down-right' : 'arrow-up-right'}
                     size={16}
                     color={isEntrada ? colors.success : colors.error}
@@ -915,7 +915,7 @@ function FluxoTab({ loading, movimentos, resumo, onAdd, onEdit, onDelete, isDesk
                   accessibilityRole="button"
                   accessibilityLabel="Excluir movimento"
                 >
-                  <Feather name="x" size={16} color={colors.textSecondary} />
+                  <Icon name="x" size={16} color={colors.textSecondary} />
                 </TouchableOpacity>
               </TouchableOpacity>
             );
@@ -932,7 +932,7 @@ function KPICard({ label, value, color, icon, highlight, isDesktop }) {
       <View style={styles.kpiHeader}>
         {icon ? (
           <View style={[styles.kpiIconBubble, { backgroundColor: color + '15' }]}>
-            <Feather name={icon} size={14} color={color} />
+            <Icon name={icon} size={14} color={color} />
           </View>
         ) : null}
         <Text style={styles.kpiLabel}>{label}</Text>
@@ -998,18 +998,18 @@ function DRETab({
       {/* Ações */}
       <View style={styles.dreActions}>
         <TouchableOpacity onPress={onImportarFluxo} style={[styles.btn, styles.btnOutline, { flex: 1 }]}>
-          <Feather name="download" size={16} color={colors.primary} />
+          <Icon name="download" size={16} color={colors.primary} />
           <Text style={styles.btnOutlineText}>Importar do Fluxo</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={onResetDre} style={[styles.btn, styles.btnGhost, { flex: 1 }]}>
-          <Feather name="rotate-ccw" size={16} color={colors.textSecondary} />
+          <Icon name="rotate-ccw" size={16} color={colors.textSecondary} />
           <Text style={styles.btnGhostText}>Limpar</Text>
         </TouchableOpacity>
       </View>
 
       {/* Helper */}
       <View style={styles.dreHelperBox}>
-        <Feather name="info" size={14} color={colors.primary} />
+        <Icon name="info" size={14} color={colors.primary} />
         <Text style={styles.dreHelperText}>
           Você pode editar qualquer valor deste resultado. Pra agilizar, use{' '}
           <Text style={{ fontFamily: fontFamily.semiBold }}>Importar do Fluxo</Text>
@@ -1117,7 +1117,7 @@ function DRETab({
                 style={styles.dreDetailBtn}
                 accessibilityRole="button"
               >
-                <Feather
+                <Icon
                   name={showDespesasFixasDetail ? 'chevron-up' : 'chevron-down'}
                   size={14}
                   color={colors.primary}

@@ -18,7 +18,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -59,7 +59,7 @@ export default function MobileDesktopHint() {
   return (
     <View style={styles.container} accessibilityRole="alert">
       <View style={styles.iconBox}>
-        <Feather name="monitor" size={16} color={colors.primary} />
+        <Icon name="monitor" size={16} color={colors.primary} />
       </View>
       <Text style={styles.text}>
         Para uma experiência mais completa, use o Precificaí no computador.
@@ -71,7 +71,7 @@ export default function MobileDesktopHint() {
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={styles.closeBtn}
       >
-        <Feather name="x" size={16} color={colors.textSecondary} />
+        <Icon name="x" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );

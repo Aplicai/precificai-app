@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { colors, spacing, fonts, fontFamily, borderRadius, radius } from '../utils/theme';
+import Icon from './Icon';
+import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout } from '../utils/theme';
 
 /**
  * EmptyState — placeholder amigável para listas vazias.
@@ -15,7 +15,7 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
   if (compact) {
     return (
       <View style={styles.compactContainer}>
-        <Feather name={icon} size={24} color={colors.primaryLight} style={{ marginBottom: 6 }} />
+        <Icon name={icon} size={24} color={colors.primaryLight} style={{ marginBottom: 6 }} />
         <Text style={styles.compactTitle}>{title || 'Nenhum item'}</Text>
         {description && <Text style={styles.compactDescription}>{description}</Text>}
       </View>
@@ -24,13 +24,13 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Feather name={icon} size={40} color={colors.primary} />
+        <Icon name={icon} size={40} color={colors.primary} />
       </View>
       <Text style={styles.title}>{title || 'Nenhum item'}</Text>
       {description && <Text style={styles.description}>{description}</Text>}
       {ctaLabel && onPress && (
         <TouchableOpacity style={styles.cta} activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={ctaLabel}>
-          {ctaIcon ? <Feather name={ctaIcon} size={16} color="#fff" style={{ marginRight: 6 }} /> : null}
+          {ctaIcon ? <Icon name={ctaIcon} size={16} color="#fff" style={{ marginRight: 6 }} /> : null}
           <Text style={styles.ctaText}>{ctaLabel}</Text>
         </TouchableOpacity>
       )}
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
-    marginBottom: spacing.xs,
+    marginBottom: layout.titleGap,
     textAlign: 'center',
   },
   description: {
@@ -68,8 +68,8 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 20,
-    maxWidth: 280,
+    lineHeight: layout.subtitleLineHeight,
+    maxWidth: 300,
     marginBottom: spacing.lg,
   },
   cta: {

@@ -31,7 +31,7 @@ import {
   Platform,
   Pressable,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Conteúdo pedagógico por quadrante. Cores e ícones alinhados ao mapa
@@ -139,7 +139,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
                 <Text style={[styles.title, { color: data.color }]}>{data.titulo}</Text>
                 <Text style={styles.subtitle}>Saiba como agir nesse quadrante</Text>
               </View>
-              <Feather name={data.icon} size={22} color={data.color} />
+              <Icon name={data.icon} size={22} color={data.color} />
             </View>
             <TouchableOpacity
               onPress={onClose}
@@ -148,7 +148,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
               accessibilityRole="button"
               accessibilityLabel="Fechar explicação do quadrante"
             >
-              <Feather name="x" size={20} color={colors.textSecondary} />
+              <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -177,7 +177,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
 
             {/* Exemplo de lanchonete/restaurante */}
             <View style={styles.exemploBox}>
-              <Feather name="info" size={14} color={colors.textSecondary} />
+              <Icon name="info" size={14} color={colors.textSecondary} />
               <Text style={styles.exemploText}>{data.exemplo}</Text>
             </View>
 

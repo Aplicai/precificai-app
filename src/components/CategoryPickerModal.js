@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -29,7 +29,7 @@ export default function CategoryPickerModal({
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onCancel}>
         <TouchableOpacity activeOpacity={1} style={styles.content} onPress={() => {}}>
           <View style={styles.header}>
-            <Feather name="folder" size={18} color={colors.primary} />
+            <Icon name="folder" size={18} color={colors.primary} />
             <Text style={styles.title}>{title}</Text>
           </View>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -37,13 +37,13 @@ export default function CategoryPickerModal({
           <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: spacing.sm }}>
             {allowNone && (
               <TouchableOpacity style={styles.option} onPress={() => onSelect(null)}>
-                <Feather name="inbox" size={16} color={colors.textSecondary} />
+                <Icon name="inbox" size={16} color={colors.textSecondary} />
                 <Text style={styles.optionText}>Sem categoria</Text>
               </TouchableOpacity>
             )}
             {categorias.map((c) => (
               <TouchableOpacity key={String(c.id)} style={styles.option} onPress={() => onSelect(c.id)}>
-                <Feather name={c.icone || 'tag'} size={16} color={colors.primary} />
+                <Icon name={c.icone || 'tag'} size={16} color={colors.primary} />
                 <Text style={styles.optionText}>{c.nome}</Text>
               </TouchableOpacity>
             ))}

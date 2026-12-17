@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, StyleSheet, Modal, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius, fontFamily } from '../utils/theme';
 import { sanitizeMoneyTyping } from '../utils/calculations';
 
@@ -88,7 +88,7 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <>
-                  <Feather name="check" size={18} color="#fff" />
+                  <Icon name="check" size={18} color="#fff" />
                   <Text style={styles.confirmText}>OK</Text>
                 </>
               )}

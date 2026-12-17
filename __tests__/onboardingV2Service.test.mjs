@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { salvarEntrada, financeiroCompleto, gravarFinanceiro, lerEstadoFinanceiro, filasDoPlano, correcoesDeOrdem } from '../src/services/onboardingV2Service.js';
+import { salvarEntrada, financeiroCompleto, gravarFinanceiro, lerEstadoFinanceiro, filasDoPlano, correcoesDeOrdem, gravarRespostasFinanceiro } from '../src/services/onboardingV2Service.js';
 import { pilhaDoPreco, valoresPadrao, custoUnitario, financeiroParaEstado } from '../src/utils/onboardingV2.js';
 import { buildPricingConfig, calcPrecoSugerido, calcCustoIngrediente } from '../src/utils/calculations.js';
 import { markErrorResult } from '../src/database/dbResult.js';
@@ -433,4 +433,34 @@ test('conta nova com rede lenta: nenhum UPDATE em faturamento_mensal (índice ú
   assert.deepEqual(updatesFat, []);
   const meses = [...db.t.faturamento_mensal].sort((x, y) => x.id - y.id).map((r) => r.mes);
   assert.deepEqual(meses, ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
+});
+
+// ── Financeiro: imposto, Pix × cartão e perdas por partes (17/12/2026) ──
+
+test('gravarRespostasFinanceiro: troca MEI → empresa, grava taxa média e perdas combinadas, sem duplicar', async () => {
+  const db = bancoFalso({
+    configuracao: [{ lucro_desejado: 0.15, margem_seguranca: 0.05 }],
+    faturamento_mensal: [],
+    despesas_fixas: [{ descricao: 'Seu salário', valor: 2000 }, { descricao: 'MEI (DAS)', valor: 82.05 }],
+    despesas_variaveis: [{ descricao: 'Taxa da maquininha', percentual: 0.035 }],
+  });
+  await gravarRespostasFinanceiro(db, {
+    mei: false, das: null, impostoPerc: 0.06,
+    pagamento: { cartao: 0.6, taxaCartao: 0.035, taxaPix: 0 },
+    perdasProducao: 0.05, perdasDepois: 0.05,
+  });
+  const das = db.t.despesas_fixas.find((d) => d.descricao === 'MEI (DAS)');
+  assert.equal(das.valor, 0, 'DAS vai a 0 (não apaga)');
+  assert.equal(db.t.despesas_fixas.find((d) => d.descricao === 'Seu salário').valor, 2000, 'salário não muda');
+  assert.equal(db.t.despesas_variaveis.length, 2);
+  assert.ok(Math.abs(db.t.despesas_variaveis.find((d) => /maquin/.test(d.descricao)).percentual - 0.021) < 1e-9);
+  assert.ok(Math.abs(db.t.despesas_variaveis.find((d) => d.descricao === 'Impostos').percentual - 0.06) < 1e-9);
+  assert.ok(Math.abs(db.t.configuracao[0].margem_seguranca - 0.1025) < 1e-9);
+  assert.equal(db.t.configuracao[0].lucro_desejado, 0.15);
+  assert.equal(db.t.faturamento_mensal.length, 0, 'não cria meses');
+  // De volta para MEI: imposto % a 0, DAS volta.
+  await gravarRespostasFinanceiro(db, { mei: true, das: 82.05, impostoPerc: 0 });
+  assert.equal(db.t.despesas_fixas.find((d) => d.descricao === 'MEI (DAS)').valor, 82.05);
+  assert.equal(db.t.despesas_variaveis.find((d) => d.descricao === 'Impostos').percentual, 0);
+  assert.equal(db.t.despesas_fixas.length, 2);
 });

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../Icon';
 import { colors, fontFamily } from '../../utils/theme';
 
 export const VERDE = '#004d47';
@@ -32,7 +32,7 @@ export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress,
     >
       {icone ? (
         <View style={[styles.icone, selecionado && { backgroundColor: '#fff' }]}>
-          <Feather name={icone} size={20} color={VERDE} />
+          <Icon name={icone} size={21} color={VERDE} duotone />
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -42,7 +42,7 @@ export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress,
       </View>
       {selecionado ? (
         <View style={styles.check}>
-          <Feather name="check" size={13} color="#fff" />
+          <Icon name="check" size={13} color="#fff" weight="bold" />
         </View>
       ) : null}
     </Pressable>

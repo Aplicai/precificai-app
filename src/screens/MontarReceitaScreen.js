@@ -14,7 +14,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency } from '../utils/calculations';
 import { calcularPrecoRapido, parseValorBR, LUCRO_PADRAO } from '../utils/precoRapido';
@@ -146,7 +146,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
       <StatusBarDaTela />
       <View style={[styles.topo, topoSeguro ? { paddingTop: spacing.sm + topoSeguro } : null]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.voltar} accessibilityRole="button" accessibilityLabel="Voltar sem usar">
-          <Feather name="arrow-left" size={22} color={colors.text} />
+          <Icon name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.topoTitulo} numberOfLines={1}>{nome}</Text>
@@ -211,7 +211,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
                     <View key={it.nome} style={styles.itemAberto}>
                       <View style={styles.linhaTopo}>
                         <Text style={styles.itemNome}>{it.nome}</Text>
-                        <TouchableOpacity onPress={() => tirar(i)} style={styles.lixeira} accessibilityRole="button" accessibilityLabel={`Tirar ${it.nome}`}><Feather name="trash-2" size={18} color={colors.textSecondary} /></TouchableOpacity>
+                        <TouchableOpacity onPress={() => tirar(i)} style={styles.lixeira} accessibilityRole="button" accessibilityLabel={`Tirar ${it.nome}`}><Icon name="trash-2" size={18} color={colors.textSecondary} /></TouchableOpacity>
                       </View>
                       <View style={styles.duas}>
                         <View style={{ flex: 1 }}>
@@ -241,7 +241,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
                         <Text style={styles.itemSub}>{it.emb ? `1 por ${porcao}` : `${fmtQ(it.q)} ${it.un}`}{it.contaId ? ' · já é seu' : ''}{!(Number(it.preco) > 0) ? ' · sem preço' : ''}</Text>
                       </View>
                       <Text style={styles.itemValor}>{Number(it.preco) > 0 ? formatCurrency(it.emb ? custoLinha(it.preco, it.q, 'un') : custoLinha(it.preco, it.q, it.un)) : '—'}</Text>
-                      <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+                      <Icon name="chevron-right" size={18} color={colors.textSecondary} />
                     </TouchableOpacity>
                   )
                 ))}
@@ -267,7 +267,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
         {erroVer ? <Text style={styles.erro}>Adicione pelo menos 1 ingrediente.</Text> : null}
         <TouchableOpacity style={[styles.botao, !n && styles.botaoApagado]} onPress={usar} accessibilityRole="button">
           <Text style={styles.botaoTexto}>Usar esta receita</Text>
-          <Feather name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+          <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

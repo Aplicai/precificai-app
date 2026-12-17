@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily } from '../utils/theme';
 
 /**
@@ -74,7 +74,7 @@ export default function SaveStatus({ status, variant = 'inline' }) {
         { opacity },
       ]}
     >
-      <Feather name={config.icon} size={iconSize} color={config.color} />
+      <Icon name={config.icon} size={iconSize} color={config.color} />
       <Text style={[textStyle, { color: config.color }]}>{config.label}</Text>
     </Animated.View>
   );

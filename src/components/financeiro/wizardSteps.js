@@ -20,7 +20,7 @@ export const WIZARD_STEPS = [
   },
   {
     key: 'faturamento',
-    titulo: 'Quanto entra na sua loja por mês, mais ou menos?',
+    titulo: 'Quanto o seu negócio vende por mês, mais ou menos?',
     ajuda: 'Some tudo o que você vende num mês comum. Não precisa ser exato.',
     exemplo: 'Ex.: uma padaria de bairro recebe uns R$ 15.000 por mês.',
     pendente: 'Diga quanto entra por mês, mais ou menos, para continuar.',

@@ -15,7 +15,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercentBR } from '../utils/calculations';
@@ -42,13 +42,13 @@ function SectionBlock({ icon, color, title, subtitle, recolhivel = false, childr
   const [aberto, setAberto] = useState(!recolhivel);
   const header = (
     <View style={sectionBlockStyles.headerRow}>
-      <Feather name={icon} size={18} color={color} />
+      <Icon name={icon} size={18} color={color} />
       <View style={{ flex: 1 }}>
         <Text style={sectionBlockStyles.title}>{title}</Text>
         {subtitle ? <Text style={sectionBlockStyles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       {recolhivel && (
-        <Feather name={aberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+        <Icon name={aberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
       )}
     </View>
   );
@@ -308,7 +308,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
         {!embedded && (
           <View style={styles.heroHeader}>
             <View style={styles.heroIcon}>
-              <Feather name="bar-chart-2" size={22} color={colors.primary} />
+              <Icon name="bar-chart-2" size={22} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Relatório de Ingredientes</Text>
@@ -323,7 +323,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               style={styles.refreshBtn}
               accessibilityLabel="Atualizar relatório"
             >
-              <Feather name="refresh-cw" size={16} color={colors.primary} />
+              <Icon name="refresh-cw" size={16} color={colors.primary} />
             </TouchableOpacity>
           </View>
         )}
@@ -340,14 +340,14 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               style={styles.refreshBtn}
               accessibilityLabel="Atualizar relatório"
             >
-              <Feather name="refresh-cw" size={16} color={colors.primary} />
+              <Icon name="refresh-cw" size={16} color={colors.primary} />
             </TouchableOpacity>
           </View>
         )}
 
         {insumos.length === 0 ? (
           <View style={styles.empty}>
-            <Feather name="package" size={32} color={colors.disabled} />
+            <Icon name="package" size={32} color={colors.disabled} />
             <Text style={styles.emptyTitle}>Sem ingredientes cadastrados</Text>
             <Text style={styles.emptyDesc}>
               Vai em Ingredientes pra cadastrar os primeiros e ver o relatório.
@@ -421,7 +421,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 {insights.kitOnlyCount > 0 && (
                   <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
-                      <Feather name="info" size={16} color={colors.warning} />
+                      <Icon name="info" size={16} color={colors.warning} />
                       <Text style={[styles.alertPanelTitle, { color: colors.warning }]}>
                         Preços ainda do Kit de Início ({insights.kitOnlyCount})
                       </Text>
@@ -435,7 +435,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                       >
                         <Text style={styles.listRowNome} numberOfLines={1}>{i.nome}</Text>
                         <Text style={styles.listRowValor}>{formatCurrency(i.preco_por_kg)}/kg</Text>
-                        <Feather name="chevron-right" size={14} color={colors.textSecondary} />
+                        <Icon name="chevron-right" size={14} color={colors.textSecondary} />
                       </TouchableOpacity>
                     ))}
                     {insights.kitOnlyCount > insights.kitOnly.length && (
@@ -447,7 +447,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 {insights.semPrecoCount > 0 && (
                   <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
-                      <Feather name="alert-triangle" size={16} color={colors.error} />
+                      <Icon name="alert-triangle" size={16} color={colors.error} />
                       <Text style={[styles.alertPanelTitle, { color: colors.error }]}>
                         Sem o seu preço ({insights.semPrecoCount})
                       </Text>
@@ -460,7 +460,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                         onPress={() => abrirInsumo(i.id)}
                       >
                         <Text style={styles.listRowNome} numberOfLines={1}>{i.nome}</Text>
-                        <Feather name="chevron-right" size={14} color={colors.textSecondary} />
+                        <Icon name="chevron-right" size={14} color={colors.textSecondary} />
                       </TouchableOpacity>
                     ))}
                     {insights.semPrecoCount > insights.semPreco.length && (
@@ -472,7 +472,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 {insights.desatualizadosCount > 0 && (
                   <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
-                      <Feather name="clock" size={16} color={colors.warning} />
+                      <Icon name="clock" size={16} color={colors.warning} />
                       <Text style={[styles.alertPanelTitle, { color: colors.warning }]}>
                         Preço antigo, mais de 60 dias ({insights.desatualizadosCount})
                       </Text>
@@ -486,7 +486,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                       >
                         <Text style={styles.listRowNome} numberOfLines={1}>{i.nome}</Text>
                         <Text style={styles.listRowValor}>{`há ${Math.round(i.idadeDias)}d`}</Text>
-                        <Feather name="chevron-right" size={14} color={colors.textSecondary} />
+                        <Icon name="chevron-right" size={14} color={colors.textSecondary} />
                       </TouchableOpacity>
                     ))}
                     {insights.desatualizadosCount > insights.desatualizados.length && (
@@ -498,7 +498,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                 {insights.semHistoricoCount > 0 && (
                   <View style={styles.alertPanel}>
                     <View style={styles.alertPanelHead}>
-                      <Feather name="help-circle" size={16} color={colors.info} />
+                      <Icon name="help-circle" size={16} color={colors.info} />
                       <Text style={[styles.alertPanelTitle, { color: colors.info }]}>
                         Sem data de atualização ({insights.semHistoricoCount})
                       </Text>
@@ -511,7 +511,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                         onPress={() => abrirInsumo(i.id)}
                       >
                         <Text style={styles.listRowNome} numberOfLines={1}>{i.nome}</Text>
-                        <Feather name="chevron-right" size={14} color={colors.textSecondary} />
+                        <Icon name="chevron-right" size={14} color={colors.textSecondary} />
                       </TouchableOpacity>
                     ))}
                     {insights.semHistoricoCount > insights.semHistorico.length && (
@@ -547,7 +547,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                         </Text>
                       </View>
                       <View style={[styles.deltaBadge, { backgroundColor: tintColor + '15' }]}>
-                        <Feather name={subiu ? 'trending-up' : 'trending-down'} size={12} color={tintColor} />
+                        <Icon name={subiu ? 'trending-up' : 'trending-down'} size={12} color={tintColor} />
                         <Text style={[styles.deltaBadgeText, { color: tintColor }]}>
                           {subiu ? '+' : ''}{formatPercentBR(v.delta * 100, 1)}
                         </Text>

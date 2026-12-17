@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Modal, Pressable, StyleSheet, Platform, ScrollView, ActivityIndicator } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { PLAN_LABELS, PLAN_PRICES, PLAN_PRICES_ANNUAL, PLAN_BENEFITS } from '../config/plans';
 import { startCheckout, verificarAtivacao, abrirNovaAba, marcaPlanoLocal } from '../services/checkout';
@@ -99,10 +99,10 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             <View style={styles.header}>
               <View style={styles.iconCircle}>
-                <Feather name="lock" size={22} color="#fff" />
+                <Icon name="lock" size={22} color="#fff" />
               </View>
               <View style={styles.planTag}>
-                <Feather name="zap" size={11} color={colors.primary} />
+                <Icon name="zap" size={11} color={colors.primary} />
                 <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
               </View>
             </View>
@@ -114,7 +114,7 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
                 {benefits.map((b, i) => (
                   <View key={i} style={styles.benefitRow}>
                     <View style={styles.benefitCheck}>
-                      <Feather name="check" size={12} color="#fff" />
+                      <Icon name="check" size={12} color="#fff" />
                     </View>
                     <Text style={styles.benefitText}>{b}</Text>
                   </View>
@@ -224,10 +224,10 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             <View style={styles.header}>
               <View style={styles.iconCircle}>
-                <Feather name="lock" size={22} color="#fff" />
+                <Icon name="lock" size={22} color="#fff" />
               </View>
               <View style={styles.planTag}>
-                <Feather name="zap" size={11} color={colors.primary} />
+                <Icon name="zap" size={11} color={colors.primary} />
                 <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
               </View>
             </View>
@@ -240,7 +240,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
               {benefits.map((b, i) => (
                 <View key={i} style={styles.benefitRow}>
                   <View style={styles.benefitCheck}>
-                    <Feather name="check" size={12} color="#fff" />
+                    <Icon name="check" size={12} color="#fff" />
                   </View>
                   <Text style={styles.benefitText}>{b}</Text>
                 </View>
@@ -304,7 +304,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
                 onPress={carregar}
                 accessibilityRole="button"
               >
-                <Feather name="refresh-cw" size={16} color="#fff" />
+                <Icon name="refresh-cw" size={16} color="#fff" />
                 <Text style={styles.btnPrimaryText}>Tentar de novo</Text>
               </Pressable>
             ) : (
@@ -319,7 +319,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
                   <>
-                    <Feather name="zap" size={16} color="#fff" />
+                    <Icon name="zap" size={16} color="#fff" />
                     <Text style={styles.btnPrimaryText}>{ctaLabel || `Assinar ${planLabel}`}</Text>
                   </>
                 )}
@@ -438,7 +438,7 @@ function UpgradeModalVenda({
             <View>
               <View style={styles.header}>
                 <View style={styles.iconCircle}>
-                  <Feather name={aguardando.aberto ? 'external-link' : 'alert-triangle'} size={22} color="#fff" />
+                  <Icon name={aguardando.aberto ? 'external-link' : 'alert-triangle'} size={22} color="#fff" />
                 </View>
               </View>
               <Text style={styles.title}>
@@ -457,7 +457,7 @@ function UpgradeModalVenda({
                   accessibilityRole="button"
                   accessibilityLabel="Abrir pagamento"
                 >
-                  <Feather name="external-link" size={16} color="#fff" />
+                  <Icon name="external-link" size={16} color="#fff" />
                   <Text style={styles.btnPrimaryText}>Abrir pagamento</Text>
                 </Pressable>
               )}
@@ -472,7 +472,7 @@ function UpgradeModalVenda({
                   <ActivityIndicator size="small" color={aguardando.aberto ? '#fff' : colors.primary} />
                 ) : (
                   <>
-                    <Feather name="refresh-cw" size={16} color={aguardando.aberto ? '#fff' : colors.primary} />
+                    <Icon name="refresh-cw" size={16} color={aguardando.aberto ? '#fff' : colors.primary} />
                     <Text style={aguardando.aberto ? styles.btnPrimaryText : styles.btnOutlineText}>Já paguei — verificar</Text>
                   </>
                 )}
@@ -491,10 +491,10 @@ function UpgradeModalVenda({
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.iconCircle}>
-                <Feather name="lock" size={22} color="#fff" />
+                <Icon name="lock" size={22} color="#fff" />
               </View>
               <View style={styles.planTag}>
-                <Feather name="zap" size={11} color={colors.primary} />
+                <Icon name="zap" size={11} color={colors.primary} />
                 <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
               </View>
             </View>
@@ -508,7 +508,7 @@ function UpgradeModalVenda({
               {benefits.map((b, i) => (
                 <View key={i} style={styles.benefitRow}>
                   <View style={styles.benefitCheck}>
-                    <Feather name="check" size={12} color="#fff" />
+                    <Icon name="check" size={12} color="#fff" />
                   </View>
                   <Text style={styles.benefitText}>{b}</Text>
                 </View>
@@ -547,7 +547,7 @@ function UpgradeModalVenda({
 
             {/* Reasseguramento — reduz risco percebido na decisão (conversão). */}
             <View style={styles.reassureRow}>
-              <Feather name="shield" size={12} color={colors.success} />
+              <Icon name="shield" size={12} color={colors.success} />
               <Text style={styles.reassureText}>
                 Cancele quando quiser · você mantém o acesso até o fim do período pago
               </Text>
@@ -567,7 +567,7 @@ function UpgradeModalVenda({
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <>
-                  <Feather name="zap" size={16} color="#fff" />
+                  <Icon name="zap" size={16} color="#fff" />
                   <Text style={styles.btnPrimaryText}>{ctaLabel || `Assinar ${planLabel}`}</Text>
                 </>
               )}

@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { ScrollView, View, Text, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
@@ -22,7 +22,7 @@ export default function TermosScreen() {
       <BackToSettings navigation={navigation} />
       <View style={styles.header}>
         <View style={styles.iconCircle}>
-          <Feather name="file-text" size={22} color={colors.primary} />
+          <Icon name="file-text" size={22} color={colors.primary} />
         </View>
         <Text style={styles.title} accessibilityRole="header">Termos de Uso</Text>
       </View>

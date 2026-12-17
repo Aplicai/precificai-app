@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   View, Text, Modal, TouchableOpacity, TextInput, StyleSheet, ScrollView,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { parseDecimalBROrZero, parseMoneyBROrZero } from '../utils/calculations';
 import TecladoNoModal from './TecladoNoModal';
@@ -60,7 +60,7 @@ export default function BulkPriceAdjustModal({
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={handleCancel}>
         <TouchableOpacity activeOpacity={1} style={styles.card} onPress={() => {}}>
           <View style={styles.header}>
-            <Feather name="trending-up" size={18} color={colors.primary} />
+            <Icon name="trending-up" size={18} color={colors.primary} />
             <Text style={styles.title}>{title}</Text>
           </View>
 
@@ -73,14 +73,14 @@ export default function BulkPriceAdjustModal({
               style={[styles.toggleBtn, mode === 'percent' && styles.toggleBtnActive]}
               onPress={() => setMode('percent')}
             >
-              <Feather name="percent" size={14} color={mode === 'percent' ? '#fff' : colors.text} />
+              <Icon name="percent" size={14} color={mode === 'percent' ? '#fff' : colors.text} />
               <Text style={[styles.toggleTxt, mode === 'percent' && styles.toggleTxtActive]}>Percentual</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.toggleBtn, mode === 'fixed' && styles.toggleBtnActive]}
               onPress={() => setMode('fixed')}
             >
-              <Feather name="dollar-sign" size={14} color={mode === 'fixed' ? '#fff' : colors.text} />
+              <Icon name="dollar-sign" size={14} color={mode === 'fixed' ? '#fff' : colors.text} />
               <Text style={[styles.toggleTxt, mode === 'fixed' && styles.toggleTxtActive]}>Valor fixo</Text>
             </TouchableOpacity>
           </View>
@@ -92,14 +92,14 @@ export default function BulkPriceAdjustModal({
               style={[styles.toggleBtn, sign === 1 && styles.toggleBtnActive]}
               onPress={() => setSign(1)}
             >
-              <Feather name="plus" size={14} color={sign === 1 ? '#fff' : colors.success || '#1a8a4f'} />
+              <Icon name="plus" size={14} color={sign === 1 ? '#fff' : colors.success || '#1a8a4f'} />
               <Text style={[styles.toggleTxt, sign === 1 && styles.toggleTxtActive]}>Aumentar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.toggleBtn, sign === -1 && styles.toggleBtnActive]}
               onPress={() => setSign(-1)}
             >
-              <Feather name="minus" size={14} color={sign === -1 ? '#fff' : colors.error || '#c53030'} />
+              <Icon name="minus" size={14} color={sign === -1 ? '#fff' : colors.error || '#c53030'} />
               <Text style={[styles.toggleTxt, sign === -1 && styles.toggleTxtActive]}>Reduzir</Text>
             </TouchableOpacity>
           </View>
@@ -134,7 +134,7 @@ export default function BulkPriceAdjustModal({
               onPress={handleConfirm}
               disabled={!canConfirm}
             >
-              <Feather name="check" size={14} color="#fff" />
+              <Icon name="check" size={14} color="#fff" />
               <Text style={styles.btnPrimaryTxt}>Aplicar</Text>
             </TouchableOpacity>
           </View>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -66,7 +66,7 @@ export default function BulkActionBar({
       <View style={[styles.bar, { paddingVertical: barPadV, paddingLeft: barPadH, paddingRight: barPadH * 0.5 }]}>
         {/* Contagem + Cancelar */}
         <TouchableOpacity onPress={onCancel} style={styles.cancelBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Feather name="x" size={isCompact ? 16 : 18} color={colors.textPrimary} />
+          <Icon name="x" size={isCompact ? 16 : 18} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.countText}>
           {count} {count === 1 ? 'selecionado' : 'selecionados'}
@@ -78,7 +78,7 @@ export default function BulkActionBar({
         {/* Selecionar todos (opcional) */}
         {showSelectAll && (
           <TouchableOpacity onPress={onSelectAll} style={[styles.actionBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}>
-            <Feather name="check-square" size={isCompact ? 13 : 15} color={colors.textPrimary} />
+            <Icon name="check-square" size={isCompact ? 13 : 15} color={colors.textPrimary} />
             <Text style={styles.actionText}>Todos</Text>
           </TouchableOpacity>
         )}
@@ -86,7 +86,7 @@ export default function BulkActionBar({
         {/* Ações extras */}
         {actions.map((a, i) => (
           <TouchableOpacity key={i} onPress={a.onPress} style={[styles.actionBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}>
-            <Feather name={a.icon} size={isCompact ? 13 : 15} color={a.color || colors.textPrimary} />
+            <Icon name={a.icon} size={isCompact ? 13 : 15} color={a.color || colors.textPrimary} />
             <Text style={[styles.actionText, a.color && { color: a.color }]}>{a.label}</Text>
           </TouchableOpacity>
         ))}
@@ -94,7 +94,7 @@ export default function BulkActionBar({
         {/* Excluir */}
         {onDelete && (
           <TouchableOpacity onPress={onDelete} style={[styles.actionBtn, styles.deleteBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}>
-            <Feather name="trash-2" size={isCompact ? 13 : 15} color="#fff" />
+            <Icon name="trash-2" size={isCompact ? 13 : 15} color="#fff" />
             <Text style={[styles.actionText, { color: '#fff' }]}>Excluir</Text>
           </TouchableOpacity>
         )}

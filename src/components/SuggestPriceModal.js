@@ -27,7 +27,7 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { formatPercentBR } from '../utils/calculations';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
@@ -56,11 +56,11 @@ export default function SuggestPriceModal({
         <View style={styles.card}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Feather name="zap" size={20} color={colors.primary} />
+              <Icon name="zap" size={20} color={colors.primary} />
               <Text style={styles.title}>Sugestão de preço</Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-              <Feather name="x" size={22} color={colors.textSecondary} />
+              <Icon name="x" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -78,11 +78,11 @@ export default function SuggestPriceModal({
 
           {!loading && error && (
             <View style={styles.errorBox}>
-              <Feather name="alert-triangle" size={32} color={colors.warning} />
+              <Icon name="alert-triangle" size={32} color={colors.warning} />
               <Text style={styles.errorTitle}>Não foi possível gerar a sugestão</Text>
               <Text style={styles.errorText}>{error}</Text>
               <TouchableOpacity style={styles.retryBtn} onPress={onRetry} activeOpacity={0.8}>
-                <Feather name="refresh-cw" size={16} color="#fff" />
+                <Icon name="refresh-cw" size={16} color="#fff" />
                 <Text style={styles.retryText}>Tentar de novo</Text>
               </TouchableOpacity>
             </View>
@@ -90,13 +90,13 @@ export default function SuggestPriceModal({
 
           {!loading && !error && result && !isResultValid(result) && (
             <View style={styles.errorBox}>
-              <Feather name="alert-octagon" size={32} color={colors.error || '#c0392b'} />
+              <Icon name="alert-octagon" size={32} color={colors.error || '#c0392b'} />
               <Text style={styles.errorTitle}>Não foi possível calcular um preço válido</Text>
               <Text style={styles.errorText}>
                 Verifique se: o produto tem ingredientes/receitas base cadastradas, a soma de despesas variáveis + fixas + margem alvo está abaixo de 100%, e a configuração financeira foi concluída.
               </Text>
               <TouchableOpacity style={styles.retryBtn} onPress={onClose} activeOpacity={0.8}>
-                <Feather name="settings" size={16} color="#fff" />
+                <Icon name="settings" size={16} color="#fff" />
                 <Text style={styles.retryText}>Revisar configuração</Text>
               </TouchableOpacity>
             </View>
@@ -176,7 +176,7 @@ export default function SuggestPriceModal({
                   <Text style={styles.sectionLabel}>Atenção</Text>
                   {result.alertas.map((a, i) => (
                     <View key={i} style={styles.alertaRow}>
-                      <Feather name="info" size={14} color={colors.warning} />
+                      <Icon name="info" size={14} color={colors.warning} />
                       <Text style={styles.alertaText}>{a}</Text>
                     </View>
                   ))}
@@ -199,7 +199,7 @@ export default function SuggestPriceModal({
                   onPress={() => onApply(result.preco_sugerido)}
                   activeOpacity={0.8}
                 >
-                  <Feather name="check" size={16} color="#fff" />
+                  <Icon name="check" size={16} color="#fff" />
                   <Text style={styles.applyText}>
                     Aplicar {formatBRL(result.preco_sugerido)}
                   </Text>

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirCompleto, rodape }) {
@@ -13,7 +13,7 @@ export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirComp
       <Text style={styles.intro}>Os pontos principais, em poucas palavras:</Text>
       {itens.map((item) => (
         <View key={item.icon} style={styles.item}>
-          <Feather name={item.icon} size={16} color={colors.primary} style={{ marginTop: 2 }} />
+          <Icon name={item.icon} size={16} color={colors.primary} style={{ marginTop: 2 }} />
           <Text style={styles.itemText}>{item.texto}</Text>
         </View>
       ))}
@@ -24,7 +24,7 @@ export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirComp
         accessibilityRole="link"
         accessibilityLabel={a11yBotao || rotuloBotao}
       >
-        <Feather name="external-link" size={16} color="#fff" />
+        <Icon name="external-link" size={16} color="#fff" />
         <Text style={styles.btnText}>{rotuloBotao}</Text>
       </TouchableOpacity>
       {!!rodape && <Text style={styles.footer}>{rodape}</Text>}

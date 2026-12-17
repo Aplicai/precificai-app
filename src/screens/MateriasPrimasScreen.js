@@ -10,8 +10,8 @@ import FAB from '../components/FAB';
 // modo_avancado_estoque on; antes estavam escondidos dentro dos cards a 15px.
 import FABMenu from '../components/FABMenu';
 import { exigirEscrita } from '../utils/somenteLeitura';
-import { Feather } from '@expo/vector-icons';
-import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric } from '../utils/theme';
+import Icon from '../components/Icon';
+import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcPrecoBase } from '../utils/calculations';
 import { subscribeDataChanged } from '../utils/dataSync';
 
@@ -702,7 +702,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             onLongPress={() => item.id !== null ? removerCategoria(item.id) : null}
           >
             {item.id === null ? (
-              <Feather name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+              <Icon name="list" size={11} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
             ) : (
               // Refinamento visual 09/09: cor de categoria só no ponto — o
               // chip selecionado usa o verde-escuro da marca, não a cor da categoria.
@@ -721,7 +721,7 @@ export default function MateriasPrimasScreen({ navigation }) {
         accessibilityRole="button"
         accessibilityLabel="Nova categoria"
       >
-        <Feather name="plus" size={12} color={colors.primary} />
+        <Icon name="plus" size={12} color={colors.primary} />
       </TouchableOpacity>
       {/* UX audit 09/09 (item 12): filtro discreto em vez de alerta em cada linha */}
       {estimadosCount > 0 && (
@@ -732,7 +732,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           accessibilityState={{ selected: soEstimados }}
           accessibilityLabel={`Só estimados, ${estimadosCount}`}
         >
-          <Feather name="tag" size={11} color={soEstimados ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
+          <Icon name="tag" size={11} color={soEstimados ? '#fff' : colors.textSecondary} style={{ marginRight: 3 }} />
           <Text style={[styles.filtroTexto, { maxWidth: 140 }, soEstimados ? styles.filtroTextoAtivo : { color: colors.textSecondary }]} numberOfLines={1}>
             Só estimados ({estimadosCount})
           </Text>
@@ -750,7 +750,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       accessibilityRole="button"
       accessibilityLabel="Importar nota fiscal"
     >
-      <Feather name="file-text" size={14} color={colors.primary} />
+      <Icon name="file-text" size={14} color={colors.primary} />
       <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
     </TouchableOpacity>
     </View>
@@ -781,7 +781,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       accessibilityState={{ expanded: filtrosAbertos }}
       accessibilityLabel="Filtrar e ordenar"
     >
-      <Feather name="sliders" size={14} color={colors.primary} />
+      <Icon name="sliders" size={14} color={colors.primary} />
       <Text style={styles.filtrarTexto}>{filtrosAtivos > 0 ? `Filtrar (${filtrosAtivos})` : 'Filtrar'}</Text>
     </TouchableOpacity>
   );
@@ -797,7 +797,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Excluir esta categoria"
         >
-          <Feather name="x" size={14} color={colors.error} />
+          <Icon name="x" size={14} color={colors.error} />
           <Text style={[styles.painelLinkTexto, { color: colors.error }]}>Excluir esta categoria</Text>
         </TouchableOpacity>
       ) : null}
@@ -822,7 +822,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           accessibilityLabel={`Tirar o filtro ${f.label}`}
         >
           <Text style={styles.filtroAtivoTexto} numberOfLines={1}>{f.label}</Text>
-          <Feather name="x" size={12} color={colors.primary} />
+          <Icon name="x" size={12} color={colors.primary} />
         </TouchableOpacity>
       ))}
     </View>
@@ -840,7 +840,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       <View style={styles.headerBar}>
         <View style={styles.searchSortRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar ingrediente..." />
+            <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder="Buscar ingrediente..." />
           </View>
           {botaoFiltrar}
         </View>
@@ -851,7 +851,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       {/* Banner de erro de carregamento (P1) */}
       {loadError && (
         <View style={styles.errorBanner}>
-          <Feather name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
+          <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.errorBannerTitle}>Não conseguimos carregar seus ingredientes</Text>
             <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
@@ -872,7 +872,7 @@ export default function MateriasPrimasScreen({ navigation }) {
               {loading ? (
                 <Skeleton.List count={6} />
               ) : visibleSections.length === 0 ? (
-                loadError ? null : <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Feather name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+                loadError ? null : <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
               ) : (
                 <View style={styles.desktopGrid}>
                   {visibleSections.map((section, catIdx) => (
@@ -884,7 +884,7 @@ export default function MateriasPrimasScreen({ navigation }) {
                         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: section.catColor }} />
                         <Text style={styles.gridCatTitle}>{section.title}</Text>
                         <Text style={{ fontSize: 12, color: colors.textSecondary }}>({section.totalCount})</Text>
-                        <Feather name={collapsedDesktop[section.title] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
+                        <Icon name={collapsedDesktop[section.title] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
                       </TouchableOpacity>
                       {!collapsedDesktop[section.title] && (<View style={styles.gridContainer}>
                         {section.data.map((item) => {
@@ -911,12 +911,12 @@ export default function MateriasPrimasScreen({ navigation }) {
                             <View style={styles.gridCardTop}>
                               {bulk.active && (
                                 <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: 8, marginLeft: 0 }]}>
-                                  {selected && <Feather name="check" size={12} color="#fff" />}
+                                  {selected && <Icon name="check" size={12} color="#fff" />}
                                 </View>
                               )}
                               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }} {...(Platform.OS === 'web' ? { title: item.nome + (marcaVisivel(item.marca) ? ' (' + marcaVisivel(item.marca) + ')' : '') } : {})}>
                                 {Number(item.favorito) === 1 && (
-                                  <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
+                                  <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
                                 )}
                                 <HighlightedText text={item.nome} query={busca} style={[styles.gridCardName, { flexShrink: 1 }]} numberOfLines={1} />
                                 {marcaVisivel(item.marca) ? <Text style={[styles.gridCardName, { color: colors.textSecondary, fontWeight: '400', flexShrink: 1, marginLeft: 4 }]} numberOfLines={1}>({marcaVisivel(item.marca)})</Text> : null}
@@ -938,7 +938,7 @@ export default function MateriasPrimasScreen({ navigation }) {
                                     accessibilityLabel="Duplicar ingrediente"
                                     {...(isWeb ? { title: 'Duplicar ingrediente' } : {})}
                                   >
-                                    <Feather name="copy" size={12} color={colors.disabled} />
+                                    <Icon name="copy" size={12} color={colors.disabled} />
                                   </TouchableOpacity>
                                   <TouchableOpacity
                                     onPress={(e) => { e.stopPropagation && e.stopPropagation(); solicitarExclusao(item.id, item.nome); }}
@@ -948,7 +948,7 @@ export default function MateriasPrimasScreen({ navigation }) {
                                     accessibilityLabel="Excluir ingrediente"
                                     {...(isWeb ? { title: 'Excluir ingrediente' } : {})}
                                   >
-                                    <Feather name="trash-2" size={12} color={colors.error || '#dc2626'} />
+                                    <Icon name="trash-2" size={12} color={colors.error || '#dc2626'} />
                                   </TouchableOpacity>
                                 </View>
                               )}
@@ -995,7 +995,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             loading ? (
               <Skeleton.List count={6} />
             ) : loadError ? null : (
-              <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Feather name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+              <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
             )
           }
           renderSectionHeader={({ section }) => {
@@ -1012,7 +1012,7 @@ export default function MateriasPrimasScreen({ navigation }) {
               >
                 <Text style={[styles.sectionTitle, { fontSize: isCompact ? 11 : titleFontSize }]}>{section.title}</Text>
                 <Text style={styles.sectionCount}>{section.totalCount}</Text>
-                <Feather
+                <Icon
                   name={isCollapsed ? 'chevron-right' : 'chevron-down'}
                   size={14}
                   color={colors.disabled}
@@ -1068,14 +1068,14 @@ export default function MateriasPrimasScreen({ navigation }) {
               >
                 {bulk.active && (
                   <View style={[styles.checkbox, selected && styles.checkboxChecked]}>
-                    {selected && <Feather name="check" size={14} color="#fff" />}
+                    {selected && <Icon name="check" size={14} color="#fff" />}
                   </View>
                 )}
 
                 <View style={styles.rowInfo}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     {Number(item.favorito) === 1 && (
-                      <Feather name="star" size={11} color={colors.yellow || '#FFC83A'} />
+                      <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} />
                     )}
                     <HighlightedText text={item.nome} query={busca} style={[styles.rowNome, nameOverride, { flexShrink: 1 }]} numberOfLines={2} />
                   </View>
@@ -1136,7 +1136,7 @@ export default function MateriasPrimasScreen({ navigation }) {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
-              <Feather name="folder-plus" size={18} color={colors.primary} />
+              <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova Categoria</Text>
             </View>
 
@@ -1155,7 +1155,7 @@ export default function MateriasPrimasScreen({ navigation }) {
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalSaveBtn} onPress={adicionarCategoria}>
-                <Feather name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
+                <Icon name="check" size={14} color="#fff" style={{ marginRight: 4 }} />
                 <Text style={styles.modalSaveText}>Adicionar</Text>
               </TouchableOpacity>
             </View>
@@ -1342,13 +1342,13 @@ const styles = StyleSheet.create({
   filtrarBtnAtivo: { borderColor: colors.primary, backgroundColor: colors.primary + '0E' },
   filtrarTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.primary },
   painelFiltros: { paddingTop: spacing.xs, gap: spacing.xs },
-  painelLinha: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md },
+  painelLinha: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: layout.screenX },
   painelLink: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4,
     minHeight: 36, paddingHorizontal: spacing.md,
   },
   painelLinkTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium },
-  filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.md, marginBottom: spacing.xs },
+  filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: layout.screenX, marginBottom: spacing.xs },
   filtroAtivoChip: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     minHeight: 32, paddingHorizontal: 12,
@@ -1357,21 +1357,21 @@ const styles = StyleSheet.create({
   filtroAtivoTexto: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary, maxWidth: 200 },
   rowPrecoUn: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
   // Filtros
-  filtrosList: { paddingHorizontal: spacing.md, gap: 2 },
+  filtrosList: { paddingHorizontal: layout.screenX, gap: 2 },
   searchSortRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingRight: spacing.md,
+    paddingRight: layout.screenX,
   },
   // Anula o padding da lista para o aviso, as categorias e o botão de nota
   // ficarem alinhados com a busca (mesmo recuo de antes, quando eram fixos).
   cabecalhoRolavel: {
-    marginHorizontal: -spacing.md,
+    marginHorizontal: -layout.screenX,
     marginTop: -spacing.md,
     paddingBottom: spacing.xs,
   },
-  importarNotaWrap: { paddingHorizontal: spacing.md },
+  importarNotaWrap: { paddingHorizontal: layout.screenX },
   // Refinamento visual 09/09: chips 30px de altura, raio 15, sem preenchimento
   // quando não selecionados; selecionado = verde-escuro da marca + texto branco.
   filtroChip: {
@@ -1399,7 +1399,7 @@ const styles = StyleSheet.create({
 
   // Lista
   // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
-  list: { padding: spacing.md, paddingBottom: 96 },
+  list: { padding: spacing.md, paddingHorizontal: layout.screenX, paddingBottom: 96 },
 
   // Seção header
   sectionHeader: {

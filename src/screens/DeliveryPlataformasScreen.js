@@ -6,7 +6,8 @@ import { getDatabase } from '../database/database';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
 import InfoTooltip from '../components/InfoTooltip';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { safeNum } from '../utils/calculations';
 import { useCampoNumero } from '../components/CampoNumero';
@@ -365,7 +366,7 @@ export default function DeliveryPlataformasScreen() {
                         platformStyle.iconSet === 'material' ? (
                           <MaterialCommunityIcons name={platformStyle.icon} size={20} color={avatarColor} />
                         ) : (
-                          <Feather name={platformStyle.icon} size={18} color={avatarColor} />
+                          <Icon name={platformStyle.icon} size={18} color={avatarColor} />
                         )
                       ) : (
                         <Text style={[styles.avatarText, { color: avatarColor }]}>{inicial}</Text>
@@ -393,7 +394,7 @@ export default function DeliveryPlataformasScreen() {
                     </View>
 
                     {/* Chevron icon */}
-                    <Feather
+                    <Icon
                       name={isExpanded ? 'chevron-down' : 'chevron-right'}
                       size={14}
                       color={colors.disabled}
@@ -480,7 +481,7 @@ export default function DeliveryPlataformasScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Remover plataforma ${plat.plataforma}`}
                     >
-                      <Feather name="trash-2" size={13} color={colors.disabled} />
+                      <Icon name="trash-2" size={13} color={colors.disabled} />
                       <Text style={styles.removeBtnText}>Remover</Text>
                     </TouchableOpacity>
                   </View>
@@ -507,7 +508,7 @@ export default function DeliveryPlataformasScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Adicionar ${p.plataforma} com taxas pré-preenchidas`}
                   >
-                    <Feather name="plus" size={11} color={colors.primary} />
+                    <Icon name="plus" size={11} color={colors.primary} />
                     <Text style={{ fontSize: fonts.tiny, color: colors.primary, fontFamily: fontFamily.semiBold }}>
                       {p.plataforma}
                     </Text>
@@ -532,7 +533,7 @@ export default function DeliveryPlataformasScreen() {
               accessibilityRole="button"
               accessibilityLabel="Adicionar plataforma"
             >
-              <Feather name="plus" size={20} color={colors.textLight} />
+              <Icon name="plus" size={20} color={colors.textLight} />
             </TouchableOpacity>
           </View>
         </Card>

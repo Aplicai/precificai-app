@@ -44,15 +44,19 @@ test('rota: conta com ingrediente ou com a entrada feita → MainTabs (contas an
 
 // ── Ordem das telas ──────────────────────────────────────────────────────
 
-test('fluxo completo: 5 fases na ordem, imposto só para empresa que não é MEI', () => {
+test('fluxo completo: 3 partes na ordem; imposto na tela do MEI; em casa pula o aluguel', () => {
   const e = H.estadoInicial();
-  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['pedido', 'receita', 'rende', 'precos', 'salario', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado']);
+  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['inicio', 'pedido', 'receita', 'rende', 'precos', 'receitaPronta', 'salario', 'local', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado']);
   const emp = { ...e, _ui: { ...e._ui, cnpj: 'empresa' } };
-  assert.ok(H.passosDoFluxo(emp, 'completo').includes('imposto'));
-  const mei = { ...e, _ui: { ...e._ui, cnpj: 'mei' } };
-  assert.ok(!H.passosDoFluxo(mei, 'completo').includes('imposto'));
+  assert.ok(!H.passosDoFluxo(emp, 'completo').includes('imposto'), 'o % da empresa fica na tela do MEI');
+  const casa = { ...e, local: 'casa' };
+  assert.ok(!H.passosDoFluxo(casa, 'completo').includes('aluguel'));
+  assert.equal(H.proximoPasso('local', casa, 'completo'), 'contas');
+  assert.equal(H.passoAnterior('contas', casa, 'completo'), 'local');
+  for (const local of ['espaco', 'ambos']) assert.equal(H.proximoPasso('local', { ...e, local }, 'completo'), 'aluguel');
   const fases = H.passosDoFluxo(emp, 'completo').filter((p) => p !== 'resultado').map(H.faseDoPasso);
-  assert.deepEqual([...new Set(fases)], ['receita', 'salario', 'contas', 'vendas', 'lucro']);
+  assert.deepEqual([...new Set(fases)], ['receita', 'custos', 'vendas']);
+  assert.equal(H.FASES_ENTRADA.length, 3);
 });
 
 test('fluxo próximo produto: só a receita e o resultado', () => {
@@ -65,8 +69,10 @@ test('digitar o custo troca a tela da receita; buscando volta ao pedido', () => 
   assert.equal(H.proximoPasso('buscando', e, 'completo'), 'custo');
   assert.equal(H.proximoPasso('custo', e, 'completo'), 'rende');
   assert.equal(H.passoAnterior('buscando', e, 'completo'), 'pedido');
-  assert.equal(H.passoAnterior('pedido', e, 'completo'), null);
-  assert.equal(H.numeroDaFase('vendas'), 4);
+  assert.equal(H.passoAnterior('pedido', e, 'completo'), 'inicio');
+  assert.equal(H.passoAnterior('inicio', e, 'completo'), null);
+  assert.equal(H.passoAnterior('pedido', e, 'proximo'), null);
+  assert.equal(H.numeroDaFase('vendas'), 3);
 });
 
 // ── Sugestão → estado ────────────────────────────────────────────────────
@@ -289,7 +295,9 @@ test('retomada: volta ao passo salvo; sem receita volta ao pedido; nunca no resu
   const e = estadoCompleto();
   assert.equal(H.retomada({ fase: 'vendas', estado: { ...e, _ui: { passo: 'pagamento' } } }).passo, 'pagamento');
   assert.equal(H.retomada({ fase: 'contas', estado: { ...e, _ui: { passo: 'xyz' } } }).passo, 'aluguel');
-  assert.equal(H.retomada({ fase: 3, estado: { ...e, _ui: {} } }).passo, 'aluguel');
+  assert.equal(H.retomada({ fase: 2, estado: { ...e, _ui: {} } }).passo, 'salario');
+  assert.equal(H.retomada({ fase: 'vendas', estado: { ...e, _ui: { passo: 'imposto' } } }).passo, 'mei', 'tela antiga do imposto');
+  assert.equal(H.retomada({ fase: 'custos', estado: { ...e, local: 'casa', contas: null, _ui: { passo: 'contas' } } }).passo, 'contas', 'em casa não volta ao aluguel');
   assert.equal(H.retomada({ fase: 'lucro', estado: { ...e, _ui: { passo: 'resultado' } } }).passo, 'perdas');
   const vazio = { ...e, receita: { rende: 1, ingredientes: [], embalagem: null }, _ui: { passo: 'salario' } };
   assert.equal(H.retomada({ fase: 'salario', estado: vazio }).passo, 'pedido');
@@ -321,17 +329,18 @@ test('rendePeloTamanho: peso da receita ÷ tamanho do pedido', () => {
 
 // ── Contas do mês numa tela só (17/12/2026) ─────────────────────────────
 
-test('contas: aluguel sozinho, as outras 4 juntas; fases continuam 5', () => {
+test('contas: aluguel sozinho, as outras 4 juntas; tudo na parte 2', () => {
   assert.equal(H.CONTA_ALUGUEL.chave, 'aluguel');
   assert.deepEqual(H.CONTAS_DO_MES.map((c) => c.chave), ['energia', 'agua', 'gas', 'internet']);
-  assert.equal(H.faseDoPasso('aluguel'), 'contas');
-  assert.equal(H.faseDoPasso('contas'), 'contas');
+  assert.equal(H.faseDoPasso('aluguel'), 'custos');
+  assert.equal(H.faseDoPasso('contas'), 'custos');
   const e = H.estadoInicial();
-  assert.equal(H.proximoPasso('salario', e, 'completo'), 'aluguel');
+  assert.equal(H.proximoPasso('salario', e, 'completo'), 'local');
+  assert.equal(H.proximoPasso('local', e, 'completo'), 'aluguel');
   assert.equal(H.proximoPasso('aluguel', e, 'completo'), 'contas');
   assert.equal(H.proximoPasso('contas', e, 'completo'), 'mei');
   assert.equal(H.passoAnterior('contas', e, 'completo'), 'aluguel');
-  assert.equal(H.passoAnterior('aluguel', e, 'completo'), 'salario');
+  assert.equal(H.passoAnterior('aluguel', e, 'completo'), 'local');
 });
 
 test('contasPreenchidas: valor comum do ramo, o seu, ou 0 na conta junta; o que a pessoa mexeu fica', () => {
@@ -377,4 +386,19 @@ test('retomada: estado do tempo de um cartão por conta', () => {
   assert.equal(r0.passo, 'aluguel');
   // Contas já completas (sem contaIdx): fica onde estava.
   assert.equal(H.retomada({ fase: 'contas', estado: { ...e, _ui: { passo: 'contas' } } }).passo, 'contas');
+});
+
+// ── "O que acabou de entrar" na pilha (17/12/2026) ──────────────────────
+
+test('textoEntrou: diz quanto entrou e de onde', () => {
+  assert.equal(H.textoEntrou('salario', 0.3412), 'R$ 0,34 entrou do seu salário');
+  assert.equal(H.textoEntrou('contas', 0.1), 'R$ 0,10 entrou das contas');
+  assert.equal(H.textoEntrou('pagamento', 0.07), 'R$ 0,07 entrou das taxas');
+  assert.equal(H.textoEntrou('perdas', 0.03), 'R$ 0,03 entrou das perdas');
+  assert.equal(H.textoEntrou('lucro', 0.49), 'R$ 0,49 entrou do lucro');
+  assert.equal(H.textoEntrou('faturamento', -0.3), 'O preço baixou R$ 0,30 com as vendas do mês');
+  assert.equal(H.textoEntrou('faturamento', 0.3), 'O preço subiu R$ 0,30 com as vendas do mês');
+  assert.equal(H.textoEntrou('salario', 0.004), null);
+  assert.equal(H.textoEntrou('xyz', 1), null);
+  assert.equal(H.fmtReais2(1234.5), 'R$ 1.234,50');
 });

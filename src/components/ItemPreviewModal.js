@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -46,7 +46,7 @@ export default function ItemPreviewModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={[styles.iconCircle, { backgroundColor: iconColor + '18' }]}>
-              <Feather name={icon} size={18} color={iconColor} />
+              <Icon name={icon} size={18} color={iconColor} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title} numberOfLines={2}>{title}</Text>
@@ -60,7 +60,7 @@ export default function ItemPreviewModal({
                 style={{ marginRight: 4 }}
                 accessibilityLabel={isFav ? 'Desfavoritar' : 'Favoritar'}
               >
-                <Feather
+                <Icon
                   name="star"
                   size={20}
                   color={isFav ? (colors.yellow || '#FFC83A') : colors.disabled}
@@ -69,7 +69,7 @@ export default function ItemPreviewModal({
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Feather name="x" size={20} color={colors.textSecondary} />
+              <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -96,7 +96,7 @@ export default function ItemPreviewModal({
                   accessibilityRole="button"
                   accessibilityLabel={act.label}
                 >
-                  {act.icon && <Feather name={act.icon} size={13} color={colors.primary} />}
+                  {act.icon && <Icon name={act.icon} size={13} color={colors.primary} />}
                   <Text style={styles.extraActionChipText}>{act.label}</Text>
                 </TouchableOpacity>
               ))}
@@ -110,7 +110,7 @@ export default function ItemPreviewModal({
             </TouchableOpacity>
             {onEdit ? (
               <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: iconColor }]} onPress={onEdit}>
-                <Feather name="edit-2" size={14} color="#fff" style={{ marginRight: 6 }} />
+                <Icon name="edit-2" size={14} color="#fff" style={{ marginRight: 6 }} />
                 <Text style={styles.btnPrimaryText}>Editar</Text>
               </TouchableOpacity>
             ) : null}
