@@ -100,7 +100,7 @@ test('lerPreco: formatos BR e lixo', () => {
 
 test('textoComparacao: perde, ganha, igual e sem preço', () => {
   assert.equal(C.textoComparacao(1.2, 1.49), 'Hoje você cobra R$ 1,20. O preço certo é R$ 1,49: você perde R$ 0,29 em cada venda.');
-  assert.equal(C.textoComparacao(2, 1.49), 'Hoje você cobra R$ 2,00. O preço certo é R$ 1,49: você ganha R$ 0,51 a mais em cada venda.');
+  assert.equal(C.textoComparacao(2, 1.49), 'Hoje você cobra R$ 2,00. Pelas suas contas, R$ 1,49 já paga tudo e dá o seu lucro. Se quiser, pode cobrar menos e ainda ganhar.');
   assert.equal(C.textoComparacao(1.49, 1.494), 'Hoje você cobra R$ 1,49. É o preço certo. Continue assim.');
   assert.equal(C.textoComparacao(null, 1.49), '');
   assert.equal(C.textoComparacao(1, 0), '');
@@ -134,7 +134,7 @@ test('comparacaoDoCardapio: cento vira preço por unidade', () => {
   assert.equal(c.texto, 'Hoje você cobra R$ 0,90 por unidade (cento R$ 90,00). O preço certo é R$ 1,49: você perde R$ 0,59 em cada venda.');
   // Nome com o pacote e sem tamanho.
   const d = C.comparacaoDoCardapio({ precoAtual: 30, nome: 'Brigadeiro (dúzia)', pedido: 'Brigadeiro (dúzia)' }, 2);
-  assert.equal(d.texto, 'Hoje você cobra R$ 2,50 por unidade (dúzia R$ 30,00). O preço certo é R$ 2,00: você ganha R$ 0,50 a mais em cada venda.');
+  assert.equal(d.texto, 'Hoje você cobra R$ 2,50 por unidade (dúzia R$ 30,00). Pelas suas contas, R$ 2,00 já paga tudo e dá o seu lucro. Se quiser, pode cobrar menos e ainda ganhar.');
 });
 
 test('comparacaoDoCardapio: peso diferente da porção não compara', () => {

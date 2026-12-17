@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { salvarEntrada, financeiroCompleto, gravarFinanceiro, lerEstadoFinanceiro } from '../src/services/onboardingV2Service.js';
+import { salvarEntrada, financeiroCompleto, gravarFinanceiro, lerEstadoFinanceiro, filasDoPlano, correcoesDeOrdem } from '../src/services/onboardingV2Service.js';
 import { pilhaDoPreco, valoresPadrao, custoUnitario, financeiroParaEstado } from '../src/utils/onboardingV2.js';
 import { buildPricingConfig, calcPrecoSugerido, calcCustoIngrediente } from '../src/utils/calculations.js';
 import { markErrorResult } from '../src/database/dbResult.js';
@@ -359,4 +359,58 @@ test('contas juntas ("Água e luz") e MEI com imposto %: a linha fica e o preço
   assert.equal(db.t.despesas_fixas.find((d) => d.descricao === 'Água e luz').valor, 300);
   assert.equal(db.t.despesas_variaveis.find((d) => d.descricao === 'Taxa iFood').percentual, 0.12);
   assert.equal(r.preco, pilha.preco);
+});
+
+// ── Velocidade (17/12/2026): gravações ao mesmo tempo, mesmo resultado ────
+
+test('filasDoPlano: cada INSERT sozinho; UPDATEs da mesma linha juntos, na ordem', () => {
+  const ops = [
+    { tabela: 'faturamento_mensal', acao: 'insert', campos: { mes: 'Jan', valor: 1 } },
+    { tabela: 'configuracao', acao: 'update', id: 1, campos: { lucro_desejado: 0.2 } },
+    { tabela: 'despesas_fixas', acao: 'update', id: 5, campos: { valor: 0 } },
+    { tabela: 'configuracao', acao: 'update', id: 1, campos: { margem_seguranca: 0.05 } },
+    { tabela: 'faturamento_mensal', acao: 'insert', campos: { mes: 'Fev', valor: 1 } },
+  ];
+  const f = filasDoPlano(ops);
+  assert.equal(f.length, 4);
+  assert.deepEqual(f[1].map((o) => Object.keys(o.campos)[0]), ['lucro_desejado', 'margem_seguranca']);
+});
+
+test('correcoesDeOrdem: k-ésimo menor id fica com a k-ésima linha; na ordem, nada', () => {
+  const ops = ['Jan', 'Fev', 'Mar'].map((mes) => ({ campos: { mes, valor: 10 } }));
+  assert.deepEqual(correcoesDeOrdem(ops, [1, 2, 3]), []);
+  assert.deepEqual(correcoesDeOrdem(ops, [3, 1, 2]), [
+    { id: 1, campos: { mes: 'Jan', valor: 10 } }, { id: 2, campos: { mes: 'Fev', valor: 10 } }, { id: 3, campos: { mes: 'Mar', valor: 10 } },
+  ]);
+  assert.deepEqual(correcoesDeOrdem(ops, [1, null, 3]), []);
+});
+
+test('gravação fora de ordem (rede): mesmas linhas, na mesma ordem de id, que uma por vez', async () => {
+  // Banco que demora um tempo diferente em cada INSERT: os ids saem embaralhados.
+  const lento = () => {
+    const db = bancoFalso({ perfil: [{ nome_negocio: '', segmento: '' }] });
+    const original = db.runAsync.bind(db);
+    let n = 0;
+    db.runAsync = async (sql, args) => {
+      n += 1;
+      if (/^\s*INSERT/i.test(sql)) await new Promise((ok) => setTimeout(ok, (n * 7) % 13));
+      return original(sql, args);
+    };
+    return db;
+  };
+  const rapido = bancoFalso({ perfil: [{ nome_negocio: '', segmento: '' }] });
+  const db = lento();
+  const estado = estadoBase();
+  const a = await salvarEntrada(rapido, estado, { financeiroJaFeito: false });
+  const b = await salvarEntrada(db, estado, { financeiroJaFeito: false });
+  assert.equal(b.preco, a.preco);
+  const porId = (l, cols) => [...l].sort((x, y) => x.id - y.id).map((r) => cols.map((c) => r[c]));
+  assert.deepEqual(porId(db.t.faturamento_mensal, ['mes', 'valor']), porId(rapido.t.faturamento_mensal, ['mes', 'valor']));
+  assert.deepEqual(porId(db.t.faturamento_mensal, ['mes']).flat(), ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
+  assert.deepEqual(porId(db.t.despesas_fixas, ['descricao', 'valor']), porId(rapido.t.despesas_fixas, ['descricao', 'valor']));
+  assert.deepEqual(porId(db.t.despesas_variaveis, ['descricao', 'percentual']), porId(rapido.t.despesas_variaveis, ['descricao', 'percentual']));
+  // Receita: a lista de ingredientes do produto fica na ordem da receita.
+  const nomes = (bd, id) => [...bd.t.produto_ingredientes].filter((l) => l.produto_id === id).sort((x, y) => x.id - y.id)
+    .map((l) => bd.t.materias_primas.find((m) => m.id === l.materia_prima_id).nome);
+  assert.deepEqual(nomes(db, b.produtoId), nomes(rapido, a.produtoId));
 });

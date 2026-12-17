@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { avaliarIndicadores, indicadorEmAlerta } = await import('../src/utils/painelSaude.js');
+const { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro } = await import('../src/utils/painelSaude.js');
 
 const base = {
   pendente: false, prodsComPreco: 5, custoComPreco: 40,
@@ -22,10 +22,22 @@ test('tudo dentro das metas: nenhum indicador vermelho, veredito pode ser saudá
   assert.equal(indicadorEmAlerta(ind), null);
 });
 
-test('CMV acima da meta + 5 pontos fica vermelho e o veredito NÃO é saudável', () => {
+test('CMV acima da meta + 5 pontos fica vermelho; só vira alerta se o lucro ficar abaixo da meta', () => {
   const ind = avaliarIndicadores({ ...base, cmvPercent: 0.45 });
   assert.equal(ind.cmv, 'red');
-  assert.equal(indicadorEmAlerta(ind), 'cmv');
+  // Lucro na meta (preço do app cobre tudo): ingrediente caro não é alerta
+  // (conta nova via "Ingredientes pesando no preço" no 1º dia, 17/12/2026).
+  assert.equal(ind.margem, 'green');
+  assert.equal(cmvPesaNoLucro(ind), false);
+  assert.equal(indicadorEmAlerta(ind), null);
+  // Lucro abaixo da meta: aí o ingrediente caro é a causa e o alerta vem.
+  const baixo = avaliarIndicadores({ ...base, cmvPercent: 0.45, margemMedia: 0.15 });
+  assert.equal(baixo.margem, 'yellow');
+  assert.equal(cmvPesaNoLucro(baixo), true);
+  assert.equal(indicadorEmAlerta(baixo), 'cmv');
+  assert.equal(indicadorEmAlerta(avaliarIndicadores({ ...base, cmvPercent: 0.45, margemMedia: 0.05 })), 'cmv');
+  // Financeiro pendente: sem margem para julgar, sem alerta de CMV.
+  assert.equal(cmvPesaNoLucro(avaliarIndicadores({ ...base, cmvPercent: 0.45, pendente: true })), false);
   assert.equal(avaliarIndicadores({ ...base, cmvPercent: 0.38 }).cmv, 'yellow');
 });
 

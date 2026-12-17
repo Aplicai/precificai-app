@@ -184,7 +184,8 @@ export function textoComparacao(precoAtual, precoCerto) {
   if (r.tipo === 'igual') return `${hoje} É o preço certo. Continue assim.`;
   const certo = `O preço certo é ${reais(precoCerto)}`;
   if (r.tipo === 'perde') return `${hoje} ${certo}: você perde ${reais(r.diferenca)} em cada venda.`;
-  return `${hoje} ${certo}: você ganha ${reais(r.diferenca)} a mais em cada venda.`;
+  // Acima do preço certo: sem elogio, só o fato (o preço já cobre tudo).
+  return `${hoje} Pelas suas contas, ${reais(precoCerto)} já paga tudo e dá o seu lucro. Se quiser, pode cobrar menos e ainda ganhar.`;
 }
 
 // ── Comparar na mesma unidade ─────────────────────────────────────────

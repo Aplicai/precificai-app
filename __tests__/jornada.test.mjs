@@ -45,7 +45,7 @@ globalThis.__supabaseStub = {
 };
 
 const {
-  lerJornada, salvarEntradaParcial, concluirMissao, marcarCelebradas, missoesDerivadas, progressoJornada, MISSOES,
+  lerJornada, salvarEntradaParcial, concluirMissao, marcarCelebradas, missoesDerivadas, progressoJornada, MISSOES, textoTresPrecos,
 } = await import('../src/services/jornada.js');
 
 beforeEach(() => {
@@ -215,4 +215,27 @@ test('fila do cardápio: sem sessão ou rede caída não lança', async () => {
   assert.equal((await lerFilaCardapio()).erro, true);
   assert.equal(await marcarItemCardapioFeito('a'), false);
   assert.deepEqual(filaDoCardapio(null), { itens: [], feitos: new Set() });
+});
+
+test('missoesDerivadas: opts.contagem recebe os produtos com preço (só com leitura OK)', async () => {
+  const contagem = {};
+  await missoesDerivadas(fakeDb({ produtos: [{ id: 1, preco_venda: 1.35 }, { id: 2, preco_venda: 0 }] }), { contagem });
+  assert.equal(contagem.precos, 1);
+  const comErro = {};
+  const dbErro = { async getAllAsync() { throw new Error('rede'); } };
+  await missoesDerivadas(dbErro, { contagem: comErro });
+  assert.equal(comErro.precos, undefined, 'erro de leitura não vira "0 de 3"');
+});
+
+test('textoTresPrecos: título de ação com a contagem ao vivo (nunca "3 preços prontos" com 1 produto)', () => {
+  assert.deepEqual(textoTresPrecos(1), { titulo: 'Faça 3 preços (1 de 3)', texto: 'Mais 2 produtos e você ganha uma tabela de preços para mandar no WhatsApp.' });
+  assert.deepEqual(textoTresPrecos(2), { titulo: 'Faça 3 preços (2 de 3)', texto: 'Mais 1 produto e você ganha uma tabela de preços para mandar no WhatsApp.' });
+  assert.equal(textoTresPrecos(0).titulo, 'Faça 3 preços (0 de 3)');
+  assert.equal(textoTresPrecos(null).titulo, 'Faça 3 preços');
+  assert.equal(textoTresPrecos(undefined).titulo, 'Faça 3 preços');
+  assert.equal(textoTresPrecos(3).titulo, '3 preços prontos');
+  for (const n of [null, 0, 1, 2, 3]) {
+    const t = textoTresPrecos(n);
+    assert.ok(!/[\u2014\u2013]/.test(t.titulo + t.texto), 'sem travessão');
+  }
 });

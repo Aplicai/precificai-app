@@ -19,7 +19,7 @@ import { Feather } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { getDatabase } from '../database/database';
 import {
-  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio,
+  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio, textoTresPrecos,
 } from '../services/jornada';
 import { pendentesDaFila, itemDoProduto } from '../utils/cardapio';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
@@ -36,6 +36,8 @@ const COPY = {
     icone: 'tag',
   },
   tres_precos: {
+    // Título de missão FEITA (selo, comemoração). A pendente usa
+    // textoTresPrecos: "Faça 3 preços (1 de 3)".
     titulo: '3 preços prontos',
     texto: 'Mais 2 produtos e você ganha uma tabela de preços para mandar no WhatsApp.',
     botao: 'Calcular o próximo produto',
@@ -65,6 +67,13 @@ const COPY = {
     icone: 'shopping-cart',
   },
 };
+
+/** Copy da missão; 'tres_precos' pendente ganha a contagem ao vivo. */
+function copyDa(chave, { feita = false, precos = null } = {}) {
+  const c = COPY[chave];
+  if (chave !== 'tres_precos' || feita) return c;
+  return { ...c, ...textoTresPrecos(precos) };
+}
 
 // Celebrações já mostradas nesta sessão do app: se a gravação falhar (rede,
 // tabela ainda não criada), o confete não repete a cada volta à Home.
@@ -262,17 +271,19 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     const seq = ++seqRef.current;
     const jornada = await lerJornada();
     let derivadas = new Set();
+    const contagem = {};
     try {
       // 'conferir_precos' pelo dado só com leitura OK e conta sem linha
       // 'entrada' (contas antigas). Quem passou pela Entrada tem preços médios
       // do mercado com valor_pago > 0: precisa tocar em "Já conferi".
       derivadas = await missoesDerivadas(await getDatabase(), {
         conferirPeloDado: !jornada.erro && !jornada.temLinhaEntrada,
+        contagem,
       });
     } catch (_) { /* só o que está gravado */ }
     if (seq !== seqRef.current) return;
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
-    setEstado({ concluidas });
+    setEstado({ concluidas, precos: contagem.precos != null ? contagem.precos : null });
     // Produtos sem receita: só depois do 1º preço (antes, a missão 1 leva à Entrada).
     // A fila antiga do cardápio (itens que ainda não eram produtos) vira produto, uma vez.
     let semReceita = [];
@@ -343,7 +354,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
         {proxima ? (
           <LinhaHome
             icone={COPY[proxima].icone}
-            titulo={COPY[proxima].titulo}
+            titulo={copyDa(proxima, { precos: estado.precos }).titulo}
             detalhe={`Próximo passo · ${feitas + 1} de ${total}`}
             onPress={() => irPara(proxima)}
             acao={proxima === 'conferir_precos' ? { label: 'Já conferi', onPress: jaConferi } : null}
@@ -391,7 +402,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
 
   // Missão da vez: título, texto e um botão (o mesmo bloco da lista completa).
   const missaoAtual = (chave, { simples = false } = {}) => {
-    const c = COPY[chave];
+    const c = copyDa(chave, { precos: estado.precos });
     return (
       <View key={chave} style={[styles.missao, styles.missaoAtual, simples && styles.semCaixa]}>
         <View style={styles.missaoLinha}>
@@ -457,7 +468,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
 
   const subtitulo = feitas === 0
     ? 'Uma coisa de cada vez. Comece pelo seu primeiro preço.'
-    : `Próxima: ${COPY[proxima].titulo.toLowerCase()}.`;
+    : `Próxima: ${copyDa(proxima, { precos: estado.precos }).titulo.toLowerCase()}.`;
 
   return (
     <View style={styles.cartao}>
@@ -477,8 +488,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
       ) : null}
 
       {MISSOES.map((chave, i) => {
-        const c = COPY[chave];
         const feita = estado.concluidas.has(chave);
+        const c = copyDa(chave, { feita, precos: estado.precos });
         const atual = chave === proxima;
         if (atual) return missaoAtual(chave);
         return (

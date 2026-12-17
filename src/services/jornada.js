@@ -185,6 +185,8 @@ async function tentar(db, sql) {
  *   zerado ou estimado do Kit) → 'conferir_precos'. Só para quem NÃO passou
  *   pela entrada nova: lá os preços vêm da média do mercado e precisam ser
  *   conferidos de verdade.
+ * - `opts.contagem` (objeto): recebe `precos` = produtos com preço (só se a
+ *   leitura deu certo), para o título da missão 'tres_precos'.
  */
 export async function missoesDerivadas(db, opts = {}) {
   const feitas = new Set();
@@ -197,6 +199,9 @@ export async function missoesDerivadas(db, opts = {}) {
     ]);
 
     const comPreco = (produtos || []).filter((p) => Number(p?.preco_venda) > 0).length;
+    // Contagem para o título ao vivo da missão ("Faça 3 preços (1 de 3)").
+    // Só com leitura OK (produtos null = erro: não mostra número).
+    if (opts.contagem && typeof opts.contagem === 'object' && Array.isArray(produtos)) opts.contagem.precos = comPreco;
     if (comPreco >= 1) feitas.add('entrada');
     if (comPreco >= 3) feitas.add('tres_precos');
 
@@ -211,6 +216,23 @@ export async function missoesDerivadas(db, opts = {}) {
     }
   } catch (_) { /* nada derivado */ }
   return feitas;
+}
+
+/**
+ * Título e texto da missão 'tres_precos' com a contagem ao vivo. O antigo
+ * "3 preços prontos" parecia missão feita com 1 produto só.
+ * precos: produtos com preço (null/undefined = não deu para contar).
+ */
+export const META_PRECOS = 3;
+export function textoTresPrecos(precos) {
+  const n = Number.isFinite(Number(precos)) && precos != null ? Math.max(0, Math.floor(Number(precos))) : null;
+  if (n != null && n >= META_PRECOS) return { titulo: '3 preços prontos', texto: 'Sua tabela de preços está pronta para mandar no WhatsApp.' };
+  const titulo = n == null ? 'Faça 3 preços' : `Faça 3 preços (${n} de ${META_PRECOS})`;
+  const faltam = n == null ? null : META_PRECOS - n;
+  const texto = faltam == null
+    ? 'Com 3 produtos com preço você ganha uma tabela de preços para mandar no WhatsApp.'
+    : `${faltam === 1 ? 'Mais 1 produto' : `Mais ${faltam} produtos`} e você ganha uma tabela de preços para mandar no WhatsApp.`;
+  return { titulo, texto };
 }
 
 /** Progresso para a Home: { feitas, total, proxima } (proxima = 1ª não feita, ou null). */

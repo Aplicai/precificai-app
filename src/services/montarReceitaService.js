@@ -14,6 +14,9 @@
  *   - produtos.rendimento_unidades = rende (custo por unidade = total / rende).
  * Ingrediente sem preço entra com valor 0 (a pessoa completa depois).
  * Sem transação no wrapper: se algo falha, apaga o que esta gravação criou.
+ * Velocidade (17/12/2026): cada gravação é uma ida ao Supabase; ingredientes
+ * novos e o produto vão juntos (emParalelo), e as ligações vão em 2 filas
+ * (ingredientes e embalagens), cada uma na ordem da receita.
  */
 import { calcularPrecoRapido, parseValorBR } from '../utils/precoRapido';
 import { normTexto, acharReceita, validarRespostaIA, montarSugestao, nichoDoSegmento, nichoDoProduto, canonizarReceita, receitaCobreNome, precoMedio, garantirOleoFritura } from '../utils/montarReceita';
@@ -21,6 +24,7 @@ import { RECEITAS_SUGERIDAS, INGREDIENTES_POR_NICHO, EMBALAGEM_POR_NICHO, EMBALA
 import { garantirFinanceiro } from './precoRapidoService';
 import { rowsOrThrow } from '../database/dbResult';
 import { converterParaBase, converterDeBase } from '../utils/calculations';
+import { emParalelo } from '../utils/emParalelo';
 
 const PRAZO_IA_MS = 13000; // a edge function desiste em 11 s
 
@@ -70,11 +74,16 @@ export async function carregarPrecosConta(db, { estrito = false } = {}) {
   };
   const por = (k, v) => { const atual = mapa.get(k); if (k && (!atual || (!(atual.preco > 0) && v.preco > 0))) mapa.set(k, v); };
   try {
-    for (const m of await ler('SELECT id, nome, preco_por_kg, unidade_medida, quantidade_bruta FROM materias_primas')) {
+    // As duas leituras juntas (antes uma esperava a outra).
+    const [mps, embs] = await Promise.all([
+      ler('SELECT id, nome, preco_por_kg, unidade_medida, quantidade_bruta FROM materias_primas'),
+      ler('SELECT id, nome, preco_unitario, quantidade FROM embalagens'),
+    ]);
+    for (const m of mps) {
       const un = unCurta(m.unidade_medida);
       if (un) por(normTexto(m.nome), { id: m.id, preco: Number(m.preco_por_kg) || 0, un, tabela: 'materias_primas', unRaw: m.unidade_medida || un, qtd: Number(m.quantidade_bruta) || 0 });
     }
-    for (const e of await ler('SELECT id, nome, preco_unitario, quantidade FROM embalagens')) {
+    for (const e of embs) {
       por(normTexto(e.nome), { id: e.id, preco: Number(e.preco_unitario) || 0, un: 'un', tabela: 'embalagens', unRaw: 'un', qtd: Number(e.quantidade) || 0 });
     }
   } catch (e) {
@@ -291,57 +300,56 @@ export async function salvarPrecoMontado(db, entrada) {
   };
 
   const criados = { materias: [], embalagens: [], produto: null, produtoAtualizado: null };
-  const criadosPorNome = new Map();
   try {
+    // 1. Plano (sem banco): item da conta ou item novo, sem repetir nome.
+    // `novos` = um INSERT por item novo; a ligação aponta para ele pelo índice.
+    const novos = [];
+    const novoPorChave = new Map();
+    const pedirNovo = (chave, sql, params, tipo) => {
+      if (!novoPorChave.has(chave)) { novoPorChave.set(chave, novos.length); novos.push({ sql, params, tipo }); }
+      return { novo: novoPorChave.get(chave) };
+    };
     const ligacoes = [];
     for (const it of itens) {
       const preco1 = Number(it.preco) > 0 ? Number(it.preco) : 0;
       if (it.emb) {
         const cEmb = daConta(it, 'embalagens');
-        let embId = cEmb?.id || criadosPorNome.get(`e:${normTexto(it.nome)}`) || null;
         anotarPreco(cEmb, preco1, !!it.contaId);
-        if (!embId) {
-          const r = await db.runAsync(
-            'INSERT INTO embalagens (nome, marca, categoria_id, quantidade, unidade_medida, preco_embalagem, preco_unitario) VALUES (?,?,?,?,?,?,?)',
-            [it.nome, '', null, 1, 'Unidades', preco1, preco1]
-          );
-          embId = r?.lastInsertRowId;
-          if (!embId) throw new Error('Embalagem não foi salva');
-          criados.embalagens.push(embId);
-          criadosPorNome.set(`e:${normTexto(it.nome)}`, embId);
-        }
-        ligacoes.push({ tipo: 'emb', id: embId, q: Number(it.q) * rende });
+        const alvo = cEmb?.id ? { id: cEmb.id } : pedirNovo(
+          `e:${normTexto(it.nome)}`,
+          'INSERT INTO embalagens (nome, marca, categoria_id, quantidade, unidade_medida, preco_embalagem, preco_unitario) VALUES (?,?,?,?,?,?,?)',
+          [it.nome, '', null, 1, 'Unidades', preco1, preco1],
+          'emb',
+        );
+        ligacoes.push({ tipo: 'emb', ...alvo, q: Number(it.q) * rende });
         continue;
       }
       const cMp = daConta(it, 'materias_primas');
-      const chave = `m:${normTexto(it.nome)}:${it.un}`;
-      let mpId = cMp?.id || criadosPorNome.get(chave) || null;
       anotarPreco(cMp, preco1, !!it.contaId);
-      if (!mpId) {
-        const unidade = it.un === 'ml' ? 'mL' : it.un;
-        const qtd = it.un === 'un' ? 1 : 1000;
-        const r = await db.runAsync(
-          'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
-          [it.nome, '', null, qtd, qtd, 1, unidade, preco1, preco1]
-        );
-        mpId = r?.lastInsertRowId;
-        if (!mpId) throw new Error('Ingrediente não foi salvo');
-        criados.materias.push(mpId);
-        criadosPorNome.set(chave, mpId);
-      }
+      const unidade = it.un === 'ml' ? 'mL' : it.un;
+      const qtd = it.un === 'un' ? 1 : 1000;
+      const alvo = cMp?.id ? { id: cMp.id } : pedirNovo(
+        `m:${normTexto(it.nome)}:${it.un}`,
+        'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
+        [it.nome, '', null, qtd, qtd, 1, unidade, preco1, preco1],
+        'mp',
+      );
       // A ligação guarda a quantidade na unidade do ingrediente (kg, L, g...):
       // 360 g de uma farinha cadastrada em kg = 0,36.
       const q = cMp && cMp.un !== 'un' ? converterDeBase(Number(it.q), cMp.unRaw) : Number(it.q);
-      ligacoes.push({ tipo: 'mp', id: mpId, q: Math.round(q * 100000) / 100000 });
+      ligacoes.push({ tipo: 'mp', ...alvo, q: Math.round(q * 100000) / 100000 });
     }
 
-    if (produtoExistente) {
-      await db.runAsync(
-        'UPDATE produtos SET nome = ?, rendimento_total = ?, unidade_rendimento = ?, rendimento_unidades = ?, preco_venda = ? WHERE id = ?',
-        [nome, 1, 'por_unidade', rende, precoGravado, produtoExistente]
-      );
-      criados.produtoAtualizado = produtoExistente;
-    } else {
+    // 2. Itens novos e o produto ao mesmo tempo (não dependem um do outro).
+    const gravarProduto = async () => {
+      if (produtoExistente) {
+        await db.runAsync(
+          'UPDATE produtos SET nome = ?, rendimento_total = ?, unidade_rendimento = ?, rendimento_unidades = ?, preco_venda = ? WHERE id = ?',
+          [nome, 1, 'por_unidade', rende, precoGravado, produtoExistente]
+        );
+        criados.produtoAtualizado = produtoExistente;
+        return produtoExistente;
+      }
       const pr = await db.runAsync(
         `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
          tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado,
@@ -349,18 +357,32 @@ export async function salvarPrecoMontado(db, entrada) {
          modo_preparo, observacoes, embalagem_delivery_id, embalagem_delivery_quantidade, embalagens_delivery) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [nome, null, 1, 'por_unidade', rende, 0, precoGravado, 0, 0, 0, 0, 0, 0, 0, 0, '', '', null, null, null]
       );
-      criados.produto = pr?.lastInsertRowId;
+      criados.produto = pr?.lastInsertRowId || null;
       if (!criados.produto) throw new Error('Produto não foi salvo');
-    }
+      return criados.produto;
+    };
+    const idsNovos = new Array(novos.length).fill(null);
+    const gravarNovo = (n, i) => async () => {
+      const r = await db.runAsync(n.sql, n.params);
+      const id = r?.lastInsertRowId;
+      if (!id) throw new Error(n.tipo === 'emb' ? 'Embalagem não foi salva' : 'Ingrediente não foi salvo');
+      idsNovos[i] = id;
+      (n.tipo === 'emb' ? criados.embalagens : criados.materias).push(id);
+      return id;
+    };
+    await emParalelo([gravarProduto, ...novos.map(gravarNovo)]);
     const idProduto = produtoExistente || criados.produto;
 
-    for (const l of ligacoes) {
-      if (l.tipo === 'mp') {
-        await db.runAsync('INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)', [idProduto, l.id, l.q]);
-      } else {
-        await db.runAsync('INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)', [idProduto, l.id, l.q]);
-      }
-    }
+    // 3. Ligações: ingredientes numa fila e embalagens noutra, as duas juntas.
+    // Cada fila na ordem da receita (é a ordem em que o produto mostra a lista).
+    const idDe = (l) => (l.id != null ? l.id : idsNovos[l.novo]);
+    const fila = (tipo, sql) => async () => {
+      for (const l of ligacoes.filter((x) => x.tipo === tipo)) await db.runAsync(sql, [idProduto, idDe(l), l.q]);
+    };
+    await emParalelo([
+      fila('mp', 'INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)'),
+      fila('emb', 'INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)'),
+    ]);
   } catch (e) {
     if (criados.produto) { try { await db.runAsync('DELETE FROM produtos WHERE id = ?', [criados.produto]); } catch (_) {} }
     // Produto do cardápio: tira as ligações desta gravação (ele não tinha
@@ -380,6 +402,8 @@ export async function salvarPrecoMontado(db, entrada) {
     throw e;
   }
   // Produto salvo: agora sim os preços dos itens da conta.
-  for (const p of precosParaGravar) { try { await gravarPreco(p); } catch (_) { /* produto já salvo; o preço a pessoa ajusta depois */ } }
+  // Todas juntas; o mesmo item duas vezes fica com o último preço (como na fila de antes).
+  const ultimoPorItem = new Map(precosParaGravar.map((p) => [`${p.c.tabela}:${p.c.id}`, p]));
+  await Promise.all([...ultimoPorItem.values()].map((p) => gravarPreco(p).catch(() => { /* produto já salvo; o preço a pessoa ajusta depois */ })));
   return { produtoId: produtoExistente || criados.produto, preco, precoGravado, ingredientesNovos: criados.materias.length };
 }

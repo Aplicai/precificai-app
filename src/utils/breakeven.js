@@ -23,12 +23,13 @@ function safe(v) {
  * @param {number} p.fixas         - Σ despesas fixas do mês (R$)
  * @param {number} p.variaveisPerc - Σ despesas variáveis (decimal, ex.: 0.115)
  * @param {number} p.cmvPerc       - CMV médio (decimal, ex.: 0.165)
+ * @param {number} [p.perdasPerc]  - perdas (margem_seguranca, decimal): o CMV pesa (1 + perdas)
  * @returns {number} PE mensal em R$; 0 quando fixas ≤ 0 ou margem de
  *   contribuição ≤ 0 (mesmo comportamento da Home: `denominador > 0 ? … : 0`).
  */
-export function calcPontoEquilibrio({ fixas, variaveisPerc, cmvPerc }) {
+export function calcPontoEquilibrio({ fixas, variaveisPerc, cmvPerc, perdasPerc = 0 }) {
   const f = safe(fixas);
-  const denominador = 1 - safe(variaveisPerc) - safe(cmvPerc);
+  const denominador = 1 - safe(variaveisPerc) - safe(cmvPerc) * (1 + Math.max(0, safe(perdasPerc)));
   if (!(f > 0) || !(denominador > 0)) return 0;
   return f / denominador;
 }
@@ -36,7 +37,7 @@ export function calcPontoEquilibrio({ fixas, variaveisPerc, cmvPerc }) {
 /**
  * "Sobra do mês" — resultado operacional estimado.
  *
- *   com produtos: faturamento − fixas − faturamento × (variáveis% + CMV%)
+ *   com produtos: faturamento − fixas − faturamento × (variáveis% + CMV% × (1 + perdas))
  *   sem produtos: faturamento − fixas   (CMV desconhecido — só custos fixos)
  *
  * Por construção, com produtos: sobra ≥ 0  ⇔  faturamento ≥ calcPontoEquilibrio(...)
@@ -44,9 +45,36 @@ export function calcPontoEquilibrio({ fixas, variaveisPerc, cmvPerc }) {
  *
  * @returns {{ sobra:number, soFixas:boolean }}
  */
-export function calcSobraMes({ faturamento, fixas, variaveisPerc, cmvPerc, temProdutos }) {
+export function calcSobraMes({ faturamento, fixas, variaveisPerc, cmvPerc, perdasPerc = 0, temProdutos }) {
   const fat = safe(faturamento);
   const fix = safe(fixas);
   if (!temProdutos) return { sobra: fat - fix, soFixas: true };
-  return { sobra: fat - fix - fat * (safe(variaveisPerc) + safe(cmvPerc)), soFixas: false };
+  const cmvComPerdas = safe(cmvPerc) * (1 + Math.max(0, safe(perdasPerc)));
+  return { sobra: fat - fix - fat * (safe(variaveisPerc) + cmvComPerdas), soFixas: false };
+}
+
+/**
+ * Lucro de UMA venda (Home "Seus produtos", "Lucro de cada R$ 100").
+ *
+ * Mesma conta do preço (calcPrecoSugerido): tira TUDO o que o preço paga.
+ *   lucro = preço − custo × (1 + perdas) − preço × (fixas% + variáveis%)
+ * custo = ingredientes + embalagem da unidade; perdas = margem_seguranca;
+ * fixas% = despesas fixas (salário da dona(o) incluso) ÷ faturamento médio;
+ * variáveis% = maquininha, impostos sobre a venda.
+ *
+ * Antes a Home não tirava as perdas: o "Sobra R$ 0,47" passava do
+ * "R$ 0,45 de lucro" da tela do resultado da Entrada.
+ *
+ * `margemParaMeta`: o preço gravado é arredondado para o centavo e pode ficar
+ * meio centavo abaixo do exato. Para comparar com a meta, devolve esse meio
+ * centavo (senão o preço calculado pelo próprio app viraria "margem baixa").
+ *
+ * @returns {{ lucro:number, margem:number, margemParaMeta:number }}
+ */
+export function calcLucroPorVenda({ preco, custo, fixasPerc, variaveisPerc, perdasPerc = 0 }) {
+  const p = safe(preco);
+  if (!(p > 0)) return { lucro: 0, margem: 0, margemParaMeta: 0 };
+  const custoComPerdas = safe(custo) * (1 + Math.max(0, safe(perdasPerc)));
+  const lucro = p - custoComPerdas - p * (safe(fixasPerc) + safe(variaveisPerc));
+  return { lucro, margem: lucro / p, margemParaMeta: (lucro + 0.005) / p };
 }

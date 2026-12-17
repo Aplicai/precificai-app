@@ -5,15 +5,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from '../database/database';
+import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcLucroLiquido, calcMargemLiquida, calcCMVPercentual, parseDecimalBR, formatNumberBR } from '../utils/calculations';
-import { calcSobraMes } from '../utils/breakeven';
+import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR } from '../utils/calculations';
+import { calcSobraMes, calcLucroPorVenda } from '../utils/breakeven';
+import { categoriaFixa } from '../utils/onboardingV2';
+import { saudacaoHome } from '../utils/saudacao';
 import { getFinanceiroStatus, montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
 import { mostrarInicioSimples, CHAVE_PAINEL_ESCOLHIDO } from '../utils/escadaPrecos';
 import { resolverMargemMeta, isMargemBaixa, classificarMargem } from '../utils/margemMeta';
-import { avaliarIndicadores, indicadorEmAlerta, CMV_META_PADRAO } from '../utils/painelSaude';
+import { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro, CMV_META_PADRAO } from '../utils/painelSaude';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { rowsOrThrow, countOrThrow } from '../database/dbResult';
@@ -97,6 +100,7 @@ const inicioStyles = StyleSheet.create({
 });
 
 export default function HomeScreen({ navigation }) {
+  const { user } = useAuth() || {};
   const { isDesktop, isMobile, width } = useResponsiveLayout();
   // Quem não respondeu o aviso de cookies no cadastro vê de novo aqui (some ao
   // responder). No celular fica acima da barra de abas.
@@ -113,7 +117,7 @@ export default function HomeScreen({ navigation }) {
   const [d, setD] = useState({
     listaProdutos: [],
     totalInsumos: 0, totalEmbalagens: 0, totalPreparos: 0, totalProdutos: 0,
-    margemMedia: 0, custoTotal: 0, impactoDelivery: 0, resultadoFinanceiro: 0, sobraSoFixas: true,
+    margemMedia: 0, custoTotal: 0, impactoDelivery: 0, resultadoFinanceiro: 0, sobraSoFixas: true, temSalario: false,
     produtosMargBaixa: [], produtosSemPreco: [], prodsComPreco: 0,
     // Meta de margem = lucro_desejado do Financeiro (src/utils/margemMeta.js).
     margemMeta: resolverMargemMeta(null),
@@ -294,6 +298,11 @@ export default function HomeScreen({ navigation }) {
       const mesesComFat = fat.filter(f => f.valor > 0);
       const fatMedio = mesesComFat.length > 0 ? mesesComFat.reduce((a, f) => a + f.valor, 0) / mesesComFat.length : 0;
       const dfPerc = calcDespesasFixasPercentual(totalFixas, fatMedio);
+      // Perdas (margem_seguranca): o preço paga custo × (1 + perdas); o lucro
+      // também tira. Mesma conta da tela do resultado da Entrada.
+      const perdasPerc = Math.max(0, Number(config?.margem_seguranca) || 0);
+      const temSalario = fixas.some((f) => (f.valor || 0) > 0 && categoriaFixa(f.descricao) === 'salario');
+      const lucroDe = (preco, custo) => calcLucroPorVenda({ preco, custo, fixasPerc: dfPerc, variaveisPerc: totalVar, perdasPerc });
       // Meta única de margem (src/utils/margemMeta.js): "margem baixa", "Carteira
       // saudável" e o card "Quanto sobra por venda" usam o mesmo corte.
       const margemMeta = resolverMargemMeta(config?.lucro_desejado);
@@ -335,14 +344,13 @@ export default function HomeScreen({ navigation }) {
           // então produtos a R$0 (típico do Kit) inflavam o CMV (ex.: 244%).
           somaCustos += custoUnit;
           somaPrecos += p.preco_venda;
-          // Sessão 28.9 — Auditoria P0-02: usar funções centrais (calcLucroLiquido, calcMargemLiquida)
-          const despFixasVal = p.preco_venda * dfPerc;
-          const despVarVal = p.preco_venda * totalVar;
-          const margem = calcMargemLiquida(p.preco_venda, custoUnit, despFixasVal, despVarVal);
+          // Lucro da venda com TUDO tirado (ingredientes, embalagem, perdas,
+          // salário e contas, taxas): breakeven.calcLucroPorVenda.
+          const { lucro, margem, margemParaMeta } = lucroDe(p.preco_venda, custoUnit);
           somaMargens += margem;
           prodsComPreco++;
-          if (isMargemBaixa(margem, margemMeta)) produtosMargBaixa.push({ id: p.id, nome: p.nome, margem });
-          listaProdutos.push({ id: p.id, nome: p.nome, preco: p.preco_venda, lucro: p.preco_venda * margem, margem });
+          if (isMargemBaixa(margemParaMeta, margemMeta)) produtosMargBaixa.push({ id: p.id, nome: p.nome, margem });
+          listaProdutos.push({ id: p.id, nome: p.nome, preco: p.preco_venda, lucro, margem });
         } else {
           produtosSemPreco.push(p.nome);
         }
@@ -350,14 +358,14 @@ export default function HomeScreen({ navigation }) {
 
       const margemMedia = prodsComPreco > 0 ? somaMargens / prodsComPreco : 0;
       const cmvPercent = calcCMVPercentual(somaCustos, somaPrecos);
-      const denominador = 1 - cmvPercent - totalVar;
+      const denominador = 1 - cmvPercent * (1 + perdasPerc) - totalVar;
       const pontoEquilibrio = denominador > 0 ? totalFixas / denominador : 0;
       // Audit 09/09 [B10]: "Sobra do mês" descontava só as fixas e podia dizer
       // "Receita cobre custos" ao lado de "Falta R$ …" no card do PE. Agora
       // desconta também CMV médio e variáveis (mesma base do pontoEquilibrio);
       // sem produto com preço cai pra faturamento − fixas e o card avisa.
       const { sobra: resultadoFinanceiro, soFixas: sobraSoFixas } = calcSobraMes({
-        faturamento: fatMedio, fixas: totalFixas, variaveisPerc: totalVar, cmvPerc: cmvPercent, temProdutos: prodsComPreco > 0,
+        faturamento: fatMedio, fixas: totalFixas, variaveisPerc: totalVar, cmvPerc: cmvPercent, perdasPerc, temProdutos: prodsComPreco > 0,
       });
 
       // Deduplicate products by name, keep worst margin
@@ -411,8 +419,9 @@ export default function HomeScreen({ navigation }) {
       // Reintroduzido condicionalmente na Fase B3 (atrás de flag.modo_avancado_estoque).
       // Quando a flag estiver ativa, os alertas levarão à tab Insumos com saldo expandido.
       if (produtosSemPreco.length > 0) pendencias.push({ tipo: 'warning', texto: `${produtosSemPreco.length} produto(s) sem preço de venda`, descricao: 'Defina os preços para calcular margens', acao: 'Produtos' });
-      // Sessão 26 — pendência de delivery só faz sentido se user marcou que faz delivery
-      if (usaDelivery && impactoDelivery === 0 && totalProdutos > 0) pendencias.push({ tipo: 'info', texto: 'Delivery ainda não configurado', descricao: 'Configure plataformas e preços de delivery', acao: 'Delivery' });
+      // "Delivery ainda não configurado" saiu (17/12/2026): a missão de delivery
+      // foi tirada da jornada de propósito e o aviso aparecia para conta nova.
+      // Quem usa delivery já tem produto lá (impactoDelivery > 0), então nunca via.
       // Add top 5 products with worst margin
       const top5 = uniqueProds.slice(0, 5);
       top5.forEach(p => {
@@ -440,7 +449,7 @@ export default function HomeScreen({ navigation }) {
       if (prodsComPreco > 0) {
         // Compute margin per product using cached lookup maps
         let bestProd = null, bestMargem = -Infinity;
-        let worstProd = null, worstMargem = Infinity;
+        let worstProd = null, worstMargem = Infinity, worstMeta = Infinity;
         let healthyCount = 0;
 
         for (const p of prodsR) {
@@ -453,30 +462,30 @@ export default function HomeScreen({ navigation }) {
           const pCustoEmb = (embsByProd[p.id] || []).reduce((a, e) => a + (e.preco_unitario || 0) * e.quantidade_utilizada, 0);
           const pCustoPr = (prepsByProd[p.id] || []).reduce((a, pp) => a + calcCustoPreparo(pp.custo_por_kg || 0, pp.quantidade_utilizada, pp.unidade_medida || 'g'), 0);
           const custoU = (pCustoIng + pCustoPr + pCustoEmb) / getDivisorRendimento(p);
-          const marg = (p.preco_venda - custoU - p.preco_venda * dfPerc - p.preco_venda * totalVar) / p.preco_venda;
+          const { margem: marg, margemParaMeta: margMeta } = lucroDe(p.preco_venda, custoU);
           if (marg > bestMargem) { bestMargem = marg; bestProd = p; }
-          if (marg < worstMargem) { worstMargem = marg; worstProd = p; }
-          if (!isMargemBaixa(marg, margemMeta)) healthyCount++;
+          if (marg < worstMargem) { worstMargem = marg; worstProd = p; worstMeta = margMeta; }
+          if (!isMargemBaixa(margMeta, margemMeta)) healthyCount++;
         }
 
         // Priority: 1 = critical (color coral/red, push for action), 2 = warning, 3 = positive/info
         // UX audit 09/09 (Fase B, item 11): copy curta (1 linha, sem parênteses).
         // O "como calculo" vai pro `hint` (tooltip no card), não pro texto.
-        const hintMargem = { title: 'Como calculamos', text: 'Sobra por venda = preço menos ingredientes, embalagem, custos do mês e taxas por venda. É a margem real, não a de balcão.' };
+        const hintMargem = { title: 'Como calculamos', text: 'Lucro por venda = preço menos ingredientes, embalagem, perdas, seu salário, contas do mês e taxas por venda.' };
         if (worstProd && worstMargem < 0) {
           insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.error, title: 'Você paga pra vender', text: `${worstProd.nome} · prejuízo de ${formatPercent(Math.abs(worstMargem))} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
-        } else if (worstProd && classificarMargem(worstMargem, margemMeta) === 'abaixo') {
-          insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.coral, title: 'Sobra quase nada', text: `${worstProd.nome} · sobra só ${formatPercent(worstMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
-        } else if (worstProd && isMargemBaixa(worstMargem, margemMeta)) {
-          insights.push({ key: 'pior_produto', priority: 2, icon: 'alert-triangle', color: colors.coral, title: 'Sobra pouco', text: `${worstProd.nome} · sobra ${formatPercent(worstMargem)}, sua meta é ${metaTxt}`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ver produto' } });
+        } else if (worstProd && classificarMargem(worstMeta, margemMeta) === 'abaixo') {
+          insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.coral, title: 'Lucro quase zero', text: `${worstProd.nome} · lucro de só ${formatPercent(worstMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
+        } else if (worstProd && isMargemBaixa(worstMeta, margemMeta)) {
+          insights.push({ key: 'pior_produto', priority: 2, icon: 'alert-triangle', color: colors.coral, title: 'Lucro baixo', text: `${worstProd.nome} · lucro de ${formatPercent(worstMargem)}, sua meta é ${metaTxt}`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ver produto' } });
         }
         // Audit P1 (Fase 2 - Fix #5): TODO insight precisa de action navegável.
-        if (bestProd) insights.push({ key: 'campeao', priority: 3, icon: 'award', color: colors.success, title: 'Produto campeão', text: `${bestProd.nome} · sobra ${formatPercent(bestMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: bestProd.id, label: 'Ver produto' } });
-        insights.push({ key: 'carteira', priority: 3, icon: 'pie-chart', color: colors.accent, title: 'Carteira saudável', text: `${healthyCount} de ${prodsComPreco} produtos com sobra de ${metaTxt} ou mais`, action: { tab: 'Produtos', label: 'Ver produtos' } });
+        if (bestProd) insights.push({ key: 'campeao', priority: 3, icon: 'award', color: colors.success, title: 'Produto campeão', text: `${bestProd.nome} · lucro de ${formatPercent(bestMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: bestProd.id, label: 'Ver produto' } });
+        insights.push({ key: 'carteira', priority: 3, icon: 'pie-chart', color: colors.accent, title: 'Carteira saudável', text: `${healthyCount} de ${prodsComPreco} produtos com lucro de ${metaTxt} ou mais`, action: { tab: 'Produtos', label: 'Ver produtos' } });
       }
       if (produtosSemPreco.length > 0) {
         const nSem = produtosSemPreco.length;
-        insights.push({ key: 'sem_preco', priority: 1, icon: 'tag', color: colors.warning, title: nSem === 1 ? '1 produto sem preço' : `${nSem} produtos sem preço`, text: 'Defina o preço pra ver quanto sobra por venda', action: { tab: 'Produtos', label: 'Definir preços' } });
+        insights.push({ key: 'sem_preco', priority: 1, icon: 'tag', color: colors.warning, title: nSem === 1 ? '1 produto sem preço' : `${nSem} produtos sem preço`, text: 'Defina o preço pra ver o lucro de cada venda', action: { tab: 'Produtos', label: 'Definir preços' } });
       }
       // Sem produto com preço o CMV fica de fora e o "mínimo" sai baixo demais.
       if (prodsComPreco > 0 && pontoEquilibrio > 0 && fatMedio > 0 && fatMedio < pontoEquilibrio) {
@@ -501,7 +510,7 @@ export default function HomeScreen({ navigation }) {
       // quem instala volta 4x mais (Rodada 1: 38% contra 10%).
       if (prodsComPreco >= 1) liberarAvisoInstalar();
       setEscolheuPainel(painelEscolhido);
-      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
+      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, temSalario, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
         // Prejuízo primeiro (o que pede ação), depois quem mais dá lucro por venda.
         listaProdutos: listaProdutos.sort((a, b) => ((a.lucro < 0) !== (b.lucro < 0) ? (a.lucro < 0 ? -1 : 1) : (a.lucro < 0 ? a.lucro - b.lucro : b.lucro - a.lucro))).slice(0, 5), cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery });
       // Não sobrescreve o que a pessoa está digitando no modal da meta.
@@ -622,7 +631,7 @@ export default function HomeScreen({ navigation }) {
       sobra: { texto: 'Receita abaixo dos custos', tab: 'Financeiro', icon: 'trending-down' },
       minimo: { texto: 'Faturamento abaixo do mínimo', tab: 'Financeiro', icon: 'target' },
       cmv: { texto: 'Ingredientes pesando no preço', tab: 'Insumos', icon: 'trending-up' },
-      margem: { texto: 'Sobra pouco por venda', tab: 'MargemBaixa', icon: 'alert-triangle' },
+      margem: { texto: 'Lucro abaixo da meta', tab: 'MargemBaixa', icon: 'alert-triangle' },
     };
     const a = ALERTAS[alertaIndicador];
     statusKey = alertaIndicador;
@@ -642,7 +651,9 @@ export default function HomeScreen({ navigation }) {
   const statusNoTopo = statusCritico || jornadaTemPasso === false;
 
   // Insights: o de CMV nasce da mesma cor do card (meta editável no card).
-  const cmvInsight = ind.cmv === 'red'
+  // Só com problema de verdade (cmvPesaNoLucro): ingrediente caro com o preço
+  // cobrindo tudo e dando o lucro da meta não é alerta.
+  const cmvInsight = cmvPesaNoLucro(ind)
     ? { key: 'cmv', priority: 2, icon: 'trending-up', color: colors.coral, title: 'Ingredientes pesando no preço', text: `Custo em ${formatPercent(d.cmvPercent)} · sua meta é até ${pctMeta(cmvMeta)}`, action: { tab: 'Insumos', label: 'Revisar ingredientes' } }
     : null;
   // Com o Financeiro pendente as análises ficam travadas ("Análises
@@ -715,13 +726,44 @@ export default function HomeScreen({ navigation }) {
   const mostrarResumo = dadosOk && !pendente && d.prodsComPreco > 0 && !modoComeco;
   const de100 = Math.round((d.margemMedia || 0) * 100);
   const resumo = mostrarResumo ? (
-    <TouchableOpacity style={[simplesStyles.resumo, isDesktop && simplesStyles.resumoDesktop]} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `Sobra de cada 100 reais vendidos: ${Math.abs(de100)} reais. Ver relatório`}>
-      <Text style={simplesStyles.resumoRotulo}>{de100 >= 0 ? 'Sobra de cada R$ 100 vendidos' : 'Falta em cada R$ 100 vendidos'}</Text>
+    <TouchableOpacity style={[simplesStyles.resumo, isDesktop && simplesStyles.resumoDesktop]} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
+      <Text style={simplesStyles.resumoRotulo}>{de100 >= 0 ? 'Lucro de cada R$ 100 vendidos' : 'Prejuízo em cada R$ 100 vendidos'}</Text>
       <Text style={[simplesStyles.resumoValor, numeric]}>{ocultarValores ? 'R$ ••' : `R$ ${Math.abs(de100)}`}</Text>
       <Text style={simplesStyles.resumoSub}>
-        {ocultarValores ? '••••' : `${formatCurrency(Math.abs(d.resultadoFinanceiro))} ${d.resultadoFinanceiro >= 0 ? 'de sobra no mês' : 'faltando no mês'}`}
+        {ocultarValores ? '••••' : d.resultadoFinanceiro >= 0
+          ? `${formatCurrency(d.resultadoFinanceiro)} de lucro no mês, ${d.temSalario ? 'com salário e contas pagos' : 'com as contas pagas'}`
+          : `${formatCurrency(Math.abs(d.resultadoFinanceiro))} faltando no mês`}
       </Text>
     </TouchableOpacity>
+  ) : null;
+
+  // Seus produtos (16/12/2026, como o histórico do Nubank): preço e lucro de
+  // cada venda (a mesma conta da tela do resultado). Prejuízo em vermelho,
+  // primeiro. Aparece também no início (modo começo) a partir do 1º preço.
+  const seusProdutos = dadosOk && !pendente && d.listaProdutos.length > 0 ? (
+    <View style={simplesStyles.secao}>
+      <View style={simplesStyles.secaoTopo}>
+        <Text style={simplesStyles.secaoTitulo}>Seus produtos</Text>
+        <TouchableOpacity onPress={() => nav('Produtos')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button">
+          <Text style={simplesStyles.secaoLink}>Ver todos</Text>
+        </TouchableOpacity>
+      </View>
+      {d.listaProdutos.map((p) => (
+        <TouchableOpacity key={p.id} style={simplesStyles.produto} onPress={() => navToProduto(p.id)} activeOpacity={0.6} accessibilityRole="button"
+          accessibilityLabel={`${p.nome}: preço ${formatCurrency(p.preco)}, ${p.lucro >= 0 ? 'lucro de' : 'prejuízo de'} ${formatCurrency(Math.abs(p.lucro))} por venda`}>
+          <View style={[simplesStyles.produtoInicial, p.lucro < 0 && simplesStyles.produtoInicialRuim]}>
+            <Text style={[simplesStyles.produtoInicialTexto, p.lucro < 0 && { color: colors.error }]}>{(p.nome || '?').trim().charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={simplesStyles.produtoNome} numberOfLines={1}>{p.nome}</Text>
+            <Text style={[simplesStyles.produtoLucro, { color: p.lucro >= 0 ? colors.success : colors.error }]} numberOfLines={1}>
+              {ocultarValores ? '••••' : p.lucro >= 0 ? `Lucro ${formatCurrency(p.lucro)} por venda` : `Prejuízo de ${formatCurrency(Math.abs(p.lucro))} por venda`}
+            </Text>
+          </View>
+          <Text style={[simplesStyles.produtoPreco, numeric]}>{ocultarValores ? 'R$ ••' : formatCurrency(p.preco)}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
   ) : null;
 
   if (loading) {
@@ -751,8 +793,8 @@ export default function HomeScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={simplesStyles.avatar} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
           <Feather name="user" size={18} color="#fff" />
         </TouchableOpacity>
-        <Text style={simplesStyles.ola} numberOfLines={1}>{nomeNegocio ? `Olá, ${nomeNegocio}` : 'Olá'}</Text>
-        {mostrarResumo ? (
+        <Text style={simplesStyles.ola} numberOfLines={1}>{saudacaoHome({ nomeNegocio, user })}</Text>
+        {mostrarResumo || (modoComeco && seusProdutos) ? (
           <TouchableOpacity onPress={alternarValores} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
             <Feather name={ocultarValores ? 'eye-off' : 'eye'} size={20} color="#fff" />
           </TouchableOpacity>
@@ -789,8 +831,9 @@ export default function HomeScreen({ navigation }) {
           com a Jornada no topo até ela terminar. */}
       {modoComeco ? (
         <View style={inicioStyles.caixa}>
-          {isDesktop ? <Text style={inicioStyles.ola}>{nomeNegocio ? `Olá, ${nomeNegocio}!` : 'Olá!'}</Text> : null}
+          {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
           <Jornada compacto onEstado={atualizarJornada} />
+          {seusProdutos}
           <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
             <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
           </TouchableOpacity>
@@ -896,33 +939,7 @@ export default function HomeScreen({ navigation }) {
         </View>
       )}
 
-      {/* Seus produtos (16/12/2026, como o histórico do Nubank): preço e quanto
-          sobra em cada venda. Prejuízo em vermelho, primeiro. */}
-      {dadosOk && !pendente && d.listaProdutos.length > 0 && (
-        <View style={simplesStyles.secao}>
-          <View style={simplesStyles.secaoTopo}>
-            <Text style={simplesStyles.secaoTitulo}>Seus produtos</Text>
-            <TouchableOpacity onPress={() => nav('Produtos')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button">
-              <Text style={simplesStyles.secaoLink}>Ver todos</Text>
-            </TouchableOpacity>
-          </View>
-          {d.listaProdutos.map((p) => (
-            <TouchableOpacity key={p.id} style={simplesStyles.produto} onPress={() => navToProduto(p.id)} activeOpacity={0.6} accessibilityRole="button"
-              accessibilityLabel={`${p.nome}: preço ${formatCurrency(p.preco)}, ${p.lucro >= 0 ? 'sobra' : 'prejuízo de'} ${formatCurrency(Math.abs(p.lucro))} por venda`}>
-              <View style={[simplesStyles.produtoInicial, p.lucro < 0 && simplesStyles.produtoInicialRuim]}>
-                <Text style={[simplesStyles.produtoInicialTexto, p.lucro < 0 && { color: colors.error }]}>{(p.nome || '?').trim().charAt(0).toUpperCase()}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={simplesStyles.produtoNome} numberOfLines={1}>{p.nome}</Text>
-                <Text style={[simplesStyles.produtoLucro, { color: p.lucro >= 0 ? colors.success : colors.error }]} numberOfLines={1}>
-                  {ocultarValores ? '••••' : p.lucro >= 0 ? `Sobra ${formatCurrency(p.lucro)} por venda` : `Prejuízo de ${formatCurrency(Math.abs(p.lucro))} por venda`}
-                </Text>
-              </View>
-              <Text style={[simplesStyles.produtoPreco, numeric]}>{ocultarValores ? 'R$ ••' : formatCurrency(p.preco)}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
+      {seusProdutos}
 
       {/* Insights — lista completa de análises rápidas (P1-12: o featured banner
           já mostra o mais urgente acima; aqui o usuário vê todos os outros).

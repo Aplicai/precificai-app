@@ -46,7 +46,7 @@ test('rota: conta com ingrediente ou com a entrada feita → MainTabs (contas an
 
 test('fluxo completo: 5 fases na ordem, imposto só para empresa que não é MEI', () => {
   const e = H.estadoInicial();
-  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['pedido', 'receita', 'rende', 'precos', 'salario', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado']);
+  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['pedido', 'receita', 'rende', 'precos', 'salario', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado']);
   const emp = { ...e, _ui: { ...e._ui, cnpj: 'empresa' } };
   assert.ok(H.passosDoFluxo(emp, 'completo').includes('imposto'));
   const mei = { ...e, _ui: { ...e._ui, cnpj: 'mei' } };
@@ -288,8 +288,8 @@ test('retomada: volta ao passo salvo; sem receita volta ao pedido; nunca no resu
   assert.equal(H.retomada(null), null);
   const e = estadoCompleto();
   assert.equal(H.retomada({ fase: 'vendas', estado: { ...e, _ui: { passo: 'pagamento' } } }).passo, 'pagamento');
-  assert.equal(H.retomada({ fase: 'contas', estado: { ...e, _ui: { passo: 'xyz' } } }).passo, 'contas');
-  assert.equal(H.retomada({ fase: 3, estado: { ...e, _ui: {} } }).passo, 'contas');
+  assert.equal(H.retomada({ fase: 'contas', estado: { ...e, _ui: { passo: 'xyz' } } }).passo, 'aluguel');
+  assert.equal(H.retomada({ fase: 3, estado: { ...e, _ui: {} } }).passo, 'aluguel');
   assert.equal(H.retomada({ fase: 'lucro', estado: { ...e, _ui: { passo: 'resultado' } } }).passo, 'perdas');
   const vazio = { ...e, receita: { rende: 1, ingredientes: [], embalagem: null }, _ui: { passo: 'salario' } };
   assert.equal(H.retomada({ fase: 'salario', estado: vazio }).passo, 'pedido');
@@ -299,4 +299,82 @@ test('textoDoAviso: string ou objeto', () => {
   assert.equal(H.textoDoAviso('a'), 'a');
   assert.equal(H.textoDoAviso({ texto: 'b' }), 'b');
   assert.equal(H.textoDoAviso(null), '');
+});
+
+// ── Rendimento pelo tamanho (17/12/2026) ────────────────────────────────
+
+test('rendePeloTamanho: peso da receita ÷ tamanho do pedido', () => {
+  const rec = { ingredientes: [{ quantidade: 395, unidade: 'g' }, { quantidade: 40, unidade: 'g' }, { quantidade: 15, unidade: 'g' }, { quantidade: 80, unidade: 'g' }] };
+  // 530 g ÷ 25 g = 21,2 → 21 (o caso do brigadeiro de 25 g).
+  assert.equal(H.rendePeloTamanho(rec, { valor: 25, unidade: 'g' }), 21);
+  assert.equal(H.rendePeloTamanho(rec, null), null);
+  assert.equal(H.rendePeloTamanho(rec, { valor: 0, unidade: 'g' }), null);
+  assert.equal(H.rendePeloTamanho(rec, { valor: 250, unidade: 'ml' }), null); // receita em g, tamanho em ml
+  assert.equal(H.rendePeloTamanho({ ingredientes: [...rec.ingredientes, { quantidade: 2, unidade: 'un' }] }, { valor: 25, unidade: 'g' }), null);
+  assert.equal(H.rendePeloTamanho({ ingredientes: [] }, { valor: 25, unidade: 'g' }), null);
+  assert.equal(H.rendePeloTamanho({ ingredientes: [{ quantidade: 1000, unidade: 'ml' }] }, { valor: 250, unidade: 'ml' }), 4);
+  assert.equal(H.rendePeloTamanho({ ingredientes: [{ quantidade: 10, unidade: 'g' }] }, { valor: 400, unidade: 'g' }), 1); // nunca menos de 1
+  assert.equal(H.rendePeloTamanho({ ingredientes: [{ quantidade: 100000, unidade: 'g' }] }, { valor: 1, unidade: 'g' }), 1000); // teto do contador
+  // Bate com o peso por porção que a tela mostra.
+  assert.equal(H.pesoDaPorcao(rec, 21).valor, 25);
+});
+
+// ── Contas do mês numa tela só (17/12/2026) ─────────────────────────────
+
+test('contas: aluguel sozinho, as outras 4 juntas; fases continuam 5', () => {
+  assert.equal(H.CONTA_ALUGUEL.chave, 'aluguel');
+  assert.deepEqual(H.CONTAS_DO_MES.map((c) => c.chave), ['energia', 'agua', 'gas', 'internet']);
+  assert.equal(H.faseDoPasso('aluguel'), 'contas');
+  assert.equal(H.faseDoPasso('contas'), 'contas');
+  const e = H.estadoInicial();
+  assert.equal(H.proximoPasso('salario', e, 'completo'), 'aluguel');
+  assert.equal(H.proximoPasso('aluguel', e, 'completo'), 'contas');
+  assert.equal(H.proximoPasso('contas', e, 'completo'), 'mei');
+  assert.equal(H.passoAnterior('contas', e, 'completo'), 'aluguel');
+  assert.equal(H.passoAnterior('aluguel', e, 'completo'), 'salario');
+});
+
+test('contasPreenchidas: valor comum do ramo, o seu, ou 0 na conta junta; o que a pessoa mexeu fica', () => {
+  const padrao = { aluguel: 0, energia: 120, agua: 50, gas: 60, internet: 80 };
+  assert.deepEqual(H.contasPreenchidas({ aluguel: 300 }, padrao, null), { aluguel: 300, energia: 120, agua: 50, gas: 60, internet: 80 });
+  // Mexeu: 0 (não tenho) e 200 ficam.
+  assert.deepEqual(H.contasPreenchidas({ aluguel: 0, energia: 200, gas: 0 }, padrao, null), { aluguel: 0, energia: 200, agua: 50, gas: 0, internet: 80 });
+  // Valor que a conta já tem e conta junta ("Água e luz").
+  const fin = V2.financeiroParaEstado({ despesasFixas: [{ id: 1, descricao: 'Água e luz', valor: 300 }, { id: 2, descricao: 'Internet', valor: 99 }], despesasVariaveis: [], faturamentoMensal: [], configuracao: [] });
+  const c = H.contasPreenchidas({ aluguel: 0 }, padrao, fin);
+  assert.equal(c.energia, 0);
+  assert.equal(c.agua, 0);
+  assert.equal(c.internet, 99);
+  assert.equal(c.gas, 60);
+  assert.equal(H.valorSugeridoConta('internet', padrao, fin), 99);
+});
+
+test('contasParaGravar: as 5 chaves, número >= 0 (vazio = não tem), como antes', () => {
+  assert.deepEqual(H.contasParaGravar({ aluguel: 300, energia: 120, agua: null, gas: -5, internet: '80' }), { aluguel: 300, energia: 120, agua: 0, gas: 0, internet: 80 });
+  assert.deepEqual(H.contasParaGravar(null), { aluguel: 0, energia: 0, agua: 0, gas: 0, internet: 0 });
+  assert.equal(H.totalDasContas({ aluguel: 300, energia: 120, agua: 50 }), 470);
+  assert.equal(H.totalDasContas({ aluguel: 300, energia: 120, agua: 50 }, ['energia', 'agua']), 170);
+});
+
+test('contas da tela única entram no cálculo igual às 5 telas de antes', () => {
+  const padrao = { aluguel: 0, energia: 120, agua: 50, gas: 60, internet: 80 };
+  const base = estadoCompleto();
+  // Antes: { aluguel, energia, agua, gas, internet } montado cartão a cartão.
+  const antes = { ...base, contas: { aluguel: 0, energia: 120, agua: 50, gas: 0, internet: 80 } };
+  const agora = { ...base, contas: H.contasParaGravar(H.contasPreenchidas({ aluguel: 0, gas: 0 }, padrao, null)) };
+  assert.deepEqual(agora.contas, antes.contas);
+  assert.equal(V2.pilhaDoPreco(agora).preco, V2.pilhaDoPreco(antes).preco);
+});
+
+test('retomada: estado do tempo de um cartão por conta', () => {
+  const e = estadoCompleto();
+  // Parou no 3º cartão (água): aluguel e luz respondidos; o resto volta a vir preenchido.
+  const r = H.retomada({ fase: 'contas', estado: { ...e, contas: { aluguel: 100, energia: 150, agua: 0, gas: 0, internet: 0 }, _ui: { passo: 'contas', contaIdx: 2 } } });
+  assert.equal(r.passo, 'contas');
+  assert.deepEqual(r.estado.contas, { aluguel: 100, energia: 150 });
+  // Parou no aluguel: volta para a pergunta do aluguel.
+  const r0 = H.retomada({ fase: 'contas', estado: { ...e, contas: { aluguel: 0, energia: 0, agua: 0, gas: 0, internet: 0 }, _ui: { passo: 'contas', contaIdx: 0 } } });
+  assert.equal(r0.passo, 'aluguel');
+  // Contas já completas (sem contaIdx): fica onde estava.
+  assert.equal(H.retomada({ fase: 'contas', estado: { ...e, _ui: { passo: 'contas' } } }).passo, 'contas');
 });

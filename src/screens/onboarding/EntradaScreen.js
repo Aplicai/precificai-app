@@ -6,7 +6,7 @@
  *   1. Receita: o que vende (texto livre, a IA monta) → parece com a sua? →
  *      quanto rende? → confira os preços (3 que mais pesam + embalagem)
  *   2. Seu salário
- *   3. Contas do mês (um cartão por conta) + MEI
+ *   3. Aluguel (sim ou não), as outras contas do mês numa tela só, MEI
  *   4. Vendas do mês, como os clientes pagam, imposto (empresa não MEI)
  *   5. Perdas e lucro
  *   Resultado: confete, preço explicado, "Fazer o 2º produto" / "Ir para o app".
@@ -69,7 +69,8 @@ import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
 import { SEGMENTOS, exemplosDoSegmento, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
 import {
-  FASES_ENTRADA, FRASE_DA_FASE, CONTAS, PADROES, SALARIO_MINIMO,
+  FASES_ENTRADA, FRASE_DA_FASE, CONTA_ALUGUEL, CONTAS_DO_MES, PADROES, SALARIO_MINIMO,
+  contasPreenchidas, contasParaGravar, totalDasContas, valorSugeridoConta, rendePeloTamanho,
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
   receitaDaSugestao, ingredienteDeCusto, cartoesDePreco, pesoNoCusto,
   foraDaMedia, pesoDaPorcao, precoPorKg, normOpcoes, comoFracao,
@@ -122,7 +123,7 @@ function fasesFeitas(e) {
   const ok = {
     receita: !!e?._ui?.receitaOk,
     salario: e?.salario != null,
-    contas: e?.contas != null && e?.mei != null && !(e?._ui?.contaIdx < CONTAS.length),
+    contas: e?.contas != null && e?.mei != null,
     vendas: e?.faturamento != null && e?.taxaCartao != null && (e?.impostoPerc != null || e?.mei === true),
     lucro: e?.perdas != null && e?.lucro != null,
   };
@@ -133,7 +134,12 @@ function fasesFeitas(e) {
 function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, ...props }) {
   const [texto, setTexto] = useState(() => fmt(valor));
   const foco = useRef(false);
-  useEffect(() => { if (!foco.current) setTexto(fmt(valor)); }, [valor]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Valor mudou por fora (botão "Não tenho", + e −): reescreve, mesmo com o campo em foco.
+  useEffect(() => {
+    const n = texto.trim() ? ler(texto) : null;
+    const igual = (n == null && valor == null) || (Number.isFinite(n) && valor != null && Math.abs(n - Number(valor)) < 1e-9);
+    if (!foco.current || !igual) setTexto(fmt(valor));
+  }, [valor]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <TextInput
       {...props}
@@ -476,7 +482,9 @@ export default function EntradaScreen({ navigation, route }) {
   }, [modo]);
 
   function irPara(p, e = estado) {
-    const novo = { ...e, _ui: { ...(e._ui || {}), passo: p } };
+    // Contas do mês: luz, água, gás e internet já entram preenchidas (a pilha mostra na hora).
+    const base = p === 'contas' ? { ...e, contas: contasPreenchidas(e.contas, padroes.contas, e._ui?.atual || null) } : e;
+    const novo = { ...base, _ui: { ...(base._ui || {}), passo: p } };
     setEstado(novo);
     setPasso(p);
     setEdit(null);
@@ -522,8 +530,6 @@ export default function EntradaScreen({ navigation, route }) {
       return;
     }
     if (passo === 'precos' && (ui.precoIdx || 0) > 0) { setEstado((e) => ({ ...e, _ui: { ...e._ui, precoIdx: (ui.precoIdx || 0) - 1 } })); return; }
-    const ci = Math.min(ui.contaIdx || 0, CONTAS.length - 1);
-    if (passo === 'contas' && ci > 0) { setEstado((e) => ({ ...e, _ui: { ...e._ui, contaIdx: ci - 1 } })); return; }
     if (passo === 'buscando') buscaRef.current += 1;
     const ant = passoAnterior(passo, estado, modo);
     if (ant) { irPara(ant); return; }
@@ -534,6 +540,8 @@ export default function EntradaScreen({ navigation, route }) {
   // Botão voltar do Android: antes a tela (rota inicial) fechava o app. Agora
   // volta um passo como a seta; no primeiro passo mostra o "Quer parar agora?".
   const voltarRef = useRef(null);
+  const seguraVoltarRef = useRef(() => false);
+  seguraVoltarRef.current = () => pronto && !leitura;
   voltarRef.current = () => {
     if (!pronto || leitura) return false; // tela de só leitura: comportamento padrão
     if (salvando) return true; // gravando: ignora
@@ -546,6 +554,21 @@ export default function EntradaScreen({ navigation, route }) {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => voltarRef.current());
     return () => sub.remove();
   }, []));
+  // Rede de segurança no Android: qualquer "voltar" da navegação (gesto do
+  // sistema, goBack de fora) que tiraria a Entrada da pilha no meio do fluxo
+  // vira o mesmo voltar da seta (passo anterior; no resultado, vai para o app).
+  // reset (Ir para o app) e replace (próximo produto) passam direto. Web: o
+  // voltar do navegador continua igual.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    return navigation.addListener('beforeRemove', (ev) => {
+      const tipo = ev?.data?.action?.type;
+      if (tipo !== 'GO_BACK' && tipo !== 'POP' && tipo !== 'POP_TO_TOP') return;
+      if (!seguraVoltarRef.current()) return;
+      ev.preventDefault();
+      voltarRef.current();
+    });
+  }, [navigation]);
 
   function irParaApp(extra = [], aba = 'Início') {
     const routes = [{ name: 'MainTabs', params: { initialTab: aba } }, ...extra];
@@ -586,7 +609,8 @@ export default function EntradaScreen({ navigation, route }) {
     const e = {
       ...e0,
       nicho: ent.nicho || sug?.nicho || item?.nicho || null,
-      receita: { rende: Math.max(1, Math.round(Number(sug?.rende) || 1)), ingredientes: rec.ingredientes, embalagem: rec.embalagem },
+      // Tamanho no pedido ("de 25 g"): já começa com o rendimento desse tamanho.
+      receita: { rende: rendePeloTamanho(rec, ent.porcao) || Math.max(1, Math.round(Number(sug?.rende) || 1)), ingredientes: rec.ingredientes, embalagem: rec.embalagem },
       _ui: {
         ...e0._ui,
         porcao: Array.isArray(sug?.porcao) ? sug.porcao : ['unidade', 'unidades'],
@@ -597,6 +621,7 @@ export default function EntradaScreen({ navigation, route }) {
         receitaOk: false,
         precoIdx: 0,
         cartoes: null,
+        rendeManual: false,
       },
     };
     trackEvent('EntradaSugestao', { content_name: e._ui.fonte, value: rec.ingredientes.length });
@@ -775,21 +800,20 @@ export default function EntradaScreen({ navigation, route }) {
     irPara(prox, eFim);
   }
 
-  // ── Fase 3: contas (um cartão por conta) ──────────────────────────────
-  function responderConta(valor) {
-    const idx = ui.contaIdx || 0;
-    const chave = CONTAS[idx]?.chave;
-    if (!chave) return;
-    const contas = { aluguel: 0, energia: 0, agua: 0, gas: 0, internet: 0, ...(estado.contas || {}), [chave]: Math.max(0, Number(valor) || 0) };
-    const prox = idx + 1;
+  // ── Fase 3: aluguel (sim ou não) e as outras contas numa tela só ──────
+  function responderAluguel(valor) {
     setEdit(null);
-    if (prox < CONTAS.length) {
-      const e = { ...estado, contas, _ui: { ...ui, contaIdx: prox } };
-      setEstado(e);
-      persistir('contas', e);
-      return;
-    }
-    avancar({ contas }, { contaIdx: CONTAS.length });
+    avancar({ contas: { ...(estado.contas || {}), aluguel: Math.max(0, Number(valor) || 0) } });
+  }
+
+  function mudarConta(chave, valor) {
+    setEstado((e) => ({ ...e, contas: { ...(e.contas || {}), [chave]: valor == null ? null : Math.max(0, Number(valor) || 0) } }));
+  }
+
+  /** Confirma luz, água, gás e internet: as 5 contas seguem para o cálculo como antes. */
+  function responderContas() {
+    const contas = contasParaGravar(contasPreenchidas(estado.contas, padroes.contas, atual));
+    avancar({ contas });
   }
 
   // ── Gravação final ────────────────────────────────────────────────────
@@ -837,29 +861,30 @@ export default function EntradaScreen({ navigation, route }) {
       });
       terminouRef.current = true;
       try { clearQueryCache(); } catch (_) {}
-      ['materias_primas', 'embalagens', 'produtos', 'faturamento_mensal', 'despesas_fixas', 'despesas_variaveis', 'configuracao', 'perfil'].forEach((t) => notifyDataChanged(t));
-      if (modo === 'completo') {
-        try { await concluirMissao('entrada'); } catch (_) { /* a Home vê o produto mesmo assim */ }
-        try { await AsyncStorage.setItem('onboarding_done', 'true'); } catch (_) {}
-      }
-      let comPreco = 0;
-      try { comPreco = await countOrThrow(db, 'SELECT COUNT(*) as n FROM produtos WHERE preco_venda > 0'); } catch (_) {}
+      // Depois do produto salvo, tudo que falta é independente: vai junto
+      // (antes era uma ida ao servidor atrás da outra).
       const preco = Number(res?.preco) > 0 ? Number(res.preco) : Number(p.preco);
-      // Camadas do resultado a partir do Financeiro como ficou gravado (o
-      // preço do produto sai dele): somam exatamente o preço salvo.
-      let pFinal = p;
-      try {
-        const fin = await lerEstadoFinanceiro(db);
-        pFinal = pilhaSegura({ ...e, ...estadoParaProximo(fin) });
-      } catch (_) { /* fica a pilha das respostas */ }
-      // Próximo produto sem receita (do cardápio ou não) vira o botão do resultado.
-      let proximoCardapio = null;
-      let faltamCardapio = 0;
-      try {
-        const sem = (await lerProdutosSemReceita(db)).filter((x) => Number(x.id) !== Number(res?.produtoId));
-        proximoCardapio = sem[0] ? itemDoProduto(sem[0]) : null;
-        faltamCardapio = sem.length;
-      } catch (_) { /* sem o botão do próximo */ }
+      const [, comPreco, pFinal, proximo] = await Promise.all([
+        modo === 'completo'
+          ? Promise.all([
+            // Depois do progresso parcial que ainda estiver na fila.
+            filaRef.current.then(() => concluirMissao('entrada')).catch(() => { /* a Home vê o produto mesmo assim */ }),
+            AsyncStorage.setItem('onboarding_done', 'true').catch(() => {}),
+          ])
+          : null,
+        countOrThrow(db, 'SELECT COUNT(*) as n FROM produtos WHERE preco_venda > 0').catch(() => 0),
+        // Camadas do resultado a partir do Financeiro como ficou gravado (o
+        // preço do produto sai dele): somam exatamente o preço salvo.
+        lerEstadoFinanceiro(db).then((fin) => pilhaSegura({ ...e, ...estadoParaProximo(fin) })).catch(() => p),
+        // Próximo produto sem receita (do cardápio ou não) vira o botão do resultado.
+        lerProdutosSemReceita(db).then((lista) => {
+          const sem = lista.filter((x) => Number(x.id) !== Number(res?.produtoId));
+          return { proximoCardapio: sem[0] ? itemDoProduto(sem[0]) : null, faltamCardapio: sem.length };
+        }).catch(() => ({ proximoCardapio: null, faltamCardapio: 0 })),
+      ]);
+      const { proximoCardapio, faltamCardapio } = proximo;
+      // Avisa as outras telas só agora: elas recarregam e não disputam a rede com as leituras acima.
+      ['materias_primas', 'embalagens', 'produtos', 'faturamento_mensal', 'despesas_fixas', 'despesas_variaveis', 'configuracao', 'perfil'].forEach((t) => notifyDataChanged(t));
       trackEvent('PrecoRapido', { content_name: modo === 'proximo' ? 'entrada_proximo' : 'entrada', value: preco, currency: 'BRL' });
       trackEvent('EntradaConcluida', { content_name: modo, value: preco, currency: 'BRL' });
       const precoGravado = Number(res?.precoGravado) > 0 ? Number(res.precoGravado) : preco;
@@ -1096,7 +1121,12 @@ export default function EntradaScreen({ navigation, route }) {
           <Link texto="Prefiro digitar quanto gasto na receita" onPress={() => irPara('custo', { ...estado, _ui: { ...ui, semReceita: true, sugeridos: ings.length ? ings : ui.sugeridos } })} />
         </>
       ),
-      rodape: <Botao texto="Parece sim" icone="check" disabled={!ings.some((x) => Number(x.quantidade) > 0)} onPress={() => avancar({ receita: { ...estado.receita, ingredientes: ings.filter((x) => Number(x.quantidade) > 0) } })} />,
+      rodape: <Botao texto="Parece sim" icone="check" disabled={!ings.some((x) => Number(x.quantidade) > 0)} onPress={() => {
+        const receita = { ...estado.receita, ingredientes: ings.filter((x) => Number(x.quantidade) > 0) };
+        // Mudou as quantidades: o rendimento pelo tamanho acompanha (se a pessoa não mexeu nele).
+        const peloTamanho = ui.rendeManual ? null : rendePeloTamanho(receita, ui.porcaoPedido);
+        avancar({ receita: peloTamanho ? { ...receita, rende: peloTamanho } : receita });
+      }} />,
     };
   }
 
@@ -1118,15 +1148,13 @@ export default function EntradaScreen({ navigation, route }) {
 
   function telaRende() {
     const rende = Math.max(1, Math.round(Number(estado.receita.rende) || 1));
-    const setRende = (r) => setEstado((e) => ({ ...e, receita: { ...e.receita, rende: Math.min(1000, Math.max(1, Math.round(r))) } }));
+    const setRende = (r) => setEstado((e) => ({ ...e, receita: { ...e.receita, rende: Math.min(1000, Math.max(1, Math.round(r))) }, _ui: { ...(e._ui || {}), rendeManual: true } }));
     const peso = pesoDaPorcao(estado.receita, rende);
     const pedida = ui.porcaoPedido;
-    let sugestao = null;
-    if (peso && pedida && Number(pedida.valor) > 0 && ['g', 'ml'].includes(pedida.unidade) && pedida.unidade === peso.unidade) {
-      const total = peso.valor * rende;
-      const r = Math.max(1, Math.round(total / Number(pedida.valor)));
-      if (Math.abs(r - rende) / rende > 0.15) sugestao = r;
-    }
+    // Rendimento pelo tamanho do pedido: já é o valor inicial; só sugere de novo se a pessoa mudou bastante.
+    const peloTamanho = ui.semReceita ? null : rendePeloTamanho(estado.receita, pedida);
+    const noTamanho = peloTamanho != null && Math.abs(peloTamanho - rende) / rende <= 0.15;
+    const sugestao = peloTamanho != null && !noTamanho ? peloTamanho : null;
     return {
       corpo: (
         <>
@@ -1139,7 +1167,9 @@ export default function EntradaScreen({ navigation, route }) {
             </View>
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende + 1)} accessibilityRole="button" accessibilityLabel="Mais um"><Text style={s.contadorSinal}>+</Text></Pressable>
           </View>
-          {peso && !ui.semReceita ? <Text style={s.peso}>Cada {porcao} fica com uns {peso.valor} {peso.unidade}.</Text> : null}
+          {peso && !ui.semReceita ? (
+            <Text style={s.peso}>Cada {porcao} fica com uns {peso.valor} {peso.unidade}{noTamanho ? ', o tamanho que você disse.' : '.'}</Text>
+          ) : null}
           {sugestao ? (
             <View style={{ alignItems: 'center', marginTop: 12, gap: 8 }}>
               <Text style={s.dica}>Você disse {pedida.valor} {pedida.unidade}. Nesse tamanho, rende uns {sugestao}.</Text>
@@ -1227,13 +1257,16 @@ export default function EntradaScreen({ navigation, route }) {
               </View>
             )}
           </View>
+          {/* Fica no conteúdo, não no rodapé: o rodapé tem a mesma altura em todo
+              cartão, então "Pago isso mesmo" não muda de lugar entre um e outro. */}
+          {emb && !editando ? <Link texto="Não uso embalagem" onPress={() => confirmarCartao({ ...estado, receita: { ...estado.receita, embalagem: null } })} /> : null}
         </>
       ),
+      // Sempre 2 botões do mesmo tamanho: mesma posição em todos os cartões.
       rodape: !editando ? (
         <View style={{ gap: 10 }}>
           <Botao texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} />
           <Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: 1, un: opcoesUn[0] })} />
-          {emb ? <Link texto="Não uso embalagem" onPress={() => confirmarCartao({ ...estado, receita: { ...estado.receita, embalagem: null } })} /> : null}
         </View>
       ) : (
         <View style={{ gap: 10 }}>
@@ -1298,9 +1331,8 @@ export default function EntradaScreen({ navigation, route }) {
     });
   }
 
-  function telaContas() {
-    const idx = Math.min(ui.contaIdx || 0, CONTAS.length - 1);
-    const conta = CONTAS[idx];
+  function telaAluguel() {
+    const conta = CONTA_ALUGUEL;
     const combinada = contaCombinada(atual, conta.chave);
     const seuConta = atual?.contas?.[conta.chave];
     const temSeu = !combinada && seuConta != null && Number.isFinite(Number(seuConta));
@@ -1310,7 +1342,6 @@ export default function EntradaScreen({ navigation, route }) {
       corpo: (
         <>
           <Pergunta titulo={conta.pergunta} sub={conta.dica} />
-          <Pontos total={CONTAS.length} atual={idx} />
           <View style={s.cartao}>
             <View style={[s.cartaoIcone, { backgroundColor: MENTA_CL }]}><Feather name={conta.icone} size={24} color={VERDE} /></View>
             <Text style={s.cartaoNome}>{conta.titulo}</Text>
@@ -1337,26 +1368,98 @@ export default function EntradaScreen({ navigation, route }) {
       ),
       rodape: emOutro ? (
         <View style={{ gap: 10 }}>
-          <Botao texto="Confirmar" icone="check" disabled={!(Number(edit.conta) >= 0) || edit.conta === null} onPress={() => responderConta(edit.conta)} />
-          <Botao texto="Não tenho essa conta" tipo="sec" onPress={() => responderConta(0)} />
+          <Botao texto="Confirmar" icone="check" disabled={!(Number(edit.conta) >= 0) || edit.conta === null} onPress={() => responderAluguel(edit.conta)} />
+          <Botao texto="Não tenho essa conta" tipo="sec" onPress={() => responderAluguel(0)} />
         </View>
       ) : combinada ? (
         <View style={{ gap: 10 }}>
-          <Botao texto="Já está incluída" icone="check" onPress={() => responderConta(0)} />
+          <Botao texto="Já está incluída" icone="check" onPress={() => responderAluguel(0)} />
           <Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ conta: null })} />
         </View>
       ) : tipico > 0 ? (
         <View style={{ gap: 10 }}>
-          <Botao texto={temSeu ? `Continua ${fmtReais(tipico)}` : `Pago perto de ${fmtReais(tipico)}`} icone="check" onPress={() => responderConta(tipico)} />
+          <Botao texto={temSeu ? `Continua ${fmtReais(tipico)}` : `Pago perto de ${fmtReais(tipico)}`} icone="check" onPress={() => responderAluguel(tipico)} />
           <Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ conta: null })} />
-          <Link texto="Não tenho essa conta" onPress={() => responderConta(0)} />
+          <Link texto="Não tenho essa conta" onPress={() => responderAluguel(0)} />
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          <Botao texto="Não tenho" icone="check" onPress={() => responderConta(0)} />
-          <Botao texto="Tenho, vou digitar" tipo="sec" onPress={() => setEdit({ conta: null })} />
+          <Botao texto="Não pago aluguel" icone="check" onPress={() => responderAluguel(0)} />
+          <Botao texto="Pago, vou digitar" tipo="sec" onPress={() => setEdit({ conta: null })} />
         </View>
       ),
+    };
+  }
+
+  /** Luz, água, gás e internet numa tela só: valores já preenchidos, cada um editável ou "Não tenho". */
+  function telaContas() {
+    const contas = contasPreenchidas(estado.contas, padroes.contas, atual);
+    const chaves = CONTAS_DO_MES.map((c) => c.chave);
+    const total = totalDasContas(contas, chaves);
+    const temSeus = CONTAS_DO_MES.some((c) => atual?.contas?.[c.chave] != null);
+    return {
+      corpo: (
+        <>
+          <Pergunta
+            titulo="Suas contas do mês"
+            sub={temSeus ? 'Esses são os valores que você já tinha. Mude o que precisar.' : 'Só a parte do negócio. Já pusemos valores comuns no seu ramo: troque pelo seu ou toque em "Não tenho".'}
+          />
+          <View style={s.lista}>
+            {CONTAS_DO_MES.map((conta, i) => {
+              const v = contas[conta.chave];
+              const nao = !(Number(v) > 0);
+              const combinada = contaCombinada(atual, conta.chave);
+              const sugerido = valorSugeridoConta(conta.chave, padroes.contas, atual);
+              const seu = atual?.contas?.[conta.chave];
+              const nota = combinada
+                ? (combinada.descricao ? `Já está na sua conta '${combinada.descricao}'.` : 'Já está numa conta junta com outra.')
+                : seu != null && Number.isFinite(Number(seu)) ? 'Seu valor atual' : conta.dica;
+              const alternar = () => {
+                if (!nao) { mudarConta(conta.chave, 0); return; }
+                mudarConta(conta.chave, sugerido > 0 ? sugerido : (Number(padroes.contas[conta.chave]) || null));
+              };
+              return (
+                <View key={conta.chave} style={[s.conta, i === 0 && { borderTopWidth: 0 }]}>
+                  <View style={s.contaLinha}>
+                    <View style={s.contaIcone}><Feather name={conta.icone} size={20} color={VERDE} /></View>
+                    <Text style={s.contaNome} numberOfLines={2}>{conta.titulo}</Text>
+                    <View style={[s.contaCampo, nao && s.contaCampoOff]}>
+                      <Text style={s.contaRS}>R$</Text>
+                      <CampoNumero
+                        valor={v}
+                        onValor={(x) => mudarConta(conta.chave, x)}
+                        fmt={fmtDin}
+                        ler={lerDin}
+                        style={s.contaInput}
+                        placeholder="0,00"
+                        accessibilityLabel={`Quanto paga de ${conta.titulo} por mês`}
+                      />
+                    </View>
+                  </View>
+                  <View style={s.contaRodape}>
+                    <Text style={s.contaNota} numberOfLines={2}>{nota}</Text>
+                    <Pressable
+                      onPress={alternar}
+                      style={[s.contaNao, nao && s.contaNaoOn]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: nao }}
+                      accessibilityLabel={`Não tenho ${conta.titulo}`}
+                    >
+                      {nao ? <Feather name="check" size={14} color="#fff" /> : null}
+                      <Text style={[s.contaNaoTexto, nao && { color: '#fff' }]}>{combinada ? 'Já incluída' : 'Não tenho'}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+          <View style={s.contaTotal}>
+            <Text style={s.contaTotalT}>Total dessas contas</Text>
+            <Text style={s.contaTotalV}>{fmtReais(total)} por mês</Text>
+          </View>
+        </>
+      ),
+      rodape: <Botao texto="Continuar" icone="arrow-right" onPress={responderContas} />,
     };
   }
 
@@ -1576,7 +1679,7 @@ export default function EntradaScreen({ navigation, route }) {
           {comp ? (
             <View style={[s.comparacao, perde ? s.comparacaoPerde : s.comparacaoGanha]} accessibilityLiveRegion="polite">
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-                <Feather name={perde ? 'alert-triangle' : comp.tipo === 'ganha' ? 'trending-up' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
+                <Feather name={perde ? 'alert-triangle' : comp.tipo === 'ganha' ? 'info' : 'check-circle'} size={18} color={perde ? '#6b5208' : VERDE} />
                 <Text style={[s.comparacaoTexto, { color: perde ? '#6b5208' : VERDE }]}>{comp.texto}</Text>
               </View>
               {/* Perda no mês: continua no mesmo bloco (sem caixa dentro de caixa). */}
@@ -1598,7 +1701,7 @@ export default function EntradaScreen({ navigation, route }) {
                 <CartaoEscolha
                   titulo={`Manter ${reais(manter)}`}
                   subtitulo="O que você cobra hoje"
-                  destaque={!perde ? 'Você já ganha mais com ele' : null}
+                  destaque={!perde ? 'Já paga tudo e o seu lucro' : null}
                   selecionado={Math.abs(gravado - manter) < 0.005}
                   onPress={() => escolherPreco(manter)}
                 />
@@ -1669,6 +1772,7 @@ export default function EntradaScreen({ navigation, route }) {
     rende: telaRende,
     precos: telaPrecos,
     salario: telaSalario,
+    aluguel: telaAluguel,
     contas: telaContas,
     mei: telaMei,
     faturamento: telaFaturamento,
@@ -1738,7 +1842,7 @@ export default function EntradaScreen({ navigation, route }) {
       ) : null}
 
       <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={s.conteudo} keyboardShouldPersistTaps="handled">
-        <View style={s.coluna} key={`${passo}-${cardapio?.etapa || ''}-${ui.precoIdx || 0}-${ui.contaIdx || 0}`}>
+        <View style={s.coluna} key={`${passo}-${cardapio?.etapa || ''}-${ui.precoIdx || 0}`}>
           <Entra>{tela.corpo}</Entra>
           {erro ? <Text style={s.erro} accessibilityLiveRegion="assertive">{erro}</Text> : null}
         </View>
@@ -1922,6 +2026,23 @@ const s = StyleSheet.create({
   unChip: { minHeight: 48, minWidth: 52, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: '#cfdcd8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   unChipOn: { backgroundColor: VERDE, borderColor: VERDE },
   unChipTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE },
+  // Contas do mês (tela única)
+  conta: { paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#eef2f0', gap: 8 },
+  contaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  contaIcone: { width: 40, height: 40, borderRadius: 12, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
+  contaNome: { flex: 1, fontSize: 15.5, fontFamily: fontFamily.bold, color: colors.text },
+  contaCampo: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 128, minHeight: 48, borderWidth: 1.5, borderColor: '#00c9a7', borderRadius: 12, paddingHorizontal: 10, backgroundColor: '#fff' },
+  contaCampoOff: { borderColor: '#e2e8e6', opacity: 0.6 },
+  contaRS: { fontSize: 15, fontFamily: fontFamily.bold, color: '#8a929c' },
+  contaInput: { flex: 1, minWidth: 0, fontSize: 18, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'right', paddingVertical: 6, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  contaRodape: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 50 },
+  contaNota: { flex: 1, fontSize: 12.5, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673' },
+  contaNao: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#cfdcd8', backgroundColor: '#fff' },
+  contaNaoOn: { backgroundColor: VERDE, borderColor: VERDE },
+  contaNaoTexto: { fontSize: 13.5, fontFamily: fontFamily.bold, color: VERDE },
+  contaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingHorizontal: 4 },
+  contaTotalT: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#5d6673' },
+  contaTotalV: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'] },
   // Opções
   grade: { gap: 10 },
   gradeDupla: { flexDirection: 'row', flexWrap: 'wrap' },

@@ -27,6 +27,7 @@ const FASE_DO_PASSO = {
   rende: 'receita',
   precos: 'receita',
   salario: 'salario',
+  aluguel: 'contas',
   contas: 'contas',
   mei: 'contas',
   faturamento: 'vendas',
@@ -57,7 +58,8 @@ export function numeroDaFase(chave) {
 }
 
 /**
- * Sequência de telas. `semReceita` = a pessoa preferiu digitar o custo da
+ * Sequência de telas. Fase 3: 'aluguel' (sim ou não) e 'contas' (luz, água,
+ * gás e internet numa tela só). `semReceita` = a pessoa preferiu digitar o custo da
  * receita (tela 'custo' no lugar de 'receita'). Imposto só para quem tem
  * empresa e não é MEI (MEI paga o DAS fixo; sem CNPJ não paga imposto).
  * Modo 'proximo' (2º e 3º produto): só a receita e o resultado.
@@ -68,7 +70,7 @@ export function passosDoFluxo(estado, modo) {
   if (modo === 'proximo') return [...receita, 'resultado'];
   const vendas = ['faturamento', 'pagamento'];
   if (ui.cnpj === 'empresa') vendas.push('imposto');
-  return [...receita, 'salario', 'contas', 'mei', ...vendas, 'perdas', 'lucro', 'resultado'];
+  return [...receita, 'salario', 'aluguel', 'contas', 'mei', ...vendas, 'perdas', 'lucro', 'resultado'];
 }
 
 /** Próximo passo depois de `passo` (null = acabou). */
@@ -207,6 +209,22 @@ export function pesoDaPorcao(receita, rende) {
   return total > 0 ? { valor: Math.round(total / r), unidade: un } : null;
 }
 
+/**
+ * Rendimento pelo tamanho do pedido ("Brigadeiro de 25 g"): peso da receita
+ * inteira ÷ tamanho de cada porção. Só quando a receita é toda em g ou ml, na
+ * mesma unidade do tamanho. null quando não dá para calcular.
+ */
+export function rendePeloTamanho(receita, porcaoPedido) {
+  const ings = Array.isArray(receita?.ingredientes) ? receita.ingredientes : [];
+  const v = Number(porcaoPedido?.valor);
+  const un = porcaoPedido?.unidade;
+  if (!ings.length || !(v > 0) || !['g', 'ml'].includes(un) || ings.some((i) => i.unidade === 'un')) return null;
+  const total = ings.reduce((a, i) => a + (Number(i.quantidade) || 0), 0);
+  const unReceita = ings.every((i) => i.unidade === 'ml') ? 'ml' : 'g';
+  if (!(total > 0) || unReceita !== un) return null;
+  return Math.min(1000, Math.max(1, Math.round(total / v)));
+}
+
 // ── Opções ──────────────────────────────────────────────────────────────
 
 /**
@@ -247,7 +265,7 @@ export const PADROES = {
   lucroOpcoes: [0.1, 0.15, 0.2, 0.3],
 };
 
-/** Contas da Fase 3, na ordem das telas. */
+/** Contas da Fase 3 (aluguel numa tela; as outras 4 juntas na tela seguinte). */
 export const CONTAS = [
   { chave: 'aluguel', titulo: 'Aluguel do espaço', pergunta: 'Você paga aluguel do espaço?', dica: 'Se trabalha em casa e não paga aluguel à parte, toque em "Não tenho".', icone: 'home' },
   { chave: 'energia', titulo: 'Energia', pergunta: 'Quanto da conta de luz é do negócio?', dica: 'Forno, geladeira e freezer gastam. Uma parte da conta já serve.', icone: 'zap' },
@@ -255,6 +273,46 @@ export const CONTAS = [
   { chave: 'gas', titulo: 'Gás', pergunta: 'Quanto gasta de gás por mês?', dica: 'Botijão ou encanado, só o que usa para produzir.', icone: 'thermometer' },
   { chave: 'internet', titulo: 'Internet e celular', pergunta: 'E a internet e o celular do negócio?', dica: 'O plano que você usa para atender e vender.', icone: 'smartphone' },
 ];
+
+/** Aluguel: pergunta própria (sim ou não). */
+export const CONTA_ALUGUEL = CONTAS[0];
+/** Luz, água, gás e internet: uma tela só, com os valores já preenchidos. */
+export const CONTAS_DO_MES = CONTAS.filter((c) => c.chave !== 'aluguel');
+
+/**
+ * Valor que já vem no campo da conta: dentro de uma linha junta do
+ * Financeiro ("Água e luz") = 0 (já está paga lá); valor que a conta já tem;
+ * senão o valor comum do ramo.
+ */
+export function valorSugeridoConta(chave, padroesContas, atual) {
+  if (contaCombinada(atual, chave)) return 0;
+  const seu = atual?.contas?.[chave];
+  if (seu != null && Number.isFinite(Number(seu))) return Math.max(0, Number(seu));
+  return Math.max(0, Number(padroesContas?.[chave]) || 0);
+}
+
+/** Contas com luz, água, gás e internet preenchidas (o que a pessoa já mexeu fica). */
+export function contasPreenchidas(contas, padroesContas, atual) {
+  const out = { ...(contas || {}) };
+  for (const c of CONTAS_DO_MES) {
+    if (out[c.chave] == null || !Number.isFinite(Number(out[c.chave]))) out[c.chave] = valorSugeridoConta(c.chave, padroesContas, atual);
+  }
+  return out;
+}
+
+/** As 5 contas como vão para o cálculo: número >= 0 em cada uma (vazio = não tem). */
+export function contasParaGravar(contas) {
+  const c = contas || {};
+  const out = {};
+  for (const k of ['aluguel', 'energia', 'agua', 'gas', 'internet']) out[k] = Math.max(0, Number(c[k]) || 0);
+  return out;
+}
+
+/** Soma das contas (R$ por mês). */
+export function totalDasContas(contas, chaves = CONTAS.map((c) => c.chave)) {
+  const c = contas || {};
+  return chaves.reduce((a, k) => a + Math.max(0, Number(c[k]) || 0), 0);
+}
 
 // ── Formatação ──────────────────────────────────────────────────────────
 
@@ -454,6 +512,16 @@ export function retomada(entrada) {
     passo = validos.find((p) => faseDoPasso(p) === fase && p !== 'pedido') || 'pedido';
     if (passo === 'resultado') passo = 'lucro';
   }
+  // Retomada de antes da tela única das contas (um cartão por conta, contaIdx):
+  // as contas que ainda não tinham resposta (gravadas como 0) voltam a vir
+  // preenchidas; aluguel sem resposta volta para a pergunta do aluguel.
+  const idx = Number(e._ui.contaIdx);
+  if (passo === 'contas' && Number.isInteger(idx) && idx < CONTAS.length && e.contas) {
+    const contas = { ...e.contas };
+    CONTAS.forEach((c, i) => { if (i >= idx) delete contas[c.chave]; });
+    e.contas = contas;
+  }
+  if (passo === 'contas' && (e.contas == null || e.contas.aluguel == null)) passo = 'aluguel';
   // Sem receita montada não dá para seguir: volta ao pedido.
   if (!e.receita.ingredientes?.length && !['pedido'].includes(passo)) passo = 'pedido';
   return { passo, estado: { ...e, _ui: { ...e._ui, passo } } };

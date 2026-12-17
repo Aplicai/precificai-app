@@ -9,10 +9,16 @@
  *      Vem antes da receita: salvarPrecoMontado chama garantirFinanceiro, que
  *      com despesas_fixas vazia gravaria "Gastos do mês (estimativa)" por cima
  *      das contas de verdade.
- *   2. perfil.segmento, se estiver vazio (melhor esforço).
+ *   2. perfil.segmento, se estiver vazio (melhor esforço; vai junto com o passo 3).
  *   3. O preço sai das linhas do Financeiro RELIDAS do banco
  *      (buildPricingConfig, a mesma conta da tela do produto), e a receita é
  *      gravada por salvarPrecoMontado (montarReceitaService.js, com rollback).
+ *
+ * Velocidade (17/12/2026): cada leitura/gravação é uma ida ao Supabase. As
+ * 4 leituras do Financeiro vão juntas e as gravações do plano também
+ * (emParalelo; a mesma linha, se aparecer 2 vezes, na ordem do plano; linhas
+ * novas que chegarem fora de ordem são acertadas: correcoesDeOrdem). Antes,
+ * uma atrás da outra, a conta nova levava ~30 idas (15 a 20 s no Android).
  *
  * Leitura que falha lança (rowsOrThrow): `[]` do wrapper pode ser erro, e
  * "Financeiro vazio" por engano duplicaria linhas. Gravação recusada (modo só
@@ -23,6 +29,7 @@ import { buildPricingConfig, safeNum } from '../utils/calculations';
 import { montarStatusFinanceiro } from '../utils/financeiroStatus';
 import { rowsOrThrow } from '../database/dbResult';
 import { salvarPrecoMontado } from './montarReceitaService';
+import { emParalelo } from '../utils/emParalelo';
 
 async function ler(db, sql) {
   return rowsOrThrow(await db.getAllAsync(sql));
@@ -30,10 +37,12 @@ async function ler(db, sql) {
 
 /** Linhas atuais das 4 tabelas do Financeiro (lança se alguma leitura falhar). */
 async function lerFinanceiro(db) {
-  const cfgs = await ler(db, 'SELECT * FROM configuracao');
-  const fat = await ler(db, 'SELECT * FROM faturamento_mensal ORDER BY id');
-  const fixas = await ler(db, 'SELECT * FROM despesas_fixas');
-  const vars = await ler(db, 'SELECT * FROM despesas_variaveis');
+  const [cfgs, fat, fixas, vars] = await Promise.all([
+    ler(db, 'SELECT * FROM configuracao'),
+    ler(db, 'SELECT * FROM faturamento_mensal ORDER BY id'),
+    ler(db, 'SELECT * FROM despesas_fixas'),
+    ler(db, 'SELECT * FROM despesas_variaveis'),
+  ]);
   return { cfgs, fat, fixas, vars };
 }
 
@@ -48,10 +57,52 @@ function conferirPreco({ cfgs, fixas, vars, fat }) {
 async function executar(db, { tabela, acao, id, campos }) {
   const cols = Object.keys(campos);
   if (acao === 'insert') {
-    await db.runAsync(`INSERT INTO ${tabela} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, cols.map((c) => campos[c]));
+    return db.runAsync(`INSERT INTO ${tabela} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, cols.map((c) => campos[c]));
   } else {
-    await db.runAsync(`UPDATE ${tabela} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map((c) => campos[c]), id]);
+    return db.runAsync(`UPDATE ${tabela} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map((c) => campos[c]), id]);
   }
+}
+
+/**
+ * Linhas novas gravadas ao mesmo tempo podem ganhar ids fora da ordem do
+ * plano, e o Financeiro mostra as linhas pela ordem do id (meses: 1º id = Jan;
+ * contas: Seu salário, Energia...). Correção: o k-ésimo menor id recebe os
+ * campos da k-ésima linha do plano. Fica igual a gravar uma por vez. Na ordem
+ * certa (o normal), não grava nada.
+ * @param ops INSERTs de UMA tabela, na ordem do plano (mesmas colunas)
+ * @param ids id que cada um recebeu
+ * @returns {Array<{ id, campos }>}
+ */
+export function correcoesDeOrdem(ops, ids) {
+  if (!ids.length || ids.some((id) => id == null)) return [];
+  const ordenados = [...ids].sort((a, b) => a - b);
+  const out = [];
+  ordenados.forEach((id, k) => { if (id !== ids[k]) out.push({ id, campos: ops[k].campos }); });
+  return out;
+}
+
+const mesmasColunas = (ops) => ops.every((op) => Object.keys(op.campos).sort().join() === Object.keys(ops[0].campos).sort().join());
+
+/**
+ * Ops do plano em filas independentes: cada INSERT sozinho; UPDATEs da mesma
+ * linha (tabela + id) juntos, na ordem do plano. Filas diferentes podem ir ao
+ * mesmo tempo.
+ */
+export function filasDoPlano(ops) {
+  const filas = [];
+  const porLinha = new Map();
+  for (const op of ops || []) {
+    if (op.acao === 'update' && op.id != null) {
+      const k = `${op.tabela}:${op.id}`;
+      if (porLinha.has(k)) { porLinha.get(k).push(op); continue; }
+      const f = [op];
+      porLinha.set(k, f);
+      filas.push(f);
+    } else {
+      filas.push([op]);
+    }
+  }
+  return filas;
 }
 
 /**
@@ -66,7 +117,26 @@ export async function gravarFinanceiro(db, estado, { sobrescrever = false } = {}
   const atuais = await lerFinanceiro(db);
   const plano = planejarFinanceiro(atuais, estado, { sobrescrever });
   conferirPreco(plano.final);
-  for (const op of plano.ops) await executar(db, op);
+  // Tudo ao mesmo tempo (filasDoPlano). INSERTs de uma tabela com colunas
+  // diferentes (não acontece hoje) ficam numa fila só, na ordem.
+  const porTabela = new Map();
+  for (const op of plano.ops) if (op.acao === 'insert') porTabela.set(op.tabela, [...(porTabela.get(op.tabela) || []), op]);
+  const emFila = new Set([...porTabela.values()].filter((l) => l.length > 1 && !mesmasColunas(l)).flat());
+  const ids = new Map();
+  const filas = filasDoPlano(plano.ops.filter((op) => !emFila.has(op)));
+  if (emFila.size) filas.push(plano.ops.filter((op) => emFila.has(op)));
+  await emParalelo(filas.map((fila) => async () => {
+    for (const op of fila) {
+      const r = await executar(db, op);
+      if (op.acao === 'insert') ids.set(op, r?.lastInsertRowId ?? null);
+    }
+  }));
+  const trocas = [];
+  for (const [tabela, l] of porTabela) {
+    if (l.length < 2 || emFila.has(l[0])) continue;
+    for (const t of correcoesDeOrdem(l, l.map((op) => ids.get(op)))) trocas.push({ tabela, acao: 'update', id: t.id, campos: t.campos });
+  }
+  if (trocas.length) await emParalelo(trocas.map((op) => () => executar(db, op)));
   return plano;
 }
 
@@ -120,16 +190,16 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
   const cu = custoUnitario(e);
   if (!(cu.custoReceita > 0)) throw new Error('Ponha o preço de pelo menos um ingrediente');
 
-  if (!financeiroJaFeito) {
-    await gravarFinanceiro(db, e, { sobrescrever });
-    await gravarSegmento(db, e.nicho);
-  }
+  if (!financeiroJaFeito) await gravarFinanceiro(db, e, { sobrescrever });
 
+  // Releitura sem nenhuma gravação no meio: o cache do wrapper guarda essas 4
+  // leituras e o garantirFinanceiro (dentro do salvarPrecoMontado) não volta ao servidor.
   const { cfg, totalFixas, vendaMes } = await lerConfigPreco(db);
   if (!(vendaMes > 0)) throw new Error('Falta quanto você vende por mês no Financeiro');
   if (!(cfg.markup > 0)) throw new Error(textoBloqueio(cfg.despFixasPerc + cfg.despVarPerc + cfg.lucroDesejado));
 
-  const r = await salvarPrecoMontado(db, {
+  // O segmento (melhor esforço, outra tabela) vai junto com a receita.
+  const [r] = await Promise.all([salvarPrecoMontado(db, {
     nome,
     itens,
     rende: rendeDaReceita(e),
@@ -141,7 +211,7 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     margemSeguranca: cfg.margemSeguranca,
     produtoId,
     precoVenda,
-  });
+  }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
   return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos };
 }
 

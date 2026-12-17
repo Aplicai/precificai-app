@@ -65,8 +65,22 @@ export function avaliarIndicadores(p) {
 // Ordem de gravidade: faltar dinheiro no mês vem antes de ingrediente caro.
 const ORDEM_ALERTA = ['sobra', 'minimo', 'cmv', 'margem'];
 
+/**
+ * "Ingredientes pesando no preço" só é problema quando come o lucro.
+ *
+ * O CMV acima da meta (35%) sozinho não diz nada: o preço do app já cobre
+ * ingredientes, perdas, salário, contas, taxas e o lucro. Conta nova com o
+ * preço recém-calculado (brigadeiro: ingredientes ~20% a 50% do preço) via
+ * o alerta vermelho logo no primeiro dia. Agora: CMV vermelho E o lucro por
+ * venda abaixo da meta (margem amarela ou vermelha). Sem margem para julgar
+ * (Financeiro pendente) também não alerta: a pendência do Financeiro vem antes.
+ */
+export function cmvPesaNoLucro(ind) {
+  return !!ind && ind.cmv === 'red' && (ind.margem === 'yellow' || ind.margem === 'red');
+}
+
 /** Primeiro indicador vermelho (ou null). O veredito nunca é "saudável" com um deles. */
 export function indicadorEmAlerta(ind) {
   if (!ind) return null;
-  return ORDEM_ALERTA.find(k => ind[k] === 'red') || null;
+  return ORDEM_ALERTA.find(k => (k === 'cmv' ? cmvPesaNoLucro(ind) : ind[k] === 'red')) || null;
 }
