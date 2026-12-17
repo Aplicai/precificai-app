@@ -47,3 +47,20 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 if (isWebBrowser) {
   startAuthLinkProcessing(supabase, window, authLinkNaUrl);
 }
+
+// Login de TESTE por link (só no APK interno "preview": a variável é
+// inlinada no build e NÃO existe no perfil de produção/loja). Permite à
+// equipe abrir `precificai://auth?token_hash=…&type=magiclink` no emulador
+// e entrar numa conta de teste sem digitar senha. Na loja isso não existe,
+// para não reabrir o login CSRF pelo esquema `precificai://` (ver acima).
+if (Platform.OS !== 'web' && process.env.EXPO_PUBLIC_TEST_LINK_LOGIN === '1') {
+  const Linking = require('expo-linking');
+  const entrarPeloLink = (url) => {
+    const link = parseAuthLink(String(url || ''));
+    if (link.kind === 'otp' && link.type === 'magiclink') {
+      supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: 'magiclink' }).catch(() => {});
+    }
+  };
+  Linking.getInitialURL().then(entrarPeloLink).catch(() => {});
+  Linking.addEventListener('url', (e) => entrarPeloLink(e?.url));
+}
