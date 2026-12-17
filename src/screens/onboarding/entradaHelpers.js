@@ -10,6 +10,7 @@
  */
 
 import { SALARIO_MINIMO_VIGENTE } from '../../config/financeiro';
+import { calcLucroPorVenda } from '../../utils/breakeven';
 
 /**
  * As 3 partes da entrada (rodada de UX de 17/12/2026; antes eram 5 fases).
@@ -39,6 +40,7 @@ const FASE_DO_PASSO = {
   imposto: 'custos',
   faturamento: 'vendas',
   pagamento: 'vendas',
+  maquininha: 'vendas',
   perdas: 'vendas',
   lucro: 'vendas',
   resultado: 'vendas',
@@ -72,7 +74,9 @@ export function numeroDaFase(chave) {
  *   Parte 2: salário, onde produz ('local'), aluguel (pula quando produz em
  *     casa: estado.local === 'casa'), as contas do mês e o imposto ('mei':
  *     MEI → DAS; empresa → % sobre as vendas na mesma tela; sem CNPJ → nada).
- *   Parte 3: vendas do mês, como os clientes pagam, perdas e lucro.
+ *   Parte 3: vendas do mês, como os clientes pagam (Pix × cartão), quanto a
+ *     maquininha cobra ('maquininha': pula quando nada vem no cartão), perdas
+ *     e lucro.
  * Modo 'proximo' (2º e 3º produto): só a receita e o resultado.
  */
 export function passosDoFluxo(estado, modo) {
@@ -82,7 +86,11 @@ export function passosDoFluxo(estado, modo) {
   const custos = ['salario', 'local'];
   if (estado?.local !== 'casa') custos.push('aluguel');
   custos.push('contas', 'mei');
-  return ['inicio', ...receita, 'receitaPronta', ...custos, 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado'];
+  // Rodada 3 (17/12/2026): a taxa do cartão (e do Pix) numa tela própria.
+  // Tudo no Pix (0% no cartão): não tem maquininha para perguntar.
+  const vendas = ['faturamento', 'pagamento'];
+  if (!(estado?.pagamento && Number(estado.pagamento.cartao) === 0)) vendas.push('maquininha');
+  return ['inicio', ...receita, 'receitaPronta', ...custos, ...vendas, 'perdas', 'lucro', 'resultado'];
 }
 
 /** Próximo passo depois de `passo` (null = acabou). */
@@ -101,31 +109,38 @@ export function passoAnterior(passo, estado, modo) {
   return i > 0 ? l[i - 1] : null;
 }
 
-/** Nome da parte do preço que a resposta da tela mexe ("do seu salário"). */
-const DE_ONDE = {
-  pedido: 'da receita', receita: 'da receita', custo: 'da receita', rende: 'da receita', precos: 'da receita',
-  salario: 'do seu salário',
-  local: 'das contas', aluguel: 'das contas', contas: 'das contas',
-  mei: 'do imposto',
-  pagamento: 'das taxas',
-  perdas: 'das perdas',
-  lucro: 'do lucro',
+/** Parte do preço que a resposta da tela mexe ("Seu salário"). */
+const PARTE_DO_PASSO = {
+  pedido: 'Ingredientes e embalagem', receita: 'Ingredientes e embalagem', custo: 'Ingredientes e embalagem',
+  rende: 'Ingredientes e embalagem', precos: 'Ingredientes e embalagem',
+  salario: 'Seu salário',
+  local: 'Contas do mês', aluguel: 'Contas do mês', contas: 'Contas do mês',
+  mei: 'Imposto',
+  pagamento: 'Taxas do cartão e do Pix', maquininha: 'Taxas do cartão e do Pix',
+  perdas: 'Perdas',
+  lucro: 'Lucro do negócio',
 };
 
 /**
- * Linha "o que acabou de entrar" da pilha: "R$ 0,34 entrou do seu salário".
- * delta = preço depois − preço antes da resposta. Menos de meio centavo: null.
- * Vendas do mês mexem no salário e nas contas de cada unidade: "O preço
- * baixou R$ 0,30 com as vendas do mês" (ou subiu).
+ * Linha "o que acabou de mudar" da pilha (rodada 3: frases que um leigo
+ * entende, sem "entrou/subiu"): "Seu salário: + R$ 0,34 em cada unidade".
+ * Vendas do mês dividem o salário e as contas: "Salário e contas divididos
+ * pelas vendas: − R$ 0,30 em cada unidade". delta = preço depois − antes;
+ * menos de meio centavo: null. → { texto, sinal: 1 | -1 } | null.
  */
-export function textoEntrou(passo, delta) {
+export function linhaEntrou(passo, delta, porcao = 'unidade') {
   const d = Math.round((Number(delta) || 0) * 100) / 100;
   if (!(Math.abs(d) >= 0.01)) return null;
-  const v = fmtReais2(Math.abs(d));
-  if (passo === 'faturamento') return d > 0 ? `O preço subiu ${v} com as vendas do mês` : `O preço baixou ${v} com as vendas do mês`;
-  const de = DE_ONDE[passo];
-  if (!de) return null;
-  return d > 0 ? `${v} entrou ${de}` : `${v} saiu ${de}`;
+  const parte = passo === 'faturamento' ? 'Salário e contas divididos pelas vendas' : PARTE_DO_PASSO[passo];
+  if (!parte) return null;
+  const cada = String(porcao || '').trim() || 'unidade';
+  return { texto: `${parte}: ${d > 0 ? '+' : '−'} ${fmtReais2(Math.abs(d))} em cada ${cada}`, sinal: d > 0 ? 1 : -1 };
+}
+
+/** Só o texto de linhaEntrou (null quando não muda nada). */
+export function textoEntrou(passo, delta, porcao) {
+  const l = linhaEntrou(passo, delta, porcao);
+  return l ? l.texto : null;
 }
 
 // ── Receita ─────────────────────────────────────────────────────────────
@@ -307,7 +322,7 @@ export const PADROES = {
 
 /** Contas da Fase 3 (aluguel numa tela; as outras 4 juntas na tela seguinte). */
 export const CONTAS = [
-  { chave: 'aluguel', titulo: 'Aluguel do espaço', pergunta: 'Você paga aluguel do espaço?', dica: 'Se trabalha em casa e não paga aluguel à parte, toque em "Não tenho".', icone: 'home' },
+  { chave: 'aluguel', titulo: 'Aluguel do espaço', pergunta: 'Você paga aluguel do espaço?', dica: 'Se trabalha em casa e não paga aluguel à parte, toque em "Não pago aluguel".', icone: 'home' },
   { chave: 'energia', titulo: 'Energia', pergunta: 'Quanto da conta de luz é do negócio?', dica: 'Forno, geladeira e freezer gastam. Uma parte da conta já serve.', icone: 'zap' },
   { chave: 'agua', titulo: 'Água', pergunta: 'E da conta de água?', dica: 'Só a parte que vai para a produção e a limpeza.', icone: 'droplet' },
   { chave: 'gas', titulo: 'Gás', pergunta: 'Quanto gasta de gás por mês?', dica: 'Botijão ou encanado, só o que usa para produzir.', icone: 'thermometer' },
@@ -590,4 +605,68 @@ export function textoDoAviso(a) {
   if (!a) return '';
   if (typeof a === 'string') return a;
   return String(a.texto || a.mensagem || a.message || '');
+}
+
+// ── "Quanto você cobra hoje?" (resultado, rodada 3) ────────────────────
+
+/**
+ * Lucro (ou prejuízo) cobrando `cobrado` por unidade, com a MESMA conta da
+ * Home e do produto (breakeven.calcLucroPorVenda): preço − custo × (1 +
+ * perdas) − preço × (salário e contas ÷ vendas + taxas e imposto).
+ * No mês: as vendas do mês (R$) feitas nesse preço → vendas × lucro ÷ preço
+ * (no preço calculado dá exatamente o lucro escolhido, ex.: 15% das vendas).
+ *
+ * conta: { custo, fixasPerc, variaveisPerc, perdasPerc, faturamento } (a pilha
+ * do preço: custo, percentuais.fixas, percentuais.taxas, percentuais.perdas,
+ * faturamentoUsado).
+ * @returns {{ lucro: number, lucroMes: number|null, ganha: boolean, empata: boolean }|null}
+ */
+export function lucroCobrando(cobrado, conta) {
+  const p = Number(cobrado);
+  if (!(p > 0) || !Number.isFinite(p)) return null;
+  const c = conta || {};
+  const { lucro } = calcLucroPorVenda({
+    preco: p,
+    custo: Number(c.custo) || 0,
+    fixasPerc: Number(c.fixasPerc) || 0,
+    variaveisPerc: Number(c.variaveisPerc) || 0,
+    perdasPerc: Number(c.perdasPerc) || 0,
+  });
+  const fat = Number(c.faturamento) > 0 ? Number(c.faturamento) : null;
+  const centavos = Math.round(lucro * 100);
+  return { lucro, lucroMes: fat ? (fat * lucro) / p : null, ganha: centavos > 0, empata: centavos === 0 };
+}
+
+/** "brigadeiro" (porção 'unidade' → o nome do produto) ou "fatia". */
+function nomeDaUnidade(porcao, produto) {
+  const pc = String(porcao || '').trim().toLowerCase();
+  if (pc && pc !== 'unidade') return pc;
+  const nome = String(produto || '').trim();
+  if (!nome) return 'unidade';
+  // "Brigadeiro" → "brigadeiro"; sigla ("X-Tudo", "BBQ") fica como está.
+  return /^[A-ZÀ-Ý]{2}/.test(nome) || /^[A-Z]-/.test(nome) ? nome : nome[0].toLowerCase() + nome.slice(1);
+}
+
+/**
+ * Textos da comparação: { titulo, mes } (verde quando ganha, vermelho quando perde).
+ *   "Cobrando R$ 3,00 você ganha R$ 0,39 por brigadeiro"
+ *   "Cobrando R$ 2,00 você perde R$ 0,55 em cada brigadeiro"
+ */
+export function textoCobrando(cobrado, r, { porcao, produto, faturamento } = {}) {
+  if (!r) return null;
+  const un = nomeDaUnidade(porcao, produto);
+  const v = fmtReais2(cobrado);
+  const titulo = r.empata
+    ? `Cobrando ${v} você empata: não sobra nem falta em cada ${un}`
+    : r.ganha
+      ? `Cobrando ${v} você ganha ${fmtReais2(Math.abs(r.lucro))} por ${un}`
+      : `Cobrando ${v} você perde ${fmtReais2(Math.abs(r.lucro))} em cada ${un}`;
+  let mes = null;
+  if (r.lucroMes != null && !r.empata && Number(faturamento) > 0) {
+    const vendas = fmtReais(faturamento);
+    mes = r.ganha
+      ? `No mês, com ${vendas} de vendas nesse preço, sobram ${fmtReais2(Math.abs(r.lucroMes))} para o negócio, além do seu salário.`
+      : `No mês, com ${vendas} de vendas nesse preço, faltam ${fmtReais2(Math.abs(r.lucroMes))} para pagar seu salário e as contas.`;
+  }
+  return { titulo, mes };
 }

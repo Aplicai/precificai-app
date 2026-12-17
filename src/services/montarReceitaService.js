@@ -195,7 +195,7 @@ function embalagemDoNicho(receita, ramo, nomeProduto = '', daBiblioteca = null) 
 
 /**
  * Sugestão para a tela: biblioteca (se cobre o nome) > IA > biblioteca > nicho.
- * @returns {{ fonte, porcao, rende, itens, nicho }}
+ * @returns {{ fonte, porcao, rende, itens, nicho, tipo: 'base'|'produto'|null }}
  */
 export async function buscarSugestao({ db, nomeProduto, segmento, invocar }) {
   // O produto diz mais que o perfil: coxinha numa confeitaria é salgado.
@@ -205,6 +205,7 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar }) {
   const precosConta = db ? await carregarPrecosConta(db) : new Map();
   let receita = acharReceita(nomeProduto, RECEITAS_SUGERIDAS, nichoDoProduto(nomeProduto));
   let parecida = false;
+  let tipoIA = null; // 'base' | 'produto' | null (o que a IA disse; src/utils/tipoPedido.js)
   // Nome mais específico que a receita da biblioteca ("de carne seca" x
   // carne moída): a IA monta a certa; se falhar, fica a da biblioteca.
   if ((!receita || !receitaCobreNome(nomeProduto, receita)) && normTexto(nomeProduto).replace(/[^a-z]/g, '').length >= 2) {
@@ -214,14 +215,17 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar }) {
       ia = await pedirReceitaIA(invocar, String(nomeProduto || '').trim().slice(0, 80), ramo);
       if (ia) cacheIA.set(chave, ia);
     }
-    if (ia) receita = embalagemDoNicho(garantirOleoFritura(ia, nomeProduto), ramo, nomeProduto, receita);
+    if (ia) {
+      tipoIA = ia.tipo === 'base' || ia.tipo === 'produto' ? ia.tipo : null;
+      receita = embalagemDoNicho(garantirOleoFritura(ia, nomeProduto), ramo, nomeProduto, receita);
+    }
     // A IA falhou: a receita parecida da biblioteca só serve se for do mesmo
     // ramo ("Paleta suína" não pode virar picolé); senão, a lista do ramo.
     else if (receita && (!receita.nicho || receita.nicho === nicho)) parecida = true;
     else receita = null;
   }
   const s = montarSugestao({ receita, nicho, ingredientesPorNicho: INGREDIENTES_POR_NICHO, embalagemPorNicho: EMBALAGEM_POR_NICHO, porcaoPorNicho: PORCAO_POR_NICHO, precosConta });
-  return { ...s, nicho, parecida: parecida ? receita.nome : null, conta: precosConta };
+  return { ...s, nicho, parecida: parecida ? receita.nome : null, conta: precosConta, tipo: tipoIA };
 }
 
 /**

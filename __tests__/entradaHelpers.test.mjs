@@ -46,7 +46,7 @@ test('rota: conta com ingrediente ou com a entrada feita → MainTabs (contas an
 
 test('fluxo completo: 3 partes na ordem; imposto na tela do MEI; em casa pula o aluguel', () => {
   const e = H.estadoInicial();
-  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['inicio', 'pedido', 'receita', 'rende', 'precos', 'receitaPronta', 'salario', 'local', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro', 'resultado']);
+  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['inicio', 'pedido', 'receita', 'rende', 'precos', 'receitaPronta', 'salario', 'local', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'maquininha', 'perdas', 'lucro', 'resultado']);
   const emp = { ...e, _ui: { ...e._ui, cnpj: 'empresa' } };
   assert.ok(!H.passosDoFluxo(emp, 'completo').includes('imposto'), 'o % da empresa fica na tela do MEI');
   const casa = { ...e, local: 'casa' };
@@ -390,15 +390,109 @@ test('retomada: estado do tempo de um cartão por conta', () => {
 
 // ── "O que acabou de entrar" na pilha (17/12/2026) ──────────────────────
 
-test('textoEntrou: diz quanto entrou e de onde', () => {
-  assert.equal(H.textoEntrou('salario', 0.3412), 'R$ 0,34 entrou do seu salário');
-  assert.equal(H.textoEntrou('contas', 0.1), 'R$ 0,10 entrou das contas');
-  assert.equal(H.textoEntrou('pagamento', 0.07), 'R$ 0,07 entrou das taxas');
-  assert.equal(H.textoEntrou('perdas', 0.03), 'R$ 0,03 entrou das perdas');
-  assert.equal(H.textoEntrou('lucro', 0.49), 'R$ 0,49 entrou do lucro');
-  assert.equal(H.textoEntrou('faturamento', -0.3), 'O preço baixou R$ 0,30 com as vendas do mês');
-  assert.equal(H.textoEntrou('faturamento', 0.3), 'O preço subiu R$ 0,30 com as vendas do mês');
+test('textoEntrou (rodada 3): frase de leigo, parte do preço + valor em cada unidade', () => {
+  assert.equal(H.textoEntrou('salario', 0.3412), 'Seu salário: + R$ 0,34 em cada unidade');
+  assert.equal(H.textoEntrou('contas', 0.1), 'Contas do mês: + R$ 0,10 em cada unidade');
+  assert.equal(H.textoEntrou('pagamento', 0.07), 'Taxas do cartão e do Pix: + R$ 0,07 em cada unidade');
+  assert.equal(H.textoEntrou('maquininha', 0.02), 'Taxas do cartão e do Pix: + R$ 0,02 em cada unidade');
+  assert.equal(H.textoEntrou('perdas', 0.03), 'Perdas: + R$ 0,03 em cada unidade');
+  assert.equal(H.textoEntrou('lucro', 0.49, 'fatia'), 'Lucro do negócio: + R$ 0,49 em cada fatia');
+  assert.equal(H.textoEntrou('precos', -0.05), 'Ingredientes e embalagem: − R$ 0,05 em cada unidade');
+  assert.equal(H.textoEntrou('faturamento', 0.59), 'Salário e contas divididos pelas vendas: + R$ 0,59 em cada unidade');
+  assert.equal(H.textoEntrou('faturamento', -0.3), 'Salário e contas divididos pelas vendas: − R$ 0,30 em cada unidade');
+  assert.deepEqual(H.linhaEntrou('faturamento', -0.3), { texto: 'Salário e contas divididos pelas vendas: − R$ 0,30 em cada unidade', sinal: -1 });
   assert.equal(H.textoEntrou('salario', 0.004), null);
   assert.equal(H.textoEntrou('xyz', 1), null);
+  for (const p of ['salario', 'contas', 'faturamento', 'lucro']) {
+    assert.ok(!/entrou|subiu|baixou/.test(H.textoEntrou(p, 0.5)), `sem "entrou/subiu" em ${p}`);
+  }
   assert.equal(H.fmtReais2(1234.5), 'R$ 1.234,50');
+});
+
+// ── Rodada 3 (17/12/2026) ───────────────────────────────────────────────
+
+test('pagamento em 2 telas: a da maquininha some quando tudo vem no Pix', () => {
+  const e = H.estadoInicial();
+  assert.equal(H.proximoPasso('pagamento', { ...e, pagamento: { cartao: 0.6, taxaCartao: 0.035, taxaPix: 0 } }, 'completo'), 'maquininha');
+  assert.equal(H.proximoPasso('maquininha', e, 'completo'), 'perdas');
+  const soPix = { ...e, pagamento: { cartao: 0, taxaCartao: 0.035, taxaPix: 0 } };
+  assert.equal(H.proximoPasso('pagamento', soPix, 'completo'), 'perdas');
+  assert.equal(H.passoAnterior('perdas', soPix, 'completo'), 'pagamento');
+  assert.equal(H.passoAnterior('perdas', { ...e, pagamento: { cartao: 1 } }, 'completo'), 'maquininha');
+  assert.equal(H.faseDoPasso('maquininha'), 'vendas');
+  // Retomada parada na tela da maquininha continua nela.
+  const ing = { nome: 'Leite condensado', quantidade: 395, unidade: 'g', precoCompra: 18.99, qtdCompra: 1, unidadeCompra: 'kg' };
+  const r = H.retomada({ estado: { ...e, receita: { rende: 21, ingredientes: [ing] }, _ui: { ...e._ui, passo: 'maquininha' } } });
+  assert.equal(r.passo, 'maquininha');
+});
+
+/** Brigadeiro de referência do SPEC (o mesmo de __tests__/precoPorPartes.test.mjs). */
+function brigadeiroRef() {
+  const ing = (nome, q, porKg) => ({ nome, quantidade: q, unidade: 'g', precoCompra: porKg, qtdCompra: 1, unidadeCompra: 'kg' });
+  return {
+    nicho: 'confeitaria', produto: 'Brigadeiro',
+    receita: {
+      rende: 21,
+      ingredientes: [ing('Leite condensado', 395, 18.99), ing('Chocolate em pó', 40, 50), ing('Manteiga', 15, 56), ing('Chocolate granulado', 80, 36)],
+      embalagem: { nome: 'Forminha nº 5', preco: 5, quantidade: 100 },
+    },
+    salario: 2000,
+    contas: { aluguel: 0, energia: 120, agua: 40, gas: 120, internet: 80 },
+    mei: true, das: 82.05,
+    faturamento: 4000,
+    impostoPerc: 0,
+    pagamento: { cartao: 0.6, taxaCartao: 0.035, taxaPix: 0 }, taxaCartao: 0.021,
+    perdasProducao: 0.05, perdasDepois: 0, perdas: 0.05,
+    lucro: 0.15,
+  };
+}
+
+function contaRef() {
+  const p = V2.pilhaDoPreco(brigadeiroRef());
+  return {
+    p,
+    conta: { custo: p.custo, fixasPerc: p.percentuais.fixas, variaveisPerc: p.percentuais.taxas, perdasPerc: p.percentuais.perdas, faturamento: p.faturamentoUsado },
+  };
+}
+
+test('cobra hoje: Brigadeiro de referência — R$ 3,27 dá R$ 0,49 de lucro (15% das vendas no mês)', () => {
+  const { p, conta } = contaRef();
+  perto(p.custo, 0.6795738, 1e-7);
+  assert.equal(p.preco, 3.27);
+  perto(conta.fixasPerc, 2442.05 / 4000, 1e-12);
+  perto(conta.variaveisPerc, 0.021, 1e-12);
+  perto(conta.perdasPerc, 0.05, 1e-12);
+  const r = H.lucroCobrando(3.27, conta);
+  assert.equal(Math.round(r.lucro * 100) / 100, 0.49);
+  assert.equal(r.ganha, true);
+  // No preço calculado sem arredondar, o mês dá exatamente 15% das vendas.
+  perto(H.lucroCobrando(p.precoExato, conta).lucroMes, 4000 * 0.15, 1e-9);
+});
+
+test('cobra hoje: cobrando R$ 3,00 → 3,00 − custo × 1,05 − 3,00 × (2442,05/4000 + 0,021)', () => {
+  const { p, conta } = contaRef();
+  const esperado = 3 - p.custo * 1.05 - 3 * (2442.05 / 4000 + 0.021);
+  const r = H.lucroCobrando(3, conta);
+  perto(r.lucro, esperado, 1e-12);
+  assert.equal(Math.round(r.lucro * 100) / 100, 0.39);
+  perto(r.lucroMes, (4000 / 3) * esperado, 1e-9);
+  const t = H.textoCobrando(3, r, { porcao: 'unidade', produto: 'Brigadeiro', faturamento: 4000 });
+  assert.equal(t.titulo, 'Cobrando R$ 3,00 você ganha R$ 0,39 por brigadeiro');
+  assert.equal(t.mes, `No mês, com R$ 4.000 de vendas nesse preço, sobram ${H.fmtReais2((4000 / 3) * esperado)} para o negócio, além do seu salário.`);
+});
+
+test('cobra hoje: abaixo do custo de tudo vira prejuízo, em vermelho e com o mês', () => {
+  const { p, conta } = contaRef();
+  const r = H.lucroCobrando(1.5, conta);
+  const esperado = 1.5 - p.custo * 1.05 - 1.5 * (2442.05 / 4000 + 0.021);
+  perto(r.lucro, esperado, 1e-12);
+  assert.equal(r.ganha, false);
+  assert.equal(r.empata, false);
+  const t = H.textoCobrando(1.5, r, { porcao: 'fatia', produto: 'Bolo', faturamento: 4000 });
+  assert.equal(t.titulo, `Cobrando R$ 1,50 você perde ${H.fmtReais2(Math.abs(esperado))} em cada fatia`);
+  assert.match(t.mes, /^No mês, com R\$ 4\.000 de vendas nesse preço, faltam R\$ [\d.,]+ para pagar seu salário e as contas\.$/);
+  // Sem valor (ou inválido): nada.
+  assert.equal(H.lucroCobrando(0, conta), null);
+  assert.equal(H.lucroCobrando(null, conta), null);
+  assert.equal(H.textoCobrando(1, null), null);
 });

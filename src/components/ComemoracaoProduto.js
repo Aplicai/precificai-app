@@ -44,7 +44,14 @@ const ouvintes = new Set();
 export function pedirComemoracaoProduto(dados) {
   const numero = Math.floor(Number(dados && dados.numero) || 0);
   if (numero !== 2 && numero !== 3) return false;
-  pendente = { numero, produto: (dados && dados.produto) || null, k: Date.now() };
+  let produto = (dados && dados.produto) || null;
+  // O fim da Entrada pede com o lucro; logo depois a Jornada da Home vê o
+  // novo preço e pede de novo, só com nome e preço. Não perde o lucro.
+  const semLucro = !produto || !Number.isFinite(Number(produto.lucro)) || produto.lucro === null;
+  if (semLucro && pendente && pendente.numero === numero && pendente.produto && Number.isFinite(Number(pendente.produto.lucro)) && pendente.produto.lucro !== null) {
+    produto = pendente.produto;
+  }
+  pendente = { numero, produto, k: Date.now() };
   ouvintes.forEach((fn) => { try { fn(pendente); } catch (_) {} });
   return true;
 }
@@ -112,7 +119,21 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
             </View>
           </Animated.View>
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
-          {t.detalhe ? <Text style={styles.detalhe}>{t.detalhe}</Text> : null}
+          {t.valores ? (
+            <View style={styles.valores} accessibilityLabel={t.detalhe}>
+              <Text style={styles.valoresNome} numberOfLines={2}>{t.valores.nome}</Text>
+              <View style={styles.valoresLinha}>
+                <View style={styles.valorCelula}>
+                  <Text style={styles.valorRotulo}>Preço</Text>
+                  <Text style={styles.valorNumero}>{t.valores.preco}</Text>
+                </View>
+                <View style={[styles.valorCelula, styles.valorCelulaBorda]}>
+                  <Text style={styles.valorRotulo}>{t.valores.prejuizo ? 'Prejuízo em cada' : 'Lucro em cada'}</Text>
+                  <Text style={[styles.valorNumero, { color: t.valores.prejuizo ? colors.error : colors.success }]}>{t.valores.lucro}</Text>
+                </View>
+              </View>
+            </View>
+          ) : t.detalhe ? <Text style={styles.detalhe}>{t.detalhe}</Text> : null}
 
           <View style={styles.cartao}>
             <View style={styles.cartaoTopo}>
@@ -208,6 +229,16 @@ const styles = StyleSheet.create({
   circuloAtual: { backgroundColor: colors.primary },
   titulo: { fontSize: 28, lineHeight: 34, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, textAlign: 'center' },
   detalhe: { fontSize: 16, lineHeight: 24, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm },
+  valores: {
+    alignSelf: 'stretch', backgroundColor: colors.surface, borderRadius: borderRadius.lg,
+    borderWidth: 1, borderColor: colors.border, paddingVertical: spacing.md, paddingHorizontal: spacing.md, marginTop: spacing.md,
+  },
+  valoresNome: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
+  valoresLinha: { flexDirection: 'row', marginTop: 10 },
+  valorCelula: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
+  valorCelulaBorda: { borderLeftWidth: 1, borderLeftColor: colors.border },
+  valorRotulo: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.textSecondary, textAlign: 'center' },
+  valorNumero: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, marginTop: 2, fontVariant: ['tabular-nums'] },
   cartao: {
     alignSelf: 'stretch', backgroundColor: colors.surface, borderRadius: borderRadius.lg,
     borderWidth: 1, borderColor: colors.border, padding: spacing.md + 4, marginTop: spacing.lg,

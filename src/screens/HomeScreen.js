@@ -20,6 +20,7 @@ import { resolverMargemMeta, isMargemBaixa, classificarMargem } from '../utils/m
 import { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro, CMV_META_PADRAO } from '../utils/painelSaude';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
+import { deveAbrirEntradaNaHome } from '../utils/initialRoute';
 import { rowsOrThrow, countOrThrow } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
@@ -107,6 +108,16 @@ export default function HomeScreen({ navigation }) {
   // responder). No celular fica acima da barra de abas.
   useEffect(() => {
     if (Platform.OS === 'web') askConsent({ bottom: isDesktop ? 8 : 80 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Conta nova que caiu aqui (rota inicial pelo prazo, sessão antiga): abre a
+  // abertura do onboarding, uma vez por sessão (rodada 3, 17/12/2026).
+  useEffect(() => {
+    let vivo = true;
+    deveAbrirEntradaNaHome().then((abrir) => {
+      if (vivo && abrir) { try { navigation.navigate('Entrada'); } catch (_) { /* rota indisponível */ } }
+    }).catch(() => {});
+    return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Sessão polish — KPIs estouravam em 320pt por causa de minWidth: 150.

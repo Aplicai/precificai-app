@@ -751,7 +751,7 @@ function listaNomes(nomes) {
  *   bloqueado: boolean,     // percentuais ≥ 100%: nenhum preço fecha a conta
  *   alerta: 'ok'|'atencao'|'bloqueio',
  *   precoExato: number, custo: number, faturamentoUsado: number,
- *   percentuais: { salario, contas, fixas, taxas, lucro, soma },
+ *   percentuais: { salario, contas, fixas, taxas, lucro, soma, perdas },
  * }}
  *
  * Fase não respondida (campo null): camada `pendente: true`, valor 0, e fica
@@ -863,6 +863,7 @@ export function pilhaDoPreco(estado) {
     precoExato,
     custo,
     faturamentoUsado,
-    percentuais: { salario: salarioPerc, contas: contasPerc, fixas: fixasPerc, taxas, lucro, soma },
+    // perdas: fator sobre o custo (configuracao.margem_seguranca), não sobre a venda.
+    percentuais: { salario: salarioPerc, contas: contasPerc, fixas: fixasPerc, taxas, lucro, soma, perdas },
   };
 }

@@ -276,6 +276,8 @@ export function validarRespostaIA(json, nomeProduto) {
   const porcao = kit ? 'kit' : singularPorcao(json.porcao);
   return {
     id: 'ia',
+    // Rodada 3: a IA diz se é receita base ou produto vendido (null = não disse).
+    tipo: json.tipo === 'base' || json.tipo === 'produto' ? json.tipo : null,
     nome: capitalizar(nomeProduto),
     porcao: [porcao, pluralSimples(porcao)],
     rende: Number.isFinite(r) ? Math.min(MAX_RENDE, Math.max(1, r)) : 1,

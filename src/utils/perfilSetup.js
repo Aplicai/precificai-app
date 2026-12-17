@@ -74,7 +74,7 @@ export function temFinanceiro({ fixas, vars, fat } = {}) {
 /**
  * Rota inicial do onboarding v2 (10/12/2026, docs/onboarding/contrato-v2.md).
  * Vai sozinha para a Entrada só a conta nova de verdade:
- *  - sem ingrediente, sem a missão 'entrada' concluída,
+ *  - sem ingrediente, sem produto com preço, sem a missão 'entrada' concluída,
  *  - que não adiou a Entrada ("Sair por agora"),
  *  - sem Financeiro preenchido (quem já tem começa pelo app; a Jornada da
  *    Home abre a Entrada com os valores dela),
@@ -84,7 +84,9 @@ export function temFinanceiro({ fixas, vars, fat } = {}) {
  *
  * @returns {'Entrada'|'MainTabs'}
  */
-export function rotaInicialEntrada({ temIngredientes, entradaConcluida, adiada = false, financeiro = false, somenteLeitura = false }) {
-  if (temIngredientes || entradaConcluida || adiada || financeiro || somenteLeitura) return 'MainTabs';
+export function rotaInicialEntrada({ temIngredientes, entradaConcluida, adiada = false, financeiro = false, somenteLeitura = false, temProdutoComPreco = false }) {
+  // Rodada 3 (17/12/2026): quem já tem produto com preço (ex.: cardápio
+  // importado) também começa pelo app.
+  if (temIngredientes || temProdutoComPreco || entradaConcluida || adiada || financeiro || somenteLeitura) return 'MainTabs';
   return 'Entrada';
 }

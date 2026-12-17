@@ -9,7 +9,9 @@ export const META_PRODUTOS = 3;
 
 /**
  * @param {{ numero: number, produto?: { nome?: string, preco?: number, lucro?: number } }} p
- * @returns {{ titulo, detalhe, rotuloProgresso, progresso, total, textoProgresso, botaoProximo: string|null, completou: boolean }}
+ * @returns {{ titulo, detalhe, valores, rotuloProgresso, progresso, total, textoProgresso, botaoProximo: string|null, completou: boolean }}
+ * valores (rodada 3): { nome, preco: 'R$ 2,65', lucro: 'R$ 0,40', prejuizo: boolean } | null
+ *   — preço e lucro por unidade lado a lado (antes só o preço aparecia).
  */
 export function textosComemoracaoProduto({ numero, produto } = {}) {
   const n = Math.max(1, Math.floor(Number(numero) || 1));
@@ -19,7 +21,8 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
   let detalhe = '';
   const nome = String((produto && produto.nome) || '').trim();
   const preco = Number(produto && produto.preco);
-  const lucro = Number(produto && produto.lucro);
+  // null/undefined = sem lucro conhecido (Number(null) daria 0 e diria "R$ 0,00 de lucro").
+  const lucro = produto && produto.lucro != null && produto.lucro !== '' ? Number(produto.lucro) : NaN;
   if (nome && Number.isFinite(preco) && preco > 0) {
     detalhe = `${nome}: ${formatCurrency(preco)}`;
     if (Number.isFinite(lucro)) {
@@ -30,6 +33,9 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
       detalhe += '.';
     }
   }
+  const valores = nome && Number.isFinite(preco) && preco > 0 && Number.isFinite(lucro)
+    ? { nome, preco: formatCurrency(preco), lucro: formatCurrency(Math.abs(lucro)), prejuizo: lucro < 0 }
+    : null;
   const faltam = Math.max(0, total - n);
   const textoProgresso = completou
     ? 'Sua tabela de preços para o WhatsApp está pronta.'
@@ -38,6 +44,7 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
   return {
     titulo,
     detalhe,
+    valores,
     rotuloProgresso: `FAÇA ${total} PREÇOS`,
     progresso: Math.min(n, total),
     total,

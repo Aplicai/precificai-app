@@ -1,6 +1,6 @@
 /**
  * Pilha do preço (onboarding v2): fica fixa no topo da entrada. Cada resposta
- * soma uma parte ao preço, que sobe contando; a linha "R$ X entrou de..." diz
+ * soma uma parte ao preço, que sobe contando; a linha "Seu salário: + R$ X em cada unidade" diz
  * o que acabou de entrar. "Ver a conta" abre a tela cheia com cada parte
  * (as que ainda não foram respondidas aparecem como "falta").
  *
@@ -156,9 +156,9 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
 
 /**
  * Cabeçalho fixo do preço (rodada de UX de 17/12/2026): "Preço do <produto>
- * até agora", o valor, a linha do que acabou de entrar ("R$ 0,34 entrou do
+ * até agora", o valor, a linha do que acabou de mudar ("Seu salário: + R$ 0,34 em cada unidade"; antes "R$ 0,34 entrou do
  * seu salário") e o link "Ver a conta" (tela cheia).
- * props: pilha, produto, vazio (antes da receita), entrou ({ id, texto } | null).
+ * props: pilha, produto, vazio (antes da receita), entrou ({ id, texto, sinal: 1 | -1 } | null).
  */
 export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) {
   const [conta, setConta] = useState(false);
@@ -197,7 +197,7 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
       </View>
       {texto ? (
         <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
-          <Icon name="plus-circle" size={16} color="#00a98d" weight="fill" />
+          <Icon name={entrou?.sinal < 0 ? 'minus-circle' : 'plus-circle'} size={16} color="#00a98d" weight="fill" />
           <Text style={styles.entrouTexto}>{texto}</Text>
         </Animated.View>
       ) : null}

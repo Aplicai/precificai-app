@@ -15,7 +15,11 @@
 //     não dá preço: os preços vêm da conta ou da base do app.
 //
 // Corpo: { produto: string, nicho?: string, porcao?: string }
-// Respostas: { ok: true, receita: { porcao, rende, ingredientes[{nome,quantidade,unidade}], embalagem } }
+// Respostas: { ok: true, receita: { tipo, porcao, rende, ingredientes[{nome,quantidade,unidade}], embalagem } }
+//   tipo (rodada 3, 17/12/2026): 'base' = receita base que vai dentro de outros
+//   produtos (massa de brigadeiro, ganache, recheio, molho de tomate);
+//   'produto' = o que vai para o cliente (brigadeiro de 25 g, bolo de pote,
+//   marmita). O app (src/utils/tipoPedido.js) junta com a heurística local.
 //          | { ok: false, error: 'unauthorized' | 'produto' | 'limite' | 'ia' | 'erro' }
 //
 // Secrets: GEMINI_API_KEY (obrigatório), GEMINI_MODEL (opcional,
@@ -73,6 +77,7 @@ function limparProduto(v: unknown): string | null {
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
+    tipo: { type: 'STRING', enum: ['base', 'produto'] },
     porcao: { type: 'STRING' },
     rende: { type: 'INTEGER' },
     ingredientes: {
@@ -89,13 +94,17 @@ const SCHEMA = {
     },
     embalagem: { type: 'STRING' },
   },
-  required: ['porcao', 'rende', 'ingredientes'],
+  required: ['tipo', 'porcao', 'rende', 'ingredientes'],
 };
 
 function pedido(produto: string, nicho: string | null, porcao: string | null): string {
   return [
     `Pequeno negócio de comida no Brasil${nicho ? `, ramo de ${NOME_NICHO[nicho]}` : ''}.`,
     `Produto: "${produto}"${porcao ? `, vendido por ${porcao}` : ''}.`,
+    'Em "tipo", diga "base" se for uma RECEITA BASE que vai dentro de outros produtos e não é vendida sozinha',
+    '(ex.: massa de brigadeiro, ganache, recheio de ninho, massa de bolo de chocolate, cobertura, calda, molho de tomate, massa de pizza),',
+    'ou "produto" se for o que vai para o cliente (ex.: brigadeiro de 25 g, bolo de pote 250 ml, marmita 500 g, pizza de calabresa).',
+    'Na dúvida, "produto".',
     'Liste os ingredientes da RECEITA INTEIRA, do jeito que a pessoa faz em casa para vender,',
     'com quantidade e unidade (g, ml ou un). Ovos em un. Líquidos em ml.',
     'Diga em "porcao" a unidade de venda no singular (fatia, pote, unidade, cento, marmita, lanche, pizza, copo, pacote, kg, porção)',

@@ -25,6 +25,7 @@ import { pendentesDaFila, itemDoProduto } from '../utils/cardapio';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
 import { notifyDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
+import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Copy: PT-BR, "você", sem travessão, sem jargão.
@@ -297,8 +298,13 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
           let produto = null;
           try {
             const db = await getDatabase();
-            const r = await db.getFirstAsync('SELECT nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT 1');
-            if (r && r.nome) produto = { nome: r.nome, preco: Number(r.preco_venda) || 0 };
+            const r = await db.getFirstAsync('SELECT id, nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT 1');
+            if (r && r.nome) {
+              // Lucro por unidade junto do preço (mesma conta da Home).
+              let lucro = null;
+              try { lucro = await lucroPorVendaDoProduto(db, r.id); } catch (_) { lucro = null; }
+              produto = { nome: r.nome, preco: Number(r.preco_venda) || 0, lucro };
+            }
           } catch (_) { /* comemora sem o detalhe */ }
           pedirComemoracaoProduto({ numero, produto });
         })();

@@ -177,6 +177,15 @@ export default function ProdutosListScreen({ navigation, route }) {
     if (!exigirEscrita()) return;
     try { navigation.navigate('Entrada', { modo: 'proximo', abrirCardapio: true, k: Date.now() }); } catch (_) { /* rota indisponível */ }
   }
+  // "Montar com IA" (rodada 3): o mesmo fluxo da Entrada no modo próximo
+  // produto; com o nome já digitado no novo produto, começa montando ele.
+  function montarComIA(nome) {
+    if (!exigirEscrita()) return;
+    const pedido = String(nome || '').trim();
+    setShowCreateModal(false);
+    setEditingId(null);
+    try { navigation.navigate('Entrada', { modo: 'proximo', ...(pedido.length >= 2 ? { pedido } : {}), k: Date.now() }); } catch (_) { /* rota indisponível */ }
+  }
   // Produto sem receita (veio do cardápio): a Entrada monta a receita e completa ESTE produto.
   function calcularReceita(item) {
     if (!exigirEscrita()) return;
@@ -954,10 +963,16 @@ export default function ProdutosListScreen({ navigation, route }) {
   // Conta sem produto nenhum: "Importar cardápio" logo abaixo do "Criar produto".
   const vazioDeVerdade = !busca.trim() && totalProdutos === 0;
   const botaoImportarVazio = (
-    <TouchableOpacity style={styles.importarVazio} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
-      <Icon name="book-open" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-      <Text style={styles.importarTexto}>Importar cardápio</Text>
-    </TouchableOpacity>
+    <View style={styles.atalhosVazio}>
+      <TouchableOpacity style={styles.importarVazio} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com IA">
+        <Icon name="zap" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+        <Text style={styles.importarTexto}>Montar com IA</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.importarVazio} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
+        <Icon name="book-open" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+        <Text style={styles.importarTexto}>Importar cardápio</Text>
+      </TouchableOpacity>
+    </View>
   );
 
   const visibleItems = visibleSections.flatMap((s) => s.data);
@@ -1004,10 +1019,16 @@ export default function ProdutosListScreen({ navigation, route }) {
   );
 
   const botaoImportarCardapio = totalProdutos > 0 ? (
-    <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
-      <Icon name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
-      <Text style={styles.importarChipTexto} numberOfLines={1}>Importar cardápio</Text>
-    </TouchableOpacity>
+    <View style={styles.atalhosIA}>
+      <TouchableOpacity style={styles.importarChip} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com IA">
+        <Icon name="zap" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+        <Text style={styles.importarChipTexto} numberOfLines={1}>Montar com IA</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
+        <Icon name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+        <Text style={styles.importarChipTexto} numberOfLines={1}>Importar cardápio</Text>
+      </TouchableOpacity>
+    </View>
   ) : null;
 
   // Faixas de lucro em linguagem simples ("Sobra 20% ou mais"). Mesmas chaves
@@ -1464,6 +1485,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         visible={showCreateModal}
         mode="produto"
         editId={editingId}
+        onMontarComIA={montarComIA}
         defaultCategoriaId={filtroCategoria}
         onClose={() => { setShowCreateModal(false); setEditingId(null); }}
         onSaved={() => loadData()}
@@ -1604,9 +1626,11 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full || 999, borderWidth: 1, borderColor: colors.primary + '55', backgroundColor: colors.surface,
   },
   importarChipTexto: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.semiBold, color: colors.primary },
+  atalhosVazio: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm, marginTop: -spacing.lg, marginBottom: spacing.lg },
+  atalhosIA: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   importarVazio: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'center',
-    minHeight: 44, paddingHorizontal: spacing.md, marginTop: -spacing.lg, marginBottom: spacing.lg,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    minHeight: 44, paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md, borderWidth: 1.5, borderColor: colors.primary,
   },
   importarTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },

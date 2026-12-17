@@ -152,6 +152,11 @@ export default function EntityCreateModal({
   // (modo edição). Se passado, exibe botão "Excluir" no footer. A tela mãe
   // é quem decide como confirmar / cascade / usar undo toast.
   onRequestDelete,
+  // Rodada 3 (17/12/2026): nome que já vem preenchido ao criar (receita base
+  // que a Entrada reconheceu: "Massa de brigadeiro").
+  nomeInicial = null,
+  // Rodada 3: "Montar com IA" no novo produto (abre a Entrada com o nome digitado).
+  onMontarComIA = null,
 }) {
   const { isDesktop, isMobile } = useResponsiveLayout();
   // Rodapé acima da barra de gestos do Android (Modal é de ponta a ponta).
@@ -447,6 +452,7 @@ export default function EntityCreateModal({
       // valores antigos do render anterior), e o async APENAS restaura se houver
       // draft válido — se não houver, mantém o reset que já foi aplicado.
       resetFormFields();
+      if (nomeInicial) setNome(String(nomeInicial).slice(0, 80));
       setLoading(false);
 
       // Sessão 28.19: restaura draft do AsyncStorage (se voltou de editar item)
@@ -2288,6 +2294,22 @@ export default function EntityCreateModal({
             {/* Coluna esquerda — Form */}
             <View style={isDesktop ? styles.colLeft : null}>
               <SomenteLeituraFaixa />
+              {isProduto && !isEditing && typeof onMontarComIA === 'function' ? (
+                <TouchableOpacity
+                  style={iaStyles.caixa}
+                  onPress={() => onMontarComIA(nome.trim())}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Montar com IA: a IA monta a receita e o preço"
+                >
+                  <View style={iaStyles.icone}><Icon name="zap" size={18} color={colors.primary} duotone /></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={iaStyles.titulo}>Montar com IA</Text>
+                    <Text style={iaStyles.texto}>Escreva o nome e a nossa IA monta a receita e o preço. Ou preencha abaixo do seu jeito.</Text>
+                  </View>
+                  <Icon name="chevron-right" size={18} color={colors.primary} />
+                </TouchableOpacity>
+              ) : null}
               <InputField
                 label={isProduto ? 'Nome do produto' : 'Nome da receita base'}
                 value={nome}
@@ -2999,3 +3021,14 @@ export default function EntityCreateModal({
     </Modal>
   );
 }
+
+// "Montar com IA" no novo produto (rodada 3).
+const iaStyles = {
+  caixa: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: spacing.md,
+    borderRadius: borderRadius.md, borderWidth: 1.5, borderColor: colors.primary + '55', backgroundColor: colors.primary + '0D',
+  },
+  icone: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  titulo: { fontSize: fonts.body || 15, fontFamily: fontFamily.bold, color: colors.primary },
+  texto: { fontSize: fonts.small, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+};

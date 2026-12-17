@@ -38,6 +38,7 @@ import { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
 import { ArrowCircleUpIcon } from 'phosphor-react-native/src/icons/ArrowCircleUp';
 import { ArrowUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUpRight';
 import { MedalIcon } from 'phosphor-react-native/src/icons/Medal';
+import { MinusCircleIcon } from 'phosphor-react-native/src/icons/MinusCircle';
 import { ChartBarIcon } from 'phosphor-react-native/src/icons/ChartBar';
 import { BellIcon } from 'phosphor-react-native/src/icons/Bell';
 import { BookOpenIcon } from 'phosphor-react-native/src/icons/BookOpen';
@@ -242,6 +243,7 @@ export const ICON_MAP = {
   'play-circle': PlayCircleIcon,
   plus: PlusIcon,
   'plus-circle': PlusCircleIcon,
+  'minus-circle': MinusCircleIcon,
   printer: PrinterIcon,
   radio: BroadcastIcon,
   'refresh-cw': ArrowsClockwiseIcon,

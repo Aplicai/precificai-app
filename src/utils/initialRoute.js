@@ -24,12 +24,13 @@ async function rotaPeloPerfil(db) {
     await AsyncStorage.setItem('onboarding_done', 'true');
     return 'MainTabs';
   }
-  const [fixas, vars, fat] = await Promise.all([
+  const [fixas, vars, fat, comPreco] = await Promise.all([
     db.getAllAsync('SELECT id FROM despesas_fixas LIMIT 1'),
     db.getAllAsync('SELECT id FROM despesas_variaveis LIMIT 1'),
     db.getAllAsync('SELECT valor FROM faturamento_mensal'),
+    db.getAllAsync('SELECT id FROM produtos WHERE preco_venda > 0 LIMIT 1'),
   ]);
-  if ([fixas, vars, fat].some((r) => isDbErrorResult(r))) return null;
+  if ([fixas, vars, fat, comPreco].some((r) => isDbErrorResult(r))) return null;
   let adiada = false;
   try { adiada = !!(await AsyncStorage.getItem(CHAVE_ENTRADA_ADIADA)); } catch (_) { /* segue */ }
   let entradaConcluida = false;
@@ -55,7 +56,37 @@ async function rotaPeloPerfil(db) {
     adiada,
     financeiro: temFinanceiro({ fixas, vars, fat }),
     somenteLeitura,
+    temProdutoComPreco: Array.isArray(comPreco) && comPreco.length > 0,
   });
+}
+
+// Uma vez por abertura do app: a Home não fica mandando para a Entrada.
+let entradaConferida = false;
+
+/**
+ * Rodada 3 (17/12/2026): conta nova caía na Home ("Seu primeiro preço") em vez
+ * da abertura do onboarding — a rota inicial pode ter resolvido como MainTabs
+ * pelo prazo de 5 s do AppContent (1ª carga lenta) ou por um `onboarding_done`
+ * de outra sessão. A Home chama isto ao montar: true = é conta nova de verdade
+ * (mesma regra da rota inicial, sem olhar o `onboarding_done`) e deve abrir a
+ * Entrada. Contas antigas, quem tem produto com preço, quem adiou ("Depois")
+ * ou concluiu, e leitura com erro: false. Só responde true uma vez por sessão.
+ */
+/** A Entrada já abriu nesta sessão (pela rota inicial ou por um toque): a Home não redireciona. */
+export function marcarEntradaConferida() {
+  entradaConferida = true;
+}
+
+export async function deveAbrirEntradaNaHome() {
+  if (entradaConferida) return false;
+  entradaConferida = true;
+  try {
+    const { getDatabase } = require('../database/database');
+    const db = await getDatabase();
+    return (await rotaPeloPerfil(db)) === 'Entrada';
+  } catch (_) {
+    return false;
+  }
 }
 
 /**

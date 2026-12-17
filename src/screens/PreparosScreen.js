@@ -193,12 +193,14 @@ export default function PreparosScreen({ navigation }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   // Só leitura: criar/duplicar/editar abre a assinatura (exigirEscrita).
+  // Nome que já vem no "Nova receita base" (deep-link da Entrada).
+  const [nomeNovo, setNomeNovo] = useState(null);
   function abrirCriacao() {
     if (!exigirEscrita()) return;
     setEditingId(null);
     setShowCreateModal(true);
   }
-  function abrirEdicao(id) { setEditingId(id); setShowCreateModal(true); }
+  function abrirEdicao(id) { setNomeNovo(null); setEditingId(id); setShowCreateModal(true); }
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -302,6 +304,9 @@ export default function PreparosScreen({ navigation }) {
     const novo = currentRoute?.params?.abrirNovoPreparo;
     if (novo) {
       try { navigation.setParams({ abrirNovoPreparo: undefined }); } catch {}
+      // Rodada 3: a Entrada manda o nome ("Massa de brigadeiro") quando o
+      // pedido é uma receita base; o modal já abre com ele.
+      setNomeNovo(typeof novo === 'string' ? novo : null);
       abrirCriacao();
     }
   }, [currentRoute?.params?.abrirNovoPreparo, navigation]);
@@ -1130,10 +1135,12 @@ export default function PreparosScreen({ navigation }) {
         visible={showCreateModal}
         mode="preparo"
         editId={editingId}
+        nomeInicial={editingId ? null : nomeNovo}
         defaultCategoriaId={filtroCategoria}
         onClose={async () => {
           setShowCreateModal(false);
           setEditingId(null);
+          setNomeNovo(null);
           // Cascata 3 níveis (produto → preparo): se este modal de preparo foi
           // aberto a partir da edição de um preparo DENTRO de um produto, sobra
           // uma flag reopenEntityModalAfterEdit com mode 'produto'. Ao fechar/
