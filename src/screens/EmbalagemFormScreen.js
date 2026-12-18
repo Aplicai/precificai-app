@@ -100,6 +100,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     return errs;
   }
 
+  const podeSalvarNovo = !!String(form.nome || '').trim() && parseMoneyBR(form.preco_embalagem || '') > 0;
+
   function isFormComplete(f) {
     return Object.keys(validateForm(f)).length === 0;
   }
@@ -557,9 +559,10 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
         {/* Quantidade + Unidade */}
         <View style={rowStyle}>
-          <View style={{ width: 150 }}>
+          {/* Tour 7 (G15): coluna flexível; com 150 px o rótulo quebrava em 2 linhas e desalinhava com "Unidade". */}
+          <View style={{ flex: 1, minWidth: 150 }}>
             <InputField
-              label="Quantas vêm no pacote"
+              label="Quantas no pacote"
               value={form.quantidade}
               onChangeText={(v) => { setForm(p => ({ ...p, quantidade: v })); setErrors(p => ({ ...p, quantidade: undefined })); }}
               keyboardType="numeric"
@@ -872,7 +875,14 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         </View>
       ) : (
         <View style={styles.stickyFooter}>
-          <TouchableOpacity style={[styles.btnSave, saving && { opacity: 0.6 }]} onPress={salvarNovo} disabled={saving}>
+          {/* Tour 7 (G17): desligado até ter nome e preço, como no resto do app. */}
+          <TouchableOpacity
+            style={[styles.btnSave, saving && { opacity: 0.6 }, !podeSalvarNovo && styles.btnSaveOff]}
+            onPress={salvarNovo}
+            disabled={saving || !podeSalvarNovo}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: saving || !podeSalvarNovo }}
+          >
             <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar embalagem'}</Text>
           </TouchableOpacity>
         </View>
@@ -1089,6 +1099,7 @@ const styles = StyleSheet.create({
     borderRadius: compact.radius, alignItems: 'center',
   },
   btnSaveText: { color: colors.textLight, fontWeight: '600', fontSize: compact.buttonFont },
+  btnSaveOff: { backgroundColor: colors.disabled },
 
   // Excluir
   btnDelete: {

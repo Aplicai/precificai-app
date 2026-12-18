@@ -192,16 +192,29 @@ export async function missoesDerivadas(db, opts = {}) {
   const feitas = new Set();
   if (!db) return feitas;
   try {
-    const [produtos, perfil, insumos] = await Promise.all([
+    const [produtos, perfil, insumos, ings, preps, embs] = await Promise.all([
       tentar(db, 'SELECT id, preco_venda FROM produtos'),
       tentar(db, 'SELECT nome_negocio, telefone FROM perfil LIMIT 1'),
       opts.conferirPeloDado ? tentar(db, 'SELECT valor_pago, marca FROM materias_primas') : Promise.resolve(null),
+      tentar(db, 'SELECT produto_id FROM produto_ingredientes'),
+      tentar(db, 'SELECT produto_id FROM produto_preparos'),
+      tentar(db, 'SELECT produto_id FROM produto_embalagens'),
     ]);
 
-    const comPreco = (produtos || []).filter((p) => Number(p?.preco_venda) > 0).length;
+    // Tour 7 (C29): o cardápio importado cria produtos com o preço que a
+    // pessoa já cobra, mas SEM receita, e isso dava "Missão feita: Seu
+    // primeiro preço!" sem nenhum preço calculado. Preço "feito" = produto
+    // com preço E com receita (ingrediente, base ou embalagem).
+    const receitasOk = Array.isArray(ings) || Array.isArray(preps) || Array.isArray(embs);
+    const comReceita = new Set(
+      [...(ings || []), ...(preps || []), ...(embs || [])].map((r) => String(r?.produto_id)),
+    );
+    const comPreco = receitasOk
+      ? (produtos || []).filter((p) => Number(p?.preco_venda) > 0 && comReceita.has(String(p?.id))).length
+      : 0;
     // Contagem para o título ao vivo da missão ("Faça 3 preços (1 de 3)").
     // Só com leitura OK (produtos null = erro: não mostra número).
-    if (opts.contagem && typeof opts.contagem === 'object' && Array.isArray(produtos)) opts.contagem.precos = comPreco;
+    if (opts.contagem && typeof opts.contagem === 'object' && Array.isArray(produtos) && receitasOk) opts.contagem.precos = comPreco;
     if (comPreco >= 1) feitas.add('entrada');
     if (comPreco >= 3) feitas.add('tres_precos');
 

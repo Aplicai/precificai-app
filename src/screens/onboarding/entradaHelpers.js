@@ -248,12 +248,29 @@ export function linhasQuantoSomou(somas, preco) {
  * Aviso do preço muito acima do custo (rodada 4, #1): preço maior que 6× o
  * custo dos ingredientes e embalagem. → texto | null.
  */
+// Tour 7 (A49): com 20% de lucro o preço passava de 6× o custo só por pouco
+// (R$ 4,24 para R$ 0,68 de ingredientes) e o aviso aparecia sem o preço estar
+// realmente alto. Agora só avisa quando, além dos 6×, salário + contas +
+// taxas + lucro passam de 85% do preço (sobra menos de 15% para ingredientes).
+const LIMIAR_PRECO_ALTO = 0.85;
+const LUCRO_COMUM = 0.15;
+
 export function avisoPrecoAlto(pilha) {
   const custo = Number(pilha?.custo) || 0;
   const preco = Number(pilha?.preco) || 0;
-  const fixas = Number(pilha?.percentuais?.fixas) || 0;
-  if (!(custo > 0) || !(preco > custo * 6) || !(fixas > 0)) return null;
+  const pcs = pilha?.percentuais || {};
+  const fixas = Number(pcs.fixas) || 0;
+  const lucro = Math.max(0, Number(pcs.lucro) || 0);
+  const temSoma = Number(pcs.soma) > 0;
+  const soma = temSoma ? Number(pcs.soma) : 0;
+  if (!(custo > 0) || !(preco > custo * 6) || !(fixas > 0 || lucro > 0)) return null;
+  if (temSoma && soma < LIMIAR_PRECO_ALTO) return null;
   const pc = Math.round(fixas * 100);
+  // O lucro escolhido é o que estoura: com o lucro comum (15%) não estouraria.
+  if (temSoma && lucro > LUCRO_COMUM && soma - lucro + LUCRO_COMUM < LIMIAR_PRECO_ALTO) {
+    const pl = Math.round(lucro * 100);
+    return `Seu salário e as contas do mês levam ${pc}% de cada venda e o lucro de ${pl}% leva mais ${pl}%. Sobra pouco do preço para os ingredientes, por isso ele ficou bem acima do que você gasta com eles. Escolhendo um lucro menor, o preço baixa.`;
+  }
   return `Seu salário e as contas do mês levam ${pc}% de cada venda, por isso o preço ficou bem acima do que você gasta com ingredientes. Vendendo mais unidades por mês, essa parte se divide mais e o preço baixa.`;
 }
 

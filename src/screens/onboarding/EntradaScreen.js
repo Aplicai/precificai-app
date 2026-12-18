@@ -125,7 +125,14 @@ const lerQtd = (t) => { const n = parseQuantidadeBR(t); return Number.isFinite(n
 // R$: "1.200" é mil e duzentos (lerNum leria 1,2).
 const lerDin = (t) => { const n = parseMoneyBR(t); return Number.isFinite(n) ? n : NaN; };
 // "Brigadeiro" → "brigadeiro" (no meio da frase).
-const nomeMinusculo = (n) => { const t = String(n || 'produto').trim(); return /^[A-ZÀ-Ý]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); };
+// Tour 7 (C25): "Tchó Tchó" virava "tchó Tchó". Nome com outra palavra em
+// maiúscula (nome próprio, marca) ou sigla fica como veio; só o "Brigadeiro"
+// que o app mesmo capitalizou volta para minúscula no meio da frase.
+const nomeMinusculo = (n) => {
+  const t = String(n || 'produto').trim();
+  if (/^[A-ZÀ-Ý]{2}/.test(t) || /\s[A-ZÀ-Ý]/.test(t)) return t;
+  return t.charAt(0).toLowerCase() + t.slice(1);
+};
 
 /** Pilha do preço → a conta do lucro por unidade (entradaHelpers.lucroCobrando). */
 function contaDaPilha(p) {
@@ -547,6 +554,7 @@ export default function EntradaScreen({ navigation, route }) {
   const semProgressoRef = useRef(false);
   const dbRef = useRef(null);
   const segmentoRef = useRef('');
+  const negocioRef = useRef(''); // nome do negócio (mensagem do WhatsApp, tour 7 A59)
   // B02: produtos que a conta já tem (os exemplos do próximo produto não repetem).
   const [feitos, setFeitos] = useState([]);
   const buscaRef = useRef(0);
@@ -605,8 +613,11 @@ export default function EntradaScreen({ navigation, route }) {
       try { db = await getDatabase(); } catch (_) { /* segue: a gravação tenta de novo */ }
       dbRef.current = db;
       try {
-        const rows = db ? await db.getAllAsync('SELECT segmento FROM perfil LIMIT 1') : [];
-        if (Array.isArray(rows) && !isErrorResult(rows)) segmentoRef.current = rows[0]?.segmento || '';
+        const rows = db ? await db.getAllAsync('SELECT segmento, nome_negocio FROM perfil LIMIT 1') : [];
+        if (Array.isArray(rows) && !isErrorResult(rows)) {
+          segmentoRef.current = rows[0]?.segmento || '';
+          negocioRef.current = String(rows[0]?.nome_negocio || '').trim();
+        }
       } catch (_) { /* sem segmento */ }
       try {
         const ps = db ? await db.getAllAsync('SELECT nome FROM produtos') : [];
@@ -978,12 +989,32 @@ export default function EntradaScreen({ navigation, route }) {
     // Tour 6 (B05): a receita que a IA montou vai junto; o formulário da
     // receita base abre com os ingredientes e o rendimento (antes, vazio).
     let prefill = null;
-    if (!id && base?.e && !base.semReceita) {
+    if (!id && !base?.semReceita) {
       try {
         const db = dbRef.current || await getDatabase();
         dbRef.current = db;
-        const r = await ingredientesParaReceitaBase(db, itensDaReceita(base.e));
-        if (r.itens.length) prefill = r;
+        // Tour 7 (B06): "massa de brigadeiro" a heurística local já reconhece
+        // como receita base ANTES da IA (setBase({ pedido }) sem `e`), então
+        // não havia receita para levar e o formulário abria vazio. Sem a
+        // receita em mãos, pede agora (mostra o "montando" enquanto isso).
+        let e = base?.e || null;
+        if (!e) {
+          setPasso('buscando');
+          let sug = null;
+          try {
+            const invocar = (fn, opts) => supabase.functions.invoke(fn, opts);
+            sug = await buscarSugestao({ db, nomeProduto: limpo, segmento: segmentoRef.current, invocar });
+          } catch (_) { sug = null; }
+          setPasso('pedido');
+          const generica = !sug || sug.desconhecido || sug.fonte === 'nicho';
+          if (!generica) e = { receita: { ingredientes: receitaDaSugestao(sug).ingredientes, embalagem: null } };
+        }
+        if (e) {
+          const r = await ingredientesParaReceitaBase(db, itensDaReceita(e));
+          if (r.itens.length) prefill = r;
+          // Ingredientes novos acabaram de ser criados: o formulário relê a lista.
+          try { const { clearQueryCache } = await import('../../database/supabaseDb'); clearQueryCache(); } catch (_) {}
+        }
       } catch (_) { prefill = null; /* abre só com o nome */ }
     }
     trackEvent('EntradaReceitaBase', { content_name: id ? 'abriu' : prefill ? 'criou_ia' : 'criou' });
@@ -2473,7 +2504,7 @@ export default function EntradaScreen({ navigation, route }) {
         <>
           <Pergunta titulo="Como você paga imposto?" sub="Quem é MEI paga um valor fixo por mês, quem tem empresa paga uma parte de cada venda e quem ainda não tem CNPJ fica sem imposto por enquanto." />
           <View style={s.grade}>
-            {op('mei', 'Sim, sou MEI', 'Pago o DAS, um valor fixo todo mês', 'briefcase')}
+            {op('mei', 'Sou MEI', 'Pago o DAS, um valor fixo todo mês', 'briefcase')}
             {op('empresa', 'Tenho empresa, mas não sou MEI', 'Pago uma porcentagem de cada venda', 'file-text')}
             {op('nenhum', 'Ainda não tenho CNPJ', 'Vendo como pessoa física', 'user')}
           </View>
@@ -2633,9 +2664,14 @@ export default function EntradaScreen({ navigation, route }) {
     const temPix = pag.cartao > 0 && pag.cartao < 1;
     const media = taxaEfetiva(pagamentoParaGravar(pag));
     const pct = Math.round(pag.cartao * 100);
+    // Tour 7 (A39×A44): a mesma pergunta do Pix vinha com "Não cobra" já
+    // marcado aqui e sem marcação em "Tudo no Pix". Agora nas duas ela começa
+    // sem marcação e o Continuar espera a resposta (ou uma resposta de antes:
+    // desta tela, do Financeiro ou uma taxa do Pix já marcada).
+    const pixRespondido = !temPix || !!(pag.pixOk || pag.taxaPix > 0 || ui.pixMaqOk || atual?.partes?.pagamento);
     const seguir = () => {
       const p = pagamentoParaGravar({ ...pag, taxaPix: temPix ? pag.taxaPix : 0 });
-      avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) });
+      avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) }, temPix ? { pixMaqOk: true } : {});
     };
     return {
       corpo: (
@@ -2648,8 +2684,8 @@ export default function EntradaScreen({ navigation, route }) {
             <>
               <Text style={[s.rotuloPeq, { marginTop: 22 }]}>Sua conta cobra taxa no Pix?</Text>
               <View style={s.chips}>
-                <ChipToque texto="Não cobra" ativo={!(pag.taxaPix > 0)} onPress={() => mudar({ taxaPix: 0 })} />
-                <ChipToque texto="Cobra" ativo={pag.taxaPix > 0} onPress={() => mudar({ taxaPix: pag.taxaPix > 0 ? pag.taxaPix : 0.01 })} />
+                <ChipToque texto="Não cobra" ativo={pixRespondido && !(pag.taxaPix > 0)} onPress={() => mudar({ taxaPix: 0, pixOk: true })} />
+                <ChipToque texto="Cobra" ativo={pag.taxaPix > 0} onPress={() => mudar({ taxaPix: pag.taxaPix > 0 ? pag.taxaPix : 0.01, pixOk: true })} />
               </View>
               {pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
@@ -2657,7 +2693,7 @@ export default function EntradaScreen({ navigation, route }) {
                   {/* A49: a taxa veio de uma resposta anterior (ex.: "Tudo no Pix"); fica à vista e já está no preço. */}
                   {!edit?.pag ? <Text style={[s.dica, { marginTop: 8 }]}>Você marcou essa taxa antes e ela já está no preço; se o seu banco não cobra Pix, toque em Não cobra.</Text> : null}
                 </View>
-              ) : <Text style={[s.dica, { marginTop: 8 }]}>A maioria dos bancos não cobra Pix de quem vende como pessoa física ou MEI.</Text>}
+              ) : pixRespondido ? <Text style={[s.dica, { marginTop: 8 }]}>A maioria dos bancos não cobra Pix de quem vende como pessoa física ou MEI.</Text> : null}
             </>
           ) : null}
           <View style={[s.infoCartao, { marginTop: 18 }]}>
@@ -2666,7 +2702,7 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
         </>
       ),
-      rodape: <Botao texto="Continuar" icone="arrow-right" onPress={seguir} />,
+      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!pixRespondido} onPress={seguir} />,
     };
   }
 
@@ -2826,7 +2862,7 @@ export default function EntradaScreen({ navigation, route }) {
     const comp = comparacao;
     const perde = comp?.tipo === 'perde';
     const perdaMes = perde ? perdaNoMes(comp.diferenca, qtdMes) : null;
-    const linkZap = linkWhatsAppDoPreco(r.nome || estado.produto, formatCurrency(Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco));
+    const linkZap = linkWhatsAppDoPreco(r.nome || estado.produto, formatCurrency(Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco), { porcao, negocio: negocioRef.current });
     // Produto do cardápio: o preço de hoje ficou gravado; a pessoa escolhe se troca.
     const manter = Number(r.precoManter) > 0 ? Number(r.precoManter) : null;
     const gravado = Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco;
@@ -3126,7 +3162,7 @@ export default function EntradaScreen({ navigation, route }) {
         </View>
       ) : null}
 
-      {ehResultado && !festaFechada ? <Comemoracao key={resultado?.produtoId || 'festa'} /> : null}
+      {ehResultado && !festaFechada ? <Comemoracao key={resultado?.produtoId || 'festa'} queda={0.28} onFim={() => setFestaFechada(true)} /> : null}
       {passo === 'receitaPronta' ? <Comemoracao key="receita" pecas={30} /> : null}
 
       <Modal visible={sair} transparent animationType="fade" onRequestClose={() => setSair(false)}>

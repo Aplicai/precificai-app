@@ -191,3 +191,50 @@ export function calcEconomiaCombo(somaPrecoAvulsoProdutos, precoCombo) {
   const valor = soma - preco;
   return { valor, percentual: valor / soma };
 }
+
+/**
+ * Tour 7 (H20): "O cliente economiza R$ 0,01 (0%)" não ajuda ninguém. Só vale
+ * mostrar a economia a partir de R$ 0,10 E 1%.
+ */
+export function economiaVisivel(eco) {
+  const valor = safeNum(eco && eco.valor);
+  const percentual = safeNum(eco && eco.percentual);
+  return valor >= 0.1 - 1e-9 && percentual >= 0.01 - 1e-9;
+}
+
+/**
+ * Custo (ingredientes) de UMA unidade do combo a partir das linhas gravadas em
+ * `delivery_combo_itens` — usado pela Visão geral do Delivery (tour 7, H38:
+ * os combos não apareciam lá). Mesma regra de DeliveryPrecosScreen: quantidade
+ * na unidade NATIVA do item; produto usa o custo por unidade já calculado.
+ * @param {object} p
+ * @param {Array<{tipo:string,item_id:number,quantidade:number}>} p.itens
+ * @param {Object<number,number>} p.custoProdutoPorId  { produtoId: custo da unidade }
+ * @param {Array} [p.materias]  linhas de materias_primas
+ * @param {Array} [p.preparos]  linhas de preparos
+ * @param {Array} [p.embalagens] linhas de embalagens
+ * @param {Array} [p.adicionais] linhas de delivery_adicionais
+ */
+export function calcCustoComboDosItens({ itens, custoProdutoPorId = {}, materias = [], preparos = [], embalagens = [], adicionais = [] } = {}) {
+  const achar = (lista, id) => (lista || []).find((x) => String(x.id) === String(id));
+  let custo = 0;
+  for (const item of itens || []) {
+    const qtd = safeNum(item.quantidade) || 1;
+    if (item.tipo === 'produto') {
+      custo += safeNum(custoProdutoPorId[item.item_id]) * qtd;
+    } else if (item.tipo === 'materia_prima') {
+      const mp = achar(materias, item.item_id);
+      if (mp) custo += resolveCustoUnitarioItemCombo('materia_prima', mp).custo * qtd;
+    } else if (item.tipo === 'preparo') {
+      const pr = achar(preparos, item.item_id);
+      if (pr) custo += resolveCustoUnitarioItemCombo('preparo', pr).custo * qtd;
+    } else if (item.tipo === 'embalagem') {
+      const em = achar(embalagens, item.item_id);
+      if (em) custo += safeNum(em.preco_unitario) * qtd;
+    } else if (item.tipo === 'adicional') {
+      const ad = achar(adicionais, item.item_id);
+      if (ad) custo += safeNum(ad.custo) * qtd;
+    }
+  }
+  return custo;
+}

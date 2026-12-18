@@ -35,6 +35,20 @@ export function calcPontoEquilibrio({ fixas, variaveisPerc, cmvPerc, perdasPerc 
 }
 
 /**
+ * Tour 7 (D01×D12): "Mínimo por dia" (Home) e "Para não ter prejuízo" (Relatórios)
+ * saíam R$ 107 e R$ 108 (um arredondava, o outro subia). Uma conta só:
+ * PE mensal ÷ 30, em reais inteiros, sempre para CIMA (abaixo disso dá prejuízo).
+ * @param {number} peMensal - resultado de calcPontoEquilibrio
+ * @returns {number} reais inteiros por dia; 0 sem ponto de equilíbrio
+ */
+export function calcMinimoPorDia(peMensal) {
+  const pe = safe(peMensal);
+  if (!(pe > 0)) return 0;
+  // Tira o ruído de ponto flutuante antes do teto (107,0000001 → 107).
+  return Math.ceil(Math.round((pe / 30) * 100) / 100);
+}
+
+/**
  * "Sobra do mês" — resultado operacional estimado.
  *
  *   com produtos: faturamento − fixas − faturamento × (variáveis% + CMV% × (1 + perdas))

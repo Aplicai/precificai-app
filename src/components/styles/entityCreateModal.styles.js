@@ -434,6 +434,9 @@ export const entityCreateModalStyles = StyleSheet.create({
   },
 
   // Picker
+  // Tour 7 (E10): chips numa linha com rolagem lateral.
+  tipoFilterScroll: { flexGrow: 0, marginTop: 6, marginBottom: 6 },
+  tipoFilterRowScroll: { flexDirection: 'row', gap: 4, paddingRight: 8 },
   tipoFilterRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

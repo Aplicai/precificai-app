@@ -22,7 +22,7 @@
  */
 
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, Platform, Switch, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, Platform, Switch, Alert, ActivityIndicator, Keyboard } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
@@ -336,6 +336,20 @@ export default function EntityCreateModal({
   // vazios por ERRO de leitura não podem virar "composição vazia" no salvar.
   const cargaEdicaoFalhouRef = useRef(false);
   const [erro, setErro] = useState(null);
+  // Tour 7 (G05): com o teclado aberto o resultado da busca fica escondido e
+  // o toque "no resultado" caía no Salvar do rodapé — a receita base era
+  // gravada sem ingrediente. No celular o rodapé some enquanto o teclado está
+  // aberto (o voltar do Android só fecha o teclado), e receita base sem
+  // ingrediente pede um segundo toque em Salvar.
+  const [tecladoAberto, setTecladoAberto] = useState(false);
+  const confirmouSemItensRef = useRef(false);
+  useEffect(() => {
+    if (Platform.OS === 'web' || !visible) { setTecladoAberto(false); return undefined; }
+    const a = Keyboard.addListener('keyboardDidShow', () => setTecladoAberto(true));
+    const b = Keyboard.addListener('keyboardDidHide', () => setTecladoAberto(false));
+    return () => { a.remove(); b.remove(); };
+  }, [visible]);
+  useEffect(() => { confirmouSemItensRef.current = false; }, [visible, itens.length]);
   const [loading, setLoading] = useState(false);
 
   // Sessão 28.38: cascata de popups — produto pode abrir modal de preparo
@@ -1718,6 +1732,11 @@ export default function EntityCreateModal({
       }
       // Preço vazio não bloqueia mais: salva o sugerido, ou sem preço (ver precoAoSalvar).
     }
+    if (!isProduto && !isEditing && itens.length === 0 && !confirmouSemItensRef.current) {
+      confirmouSemItensRef.current = true;
+      setErro('A receita base está sem ingredientes. Use a busca para adicionar, ou toque em Salvar de novo para salvar assim.');
+      return;
+    }
     const precoResolvido = isProduto ? resolverPrecoAoSalvar(precoVendaNum, precoSugerido, { texto: precoVenda, editando: !!editId }) : null;
     const precoParaSalvar = precoResolvido ? precoResolvido.preco : precoVendaNum;
     setSaving(true);
@@ -2498,8 +2517,15 @@ export default function EntityCreateModal({
                 inset="modal"
               />
 
+              {/* Tour 7 (E10): uma linha só, com rolagem lateral (quebrava em 2 linhas). */}
               {isProduto && (
-                <View style={styles.tipoFilterRow}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.tipoFilterScroll}
+                  contentContainerStyle={styles.tipoFilterRowScroll}
+                  keyboardShouldPersistTaps="handled"
+                >
                   {[
                     { key: 'todos', label: 'Tudo', icon: 'grid' },
                     { key: 'preparo', label: 'Receitas base', icon: 'pot' },
@@ -2521,7 +2547,7 @@ export default function EntityCreateModal({
                       </TouchableOpacity>
                     );
                   })}
-                </View>
+                </ScrollView>
               )}
 
               {(() => {
@@ -2572,6 +2598,7 @@ export default function EntityCreateModal({
               <Text style={styles.errorText}>{erro}</Text>
             </View>
           )}
+          {!tecladoAberto && (
           <View style={[styles.footer, Platform.OS !== 'web' && { paddingBottom: spacing.md + insets.bottom }]}>
             {/* Bug A fix — botão "Excluir" só visível em modo edição quando a
                 tela mãe passa onRequestDelete. Fica à esquerda, separado dos
@@ -2629,6 +2656,7 @@ export default function EntityCreateModal({
               </Text>
             </TouchableOpacity>
           </View>
+          )}
         </TouchableOpacity>
       </TouchableOpacity>
 

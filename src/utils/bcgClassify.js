@@ -113,19 +113,45 @@ export function explicarItemBCG(item, medianaMargem) {
     return 'Nenhuma venda anotada no mês anterior. Anote quantas unidades vendeu para o ranking dizer o que fazer com ele.';
   }
   const un = `${vendas} un no mês anterior`;
-  const sobra = `sobram ${m}% do preço depois dos ingredientes e da embalagem`;
+  // Tour 7 (H55): "sobram 79% do preço" era lido como lucro (o lucro real, depois
+  // do salário e das contas, é bem menor). Agora fala do que os ingredientes e a
+  // embalagem LEVAM do preço — número correto e que não ilude.
+  const custo = Math.max(0, 100 - m);
+  const custoMedio = Math.max(0, 100 - t);
+  const leva = `ingredientes e embalagem levam ${custo}% do preço`;
   let comparacao;
-  if (m > t) comparacao = `acima da média dos seus produtos (${t}%)`;
-  else if (m < t) comparacao = `abaixo da média dos seus produtos (${t}%)`;
-  else comparacao = `igual à média dos seus produtos (${t}%)`;
+  if (custo < custoMedio) comparacao = `menos que a média dos seus produtos (${custoMedio}%)`;
+  else if (custo > custoMedio) comparacao = `mais que a média dos seus produtos (${custoMedio}%)`;
+  else comparacao = `igual à média dos seus produtos (${custoMedio}%)`;
+  if (item && item.suavizado) {
+    return `Vendeu menos que os outros (${un}); ${leva}, ${comparacao}. Com tão poucos produtos para comparar, ainda não dá para dizer que ele vai mal: acompanhe as vendas nos próximos meses.`;
+  }
   switch (item.classificacao) {
     case 'Estrela':
-      return `Vendeu bem (${un}) e ${sobra}, ${comparacao}. Continue investindo nele!`;
+      return `Vendeu bem (${un}) e ${leva}, ${comparacao}. Continue investindo nele!`;
     case 'Cavalo de Batalha':
-      return `Vendeu bem (${un}), mas ${sobra}, ${comparacao}. Tente reduzir custos ou subir o preço aos poucos.`;
+      return `Vendeu bem (${un}), mas ${leva}, ${comparacao}. Tente reduzir custos ou subir o preço aos poucos.`;
     case 'Quebra-Cabeça':
-      return `Vendeu pouco (${un}), mas ${sobra}, ${comparacao}. Divulgue mais ou crie combos com ele.`;
+      return `Vendeu pouco (${un}), mas ${leva}, ${comparacao}. Divulgue mais ou crie combos com ele.`;
     default:
-      return `Vendeu pouco (${un}) e ${sobra}, ${comparacao}. Vale ajustar a receita ou o preço; se continuar parado, pense em tirar do cardápio.`;
+      return `Vendeu pouco (${un}) e ${leva}, ${comparacao}. Vale ajustar a receita ou o preço; se continuar parado, pense em tirar do cardápio.`;
   }
+}
+
+// Tour 7 (H55): com menos de 4 produtos no ranking, ou com a margem igual à
+// média (arredondada), "Repensar — tirar do cardápio" é duro demais: o produto
+// só "vendeu pouco" porque há 2 para comparar. Marca esses itens como
+// `suavizado` (a tela mostra "Acompanhar" e texto neutro). Não muda a
+// classificação em si (contagens/filtros continuam iguais).
+export const MIN_PRODUTOS_RANKING = 4;
+export function suavizarRankingBCG(items) {
+  const list = items || [];
+  const validos = list.filter((p) => p.precoVenda > 0);
+  const poucos = validos.length < MIN_PRODUTOS_RANKING;
+  const t = Math.round(medianaMargemBCG(list));
+  return list.map((p) => {
+    const ehRepensar = p.classificacao === 'Abacaxi' && classeExibidaBCG(p) === 'Abacaxi';
+    const margemIgual = Math.round(Number(p.margemPerc) || 0) === t;
+    return ehRepensar && (poucos || margemIgual) ? { ...p, suavizado: true } : p;
+  });
 }

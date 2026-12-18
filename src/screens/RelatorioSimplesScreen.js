@@ -11,7 +11,7 @@ import {
 } from '../utils/relatorios';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
-import { calcPontoEquilibrio, calcLucroVendaConfig } from '../utils/breakeven';
+import { calcPontoEquilibrio, calcLucroVendaConfig, calcMinimoPorDia } from '../utils/breakeven';
 import { piorProdutoNoDelivery } from '../utils/deliveryPricing';
 import { custoDelivery, embalagemDeliveryDoProduto, extrairImpostoPercentual } from '../utils/deliveryAdapter';
 import EmptyState from '../components/EmptyState';
@@ -317,6 +317,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           const precoMedio = produtosComPreco.reduce((a, p) => a + p.precoVenda, 0) / produtosComPreco.length;
           pontoEquilibrio = {
             valorDiario: peDiario,
+            valorMensal: peMensal,
             qtdMedia: precoMedio > 0 ? Math.ceil(peDiario / precoMedio) : 0,
           };
         }
@@ -842,13 +843,13 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
               <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>
                 <Text style={styles.miniLabel} numberOfLines={2}>Para não ter prejuízo</Text>
                 <Text style={styles.miniValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {formatCurrency(Math.ceil(data.pontoEquilibrio.valorDiario)).replace(/,00$/, '')}
+                  {`R$ ${formatNumberBR(calcMinimoPorDia(data.pontoEquilibrio.valorMensal), 0)}`}
                   <Text style={styles.miniUnit}>/dia</Text>
                 </Text>
               </View>
             )}
             {data.resumo && data.resumo.fatMedio > 0 && (
-              <View style={[styles.miniBox, { backgroundColor: colors.coral + '1A' }]}>
+              <View style={[styles.miniBox, { backgroundColor: data.resumo.percLucro < 0 ? colors.coral + '1A' : colors.success + '14' }]}>
                 <Text style={styles.miniLabel} numberOfLines={2}>{data.resumo.percLucro >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
                 <Text style={[styles.miniValue, data.resumo.percLucro < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {formatCurrency(Math.round(Math.abs(data.resumo.fatMedio * data.resumo.percLucro))).replace(/,00$/, '')}

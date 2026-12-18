@@ -8,7 +8,7 @@ import { getDatabase } from '../database/database';
 import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR } from '../utils/calculations';
-import { calcSobraMes, calcLucroPorVenda } from '../utils/breakeven';
+import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { categoriaFixa } from '../utils/onboardingV2';
 import { saudacaoHome } from '../utils/saudacao';
 import { getFinanceiroStatus, montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
@@ -597,10 +597,6 @@ export default function HomeScreen({ navigation }) {
   // Home simples (só saudação + Jornada) até 3 produtos com preço, a menos
   // que a pessoa tenha escolhido o painel completo.
   const modoComeco = mostrarInicioSimples({ dadosOk: !loading && !loadError, prodsComPreco: d.prodsComPreco, escolheuPainel });
-  const escolherPainel = () => {
-    setEscolheuPainel(true);
-    AsyncStorage.setItem(CHAVE_PAINEL_ESCOLHIDO, 'true').catch(() => {});
-  };
   // UX audit 09/09 (Fase B, item 16): banner "Configuração do app" só quando
   // falta etapa de núcleo. Só opcionais (Delivery, Preparos, Embalagens)
   // pendentes = sem banner, senão ele nunca chega a 100% pra quem não usa delivery.
@@ -753,7 +749,7 @@ export default function HomeScreen({ navigation }) {
   const mostrarResumo = dadosOk && !pendente && d.prodsComPreco > 0;
   const de100 = Math.round((d.margemMedia || 0) * 100);
   const resumoPositivo = de100 >= 0;
-  const minimoDia = d.pontoEquilibrio > 0 ? d.pontoEquilibrio / 30 : 0;
+  const minimoDia = calcMinimoPorDia(d.pontoEquilibrio);
   const reaisInteiros = (v) => `R$ ${formatNumberBR(Math.round(Math.abs(v)), 0)}`;
   // Rodada 6 (A54/D10): 3 mini-caixas lado a lado, cada uma com fundo claro
   // diferente (verde, amarelo, coral ~10%), rótulo curto em cima e valor
@@ -780,7 +776,7 @@ export default function HomeScreen({ navigation }) {
       rotulo: lucroMes >= 0 ? 'Lucro no mês' : 'Falta no mês',
     },
     {
-      k: 'minimo', icon: 'target', fundo: colors.coral + '1A',
+      k: 'minimo', icon: 'target', fundo: colors.surfaceTint,
       valor: minimoDia > 0 ? (ocultarValores ? 'R$ ••' : reaisInteiros(minimoDia)) : '–',
       cor: colors.text,
       rotulo: 'Mínimo por dia',
@@ -847,13 +843,14 @@ export default function HomeScreen({ navigation }) {
 
   // Atalhos 4×1 (rodada 5, D10): no painel completo E na Home simples (a partir
   // do 1º produto). Todos no mesmo fundo claro do tema com traço primary e
-  // duotone padrão; só o WhatsApp fica no verde dele (#25D366, ícone branco).
+  // duotone padrão, todos iguais (o WhatsApp também, desde o tour 7).
   const atalhos = (
     <View style={simplesStyles.atalhos}>
       {[
         { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
-        { label: 'Compras', a11y: 'Atualizar preços das compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
-        { label: 'WhatsApp', a11y: 'Mandar a tabela de preços no WhatsApp', icon: 'whatsapp', fundo: '#25D366', cor: '#FFFFFF', onPress: () => navigation.navigate('TabelaPrecos') },
+        { label: 'Preços', a11y: 'Atualizar preços das compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
+        // Tour 7 (D01): o verde cheio destoava; agora igual aos outros atalhos.
+        { label: 'WhatsApp', a11y: 'Mandar a tabela de preços no WhatsApp', icon: 'whatsapp', onPress: () => navigation.navigate('TabelaPrecos') },
         { label: 'Relatórios', a11y: 'Relatórios', icon: 'bar-chart-2', onPress: () => abrirFerramenta('Relatorios') },
       ].map((a) => (
         <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.a11y}>
@@ -967,10 +964,12 @@ export default function HomeScreen({ navigation }) {
           {d.totalProdutos > 0 ? atalhos : null}
           {seusProdutos}
           {/* Sem produto com preço o painel não tem o que mostrar (C04: o link
-              parecia quebrado). Aparece a partir do 1º preço. */}
+              parecia quebrado). Aparece a partir do 1º preço.
+              Tour 7 (D23): "Ver painel completo" só trocava a Home de modo
+              (sumia e não tinha volta). Agora abre os Relatórios, com Voltar. */}
           {d.prodsComPreco > 0 ? (
-            <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
-              <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
+            <TouchableOpacity style={inicioStyles.video} onPress={() => abrirFerramenta('Relatorios')} accessibilityRole="button" accessibilityLabel="Ver relatórios do negócio">
+              <Text style={inicioStyles.manualTexto}>Ver relatórios do negócio</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -1252,15 +1251,18 @@ export default function HomeScreen({ navigation }) {
 }
 
 // Topo claro da Home (17/12/2026).
+// Tour 7 (D01/I06): sem fontWeight '700' junto do DMSans-Bold. No Android o
+// par faz o sistema procurar "DMSans-Bold_bold" e cair no Roboto Bold; o peso
+// já vem da própria família (vale mesmo se o wrapper de Text não pegar).
 const topoStyles = StyleSheet.create({
   topo: { backgroundColor: colors.background, paddingHorizontal: spacing.lg, paddingBottom: 4 },
   // Logo discreto: pequeno, em cima, longe do avatar (não parece a foto dela).
   logo: { width: 80, height: 19, marginBottom: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  avatarLetra: { fontSize: 16, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
+  avatarLetra: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.primary },
   ola: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  nome: { fontSize: compact.screenTitle - 2, lineHeight: 23, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  nome: { fontSize: compact.screenTitle - 2, lineHeight: 23, fontFamily: fontFamily.bold, color: colors.text },
 });
 
 // Rodada 5 (regra nº 1): tudo menor na vertical. Cartão de resumo claro,
@@ -1275,7 +1277,7 @@ const simplesStyles = StyleSheet.create({
   resumoNumeros: { flexDirection: 'row', gap: 8 },
   resumoNumero: { flex: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, gap: 4 },
   resumoNumeroTopo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  resumoValor: { fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, fontWeight: '700' },
+  resumoValor: { fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold },
   resumoNumeroRotulo: { flexShrink: 1, fontSize: 12, lineHeight: 15, fontFamily: fontFamily.regular, color: colors.textSecondary },
   atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10 },
   atalho: { flex: 1, alignItems: 'center', gap: 6 },
@@ -1283,7 +1285,7 @@ const simplesStyles = StyleSheet.create({
   atalhoTexto: { fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 2 },
   secao: { marginBottom: 12 },
   secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, paddingBottom: 6 },
-  secaoTitulo: { fontSize: compact.sectionTitle, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  secaoTitulo: { fontSize: compact.sectionTitle, fontFamily: fontFamily.bold, color: colors.text },
   secaoLink: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary },
   produtosCartao: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: compact.cardPadding },
   produto: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, minHeight: 48 },

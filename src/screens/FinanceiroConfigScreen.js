@@ -754,7 +754,13 @@ export default function FinanceiroConfigScreen() {
   const markupDisplay = markupValido ? formatMarkup(markup * (1 + perdasPerc)) : MARKUP_NAO_FECHA;
   // Rodada 5 (H07/H08/H16): sem "multiplicador"; frase com o número de vezes.
   const vezesCusto = markupValido ? (markup * (1 + perdasPerc)).toFixed(1).replace('.', ',') : null;
-  const fraseVezes = vezesCusto ? `Seu preço fica cerca de ${vezesCusto} vezes o custo dos ingredientes.` : MARKUP_NAO_FECHA;
+  // Tour 7 (I08): sem vendas do mês nem custos do mês o "1,2 vezes" saía só do
+  // lucro padrão — número inventado numa conta vazia. Sem esses dados, um
+  // convite neutro no lugar do número.
+  const semDadosVezes = !(faturamentoMedio > 0) || !(totalFixas > 0);
+  const fraseVezes = semDadosVezes
+    ? 'Preencha quanto o negócio vende e os custos do mês para ver quanto o seu preço fica acima do custo.'
+    : vezesCusto ? `Seu preço fica cerca de ${vezesCusto} vezes o custo dos ingredientes.` : MARKUP_NAO_FECHA;
 
   // Custos por venda que não são taxa do cartão/Pix nem imposto (esses têm caixa própria).
   const outrosVariaveis = despesasVariaveis.filter((d) => !categoriaVariavel(d.descricao));
@@ -789,7 +795,7 @@ export default function FinanceiroConfigScreen() {
           >
             <View style={{ flex: 1 }}>
               <Text style={[s.summaryTitle, { marginBottom: 0 }]}>Seu resumo</Text>
-              {markupValido && !resumoAberto && (
+              {markupValido && !semDadosVezes && !resumoAberto && (
                 <Text style={s.summaryHeaderHint}>{fraseVezes}</Text>
               )}
             </View>
@@ -803,7 +809,7 @@ export default function FinanceiroConfigScreen() {
         {/* Rodada 5 (H08): no lugar dos 4 números com %, uma frase e a barra
             "Do que é feito seu preço" (de cada R$ 100). */}
         <View style={s.vezesRow}>
-          <Text style={[s.vezesText, !markupValido && { color: colors.error }]}>{fraseVezes}</Text>
+          <Text style={[s.vezesText, !markupValido && !semDadosVezes && { color: colors.error }]}>{fraseVezes}</Text>
           <InfoTooltip
             title="De onde vem esse número"
             text={'Seu preço paga os ingredientes, as perdas, as contas do mês (com o seu salário), as taxas de cada venda e o lucro do negócio.\n\nPor isso ele fica algumas vezes maior que o custo dos ingredientes.'}
@@ -838,9 +844,9 @@ export default function FinanceiroConfigScreen() {
           // Rodada 6 (H02): menos junto. Uma linha com o % e o selo, e embaixo
           // 3 mini-caixas claras (rótulo curto em cima, valor embaixo).
           const minis = [
-            { k: 'contas', rotulo: 'Contas', valor: sc.contas, fundo: colors.success + '14' },
+            { k: 'contas', rotulo: 'Contas', valor: sc.contas, fundo: colors.surfaceTint },
             { k: 'salario', rotulo: 'Seu salário', valor: sc.salario, fundo: colors.yellowPale + '80' },
-            { k: 'vendas', rotulo: 'Vendas', valor: faturamentoMedio, fundo: colors.coral + '1A' },
+            { k: 'vendas', rotulo: 'Vendas', valor: faturamentoMedio, fundo: colors.success + '14' }, // tour 7 (H03): rosa só para negativo
           ];
           return (
             <View style={s.saudeWrap}>
@@ -924,7 +930,7 @@ export default function FinanceiroConfigScreen() {
       <View style={s.markupPreview}>
         <Icon name="zap" size={13} color={colors.accent} />
         <Text style={s.markupPreviewText}>
-          <Text style={{ color: markupValido ? colors.text : colors.error }}>{fraseVezes}</Text>
+          <Text style={{ color: markupValido || semDadosVezes ? colors.text : colors.error }}>{fraseVezes}</Text>
         </Text>
       </View>
     );

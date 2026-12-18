@@ -61,10 +61,24 @@ export function perdaNoMes(diferencaPorVenda, vendasNoMes) {
   return Math.round(d * q * 100) / 100;
 }
 
-/** Link do WhatsApp com o preço pronto (a pessoa escolhe o contato). */
-export function linkWhatsAppDoPreco(nome, precoFormatado) {
+/**
+ * Mensagem curta do preço para o cliente (tour 7, A59: antes ia só
+ * "Brigadeiro 25 g: R$ 3,27", com cara de rascunho). O telefone não entra:
+ * a mensagem já sai do WhatsApp da própria pessoa.
+ */
+export function mensagemWhatsAppDoPreco(nome, precoFormatado, { porcao = 'unidade', negocio = '' } = {}) {
   const n = String(nome || '').trim();
   const p = String(precoFormatado || '').trim();
   if (!n || !p) return null;
-  return `https://wa.me/?text=${encodeURIComponent(`${n}: ${p}`)}`;
+  const por = String(porcao || '').trim() || 'unidade';
+  const neg = String(negocio || '').trim();
+  const fim = neg ? `Encomendas com ${neg}, é só me chamar aqui.` : 'Para encomendar, é só me chamar aqui.';
+  return `Olá! ${n} por ${p} cada ${por}. ${fim}`;
+}
+
+/** Link do WhatsApp com o preço pronto (a pessoa escolhe o contato). */
+export function linkWhatsAppDoPreco(nome, precoFormatado, opcoes) {
+  const msg = mensagemWhatsAppDoPreco(nome, precoFormatado, opcoes);
+  if (!msg) return null;
+  return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }

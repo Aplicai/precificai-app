@@ -11,7 +11,7 @@
  * Sem React/RN pra rodar em `npm test`.
  */
 
-import { parseQuantidadeBR, getTipoUnidade, formatCurrency } from './calculations';
+import { parseQuantidadeBR, getTipoUnidade, formatCurrency, calcPrecoBase } from './calculations';
 
 /** Unidade inicial de um ingrediente NOVO (antes era 'g'). */
 export const UNIDADE_PADRAO_NOVO = 'kg';
@@ -37,7 +37,43 @@ export function deveAbrirPerda(quantidadeBruta, quantidadeLiquida) {
   const ql = toNum(quantidadeLiquida);
   if (qb == null || ql == null) return false;
   if (qb <= 0 || ql <= 0) return false;
-  return Math.abs(qb - ql) > 1e-9;
+  // Tour 7 (F10): sobra MAIOR ou igual ao comprado não é perda (era um valor
+  // velho que não acompanhou o "Comprei") — o toggle fica fechado.
+  return ql < qb - 1e-9;
+}
+
+/**
+ * Tour 7 (F04–F10): quantidade que entra no preço. Sem perda marcada (sobra
+ * vazia) = tudo que comprou (aproveitamento 100%). A sobra nunca passa do
+ * comprado (valor velho de 1000 g com "Comprei 500 g" virava R$ 18,99/kg).
+ * Retorna null se o comprado não for válido.
+ */
+export function quantidadeAproveitada(quantidadeBruta, quantidadeLiquida, temPerda = true) {
+  const qb = toNum(quantidadeBruta);
+  if (qb == null || qb <= 0) return null;
+  if (!temPerda) return qb;
+  const ql = toNum(quantidadeLiquida);
+  if (ql == null || ql <= 0) return qb;
+  return Math.min(ql, qb);
+}
+
+/** true quando a sobra digitada passa do que foi comprado. */
+export function sobraMaiorQueCompra(quantidadeBruta, quantidadeLiquida) {
+  const qb = toNum(quantidadeBruta);
+  const ql = toNum(quantidadeLiquida);
+  return qb != null && ql != null && qb > 0 && ql > qb + 1e-9;
+}
+
+/**
+ * Preço por kg / litro / unidade a partir da frase "Comprei [quantidade]
+ * [unidade] por R$ [valor]" (+ sobra, se tiver perda). 0 se faltar dado.
+ *   2 kg por 18,99 → 9,495 · 500 g por 18,99 → 37,98 · 12 un por 18 → 1,50
+ */
+export function precoDaCompra({ quantidade, unidade, valor, sobra = null, temPerda = true }) {
+  const q = quantidadeAproveitada(quantidade, sobra, temPerda && unidade !== 'un');
+  const v = typeof valor === 'number' ? valor : toNum(valor);
+  if (q == null || v == null || v <= 0) return 0;
+  return calcPrecoBase(v, q, unidade);
 }
 
 /** "por kg" / "por litro" / "por unidade" conforme o tipo da unidade. */

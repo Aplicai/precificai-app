@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -1332,7 +1333,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
             error={errors.preco_venda}
             errorText="Informe o preço de venda"
-            style={{ maxWidth: 160 }}
+            inputStyle={{ maxWidth: 160 }}
           />
           {configStatus === 'erro' && (
             <Text style={styles.precoHint} accessibilityRole="alert">
@@ -1395,13 +1396,19 @@ export default function ProdutoFormScreen({ route, navigation }) {
               {/* Rodada 5 (E09): de um olhar, para onde vai o preço. Ingredientes,
                   perdas, contas, taxas e lucro somam o preço (barras finas). */}
               <Text style={styles.paraOndeTitulo}>Para onde vão os {formatCurrency(precoVenda)}{noSugerido ? ' do preço sugerido' : ''}</Text>
-              {[
-                { rotulo: 'Ingredientes e embalagem', valor: custoUnitario, cor: colors.coral },
-                ...(perdasValor > 0 ? [{ rotulo: 'Perdas', valor: perdasValor, cor: colors.warning }] : []),
-                { rotulo: 'Contas do mês e seu salário', valor: despFixasValor, cor: colors.accent },
-                { rotulo: 'Taxas de cada venda', valor: despVarValor, cor: colors.purple },
-                { rotulo: lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo', valor: lucroLiquido, cor: lucroLiquido >= 0 ? colors.primary : colors.error, forte: true },
-              ].map((l) => (
+              {(() => {
+                const partes = [
+                  { rotulo: 'Ingredientes e embalagem', valor: custoUnitario, cor: colors.coral },
+                  ...(perdasValor > 0 ? [{ rotulo: 'Perdas', valor: perdasValor, cor: colors.warning }] : []),
+                  { rotulo: 'Contas do mês e seu salário', valor: despFixasValor, cor: colors.accent },
+                  { rotulo: 'Taxas de cada venda', valor: despVarValor, cor: colors.purple },
+                  { rotulo: lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo', valor: lucroLiquido, cor: lucroLiquido >= 0 ? colors.primary : colors.error, forte: true, fixo: true },
+                ];
+                // Tour 7 (E03): as partes exibidas somam exatamente o preço
+                // (o centavo do arredondamento vai para a maior parte, nunca o lucro).
+                const ajustados = partesQueSomamOTotal(partes, precoVenda);
+                return partes.map((l, i) => ({ ...l, valor: ajustados[i] }));
+              })().map((l) => (
                 <View key={l.rotulo} style={styles.paraOndeLinha}>
                   <View style={styles.custoRow}>
                     <Text style={[styles.custoLabel, l.forte && { color: colors.text, fontWeight: '600' }]}>{l.rotulo}</Text>
@@ -1506,7 +1513,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               onChangeText={(v) => setForm(p => ({ ...p, rendimento_unidades: v }))}
               keyboardType="decimal-pad"
               placeholder="Ex: 10"
-              style={{ maxWidth: 120 }}
+              inputStyle={{ maxWidth: 120 }}
             />
           ) : (
             <InputField
@@ -1515,7 +1522,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               onChangeText={(v) => setForm(p => ({ ...p, rendimento_total: v }))}
               keyboardType="decimal-pad"
               placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
-              style={{ maxWidth: 120 }}
+              inputStyle={{ maxWidth: 120 }}
             />
           )}
 

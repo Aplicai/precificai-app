@@ -833,7 +833,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       <View style={styles.headerBar}>
         <View style={styles.searchSortRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder="Buscar ingrediente..." />
+            <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder="Buscar" accessibilityLabel="Buscar ingrediente" />
           </View>
           {botaoFiltrar}
           {botaoImportarNota}

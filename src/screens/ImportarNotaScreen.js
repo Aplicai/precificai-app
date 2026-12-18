@@ -14,7 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, Modal, StyleSheet,
-  ActivityIndicator, Platform, Alert,
+  ActivityIndicator, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
@@ -105,6 +105,8 @@ export default function ImportarNotaScreen({ navigation }) {
   const [salvando, setSalvando] = useState(false);
   const [resultado, setResultado] = useState(null); // { atualizados, criados, falhas: [linha] }
   const salvandoRef = useRef(false);
+  // Tour 7 (F19): ação de voltar segurada enquanto a janela "Sair sem salvar?" está aberta.
+  const [saidaPendente, setSaidaPendente] = useState(null);
   const vivoRef = useRef(true);
   const listaRef = useRef(null);
   // App instalado: o rodapé "Salvar N itens" fica acima da barra de gestos.
@@ -118,14 +120,8 @@ export default function ImportarNotaScreen({ navigation }) {
     const sair = navigation.addListener('beforeRemove', (e) => {
       if (salvandoRef.current) { e.preventDefault(); return; }
       e.preventDefault();
-      Alert.alert(
-        'Sair sem salvar?',
-        'Os itens lidos da nota ainda não foram salvos. Se sair agora, vai precisar ler a nota de novo.',
-        [
-          { text: 'Continuar conferindo', style: 'cancel' },
-          { text: 'Sair sem salvar', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) },
-        ]
-      );
+      // Tour 7 (F19): janela própria do app (era o diálogo do Android, botões em CAIXA ALTA).
+      setSaidaPendente(e.data.action);
     });
     return sair;
   }, [navigation, passo]);
@@ -464,7 +460,7 @@ export default function ImportarNotaScreen({ navigation }) {
                 {nNovos ? (
                   <TouchableOpacity style={styles.criarTodos} onPress={() => setLinhas((ls) => aplicarCriarTodos(ls))} accessibilityRole="button">
                     <Icon name="plus" size={14} color={colors.primary} />
-                    <Text style={styles.criarTodosTexto}>Cadastrar os {nNovos === 1 ? '1 item novo' : `${nNovos} itens novos`}</Text>
+                    <Text style={styles.criarTodosTexto}>{nNovos === 1 ? 'Cadastrar 1 item novo' : `Cadastrar os ${nNovos} itens novos`}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -621,6 +617,35 @@ export default function ImportarNotaScreen({ navigation }) {
         </ScrollView>
       ) : null}
 
+      <Modal visible={saidaPendente != null} transparent animationType="fade" onRequestClose={() => setSaidaPendente(null)}>
+        <Pressable style={styles.sairFundo} onPress={() => setSaidaPendente(null)} accessibilityLabel="Fechar">
+          <Pressable style={styles.sairCaixa} onPress={() => {}}>
+            <Text style={styles.sairTitulo} accessibilityRole="header">Sair sem salvar?</Text>
+            <Text style={styles.sairTexto}>Os itens lidos da nota ainda não foram salvos. Se sair agora, vai precisar ler a nota de novo.</Text>
+            <Pressable
+              style={({ pressed }) => [styles.sairBotao, pressed && { opacity: 0.85 }]}
+              onPress={() => setSaidaPendente(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Continuar conferindo"
+            >
+              <Text style={styles.sairBotaoTexto}>Continuar conferindo</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.sairCancelar, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                const acao = saidaPendente;
+                setSaidaPendente(null);
+                if (acao) navigation.dispatch(acao);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Sair sem salvar"
+            >
+              <Text style={styles.sairSemSalvarTexto}>Sair sem salvar</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <Modal visible={picker != null} transparent animationType="fade" onRequestClose={() => setPicker(null)}>
         <TecladoNoModal>
         <Pressable style={styles.fundo} onPress={() => setPicker(null)} accessibilityRole="button" accessibilityLabel="Fechar">
@@ -731,6 +756,14 @@ const styles = StyleSheet.create({
   itemNome: { flex: 1, minWidth: 0, fontSize: compact.body, fontFamily: fontFamily.semiBold, color: colors.text },
   itemSub: { fontSize: compact.small + 1, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
   dica: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.warningDark },
+  sairFundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  sairCaixa: { width: '100%', maxWidth: 380, backgroundColor: '#fff', borderRadius: 16, padding: 20, alignItems: 'center' },
+  sairTitulo: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' },
+  sairTexto: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: 6, marginBottom: 18 },
+  sairBotao: { alignSelf: 'stretch', minHeight: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  sairBotaoTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: '#fff' },
+  sairCancelar: { alignSelf: 'stretch', minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  sairSemSalvarTexto: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.error },
   chipAlerta: { borderColor: colors.warning, backgroundColor: colors.yellow + '26', borderStyle: 'solid' },
   confirmar: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
   criarTodos: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: compact.buttonSecondaryHeight, marginTop: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: compact.radius, backgroundColor: colors.surface },

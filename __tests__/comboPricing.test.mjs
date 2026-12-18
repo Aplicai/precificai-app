@@ -14,6 +14,7 @@ import {
   calcMargemLiquidaCombo,
   calcSomaPrecoAvulsoProdutos,
   calcEconomiaCombo,
+  economiaVisivel,
 } from '../src/utils/comboPricing.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `esperado ${b}, obtido ${a}`);
@@ -165,4 +166,13 @@ test('calcEconomiaCombo: sem produtos com preço avulso (ex: combo só de ingred
   const eco = calcEconomiaCombo(0, 25);
   assert.equal(eco.valor, 0);
   assert.equal(eco.percentual, 0);
+});
+
+test('economiaVisivel: esconde economia de centavos ou abaixo de 1% (tour 7, H20)', () => {
+  assert.equal(economiaVisivel(calcEconomiaCombo(9.19, 9.18)), false); // R$ 0,01 (0%)
+  assert.equal(economiaVisivel(calcEconomiaCombo(100, 99.5)), false); // R$ 0,50 mas 0,5%
+  assert.equal(economiaVisivel(calcEconomiaCombo(5, 4.95)), false); // 1%, mas só R$ 0,05
+  assert.equal(economiaVisivel(calcEconomiaCombo(10, 9.85)), true); // R$ 0,15 (2%)
+  assert.equal(economiaVisivel(calcEconomiaCombo(32, 25)), true);
+  assert.equal(economiaVisivel(calcEconomiaCombo(20, 25)), false);
 });

@@ -13,7 +13,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum } from '../utils/calculations';
-import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, SEM_VENDAS } from '../utils/bcgClassify';
+import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, suavizarRankingBCG, SEM_VENDAS } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
 import { custosDosCombos } from '../utils/combosCusto';
@@ -66,7 +66,16 @@ CLASSIFICATIONS[SEM_VENDAS] = {
   acao: 'Anotar vendas',
   short: 'Sem vendas',
 };
-const cfgDe = (p) => CLASSIFICATIONS[classeExibidaBCG(p)] || CLASSIFICATIONS['Abacaxi'];
+// Tour 7 (H55): "Repensar" com poucos produtos ou margem igual à média vira
+// "Acompanhar" (neutro) — ver suavizarRankingBCG.
+const CFG_ACOMPANHAR = {
+  icon: 'eye', label: 'Acompanhar', emoji: '',
+  bg: '#FFFFFF', border: '#90A4AE', color: '#5F706E',
+  desc: 'Vendeu menos que os outros, mas ainda há poucos dados para julgar.',
+  acao: 'Acompanhar as vendas',
+  short: 'Acompanhar',
+};
+const cfgDe = (p) => (p && p.suavizado ? CFG_ACOMPANHAR : (CLASSIFICATIONS[classeExibidaBCG(p)] || CLASSIFICATIONS['Abacaxi']));
 
 // Mapeia a chave interna de classificação (PT gastronômico) para a chave aceita
 // pelo BCGQuadranteModal (semântica BCG). Isso desacopla o domínio (nomes
@@ -373,7 +382,7 @@ export default function MatrizBCGScreen({ navigation }) {
       // testável (src/utils/bcgClassify.js). FIX sessão atual: classifica por
       // `qtdVendida` (mês de referência que o usuário digita/vê) — antes lia o
       // mês -2 (`qtdVendidaRanking`) e ignorava as vendas recém-cadastradas.
-      setProdutos(classificarMatrizBCG(result));
+      setProdutos(suavizarRankingBCG(classificarMatrizBCG(result)));
     } catch (e) {
       console.error('[MatrizBCG.loadData]', e);
       setLoadError('Não foi possível carregar a análise. Verifique seus dados e tente novamente.');

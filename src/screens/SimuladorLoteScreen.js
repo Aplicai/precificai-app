@@ -26,7 +26,8 @@ import {
 import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao } from '../utils/deliveryPricing';
 import { calcularPrecoBalcao } from '../utils/precificacao';
 import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
-import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
+import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo } from '../utils/deliveryAdapter';
+import { calcCustoComboDosItens } from '../utils/comboPricing';
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
 import usePlan from '../hooks/usePlan';
@@ -63,6 +64,12 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
   const temDelivery = hasFeature('delivery');
   const [upgradeModal, setUpgradeModal] = useState(null);
   function abrirSimulacao(produtoId, plataformaId) {
+    // Tour 7 (H38): combo não tem simulação por produto — o preço dele se
+    // ajusta na tela Combos.
+    if (String(produtoId).startsWith('combo-')) {
+      navigation.navigate('CombosScreen');
+      return;
+    }
     if (!temDelivery) {
       setUpgradeModal({
         requiredPlan: 'pro',
@@ -142,6 +149,16 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
         // SQL só aceita UM join por query, então resolvemos o preço em JS.
         db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens').catch(() => []),
       ]);
+      // Tour 7 (H38/H47): combos também entram na Visão geral (a tela Combos
+      // promete isso). Consultas à parte e tolerantes a erro: um combo com
+      // problema não pode esconder a lista de produtos.
+      const [combosList, comboItens, materiasList, preparosList, adicionaisList] = await Promise.all([
+        db.getAllAsync('SELECT * FROM delivery_combos ORDER BY nome').catch(() => []),
+        db.getAllAsync('SELECT * FROM delivery_combo_itens').catch(() => []),
+        db.getAllAsync('SELECT id, nome, preco_por_kg, unidade_medida FROM materias_primas').catch(() => []),
+        db.getAllAsync('SELECT id, nome, custo_por_kg, unidade_medida FROM preparos').catch(() => []),
+        db.getAllAsync('SELECT * FROM delivery_adicionais').catch(() => []),
+      ]);
       const embsById = {};
       (embsCatalogo || []).forEach(e => { embsById[e.id] = e; });
       // Mapa { `produtoId-platformaId`: preco }
@@ -183,7 +200,33 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
         };
       });
 
-      setProdutos(linhas);
+      const custoProdutoPorId = {};
+      const embDeliveryPorProduto = {};
+      linhas.forEach((l) => { custoProdutoPorId[l.id] = l.cmv; embDeliveryPorProduto[l.id] = l.embDeliveryCusto; });
+      const itensPorCombo = {};
+      (Array.isArray(comboItens) ? comboItens : []).forEach((i) => { (itensPorCombo[i.combo_id] = itensPorCombo[i.combo_id] || []).push(i); });
+      const linhasCombo = (Array.isArray(combosList) ? combosList : []).map((combo) => {
+        const itens = itensPorCombo[combo.id] || [];
+        const cmv = calcCustoComboDosItens({
+          itens, custoProdutoPorId,
+          materias: materiasList, preparos: preparosList, embalagens: embsCatalogo, adicionais: adicionaisList,
+        });
+        const embCombo = embalagemDeliveryDoCombo({
+          combo, itens, embalagens: embsCatalogo || [],
+          custoEmbDeliveryDoProduto: (id) => embDeliveryPorProduto[id],
+        });
+        return {
+          id: `combo-${combo.id}`,
+          nome: combo.nome,
+          cmv,
+          cmvDelivery: cmv + safeNum(embCombo.custo),
+          embDeliveryCusto: safeNum(embCombo.custo),
+          precoVendaBalcao: safeNum(combo.preco_venda),
+          tipo: 'combo',
+        };
+      });
+
+      setProdutos([...linhas, ...linhasCombo]);
       setPlataformas(plats || []);
       setPrecosCadastrados(ppdMap);
     } catch (e) {
@@ -306,8 +349,8 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
 
         {/* Auditoria 12/2026: comissão em branco (Keeta, plataforma nova) → "—" na tabela. */}
         {plataformas.some(comissaoPendente) && (
-          <Text style={{ fontSize: 12, lineHeight: 17, color: colors.error, fontFamily: fontFamily.regular, marginBottom: 6 }}>
-            Preencha a comissão de {plataformas.filter(comissaoPendente).map((p) => p.plataforma).join(', ')} na aba Plataformas para ver os preços.
+          <Text style={{ fontSize: 12, lineHeight: 17, color: colors.warningDark, fontFamily: fontFamily.medium, marginBottom: 6 }}>
+            Falta a comissão na aba Plataformas para ver os preços: {plataformas.filter(comissaoPendente).map((p) => p.plataforma).join(', ')}.
           </Text>
         )}
 
@@ -344,8 +387,12 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
                 no balcão e o preço lá. Saíram custo, % e a "margem atual"
                 (era a sobra depois dos ingredientes, não o lucro). Tocar abre
                 a simulação daquele produto, por isso o chevron. */}
-            {linhasCalculadas.map(linha => (
-              <View key={linha.prod.id} style={styles.cardMobile}>
+            {linhasCalculadas.map((linha, idx) => (
+              <React.Fragment key={linha.prod.id}>
+              {linha.prod.tipo === 'combo' && linhasCalculadas[idx - 1]?.prod.tipo !== 'combo' && (
+                <Text style={styles.grupoTitulo}>Combos</Text>
+              )}
+              <View style={styles.cardMobile}>
                 <Text style={styles.cardMobileNome} numberOfLines={2}>{linha.prod.nome}</Text>
                 {linha.plataformaCells.map(({ plat, sugMantemMargem }) => {
                   const okMantem = sugMantemMargem?.validacao?.ok && Number.isFinite(sugMantemMargem?.preco) && sugMantemMargem.preco > 0;
@@ -370,13 +417,16 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
                             {` para ganhar o mesmo ${formatCurrency(linha.lucroLiqBalcaoReais)}`}
                           </Text>
                         ) : null}
-                        {meuPreco > 0 ? `\nHoje você cobra ${formatCurrency(meuPreco)} lá` : `\nToque para colocar o seu preço no ${plat.plataforma}`}
+                        {linha.prod.tipo === 'combo'
+                          ? '\nToque para ajustar o preço do combo em Combos'
+                          : meuPreco > 0 ? `\nHoje você cobra ${formatCurrency(meuPreco)} lá` : `\nToque para colocar o seu preço lá`}
                       </Text>
                       <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                     </TouchableOpacity>
                   );
                 })}
               </View>
+              </React.Fragment>
             ))}
           </View>
         ) : (
@@ -617,6 +667,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: 12, paddingVertical: 8,
   },
+  grupoTitulo: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, marginTop: 8, marginBottom: -2 },
   cardMobileNome: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   cardMobileBalcao: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
   cardMobileLinha: {

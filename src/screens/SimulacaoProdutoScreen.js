@@ -14,6 +14,7 @@
  *   4. Botão "Salvar como meu preço delivery" → persiste em produto_preco_delivery
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from '../components/Icon';
@@ -249,7 +250,10 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
       const rot = ROTULO_PARTE[p.chave];
       if (rot) linhas.push({ chave: p.chave, valor: p.valor, texto: rot(p) });
     });
-    return linhas;
+    // Tour 7 (H45): partes + "Sobra de lucro" somam exatamente o preço digitado
+    // (o centavo do arredondamento vai para a maior parte, nunca o lucro).
+    const ajustados = partesQueSomamOTotal([...linhas, { valor: lucroLiquido, fixo: true }], numEscolhido);
+    return linhas.map((l, i) => ({ ...l, valor: ajustados[i] }));
   })();
   // Comissão em branco (Keeta, plataforma nova): sem conta até preencher.
   const comissaoEmBranco = comissaoPendente(plat);
@@ -275,8 +279,8 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         </Text>
 
         {comissaoEmBranco && (
-          <Text style={[styles.subtitle, { color: colors.error }]}>
-            Preencha a comissão do {nomePlat} em Delivery › Plataformas para ver as sugestões.
+          <Text style={[styles.subtitle, { color: colors.warningDark }]}>
+            Falta a comissão de {nomePlat} em Delivery › Plataformas para ver as sugestões.
           </Text>
         )}
         <Text style={styles.sectionTitle}>Toque numa sugestão para usar</Text>

@@ -33,7 +33,10 @@ export const DURACAO_CONFETE = 1200;
 const CORES = ['#00c9a7', '#e3b842', '#004d47', '#ea8262', '#72dbd3', '#f8db89', '#ffffff'];
 const NATIVO = Platform.OS !== 'web';
 
-export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim }) {
+// Tour 7 (A51): `queda` = fração da altura da tela que o confete percorre.
+// Na tela do resultado ele parava em cima do campo "Quanto você cobra hoje";
+// lá a queda é curta (só sobre o topo) e o confete sai ao terminar.
+export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim, queda = 0.6 }) {
   const { width, height } = useWindowDimensions();
   const reduzir = useReduzirMovimento();
   // Só anima quando sabe que pode (evita um flash de confete para quem pediu menos movimento).
@@ -84,7 +87,7 @@ export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim
             backgroundColor: p.cor,
             opacity: p.v.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
             transform: [
-              { translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] }) },
+              { translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, height * queda] }) },
               { translateX: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, p.deriva] }) },
               { rotate: p.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.giro}deg`] }) },
             ],

@@ -128,6 +128,8 @@ function fakeDb(t) {
       if (sql.includes('delivery_produtos')) return t.deliveryProdutos || [];
       if (sql.includes('FROM perfil')) return t.perfil || [];
       if (sql.includes('materias_primas')) return t.insumos || [];
+      // Receita: por padrão todo produto tem (tour 7 C29: sem receita não conta).
+      if (sql.includes('produto_ingredientes')) return t.receita || (t.produtos || []).map((p) => ({ produto_id: p.id }));
       return [];
     },
   };
@@ -165,6 +167,17 @@ test('missoesDerivadas: leitura com erro não marca nada', async () => {
   const db = { async getAllAsync() { throw new Error('rede'); } };
   assert.equal((await missoesDerivadas(db, { conferirPeloDado: true })).size, 0);
   assert.equal((await missoesDerivadas(null)).size, 0);
+});
+
+test('missoesDerivadas: produto com preço mas SEM receita (cardápio importado) não conta como preço feito', async () => {
+  const produtos = Array.from({ length: 34 }, (_, i) => ({ id: i + 1, preco_venda: 20 }));
+  const contagem = {};
+  const nada = await missoesDerivadas(fakeDb({ produtos, receita: [] }), { contagem });
+  assert.equal(nada.has('entrada'), false);
+  assert.equal(nada.has('tres_precos'), false);
+  assert.equal(contagem.precos, 0);
+  const um = await missoesDerivadas(fakeDb({ produtos, receita: [{ produto_id: 7 }, { produto_id: 7 }] }));
+  assert.deepEqual([...um], ['entrada']);
 });
 
 test('progressoJornada: X de 5 e a próxima; delivery feito antes não conta', () => {

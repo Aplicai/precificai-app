@@ -248,6 +248,12 @@ function PerfilNormal({ navigation, route }) {
   const [avatarUri, setAvatarUri] = useState(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState(null);
+  // Tour 7 (H72): "Seu nome" e "Cidade" da 1ª tela (NegocioSetup) ficam no
+  // user_metadata (a tabela `perfil` não tem essas colunas). Aqui dá para ver
+  // e corrigir; grava no cadastro 800 ms depois de parar de digitar.
+  const [pessoa, setPessoa] = useState({ dono: '', cidade: '' });
+  const pessoaTimerRef = useRef(null);
+  const pessoaPendenteRef = useRef(null);
   const saveTimerRef = useRef(null);
   // Dados digitados que ainda esperam o autosave (600 ms). null = nada pendente.
   const pendenteRef = useRef(null);
@@ -258,7 +264,13 @@ function PerfilNormal({ navigation, route }) {
     useCallback(() => {
       loadPerfil();
       loadAvatar();
+      loadPessoa();
       return () => {
+        if (pessoaTimerRef.current) clearTimeout(pessoaTimerRef.current);
+        pessoaTimerRef.current = null;
+        const pessoaPendente = pessoaPendenteRef.current;
+        pessoaPendenteRef.current = null;
+        if (pessoaPendente) salvarPessoa(pessoaPendente);
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
         // Saiu da tela antes dos 600 ms: grava o que foi digitado (antes se perdia).
@@ -361,6 +373,48 @@ function PerfilNormal({ navigation, route }) {
       setLoadError('Não foi possível carregar seu perfil. Toque para tentar de novo.');
     }
     setLoaded(true);
+  }
+
+  function loadPessoa() {
+    const m = user?.user_metadata || {};
+    const dono = [m.full_name, m.name].find((v) => typeof v === 'string' && v.trim() && !v.includes('@'));
+    setPessoa({ dono: dono ? dono.trim() : '', cidade: typeof m.cidade === 'string' ? m.cidade : '' });
+  }
+
+  async function salvarPessoa(dados) {
+    try {
+      const m = user?.user_metadata || {};
+      const mudou = {};
+      const dono = String(dados.dono || '').trim();
+      const cidade = String(dados.cidade || '').trim();
+      if (dono && dono !== m.full_name) mudou.full_name = dono;
+      if (cidade !== (m.cidade || '')) mudou.cidade = cidade;
+      if (!Object.keys(mudou).length) return;
+      setSaveStatus('saving');
+      const { error } = await supabase.auth.updateUser({ data: mudou });
+      if (error) throw error;
+      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus(null), 1500);
+    } catch (e) {
+      console.error('[Perfil.salvarPessoa]', e);
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus(null), 3500);
+    }
+  }
+
+  function updatePessoa(key, value) {
+    setPessoa((p) => {
+      const nova = { ...p, [key]: value };
+      pessoaPendenteRef.current = nova;
+      return nova;
+    });
+    if (pessoaTimerRef.current) clearTimeout(pessoaTimerRef.current);
+    pessoaTimerRef.current = setTimeout(() => {
+      pessoaTimerRef.current = null;
+      const dados = pessoaPendenteRef.current;
+      pessoaPendenteRef.current = null;
+      if (dados) salvarPessoa(dados);
+    }, 800);
   }
 
   function updateField(key, value) {
@@ -596,6 +650,21 @@ function PerfilNormal({ navigation, route }) {
 
         {!isSetup && (
           <View style={styles.field}>
+            <Text style={styles.label}>Seu nome</Text>
+            <TextInput
+              style={styles.input}
+              value={pessoa.dono}
+              onChangeText={(v) => updatePessoa('dono', v)}
+              placeholder="Ex.: Maria"
+              placeholderTextColor={colors.placeholder}
+              autoCapitalize="words"
+              accessibilityLabel="Seu nome"
+            />
+          </View>
+        )}
+
+        {!isSetup && (
+          <View style={styles.field}>
             <Text style={styles.label}>O que você vende</Text>
             <TextInput
               style={styles.input}
@@ -619,6 +688,21 @@ function PerfilNormal({ navigation, route }) {
               placeholder="(00) 00000-0000"
               placeholderTextColor={colors.placeholder}
               keyboardType="phone-pad"
+            />
+          </View>
+        )}
+
+        {!isSetup && (
+          <View style={styles.field}>
+            <Text style={styles.label}>Cidade</Text>
+            <TextInput
+              style={styles.input}
+              value={pessoa.cidade}
+              onChangeText={(v) => updatePessoa('cidade', v)}
+              placeholder="Ex.: Campinas"
+              placeholderTextColor={colors.placeholder}
+              autoCapitalize="words"
+              accessibilityLabel="Cidade"
             />
           </View>
         )}

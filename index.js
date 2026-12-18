@@ -6,6 +6,8 @@
  * `if (typeof document !== 'undefined')` roda APENAS no web — em iOS/Android
  * nativo é noop.
  */
+// Primeiro de tudo: embrulha Text/TextInput antes de qualquer tela carregar.
+import './src/utils/textoAndroid';
 import { registerRootComponent } from 'expo';
 import App from './App';
 
@@ -174,77 +176,9 @@ if (typeof document !== 'undefined') {
   } catch (_) {}
 }
 
-// === TEXTO NO ANDROID (rodada 4, 18/12/2026) =====================
-// O Erick viu rótulos quebrando no meio da palavra ("Salvar alt/erações").
-// No Android: quebra de linha "simple" (a "highQuality" padrão reparte
-// palavras para equilibrar as linhas) e teto de 1,3× para a fonte do sistema
-// (com a fonte do celular no máximo, rótulos de botão não cabiam nem numa
-// palavra por linha). Ainda aumenta a letra para quem precisa. Props passadas
-// pela tela sempre ganham. React 19 ignora defaultProps em componente de
-// função, por isso o Text é embrulhado. Se o módulo não deixar trocar, segue
-// o padrão (nada quebra). Web e iOS não mudam.
-//
-// Fonte (rodada 5, E07/D04/H38): Text sem `fontFamily` caía na fonte do
-// sistema (Roboto) e destoava do DM Sans. Sem fontFamily no estilo, o
-// wrapper escolhe o DM Sans pelo peso pedido (400/500/600/700/800).
-const DM_SANS_POR_PESO = {
-  '100': 'DMSans-Regular', '200': 'DMSans-Regular', '300': 'DMSans-Regular',
-  '400': 'DMSans-Regular', normal: 'DMSans-Regular',
-  '500': 'DMSans-Medium',
-  '600': 'DMSans-SemiBold',
-  '700': 'DMSans-Bold', bold: 'DMSans-Bold',
-  '800': 'DMSans-ExtraBold', '900': 'DMSans-ExtraBold',
-};
-const PESOS_NEGRITO = new Set(['700', 'bold', '800', '900']);
-try {
-  const { Platform, StyleSheet } = require('react-native');
-  if (Platform.OS === 'android') {
-    const React = require('react');
-    const mod = require('react-native/Libraries/Text/Text');
-    const Original = mod && mod.default;
-    let Ancestral = null;
-    try {
-      const ctx = require('react-native/Libraries/Text/TextAncestorContext');
-      Ancestral = (ctx && (ctx.default || ctx)) || null;
-    } catch (_) { Ancestral = null; }
-    if (typeof Original === 'function' && !Original.__padraoPrecificai) {
-      const TextoPadrao = (props) => {
-        // Text dentro de Text herda a fonte do pai: não sobrescrever.
-        const aninhado = Ancestral && Ancestral.$$typeof ? React.useContext(Ancestral) : false;
-        let style = props && props.style;
-        try {
-          const plano = StyleSheet.flatten(style) || {};
-          const peso = String(plano.fontWeight || '400');
-          const familia = plano.fontFamily;
-          const dmSans = !familia || /^DMSans/.test(String(familia));
-          if (dmSans && PESOS_NEGRITO.has(peso)) {
-            // Tour 6 (A00/B12b/H47): fontWeight >= 700 junto com o DM Sans faz o
-            // Android procurar "DMSans-Bold_bold.ttf", não achar e cair no
-            // Roboto Bold (e a medida do texto erra, cortando a 2ª linha). O
-            // peso vai pela família; o fontWeight fica neutro.
-            const escolhida = (!familia || familia === 'DMSans-Regular' || familia === 'DMSans-Medium')
-              ? DM_SANS_POR_PESO[peso] : familia;
-            style = [style, { fontFamily: escolhida, fontWeight: 'normal' }];
-          } else if (!aninhado && !familia) {
-            // Text dentro de Text herda a fonte do pai: só o de fora ganha família.
-            style = [{ fontFamily: DM_SANS_POR_PESO[peso] || 'DMSans-Regular' }, style];
-          }
-        } catch (_) { /* mantém o estilo da tela */ }
-        return React.createElement(Original, {
-          textBreakStrategy: 'simple',
-          // Letra grande do sistema: acompanha até 1,5× (cobre "Grande" e
-          // "Muito grande" do Android). Acima disso a tela quebraria; botões
-          // já encolhem o rótulo sozinhos (adjustsFontSizeToFit).
-          maxFontSizeMultiplier: 1.5,
-          ...props,
-          style,
-        });
-      };
-      TextoPadrao.displayName = 'Text';
-      TextoPadrao.__padraoPrecificai = true;
-      try { mod.default = TextoPadrao; } catch (_) { /* export somente leitura */ }
-    }
-  }
-} catch (_) { /* mantém o Text padrão */ }
+// === TEXTO NO ANDROID =========================================
+// Wrapper de Text/TextInput (DM Sans, quebra de linha, letra até 1,5×) mora
+// em src/utils/textoAndroid.js e é o PRIMEIRO import deste arquivo: aqui no
+// corpo ele rodava depois das telas já terem guardado o Text original.
 
 registerRootComponent(App);

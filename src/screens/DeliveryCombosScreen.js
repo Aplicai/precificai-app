@@ -32,6 +32,7 @@ import {
   calcMargemLiquidaCombo,
   calcSomaPrecoAvulsoProdutos,
   calcEconomiaCombo,
+  economiaVisivel,
   arredondarCentavos,
   calcCustoLinhaCombo,
   calcCustoComboPorTipo,
@@ -950,7 +951,7 @@ export default function DeliveryCombosScreen() {
   // não tem "preço separado" pra comparar.
   const somaPrecoAvulso = calcSomaPrecoAvulsoProdutos(novoCombo.itens);
   const economiaCombo = calcEconomiaCombo(somaPrecoAvulso, precoVendaModal);
-  const mostrarEconomia = somaPrecoAvulso > 0 && precoVendaModal > 0 && economiaCombo.valor > 0;
+  const mostrarEconomia = somaPrecoAvulso > 0 && precoVendaModal > 0 && economiaVisivel(economiaCombo);
 
   // Combo NOVO, preço ainda não digitado (precoAuto): o campo acompanha o
   // preço sugerido ATUAL, recalculado a cada item/quantidade. Antes era
@@ -1355,7 +1356,8 @@ export default function DeliveryCombosScreen() {
                   frase curta embaixo. Antes eram duas caixas altas com número 18-24. */}
               {novoCombo.itens.length > 0 && (
                 <View style={styles.comboNumeros}>
-                  <View style={[styles.comboMiniCaixa, { backgroundColor: colors.coral + '1A' }]}>
+                  {/* Tour 7: rosa/coral só para valor negativo; custo fica neutro. */}
+                  <View style={[styles.comboMiniCaixa, { backgroundColor: colors.surfaceTint }]}>
                     <Text style={styles.comboMiniRotulo} numberOfLines={1}>Custo dos itens</Text>
                     <Text style={styles.comboMiniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(custoTotal)}</Text>
                   </View>
@@ -1373,7 +1375,7 @@ export default function DeliveryCombosScreen() {
                       </TouchableOpacity>
                     )}
                   </View>
-                  <View style={[styles.comboMiniCaixa, { backgroundColor: colors.success + '14' }]}>
+                  <View style={[styles.comboMiniCaixa, { backgroundColor: precoVendaModal > 0 && lucroCombo < 0 ? colors.coral + '1A' : colors.success + '14' }]}>
                     <Text style={styles.comboMiniRotulo} numberOfLines={1}>Lucro por combo</Text>
                     <Text
                       style={[styles.comboMiniValor, { color: !(precoVendaModal > 0) ? colors.textSecondary : lucroCombo >= 0 ? colors.primary : colors.error }]}
@@ -1691,7 +1693,14 @@ export default function DeliveryCombosScreen() {
               />
 
               {/* Sessão 28.8 — chips de filtro por tipo (touch targets WCAG 36pt) */}
-              <View style={styles.tipoFilterRow}>
+              {/* Tour 7 (H17): uma linha só, com rolagem lateral (quebrava em 2 linhas). */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.tipoFilterScroll}
+                contentContainerStyle={styles.tipoFilterRow}
+                keyboardShouldPersistTaps="handled"
+              >
                 {[
                   { key: 'todos', label: 'Tudo', icon: 'grid' },
                   { key: 'produto', label: 'Produtos', icon: 'tag' },
@@ -1711,11 +1720,11 @@ export default function DeliveryCombosScreen() {
                       accessibilityLabel={opt.label}
                     >
                       <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} duotone={!isActive} style={{ marginRight: 4 }} />
-                      <Text style={[styles.tipoFilterChipText, isActive && styles.tipoFilterChipTextActive]}>{opt.label}</Text>
+                      <Text style={[styles.tipoFilterChipText, isActive && styles.tipoFilterChipTextActive]} numberOfLines={1}>{opt.label}</Text>
                     </TouchableOpacity>
                   );
                 })}
-              </View>
+              </ScrollView>
 
               {(() => {
                 const termo = buscaItem.trim().toLowerCase();
@@ -2228,12 +2237,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   // Filtro tipo (chips) no modal
-  tipoFilterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+  tipoFilterScroll: {
+    flexGrow: 0,
     marginTop: 6,
     marginBottom: spacing.sm,
+  },
+  tipoFilterRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingRight: spacing.sm,
   },
   tipoFilterChip: {
     flexDirection: 'row',

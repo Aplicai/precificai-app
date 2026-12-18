@@ -26,6 +26,7 @@ import { t } from '../i18n/pt-BR';
 import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, buildPricingConfig, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { calcLucroVendaConfig } from '../utils/breakeven';
+import { produtosComMargemPior, tituloAvisoMargem } from '../utils/avisoMargemIngrediente';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Sprint 2 S5 — checagem de dependências antes de DELETE (evita órfãos em preparo_ingredientes / produto_ingredientes).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
@@ -33,7 +34,7 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import { normalize as normalizeStr, getAllInsumos } from '../data/dicionario';
 // Walkthrough 2026-09: helpers puros (format PT-BR, líquida=bruta se vazio,
 // aproveitamento %, filtro de histórico no aviso de exclusão, matcher de sugestão).
-import { formatDecimalBR, formatMoneyBR, liquidaEfetiva as liquidaEfetivaDecimal, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao } from '../utils/insumoFormHelpers';
+import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao } from '../utils/insumoFormHelpers';
 
 // Quantidade comprada: "1.000" g é mil gramas (parseDecimalBR leria 1 → preço
 // 1000× maior). Lê com parseQuantidadeBR e passa o número já lido ao helper
@@ -42,8 +43,11 @@ function lerQtdCompra(v) {
   if (v === null || v === undefined || String(v).trim() === '') return v;
   return parseQuantidadeBR(v);
 }
+// Tour 7 (F04–F10): sobra vazia = tudo que comprou; sobra nunca passa do
+// comprado (um 1000 velho com "Comprei 500 g" dava R$ 18,99/kg). A sobra só
+// fica preenchida com "Tem perda?" marcado (carga e toggle limpam o campo).
 function liquidaEfetiva(quantidadeBruta, quantidadeLiquida) {
-  return liquidaEfetivaDecimal(lerQtdCompra(quantidadeBruta), lerQtdCompra(quantidadeLiquida));
+  return quantidadeAproveitada(lerQtdCompra(quantidadeBruta), lerQtdCompra(quantidadeLiquida));
 }
 
 // Campos que entram no preço (preco_por_kg). Mudou só nome/marca/categoria →
@@ -57,7 +61,8 @@ const CAMPOS_FORM = ['nome', 'marca', 'categoria_id', ...CAMPOS_PRECO];
 // Frase de compra 2026-10: "Comprei [5] [kg] por R$ [25,00]" + toggle "Tem perda?"
 // + resultado "Isso dá R$ 5,00 por kg". Helpers puros testados em
 // __tests__/compraSentence.test.mjs. As colunas salvas NÃO mudaram.
-import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBase, mensagensErroCompra } from '../utils/compraSentence';
+import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBase, mensagensErroCompra, quantidadeAproveitada, sobraMaiorQueCompra } from '../utils/compraSentence';
+import { rotuloDoPreco } from '../utils/rotuloPrecoCompra';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 const CATEGORY_COLORS = [
@@ -189,9 +194,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const formSalvoRef = useRef(null);
   const formMudou = (f) => !camposIguais(f, formSalvoRef.current, CAMPOS_FORM);
   const allowExit = useRef(false);
+  // Tour 7: preço mudou e ainda não foi gravado (grava ao salvar/sair).
+  const precoPendenteRef = useRef(false);
+  // Tour 7 (F05b): aviso "Margem em risco" no modal do app (não Alert nativo).
+  const [avisoMargem, setAvisoMargem] = useState(null); // { itens: string[], continuar: fn }
   // P2: throttle do check de margin erosion (caro: N+1 queries) — não rodar em todo auto-save
-  const lastMarginCheckRef = useRef(0);
-  const MARGIN_CHECK_MIN_INTERVAL_MS = 5000;
 
   // Validação dos campos obrigatórios
   function validateForm(f) {
@@ -266,11 +273,20 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = null;
     // Nada mudou desde a carga / último save: não agenda (nem o flush do desmontar).
-    if (!formMudou(form)) return;
+    if (!formMudou(form)) { precoPendenteRef.current = false; return; }
 
     setSaveStatus(null);
+    // Tour 7 (F04): mudança de PREÇO (comprei / unidade / valor / sobra) não
+    // grava enquanto digita — "2" virava preço gravado antes do "25" e
+    // espalhava valor intermediário pelas receitas. Grava em "Salvar e voltar"
+    // ou ao sair da tela (flush abaixo), sempre com o valor final.
+    if (!camposIguais(form, formSalvoRef.current, CAMPOS_PRECO)) {
+      precoPendenteRef.current = true;
+      // nome/marca/categoria mudados junto seguem no autosave (só eles).
+      if (camposIguais(form, formSalvoRef.current, ['nome', 'marca', 'categoria_id'])) return;
+    }
     saveTimerRef.current = setTimeout(() => {
-      autoSave();
+      autoSave({ soNome: true });
     }, 600);
 
     return () => {
@@ -287,8 +303,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   useEffect(() => { loadedRef.current = loaded; }, [loaded]);
   useEffect(() => {
     return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
+      if (saveTimerRef.current || precoPendenteRef.current) {
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
         // Audit: `loaded` aqui era o valor capturado no mount (false) → flush nunca rodava.
         if (editId && loadedRef.current && !estaSomenteLeitura()) {
@@ -305,8 +321,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // — garante persistência mesmo em web onde unmount nem sempre acontece.
   useEffect(() => {
     if (isFocused) return;
-    if (!saveTimerRef.current) return;
-    clearTimeout(saveTimerRef.current);
+    if (!saveTimerRef.current && !precoPendenteRef.current) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = null;
     if (editId && loaded && !estaSomenteLeitura()) {
       try { autoSave(); } catch {}
@@ -372,7 +388,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         // Walkthrough 2026-09: formata em PT-BR ao carregar — antes usava
         // String(number) cru e "5.9" aparecia no lugar de "5,90".
         quantidade_bruta: formatDecimalBR(item.quantidade_bruta),
-        quantidade_liquida: formatDecimalBR(item.quantidade_liquida),
+        // Tour 7 (F10): sem perda de verdade (sobra vazia, igual ou MAIOR que o
+        // comprado) a sobra fica vazia — senão um valor velho escondido entrava
+        // no preço e não acompanhava o "Comprei".
+        quantidade_liquida: deveAbrirPerda(item.quantidade_bruta, item.quantidade_liquida)
+          ? formatDecimalBR(item.quantidade_liquida) : '',
         unidade_medida: unidadeFinal,
         valor_pago: formatMoneyBR(item.valor_pago),
       };
@@ -420,6 +440,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const precoBase = calcPrecoBase(valorPago, qtLiquida, form.unidade_medida);
 
   const temDadosCalculo = qtBruta > 0 && qtLiquida > 0 && valorPago > 0;
+  // Tour 7: sobra maior que o comprado é erro (o preço usa o comprado).
+  const sobraInvalida = temPerda && form.unidade_medida !== 'un' && sobraMaiorQueCompra(form.quantidade_bruta, form.quantidade_liquida);
+  // Tour 7 (F02): "Valor pago por 2 kg" acompanha o "Comprei".
+  const rotuloValorPago = rotuloDoPreco({ aba: 'insumos', quantidade_bruta: qtBruta, unidade_medida: form.unidade_medida });
   const formTitle = editId ? 'Editar ingrediente' : 'Novo ingrediente';
   const perdaPercent = qtBruta > 0 ? ((1 - qtLiquida / qtBruta) * 100) : 0;
   // Aproveitamento (líquida/bruta × 100) — substitui o chip "FC" (pouco claro)
@@ -431,15 +455,18 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   }
 
   // Auto-save para modo edição
-  async function autoSave() {
-    if (estaSomenteLeitura()) return; // só leitura: nada é gravado
+  // Retorna a lista de avisos de margem (strings) quando gravou preço; senão [].
+  async function autoSave({ soNome = false } = {}) {
+    if (estaSomenteLeitura()) return []; // só leitura: nada é gravado
     const f = formRef.current;
-    if (!f.nome.trim()) return; // não salva sem nome
-    if (!formMudou(f)) return; // igual ao carregado/último salvo: nada a gravar
-    // Só nome/marca/categoria mudaram: grava só eles (o preço gravado fica).
+    if (!f.nome.trim()) return []; // não salva sem nome
+    if (!formMudou(f)) { precoPendenteRef.current = false; return []; } // igual ao carregado/último salvo
+    // Só nome/marca/categoria mudaram (ou o debounce, que nunca grava preço):
+    // grava só eles (o preço gravado fica).
     const precoMudou = !camposIguais(f, formSalvoRef.current, CAMPOS_PRECO);
-    if (!precoMudou) {
-      const snapshot = { ...f };
+    if (!precoMudou || soNome) {
+      // Preço pendente continua pendente: o snapshot só absorve os campos de nome.
+      const snapshot = { ...(formSalvoRef.current || f), nome: f.nome, marca: f.marca, categoria_id: f.categoria_id };
       setSaveStatus('saving');
       try {
         const db = await getDatabase();
@@ -456,12 +483,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           const { notifyDataChanged } = await import('../utils/dataSync');
           notifyDataChanged('materias_primas');
         } catch (e) { /* defensivo */ }
-        setSaveStatus('saved');
+        setSaveStatus(precoPendenteRef.current ? null : 'saved');
       } catch (e) {
         console.error('[MateriaPrimaForm.autoSave.nome]', e);
         setSaveStatus('error');
       }
-      return;
+      return [];
     }
 
     // Sessão 28.9 — APP-04: garantia defensiva pra unidade nunca regredir.
@@ -480,7 +507,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       if (typeof console !== 'undefined' && console.warn) {
         console.warn('[MateriaPrimaForm.autoSave] BLOQUEADO: unidade inválida =', f.unidade_medida, '(form completo)', f);
       }
-      return;
+      return [];
     }
 
     // F2-J2-03 / CR-1: usa helper parseNum (Number.isFinite-aware) com `?? 0` p/ DB
@@ -502,10 +529,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         console.warn('[MateriaPrimaForm.autoSave] BLOQUEADO anti-zeragem: vp=', vp, 'pb=', pb, 'ql=', ql, '— preço preservado. Item id:', editId);
       }
       setSaveStatus(null);
-      return;
+      return [];
     }
 
     setSaveStatus('saving');
+    let avisos = [];
     try {
       const db = await getDatabase();
 
@@ -514,9 +542,17 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // autoSave refazia o cascade INTEIRO (percorre preparos + recalcularTodosCombos)
       // a cada save, travando ao digitar o nome dentro da cascata.
       let custoMudou = true;
+      // Tour 7 (F05b): custos de ANTES (ingrediente e receitas base) para o
+      // aviso de margem comparar antes × depois — só avisa se piorou.
+      let prevMp = null;
+      const prepAntes = new Map();
       try {
-        const prevMp = await db.getFirstAsync(
+        prevMp = await db.getFirstAsync(
           'SELECT preco_por_kg, unidade_medida FROM materias_primas WHERE id=?', [editId]);
+        const prepRows = await db.getAllAsync('SELECT id, custo_por_kg FROM preparos');
+        if (Array.isArray(prepRows)) prepRows.forEach(r => prepAntes.set(r.id, Number(r.custo_por_kg) || 0));
+      } catch (_) { /* sem "antes": o aviso não dispara */ }
+      try {
         if (prevMp) {
           const precoIgual = Math.abs((Number(prevMp.preco_por_kg) || 0) - pb) < 0.0001;
           const unidadeIgual = (prevMp.unidade_medida || '') === (f.unidade_medida || '');
@@ -530,6 +566,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         [f.nome, f.marca, f.categoria_id, qb, ql, fc, f.unidade_medida, vp, pb, editId]
       );
       formSalvoRef.current = snapshotSalvo;
+      precoPendenteRef.current = false;
 
       // Sessão 28.9 — APP-08/09/10: cascade automático (SÓ quando o custo muda).
       // Quando preço/unidade do insumo muda, recalcula custo_total e custo_por_kg
@@ -621,61 +658,71 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           }
         } catch (_) { /* tabela pode não existir em ambientes legados */ }
       }
-      // Check margin erosion (P2: throttle — caro com N+1 queries por produto)
-      // Check margin erosion (P2: throttle — caro com N+1 queries por produto)
-      const now = Date.now();
-      if (now - lastMarginCheckRef.current >= MARGIN_CHECK_MIN_INTERVAL_MS) {
-        lastMarginCheckRef.current = now;
+      // Tour 7 (F05b): "Margem em risco" só quando a margem PIOROU com esta
+      // troca (antes × depois, mesma conta da Home/lista) e ficou abaixo da
+      // meta. Antes avisava todo produto abaixo da meta — até com o
+      // ingrediente mais barato — e usava o Alert cinza do Android.
+      if (custoMudou && prevMp) {
         try {
-          const affectedRaw = await db.getAllAsync(
-            'SELECT pi.produto_id, p.nome, p.preco_venda, p.rendimento_unidades, p.rendimento_total, p.unidade_rendimento FROM produto_ingredientes pi JOIN produtos p ON p.id = pi.produto_id WHERE pi.materia_prima_id = ?',
-            [editId]
-          );
-          // Audit A5: filtro em coluna da tabela joinada feito em JS + dedupe por produto
-          // (antes `AND p.preco_venda > 0` no SQL → 42703 → alerta nunca aparecia).
+          const lista = (r) => (Array.isArray(r) ? r : []);
+          // Produtos que usam o ingrediente direto ou por uma receita base que mudou.
+          const prepDepoisRows = lista(await db.getAllAsync('SELECT id, custo_por_kg FROM preparos').catch(() => []));
+          const prepDepois = new Map(prepDepoisRows.map(r => [r.id, Number(r.custo_por_kg) || 0]));
+          const prepsMudaram = prepDepoisRows
+            .filter(r => prepAntes.has(r.id) && Math.abs(prepAntes.get(r.id) - (Number(r.custo_por_kg) || 0)) > 1e-6)
+            .map(r => r.id);
+          const COLS = 'p.nome, p.preco_venda, p.rendimento_unidades, p.rendimento_total, p.unidade_rendimento';
+          const affectedRaw = [
+            ...lista(await db.getAllAsync(
+              `SELECT pi.produto_id, ${COLS} FROM produto_ingredientes pi JOIN produtos p ON p.id = pi.produto_id WHERE pi.materia_prima_id = ?`,
+              [editId]).catch(() => [])),
+          ];
+          for (const prepId of prepsMudaram.slice(0, 30)) {
+            affectedRaw.push(...lista(await db.getAllAsync(
+              `SELECT pp.produto_id, ${COLS} FROM produto_preparos pp JOIN produtos p ON p.id = pp.produto_id WHERE pp.preparo_id = ?`,
+              [prepId]).catch(() => [])));
+          }
+          // Audit A5: filtro em coluna da tabela joinada feito em JS + dedupe por produto.
           const seen = new Set();
-          const affected = (affectedRaw || []).filter(r => r.preco_venda > 0 && !seen.has(r.produto_id) && seen.add(r.produto_id))
+          const affected = affectedRaw.filter(r => r.preco_venda > 0 && !seen.has(r.produto_id) && seen.add(r.produto_id))
             .map(r => ({ id: r.produto_id, nome: r.nome, preco_venda: r.preco_venda, rendimento_unidades: r.rendimento_unidades, rendimento_total: r.rendimento_total, unidade_rendimento: r.unidade_rendimento }));
           if (affected.length > 0) {
-            const warnings = [];
-            // "Margem em risco" = abaixo da meta da conta (utils/margemMeta).
-            // Mesma conta da Home e da lista: lucro da UNIDADE depois de perdas,
-            // custos do mês e custos por venda (antes: custo da receita INTEIRA
-            // contra o preço da unidade e margem bruta contra a meta líquida).
             const [cfgMeta, fixasM, varsM, fatM] = await Promise.all([
               db.getAllAsync('SELECT * FROM configuracao'),
               db.getAllAsync('SELECT * FROM despesas_fixas'),
               db.getAllAsync('SELECT * FROM despesas_variaveis'),
               db.getAllAsync('SELECT * FROM faturamento_mensal'),
             ].map(q => q.catch(() => null)));
-            const lista = (r) => (Array.isArray(r) ? r : []);
             const pcMeta = buildPricingConfig({ cfgs: lista(cfgMeta), fixas: lista(fixasM), vars: lista(varsM), fat: lista(fatM) });
             const margemMeta = resolverMargemMeta(cfgMeta?.[0]?.lucro_desejado);
+            const comparados = [];
             for (const prod of affected) {
-              const ings = await db.getAllAsync('SELECT pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?', [prod.id]);
-              const custoIng = ings.reduce((a, ing) => {
-                return a + calcCustoIngrediente(ing.preco_por_kg || 0, ing.quantidade_utilizada, ing.unidade_medida || 'g', ing.unidade_medida || 'g');
+              const ings = lista(await db.getAllAsync('SELECT pi.quantidade_utilizada, pi.materia_prima_id, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?', [prod.id]));
+              const custoIng = (usarAntes) => ings.reduce((a, ing) => {
+                const antigo = usarAntes && ing.materia_prima_id === editId;
+                const preco = antigo ? (Number(prevMp.preco_por_kg) || 0) : (ing.preco_por_kg || 0);
+                const un = (antigo ? prevMp.unidade_medida : ing.unidade_medida) || 'g';
+                return a + calcCustoIngrediente(preco, ing.quantidade_utilizada, un, un);
               }, 0);
-              const preps = await db.getAllAsync('SELECT pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?', [prod.id]);
-              const custoPr = preps.reduce((a, pp) => {
-                return a + calcCustoPreparo(pp.custo_por_kg || 0, pp.quantidade_utilizada, pp.unidade_medida || 'g');
+              const preps = lista(await db.getAllAsync('SELECT pp.quantidade_utilizada, pp.preparo_id, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?', [prod.id]));
+              const custoPr = (usarAntes) => preps.reduce((a, pp) => {
+                const ck = usarAntes && prepAntes.has(pp.preparo_id) ? prepAntes.get(pp.preparo_id)
+                  : (prepDepois.get(pp.preparo_id) ?? (pp.custo_por_kg || 0));
+                return a + calcCustoPreparo(ck, pp.quantidade_utilizada, pp.unidade_medida || 'g');
               }, 0);
-              const embs = await db.getAllAsync('SELECT pe.quantidade_utilizada, e.preco_unitario FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id WHERE pe.produto_id = ?', [prod.id]);
+              const embs = lista(await db.getAllAsync('SELECT pe.quantidade_utilizada, e.preco_unitario FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id WHERE pe.produto_id = ?', [prod.id]));
               const custoEmb = embs.reduce((a, pe) => a + (pe.quantidade_utilizada || 0) * (pe.preco_unitario || 0), 0);
               const divisor = getDivisorRendimento(prod);
-              const custoUnit = divisor > 0 ? (custoIng + custoPr + custoEmb) / divisor : 0;
-              const { margem, margemParaMeta } = calcLucroVendaConfig(prod.preco_venda, custoUnit, pcMeta);
-              if (isMargemBaixa(margemParaMeta, margemMeta)) {
-                warnings.push(`${prod.nome}: margem ${formatPercentBR(margem * 100, 1)}`);
-              }
+              if (!(divisor > 0)) continue;
+              const antes = calcLucroVendaConfig(prod.preco_venda, (custoIng(true) + custoPr(true) + custoEmb) / divisor, pcMeta);
+              const depois = calcLucroVendaConfig(prod.preco_venda, (custoIng(false) + custoPr(false) + custoEmb) / divisor, pcMeta);
+              comparados.push({
+                nome: prod.nome,
+                margemAntes: antes.margem, margemDepois: depois.margem,
+                paraMetaAntes: antes.margemParaMeta, paraMetaDepois: depois.margemParaMeta,
+              });
             }
-            if (warnings.length > 0) {
-              Alert.alert(
-                'Margem em risco',
-                `A alteração de preço impactou ${warnings.length} produto(s):\n\n${warnings.join('\n')}\n\nConsidere ajustar os preços de venda.`,
-                [{ text: 'Entendi' }]
-              );
-            }
+            avisos = produtosComMargemPior(comparados, margemMeta);
           }
         } catch (e) {
           if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.marginCheck]', e);
@@ -687,6 +734,51 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       setSaveStatus('error');
       if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.autoSave]', e);
     }
+    return avisos;
+  }
+
+  // "Salvar e voltar" (edição): histórico do preço + volta para a tela de origem.
+  async function concluirSalvarEVoltar() {
+    // F2-J2-03 / CR-1: parseNum c/ Number.isFinite + `?? 0` (preserva fallback ql=qb)
+    const vp = parseMoney(formRef.current.valor_pago) ?? 0;
+    if (vp > 0) {
+      try {
+        const db = await getDatabase();
+        const f = formRef.current;
+        // Tour 7: mesma conta do autoSave (sobra limitada ao comprado, unidade certa).
+        const ql = liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0;
+        const pb = calcPrecoBase(vp, ql, f.unidade_medida);
+        const lastHist = await db.getAllAsync('SELECT valor_pago FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1', [editId]);
+        const lastPrice = lastHist?.[0]?.valor_pago;
+        if (lastPrice === undefined || lastPrice === null || Math.abs(lastPrice - vp) > 0.001) {
+          await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)', [editId, vp, pb]);
+        }
+      } catch (e) {
+        // F2-J2-03: catch antes era silencioso — log + status de erro
+        if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn]', e);
+        setSaveStatus('error');
+      }
+    }
+    allowExit.current = true;
+    // Cascata de edição — se viemos de "editar" um insumo dentro do
+    // EntityCreateModal (produto/preparo), o modal salvou a flag
+    // reopenEntityModalAfterEdit e marcou returnToEntityModal. Igual ao
+    // caminho de CRIAR (salvarNovo), navegamos de volta pra tab do
+    // produto/preparo pra a tela-pai reabrir o modal via focus effect.
+    // Sem isso o goBackSafe() caía na lista de Insumos e o user tinha
+    // que trocar de tab manualmente.
+    if (route.params?.returnToEntityModal) {
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        const raw = await AsyncStorage.getItem('reopenEntityModalAfterEdit');
+        if (raw) {
+          const info = JSON.parse(raw);
+          if (info?.mode === 'produto') { navigation.navigate('Produtos', { screen: 'ProdutosList' }); return; }
+          if (info?.mode === 'preparo') { navigation.navigate('Preparos', { screen: 'Preparos' }); return; }
+        }
+      } catch (_) {}
+    }
+    goBackSafe();
   }
 
   // Salvar manual para modo criação
@@ -1173,8 +1265,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             style={{ marginBottom: 0, width: 92 }}
           />
         </View>
+        {/* Tour 7 (F02): rótulo "Valor pago por 2 kg" (utils/rotuloPrecoCompra). */}
+        <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: '500', marginBottom: 2 }} numberOfLines={1}>
+          {rotuloValorPago}
+        </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs }}>
-          <Text style={sentenceWordStyle}>por R$</Text>
+          <Text style={sentenceWordStyle}>R$</Text>
           <InputField
             value={form.valor_pago}
             onChangeText={(v) => { setForm(p => ({ ...p, valor_pago: v })); setErrors(p => ({ ...p, valor_pago: undefined })); setEhValorEstimado(false); }}
@@ -1246,7 +1342,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                   inputMode="decimal"
                   placeholder={form.quantidade_bruta ? `Menos que ${form.quantidade_bruta}` : 'Ex.: 0,8'}
                   suffix={sufixoUnidade()}
-                  error={errors.quantidade_liquida}
+                  error={errors.quantidade_liquida || sobraInvalida}
                   style={{ marginBottom: spacing.xs }}
                   rightLabel={
                     <InfoTooltip
@@ -1260,9 +1356,15 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     />
                   }
                 />
-                <Text numberOfLines={1} style={maisStyles.dica}>
-                  Na mesma unidade da compra ({sufixoUnidade()}).
-                </Text>
+                {sobraInvalida ? (
+                  <Text style={[maisStyles.dica, { color: colors.error }]} accessibilityLiveRegion="polite">
+                    A sobra não pode passar do que você comprou ({form.quantidade_bruta} {sufixoUnidade()}).
+                  </Text>
+                ) : (
+                  <Text numberOfLines={1} style={maisStyles.dica}>
+                    Na mesma unidade da compra ({sufixoUnidade()}).
+                  </Text>
+                )}
               </>
             )}
           </>
@@ -1437,54 +1539,21 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             // DESCARTAVA a edição — o botão nunca salvava por conta própria e o flush
             // do unmount usava `loaded` capturado como false. Agora salva explicitamente.
             if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
-            try { await autoSave(); } catch (e) {
+            // Tour 7: sobra maior que o comprado não grava (o campo mostra o erro).
+            if (sobraInvalida) { try { showToast('A sobra não pode passar do que você comprou.', 'alert-circle', 3500); } catch (_) {} return; }
+            let avisos = [];
+            try { avisos = (await autoSave()) || []; } catch (e) {
               if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn.autoSave]', e);
               setSaveStatus('error');
               try { showToast('Não foi possível salvar. Tente novamente.', 'alert-circle', 4000); } catch (_) {}
               return;
             }
-            // Registrar histórico de preço ao salvar
-            // F2-J2-03 / CR-1: parseNum c/ Number.isFinite + `?? 0` (preserva fallback ql=qb)
-            const vp = parseMoney(formRef.current.valor_pago) ?? 0;
-            if (vp > 0) {
-              try {
-                const db = await getDatabase();
-                const f = formRef.current;
-                const qb = parseNum(f.quantidade_bruta) ?? 0;
-                const qlParsed = parseNum(f.quantidade_liquida);
-                const ql = qlParsed != null && qlParsed > 0 ? qlParsed : qb;
-                const pb = ql > 0 ? vp / (ql / 1000) : 0;
-                const lastHist = await db.getAllAsync('SELECT valor_pago FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1', [editId]);
-                const lastPrice = lastHist?.[0]?.valor_pago;
-                if (lastPrice === undefined || lastPrice === null || Math.abs(lastPrice - vp) > 0.001) {
-                  await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)', [editId, vp, pb]);
-                }
-              } catch (e) {
-                // F2-J2-03: catch antes era silencioso — log + status de erro
-                if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn]', e);
-                setSaveStatus('error');
-              }
+            // Tour 7 (F05b): margem piorou → modal do app; "Entendi" segue a saída.
+            if (avisos.length > 0) {
+              setAvisoMargem({ itens: avisos, continuar: concluirSalvarEVoltar });
+              return;
             }
-            allowExit.current = true;
-            // Cascata de edição — se viemos de "editar" um insumo dentro do
-            // EntityCreateModal (produto/preparo), o modal salvou a flag
-            // reopenEntityModalAfterEdit e marcou returnToEntityModal. Igual ao
-            // caminho de CRIAR (salvarNovo), navegamos de volta pra tab do
-            // produto/preparo pra a tela-pai reabrir o modal via focus effect.
-            // Sem isso o goBackSafe() caía na lista de Insumos e o user tinha
-            // que trocar de tab manualmente.
-            if (route.params?.returnToEntityModal) {
-              try {
-                const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-                const raw = await AsyncStorage.getItem('reopenEntityModalAfterEdit');
-                if (raw) {
-                  const info = JSON.parse(raw);
-                  if (info?.mode === 'produto') { navigation.navigate('Produtos', { screen: 'ProdutosList' }); return; }
-                  if (info?.mode === 'preparo') { navigation.navigate('Preparos', { screen: 'Preparos' }); return; }
-                }
-              } catch (_) {}
-            }
-            goBackSafe();
+            await concluirSalvarEVoltar();
           }}>
             <Icon name="check" size={14} color="#fff" duotone={false} style={{ marginRight: 5 }} />
             <Text style={styles.btnSaveEditText}>Salvar e voltar</Text>
@@ -1635,6 +1704,31 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         onConfirm={confirmDelete?.onConfirm}
         onCancel={() => setConfirmDelete(null)}
       />
+
+      {/* Tour 7 (F05b): "Margem em risco" no modal do app (antes: Alert cinza do Android). */}
+      <Modal visible={!!avisoMargem} transparent animationType="fade" onRequestClose={() => { const c = avisoMargem?.continuar; setAvisoMargem(null); if (c) c(); }}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.incompleteModal}>
+            <View style={[styles.incompleteIconCircle, { backgroundColor: colors.warning + '20' }]}>
+              <Icon name="alert-triangle" size={28} color={colors.warning} />
+            </View>
+            <Text style={styles.incompleteTitle}>Margem em risco</Text>
+            <Text style={styles.incompleteDesc}>{tituloAvisoMargem(avisoMargem?.itens?.length || 0)}</Text>
+            {(avisoMargem?.itens || []).slice(0, 6).map(l => (
+              <Text key={l} style={[styles.incompleteDesc, { marginBottom: 2, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text }]}>{l}</Text>
+            ))}
+            <Text style={[styles.incompleteDesc, { marginTop: spacing.xs }]}>Vale rever o preço de venda.</Text>
+            <TouchableOpacity
+              style={styles.incompleteBtnEdit}
+              onPress={() => { const c = avisoMargem?.continuar; setAvisoMargem(null); if (c) c(); }}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <Text style={styles.incompleteBtnEditText}>Entendi</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal de campos incompletos */}
       <Modal visible={showUnsavedModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>

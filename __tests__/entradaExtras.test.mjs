@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exemplosDoSegmento, EXEMPLOS_GERAIS, SEGMENTOS, perdaNoMes, linkWhatsAppDoPreco } from '../src/utils/entradaExtras.js';
+import { exemplosDoSegmento, EXEMPLOS_GERAIS, SEGMENTOS, perdaNoMes, linkWhatsAppDoPreco, mensagemWhatsAppDoPreco } from '../src/utils/entradaExtras.js';
 
 test('exemplosDoSegmento: cada segmento tem os seus; sem escolha, os gerais', () => {
   assert.deepEqual(exemplosDoSegmento(null), EXEMPLOS_GERAIS);
@@ -24,7 +24,10 @@ test('perdaNoMes: diferença × vendas, centavos certos', () => {
 });
 
 test('linkWhatsAppDoPreco: texto codificado; vazio → null', () => {
-  assert.equal(linkWhatsAppDoPreco('Brigadeiro de 25 g', 'R$ 2,50'), 'https://wa.me/?text=Brigadeiro%20de%2025%20g%3A%20R%24%202%2C50');
+  assert.equal(linkWhatsAppDoPreco('Brigadeiro de 25 g', 'R$ 2,50'), `https://wa.me/?text=${encodeURIComponent('Olá! Brigadeiro de 25 g por R$ 2,50 cada unidade. Para encomendar, é só me chamar aqui.')}`);
+  // Tour 7 (A59): mensagem natural, com o nome do negócio quando houver.
+  assert.equal(mensagemWhatsAppDoPreco('Brigadeiro 25 g', 'R$ 3,27', { negocio: 'Doces da Ana' }), 'Olá! Brigadeiro 25 g por R$ 3,27 cada unidade. Encomendas com Doces da Ana, é só me chamar aqui.');
+  assert.equal(mensagemWhatsAppDoPreco('Bolo', 'R$ 12,00', { porcao: 'fatia' }), 'Olá! Bolo por R$ 12,00 cada fatia. Para encomendar, é só me chamar aqui.');
   assert.equal(linkWhatsAppDoPreco('', 'R$ 2,50'), null);
   assert.equal(linkWhatsAppDoPreco('Bolo', ''), null);
 });

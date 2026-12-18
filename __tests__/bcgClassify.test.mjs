@@ -128,13 +128,14 @@ test('produto com preço e sem venda anotada aparece como "Sem vendas", nunca "R
 test('texto compara com a média arredondada (sem "81% abaixo da típica (81%)")', () => {
   const item = { precoVenda: 10, margemPerc: 80.6, qtdVendida: 3, classificacao: 'Abacaxi' };
   const txt = explicarItemBCG(item, 81.2);
-  assert.match(txt, /igual à média dos seus produtos \(81%\)/);
-  assert.doesNotMatch(txt, /abaixo/);
-  assert.match(txt, /depois dos ingredientes e da embalagem/);
+  // Tour 7 (H55): fala do que ingredientes e embalagem LEVAM do preço (19%).
+  assert.match(txt, /igual à média dos seus produtos \(19%\)/);
+  assert.doesNotMatch(txt, /abaixo|mais que/);
+  assert.match(txt, /ingredientes e embalagem levam 19% do preço/);
 });
 
 test('texto de cada grupo com vendas', () => {
-  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 70, qtdVendida: 50, classificacao: 'Estrela' }, 60), /acima da média dos seus produtos \(60%\)/);
-  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 40, qtdVendida: 50, classificacao: 'Cavalo de Batalha' }, 60), /abaixo da média/);
+  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 70, qtdVendida: 50, classificacao: 'Estrela' }, 60), /levam 30% do preço, menos que a média dos seus produtos \(40%\)/);
+  assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 40, qtdVendida: 50, classificacao: 'Cavalo de Batalha' }, 60), /mais que a média/);
   assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 70, qtdVendida: 1, classificacao: 'Quebra-Cabeça' }, 60), /Divulgue mais/);
 });

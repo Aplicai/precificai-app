@@ -26,6 +26,7 @@ export default function SearchBar({
   inset = 'screen',
   shortcut,
   debounceMs = 250,
+  accessibilityLabel,
 }) {
   const isModal = inset === 'modal';
   // Audit A7-perf: a busca disparava loadData (2+ requests REST) a CADA tecla —
@@ -100,6 +101,7 @@ export default function SearchBar({
         onChangeText={handleChange}
         placeholder={placeholder}
         placeholderTextColor={colors.placeholder}
+        accessibilityLabel={accessibilityLabel || placeholder}
         autoFocus={autoFocus}
         onPressIn={marcarToque}
         onTouchStart={marcarToque}

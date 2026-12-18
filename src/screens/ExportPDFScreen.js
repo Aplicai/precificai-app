@@ -1207,7 +1207,12 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
     .page-header { margin: 0 0 8mm 0; }
     /* Sessão 28.47: padding-bottom no content evita conteúdo sob o footer fixo. */
     .page-content { padding: 0 0 14mm 0; }
-    .ficha { box-shadow: none; page-break-inside: avoid; }
+    /* Tour 7 (H31): page-break-inside:avoid na ficha inteira empurrava a
+       ficha (maior que o resto da página 1) para a página 2, deixando a 1ª
+       só com o cabeçalho. Agora só os blocos pequenos não se partem. */
+    .ficha { box-shadow: none; }
+    .ficha-header, .resumo-grid, .resumo-item, tr { page-break-inside: avoid; break-inside: avoid; }
+    .section-title { page-break-after: avoid; break-after: avoid; }
     .page-footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 9px; color: #999; padding: 4px; background: #fff; border-top: 1px solid #eee; }
   }
 </style>
@@ -1380,7 +1385,12 @@ function buildPreparosHTML(fichas, perfil, incluirAdicionais = true) {
     .page-header { margin: 0 0 8mm 0; }
     /* Sessão 28.47: padding-bottom no content reserva espaço pro footer fixo. */
     .page-content { padding: 0 0 14mm 0; }
-    .ficha { box-shadow: none; page-break-inside: avoid; }
+    /* Tour 7 (H31): page-break-inside:avoid na ficha inteira empurrava a
+       ficha (maior que o resto da página 1) para a página 2, deixando a 1ª
+       só com o cabeçalho. Agora só os blocos pequenos não se partem. */
+    .ficha { box-shadow: none; }
+    .ficha-header, .resumo-grid, .resumo-item, tr { page-break-inside: avoid; break-inside: avoid; }
+    .section-title { page-break-after: avoid; break-after: avoid; }
     .page-footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 9px; color: #999; padding: 4px; background: #fff; border-top: 1px solid #eee; }
   }
 </style>

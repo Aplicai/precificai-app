@@ -40,10 +40,24 @@ function ehCelular(isMobile) {
   return isMobile && (ehIPhone(ua) || /Android/i.test(ua));
 }
 
-/** Copia no web; no app nativo (sem área de transferência instalada) abre o compartilhar. */
+/**
+ * Copia para a área de transferência. Tour 7 (D08/D09): no app nativo abria a
+ * folha de compartilhar com o botão dizendo "Copiar". O Clipboard do núcleo do
+ * React Native (ClipboardModule) continua registrado no RN 0.81; vem pelo
+ * caminho interno para não disparar o aviso de "extraído do núcleo". Se não
+ * existir, cai no compartilhar (melhor do que não fazer nada).
+ */
 async function copiarTexto(texto) {
   if (Platform.OS !== 'web') {
-    try { await Share.share({ message: texto }); return true; } catch { return false; }
+    try {
+      const mod = require('react-native/Libraries/Components/Clipboard/Clipboard');
+      const Clipboard = (mod && (mod.default || mod)) || null;
+      if (Clipboard && typeof Clipboard.setString === 'function') {
+        Clipboard.setString(texto);
+        return true;
+      }
+    } catch { /* sem área de transferência: compartilha */ }
+    try { await Share.share({ message: texto }); return 'compartilhado'; } catch { return false; }
   }
   try {
     if (navigator?.clipboard?.writeText) { await navigator.clipboard.writeText(texto); return true; }
@@ -123,13 +137,15 @@ export default function TabelaPrecosScreen({ navigation, route }) {
   async function copiarTabela() {
     trackEvent('TabelaPrecosEnviada', { content_name: 'copiar' });
     const ok = await copiarTexto(texto);
-    if (Platform.OS === 'web') showToast(ok ? 'Tabela copiada. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle');
+    if (ok === 'compartilhado') return;
+    showToast(ok ? 'Copiado. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle');
   }
 
   async function copiarLink() {
     trackEvent('LinkComputadorPedido', { content_name: 'copiar' });
     const ok = await copiarTexto(LINK_APP);
-    if (Platform.OS === 'web') showToast(ok ? 'Link copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', 3500);
+    if (ok === 'compartilhado') return;
+    showToast(ok ? 'Copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', 3500);
   }
 
   async function mandarLinkEmail() {
