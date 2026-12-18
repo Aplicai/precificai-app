@@ -402,6 +402,31 @@ function totalContas(estado) {
   return CHAVES_CONTAS.reduce((a, k) => a + dinheiro(c[k]), 0);
 }
 
+/**
+ * Contas além das 5 perguntas (contador, ajudante, sistema...; rodada 4,
+ * 18/12/2026): [{ descricao, valor }] com nome, sem repetir, e que não seja
+ * de outra pergunta ("Luz" já é Energia; "Água e luz" junta duas) — essas
+ * contariam duas vezes.
+ */
+export function contasExtrasValidas(estado) {
+  const lista = Array.isArray(estado?.contasExtras) ? estado.contasExtras : [];
+  const vistos = new Set();
+  const out = [];
+  for (const x of lista) {
+    const descricao = String(x?.descricao || '').trim().slice(0, 60);
+    const k = normTexto(descricao);
+    if (!descricao || !k || vistos.has(k) || categoriaFixa(descricao) !== null || contasDaLinha(descricao).length > 0) continue;
+    vistos.add(k);
+    out.push({ descricao, valor: dinheiro(x.valor) });
+  }
+  return out;
+}
+
+/** Soma das contas extras (R$/mês). */
+export function totalContasExtras(estado) {
+  return contasExtrasValidas(estado).reduce((a, x) => a + x.valor, 0);
+}
+
 /** DAS do MEI (R$/mês): só para MEI; sem valor, o padrão de contasPadrao. */
 function valorDas(estado) {
   if (estado?.mei !== true) return 0;
@@ -428,6 +453,7 @@ export function montarFinanceiro(estado) {
   const c = e.contas || {};
   for (const k of CHAVES_CONTAS) fixa(k, c[k]);
   fixa('das', valorDas(e));
+  for (const x of contasExtrasValidas(e)) if (x.valor > 0) despesasFixas.push({ descricao: x.descricao, valor: x.valor });
 
   const despesasVariaveis = [];
   const taxa = taxaDoEstado(e);
@@ -604,6 +630,9 @@ export function financeiroParaEstado(rows = {}) {
     perdas: perdas != null && perdas >= 0 ? perdas : null,
     lucro: lucro != null && lucro > 0 ? lucro : null,
     outrosFixos: fx.outros.reduce((a, l) => a + valorDe(l), 0),
+    // Linhas sem categoria que viram contas da lista (contador, ajudante...):
+    // já estão dentro de outrosFixos.
+    linhasOutras: fx.outros.filter((l) => contasDaLinha(l.descricao).length === 0).map((l) => ({ descricao: String(l.descricao || '').trim(), valor: valorDe(l) })),
     outrosVariaveis: vr.outros.reduce((a, l) => a + percDe(l), 0) + (mei && impostoSoma ? impostoSoma : 0),
     gastosEstimados: fx.estimativas.reduce((a, l) => a + valorDe(l), 0),
     contasCombinadas,
@@ -702,6 +731,12 @@ export function planejarFinanceiro(atuais = {}, estado, { sobrescrever = false }
   };
   for (const k of CHAVES_CONTAS) alvoFixa[k] = e.contas && e.contas[k] != null ? dinheiro(e.contas[k]) : undefined;
   for (const [k] of CATEGORIAS_FIXAS) aplicar('despesas_fixas', fx.grupos[k], 'valor', alvoFixa[k], DESCRICOES_FIXAS[k], 0.004, false);
+  // Contas extras: casam pelo nome com as linhas sem categoria (nunca duplica).
+  for (const x of contasExtrasValidas(e)) {
+    const k = normTexto(x.descricao);
+    const linhas = fx.outros.filter((l) => normTexto(l?.descricao) === k);
+    aplicar('despesas_fixas', linhas.length ? linhas : null, 'valor', x.valor, x.descricao, 0.004, false);
+  }
   if (e.contas != null) {
     for (const row of fx.estimativas) if ((num(row.valor) || 0) > 0) atualizar('despesas_fixas', row, { valor: 0 });
   }
@@ -768,7 +803,7 @@ export function pilhaDoPreco(estado) {
 
   const resp = {
     salario: e.salario != null,
-    contas: e.contas != null || e.mei != null || dinheiro(e.outrosFixos) > 0,
+    contas: e.contas != null || e.mei != null || dinheiro(e.outrosFixos) > 0 || totalContasExtras(e) > 0,
     vendas: num(e.faturamento) > 0,
     taxas: respondeuPagamento(e) || e.impostoPerc != null || (num(e.outrosVariaveis) || 0) > 0,
     perdas: respondeuPerdas(e),
@@ -783,7 +818,7 @@ export function pilhaDoPreco(estado) {
   // (financeiroParaEstado): entram na conta igual ao banco.
   const outrosFixos = dinheiro(e.outrosFixos);
   const outrosVariaveis = Math.max(0, num(e.outrosVariaveis) || 0);
-  const contas = resp.contas ? totalContas(e) + valorDas(e) + outrosFixos : 0;
+  const contas = resp.contas ? totalContas(e) + valorDas(e) + outrosFixos + totalContasExtras(e) : 0;
   const taxas = resp.taxas ? fin.despesasVariaveis.reduce((a, d) => a + d.percentual, 0) + outrosVariaveis : 0;
   const lucro = resp.lucro ? fin.configuracao.lucro_desejado : 0;
   const perdas = resp.perdas ? fin.configuracao.margem_seguranca : 0;

@@ -477,8 +477,8 @@ test('cobra hoje: cobrando R$ 3,00 → 3,00 − custo × 1,05 − 3,00 × (2442,
   assert.equal(Math.round(r.lucro * 100) / 100, 0.39);
   perto(r.lucroMes, (4000 / 3) * esperado, 1e-9);
   const t = H.textoCobrando(3, r, { porcao: 'unidade', produto: 'Brigadeiro', faturamento: 4000 });
-  assert.equal(t.titulo, 'Cobrando R$ 3,00 você ganha R$ 0,39 por brigadeiro');
-  assert.equal(t.mes, `No mês, com R$ 4.000 de vendas nesse preço, sobram ${H.fmtReais2((4000 / 3) * esperado)} para o negócio, além do seu salário.`);
+  assert.equal(t.titulo, 'Cobrando R$ 3,00, você ganha R$ 0,39 em cada brigadeiro');
+  assert.equal(t.mes, `No fim do mês, vendendo cerca de 1.333 brigadeiros, sobram ${H.fmtReais2((4000 / 3) * esperado)} para o negócio, além do seu salário.`);
 });
 
 test('cobra hoje: abaixo do custo de tudo vira prejuízo, em vermelho e com o mês', () => {
@@ -489,8 +489,8 @@ test('cobra hoje: abaixo do custo de tudo vira prejuízo, em vermelho e com o m�
   assert.equal(r.ganha, false);
   assert.equal(r.empata, false);
   const t = H.textoCobrando(1.5, r, { porcao: 'fatia', produto: 'Bolo', faturamento: 4000 });
-  assert.equal(t.titulo, `Cobrando R$ 1,50 você perde ${H.fmtReais2(Math.abs(esperado))} em cada fatia`);
-  assert.match(t.mes, /^No mês, com R\$ 4\.000 de vendas nesse preço, faltam R\$ [\d.,]+ para pagar seu salário e as contas\.$/);
+  assert.equal(t.titulo, `Cobrando R$ 1,50, você perde ${H.fmtReais2(Math.abs(esperado))} em cada fatia`);
+  assert.match(t.mes, /^No fim do mês, vendendo cerca de 2\.667 fatias, são R\$ [\d.,]+ a menos, que faltam para pagar seu salário e as contas\.$/);
   // Sem valor (ou inválido): nada.
   assert.equal(H.lucroCobrando(0, conta), null);
   assert.equal(H.lucroCobrando(null, conta), null);

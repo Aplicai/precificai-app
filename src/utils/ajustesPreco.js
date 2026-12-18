@@ -22,7 +22,8 @@ import { taxaEfetiva, combinarPerdas } from './onboardingV2';
 import { TAXA_CARTAO_PADRAO } from '../data/contasPadrao';
 
 export const MISSAO_AJUSTES = 'ajustes_preco';
-export const LOCAIS = ['casa', 'espaco', 'ambos'];
+// 'ponto': ponto de venda próprio (loja física, quiosque), conta como espaço do negócio.
+export const LOCAIS = ['casa', 'espaco', 'ponto', 'ambos'];
 export const REGIMES = ['mei', 'empresa', 'nenhum'];
 const TOL = 1e-5;
 
@@ -58,7 +59,7 @@ export function perdasValidas(p) {
  *   — o que está no Financeiro (financeiroParaEstado)
  * @returns {{ pagamento: {cartao,taxaCartao,taxaPix}|null,
  *   perdasProducao: number|null, perdasDepois: number|null,
- *   local: 'casa'|'espaco'|'ambos'|null, regime: 'mei'|'empresa'|'nenhum'|null }}
+ *   local: 'casa'|'espaco'|'ponto'|'ambos'|null, regime: 'mei'|'empresa'|'nenhum'|null }}
  *   null = não há o que mostrar (a tela pergunta).
  */
 export function partesConferidas(ajustes, totais = {}) {

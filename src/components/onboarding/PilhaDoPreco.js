@@ -31,8 +31,8 @@ export const EXPLICA_CAMADA = {
   ingredientes: 'O que vai na receita, dividido por unidade.',
   embalagem: 'Forminha, pote, copo ou caixa de cada um.',
   perdas: 'O que se perde na produção e depois de pronto (quebra, sobra, estraga).',
-  salario: 'Sua parte em cada venda, para fechar o mês com o que você quer ganhar.',
-  contas: 'Aluguel, luz, água, gás, internet e o DAS do MEI, divididos pelas vendas.',
+  salario: 'Sua parte em cada venda, para fechar o mês com o salário que você quer.',
+  contas: 'Aluguel, luz, água, gás, internet, as outras contas do mês e o DAS do MEI, divididos pelas vendas.',
   impostos_taxas: 'Taxas do cartão e do Pix e o imposto sobre a venda.',
   lucro: 'O que fica para o negócio crescer, depois de pagar tudo e o seu salário.',
 };
@@ -145,6 +145,10 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
             </View>
           </View>
           {falta ? <Text style={styles.contaNota}>As partes que faltam entram quando você responder as próximas perguntas.</Text> : null}
+          {/* Rodada 4 (#6): por que o salário "cresce" quando entram taxas, perdas e lucro. */}
+          {lista.some((c) => (c.chave === 'salario' || c.chave === 'contas') && !c.pendente) ? (
+            <Text style={styles.contaNota}>Salário e contas são uma parte de cada venda, então crescem junto com o preço quando entram as taxas, as perdas e o lucro, e vendendo mais por mês essa parte diminui.</Text>
+          ) : null}
         </ScrollView>
         <Pressable onPress={onFechar} style={({ pressed }) => [styles.contaBotao, pressed && { opacity: 0.9 }]} accessibilityRole="button">
           <Text style={styles.contaBotaoTexto}>Voltar</Text>
@@ -198,7 +202,10 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
       {texto ? (
         <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
           <Icon name={entrou?.sinal < 0 ? 'minus-circle' : 'plus-circle'} size={16} color="#00a98d" weight="fill" />
-          <Text style={styles.entrouTexto}>{texto}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.entrouTexto}>{texto}</Text>
+            {entrou?.nota ? <Text style={styles.entrouNota}>{entrou.nota}</Text> : null}
+          </View>
         </Animated.View>
       ) : null}
       <TelaDaConta visivel={conta} onFechar={() => setConta(false)} camadas={camadas} preco={preco} produto={nome} />
@@ -208,14 +215,15 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
 
 const styles = StyleSheet.create({
   // Fundo claro: o verde-escuro sólido fica só no botão principal da tela.
-  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, overflow: 'hidden' },
+  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 14, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, overflow: 'hidden' },
   rotulo: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673' },
   linhaPreco: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 6 },
-  preco: { fontSize: 28, lineHeight: 34, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
+  preco: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
   verConta: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 36, paddingLeft: 8 },
   verContaTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: '#004d47' },
-  entrou: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  entrouTexto: { flex: 1, color: '#003833', fontSize: 13.5, fontFamily: fontFamily.semiBold },
+  entrou: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  entrouTexto: { color: '#003833', fontSize: 13, lineHeight: 19, fontFamily: fontFamily.semiBold },
+  entrouNota: { color: '#3d5a56', fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, marginTop: 2 },
   barra: { flexDirection: 'row', borderRadius: 8, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 26 },
   ponto: { width: 14, height: 14, borderRadius: 4 },
@@ -226,13 +234,13 @@ const styles = StyleSheet.create({
   contaTopo: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12 },
   contaFechar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   contaConteudo: { paddingHorizontal: 24, paddingBottom: 24, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  contaTitulo: { fontSize: 26, lineHeight: 32, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833' },
-  contaSub: { fontSize: 15.5, lineHeight: 23, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 10 },
-  contaLista: { marginTop: 22, backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: '#e2e8e6', padding: 18 },
+  contaTitulo: { fontSize: 22, lineHeight: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833' },
+  contaSub: { fontSize: 14, lineHeight: 21, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 10 },
+  contaLista: { marginTop: 20, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', padding: 16 },
   contaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 16, paddingTop: 14 },
   contaTotalT: { fontSize: 16, fontFamily: fontFamily.bold, color: '#1B2A27' },
   contaTotalV: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
-  contaNota: { fontSize: 13.5, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 14 },
-  contaBotao: { marginHorizontal: 24, minHeight: 56, borderRadius: 16, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
-  contaBotaoTexto: { color: '#fff', fontSize: 17, fontFamily: fontFamily.bold },
+  contaNota: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 14 },
+  contaBotao: { marginHorizontal: 24, minHeight: 44, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
+  contaBotaoTexto: { color: '#fff', fontSize: 15, fontFamily: fontFamily.semiBold },
 });

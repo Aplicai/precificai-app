@@ -11,6 +11,7 @@
 
 import { SALARIO_MINIMO_VIGENTE } from '../../config/financeiro';
 import { calcLucroPorVenda } from '../../utils/breakeven';
+import { normTexto } from '../../utils/montarReceita';
 
 /**
  * As 3 partes da entrada (rodada de UX de 17/12/2026; antes eram 5 fases).
@@ -135,6 +136,91 @@ export function linhaEntrou(passo, delta, porcao = 'unidade') {
   if (!parte) return null;
   const cada = String(porcao || '').trim() || 'unidade';
   return { texto: `${parte}: ${d > 0 ? '+' : '−'} ${fmtReais2(Math.abs(d))} em cada ${cada}`, sinal: d > 0 ? 1 : -1 };
+}
+
+/** Parte da pilha que cada resposta preenche (selo do topo = a mesma conta do "Ver a conta"). */
+const SELO_DO_PASSO = {
+  pedido: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
+  receita: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
+  custo: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
+  rende: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
+  precos: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
+  salario: { chaves: ['salario'], rotulo: 'Seu salário', limpar: { salario: null } },
+  local: { chaves: ['contas'], rotulo: 'Contas do mês', limpar: { contas: null, contasExtras: null } },
+  aluguel: { chaves: ['contas'], rotulo: 'Contas do mês', limpar: { contas: null, contasExtras: null } },
+  contas: { chaves: ['contas'], rotulo: 'Contas do mês', limpar: { contas: null, contasExtras: null } },
+  mei: { chaves: ['contas', 'impostos_taxas'], rotulo: 'Contas e imposto', limpar: { mei: null, das: null, impostoPerc: null } },
+  faturamento: { chaves: ['salario', 'contas'], rotulo: 'Salário e contas', limpar: { faturamento: null } },
+  pagamento: { chaves: ['impostos_taxas'], rotulo: 'Impostos e taxas', limpar: { pagamento: null, taxaCartao: null } },
+  maquininha: { chaves: ['impostos_taxas'], rotulo: 'Impostos e taxas', limpar: { pagamento: null, taxaCartao: null } },
+  perdas: { chaves: ['perdas'], rotulo: 'Perdas', limpar: { perdas: null, perdasProducao: null, perdasDepois: null } },
+  lucro: { chaves: ['lucro'], rotulo: 'Lucro do negócio', limpar: { lucro: null } },
+};
+
+const somaCamadas = (p, chaves) => (p?.camadas || []).filter((c) => chaves.includes(c.chave) && !c.pendente).reduce((a, c) => a + (Number(c.valor) || 0), 0);
+
+/**
+ * Selo do topo depois de responder `passo` (rodada 4, #6): o valor da parte
+ * que a resposta preenche, lido da pilha do estado ATUAL — o mesmo número da
+ * "Ver a conta" (nunca uma diferença acumulada de idas e voltas). Quando o
+ * preço todo muda mais que a parte (salário, contas e taxas são uma fatia de
+ * cada venda e acompanham o preço), `nota` explica.
+ * pilhaFn = pilhaDoPreco. → { texto, nota, sinal } | null.
+ */
+export function seloDoPasso(passo, estado, pilhaFn, porcao = 'unidade') {
+  const cfg = SELO_DO_PASSO[passo];
+  if (!cfg || typeof pilhaFn !== 'function') return null;
+  let p = null;
+  try { p = pilhaFn(estado); } catch (_) { return null; }
+  if (!p || p.bloqueado) return null;
+  const valor = Math.round(somaCamadas(p, cfg.chaves) * 100) / 100;
+  if (!(valor >= 0.01)) return null;
+  const cada = String(porcao || '').trim() || 'unidade';
+  const fat = Number(estado?.faturamento);
+  const texto = passo === 'faturamento' && fat > 0
+    ? `Com ${fmtReais(fat)} de vendas, salário e contas ficam em ${fmtReais2(valor)} em cada ${cada}`
+    : `${cfg.rotulo}: ${fmtReais2(valor)} em cada ${cada}`;
+  let nota = null;
+  let sinal = 1;
+  if (cfg.limpar) {
+    let antes = null;
+    try { antes = pilhaFn({ ...estado, ...cfg.limpar }); } catch (_) { antes = null; }
+    if (antes && !antes.bloqueado && Number(antes.preco) > 0) {
+      const delta = Math.round((Number(p.preco) - Number(antes.preco)) * 100) / 100;
+      const parte = valor - Math.round(somaCamadas(antes, cfg.chaves) * 100) / 100;
+      if (delta < 0) sinal = -1;
+      if (Math.abs(delta) >= 0.01 && Math.abs(delta - parte) >= 0.01) {
+        nota = `O preço ${delta > 0 ? 'subiu' : 'baixou'} ${fmtReais2(Math.abs(delta))} no total, porque salário, contas e taxas são uma parte de cada venda e acompanham o preço.`;
+      }
+    }
+  }
+  return { texto, nota, sinal };
+}
+
+/**
+ * Aviso do preço muito acima do custo (rodada 4, #1): preço maior que 6× o
+ * custo dos ingredientes e embalagem. → texto | null.
+ */
+export function avisoPrecoAlto(pilha) {
+  const custo = Number(pilha?.custo) || 0;
+  const preco = Number(pilha?.preco) || 0;
+  const fixas = Number(pilha?.percentuais?.fixas) || 0;
+  if (!(custo > 0) || !(preco > custo * 6) || !(fixas > 0)) return null;
+  const pc = Math.round(fixas * 100);
+  return `Seu salário e as contas do mês levam ${pc}% de cada venda, por isso o preço ficou bem acima do que você gasta com ingredientes. Vendendo mais unidades por mês, essa parte se divide mais e o preço baixa.`;
+}
+
+/** "Brigadeiro" + { valor: 25, unidade: 'g' } → "Brigadeiro 25 g" (o tamanho que a pessoa digitou fica no nome). */
+export function nomeComTamanho(produto, porcao) {
+  const nome = String(produto || '').trim();
+  const v = Number(porcao?.valor);
+  const un = porcao?.unidade;
+  if (!nome || !(v > 0) || !['g', 'ml'].includes(un)) return nome;
+  const tam = un === 'g' && v >= 1000 ? `${String(v / 1000).replace('.', ',')} kg`
+    : un === 'ml' && v >= 1000 ? `${String(v / 1000).replace('.', ',')} L`
+      : `${String(v).replace('.', ',')} ${un === 'ml' ? 'ml' : 'g'}`;
+  if (normTexto(nome).includes(normTexto(tam))) return nome;
+  return `${nome} ${tam}`;
 }
 
 /** Só o texto de linhaEntrou (null quando não muda nada). */
@@ -363,6 +449,46 @@ export function contasParaGravar(contas) {
   return out;
 }
 
+/**
+ * Contas fixas comuns de um negócio de alimentação, além de luz, água, gás e
+ * internet (rodada 4, A46): vêm zeradas e a pessoa preenche só as que tem.
+ * O DAS do MEI fica na pergunta do imposto. Nomes sem categoria no Financeiro
+ * (onboardingV2.contasExtrasValidas).
+ */
+export const CONTAS_SUGERIDAS = [
+  { descricao: 'Contador', dica: 'Mensalidade do escritório de contabilidade' },
+  { descricao: 'Funcionário ou ajudante', dica: 'Quem te ajuda todo mês, com valor fixo' },
+  { descricao: 'Sistema ou aplicativo', dica: 'Cardápio online, app de pedidos, emissor de nota' },
+  { descricao: 'Marketing e Instagram', dica: 'Anúncio, impulsionamento, quem cuida das redes' },
+  { descricao: 'Manutenção de equipamentos', dica: 'Conserto do forno, da batedeira, da geladeira' },
+  { descricao: 'Transporte e combustível', dica: 'Gasolina das entregas e das compras do mês' },
+  { descricao: 'Produtos de limpeza', dica: 'Detergente, álcool, pano, luva' },
+];
+
+/**
+ * Lista da tela: as sugeridas (com o valor que já tinham) + as que a pessoa
+ * colocou. [{ descricao, valor, sugerida }].
+ */
+export function extrasPreenchidos(extras, sugeridas = CONTAS_SUGERIDAS) {
+  const lista = (Array.isArray(extras) ? extras : []).filter((x) => x && String(x.descricao || '').trim());
+  const val = (x) => Math.max(0, Number(x?.valor) || 0);
+  const out = sugeridas.map((s) => {
+    const achou = lista.filter((x) => normTexto(x.descricao) === normTexto(s.descricao));
+    return { descricao: s.descricao, valor: achou.reduce((a, x) => a + val(x), 0), sugerida: true };
+  });
+  for (const x of lista) {
+    const ja = out.find((o) => normTexto(o.descricao) === normTexto(x.descricao));
+    if (ja) { if (!ja.sugerida) ja.valor += val(x); continue; }
+    out.push({ descricao: String(x.descricao).trim(), valor: val(x), sugerida: false });
+  }
+  return out;
+}
+
+/** Soma das contas extras (R$ por mês). */
+export function totalExtras(extras) {
+  return (Array.isArray(extras) ? extras : []).reduce((a, x) => a + Math.max(0, Number(x?.valor) || 0), 0);
+}
+
 /** Soma das contas (R$ por mês). */
 export function totalDasContas(contas, chaves = CONTAS.map((c) => c.chave)) {
   const c = contas || {};
@@ -455,7 +581,12 @@ export function estadoParaProximo(fin) {
 /** Só as partes que a pilha soma além das perguntas (fluxo completo com Financeiro). */
 export function outrosDoFinanceiro(fin) {
   const n = (v) => (Number(v) > 0 ? Number(v) : 0);
-  return { outrosFixos: n(fin?.outrosFixos), outrosVariaveis: n(fin?.outrosVariaveis) };
+  // Linhas sem categoria (contador, ajudante...) viram contas da lista da
+  // tela "Contas do mês" e saem de outrosFixos (senão contariam duas vezes).
+  const outras = Array.isArray(fin?.linhasOutras) ? fin.linhasOutras.filter((l) => l && String(l.descricao || '').trim()) : [];
+  const soma = outras.reduce((a, l) => a + n(l.valor), 0);
+  const base = { outrosFixos: Math.max(0, Math.round((n(fin?.outrosFixos) - soma) * 100) / 100), outrosVariaveis: n(fin?.outrosVariaveis) };
+  return outras.length ? { ...base, contasExtras: extrasPreenchidos(outras, []).map(({ descricao, valor }) => ({ descricao, valor })) } : base;
 }
 
 /**
@@ -637,6 +768,21 @@ export function lucroCobrando(cobrado, conta) {
   return { lucro, lucroMes: fat ? (fat * lucro) / p : null, ganha: centavos > 0, empata: centavos === 0 };
 }
 
+/** "brigadeiro" → "brigadeiros", "pão de mel" → "pães de mel" (o simples; o resto ganha "s"). */
+function plural(palavra) {
+  const p = String(palavra || '').trim();
+  if (!p) return p;
+  const [primeira, ...resto] = p.split(' ');
+  if (/\d/.test(primeira)) return p;
+  let pl = primeira;
+  if (/^pão$/i.test(pl)) pl = 'pães';
+  else if (/ão$/i.test(pl)) pl = pl.replace(/ão$/i, 'ões');
+  else if (/[rz]$/i.test(pl)) pl += 'es';
+  else if (/l$/i.test(pl)) pl = pl.replace(/l$/i, 'is');
+  else if (!/s$/i.test(pl)) pl += 's';
+  return [pl, ...resto].join(' ');
+}
+
 /** "brigadeiro" (porção 'unidade' → o nome do produto) ou "fatia". */
 function nomeDaUnidade(porcao, produto) {
   const pc = String(porcao || '').trim().toLowerCase();
@@ -657,16 +803,18 @@ export function textoCobrando(cobrado, r, { porcao, produto, faturamento } = {})
   const un = nomeDaUnidade(porcao, produto);
   const v = fmtReais2(cobrado);
   const titulo = r.empata
-    ? `Cobrando ${v} você empata: não sobra nem falta em cada ${un}`
+    ? `Cobrando ${v}, você empata: não sobra nem falta em cada ${un}`
     : r.ganha
-      ? `Cobrando ${v} você ganha ${fmtReais2(Math.abs(r.lucro))} por ${un}`
-      : `Cobrando ${v} você perde ${fmtReais2(Math.abs(r.lucro))} em cada ${un}`;
+      ? `Cobrando ${v}, você ganha ${fmtReais2(Math.abs(r.lucro))} em cada ${un}`
+      : `Cobrando ${v}, você perde ${fmtReais2(Math.abs(r.lucro))} em cada ${un}`;
   let mes = null;
-  if (r.lucroMes != null && !r.empata && Number(faturamento) > 0) {
-    const vendas = fmtReais(faturamento);
+  if (r.lucroMes != null && !r.empata && Number(faturamento) > 0 && Number(cobrado) > 0) {
+    // Quantas unidades dão as vendas do mês nesse preço (vendas ÷ preço).
+    const qtd = Math.max(1, Math.round(Number(faturamento) / Number(cobrado)));
+    const uns = qtd === 1 ? un : plural(un);
     mes = r.ganha
-      ? `No mês, com ${vendas} de vendas nesse preço, sobram ${fmtReais2(Math.abs(r.lucroMes))} para o negócio, além do seu salário.`
-      : `No mês, com ${vendas} de vendas nesse preço, faltam ${fmtReais2(Math.abs(r.lucroMes))} para pagar seu salário e as contas.`;
+      ? `No fim do mês, vendendo cerca de ${milhar(String(qtd))} ${uns}, sobram ${fmtReais2(Math.abs(r.lucroMes))} para o negócio, além do seu salário.`
+      : `No fim do mês, vendendo cerca de ${milhar(String(qtd))} ${uns}, são ${fmtReais2(Math.abs(r.lucroMes))} a menos, que faltam para pagar seu salário e as contas.`;
   }
   return { titulo, mes };
 }

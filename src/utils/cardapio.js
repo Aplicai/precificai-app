@@ -268,11 +268,18 @@ export function comparacaoDoCardapio(item, precoCerto) {
 }
 
 /** Código de erro (chamarFuncaoIA / escolherArquivo) → frase para a pessoa. */
+/** PDF do cardápio acima de ~4 MB (o base64 passaria do limite da função ler-cardapio). */
+export const LIMITE_PDF_BYTES = 4000000;
+export function pdfGrandeDemais(bytes) {
+  return Number(bytes) > LIMITE_PDF_BYTES;
+}
+
 export function mensagemErroCardapio(codigo, motivo) {
   if (motivo === 'confirmar_email') return 'Confirme seu e-mail para usar a leitura do cardápio. Enquanto isso, escreva o produto.';
   switch (codigo) {
     case 'limite': return 'Você já leu 5 cardápios hoje. Tente amanhã ou escreva o produto.';
     case 'arquivo': return 'Arquivo muito grande ou formato não aceito.';
+    case 'pdf_grande': return 'Esse PDF passa de 4 MB, mande uma foto do cardápio ou um PDF menor.';
     case 'permissao': return 'O app não tem acesso à câmera ou às fotos. Libere nas configurações do celular.';
     case 'unauthorized': return 'Sua sessão expirou. Entre de novo para ler o cardápio.';
     case 'vazio': return 'Não achei produtos nesse arquivo. Tente uma foto mais nítida ou escreva o produto.';

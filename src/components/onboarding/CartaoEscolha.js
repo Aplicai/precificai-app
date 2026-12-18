@@ -32,7 +32,7 @@ export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress,
     >
       {icone ? (
         <View style={[styles.icone, selecionado && { backgroundColor: '#fff' }]}>
-          <Icon name={icone} size={21} color={VERDE} duotone />
+          <Icon name={icone} size={18} color={VERDE} duotone />
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -66,18 +66,18 @@ export function ChipToque({ texto, onPress, ativo }) {
 const styles = StyleSheet.create({
   cartao: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    minHeight: 60, paddingHorizontal: 14, paddingVertical: 12,
-    borderRadius: 16, borderWidth: 1.5, borderColor: '#e2e8e6', backgroundColor: '#fff',
+    minHeight: 48, paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 12, borderWidth: 1.5, borderColor: '#e2e8e6', backgroundColor: '#fff',
   },
   metade: { flexBasis: '47%', flexGrow: 1 },
   selecionado: { borderColor: VERDE, backgroundColor: '#e8f1f0' },
   pressionado: { transform: [{ scale: 0.98 }] },
-  icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
-  titulo: { fontSize: 16, fontFamily: fontFamily.semiBold, color: colors.text },
-  sub: { fontSize: 13.5, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
+  icone: { width: 32, height: 32, borderRadius: 10, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
+  titulo: { fontSize: 15, lineHeight: 21, fontFamily: fontFamily.semiBold, color: colors.text },
+  sub: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, lineHeight: 19 },
   destaque: { fontSize: 11, fontFamily: fontFamily.bold, color: '#0a8f78', marginTop: 4, letterSpacing: 0.4, textTransform: 'uppercase' },
-  check: { width: 22, height: 22, borderRadius: 11, backgroundColor: VERDE, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 99, borderWidth: 1.5, borderColor: '#e2e8e6', backgroundColor: '#fff' },
+  check: { width: 20, height: 20, borderRadius: 10, backgroundColor: VERDE, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 99, borderWidth: 1.5, borderColor: '#e2e8e6', backgroundColor: '#fff' },
   chipAtivo: { borderColor: VERDE, backgroundColor: '#e8f1f0' },
-  chipTexto: { fontSize: 14.5, fontFamily: fontFamily.semiBold, color: colors.text },
+  chipTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
 });
