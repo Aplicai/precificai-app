@@ -98,6 +98,27 @@ export const layout = {
   subtitleLineHeight: 22, // subtítulo 15 px
 };
 
+// Rodada 4 (18/12/2026): o Erick achou botões, campos e caixas grandes demais
+// ("ocupando muito espaço") e as linhas apertadas. Use estes tamanhos em botões,
+// campos e cartões. Mais respiro entre linhas, menos tamanho.
+export const compact = {
+  buttonHeight: 44,       // botão primário
+  buttonFont: 15,
+  buttonSecondaryHeight: 40,
+  buttonSecondaryFont: 14,
+  choiceHeight: 38,       // pares de escolha ("Pago isso mesmo / Pago outro valor"), chips
+  choiceFont: 14,
+  inputHeight: 44,
+  inputFont: 15,
+  numberInputWidth: 108,  // campo só de número (rendimento, %, quantidade)
+  cardPadding: 16,
+  listItemPaddingV: 12,
+  radius: 12,
+  illustrationIcon: 36,   // ícone ilustrativo em cartão/opção (era 48-56)
+  bodyLineHeight: 21,     // texto 14-15
+  screenTitle: 22,
+};
+
 export const fonts = {
   regular: 16,
   small: 14,
