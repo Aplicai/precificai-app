@@ -61,21 +61,33 @@ async function lerTabelaOpcional(db, sql, params) {
  * `recalcularTodosPreparos` cuida da ordem iterando N vezes até estabilizar.
  */
 export async function recalcularPreparo(db, preparoId) {
-  const p = await db.getFirstAsync('SELECT * FROM preparos WHERE id = ?', [preparoId]);
+  // C18 (tour 9): as 4 leituras saem juntas (eram em fila: ~7 idas ao servidor).
+  const [p, ingsRaw, subs, embs] = await Promise.all([
+    db.getFirstAsync('SELECT * FROM preparos WHERE id = ?', [preparoId]),
+    db.getAllAsync(
+      'SELECT pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM preparo_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.preparo_id = ?',
+      [preparoId]
+    ),
+    // Sessão 28.37: sub-preparos. Silencioso se a tabela não existir (DB legado).
+    lerTabelaOpcional(db,
+      'SELECT ps.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM preparo_subpreparos ps JOIN preparos pr ON pr.id = ps.sub_preparo_id WHERE ps.preparo_id = ?',
+      [preparoId]
+    ),
+    // Auditoria 2026-09-09 [B1]: embalagens da receita base (preparo_embalagens)
+    // ENTRAM no custo — o form (PreparoFormScreen) promete isso na UI e agora
+    // soma a mesma coisa: Σ preco_unitario × quantidade_utilizada.
+    // Silencioso se a tabela não existir (DB legado).
+    lerTabelaOpcional(db,
+      'SELECT pe.quantidade_utilizada, em.preco_unitario FROM preparo_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.preparo_id = ?',
+      [preparoId]
+    ),
+  ]);
   if (!p) return null;
   // Auditoria 12/2026: leitura com erro (wrapper devolve [] MARCADO) virava
   // "sem ingredientes" e gravava custo 0. Agora lança (rowsOrThrow) e nada é gravado.
-  const ings = rowsOrThrow(await db.getAllAsync(
-    'SELECT pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM preparo_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.preparo_id = ?',
-    [preparoId]
-  ));
+  const ings = rowsOrThrow(ingsRaw);
   const custoInsumos = ings.reduce((a, i) => a + calcCustoIngrediente(i.preco_por_kg, i.quantidade_utilizada, i.unidade_medida, i.unidade_medida), 0);
 
-  // Sessão 28.37: sub-preparos. Silencioso se a tabela não existir (DB legado).
-  const subs = await lerTabelaOpcional(db,
-    'SELECT ps.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM preparo_subpreparos ps JOIN preparos pr ON pr.id = ps.sub_preparo_id WHERE ps.preparo_id = ?',
-    [preparoId]
-  );
   const custoSubs = subs.reduce(
     (a, s) => a + (Number(s.custo_por_kg) > 0 && Number(s.quantidade_utilizada) > 0
       ? calcCustoPreparo(s.custo_por_kg, s.quantidade_utilizada, s.unidade_medida || 'g')
@@ -83,14 +95,6 @@ export async function recalcularPreparo(db, preparoId) {
     0
   );
 
-  // Auditoria 2026-09-09 [B1]: embalagens da receita base (preparo_embalagens)
-  // ENTRAM no custo — o form (PreparoFormScreen) promete isso na UI e agora
-  // soma a mesma coisa: Σ preco_unitario × quantidade_utilizada.
-  // Silencioso se a tabela não existir (DB legado).
-  const embs = await lerTabelaOpcional(db,
-    'SELECT pe.quantidade_utilizada, em.preco_unitario FROM preparo_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.preparo_id = ?',
-    [preparoId]
-  );
   const custoEmbs = embs.reduce((a, e) => a + safe(e.preco_unitario) * safe(e.quantidade_utilizada), 0);
 
   // Receita sem nenhuma linha = custo digitado à mão: não toca (mesma regra de
@@ -255,6 +259,33 @@ export async function recalcularPreparosDoInsumo(db, insumoId) {
 }
 
 /**
+ * C18 (tour 9) — preço de um ingrediente mudou: regrava o `custo` das linhas
+ * de preparo_ingredientes DESTE ingrediente (em paralelo) e recalcula as
+ * receitas base que o usam e seus pais. Antes (inline no MateriaPrimaForm):
+ * para cada receita base relia todos os ingredientes e regravava linha a
+ * linha, em sequência — ~5 s de "Salvando…".
+ * → ids das receitas base recalculadas.
+ */
+export async function propagarPrecoDoInsumo(db, insumoId, { precoPorKg, unidade } = {}) {
+  const linhas = rowsOrThrow(await db.getAllAsync(
+    'SELECT preparo_id, quantidade_utilizada FROM preparo_ingredientes WHERE materia_prima_id = ?', [insumoId]
+  ));
+  if (!linhas.length) return [];
+  const un = unidade || 'g';
+  // Uma gravação por (receita, ingrediente), como antes; todas ao mesmo tempo.
+  const porPreparo = new Map();
+  for (const l of linhas) {
+    if (l?.preparo_id == null) continue;
+    porPreparo.set(l.preparo_id, calcCustoIngrediente(Number(precoPorKg) || 0, l.quantidade_utilizada, un, un));
+  }
+  await Promise.all([...porPreparo].map(([prepId, custo]) => db.runAsync(
+    'UPDATE preparo_ingredientes SET custo=? WHERE preparo_id=? AND materia_prima_id=?',
+    [custo, prepId, insumoId]
+  ).catch((e) => { console.warn('[cascadeRecalc.propagarPreco]', prepId, e); })));
+  return _recalcularPreparosESeusPais(db, [...porPreparo.keys()]);
+}
+
+/**
  * Audit A12 — `cascadeFromPreparo` era importado pelo ProdutoForm mas não existia
  * (no-op silencioso). Recalcula o preparo e todos os pais que o usam como sub-preparo,
  * depois os combos.
@@ -270,10 +301,14 @@ async function _recalcularPreparosESeusPais(db, startIds) {
   const done = new Set();
   let ids = new Set((startIds || []).filter(Boolean));
   for (let pass = 0; pass < 5 && ids.size > 0; pass++) {
-    for (const id of ids) {
-      try { await recalcularPreparo(db, id); } catch (e) { console.warn('[cascadeRecalc.preparo]', id, e); }
-      done.add(id);
-    }
+    // C18 (tour 9): as receitas do mesmo nível são recalculadas em paralelo
+    // (antes uma por vez: 3 idas ao servidor cada, em fila).
+    // Um pai calculado no MESMO nível que o filho (em paralelo) pode ter lido o
+    // custo antigo do filho: ele volta na próxima passada.
+    const feitosAntes = new Set(done);
+    await Promise.all([...ids].map((id) => recalcularPreparo(db, id)
+      .catch((e) => { console.warn('[cascadeRecalc.preparo]', id, e); })));
+    for (const id of ids) done.add(id);
     let parents = [];
     try {
       const list = [...ids];
@@ -282,7 +317,7 @@ async function _recalcularPreparosESeusPais(db, startIds) {
         list
       );
     } catch (_) { /* DB legado sem preparo_subpreparos */ }
-    ids = new Set((parents || []).map(r => r.preparo_id).filter(x => x && !done.has(x)));
+    ids = new Set((parents || []).map(r => r.preparo_id).filter(x => x && !feitosAntes.has(x)));
   }
   return [...done];
 }

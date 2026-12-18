@@ -22,8 +22,10 @@ test('A49: "Entrar no app" só vale com o resultado na tela', () => {
 
 test('A07: o 1º selo não repete o preço ("+R$ 0,68" de R$ 0,68)', () => {
   const pilha = () => ({ preco: 0.68, bloqueado: false });
-  const selo = H.seloDoPasso('receita', {}, pilha, 0);
+  const selo = H.seloDoPasso('receita', { receita: { embalagem: { nome: 'Forminha' } } }, pilha, 0);
   assert.equal(selo.texto, `Preço agora ${H.fmtReais2(0.68)}, só com os ingredientes e a embalagem`);
+  // C14b (tour 9): sem embalagem, não fala de embalagem.
+  assert.equal(H.seloDoPasso('receita', { receita: { embalagem: null } }, pilha, 0).texto, `Preço agora ${H.fmtReais2(0.68)}, só com os ingredientes`);
   assert.equal(selo.sinal, 1);
   // Com preço antes, segue o "+R$ X com ...".
   assert.match(H.seloDoPasso('perdas', {}, pilha, 0.5).texto, /\(\+R\$\s0,18 com as perdas\)$/);

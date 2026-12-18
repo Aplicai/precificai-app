@@ -26,6 +26,14 @@
 
 export const TAXAS_REFERENCIA_NOTA = 'Taxas de referência de dez/2026; confira no seu contrato.';
 
+/**
+ * Tour 9 (L05b): com fonte grande o Android quebrava "dez/" | "2026". O
+ * WORD JOINER (U+2060, invisível) depois da barra impede a quebra dentro da data.
+ */
+export function semQuebrarData(texto) {
+  return String(texto ?? '').replace(/([a-zç]{3})\/(\d{4})/gi, '$1/\u2060$2');
+}
+
 // `semente`: entra na lista inicial (tela Plataformas vazia). `aliases`: outros
 // nomes (já compactados: sem acento, espaço e maiúscula) que casam com ela.
 export const PLATAFORMAS_PADRAO = Object.freeze([

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ScrollView, View, TouchableOpacity, Text, Alert, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { ScrollView, View, TouchableOpacity, Text, Alert, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 // Sessão 28.36: showToast pra feedback de erro/validação que sobrevive a modal nested.
 // Alert.alert no RN-Web com 1 botão é no-op silencioso → usuário em cascata achava que
 // o save tinha funcionado mas validação tinha falhado silenciosamente.
@@ -177,6 +177,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // Audit UX: formulário COMPLETO mas não salvo também precisa confirmar a saída
   // (antes só o incompleto avisava — clicar fora descartava o trabalho em silêncio).
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  // F07/F08 (tour 9): edição com PREÇO mudado e não salvo → ao sair (voltar do
+  // Android, seta, gesto, toque fora) pergunta "Salvar as mudanças?" em vez de
+  // gravar sozinho. Nome/marca/categoria seguem no autosave.
+  const [showSairPreco, setShowSairPreco] = useState(false);
   const [historicoPrecos, setHistoricoPrecos] = useState([]);
   // Simplificação 12/2026: categoria, marca e histórico ficam em "Mais opções"
   // (recolhido). Visíveis só nome e a frase de compra.
@@ -248,7 +252,14 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
       if (allowExit.current) return; // permite sair
-      if (editId) return; // Auto-save handles edit mode — always allow exit
+      if (editId) {
+        // Nome/marca/categoria: autosave. Preço mudado e não salvo: pergunta.
+        if (!precoPendenteAgora()) return;
+        e.preventDefault();
+        pendingNavAction.current = e.data.action;
+        setShowSairPreco(true);
+        return;
+      }
 
       const f = formRef.current;
       // Se o form está totalmente vazio (novo sem preencher nada), deixa sair
@@ -315,7 +326,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         if (editId && loadedRef.current && !estaSomenteLeitura()) {
           // dispara autoSave imediatamente (best-effort — se promise não completar
           // o app já está unmounting, mas o UPDATE chega no DB).
-          try { autoSave(); } catch {}
+          // F07/F08: só nome/marca/categoria. Preço só grava com "Salvar".
+          try { autoSave({ soNome: true }); } catch {}
         }
       }
     };
@@ -330,7 +342,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = null;
     if (editId && loaded && !estaSomenteLeitura()) {
-      try { autoSave(); } catch {}
+      // F07/F08: perder o foco não grava preço (fica pendente no formulário).
+      try { autoSave({ soNome: true }); } catch {}
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused]);
@@ -584,9 +597,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       let prevMp = null;
       const prepAntes = new Map();
       try {
-        prevMp = await db.getFirstAsync(
-          'SELECT preco_por_kg, unidade_medida FROM materias_primas WHERE id=?', [editId]);
-        const prepRows = await db.getAllAsync('SELECT id, custo_por_kg FROM preparos');
+        // C18 (tour 9): as duas leituras juntas (eram uma depois da outra).
+        const [mpAntes, prepRows] = await Promise.all([
+          db.getFirstAsync('SELECT preco_por_kg, unidade_medida FROM materias_primas WHERE id=?', [editId]),
+          db.getAllAsync('SELECT id, custo_por_kg FROM preparos'),
+        ]);
+        prevMp = mpAntes;
         if (Array.isArray(prepRows)) prepRows.forEach(r => prepAntes.set(r.id, Number(r.custo_por_kg) || 0));
       } catch (_) { /* sem "antes": o aviso não dispara */ }
       try {
@@ -638,46 +654,17 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // de TODOS os preparos que usam esse insumo. Sem isso, os preparos ficavam
       // com custo stale e os produtos derivados também.
       if (custoMudou) {
+      // C18 (tour 9): "Salvando…" levava ~5 s. Antes: por receita base, relia
+      // TODOS os ingredientes (JOIN = 2 idas ao servidor) e regravava o custo
+      // de cada linha, uma por vez; depois recalcularTodosCombos, que não grava
+      // nada (combos são recalculados na tela). Agora só as linhas DESTE
+      // ingrediente, gravadas em paralelo, e as receitas base por nível.
       try {
-        const preparosAfetados = await db.getAllAsync(
-          'SELECT DISTINCT preparo_id FROM preparo_ingredientes WHERE materia_prima_id = ?',
-          [editId]
-        );
-        for (const row of (preparosAfetados || [])) {
-          const prepId = row.preparo_id;
-          const ingsPrep = await db.getAllAsync(
-            `SELECT pi.quantidade_utilizada, pi.materia_prima_id, mp.preco_por_kg, mp.unidade_medida
-             FROM preparo_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id
-             WHERE pi.preparo_id = ?`, [prepId]);
-          // Audit C3: o total do preparo (custo_total/custo_por_kg) é recalculado
-          // por `recalcularPreparosDoInsumo` abaixo — a versão inline ignorava
-          // sub-preparos e sobrescrevia o custo com valor MENOR que o real.
-          // Aqui só atualizamos o "custo" individual de cada linha de preparo_ingredientes
-          for (const ing of (ingsPrep || [])) {
-            const c = calcCustoIngrediente(
-              ing.preco_por_kg || 0,
-              ing.quantidade_utilizada,
-              ing.unidade_medida || 'g',
-              ing.unidade_medida || 'g'
-            );
-            await db.runAsync(
-              'UPDATE preparo_ingredientes SET custo=? WHERE preparo_id=? AND materia_prima_id=?',
-              [c, prepId, ing.materia_prima_id]
-            );
-          }
-        }
-        const { recalcularPreparosDoInsumo } = await import('../services/cascadeRecalc');
-        await recalcularPreparosDoInsumo(db, editId);
+        const { propagarPrecoDoInsumo } = await import('../services/cascadeRecalc');
+        await propagarPrecoDoInsumo(db, editId, { precoPorKg: pb, unidade: f.unidade_medida });
       } catch (cascadeErr) {
         console.warn('[MateriaPrimaForm.cascadeUpdate]', cascadeErr);
       }
-
-      // APP-23: cascade adicional pra delivery_combos. Os preparos já foram
-      // atualizados acima; aqui propagamos pra combos que usam produtos ou preparos.
-      try {
-        const { recalcularTodosCombos } = await import('../services/cascadeRecalc');
-        await recalcularTodosCombos(db);
-      } catch (e) { console.warn('[MateriaPrimaForm.cascadeCombos]', e); }
       } // fim if (custoMudou) — pula o cascade quando só nome/marca/categoria mudam
 
       // Sessão 28.9 — APP-09/10: limpa cache do wrapper pra outras telas
@@ -708,12 +695,15 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       if (vp > 0) {
         try {
           const lastHist = await db.getAllAsync(
-            'SELECT valor_pago, data FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1',
+            'SELECT valor_pago, preco_por_kg, data FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1',
             [editId]
           );
           const prev = lastHist?.[0];
           const prevValor = prev ? Number(prev.valor_pago) : NaN;
-          const isDifferent = !prev || !Number.isFinite(prevValor) || Math.abs(prevValor - vp) > 0.001;
+          // H13b: mudar só a quantidade comprada (mesmo valor pago) também muda o preço por kg.
+          const prevKg = prev ? Number(prev.preco_por_kg) : NaN;
+          const kgDiferente = !Number.isFinite(prevKg) || Math.abs(prevKg - pb) > 0.0005;
+          const isDifferent = !prev || !Number.isFinite(prevValor) || Math.abs(prevValor - vp) > 0.001 || kgDiferente;
           const isOldEnough = !prev || (Date.now() - new Date(prev.data).getTime()) > 3 * 60 * 1000;
           if (isDifferent && isOldEnough) {
             await db.runAsync(
@@ -737,16 +727,15 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             .filter(r => prepAntes.has(r.id) && Math.abs(prepAntes.get(r.id) - (Number(r.custo_por_kg) || 0)) > 1e-6)
             .map(r => r.id);
           const COLS = 'p.nome, p.preco_venda, p.rendimento_unidades, p.rendimento_total, p.unidade_rendimento';
-          const affectedRaw = [
-            ...lista(await db.getAllAsync(
+          // C18: leituras em paralelo (eram uma por receita base, em sequência).
+          const affectedRaw = (await Promise.all([
+            db.getAllAsync(
               `SELECT pi.produto_id, ${COLS} FROM produto_ingredientes pi JOIN produtos p ON p.id = pi.produto_id WHERE pi.materia_prima_id = ?`,
-              [editId]).catch(() => [])),
-          ];
-          for (const prepId of prepsMudaram.slice(0, 30)) {
-            affectedRaw.push(...lista(await db.getAllAsync(
+              [editId]).catch(() => []),
+            ...prepsMudaram.slice(0, 30).map((prepId) => db.getAllAsync(
               `SELECT pp.produto_id, ${COLS} FROM produto_preparos pp JOIN produtos p ON p.id = pp.produto_id WHERE pp.preparo_id = ?`,
-              [prepId]).catch(() => [])));
-          }
+              [prepId]).catch(() => [])),
+          ])).flatMap(lista);
           // Audit A5: filtro em coluna da tabela joinada feito em JS + dedupe por produto.
           const seen = new Set();
           const affected = affectedRaw.filter(r => r.preco_venda > 0 && !seen.has(r.produto_id) && seen.add(r.produto_id))
@@ -760,9 +749,16 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             ].map(q => q.catch(() => null)));
             const pcMeta = buildPricingConfig({ cfgs: lista(cfgMeta), fixas: lista(fixasM), vars: lista(varsM), fat: lista(fatM) });
             const margemMeta = resolverMargemMeta(cfgMeta?.[0]?.lucro_desejado);
+            // C18: receitas de todos os produtos afetados lidas em paralelo.
+            const receitas = await Promise.all(affected.map((prod) => Promise.all([
+              db.getAllAsync('SELECT pi.quantidade_utilizada, pi.materia_prima_id, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?', [prod.id]).catch(() => []),
+              db.getAllAsync('SELECT pp.quantidade_utilizada, pp.preparo_id, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?', [prod.id]).catch(() => []),
+              db.getAllAsync('SELECT pe.quantidade_utilizada, e.preco_unitario FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id WHERE pe.produto_id = ?', [prod.id]).catch(() => []),
+            ])));
             const comparados = [];
-            for (const prod of affected) {
-              const ings = lista(await db.getAllAsync('SELECT pi.quantidade_utilizada, pi.materia_prima_id, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?', [prod.id]));
+            for (let k = 0; k < affected.length; k++) {
+              const prod = affected[k];
+              const ings = lista(receitas[k][0]);
               const custoIng = (usarAntes) => ings.reduce((a, ing) => {
                 const antigo = usarAntes && ing.materia_prima_id === editId;
                 const preco = antigo ? (Number(prevMp.preco_por_kg) || 0) : (ing.preco_por_kg || 0);
@@ -771,13 +767,13 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 const qtd = antigo && conversao ? converterQuantidadeUso(ing.quantidade_utilizada, 1 / fatorUso) : ing.quantidade_utilizada;
                 return a + calcCustoIngrediente(preco, qtd, un, un);
               }, 0);
-              const preps = lista(await db.getAllAsync('SELECT pp.quantidade_utilizada, pp.preparo_id, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?', [prod.id]));
+              const preps = lista(receitas[k][1]);
               const custoPr = (usarAntes) => preps.reduce((a, pp) => {
                 const ck = usarAntes && prepAntes.has(pp.preparo_id) ? prepAntes.get(pp.preparo_id)
                   : (prepDepois.get(pp.preparo_id) ?? (pp.custo_por_kg || 0));
                 return a + calcCustoPreparo(ck, pp.quantidade_utilizada, pp.unidade_medida || 'g');
               }, 0);
-              const embs = lista(await db.getAllAsync('SELECT pe.quantidade_utilizada, e.preco_unitario FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id WHERE pe.produto_id = ?', [prod.id]));
+              const embs = lista(receitas[k][2]);
               const custoEmb = embs.reduce((a, pe) => a + (pe.quantidade_utilizada || 0) * (pe.preco_unitario || 0), 0);
               const divisor = getDivisorRendimento(prod);
               if (!(divisor > 0)) continue;
@@ -817,9 +813,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         // Tour 7: mesma conta do autoSave (sobra limitada ao comprado, unidade certa).
         const ql = liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0;
         const pb = calcPrecoBase(vp, ql, f.unidade_medida);
-        const lastHist = await db.getAllAsync('SELECT valor_pago FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1', [editId]);
+        const lastHist = await db.getAllAsync('SELECT valor_pago, preco_por_kg FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1', [editId]);
         const lastPrice = lastHist?.[0]?.valor_pago;
-        if (lastPrice === undefined || lastPrice === null || Math.abs(lastPrice - vp) > 0.001) {
+        const lastKg = Number(lastHist?.[0]?.preco_por_kg);
+        // H13b: mesmo valor pago com outra quantidade também é mudança de preço.
+        if (lastPrice === undefined || lastPrice === null || Math.abs(lastPrice - vp) > 0.001
+          || !Number.isFinite(lastKg) || Math.abs(lastKg - pb) > 0.0005) {
           await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)', [editId, vp, pb]);
         }
       } catch (e) {
@@ -1053,6 +1052,68 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     }
   }
 
+  // F07/F08: preço editado e ainda não gravado (só no modo edição).
+  function precoPendenteAgora() {
+    if (!editId || !loadedRef.current || estaSomenteLeitura()) return false;
+    if (!formSalvoRef.current) return false;
+    return !camposIguais(formRef.current, formSalvoRef.current, CAMPOS_PRECO);
+  }
+
+  // Fechar pela seta/X/toque fora: com preço pendente, pergunta antes.
+  function fecharFormulario() {
+    if (!allowExit.current && precoPendenteAgora()) {
+      pendingNavAction.current = null;
+      setShowSairPreco(true);
+      return;
+    }
+    goBackSafe();
+  }
+
+  async function salvarSairPreco() {
+    setShowSairPreco(false);
+    pendingNavAction.current = null;
+    await salvarEVoltar();
+  }
+
+  function descartarSairPreco() {
+    setShowSairPreco(false);
+    precoPendenteRef.current = false;
+    allowExit.current = true;
+    const action = pendingNavAction.current;
+    pendingNavAction.current = null;
+    if (action) navigation.dispatch(action); else goBackSafe();
+  }
+
+  function continuarEditandoPreco() {
+    setShowSairPreco(false);
+    pendingNavAction.current = null;
+  }
+
+  // "Salvar e voltar" (edição) — também usado pelo "Salvar" do modal de saída.
+  async function salvarEVoltar() {
+    // Só leitura: o autosave não grava, então "Salvar" abre a assinatura.
+    if (!exigirEscrita()) return;
+    // Audit (e2e A8): "Salvar e voltar" clicado dentro dos 600ms do debounce
+    // DESCARTAVA a edição — o botão nunca salvava por conta própria e o flush
+    // do unmount usava `loaded` capturado como false. Agora salva explicitamente.
+    if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
+    // Tour 7: sobra maior que o comprado não grava (o campo mostra o erro).
+    if (sobraInvalida) { try { showToast('A sobra não pode passar do que você comprou.', 'alert-circle', 3500); } catch (_) {} return; }
+    let avisos = [];
+    try { avisos = (await autoSave({ lancarErro: true })) || []; } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn.autoSave]', e);
+      setSaveStatus('error');
+      try { showToast('Não foi possível salvar. Tente novamente.', 'alert-circle', 4000); } catch (_) {}
+      return;
+    }
+    // Tour 7 (F05b): margem piorou → modal do app; "Entendi" segue a saída.
+    if (avisos.length > 0) {
+      setAvisoMargem({ itens: avisos, continuar: concluirSalvarEVoltar });
+      return;
+    }
+    await concluirSalvarEVoltar();
+  }
+
   // Ações do modal de campos incompletos
   async function handleDeleteAndExit() {
     setShowIncompleteModal(false);
@@ -1122,7 +1183,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   }
 
   return (
-    <ModalFormWrapper title={formTitle} onClose={goBackSafe}>
+    <ModalFormWrapper title={formTitle} onClose={fecharFormulario}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View>
@@ -1600,29 +1661,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
 
         {/* Salvar (edição) */}
         {editId && (
-          <TouchableOpacity style={styles.btnSaveEdit} onPress={async () => {
-            // Só leitura: o autosave não grava, então "Salvar" abre a assinatura.
-            if (!exigirEscrita()) return;
-            // Audit (e2e A8): "Salvar e voltar" clicado dentro dos 600ms do debounce
-            // DESCARTAVA a edição — o botão nunca salvava por conta própria e o flush
-            // do unmount usava `loaded` capturado como false. Agora salva explicitamente.
-            if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
-            // Tour 7: sobra maior que o comprado não grava (o campo mostra o erro).
-            if (sobraInvalida) { try { showToast('A sobra não pode passar do que você comprou.', 'alert-circle', 3500); } catch (_) {} return; }
-            let avisos = [];
-            try { avisos = (await autoSave({ lancarErro: true })) || []; } catch (e) {
-              if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn.autoSave]', e);
-              setSaveStatus('error');
-              try { showToast('Não foi possível salvar. Tente novamente.', 'alert-circle', 4000); } catch (_) {}
-              return;
-            }
-            // Tour 7 (F05b): margem piorou → modal do app; "Entendi" segue a saída.
-            if (avisos.length > 0) {
-              setAvisoMargem({ itens: avisos, continuar: concluirSalvarEVoltar });
-              return;
-            }
-            await concluirSalvarEVoltar();
-          }}>
+          <TouchableOpacity style={styles.btnSaveEdit} onPress={salvarEVoltar}>
             <Icon name="check" size={14} color="#fff" duotone={false} style={{ marginRight: 5 }} />
             <Text style={styles.btnSaveEditText}>Salvar e voltar</Text>
           </TouchableOpacity>
@@ -1805,6 +1844,32 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         onConfirmar={() => { const v = avisoTrocaUnidade?.unidade; setAvisoTrocaUnidade(null); if (v) aplicarUnidade(v); }}
       />
 
+      {/* F07/F08: preço mudado e não salvo ao sair (3 opções → Modal + Pressable). */}
+      <Modal visible={showSairPreco} transparent animationType="fade" onRequestClose={continuarEditandoPreco}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.incompleteModal}>
+            <View style={[styles.incompleteIconCircle, { backgroundColor: colors.primary + '15' }]}>
+              <Icon name="save" size={28} color={colors.primary} />
+            </View>
+            <Text style={styles.incompleteTitle}>Salvar as mudanças?</Text>
+            <Text style={styles.incompleteDesc}>
+              Você mudou o preço deste ingrediente e ainda não salvou.
+            </Text>
+            <Pressable style={styles.incompleteBtnEdit} onPress={salvarSairPreco} accessibilityRole="button" accessibilityLabel="Salvar">
+              <Icon name="check" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnEditText}>Salvar</Text>
+            </Pressable>
+            <Pressable style={styles.incompleteBtnDelete} onPress={descartarSairPreco} accessibilityRole="button" accessibilityLabel="Descartar">
+              <Icon name="x" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>Descartar</Text>
+            </Pressable>
+            <Pressable style={sairPrecoStyles.btn} onPress={continuarEditandoPreco} accessibilityRole="button" accessibilityLabel="Continuar editando">
+              <Text style={sairPrecoStyles.texto}>Continuar editando</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {/* Modal de campos incompletos */}
       <Modal visible={showUnsavedModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
@@ -1862,6 +1927,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
 // Simplificação 12/2026 — mesmo padrão nos 3 formulários (ingrediente,
 // embalagem, receita base): dica de 1 linha e "Mais opções" recolhido.
 // (Os estilos principais desta tela ficam em styles/materiaPrimaForm.styles.js.)
+const sairPrecoStyles = {
+  btn: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs, alignSelf: 'stretch' },
+  texto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary },
+};
+
 const maisStyles = {
   dica: {
     fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular,

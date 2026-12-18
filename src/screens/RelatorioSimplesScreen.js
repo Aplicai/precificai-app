@@ -835,13 +835,13 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           <View style={styles.miniRow}>
             {data.resumo && (
               <View style={[styles.miniBox, { backgroundColor: (data.resumo.lucroPositivo ? colors.success : colors.error) + '14' }]}>
-                <Text style={styles.miniLabel} numberOfLines={2}>{data.resumo.lucroPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100'}</Text>
+                <Text style={styles.miniLabel}>{data.resumo.lucroPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100'}</Text>
                 <Text style={[styles.miniValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>R$ {data.resumo.lucro}</Text>
               </View>
             )}
             {data.pontoEquilibrio && (
               <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>
-                <Text style={styles.miniLabel} numberOfLines={2}>Para não ter prejuízo</Text>
+                <Text style={styles.miniLabel}>Para não ter prejuízo</Text>
                 <Text style={styles.miniValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {`R$ ${formatNumberBR(calcMinimoPorDia(data.pontoEquilibrio.valorMensal), 0)}`}
                   <Text style={styles.miniUnit}>/dia</Text>
@@ -850,7 +850,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             )}
             {data.resumo && data.resumo.fatMedio > 0 && (
               <View style={[styles.miniBox, { backgroundColor: data.resumo.percLucro < 0 ? colors.coral + '1A' : colors.success + '14' }]}>
-                <Text style={styles.miniLabel} numberOfLines={2}>{data.resumo.percLucro >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
+                <Text style={styles.miniLabel}>{data.resumo.percLucro >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
                 <Text style={[styles.miniValue, data.resumo.percLucro < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {formatCurrency(Math.round(Math.abs(data.resumo.fatMedio * data.resumo.percLucro))).replace(/,00$/, '')}
                 </Text>
@@ -871,7 +871,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 ].map((l) => (
                   <View key={l.rotulo}>
                     <View style={styles.breakdownItem}>
-                      <Text style={styles.breakdownText} numberOfLines={1}>{l.rotulo}</Text>
+                      <Text style={styles.breakdownText}>{l.rotulo}</Text>
                       <Text style={[styles.strong, styles.breakdownValor, l.cor === colors.success || l.cor === colors.error ? { color: l.cor } : null]}>R$ {l.valor}</Text>
                     </View>
                     <View style={styles.breakdownTrack}>

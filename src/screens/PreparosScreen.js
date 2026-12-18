@@ -83,7 +83,7 @@ function PreparosStatsStripMobile({ stats = [] }) {
                   style={{ marginRight: 3 }}
                 />
               )}
-              <Text style={mobileStatsStyles.label} numberOfLines={1} ellipsizeMode="tail">
+              <Text style={mobileStatsStyles.label}>
                 {stat.label}
               </Text>
             </View>

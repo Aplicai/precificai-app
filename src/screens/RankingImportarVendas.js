@@ -10,7 +10,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Modal, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, ActivityIndicator } from 'react-native';
 import Icon from '../components/Icon';
-import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/TecladoNoModal';
 import { colors, fontFamily, compact } from '../utils/theme';
 import { normalizeSearch, formatNumberBR } from '../utils/calculations';
 import { casarVendas, quantidadesParaPreencher, quantidadeBR } from '../utils/vendasImportar';
@@ -187,7 +187,8 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
     <Modal visible={!!visible} transparent animationType="slide" onRequestClose={fechar}>
       <TecladoNoModal>
         <View style={styles.overlay}>
-          <View style={styles.folha}>
+          {/* Tour 9 (H32/H33): a folha termina acima da barrinha de gestos. */}
+          <RodapeSeguro style={styles.folha}>
             <View style={styles.cabecalho}>
               {trocando != null ? (
                 <TouchableOpacity onPress={() => { setTrocando(null); setBusca(''); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Voltar">
@@ -229,7 +230,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
                 </TouchableOpacity>
               </View>
             )}
-          </View>
+          </RodapeSeguro>
         </View>
       </TecladoNoModal>
     </Modal>

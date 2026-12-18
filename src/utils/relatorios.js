@@ -277,3 +277,42 @@ export function rankingCustoNasReceitas(insumos, usos) {
     .map((id) => ({ ...porId[id], custoNasReceitas: soma[id], parte: total > 0 ? soma[id] / total : 0 }))
     .sort((a, b) => b.custoNasReceitas - a.custoNasReceitas);
 }
+
+/**
+ * H13b (tour 9): "Preços que mudaram". Antes comparava os 2 últimos registros
+ * do histórico; quando a última mudança não virou histórico (ex.: só a
+ * quantidade comprada mudou), mostrava "16,43 → 4,01" com o preço atual em
+ * 18,99. Agora: atual = preço por kg/L/un GRAVADO no ingrediente; anterior =
+ * o registro mais recente do histórico com preço diferente do atual.
+ * insumos: [{ id, nome, marca, preco_por_kg }]; historico: [{ materia_prima_id, preco_por_kg, data }].
+ * → [{ materia_prima_id, nome, atual, anterior, delta, quando }], maior variação primeiro.
+ */
+export function variacoesDePreco(insumos, historico, { minimo = 0.05, ignorar } = {}) {
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const porId = new Map((insumos || []).map((i) => [String(i.id), i]));
+  const hist = {};
+  for (const h of historico || []) {
+    if (!h || h.materia_prima_id == null) continue;
+    (hist[String(h.materia_prima_id)] = hist[String(h.materia_prima_id)] || []).push(h);
+  }
+  const out = [];
+  for (const id of Object.keys(hist)) {
+    const ins = porId.get(id);
+    if (!ins || (ignorar && ignorar(ins))) continue;
+    const atual = num(ins.preco_por_kg);
+    if (!(atual > 0)) continue;
+    const arr = hist[id].slice().sort((a, b) => new Date(b.data || 0).getTime() - new Date(a.data || 0).getTime());
+    // Mais recente com preço diferente do atual (diferença de centavo não conta).
+    const ant = arr.find((h) => num(h.preco_por_kg) > 0 && Math.abs(num(h.preco_por_kg) - atual) / atual > 0.001);
+    if (!ant) continue;
+    const anterior = num(ant.preco_por_kg);
+    const delta = (atual - anterior) / anterior;
+    if (Math.abs(delta) < minimo) continue;
+    // "Quando": o registro que levou ao preço atual (o mais novo depois do anterior), ou o mais novo.
+    const idxAnt = arr.indexOf(ant);
+    const quando = (idxAnt > 0 ? arr[idxAnt - 1].data : arr[0].data) || null;
+    out.push({ materia_prima_id: ins.id, nome: ins.nome, atual, anterior, delta, quando });
+  }
+  out.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  return out;
+}

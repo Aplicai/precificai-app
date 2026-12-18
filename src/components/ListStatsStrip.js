@@ -45,7 +45,7 @@ export default function ListStatsStrip({ stats = [], compact = false }) {
               />
             )}
             <View style={styles.cellTexts}>
-              <Text style={[styles.label, { fontSize: labelFont }]} numberOfLines={1}>{stat.label}</Text>
+              <Text style={[styles.label, { fontSize: labelFont }]}>{stat.label}</Text>
               <Text
                 style={[styles.value, { fontSize: valueFont }, stat.color && { color: stat.color }]}
                 numberOfLines={1}

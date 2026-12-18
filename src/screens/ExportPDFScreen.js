@@ -96,7 +96,10 @@ function downloadBlobFallback(htmlContent, filename) {
 
 export default function ExportPDFScreen({ navigation }) {
   const { isDesktop, isMobile } = useResponsiveLayout();
-  const bottomOffset = isMobile ? 86 : 16; // BottomTab clearance on mobile
+  // BottomTab clearance no web do celular (a barra de abas fica por cima).
+  // Tour 9 (H19): no app a tela já termina acima da barra de abas (que cuida
+  // da barrinha de gestos); com 86 a barra ficava no meio da tela.
+  const bottomOffset = Platform.OS !== 'web' ? 0 : (isMobile ? 86 : 16);
   const [activeTab, setActiveTab] = useState('produtos');
   const [produtos, setProdutos] = useState([]);
   const [preparos, setPreparos] = useState([]);
@@ -1220,6 +1223,23 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
     .section-title { margin: 10px 0 6px; }
     .comp-item { margin-bottom: 4px; }
     .composicao-grid, .comp-item { page-break-inside: avoid; break-inside: avoid; }
+    /* Tour 9 (H21): 1 produto ainda abria a 2ª página só com a "Composição
+       do preço" (papel Carta no Android). Cabeçalho mais baixo, ficha mais
+       justa e a composição em 2 colunas: a ficha de 1 produto cabe numa página. */
+    .page-header { padding: 16px 24px; min-height: 0; }
+    .page-header h1 { font-size: 28px; }
+    .page-header .negocio-nome { font-size: 15px; margin-top: 4px; }
+    .page-header .meta { font-size: 13px; }
+    .page-header .meta div:first-child { font-size: 14px !important; }
+    .ficha { padding: 14px 16px; margin-bottom: 12px; }
+    .ficha-header { margin-bottom: 10px; padding-bottom: 8px; }
+    .rendimento-grid { margin-bottom: 6px; padding: 6px 12px; }
+    .resumo-grid { gap: 8px; }
+    .resumo-item { padding: 8px; }
+    tbody td { padding: 5px 10px; }
+    thead th { padding: 6px 10px; }
+    .composicao-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+    .comp-item { height: 24px; }
     .page-footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 9px; color: #999; padding: 4px; background: #fff; border-top: 1px solid #eee; }
   }
 </style>

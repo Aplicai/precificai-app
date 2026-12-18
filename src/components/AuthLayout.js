@@ -133,16 +133,22 @@ export function AuthTela({ children, rodape }) {
   // barrinha de gestos do Android — soma o recuo de baixo da área segura.
   const insetsSeguros = useSafeAreaInsets();
   const baixo = Platform.OS === 'web' ? 0 : (insetsSeguros?.bottom || 0);
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const teclado = useTecladoAberto();
   // Mesmo recuo nas telas: depende só da altura da janela, nunca do conteúdo.
   // O recuo de cima cede o espaço da barrinha de gestos para o rodapé caber.
-  const recuo = teclado ? 8 : Math.round(Math.max(24, Math.min(88 - baixo, (height - 720) / 2 + 24)));
+  // Tour 9 (L08): com a fonte do sistema maior o conteúdo cresce; o recuo de
+  // cima cede espaço para o rodapé caber sem rolar.
+  const fonteGrande = (fontScale || 1) > 1.05;
+  const recuo = teclado ? 8 : fonteGrande ? 12 : Math.round(Math.max(24, Math.min(88 - baixo, (height - 720) / 2 + 24)));
   const alturaMarca = teclado ? ALTURA_MARCA_TECLADO : ALTURA_MARCA;
   const alturaVerde = topo + recuo + alturaMarca + (teclado ? 40 : VERDE_ATRAS_DO_QUADRO);
   const alturaOnda = teclado ? ALTURA_ONDA_TECLADO : ALTURA_ONDA;
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={COMPORTAMENTO_TECLADO}>
+    // Tour 9 (L08): a área de rolagem termina ACIMA da barrinha de gestos
+    // (paddingBottom no container, fundo creme); se não couber, a tela rola e
+    // o rodapé nunca fica embaixo da barra.
+    <KeyboardAvoidingView style={[styles.container, !teclado && baixo > 0 && { paddingBottom: baixo }]} behavior={COMPORTAMENTO_TECLADO}>
       <ScrollView contentContainerStyle={styles.rolagem} keyboardShouldPersistTaps="handled">
         {/* Topo verde de ponta a ponta (também no computador), com a onda no pé. */}
         <View style={[styles.topoVerde, { height: alturaVerde - alturaOnda + SOBREPOR_ONDA }]} pointerEvents="none" />
@@ -152,7 +158,7 @@ export function AuthTela({ children, rodape }) {
         >
           <Path d={ONDA} fill={colors.primary} />
         </Svg>
-        <View style={[styles.inner, { paddingTop: topo + recuo, paddingBottom: (teclado ? 16 : 40) + baixo }]}>
+        <View style={[styles.inner, { paddingTop: topo + recuo, paddingBottom: teclado ? 16 : (fonteGrande ? 16 : 40) }]}>
           <AuthMarca compacta={teclado} />
           {children}
           {teclado ? null : rodape}

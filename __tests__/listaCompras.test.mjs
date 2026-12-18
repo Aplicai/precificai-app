@@ -286,3 +286,11 @@ test('calcCustoIngrediente — preco/kg × qt em g (precoPorKg = 10, qt = 250g, 
   const custo = calcCustoIngrediente(10, 250, 'kg', 'g');
   assert.ok(close(custo, 2.5), `esperado 2.5, veio ${custo}`);
 });
+
+test('contagemDaLista: separa ingredientes e embalagens (tour 9)', async () => {
+  const { contagemDaLista } = await import('../src/utils/listaComprasFormat.js');
+  const ings = Array.from({ length: 6 }, (_, i) => ({ mp_id: i + 1 }));
+  assert.equal(contagemDaLista([...ings, { mp_id: 'emb-3' }]), '6 ingredientes e 1 embalagem');
+  assert.equal(contagemDaLista([{ mp_id: 1 }]), '1 ingrediente');
+  assert.equal(contagemDaLista([{ mp_id: 'emb-1' }, { mp_id: 'emb-2' }]), '2 embalagens');
+});

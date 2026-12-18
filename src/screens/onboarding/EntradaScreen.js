@@ -1038,12 +1038,16 @@ export default function EntradaScreen({ navigation, route }) {
    * (tábua, porção, "serve 4", pizza/bolo inteiro) com a IA rendendo mais de 1
    * para antes na pergunta "Inteiro ou por porção?" (telaComoVende).
    */
-  function seguirComReceita(e, semReceita, descricao = null) {
+  function seguirComReceita(e, semReceita, descricaoDigitada = null) {
     const nome = `${e?.pedido || ''} ${e?.produto || ''}`.trim();
+    // C15 (tour 9): a dica do cardápio ("o prato de dividir que mais vende")
+    // conta junto com o que a pessoa digitou, em qualquer caminho.
+    const descItem = e?._ui?.itemCardapio?.descricao || null;
+    const descricao = [descricaoDigitada, descItem && descItem !== descricaoDigitada ? descItem : null].filter(Boolean).join(' ') || null;
     if (perguntarComoVende({ nome, descricao, rende: e?.receita?.rende })) {
       trackEvent('EntradaPratoDividir', { content_name: String(e?.produto || '').slice(0, 60), value: Number(e?.receita?.rende) || 0 });
       setEstado(e);
-      setBase({ dividir: true, pedido: e?.pedido || '', e, semReceita, escolha: null, item: e?._ui?.itemCardapio || null });
+      setBase({ dividir: true, pedido: e?.pedido || '', e, semReceita, escolha: null, item: e?._ui?.itemCardapio || null, descricao });
       setPasso('pedido');
       return;
     }
@@ -1056,7 +1060,7 @@ export default function EntradaScreen({ navigation, route }) {
     if (!b?.e) return;
     trackEvent('EntradaComoVende', { content_name: escolha });
     setBase(null);
-    irPara(b.semReceita ? 'custo' : 'receita', aplicarComoVende(b.e, escolha), 'pedido');
+    irPara(b.semReceita ? 'custo' : 'receita', aplicarComoVende(b.e, escolha, { descricao: b.descricao || b.item?.descricao || null }), 'pedido');
   }
 
   /** Parece receita base: abre (ou cria) a receita base na aba Receitas. */
@@ -2028,7 +2032,7 @@ export default function EntradaScreen({ navigation, route }) {
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende + 1)} accessibilityRole="button" accessibilityLabel="Mais um"><Text style={s.contadorSinal}>+</Text></Pressable>
           </View>
           {peso && !ui.semReceita ? (
-            <Text style={s.peso}>Cada {porcao} fica com uns {peso.valor} {peso.unidade}{noTamanho ? ', o tamanho que você disse.' : '.'}</Text>
+            <Text style={s.peso}>Cada {porcao} fica com uns {String(peso.valor).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} {peso.unidade}{noTamanho ? ', o tamanho que você disse.' : '.'}</Text>
           ) : null}
           {sugestao ? (
             <View style={{ alignItems: 'center', marginTop: 12, gap: 8 }}>

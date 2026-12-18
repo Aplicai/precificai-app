@@ -166,7 +166,7 @@ export default function LoginScreen({ navigation }) {
   const googleDisabled = googleLoading || loading;
 
   return (
-    <AuthTela rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.replace('Register')} />}>
+    <AuthTela rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.navigate('Register')} />}>
         <View style={authStyles.card}>
           <Text style={authStyles.titulo}>Que bom te ver!</Text>
 

@@ -15,7 +15,7 @@ import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
-import { formatQtdLista } from '../utils/listaComprasFormat';
+import { formatQtdLista, contagemDaLista } from '../utils/listaComprasFormat';
 import { recuoFlutuante } from '../utils/recuoFlutuante';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
@@ -383,7 +383,7 @@ export default function ListaComprasScreen({ navigation }) {
       // rola já para a posição conhecida; se o tamanho mudar, o onLayout corrige.
       rolarParaResultadoRef.current = true;
       if (resultadoYRef.current != null) setTimeout(() => rolarAte(resultadoYRef.current), 50);
-      setLista({ grouped, categorias, custoTotal, totalItems: items.length });
+      setLista({ grouped, categorias, custoTotal, totalItems: items.length, titulo: contagemDaLista(items) });
       // Sessão 28.53 — feedback após gerar lista
       setToast({ message: `Lista gerada · ${items.length} ${items.length === 1 ? 'item' : 'itens'}`, icon: 'shopping-cart' });
     } catch (e) {
@@ -660,7 +660,7 @@ export default function ListaComprasScreen({ navigation }) {
             <View style={styles.resultHeader}>
               <Icon name="check-circle" size={18} color={colors.success} />
               <Text style={styles.resultTitle}>
-                {lista.totalItems} {lista.totalItems === 1 ? 'ingrediente' : 'ingredientes'}
+                {lista.titulo}
               </Text>
             </View>
 

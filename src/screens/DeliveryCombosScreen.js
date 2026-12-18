@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Alert, Platform, TextInput } from 'react-native';
+import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform, TextInput, Pressable } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import UndoToast from '../components/UndoToast';
@@ -47,7 +47,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
-import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/TecladoNoModal';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -129,6 +129,7 @@ export default function DeliveryCombosScreen() {
   const [editingCombo, setEditingCombo] = useState(null); // null = creating, object = editing
   const [novoCombo, setNovoCombo] = useState({ nome: '', preco_venda: '', itens: [] });
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const [buscaItem, setBuscaItem] = useState('');
   // Embalagens de delivery do combo (novoCombo.embalagensDelivery): lista de
   // marcar aberta/fechada, busca dela e o cadastro de embalagem em cascata.
@@ -704,10 +705,8 @@ export default function DeliveryCombosScreen() {
       if (hasContent) {
         if (Platform.OS !== 'web') {
           // App instalado: mesma pergunta do navegador (antes fechava direto).
-          Alert.alert('Descartar este combo?', 'O que você preencheu será perdido.', [
-            { text: 'Continuar editando', style: 'cancel' },
-            { text: 'Descartar', style: 'destructive', onPress: fecharComboNovo },
-          ]);
+          // Tour 9 (H16f): janela própria do app (não o diálogo cinza do Android).
+          setConfirmarDescarte(true);
           return;
         }
         const ok = typeof window !== 'undefined' ? window.confirm('Descartar este combo? O que você preencheu será perdido.') : true;
@@ -1143,7 +1142,7 @@ export default function DeliveryCombosScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={styles.screenHeaderTitle}>Combos e kits</Text>
             </View>
-            <Text style={styles.screenHeaderSubtitle} numberOfLines={1}>
+            <Text style={styles.screenHeaderSubtitle}>
               {totalCombos === 0
                 ? 'Produtos vendidos juntos, como uma caixinha com 4 brigadeiros'
                 : `${totalCombos} ${totalCombos === 1 ? 'combo' : 'combos'}`}
@@ -1358,11 +1357,11 @@ export default function DeliveryCombosScreen() {
                 <View style={styles.comboNumeros}>
                   {/* Tour 7: rosa/coral só para valor negativo; custo fica neutro. */}
                   <View style={[styles.comboMiniCaixa, { backgroundColor: colors.surfaceTint }]}>
-                    <Text style={styles.comboMiniRotulo} numberOfLines={1}>Custo dos itens</Text>
+                    <Text style={styles.comboMiniRotulo}>Custo dos itens</Text>
                     <Text style={styles.comboMiniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(custoTotal)}</Text>
                   </View>
                   <View style={[styles.comboMiniCaixa, { backgroundColor: colors.yellowPale + '80' }]}>
-                    <Text style={styles.comboMiniRotulo} numberOfLines={1}>Preço sugerido</Text>
+                    <Text style={styles.comboMiniRotulo}>Preço sugerido</Text>
                     <Text style={styles.comboMiniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(precoSugerido)}</Text>
                     {podeUsarSugerido && (
                       <TouchableOpacity
@@ -1376,7 +1375,7 @@ export default function DeliveryCombosScreen() {
                     )}
                   </View>
                   <View style={[styles.comboMiniCaixa, { backgroundColor: precoVendaModal > 0 && lucroCombo < 0 ? colors.coral + '1A' : colors.success + '14' }]}>
-                    <Text style={styles.comboMiniRotulo} numberOfLines={1}>Lucro por combo</Text>
+                    <Text style={styles.comboMiniRotulo}>Lucro por combo</Text>
                     <Text
                       style={[styles.comboMiniValor, { color: !(precoVendaModal > 0) ? colors.textSecondary : lucroCombo >= 0 ? colors.primary : colors.error }]}
                       numberOfLines={1}
@@ -1820,7 +1819,7 @@ export default function DeliveryCombosScreen() {
 
               {/* Sessão 28.8 — Footer sticky-like com hierarquia clara */}
               {isEditing ? (
-                <View style={styles.editModalFooter}>
+                <RodapeSeguro style={styles.editModalFooter}>
                   {novoCombo.nome.trim() !== '' && (
                     <TouchableOpacity
                       style={styles.duplicarBtn}
@@ -1862,9 +1861,9 @@ export default function DeliveryCombosScreen() {
                       <Text style={styles.saveBackBtnText}>Salvar e voltar</Text>
                     </TouchableOpacity>
                   </View>
-                </View>
+                </RodapeSeguro>
               ) : (
-                <View style={styles.modalActions}>
+                <RodapeSeguro style={styles.modalActions}>
                   <TouchableOpacity
                     style={styles.modalCancelBtn}
                     onPress={() => { setShowComboModal(false); setEditingCombo(null); }}
@@ -1882,7 +1881,7 @@ export default function DeliveryCombosScreen() {
                     <Icon name="check" size={14} color="#fff" />
                     <Text style={styles.modalSaveText}>Salvar combo</Text>
                   </TouchableOpacity>
-                </View>
+                </RodapeSeguro>
               )}
           </TouchableOpacity>
         </TouchableOpacity>
@@ -1905,6 +1904,35 @@ export default function DeliveryCombosScreen() {
           }}
           onClose={() => setCadastroEmbDeliveryVisible(false)}
         />
+      </Modal>
+
+      {/* Tour 9 (H16f): "Descartar este combo?" no padrão do "Sair da conta". */}
+      <Modal visible={confirmarDescarte} transparent animationType="fade" onRequestClose={() => setConfirmarDescarte(false)}>
+        <Pressable style={styles.descFundo} onPress={() => setConfirmarDescarte(false)} accessibilityLabel="Fechar">
+          <Pressable style={styles.descCaixa} onPress={() => {}}>
+            <View style={styles.descIcone}>
+              <Icon name="trash-2" size={20} color={colors.error} duotone={false} />
+            </View>
+            <Text style={styles.descTitulo} accessibilityRole="header">Descartar este combo?</Text>
+            <Text style={styles.descTexto}>O que você preencheu será perdido.</Text>
+            <Pressable
+              style={({ pressed }) => [styles.descBotao, pressed && { opacity: 0.85 }]}
+              onPress={() => setConfirmarDescarte(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Continuar editando"
+            >
+              <Text style={styles.descBotaoTexto}>Continuar editando</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.descCancelar, pressed && { opacity: 0.7 }]}
+              onPress={() => { setConfirmarDescarte(false); fecharComboNovo(); }}
+              accessibilityRole="button"
+              accessibilityLabel="Descartar"
+            >
+              <Text style={styles.descCancelarTexto}>Descartar</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* Modal de campos incompletos */}
@@ -2662,6 +2690,17 @@ const styles = StyleSheet.create({
     fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff',
   },
 
+  // Tour 9 (H16f): janela "Descartar este combo?" (padrão do "Sair da conta")
+  descFundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  descCaixa: { width: '100%', maxWidth: 380, backgroundColor: '#fff', borderRadius: 16, padding: 20, alignItems: 'center' },
+  descIcone: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.error + '14', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  descTitulo: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' },
+  descTexto: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: 6, marginBottom: 18 },
+  descBotao: { alignSelf: 'stretch', minHeight: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  descBotaoTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: '#fff', textAlign: 'center' },
+  descCancelar: { alignSelf: 'stretch', minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  descCancelarTexto: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.error },
+
   // Incomplete modal
   incompleteOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
@@ -2780,7 +2819,7 @@ const styles = StyleSheet.create({
   comboResumoFrase: { fontSize: 12, lineHeight: 18, color: colors.textSecondary, fontFamily: fontFamily.regular },
   // Rodada 6 (H16): 3 mini-caixas lado a lado (custo, preço sugerido, lucro).
   comboNumeros: { flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 8 },
-  comboMiniCaixa: { flex: 1, minWidth: 0, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  comboMiniCaixa: { flex: 1, minWidth: 0, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, justifyContent: 'space-between' },
   comboMiniRotulo: { fontSize: 11, lineHeight: 14, color: colors.textSecondary, fontFamily: fontFamily.medium, marginBottom: 4 },
   comboMiniValor: { fontSize: 16, lineHeight: 20, color: colors.text, fontFamily: fontFamily.bold, fontWeight: '700' },
   comboFrases: { marginBottom: 8, gap: 4 },

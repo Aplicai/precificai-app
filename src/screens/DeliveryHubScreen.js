@@ -27,7 +27,7 @@ import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { mensagemErroSalvar } from '../utils/planGate';
 import {
-  taxasPadraoDaPlataforma, avisoDaPlataforma, comissaoPendente, plataformaPadraoPorNome, TAXAS_REFERENCIA_NOTA,
+  taxasPadraoDaPlataforma, avisoDaPlataforma, comissaoPendente, plataformaPadraoPorNome, TAXAS_REFERENCIA_NOTA, semQuebrarData,
 } from '../utils/deliveryPlataformasPadrao';
 import { custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
@@ -490,7 +490,7 @@ export default function DeliveryHubScreen({ navigation }) {
             <View style={styles.infoCard}>
               <Icon name="info" size={16} color={colors.primary} />
               <Text style={styles.infoText}>
-                Coloque o iFood ou outro app de delivery e as taxas que ele cobra; com isso a gente calcula quanto cobrar lá. {TAXAS_REFERENCIA_NOTA}
+                Coloque o iFood ou outro app de delivery e as taxas que ele cobra; com isso a gente calcula quanto cobrar lá. {semQuebrarData(TAXAS_REFERENCIA_NOTA)}
               </Text>
             </View>
 

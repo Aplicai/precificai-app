@@ -90,6 +90,11 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const formRef = useRef(form);
   formRef.current = form;
   const allowExit = useRef(false);
+  // G10 (tour 9): "Salvando…" aparecia só por abrir a embalagem (o autosave
+  // disparava com o form recém-carregado). Guarda o form como foi carregado /
+  // salvo e só agenda o autosave quando ele mudar.
+  const formSalvoRef = useRef(null);
+  const chaveForm = (f) => JSON.stringify([f.nome, f.marca, f.categoria_id, f.quantidade, f.unidade_medida, f.preco_embalagem]);
 
   // Validação dos campos obrigatórios
   function validateForm(f) {
@@ -189,6 +194,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     if (!editId || !loaded || somenteLeitura) return;
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    // G10: nada mudou desde a carga / último save → não salva nem mostra "Salvando…".
+    if (formSalvoRef.current != null && chaveForm(form) === formSalvoRef.current) return;
 
     setSaveStatus(null);
     saveTimerRef.current = setTimeout(() => {
@@ -228,14 +236,16 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     const db = await getDatabase();
     const item = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [editId]);
     if (item) {
-      setForm({
+      const carregado = {
         nome: item.nome, marca: item.marca || '',
         categoria_id: item.categoria_id || null,
         // Walkthrough 2026-09: formata em PT-BR ao carregar (antes "5.9" em vez de "5,90").
         quantidade: formatDecimalBR(item.quantidade),
         unidade_medida: item.unidade_medida || 'Unidades',
         preco_embalagem: formatMoneyBR(item.preco_embalagem),
-      });
+      };
+      formSalvoRef.current = chaveForm(carregado);
+      setForm(carregado);
       // APP-36 — carrega categorias para as quais esta embalagem é padrão,
       // por canal (balcão e delivery são independentes).
       try {
@@ -315,6 +325,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         notifyDataChanged('embalagens');
         notifyDataChanged('produtos'); // produtos referenciam embalagens
       } catch (_) {}
+      formSalvoRef.current = chaveForm(f);
       setSaveStatus('saved');
     } catch (e) {
       console.error('[EmbalagemForm.autoSave]', e);

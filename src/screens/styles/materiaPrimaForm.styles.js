@@ -281,15 +281,16 @@ export const materiaPrimaFormStyles = StyleSheet.create({
   // Picker customizado — refinamento visual 09/09: label 13/500 sentence case,
   // input 44px, raio 10, borda 1px.
   pickerContainer: { marginBottom: spacing.md },
-  pickerLabel: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.textSecondary, marginBottom: spacing.xs, fontWeight: '500' },
+  // F06 (tour 9): mesmo peso/tamanho do rótulo e do texto do InputField ("Marca (opcional)").
+  pickerLabel: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginBottom: spacing.xs, fontWeight: '600' },
   pickerSelector: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
     borderRadius: radius.md, paddingHorizontal: spacing.sm + 2,
     minHeight: 44,
   },
-  pickerText: { fontSize: fonts.regular, color: colors.text },
-  pickerPlaceholder: { color: colors.disabled },
+  pickerText: { fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
+  pickerPlaceholder: { color: colors.placeholder },
 
   // Modal
   modalOverlay: {

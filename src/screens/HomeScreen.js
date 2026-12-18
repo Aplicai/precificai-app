@@ -152,6 +152,12 @@ export default function HomeScreen({ navigation }) {
   const showMargemMetaRef = useRef(false);
   showMargemMetaRef.current = showMargemMeta;
   const loadSeqRef = useRef(0);
+  // C18 (tour 9): seq do último load APLICADO. Antes só o load mais novo tirava
+  // o esqueleto: cada recarga disparada no meio da 1ª (foco de novo, sincronização
+  // das receitas base) empurrava o fim do carregamento (~12 s na conta do cardápio).
+  // Agora qualquer load mais novo que o último aplicado entra; um antigo nunca
+  // sobrescreve um mais novo.
+  const aplicadoSeqRef = useRef(0);
   const [margemMetaValue, setMargemMetaValue] = useState('15');
   const [loadError, setLoadError] = useState(null);
   // Escada dos 3 preços: tocou em "Ver painel completo" antes do 3º preço.
@@ -517,7 +523,8 @@ export default function HomeScreen({ navigation }) {
       const vendasMesDelivery = Number(config?.vendas_mes_delivery) || 0;
       let painelEscolhido = false;
       try { painelEscolhido = (await AsyncStorage.getItem(CHAVE_PAINEL_ESCOLHIDO)) === 'true'; } catch (_) {}
-      if (seq !== loadSeqRef.current) return;
+      if (seq < aplicadoSeqRef.current) return;
+      aplicadoSeqRef.current = seq;
       // O aviso "Instale o app" é liberado no primeiro preço (antes, no 3º):
       // quem instala volta 4x mais (Rodada 1: 38% contra 10%).
       if (prodsComPreco >= 1) liberarAvisoInstalar();
@@ -537,7 +544,7 @@ export default function HomeScreen({ navigation }) {
       setLoadError('Confira a internet e toque em "Tentar de novo". Seus dados continuam salvos.');
       if (typeof console !== 'undefined' && console.error) console.error('[HomeScreen.loadAll]', e);
     }
-    if (seq === loadSeqRef.current) setLoading(false);
+    if (seq === loadSeqRef.current || seq === aplicadoSeqRef.current) setLoading(false);
   }
 
   // Rodada 4 (H01-H04/I08): no celular a ferramenta abre na pilha do Início
@@ -767,19 +774,28 @@ export default function HomeScreen({ navigation }) {
       k: 'lucro', icon: 'trending-up', fundo: colors.primary + '14',
       valor: ocultarValores ? 'R$ ••' : `${resumoPositivo ? '' : '−'}R$ ${Math.abs(de100)}`,
       cor: resumoPositivo ? colors.primary : colors.error,
-      rotulo: resumoPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100',
+      // Tour 9 (A31/L01/L09): rótulos curtos que cabem em 1 linha no padrão;
+      // a frase completa vem no subtítulo pequeno embaixo do valor.
+      // NBSP: com fonte grande quebra 'De cada / R$ 100' (nunca '100' sozinho).
+      rotulo: 'De cada R$\u00a0100',
+      sub: resumoPositivo ? 'de lucro' : 'de prejuízo',
+      a11y: resumoPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100',
     },
     {
       k: 'mes', icon: 'calendar', fundo: colors.yellow + '24',
       valor: ocultarValores ? 'R$ ••' : reaisInteiros(lucroMes),
       cor: lucroMes >= 0 ? colors.text : colors.error,
-      rotulo: lucroMes >= 0 ? 'Lucro no mês' : 'Falta no mês',
+      rotulo: 'No mês',
+      sub: lucroMes >= 0 ? 'de lucro' : 'faltando',
+      a11y: lucroMes >= 0 ? 'Lucro no mês' : 'Falta no mês',
     },
     {
       k: 'minimo', icon: 'target', fundo: colors.surfaceTint,
       valor: minimoDia > 0 ? (ocultarValores ? 'R$ ••' : reaisInteiros(minimoDia)) : '–',
       cor: colors.text,
-      rotulo: 'Mínimo por dia',
+      rotulo: 'Vendas por\u00a0dia',
+      sub: 'no mínimo',
+      a11y: 'Mínimo de vendas por dia',
     },
   ];
   const resumo = mostrarResumo ? (
@@ -788,7 +804,7 @@ export default function HomeScreen({ navigation }) {
       activeOpacity={0.8}
       onPress={() => abrirFerramenta('Relatorios')}
       accessibilityRole="button"
-      accessibilityLabel={ocultarValores ? 'Resumo do mês com valores escondidos. Ver relatórios' : `Resumo do mês: ${resumoNumeros.map((n) => `${n.rotulo} ${n.valor}`).join(', ')}${d.temSalario ? ', depois do seu salário e das contas' : ''}. Ver relatórios`}
+      accessibilityLabel={ocultarValores ? 'Resumo do mês com valores escondidos. Ver relatórios' : `Resumo do mês: ${resumoNumeros.map((n) => `${n.a11y} ${n.valor}`).join(', ')}${d.temSalario ? ', depois do seu salário e das contas' : ''}. Ver relatórios`}
     >
       <View style={simplesStyles.resumoTopo}>
         <Text style={simplesStyles.resumoRotulo}>Seu negócio no mês</Text>
@@ -797,11 +813,15 @@ export default function HomeScreen({ navigation }) {
       <View style={simplesStyles.resumoNumeros}>
         {resumoNumeros.map((n) => (
           <View key={n.k} style={[simplesStyles.resumoNumero, { backgroundColor: n.fundo }]}>
-            <View style={simplesStyles.resumoNumeroTopo}>
-              <Icon name={n.icon} size={13} color={colors.textSecondary} duotone={false} style={{ marginTop: 1 }} />
-              <Text style={simplesStyles.resumoNumeroRotulo} numberOfLines={2}>{n.rotulo}</Text>
+            {/* Sem numberOfLines: com fonte grande o rótulo cresce em altura
+                (nunca reticências). O valor encolhe um pouco antes de cortar. */}
+            <Text style={simplesStyles.resumoNumeroRotulo}>{n.rotulo}</Text>
+            {/* Valor + subtítulo no pé da caixa: alinhados com os vizinhos
+                mesmo quando um rótulo quebra em 2 linhas. */}
+            <View>
+              <Text style={[simplesStyles.resumoValor, numeric, { color: n.cor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{n.valor}</Text>
+              <Text style={simplesStyles.resumoNumeroSub}>{n.sub}</Text>
             </View>
-            <Text style={[simplesStyles.resumoValor, numeric, { color: n.cor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{n.valor}</Text>
           </View>
         ))}
       </View>
@@ -844,20 +864,30 @@ export default function HomeScreen({ navigation }) {
   // Atalhos 4×1 (rodada 5, D10): no painel completo E na Home simples (a partir
   // do 1º produto). Todos no mesmo fundo claro do tema com traço primary e
   // duotone padrão, todos iguais (o WhatsApp também, desde o tour 7).
+  // Tour 9 (I03): a conta sem produto também tem atalhos — só os que fazem
+  // sentido sem produto (cadastrar produto, ingredientes, contas do mês).
+  const atalhosSemProduto = [
+    { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+    { label: 'Ingredientes', a11y: 'Ingredientes', icon: 'package', onPress: () => nav('Insumos') },
+    { label: 'Financeiro', a11y: 'Financeiro: contas do mês', icon: 'dollar-sign', onPress: () => nav('Financeiro') },
+  ];
   const atalhos = (
     <View style={simplesStyles.atalhos}>
-      {[
+      {(d.totalProdutos === 0 ? atalhosSemProduto : [
         { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
         { label: 'Preços', a11y: 'Atualizar preços das compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
         // Tour 7 (D01): o verde cheio destoava; agora igual aos outros atalhos.
         { label: 'WhatsApp', a11y: 'Mandar a tabela de preços no WhatsApp', icon: 'whatsapp', onPress: () => navigation.navigate('TabelaPrecos') },
         { label: 'Relatórios', a11y: 'Relatórios', icon: 'bar-chart-2', onPress: () => abrirFerramenta('Relatorios') },
-      ].map((a) => (
+      ]).map((a) => (
         <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.a11y}>
           <View style={[simplesStyles.atalhoCirculo, a.fundo ? { backgroundColor: a.fundo } : null]}>
             <Icon name={a.icon} size={20} color={a.cor || colors.primary} duotone={!a.fundo} />
           </View>
-          <Text style={simplesStyles.atalhoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{a.label}</Text>
+          {/* Tour 9 (L09): sem encolher — com fonte grande quebra em 2 linhas,
+              no mesmo tamanho dos vizinhos (largura igual: flex 1). Teto de
+              1,3× para "WhatsApp"/"Relatórios" não partirem no meio. */}
+          <Text style={simplesStyles.atalhoTexto} numberOfLines={2} maxFontSizeMultiplier={1.3}>{a.label}</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -961,7 +991,7 @@ export default function HomeScreen({ navigation }) {
           {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
           <Jornada compacto onEstado={atualizarJornada} />
           {resumo}
-          {d.totalProdutos > 0 ? atalhos : null}
+          {dadosOk ? atalhos : null}
           {seusProdutos}
           {/* Sem produto com preço o painel não tem o que mostrar (C04: o link
               parecia quebrado). Aparece a partir do 1º preço.
@@ -1278,12 +1308,13 @@ const simplesStyles = StyleSheet.create({
   // Tour 8 (D01): rótulos no mesmo tamanho (antes "Lucro a cada R$ 100"
   // encolhia para caber numa linha); o que não cabe vai para 2 linhas e o
   // valor fica no pé da caixa, alinhado com os vizinhos.
-  resumoNumero: { flex: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, gap: 4, justifyContent: 'space-between' },
-  resumoNumeroTopo: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  // Tour 9: rótulo curto em cima, valor, subtítulo pequeno embaixo.
+  resumoNumero: { flex: 1, minWidth: 0, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, gap: 2, justifyContent: 'space-between' },
   resumoValor: { fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold },
-  resumoNumeroRotulo: { flexShrink: 1, fontSize: 12, lineHeight: 15, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  resumoNumeroRotulo: { fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium, color: colors.textSecondary },
+  resumoNumeroSub: { fontSize: 11, lineHeight: 14, fontFamily: fontFamily.regular, color: colors.textSecondary },
   atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10 },
-  atalho: { flex: 1, alignItems: 'center', gap: 6 },
+  atalho: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
   atalhoCirculo: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   atalhoTexto: { fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 2 },
   secao: { marginBottom: 12 },

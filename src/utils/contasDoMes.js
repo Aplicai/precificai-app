@@ -12,20 +12,22 @@
  */
 import { normTexto } from './montarReceita';
 
+// Tour 9: rótulos iguais aos do onboarding (entradaHelpers CONTAS / CONTAS_SUGERIDAS,
+// onboardingV2). Só o rótulo padrão muda; o nome gravado de cada conta fica como está.
 export const CONTAS_COMUNS = [
   { chave: 'salario', rotulo: 'Seu salário', re: /^salario$|seu salario|meu salario|salario (da|do) (dona|dono|propriet)|pro ?labore|retirada/ },
   { chave: 'aluguel', rotulo: 'Aluguel', re: /aluguel|condominio/ },
   { chave: 'energia', rotulo: 'Energia', re: /energia|\bluz\b/ },
   { chave: 'agua', rotulo: 'Água', re: /\bagua\b/ },
   { chave: 'gas', rotulo: 'Gás', re: /\bgas\b|botijao/ },
-  { chave: 'internet', rotulo: 'Internet e telefone', re: /internet|telefone|celular|wi ?fi/ },
+  { chave: 'internet', rotulo: 'Internet e celular', re: /internet|telefone|celular|wi ?fi/ },
   { chave: 'ajudante', rotulo: 'Funcionários', re: /funcionari|ajudante|auxiliar|salarios|clt|freelancer|diarista/ },
   { chave: 'contador', rotulo: 'Contador', re: /contador|contabil/ },
   { chave: 'sistema', rotulo: 'Sistema ou aplicativo', re: /sistema|software|aplicativo|\bapp\b|assinatura/ },
   { chave: 'marketing', rotulo: 'Marketing e Instagram', re: /marketing|instagram|anuncio|publicidade|propaganda/ },
-  { chave: 'manutencao', rotulo: 'Manutenção dos equipamentos', re: /manutencao|conserto/ },
+  { chave: 'manutencao', rotulo: 'Manutenção de equipamentos', re: /manutencao|conserto/ },
   { chave: 'transporte', rotulo: 'Transporte e combustível', re: /transporte|combustivel|gasolina|uber|frete/ },
-  { chave: 'limpeza', rotulo: 'Limpeza', re: /limpeza|dedetiza/ },
+  { chave: 'limpeza', rotulo: 'Produtos de limpeza', re: /limpeza|dedetiza/ },
 ];
 
 /**

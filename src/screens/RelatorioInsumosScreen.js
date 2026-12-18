@@ -20,7 +20,7 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, formatPercentBR } from '../utils/calculations';
 import { isMarcaEstimada, formatInsumoNome } from '../utils/insumoDisplay';
-import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCustoNasReceitas } from '../utils/relatorios';
+import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCustoNasReceitas, variacoesDePreco } from '../utils/relatorios';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
@@ -227,34 +227,8 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
     // Idade do preço: desatualizado (>60 dias) separado de "sem data registrada".
     const { desatualizados, semHistorico } = classificarIdadePrecos(comPreco, historico, now, 60);
 
-    // Variação de preço — compara último vs penúltimo histórico por insumo
-    const variacoes = [];
-    const histPorInsumo = {};
-    for (const h of historico) {
-      if (!h.materia_prima_id) continue;
-      (histPorInsumo[h.materia_prima_id] = histPorInsumo[h.materia_prima_id] || []).push(h);
-    }
-    Object.keys(histPorInsumo).forEach(id => {
-      const arr = histPorInsumo[id].sort((a, b) => {
-        const ta = new Date(a.criado_em || a.data || 0).getTime();
-        const tb = new Date(b.criado_em || b.data || 0).getTime();
-        return tb - ta; // mais recente primeiro
-      });
-      if (arr.length < 2) return;
-      const atual = safe(arr[0].preco_por_kg);
-      const anterior = safe(arr[1].preco_por_kg);
-      if (atual <= 0 || anterior <= 0) return;
-      const delta = (atual - anterior) / anterior;
-      if (Math.abs(delta) >= 0.05) { // só lista variações ≥ 5%
-        variacoes.push({
-          materia_prima_id: arr[0].materia_prima_id,
-          nome: arr[0].nome,
-          atual, anterior, delta,
-          quando: arr[0].criado_em || arr[0].data,
-        });
-      }
-    });
-    variacoes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    // H13b: variação = preço ATUAL gravado × o último preço diferente do histórico.
+    const variacoes = variacoesDePreco(insumos, historico, { ignorar: ehKitOnly });
 
     // #9: os que mais pesam no custo das receitas (não o maior R$/kg).
     const top5Caros = rankingCustoNasReceitas(insumos, usos).slice(0, 5);

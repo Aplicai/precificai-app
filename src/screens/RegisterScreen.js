@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, ScrollView, Modal } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, ScrollView, Modal, BackHandler } from 'react-native';
 import { AuthTela, LinkAbaixo, authStyles } from '../components/AuthLayout';
 import { useTopoSeguro } from '../components/TelaSemCabecalho';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -47,6 +47,28 @@ export default function RegisterScreen({ navigation }) {
   // Quando > 0, desabilita o botão e exibe "Aguarde Xs para tentar novamente".
   const [retryIn, setRetryIn] = useState(0);
   const passwordRef = useRef(null);
+
+  // A00e (tour 9): voltar do Android aqui fechava o app (a tela entrava por
+  // `replace`). Agora: no formulário de e-mail volta para "Comece grátis";
+  // senão volta ao login (pilha ou, se o cadastro abriu direto, troca por ele).
+  const irParaLogin = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.replace('Login');
+  };
+  const voltarRef = useRef(null);
+  voltarRef.current = () => {
+    if (formEmail) { setError(''); setFormEmail(false); return true; }
+    irParaLogin();
+    return true;
+  };
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false;
+      return voltarRef.current();
+    });
+    return () => sub.remove();
+  }, [navigation]);
 
   // Tela de chegada dos anúncios: pergunta sobre cookies de medição uma vez.
   useEffect(() => { askConsent(); }, []);
@@ -167,11 +189,11 @@ export default function RegisterScreen({ navigation }) {
   // "Já confirmei, entrar": mesma checagem, na hora. Com sessão, o navigator
   // assume; sem sessão (ainda não clicou no link), vai pro Login.
   const handleAlreadyConfirmed = async () => {
-    if (confirmaForaDoApp) { navigation.replace('Login'); return; }
+    if (confirmaForaDoApp) { irParaLogin(); return; }
     setCheckingSession(true);
     try {
       const s = await reloadSession();
-      if (!s?.user) navigation.replace('Login');
+      if (!s?.user) irParaLogin();
     } finally {
       setCheckingSession(false);
     }
@@ -258,7 +280,7 @@ export default function RegisterScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1 }}>
-    <AuthTela rodape={<LinkAbaixo texto="Já tem conta?" link="Entrar" onPress={() => navigation.replace('Login')} />}>
+    <AuthTela rodape={<LinkAbaixo texto="Já tem conta?" link="Entrar" onPress={irParaLogin} />}>
       {!formEmail ? (
         // Criar conta limpa (17/12/2026): Google, "Criar com e-mail" e os termos.
         <View style={authStyles.card}>

@@ -18,7 +18,7 @@ import ProPreviewBanner from '../components/ProPreviewBanner';
 import { isPlanRejection, mensagemErroSalvar } from '../utils/planGate';
 import {
   PLATAFORMAS_PADRAO, plataformaPadraoPorNome, taxasPadraoDaPlataforma,
-  avisoDaPlataforma, comissaoPendente, TAXAS_REFERENCIA_NOTA,
+  avisoDaPlataforma, comissaoPendente, TAXAS_REFERENCIA_NOTA, semQuebrarData,
 } from '../utils/deliveryPlataformasPadrao';
 import { extrairMaquininhaPercentual, custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 
@@ -394,7 +394,7 @@ export default function DeliveryPlataformasScreen() {
             />
           }
         >
-          <Text style={styles.notaReferencia}>{TAXAS_REFERENCIA_NOTA}</Text>
+          <Text style={styles.notaReferencia}>{semQuebrarData(TAXAS_REFERENCIA_NOTA)}</Text>
           {plataformas.map((plat, index) => {
             const isExpanded = expandedId === plat.id;
             const isActive = plat.ativo === 1;

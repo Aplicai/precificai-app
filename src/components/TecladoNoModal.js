@@ -14,8 +14,11 @@
  * No web nada muda: o componente devolve os filhos sem embrulho (no navegador
  * quem cuida do teclado é o useKeyboardInset).
  */
-import React, { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const TecladoAbertoContext = createContext(false);
 
 /** Comportamento para os KeyboardAvoidingView que já existem nas telas. */
 export const COMPORTAMENTO_TECLADO = Platform.OS === 'web' ? undefined : 'padding';
@@ -27,12 +30,74 @@ export const COMPORTAMENTO_TECLADO = Platform.OS === 'web' ? undefined : 'paddin
  */
 export const TOQUES_COM_TECLADO = Platform.OS === 'web' ? undefined : 'handled';
 
+/**
+ * Altura do teclado aberto (0 com ele fechado), pelos eventos do RN.
+ * Tour 9 (G05/H16b): o KeyboardAvoidingView 'padding' dentro do <Modal>
+ * edge-to-edge do Android mede o próprio frame contra o topo do teclado; ao
+ * FECHAR o teclado sobrava ~45 px (a barra de navegação) de padding — a folha
+ * ficava levantada, com a barra de abas aparecendo por baixo, e a folha
+ * parava de rolar. Aqui o recuo é exatamente a altura do teclado e volta a 0
+ * no keyboardDidHide.
+ */
+export function useAlturaTeclado() {
+  const [altura, setAltura] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s = Keyboard.addListener(showEvt, (e) => {
+      const h = e?.endCoordinates?.height;
+      setAltura(Number.isFinite(h) && h > 0 ? h : 0);
+    });
+    const h = Keyboard.addListener(hideEvt, () => setAltura(0));
+    return () => { s.remove(); h.remove(); };
+  }, []);
+  return altura;
+}
+
 export default function TecladoNoModal({ children }) {
+  const altura = useAlturaTeclado();
+  const insets = useSafeAreaInsets();
   if (Platform.OS === 'web') return children;
+  // O <Modal> ocupa a tela inteira (edge-to-edge). No Android a altura do
+  // evento NÃO inclui a barra de navegação (ReactRootView: ime - systemBars),
+  // então somamos o inset de baixo. Fundo escuro no recuo para não aparecer a
+  // tela de trás.
+  const recuo = altura > 0 ? altura + (Platform.OS === 'android' ? (insets?.bottom || 0) : 0) : 0;
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+    <TecladoAbertoContext.Provider value={altura > 0}>
+      <View style={{ flex: 1, paddingBottom: recuo, backgroundColor: recuo > 0 ? 'rgba(0,0,0,0.5)' : 'transparent' }}>
+        {children}
+      </View>
+    </TecladoAbertoContext.Provider>
+  );
+}
+
+/**
+ * Margem de baixo para rodapés de folhas/janelas no app: a altura da barrinha
+ * de gestos / navegação do sistema (safe area), ou 0 com o teclado aberto
+ * dentro de um TecladoNoModal (aí o teclado já cobre essa faixa). No web: 0.
+ */
+export function useRecuoInferior() {
+  const insets = useSafeAreaInsets();
+  const tecladoAberto = useContext(TecladoAbertoContext);
+  if (Platform.OS === 'web' || tecladoAberto) return 0;
+  return insets?.bottom || 0;
+}
+
+/**
+ * Rodapé (botões) de folha/janela que fica acima da barrinha de gestos do
+ * Android/iPhone: soma useRecuoInferior() ao paddingBottom do estilo.
+ * Precisa estar DENTRO do <TecladoNoModal> para saber do teclado.
+ */
+export function RodapeSeguro({ style, children, ...rest }) {
+  const recuo = useRecuoInferior();
+  const plano = StyleSheet.flatten(style) || {};
+  const base = plano.paddingBottom ?? plano.paddingVertical ?? plano.padding ?? 0;
+  return (
+    <View style={[style, recuo > 0 && { paddingBottom: base + recuo }]} {...rest}>
       {children}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

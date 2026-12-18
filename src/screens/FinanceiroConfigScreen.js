@@ -1876,7 +1876,7 @@ export default function FinanceiroConfigScreen() {
           <View style={s.progressSection}>
             <View style={s.progressHeader}>
               <Text style={s.progressLabel}>Progresso</Text>
-              <Text style={s.progressCount}>{finStatus.concluidas}/{finStatus.total} etapas</Text>
+              <Text style={s.progressCount}>{finStatus.total - finStatus.concluidas === 1 ? `Falta 1 de ${finStatus.total}` : `Faltam ${finStatus.total - finStatus.concluidas} de ${finStatus.total}`}</Text>
             </View>
             <TouchableOpacity
               onPress={abrirWizard}
@@ -2176,11 +2176,8 @@ export default function FinanceiroConfigScreen() {
           <View style={{ flex: 1 }}>
             <Text style={s.pageTitle}>Os números do seu negócio</Text>
           </View>
-          {finStatus && !finStatus.completo && (
-            <View style={[s.statusBadge, s.statusBadgePending]}>
-              <Text style={s.statusBadgeText}>{finStatus.concluidas}/{finStatus.total}</Text>
-            </View>
-          )}
+          {/* C20b/I05 (tour 9): o "1/4" daqui repetia o cartão de Progresso
+              logo abaixo. O progresso aparece uma vez só, no cartão. */}
         </View>
 
         {/* APP-11 → UX audit 09/09: o aviso de auto-save era uma faixa verde em

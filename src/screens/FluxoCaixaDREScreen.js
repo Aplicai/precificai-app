@@ -937,7 +937,7 @@ function KPICard({ label, value, color, icon, highlight, isDesktop }) {
         ) : null}
         <Text style={styles.kpiLabel}>{label}</Text>
       </View>
-      <Text style={[styles.kpiValue, { color }]} numberOfLines={1}>{value}</Text>
+      <Text style={[styles.kpiValue, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{value}</Text>
     </View>
   );
 }

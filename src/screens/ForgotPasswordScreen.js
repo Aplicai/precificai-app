@@ -30,11 +30,11 @@ export default function ForgotPasswordScreen({ navigation }) {
     if (limitMsg) { setError(limitMsg); return; }
     const emailTrim = email.trim();
     if (!emailTrim) {
-      setError('Informe seu email para receber o link de recuperação.');
+      setError('Informe seu e-mail para receber o link de recuperação.');
       return;
     }
     if (!EMAIL_RE.test(emailTrim)) {
-      setError('Email inválido. Verifique se está no formato nome@dominio.com');
+      setError('E-mail inválido. Verifique se está no formato nome@dominio.com');
       return;
     }
     setError('');
@@ -83,7 +83,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               <View style={styles.successIconCircle}>
                 <Icon name="mail" size={28} color={colors.primary} />
               </View>
-              <Text style={styles.cardTitle}>Email enviado!</Text>
+              <Text style={styles.cardTitle}>E-mail enviado!</Text>
               <Text style={styles.desc}>
                 Verifique sua caixa de entrada em <Text style={{ fontFamily: fontFamily.semiBold, color: colors.text }}>{email}</Text> e siga as instruções para redefinir sua senha.
               </Text>
@@ -94,7 +94,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               </Text>
               <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Login')} activeOpacity={0.8}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Text style={styles.primaryBtnText}>Voltar ao Login</Text>
+                  <Text style={styles.primaryBtnText}>Voltar ao login</Text>
                   <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
                 </View>
               </TouchableOpacity>
@@ -102,7 +102,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           ) : (
             <>
               <Text style={styles.cardTitle}>Recuperar senha</Text>
-              <Text style={styles.desc}>Digite seu email e enviaremos um link para redefinir sua senha.</Text>
+              <Text style={styles.desc}>Digite seu e-mail e enviaremos um link para redefinir sua senha.</Text>
 
               {error ? (
                 <View style={styles.errorBox}>
@@ -111,7 +111,7 @@ export default function ForgotPasswordScreen({ navigation }) {
                 </View>
               ) : null}
 
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>E-mail</Text>
               <TextInput
                 style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }]}
                 value={email}
@@ -146,7 +146,7 @@ export default function ForgotPasswordScreen({ navigation }) {
 
               <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.backBtn}>
                 <Icon name="arrow-left" size={16} color={colors.primary} style={{ marginRight: 4 }} />
-                <Text style={styles.backText}>Voltar ao Login</Text>
+                <Text style={styles.backText}>Voltar ao login</Text>
               </TouchableOpacity>
             </>
           )}

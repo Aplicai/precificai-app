@@ -167,8 +167,12 @@ const SELO_COM = {
  * é explicada na própria "Ver a conta".
  * pilhaFn = pilhaDoPreco. → { texto, sinal: 1 | -1 | 0, delta } | null.
  */
+const PASSOS_DA_RECEITA = new Set(['pedido', 'receita', 'custo', 'rende', 'precos']);
+
 export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
-  const com = SELO_COM[passo];
+  let com = SELO_COM[passo];
+  // C14b (tour 9): receita sem embalagem não fala de embalagem.
+  if (com && PASSOS_DA_RECEITA.has(passo) && !estado?.receita?.embalagem) com = 'os ingredientes';
   if (!com || typeof pilhaFn !== 'function') return null;
   let p = null;
   try { p = pilhaFn(estado); } catch (_) { return null; }
@@ -365,6 +369,8 @@ const RE_DIVIDIR = [
   /\b\d+ (a \d+ )?pessoas\b/,
   /\bcombo (de )?(mesa|familia|casal|galera)\b/,
   /\b(familia|compartilhar|barca|travessa|balde)\b/,
+  // Tour 9 (C15): "o prato de dividir que mais vende" (dica do cardápio).
+  /\b(de|para|pra) dividir\b/,
   /\bpizzas?\b/,
   /\b(bolo|torta|quiche|cuca|pudim)s? .*\binteir[oa]s?\b/,
   /\binteir[oa]s? .*\b(bolo|torta|quiche|cuca|pudim)\b/,
@@ -386,9 +392,22 @@ export function pratoDeDividir(nome, descricao) {
   return RE_DIVIDIR.some((re) => re.test(tudo));
 }
 
-/** Pergunta "inteiro ou por porção?" só se for prato de dividir e a receita render mais de 1. */
+/**
+ * Pergunta "inteiro ou por porção?" sempre que for prato de dividir — também
+ * quando a IA já devolveu rende 1 (tour 9, C15: Tchó Tchó do cardápio ia direto
+ * para "1 porção de 1450 g"). Rendimento inválido (não número) não pergunta.
+ */
 export function perguntarComoVende({ nome, descricao, rende } = {}) {
-  return Number(rende) > 1 && pratoDeDividir(nome, descricao);
+  return Number(rende) >= 1 && pratoDeDividir(nome, descricao);
+}
+
+/** "serve 4", "para 2 pessoas", "4 a 6 pessoas" → 4 / 2 / 4 (menor número). null sem número. */
+export function pessoasQueServe(texto) {
+  const t = normTexto(texto);
+  if (!t) return null;
+  const m = t.match(/\bserve (?:ate |de )?(\d+)/) || t.match(/\b(\d+) (?:a \d+ )?pessoas\b/);
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isFinite(n) && n >= 2 && n <= 50 ? n : null;
 }
 
 /**
@@ -396,9 +415,21 @@ export function perguntarComoVende({ nome, descricao, rende } = {}) {
  * prato inteiro; o rendimento fica marcado como da pessoa para o tamanho não
  * o recalcular); 'porcao' → mantém o rendimento da IA. Não altera `estado`.
  */
-export function aplicarComoVende(estado, escolha) {
+export function aplicarComoVende(estado, escolha, { descricao = null } = {}) {
   const e = estado || {};
   const ui = e._ui || {};
+  // Por porção com a IA rendendo 1 (prato inteiro): usa o "serve N" da descrição.
+  if (escolha !== 'inteiro' && !(Number(e?.receita?.rende) > 1)) {
+    const n = pessoasQueServe(`${descricao || ''} ${e?.pedido || ''} ${e?.produto || ''}`);
+    if (n) {
+      return {
+        ...e,
+        receita: { ...(e.receita || {}), rende: n },
+        _ui: { ...ui, porcao: ['porção', 'porções'], rendeManual: false, vendeInteiro: false },
+      };
+    }
+    return { ...e, _ui: { ...ui, porcao: ['porção', 'porções'], vendeInteiro: false } };
+  }
   if (escolha === 'inteiro') {
     return {
       ...e,
