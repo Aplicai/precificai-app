@@ -138,63 +138,50 @@ export function linhaEntrou(passo, delta, porcao = 'unidade') {
   return { texto: `${parte}: ${d > 0 ? '+' : '−'} ${fmtReais2(Math.abs(d))} em cada ${cada}`, sinal: d > 0 ? 1 : -1 };
 }
 
-/** Parte da pilha que cada resposta preenche (selo do topo = a mesma conta do "Ver a conta"). */
-const SELO_DO_PASSO = {
-  pedido: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
-  receita: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
-  custo: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
-  rende: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
-  precos: { chaves: ['ingredientes', 'embalagem'], rotulo: 'Ingredientes e embalagem' },
-  salario: { chaves: ['salario'], rotulo: 'Seu salário', limpar: { salario: null } },
-  local: { chaves: ['contas'], rotulo: 'Contas do mês', limpar: { contas: null, contasExtras: null } },
-  aluguel: { chaves: ['contas'], rotulo: 'Contas do mês', limpar: { contas: null, contasExtras: null } },
-  contas: { chaves: ['contas'], rotulo: 'Contas do mês', limpar: { contas: null, contasExtras: null } },
-  mei: { chaves: ['contas', 'impostos_taxas'], rotulo: 'Contas e imposto', limpar: { mei: null, das: null, impostoPerc: null } },
-  faturamento: { chaves: ['salario', 'contas'], rotulo: 'Salário e contas', limpar: { faturamento: null } },
-  pagamento: { chaves: ['impostos_taxas'], rotulo: 'Impostos e taxas', limpar: { pagamento: null, taxaCartao: null } },
-  maquininha: { chaves: ['impostos_taxas'], rotulo: 'Impostos e taxas', limpar: { pagamento: null, taxaCartao: null } },
-  perdas: { chaves: ['perdas'], rotulo: 'Perdas', limpar: { perdas: null, perdasProducao: null, perdasDepois: null } },
-  lucro: { chaves: ['lucro'], rotulo: 'Lucro do negócio', limpar: { lucro: null } },
+/** "com <passo>" do selo do topo (A63: cada passo com o seu nome, nada de rótulo repetido). */
+const SELO_COM = {
+  pedido: 'os ingredientes e a embalagem',
+  receita: 'os ingredientes e a embalagem',
+  custo: 'os ingredientes e a embalagem',
+  rende: 'os ingredientes e a embalagem',
+  precos: 'os ingredientes e a embalagem',
+  salario: 'o seu salário',
+  local: 'o lugar onde você produz',
+  aluguel: 'o aluguel',
+  contas: 'as contas do mês',
+  mei: 'o imposto',
+  faturamento: 'as vendas do mês',
+  pagamento: 'a forma de pagamento',
+  maquininha: 'a taxa da maquininha',
+  perdas: 'as perdas',
+  lucro: 'o lucro',
 };
 
-const somaCamadas = (p, chaves) => (p?.camadas || []).filter((c) => chaves.includes(c.chave) && !c.pendente).reduce((a, c) => a + (Number(c.valor) || 0), 0);
-
 /**
- * Selo do topo depois de responder `passo` (rodada 4, #6): o valor da parte
- * que a resposta preenche, lido da pilha do estado ATUAL — o mesmo número da
- * "Ver a conta" (nunca uma diferença acumulada de idas e voltas). Quando o
- * preço todo muda mais que a parte (salário, contas e taxas são uma fatia de
- * cada venda e acompanham o preço), `nota` explica.
- * pilhaFn = pilhaDoPreco. → { texto, nota, sinal } | null.
+ * Selo do topo depois de responder `passo` (rodada 4, #6, A54/A61-A64):
+ * "Preço agora R$ 2,03 (+R$ 0,19 com as perdas)". O "+" é quanto ESSE passo
+ * somou ao preço: preço do estado atual menos o preço com que a pessoa chegou
+ * na tela (`precoAntes`, lido da mesma pilha). Nada acumulado: voltar e
+ * responder igual dá "+R$ 0,00" → "igual ao de antes". A diferença entre esse
+ * "+" e a parte da "Ver a conta" (salário e contas crescem junto com o preço)
+ * é explicada na própria "Ver a conta".
+ * pilhaFn = pilhaDoPreco. → { texto, sinal: 1 | -1 | 0, delta } | null.
  */
-export function seloDoPasso(passo, estado, pilhaFn, porcao = 'unidade') {
-  const cfg = SELO_DO_PASSO[passo];
-  if (!cfg || typeof pilhaFn !== 'function') return null;
+export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
+  const com = SELO_COM[passo];
+  if (!com || typeof pilhaFn !== 'function') return null;
   let p = null;
   try { p = pilhaFn(estado); } catch (_) { return null; }
   if (!p || p.bloqueado) return null;
-  const valor = Math.round(somaCamadas(p, cfg.chaves) * 100) / 100;
-  if (!(valor >= 0.01)) return null;
-  const cada = String(porcao || '').trim() || 'unidade';
-  const fat = Number(estado?.faturamento);
-  const texto = passo === 'faturamento' && fat > 0
-    ? `Com ${fmtReais(fat)} de vendas, salário e contas ficam em ${fmtReais2(valor)} em cada ${cada}`
-    : `${cfg.rotulo}: ${fmtReais2(valor)} em cada ${cada}`;
-  let nota = null;
-  let sinal = 1;
-  if (cfg.limpar) {
-    let antes = null;
-    try { antes = pilhaFn({ ...estado, ...cfg.limpar }); } catch (_) { antes = null; }
-    if (antes && !antes.bloqueado && Number(antes.preco) > 0) {
-      const delta = Math.round((Number(p.preco) - Number(antes.preco)) * 100) / 100;
-      const parte = valor - Math.round(somaCamadas(antes, cfg.chaves) * 100) / 100;
-      if (delta < 0) sinal = -1;
-      if (Math.abs(delta) >= 0.01 && Math.abs(delta - parte) >= 0.01) {
-        nota = `O preço ${delta > 0 ? 'subiu' : 'baixou'} ${fmtReais2(Math.abs(delta))} no total, porque salário, contas e taxas são uma parte de cada venda e acompanham o preço.`;
-      }
-    }
+  const agora = Math.round((Number(p.preco) || 0) * 100) / 100;
+  if (!(agora >= 0.01)) return null;
+  const antes = Math.round((Number(precoAntes) || 0) * 100) / 100;
+  const delta = Math.round((agora - antes) * 100) / 100;
+  if (Math.abs(delta) < 0.01) {
+    return { texto: `Preço agora ${fmtReais2(agora)}, igual ao de antes`, sinal: 0, delta: 0 };
   }
-  return { texto, nota, sinal };
+  const sinal = delta > 0 ? 1 : -1;
+  return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))} com ${com})`, sinal, delta };
 }
 
 /**
@@ -499,21 +486,21 @@ export function totalDasContas(contas, chaves = CONTAS.map((c) => c.chave)) {
 
 const milhar = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-/** "R$ 1.621" (inteiro) ou "R$ 7,50". */
+/** "R$ 1.621" (inteiro) ou "R$ 7,50" (espaço não separável depois do "R$", A43). */
 export function fmtReais(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return 'R$ 0';
   const r = Math.round(n * 100) / 100;
-  if (Math.abs(r - Math.round(r)) < 0.005) return `R$ ${milhar(String(Math.round(r)))}`;
+  if (Math.abs(r - Math.round(r)) < 0.005) return `R$\u00A0${milhar(String(Math.round(r)))}`;
   const [i, d] = r.toFixed(2).split('.');
-  return `R$ ${milhar(i)},${d}`;
+  return `R$\u00A0${milhar(i)},${d}`;
 }
 
 /** "R$ 0,34", "R$ 1.234,50" (sempre com centavos). */
 export function fmtReais2(v) {
   const n = Math.round((Number(v) || 0) * 100) / 100;
   const [i, d] = Math.abs(n).toFixed(2).split('.');
-  return `${n < 0 ? '−' : ''}R$ ${milhar(i)},${d}`;
+  return `${n < 0 ? '−' : ''}R$\u00A0${milhar(i)},${d}`;
 }
 
 /** Fração → "3,5%". */
@@ -526,9 +513,28 @@ export function fmtPerc(f) {
 export function fmtQtd(q, un) {
   const n = Number(q) || 0;
   const br = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
-  if (un === 'g' && n >= 1000) return `${br(n / 1000)} kg`;
-  if (un === 'ml' && n >= 1000) return `${br(n / 1000)} L`;
-  return `${br(n)} ${un === 'un' ? (n === 1 ? 'unidade' : 'unidades') : un}`;
+  // Número e unidade nunca em linhas diferentes (espaço não separável, A02/D07).
+  if (un === 'g' && n >= 1000) return `${br(n / 1000)}\u00A0kg`;
+  if (un === 'ml' && n >= 1000) return `${br(n / 1000)}\u00A0L`;
+  return `${br(n)}\u00A0${un === 'un' ? (n === 1 ? 'unidade' : 'unidades') : un}`;
+}
+
+/**
+ * Exemplo do "Pago outro valor" (A15) com o próprio ingrediente, não a lata de
+ * leite condensado: "se 500 g de chocolate granulado custam R$ 18,00, coloque
+ * 18,00 por 500 g". unidade = da receita ('g' | 'ml' | 'un'); precoBase = preço
+ * do kg / litro / unidade (sem preço: R$ 10,00 de exemplo).
+ */
+export function exemploPrecoPago(nome, unidade, precoBase) {
+  const n = String(nome || '').trim().toLowerCase() || 'esse ingrediente';
+  const un = unidade === 'un' ? 'un' : unidade === 'ml' ? 'ml' : 'g';
+  const qtd = un === 'un' ? 12 : 500;
+  const rotulo = un === 'un' ? 'unidades' : un;
+  const base = Number(precoBase);
+  const valor = base > 0 ? Math.round(base * (un === 'un' ? qtd : qtd / 1000) * 100) / 100 : 10;
+  const v = valor.toFixed(2).replace('.', ',');
+  const q = `${qtd}\u00A0${rotulo}`;
+  return `Exemplo: se ${q} de ${n} custam R$\u00A0${v}, coloque ${v} por ${q}.`;
 }
 
 /** Rótulo da unidade de compra: "kg", "litro", "unidade". */
@@ -732,6 +738,32 @@ export function retomada(entrada) {
 }
 
 /** Texto de um aviso de pilhaDoPreco (string ou objeto). */
+/**
+ * Dica "Role para ver mais" (A02, A11, A18, A28, A42, C07): só enquanto há
+ * conteúdo abaixo da dobra (mais de 40 px), a pessoa ainda não rolou esta tela
+ * e o teclado está fechado. Some ao rolar e nunca aparece no fim da lista.
+ * A dica fica numa faixa própria entre a rolagem e o rodapé (não cobre nada).
+ */
+export function deveMostrarDicaRolagem({ alto, conteudo, y = 0, jaRolou = false, teclado = false } = {}) {
+  if (teclado || jaRolou) return false;
+  const a = Number(alto) || 0;
+  const c = Number(conteudo) || 0;
+  if (!(a > 0) || !(c > 0)) return false;
+  return c - a - (Number(y) || 0) > 40;
+}
+
+/**
+ * Avisos da tela do lucro (A65): o aviso de preço alto (#1, com o link
+ * "Ajustar quanto vendo por mês") e o "já levam X% do que você vende" da pilha
+ * dizem quase a mesma coisa. Com os dois, fica só o de preço alto.
+ * avisosPilha = pilha.avisos (texto ou objeto). → string[]
+ */
+export function avisosDoLucro(avisosPilha, avisoAlto) {
+  const lista = (Array.isArray(avisosPilha) ? avisosPilha : []).map(textoDoAviso).filter(Boolean);
+  if (!avisoAlto) return lista;
+  return lista.filter((t) => !/já (levam|somam) [\d.,]+\s?%/.test(t));
+}
+
 export function textoDoAviso(a) {
   if (!a) return '';
   if (typeof a === 'string') return a;

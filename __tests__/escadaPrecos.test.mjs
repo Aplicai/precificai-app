@@ -49,19 +49,19 @@ test('escolheu o painel com 1 ou 2: escada vira card no topo', () => {
   assert.equal(mostrarEscadaNoPainel({ dadosOk: true, prodsComPreco: 2, escolheuPainel: false }), false);
 });
 
-test('texto da tabela: nome do negócio, R$ no padrão brasileiro e acentos', () => {
+test('texto da tabela: nome do negócio, R$\u00A0no padrão brasileiro e acentos', () => {
   const t = textoTabelaPrecos('Doces da Conceição', [
     { nome: 'Pão de mel', preco: 4.5 },
     { nome: 'Bolo de chocolate', preco: 1234.5 },
     { nome: 'Sem preço', preco: 0 },
     { nome: '  Brigadeiro gourmet ', preco: 2 },
   ]);
-  assert.equal(t, '*Doces da Conceição*\nTabela de preços\n\nPão de mel: R$ 4,50\nBolo de chocolate: R$ 1.234,50\nBrigadeiro gourmet: R$ 2,00');
+  assert.equal(t, '*Doces da Conceição*\nTabela de preços\n\nPão de mel: R$\u00A04,50\nBolo de chocolate: R$\u00A01.234,50\nBrigadeiro gourmet: R$\u00A02,00');
   assert.ok(!t.includes('—'), 'sem travessão');
 });
 
 test('texto da tabela sem nome do negócio', () => {
-  assert.equal(textoTabelaPrecos('  ', [{ nome: 'Coxinha', preco: 7 }]), '*Tabela de preços*\n\nCoxinha: R$ 7,00');
+  assert.equal(textoTabelaPrecos('  ', [{ nome: 'Coxinha', preco: 7 }]), '*Tabela de preços*\n\nCoxinha: R$\u00A07,00');
   assert.equal(textoTabelaPrecos(null, null), '*Tabela de preços*\n\n');
 });
 

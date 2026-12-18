@@ -139,7 +139,7 @@
   </header>
 
   <main class="container">
-    <p class="updated">Versão 2.2 &middot; Última atualização: 14 de outubro de 2026</p>
+    <p class="updated">Versão 2.3 &middot; Última atualização: 18 de dezembro de 2026</p>
 
     <div class="lead">
       Esta Política de Privacidade descreve como a <strong>Aplicaí Consultoria</strong> (&ldquo;Aplicaí&rdquo;, &ldquo;nós&rdquo;)
@@ -170,7 +170,7 @@
       <li><strong>Titular:</strong> pessoa natural a quem se referem os dados pessoais (art. 5º, V).</li>
       <li><strong>Tratamento:</strong> toda operação realizada com dados pessoais, da coleta à eliminação (art. 5º, X).</li>
       <li><strong>Controlador:</strong> a Aplicaí, responsável pelas decisões sobre o tratamento (art. 5º, VI).</li>
-      <li><strong>Operador:</strong> terceiros que realizam tratamento por conta da Aplicaí (Supabase, Sentry, Vercel etc.).</li>
+      <li><strong>Operador:</strong> terceiros que realizam tratamento por conta da Aplicaí (Supabase, Sentry, Vercel, Google, Resend etc.).</li>
     </ul>
 
     <h2>3. Dados pessoais tratados</h2>
@@ -200,6 +200,11 @@
           <td>Dados comerciais inseridos</td>
           <td>Insumos, fichas técnicas, custos, preços, fornecedores, vendas, despesas, fluxo de caixa.</td>
           <td>Execução das funcionalidades de precificação. Estes dados <strong>pertencem ao Titular</strong> &mdash; a Aplicaí atua como operadora.</td>
+        </tr>
+        <tr>
+          <td>Leitura por IA (opcional)</td>
+          <td>Nome do produto digitado para montar a receita; foto ou PDF do cardápio; foto ou PDF da nota de compra. O XML da nota fiscal é lido no nosso servidor, sem IA.</td>
+          <td>Montar a receita e ler os itens e preços, só quando o Titular usa esses recursos. A foto e o arquivo não ficam guardados; CPF, CNPJ, telefone e endereço que apareçam na leitura são descartados antes de a resposta chegar ao app.</td>
         </tr>
       </tbody>
     </table>
@@ -247,6 +252,8 @@
       <li><strong>Functional Software, Inc. (Sentry)</strong> &mdash; monitoramento de erros e estabilidade (servidores nos Estados Unidos).</li>
       <li><strong>Google LLC</strong> &mdash; somente quando o Titular opta por &ldquo;Entrar com Google&rdquo; (OAuth).</li>
       <li><strong>Vercel Inc.</strong> &mdash; hospedagem da versão web do aplicativo.</li>
+      <li><strong>Google LLC (Gemini API)</strong> &mdash; leitura por inteligência artificial, somente quando o Titular usa &ldquo;Montar com IA&rdquo;, &ldquo;Importar cardápio&rdquo; ou &ldquo;Importar nota fiscal&rdquo;: o nome do produto, a foto ou o PDF são enviados pela nossa função no Supabase, apenas para a leitura, sem ficarem guardados no app (servidores nos Estados Unidos).</li>
+      <li><strong>Resend</strong> &mdash; envio dos e-mails do Precificaí (confirmação de cadastro, segurança, cobrança, respostas ao suporte e os e-mails do item 9.3); recebe o endereço de e-mail e o conteúdo da mensagem (servidores nos Estados Unidos).</li>
       <li><strong>Meta Platforms, Inc.</strong> &mdash; medição do resultado e exibição de anúncios do próprio Precificaí no Facebook e no Instagram, nos limites do item 9: cookies <strong>somente com o aceite do Titular</strong> (9.1) e e-mail <strong>em formato embaralhado</strong>, com direito de oposição (9.2).</li>
     </ul>
     <p>

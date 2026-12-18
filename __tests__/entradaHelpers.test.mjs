@@ -104,7 +104,7 @@ test('ml compra em litro, un compra em unidade; sem preço fica null', () => {
   assert.equal(H.custoIngrediente(sem), 0);
 });
 
-test('preço digitado por pacote: R$ 7,50 a lata de 395 g = R$ 18,99 o kg', () => {
+test('preço digitado por pacote: R$\u00A07,50 a lata de 395 g = R$\u00A018,99 o kg', () => {
   const ing = { nome: 'Leite condensado', quantidade: 395, unidade: 'g', precoCompra: 7.5, qtdCompra: 395, unidadeCompra: 'g' };
   perto(H.precoPorKg(ing), 7.5 / 395 * 1000);
   perto(H.custoIngrediente(ing), 7.5);
@@ -159,13 +159,13 @@ test('normOpcoes: números ou { valor, rotulo }; percentual vira fração', () =
   assert.equal(H.comoFracao(0.035, 0), 0.035);
 });
 
-test('formatação sem jargão: R$ 1.621, 3,5%, 1,2 kg', () => {
-  assert.equal(H.fmtReais(1621), 'R$ 1.621');
-  assert.equal(H.fmtReais(7.5), 'R$ 7,50');
+test('formatação sem jargão: R$\u00A01.621, 3,5%, 1,2 kg', () => {
+  assert.equal(H.fmtReais(1621), 'R$\u00A01.621');
+  assert.equal(H.fmtReais(7.5), 'R$\u00A07,50');
   assert.equal(H.fmtPerc(0.035), '3,5%');
-  assert.equal(H.fmtQtd(1200, 'g'), '1,2 kg');
-  assert.equal(H.fmtQtd(395, 'g'), '395 g');
-  assert.equal(H.fmtQtd(1, 'un'), '1 unidade');
+  assert.equal(H.fmtQtd(1200, 'g'), '1,2\u00A0kg');
+  assert.equal(H.fmtQtd(395, 'g'), '395\u00A0g');
+  assert.equal(H.fmtQtd(1, 'un'), '1\u00A0unidade');
 });
 
 test('copy das contas: sem travessão', () => {
@@ -391,22 +391,22 @@ test('retomada: estado do tempo de um cartão por conta', () => {
 // ── "O que acabou de entrar" na pilha (17/12/2026) ──────────────────────
 
 test('textoEntrou (rodada 3): frase de leigo, parte do preço + valor em cada unidade', () => {
-  assert.equal(H.textoEntrou('salario', 0.3412), 'Seu salário: + R$ 0,34 em cada unidade');
-  assert.equal(H.textoEntrou('contas', 0.1), 'Contas do mês: + R$ 0,10 em cada unidade');
-  assert.equal(H.textoEntrou('pagamento', 0.07), 'Taxas do cartão e do Pix: + R$ 0,07 em cada unidade');
-  assert.equal(H.textoEntrou('maquininha', 0.02), 'Taxas do cartão e do Pix: + R$ 0,02 em cada unidade');
-  assert.equal(H.textoEntrou('perdas', 0.03), 'Perdas: + R$ 0,03 em cada unidade');
-  assert.equal(H.textoEntrou('lucro', 0.49, 'fatia'), 'Lucro do negócio: + R$ 0,49 em cada fatia');
-  assert.equal(H.textoEntrou('precos', -0.05), 'Ingredientes e embalagem: − R$ 0,05 em cada unidade');
-  assert.equal(H.textoEntrou('faturamento', 0.59), 'Salário e contas divididos pelas vendas: + R$ 0,59 em cada unidade');
-  assert.equal(H.textoEntrou('faturamento', -0.3), 'Salário e contas divididos pelas vendas: − R$ 0,30 em cada unidade');
-  assert.deepEqual(H.linhaEntrou('faturamento', -0.3), { texto: 'Salário e contas divididos pelas vendas: − R$ 0,30 em cada unidade', sinal: -1 });
+  assert.equal(H.textoEntrou('salario', 0.3412), 'Seu salário: + R$\u00A00,34 em cada unidade');
+  assert.equal(H.textoEntrou('contas', 0.1), 'Contas do mês: + R$\u00A00,10 em cada unidade');
+  assert.equal(H.textoEntrou('pagamento', 0.07), 'Taxas do cartão e do Pix: + R$\u00A00,07 em cada unidade');
+  assert.equal(H.textoEntrou('maquininha', 0.02), 'Taxas do cartão e do Pix: + R$\u00A00,02 em cada unidade');
+  assert.equal(H.textoEntrou('perdas', 0.03), 'Perdas: + R$\u00A00,03 em cada unidade');
+  assert.equal(H.textoEntrou('lucro', 0.49, 'fatia'), 'Lucro do negócio: + R$\u00A00,49 em cada fatia');
+  assert.equal(H.textoEntrou('precos', -0.05), 'Ingredientes e embalagem: − R$\u00A00,05 em cada unidade');
+  assert.equal(H.textoEntrou('faturamento', 0.59), 'Salário e contas divididos pelas vendas: + R$\u00A00,59 em cada unidade');
+  assert.equal(H.textoEntrou('faturamento', -0.3), 'Salário e contas divididos pelas vendas: − R$\u00A00,30 em cada unidade');
+  assert.deepEqual(H.linhaEntrou('faturamento', -0.3), { texto: 'Salário e contas divididos pelas vendas: − R$\u00A00,30 em cada unidade', sinal: -1 });
   assert.equal(H.textoEntrou('salario', 0.004), null);
   assert.equal(H.textoEntrou('xyz', 1), null);
   for (const p of ['salario', 'contas', 'faturamento', 'lucro']) {
     assert.ok(!/entrou|subiu|baixou/.test(H.textoEntrou(p, 0.5)), `sem "entrou/subiu" em ${p}`);
   }
-  assert.equal(H.fmtReais2(1234.5), 'R$ 1.234,50');
+  assert.equal(H.fmtReais2(1234.5), 'R$\u00A01.234,50');
 });
 
 // ── Rodada 3 (17/12/2026) ───────────────────────────────────────────────
@@ -455,7 +455,7 @@ function contaRef() {
   };
 }
 
-test('cobra hoje: Brigadeiro de referência — R$ 3,27 dá R$ 0,49 de lucro (15% das vendas no mês)', () => {
+test('cobra hoje: Brigadeiro de referência — R$\u00A03,27 dá R$\u00A00,49 de lucro (15% das vendas no mês)', () => {
   const { p, conta } = contaRef();
   perto(p.custo, 0.6795738, 1e-7);
   assert.equal(p.preco, 3.27);
@@ -469,7 +469,7 @@ test('cobra hoje: Brigadeiro de referência — R$ 3,27 dá R$ 0,49 de lucro (15
   perto(H.lucroCobrando(p.precoExato, conta).lucroMes, 4000 * 0.15, 1e-9);
 });
 
-test('cobra hoje: cobrando R$ 3,00 → 3,00 − custo × 1,05 − 3,00 × (2442,05/4000 + 0,021)', () => {
+test('cobra hoje: cobrando R$\u00A03,00 → 3,00 − custo × 1,05 − 3,00 × (2442,05/4000 + 0,021)', () => {
   const { p, conta } = contaRef();
   const esperado = 3 - p.custo * 1.05 - 3 * (2442.05 / 4000 + 0.021);
   const r = H.lucroCobrando(3, conta);
@@ -477,7 +477,7 @@ test('cobra hoje: cobrando R$ 3,00 → 3,00 − custo × 1,05 − 3,00 × (2442,
   assert.equal(Math.round(r.lucro * 100) / 100, 0.39);
   perto(r.lucroMes, (4000 / 3) * esperado, 1e-9);
   const t = H.textoCobrando(3, r, { porcao: 'unidade', produto: 'Brigadeiro', faturamento: 4000 });
-  assert.equal(t.titulo, 'Cobrando R$ 3,00, você ganha R$ 0,39 em cada brigadeiro');
+  assert.equal(t.titulo, 'Cobrando R$\u00A03,00, você ganha R$\u00A00,39 em cada brigadeiro');
   assert.equal(t.mes, `No fim do mês, vendendo cerca de 1.333 brigadeiros, sobram ${H.fmtReais2((4000 / 3) * esperado)} para o negócio, além do seu salário.`);
 });
 
@@ -489,8 +489,8 @@ test('cobra hoje: abaixo do custo de tudo vira prejuízo, em vermelho e com o m�
   assert.equal(r.ganha, false);
   assert.equal(r.empata, false);
   const t = H.textoCobrando(1.5, r, { porcao: 'fatia', produto: 'Bolo', faturamento: 4000 });
-  assert.equal(t.titulo, `Cobrando R$ 1,50, você perde ${H.fmtReais2(Math.abs(esperado))} em cada fatia`);
-  assert.match(t.mes, /^No fim do mês, vendendo cerca de 2\.667 fatias, são R\$ [\d.,]+ a menos, que faltam para pagar seu salário e as contas\.$/);
+  assert.equal(t.titulo, `Cobrando R$\u00A01,50, você perde ${H.fmtReais2(Math.abs(esperado))} em cada fatia`);
+  assert.match(t.mes, /^No fim do mês, vendendo cerca de 2\.667 fatias, são R\$\s[\d.,]+ a menos, que faltam para pagar seu salário e as contas\.$/);
   // Sem valor (ou inválido): nada.
   assert.equal(H.lucroCobrando(0, conta), null);
   assert.equal(H.lucroCobrando(null, conta), null);

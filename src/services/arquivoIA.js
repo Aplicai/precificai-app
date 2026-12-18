@@ -15,8 +15,9 @@
  *     IMPORTANTE: chame direto no toque do botão (o navegador só abre a janela
  *     de arquivo com um gesto da pessoa). Nada de await antes.
  *   - Celular: expo-image-picker (câmera ou galeria, quality 0,7, base64).
- *     PDF e XML no celular só com expo-document-picker, que não está
- *     instalado: no celular, só imagem.
+ *     fonte 'arquivo' no celular (F05/F06): expo-document-picker + expo-file-system.
+ *     PDF e XML vão com os bytes exatos em base64, igual ao <input> da web
+ *     (o servidor decodifica o XML pelo `encoding` declarado).
  *
  * chamarFuncaoIA(nome, { arquivo, mime }) → JSON da função, sempre com `ok`.
  *   Erros normalizados: { ok: false, error: 'unauthorized'|'arquivo'|'limite'|'ia'|'erro'|'rede', motivo? }.
@@ -252,9 +253,85 @@ function escolherNaWeb(aceitar) {
 
 // ── Celular ────────────────────────────────────────────────────────────
 
+/** Tipos do seletor de documentos do Android/iOS para a lista `aceitar` (sem imagem). */
+export function tiposDocumentoNativo(aceitar) {
+  const lista = Array.isArray(aceitar) ? aceitar : [];
+  const tipos = [];
+  if (lista.includes('pdf')) tipos.push('application/pdf');
+  // XML baixado no celular às vezes chega como text/plain ou octet-stream (o
+  // Android não conhece a extensão): entra também, e a assinatura decide.
+  if (lista.includes('xml')) tipos.push('text/xml', 'application/xml', 'text/plain', 'application/octet-stream');
+  return tipos;
+}
+
+/** Os primeiros bytes de um base64 viram texto (latin1), para conferir a assinatura. */
+function inicioDoBase64(b64, bytes = 600) {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const s = String(b64 || '').replace(/[^A-Za-z0-9+/]/g, '').slice(0, Math.ceil(bytes / 3) * 4);
+  let out = '';
+  for (let i = 0; i + 1 < s.length; i += 4) {
+    const c = [0, 1, 2, 3].map((k) => (i + k < s.length ? alfabeto.indexOf(s[i + k]) : -1));
+    const n = (c[0] << 18) | (c[1] << 12) | (Math.max(c[2], 0) << 6) | Math.max(c[3], 0);
+    out += String.fromCharCode((n >> 16) & 255);
+    if (c[2] >= 0) out += String.fromCharCode((n >> 8) & 255);
+    if (c[3] >= 0) out += String.fromCharCode(n & 255);
+  }
+  return out;
+}
+
+/** O base64 é de um XML (começa com "<", depois de BOM e espaços)? */
+export function pareceXmlBase64(b64) {
+  const ini = inicioDoBase64(b64).replace(/^\xEF\xBB\xBF/, '').replace(/^\uFEFF/, '').trimStart();
+  return ini.startsWith('<');
+}
+
+/**
+ * Documento escolhido no celular → { base64, mime, nome }. Puro (testável):
+ * decide PDF × XML pela assinatura do conteúdo, não pelo mime do Android.
+ * Lança erroArquivo('arquivo') quando não é PDF nem XML aceito, ou é grande demais.
+ */
+export function prepararDocumentoNativo({ base64, nome, aceitar } = {}) {
+  const lista = Array.isArray(aceitar) ? aceitar : [];
+  const b64 = semPrefixoDataUrl(base64 || '').replace(/\s+/g, '');
+  if (!b64) throw erroArquivo('arquivo', 'Arquivo vazio');
+  if (b64.length > LIMITE_BASE64) throw erroArquivo('arquivo', 'Arquivo grande demais');
+  const n = String(nome || '').trim();
+  if (lista.includes('pdf') && mimePelaAssinatura(b64) === 'application/pdf') {
+    return { base64: b64, mime: 'application/pdf', nome: n || 'nota.pdf' };
+  }
+  if (lista.includes('xml') && pareceXmlBase64(b64)) {
+    return { base64: b64, mime: 'application/xml', nome: n || 'nota.xml' };
+  }
+  throw erroArquivo('arquivo', 'Formato não aceito');
+}
+
+/**
+ * Seletor de documentos do celular (PDF/XML). `deps` só nos testes.
+ * @returns {Promise<{ base64: string, mime: string, nome: string } | null>}
+ */
+export async function escolherDocumentoNoCelular(aceitar, deps = {}) {
+  // require tardio: só o app nativo carrega o seletor e o leitor de arquivos.
+  const DocumentPicker = deps.DocumentPicker || require('expo-document-picker'); // eslint-disable-line global-require
+  const tipos = tiposDocumentoNativo(aceitar);
+  if (!tipos.length) throw erroArquivo('arquivo', 'Formato não aceito no celular');
+  const r = await DocumentPicker.getDocumentAsync({ type: tipos, copyToCacheDirectory: true, multiple: false });
+  if (!r || r.canceled || !Array.isArray(r.assets) || !r.assets[0]) return null;
+  const a = r.assets[0];
+  if (Number(a.size) * 1.37 > LIMITE_BASE64) throw erroArquivo('arquivo', 'Arquivo grande demais');
+  const File = deps.File || require('expo-file-system').File; // eslint-disable-line global-require
+  let b64 = '';
+  try {
+    b64 = await new File(a.uri).base64();
+  } catch (_) {
+    throw erroArquivo('arquivo', 'Não consegui ler o arquivo');
+  }
+  return prepararDocumentoNativo({ base64: b64, nome: a.name, aceitar });
+}
+
 async function escolherNoCelular(aceitar, fonte) {
   const lista = Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
-  // Sem expo-document-picker: PDF e XML não são oferecidos no celular.
+  // F05/F06: "Escolher arquivo (PDF ou XML)" abre o seletor de documentos.
+  if (fonte === 'arquivo') return escolherDocumentoNoCelular(lista);
   if (!lista.includes('imagem')) throw erroArquivo('arquivo', 'Formato não aceito no celular');
   // require tardio: o módulo também roda na web e nos testes em Node.
   const ImagePicker = require('expo-image-picker'); // eslint-disable-line global-require
@@ -293,13 +370,13 @@ async function escolherNoCelular(aceitar, fonte) {
 export function escolherArquivo(opts = {}) {
   const aceitar = Array.isArray(opts.aceitar) && opts.aceitar.length ? opts.aceitar : ['imagem'];
   if (ehWeb()) return escolherNaWeb(aceitar);
-  return escolherNoCelular(aceitar, opts.fonte === 'camera' ? 'camera' : 'galeria');
+  const fonte = opts.fonte === 'camera' || opts.fonte === 'arquivo' ? opts.fonte : 'galeria';
+  return escolherNoCelular(aceitar, fonte);
 }
 
-/** Formatos que dá para escolher nesta plataforma (o celular não lê PDF/XML hoje). */
+/** Formatos que dá para escolher nesta plataforma (web e celular: todos). */
 export function formatosDisponiveis(aceitar) {
-  const lista = Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
-  return ehWeb() ? lista : lista.filter((t) => t === 'imagem');
+  return Array.isArray(aceitar) && aceitar.length ? aceitar : ['imagem'];
 }
 
 // ── Chamada da função ──────────────────────────────────────────────────

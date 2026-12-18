@@ -2,7 +2,8 @@
  * Importar nota fiscal (10/12/2026). Plano: ~/.claude/plans/magical-greeting-harp.md,
  * contrato: docs/ia-importar/contrato.md (frente C).
  *
- * Passos: escolher o arquivo (foto, galeria ou PDF/XML na web) → "Lendo sua
+ * Passos: escolher o arquivo (foto, galeria ou PDF/XML; no celular pelo
+ * seletor de documentos) → "Lendo sua
  * nota…" (função `ler-nota`) → revisão item a item (atualizar um ingrediente ou
  * embalagem, criar novo ou ignorar) → gravação de tudo de uma vez, com
  * histórico de preço e recálculo em cascata, como o formulário de ingrediente
@@ -49,7 +50,7 @@ const MSG_ERRO = {
 
 const ROTULO_TIPO = { criar_ingrediente: 'Criar ingrediente', criar_embalagem: 'Criar embalagem', ignorar: 'Ignorar' };
 
-const fmtQtd = (q, un) => `${formatDecimalBR(q)} ${unidadeDoApp(un)}`;
+const fmtQtd = (q, un) => `${formatDecimalBR(q)}\u00A0${unidadeDoApp(un)}`;
 const UNIDADES_EDITAR = ['g', 'kg', 'ml', 'L', 'un'];
 
 const variacaoAlta = (p) => !!(p && p.ok && p.pct != null && Math.abs(p.pct) > LIMITE_VARIACAO);
@@ -452,7 +453,7 @@ export default function ImportarNotaScreen({ navigation }) {
               </>
             )}
             {temArquivo ? (
-              <Opcao icone="file-text" titulo="Arquivo PDF ou XML" sub="O XML da nota fiscal é o mais certinho" onPress={() => escolher('arquivo')} />
+              <Opcao icone="file-text" titulo={Platform.OS === 'web' ? 'Arquivo PDF ou XML' : 'Escolher arquivo (PDF ou XML)'} sub="O XML da nota fiscal é o mais certinho" onPress={() => escolher('arquivo')} />
             ) : null}
             {base.carregando ? <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.sm }} /> : null}
             <View style={styles.privacidade}>

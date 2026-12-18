@@ -77,6 +77,11 @@ export function marcarEntradaConferida() {
   entradaConferida = true;
 }
 
+/** C01/I01: outra conta entrou sem fechar o app; a Home volta a conferir a Entrada. */
+export function reiniciarEntradaConferida() {
+  entradaConferida = false;
+}
+
 export async function deveAbrirEntradaNaHome() {
   if (entradaConferida) return false;
   entradaConferida = true;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ScrollView, View, StyleSheet, TouchableOpacity, Text, Alert, Modal, TextInput, Platform } from 'react-native';
+import { ScrollView, View, StyleSheet, TouchableOpacity, Text, Alert, Modal, TextInput, Platform, ActivityIndicator } from 'react-native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import InputField from '../components/InputField';
@@ -85,6 +85,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved'
   const [saving, setSaving] = useState(false); // guarda contra toque duplo no "Salvar Embalagem"
   const [loaded, setLoaded] = useState(false);
+  // G08: editando, o formulário abria vazio (~2 s) até o banco responder.
+  const [carregando, setCarregando] = useState(!!editId);
   const saveTimerRef = useRef(null);
   const formRef = useRef(form);
   formRef.current = form;
@@ -214,6 +216,14 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   }
 
   async function loadItem() {
+    try {
+      await carregarItem();
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function carregarItem() {
     const db = await getDatabase();
     const item = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [editId]);
     if (item) {
@@ -508,6 +518,12 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
   return (
     <ModalFormWrapper title={formTitle} onClose={goBack}>
+      {carregando ? (
+        <View style={styles.carregando} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.carregandoTexto}>Abrindo a embalagem…</Text>
+        </View>
+      ) : (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SomenteLeituraFaixa />
         {/* Rodada 4 (regra 5): campos num cartão com borda. */}
@@ -799,9 +815,10 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         )}
 
       </ScrollView>
+      )}
 
-      {/* Footer: save+back (edição) ou botão salvar (novo) */}
-      {editId ? (
+      {/* Footer: save+back (edição) ou botão salvar (novo). Carregando: nada para salvar ainda. */}
+      {carregando ? null : editId ? (
         <View style={styles.editFooter}>
           {saveStatus && (
             <View style={styles.autoSaveBar}>
@@ -973,6 +990,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  carregando: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: spacing.lg },
+  carregandoTexto: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
   wrapper: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.md },
   formCard: {

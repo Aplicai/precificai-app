@@ -171,9 +171,9 @@ test('parseDecimalBROrZero — campo vazio/invalido nunca gera NaN (autosave seg
 });
 
 test('formatCurrency — nunca retorna NaN/undefined na UI', () => {
-  assert.equal(formatCurrency(NaN), 'R$ 0,00');
-  assert.equal(formatCurrency(undefined), 'R$ 0,00');
-  assert.equal(formatCurrency(3850), 'R$ 3.850,00');
+  assert.equal(formatCurrency(NaN), 'R$\u00A00,00');
+  assert.equal(formatCurrency(undefined), 'R$\u00A00,00');
+  assert.equal(formatCurrency(3850), 'R$\u00A03.850,00');
 });
 
 // ───────────────────────────────────────────────────────────────────

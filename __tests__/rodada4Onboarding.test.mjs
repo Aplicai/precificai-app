@@ -1,6 +1,6 @@
 /**
- * Rodada 4 do onboarding (18/12/2026): selo do topo = a mesma conta do "Ver a
- * conta" (#6), contas extras (contador, ajudante...) no preço e no Financeiro
+ * Rodada 4 do onboarding (18/12/2026): selo do topo = quanto cada passo somou
+ * ao preço (#6), contas extras (contador, ajudante...) no preço e no Financeiro
  * sem contar duas vezes, aviso de preço alto (#1) e nome com o tamanho.
  */
 import { test } from 'node:test';
@@ -33,15 +33,37 @@ test('referência continua R$ 3,27 (nada mudou no cálculo)', () => {
   assert.equal(V2.pilhaDoPreco(brigadeiroRef()).preco, 3.27);
 });
 
-test('#6 selo: o valor é o da camada (Ver a conta), e a nota explica a diferença do preço todo', () => {
+test('#6 selo: "Preço agora R$ X (+R$ Y com <passo>)", Y = preço agora − preço ao chegar na tela', () => {
   const e = brigadeiroRef();
-  const p = V2.pilhaDoPreco(e);
-  const perdas = p.camadas.find((c) => c.chave === 'perdas').valor;
-  const selo = H.seloDoPasso('perdas', e, V2.pilhaDoPreco, 'unidade');
-  assert.equal(selo.texto, `Perdas: ${H.fmtReais2(perdas)} em cada unidade`);
-  assert.match(selo.nota, /^O preço subiu R\$ [\d,]+ no total/);
-  // Ir e voltar não acumula: o selo depende só do estado atual.
-  assert.deepEqual(H.seloDoPasso('maquininha', e, V2.pilhaDoPreco), H.seloDoPasso('maquininha', { ...e }, V2.pilhaDoPreco));
+  const agora = V2.pilhaDoPreco(e).preco;
+  const semPerdas = V2.pilhaDoPreco({ ...e, perdas: null, perdasProducao: null, perdasDepois: null }).preco;
+  const selo = H.seloDoPasso('perdas', e, V2.pilhaDoPreco, semPerdas);
+  const y = Math.round((agora - semPerdas) * 100) / 100;
+  assert.equal(selo.texto, `Preço agora ${H.fmtReais2(agora)} (+${H.fmtReais2(y)} com as perdas)`);
+  assert.equal(selo.sinal, 1);
+  assert.equal(selo.delta, y);
+});
+
+test('#6 selo (A61/A62): refazer o passo sem mudar nada não diz que o preço subiu', () => {
+  const e = brigadeiroRef({ lucro: 0.3 });
+  const agora = V2.pilhaDoPreco(e).preco;
+  const s1 = H.seloDoPasso('faturamento', e, V2.pilhaDoPreco, agora);
+  assert.equal(s1.texto, `Preço agora ${H.fmtReais2(agora)}, igual ao de antes`);
+  assert.equal(s1.sinal, 0);
+  // O mesmo estado dá sempre o mesmo selo (nada acumulado de idas e voltas).
+  assert.deepEqual(H.seloDoPasso('maquininha', e, V2.pilhaDoPreco, agora - 0.2), H.seloDoPasso('maquininha', { ...e }, V2.pilhaDoPreco, agora - 0.2));
+});
+
+test('#6 selo (A63): cada passo com o seu nome; vender mais baixa o preço com "−"', () => {
+  const e = brigadeiroRef();
+  const agora = V2.pilhaDoPreco(e).preco;
+  assert.match(H.seloDoPasso('perdas', e, V2.pilhaDoPreco, agora - 0.1).texto, /com as perdas\)$/);
+  assert.match(H.seloDoPasso('maquininha', e, V2.pilhaDoPreco, agora - 0.1).texto, /com a taxa da maquininha\)$/);
+  assert.match(H.seloDoPasso('pagamento', e, V2.pilhaDoPreco, agora - 0.1).texto, /com a forma de pagamento\)$/);
+  const mais = H.seloDoPasso('faturamento', e, V2.pilhaDoPreco, agora + 0.3);
+  assert.equal(mais.sinal, -1);
+  assert.match(mais.texto, /\(−R\$\s0,30 com as vendas do mês\)$/);
+  assert.equal(H.seloDoPasso('passo_que_nao_existe', e, V2.pilhaDoPreco, 0), null);
 });
 
 test('contas extras entram no preço, no Financeiro e casam com a linha que já existe', () => {
@@ -71,4 +93,36 @@ test('#1 aviso de preço alto e nome com o tamanho', () => {
   assert.equal(H.nomeComTamanho('Brigadeiro', { valor: 25, unidade: 'g' }), 'Brigadeiro 25 g');
   assert.equal(H.nomeComTamanho('Bolo', { valor: 1500, unidade: 'g' }), 'Bolo 1,5 kg');
   assert.equal(H.nomeComTamanho('Brigadeiro', null), 'Brigadeiro');
+});
+
+test('A65: com o aviso de preço alto, o "já levam X%" da pilha não aparece junto', () => {
+  const e = brigadeiroRef({ lucro: 0.3, faturamento: 1500 });
+  const p = V2.pilhaDoPreco(e);
+  const alto = 'Seu salário e as contas do mês levam 61% de cada venda...';
+  const pilhaAvisos = ['Salário, contas, taxas e lucro já levam 93% do que você vende por mês e sobra pouco', 'Falta o preço de Manteiga.'];
+  assert.deepEqual(H.avisosDoLucro(pilhaAvisos, alto), ['Falta o preço de Manteiga.']);
+  assert.deepEqual(H.avisosDoLucro(pilhaAvisos, null), pilhaAvisos);
+  // O texto real da pilha casa com o filtro.
+  if (p.avisos.length) assert.ok(H.avisosDoLucro(p.avisos, alto).length < p.avisos.length || !p.avisos.some((a) => /já levam/.test(a)));
+});
+
+test('dica "Role para ver mais": só com conteúdo abaixo da dobra, antes de rolar e sem teclado', () => {
+  assert.equal(H.deveMostrarDicaRolagem({ alto: 500, conteudo: 900, y: 0 }), true);
+  // Fim da lista (ou quase): nunca.
+  assert.equal(H.deveMostrarDicaRolagem({ alto: 500, conteudo: 900, y: 380 }), false);
+  assert.equal(H.deveMostrarDicaRolagem({ alto: 500, conteudo: 530, y: 0 }), false);
+  // Já rolou esta tela ou teclado aberto: some.
+  assert.equal(H.deveMostrarDicaRolagem({ alto: 500, conteudo: 900, y: 0, jaRolou: true }), false);
+  assert.equal(H.deveMostrarDicaRolagem({ alto: 500, conteudo: 900, y: 0, teclado: true }), false);
+  // Antes de medir: nada.
+  assert.equal(H.deveMostrarDicaRolagem({ alto: 0, conteudo: 900 }), false);
+  assert.equal(H.deveMostrarDicaRolagem(), false);
+});
+
+test('A15: exemplo do "Pago outro valor" usa o próprio ingrediente e a unidade dele', () => {
+  assert.equal(H.exemploPrecoPago('Chocolate granulado', 'g', 36), 'Exemplo: se 500 g de chocolate granulado custam R$ 18,00, coloque 18,00 por 500 g.');
+  assert.equal(H.exemploPrecoPago('Leite', 'ml', 6), 'Exemplo: se 500 ml de leite custam R$ 3,00, coloque 3,00 por 500 ml.');
+  assert.equal(H.exemploPrecoPago('Ovo', 'un', 0.9), 'Exemplo: se 12 unidades de ovo custam R$ 10,80, coloque 10,80 por 12 unidades.');
+  assert.match(H.exemploPrecoPago('Cacau', 'g', null), /custam R\$ 10,00/);
+  assert.doesNotMatch(H.exemploPrecoPago('Chocolate granulado', 'g', 36), /lata|395/);
 });

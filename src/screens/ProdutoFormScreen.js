@@ -1477,7 +1477,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               {/* Sessão 26: Simulador como ação contextual da Ficha Técnica */}
               <TouchableOpacity
                 style={styles.simuladorBtn}
-                onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador' })}
+                onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador', initial: false })}
                 activeOpacity={0.7}
               >
                 <Icon name="zap" size={14} color={colors.coral} style={{ marginRight: 6 }} />

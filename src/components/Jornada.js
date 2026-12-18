@@ -416,7 +416,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
         case 'lista_compras':
           // Ver a lista é a própria missão.
           concluirMissao('lista_compras');
-          navigation.navigate('Mais', { screen: 'ListaCompras' });
+          navigation.navigate('ListaCompras');
           break;
         default: break;
       }

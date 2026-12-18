@@ -135,10 +135,12 @@ serve(async (req: Request) => {
     const appVersao = payload.app_versao || '';
     const plataforma = payload.plataforma || '';
 
-    const subject = `[Precificaí] Sugestão de ${nomeNegocio}`;
+    // H54/H56: o "Enviar e-mail" da Ajuda manda tipo 'suporte' (pedido de ajuda, não sugestão).
+    const ehSuporte = (payload as { tipo?: unknown }).tipo === 'suporte';
+    const subject = `[Precificaí] ${ehSuporte ? 'Suporte' : 'Sugestão'} de ${nomeNegocio}`;
     const html = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #004d47;">Nova sugestão recebida</h2>
+        <h2 style="color: #004d47;">${ehSuporte ? 'Novo pedido de suporte' : 'Nova sugestão recebida'}</h2>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
           <tr><td style="padding: 6px 0; color: #6b7280;">De:</td><td style="padding: 6px 0;"><b>${escapeHtml(userEmail)}</b></td></tr>
           <tr><td style="padding: 6px 0; color: #6b7280;">Negócio:</td><td style="padding: 6px 0;">${escapeHtml(nomeNegocio)}</td></tr>

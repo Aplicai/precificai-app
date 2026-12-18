@@ -1,9 +1,9 @@
 /**
  * Testes — avisos de valor suspeito no Financeiro (auditoria 12/2026).
  *
- * Contas em produção têm custo fixo de R$ 2,125 (era 2.125 = R$ 2.125) e
- * faturamento de R$ 1–50. O dono decidiu NÃO corrigir sozinho: o app avisa e
- * oferece "Corrigir para R$ 2.125,00" (×1000) ou "Está certo".
+ * Contas em produção têm custo fixo de R$\u00A02,125 (era 2.125 = R$\u00A02.125) e
+ * faturamento de R$\u00A01–50. O dono decidiu NÃO corrigir sozinho: o app avisa e
+ * oferece "Corrigir para R$\u00A02.125,00" (×1000) ou "Está certo".
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -78,7 +78,7 @@ test('aceita valores em texto e ignora lixo', () => {
 test('texto do aviso e do botão', () => {
   const [s] = encontrarValoresSuspeitos({ fixas: [{ id: 1, descricao: 'Aluguel', valor: 2.125 }] });
   const t = textoValorSuspeito(s, formatCurrency);
-  assert.equal(t.mensagem, 'Aluguel está R$ 2,13. Você quis dizer R$ 2.125,00?');
-  assert.equal(t.botaoCorrigir, 'Corrigir para R$ 2.125,00');
+  assert.equal(t.mensagem, 'Aluguel está R$\u00A02,13. Você quis dizer R$\u00A02.125,00?');
+  assert.equal(t.botaoCorrigir, 'Corrigir para R$\u00A02.125,00');
   assert.equal(t.botaoManter, 'Está certo');
 });

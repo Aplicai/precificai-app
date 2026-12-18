@@ -50,7 +50,8 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.md }}>
+          {/* H40: a folha só tem min/maxHeight; flex: 1 (base 0) no Android limitava a rolagem ao mínimo. */}
+          <ScrollView style={{ flexGrow: 1, flexShrink: 1 }} contentContainerStyle={{ padding: spacing.md }}>
             {/* Diagnóstico */}
             {v && v.mensagem ? (
               <View style={[styles.alertBox, { borderLeftColor: corValidacao, backgroundColor: corValidacao + '12' }]}>

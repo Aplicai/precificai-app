@@ -54,8 +54,8 @@ test('variação em formato BR: 7.2 → "7,2"', () => {
 });
 
 test('preço de exemplo do kit em formato BR', () => {
-  assert.equal(formatCurrency(0), 'R$ 0,00');
-  assert.equal(formatCurrency(1234.5), 'R$ 1.234,50');
+  assert.equal(formatCurrency(0), 'R$\u00A00,00');
+  assert.equal(formatCurrency(1234.5), 'R$\u00A01.234,50');
 });
 
 test('avisoApagarKit: sem "Sobrescrever" o kit só adiciona → sem aviso de exclusão', () => {

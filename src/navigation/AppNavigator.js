@@ -19,7 +19,7 @@ import AcessoAviso from '../components/AcessoAviso';
 import { ComemoracaoProdutoHost } from '../components/ComemoracaoProduto';
 import { getFinanceiroStatus, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getSetupStatus } from '../utils/setupStatus';
-import { determineInitialRoute, determineInitialRouteSafe } from '../utils/initialRoute';
+import { determineInitialRoute, determineInitialRouteSafe, reiniciarEntradaConferida } from '../utils/initialRoute';
 import { useAuth } from '../contexts/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -242,10 +242,13 @@ function StackWithBanner({ children, ocultarBannerEm = null }) {
   );
 }
 
+// Rotas que o HomeStack já declara acima (não repetir ao somar as ferramentas).
+const TELAS_PROPRIAS_DO_INICIO = ['Perfil', 'Configuracoes', 'ProdutoForm', 'MateriaPrimaForm', 'PreparoForm', 'EmbalagemForm', 'AtualizarPrecos', 'CombosScreen'];
+
 function HomeStack() {
   return (
     // O Início já mostra o card "Configuração pendente": sem a faixa repetida.
-    <StackWithBanner ocultarBannerEm="HomeMain">
+    <StackWithBanner ocultarBannerEm={['HomeMain', 'FinanceiroMain']}>
       <Stack.Navigator screenOptions={screenOptions}>
         <Stack.Screen name="HomeMain" component={HomeScreen} options={{
           header: () => null, // Custom header rendered inside HomeScreen
@@ -264,6 +267,7 @@ function HomeStack() {
             de voltar para o Início (antes abria solto na aba Mais, sem seta). */}
         <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar preços' }} />
         <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
+        {telasDasFerramentas(TELAS_PROPRIAS_DO_INICIO)}
       </Stack.Navigator>
     </StackWithBanner>
   );
@@ -460,15 +464,15 @@ function MaisMainWithRestore(props) {
   return <MaisScreen {...props} />;
 }
 
-function MaisStack() {
-  return (
-    <StackWithBanner>
-    <Stack.Navigator
-      screenOptions={screenOptions}
-      initialRouteName="MaisMain"
-    >
-      {/* Sprint 1 Q3 — display "Ferramentas" mas mantém route name "Mais" para preservar AsyncStorage LAST_TAB_KEY e refs cross-tab. */}
-      <Stack.Screen name="MaisMain" component={MaisMainWithRestore} options={({ navigation }) => ({ title: 'Ferramentas', ...backToHomeOption(navigation) })} />
+// Rodada 4 (H01-H04/I08): as ferramentas do Mais também ficam registradas na
+// pilha do Início. No celular, atalhos da Home (cartão verde → Relatórios,
+// pendência → Financeiro, Delivery, Ranking...) abrem AQUI, por cima da Home:
+// o voltar retorna à Home e a aba Mais continua no menu (antes a aba Mais
+// ficava presa na ferramenta aberta pela Home até reabrir o app).
+// `pular` = nomes que a pilha já registra (rota duplicada quebra o navigator).
+function telasDasFerramentas(pular = []) {
+  const telas = (
+    <>
       <Stack.Screen name="FinanceiroMain" component={FinanceiroConfigScreen} options={{ title: 'Financeiro' }} />
       {/* Sprint 1 Q4 — display "Ranking de Produtos" (route name MatrizBCG mantido). */}
       <Stack.Screen name="MatrizBCG" component={MatrizBCGScreen} options={{ title: 'Ranking de Produtos' }} />
@@ -509,6 +513,27 @@ function MaisStack() {
       <Stack.Screen name="Termos" component={TermosScreen} options={{ title: 'Termos de Uso' }} />
       <Stack.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Política de Privacidade' }} />
       <Stack.Screen name="FluxoCaixaDRE" component={FluxoCaixaDREScreen} options={{ title: 'Fluxo de caixa' }} />
+    </>
+  );
+  if (!pular.length) return telas;
+  return React.Children.toArray(telas.props.children).filter(
+    (el) => !(el && el.props && pular.includes(el.props.name))
+  );
+}
+
+function MaisStack() {
+  return (
+    <StackWithBanner>
+    <Stack.Navigator
+      screenOptions={screenOptions}
+      initialRouteName="MaisMain"
+    >
+      {/* Sprint 1 Q3 — display "Ferramentas" mas mantém route name "Mais" para preservar AsyncStorage LAST_TAB_KEY e refs cross-tab. */}
+      <Stack.Screen name="MaisMain" component={MaisMainWithRestore} options={({ navigation }) => ({ title: 'Ferramentas', ...backToHomeOption(navigation) })} />
+      {/* H06: Embalagens aberta pelo menu Mais no celular fica nesta pilha (o voltar
+          retorna ao menu; antes ia para a aba escondida e o voltar caía na Home). */}
+      <Stack.Screen name="EmbalagensLista" component={EmbalagensScreen} options={{ title: 'Embalagens' }} />
+      {telasDasFerramentas()}
     </Stack.Navigator>
     </StackWithBanner>
   );
@@ -698,6 +723,8 @@ function AppContent() {
     // Um resultado normal tardio continua sendo aplicado, como antes (ignorá-lo
     // por completo deixou a navegação travada num carregamento lento).
     let prazoEstourou = false;
+    // C01/I01: conta nova na mesma abertura do app: a Home volta a poder abrir a Entrada.
+    reiniciarEntradaConferida();
     setRouteError(null);
     setInitialRoute(null);
     const timeout = setTimeout(() => {
@@ -891,6 +918,11 @@ export default function AppNavigator() {
 
   return (
     <NavigationContainer
+      // C01/I01: `key` pela conta. Outra conta entrando (com ou sem passar
+      // pelo login) recomeça a navegação do zero, pela rota inicial calculada
+      // para ela, em vez de herdar a aba/tela da sessão anterior (o container
+      // guarda o estado e o reaproveitaria num navigator remontado).
+      key={user?.id || 'sem-conta'}
       linking={isAuthRoutes && !recovering ? linking : undefined}
       // UX walkthrough: sem formatter, o React Navigation usa `options.title ?? route.name`
       // e a aba do browser mostrava "HomeMain" após o voltar do header.

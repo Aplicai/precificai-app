@@ -638,10 +638,14 @@ export function roundMoney(value) {
 }
 
 // Formata valor em R$
+// A02/A43/D07: espaço NÃO separável entre "R$" e o valor (o texto nunca quebra
+// "R$" numa linha e "107,05" na outra). parseDecimalBR aceita (\s pega o NBSP).
+export const NBSP = '\u00A0';
+
 export function formatCurrency(value) {
-  if (value === null || value === undefined || isNaN(value)) return 'R$ 0,00';
+  if (value === null || value === undefined || isNaN(value)) return `R$${NBSP}0,00`;
   const n = Number(value);
-  return 'R$ ' + (Number.isFinite(n) ? roundMoney(n) : n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `R$${NBSP}` + (Number.isFinite(n) ? roundMoney(n) : n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
 // Formata percentual

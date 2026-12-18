@@ -44,8 +44,8 @@ const r2 = (n) => Math.round(n * 100) / 100;
 // ═══════════════════════════════════════════════════════════════════════
 // CONTEXTO FINANCEIRO OBSERVADO EM PROD (usado em vários blocos abaixo)
 //
-// O relatório mostra que os números da tela ("mesmo lucro R$ 26,49 / lucro
-// R$ 12,30" e "sugerido R$ 9,22") só fecham com custos fixos = 22,78% (não
+// O relatório mostra que os números da tela ("mesmo lucro R$\u00A026,49 / lucro
+// R$\u00A012,30" e "sugerido R$\u00A09,22") só fecham com custos fixos = 22,78% (não
 // 22,22%), imposto reconhecido = 0% e margem de segurança = 5%. Ver item 4.
 // ═══════════════════════════════════════════════════════════════════════
 const PROD = {
@@ -53,7 +53,7 @@ const PROD = {
   precoBalcao: 25,
   lucroPerc: 0.15,
   fixoPerc22: 0.2222,   // valor que o Financeiro exibia
-  fixoPerc: 0.2278,     // valor que fecha com Home/Relatório/Delivery (2,28 de cada R$ 10)
+  fixoPerc: 0.2278,     // valor que fecha com Home/Relatório/Delivery (2,28 de cada R$\u00A010)
   variavelPerc: 0.115,
   impostoPerc: 0,       // nenhuma despesa variável com nome de imposto
   margemSegurancaPerc: 0.05,
@@ -63,12 +63,12 @@ const PROD = {
 // ═══════════════════════════════════════════════════════════════════════
 // 1. INGREDIENTE — preço por kg/L/un
 // ═══════════════════════════════════════════════════════════════════════
-test('1.1 calcPrecoBase — R$ 10 por 500 g = R$ 20/kg; 0,5 kg idem; 250 mL = R$ 40/L; 1 L = R$ 10/L', () => {
+test('1.1 calcPrecoBase — R$\u00A010 por 500 g = R$\u00A020/kg; 0,5 kg idem; 250 mL = R$\u00A040/L; 1 L = R$\u00A010/L', () => {
   assert.ok(close(calcPrecoBase(10, 500, 'g'), 20));
   assert.ok(close(calcPrecoBase(10, 0.5, 'kg'), 20));
   assert.ok(close(calcPrecoBase(10, 250, 'mL'), 40));
   assert.ok(close(calcPrecoBase(10, 1, 'L'), 10));
-  // Bandeja de 30 ovos por R$ 12 → R$ 0,40/un
+  // Bandeja de 30 ovos por R$\u00A012 → R$\u00A00,40/un
   assert.ok(close(calcPrecoBase(12, 30, 'un'), 0.4));
 });
 
@@ -96,7 +96,7 @@ test('1.3 unidades legadas/variantes — "Grama(s)", "Quilograma(s)", "Litro(s)"
   assert.ok(close(converterParaBase(1.5, 'Litro(s)'), 1500));
 });
 
-test('1.4 "dz" (dúzia) NÃO é reconhecida → cai em "unidade": R$ 12 por 1 dz vira R$ 12/un (documentado, não é bug de cálculo)', () => {
+test('1.4 "dz" (dúzia) NÃO é reconhecida → cai em "unidade": R$\u00A012 por 1 dz vira R$\u00A012/un (documentado, não é bug de cálculo)', () => {
   assert.equal(normalizarUnidade('dz'), null);
   assert.equal(getTipoUnidade('dz'), 'unidade');
   assert.ok(close(calcPrecoBase(12, 1, 'dz'), 12));   // usuário precisa cadastrar como 12 un
@@ -114,7 +114,7 @@ test('1.5 calcFatorCorrecao = líquida / bruta; bruta 0 → 1; líquida > bruta 
   assert.ok(close(1 / 0.8, 1.25));
 });
 
-test('1.6 cadeia completa: compra 1 kg bruto por R$ 8, aproveita 800 g → R$ 10/kg; usa 250 g → R$ 2,50 (perda aplicada UMA vez)', () => {
+test('1.6 cadeia completa: compra 1 kg bruto por R$\u00A08, aproveita 800 g → R$\u00A010/kg; usa 250 g → R$\u00A02,50 (perda aplicada UMA vez)', () => {
   const precoPorKg = calcPrecoBase(8, 800, 'g');
   assert.ok(close(precoPorKg, 10));
   assert.ok(close(calcCustoIngrediente(precoPorKg, 250, 'g', 'g'), 2.5));
@@ -134,15 +134,15 @@ test('2.1 calcCustoPorKgPreparo — rendimento em kg, g, L, un converte para "po
   assert.ok(close(calcCustoPorKgPreparo(20, 2000, 'Grama(s)'), 10));
   assert.ok(close(calcCustoPorKgPreparo(6, 1.5, 'L'), 4));
   assert.ok(close(calcCustoPorKgPreparo(6, 1500, 'mL'), 4));
-  // "por un": custo por 1000 unidades → 10 salgados por R$ 5 = R$ 500 "por kg"
+  // "por un": custo por 1000 unidades → 10 salgados por R$\u00A05 = R$\u00A0500 "por kg"
   assert.ok(close(calcCustoPorKgPreparo(5, 10, 'un'), 500));
-  assert.ok(close(calcCustoPreparo(500, 1, 'un'), 0.5)); // e volta: 1 un = R$ 0,50
+  assert.ok(close(calcCustoPreparo(500, 1, 'un'), 0.5)); // e volta: 1 un = R$\u00A00,50
   // rendimento 0 / vazio → 0
   assert.equal(calcCustoPorKgPreparo(20, 0, 'g'), 0);
   assert.equal(calcCustoPorKgPreparo(20, '', 'g'), 0);
 });
 
-test('2.2 receita "massa 700 g": 500 g farinha (R$ 5/kg) + 200 g açúcar (R$ 4/kg) → R$ 3,30 total, R$ 4,714/kg; 350 g usados = R$ 1,65', () => {
+test('2.2 receita "massa 700 g": 500 g farinha (R$\u00A05/kg) + 200 g açúcar (R$\u00A04/kg) → R$\u00A03,30 total, R$\u00A04,714/kg; 350 g usados = R$\u00A01,65', () => {
   const total = calcCustoIngrediente(5, 500, 'g', 'g') + calcCustoIngrediente(4, 200, 'g', 'g');
   assert.ok(close(total, 3.3));
   const custoKg = calcCustoPorKgPreparo(total, 700, 'g');
@@ -222,7 +222,7 @@ function fakeDb(state) {
   };
 }
 
-test('2.3 sub-receita: recheio (R$ 10/kg) 500 g + insumo 300 g a R$ 20/kg dentro de "bolo 1 kg" → R$ 11,00 total = R$ 11/kg', async () => {
+test('2.3 sub-receita: recheio (R$\u00A010/kg) 500 g + insumo 300 g a R$\u00A020/kg dentro de "bolo 1 kg" → R$\u00A011,00 total = R$\u00A011/kg', async () => {
   const state = {
     materias: [{ id: 1, preco_por_kg: 20, unidade_medida: 'g' }],
     preparos: [
@@ -237,7 +237,7 @@ test('2.3 sub-receita: recheio (R$ 10/kg) 500 g + insumo 300 g a R$ 20/kg dentro
   assert.ok(close(r.custoPorKg, 11)); // rendimento "1 kg" convertido (não 11.000)
 });
 
-test('2.4 cascata: insumo sobe de R$ 20 → R$ 30/kg; recalcularPreparosDoInsumo atualiza o preparo E o pai que o usa como sub-receita', async () => {
+test('2.4 cascata: insumo sobe de R$\u00A020 → R$\u00A030/kg; recalcularPreparosDoInsumo atualiza o preparo E o pai que o usa como sub-receita', async () => {
   const state = {
     materias: [{ id: 1, preco_por_kg: 20, unidade_medida: 'g' }],
     preparos: [
@@ -258,7 +258,7 @@ test('2.4 cascata: insumo sobe de R$ 20 → R$ 30/kg; recalcularPreparosDoInsumo
 });
 
 test('2.5 embalagem dentro da receita base — PreparoFormScreen:883 diz "O custo entra no total do preparo", mas custoTotal (PreparoFormScreen:317) e cascadeRecalc.recalcularPreparo IGNORAM preparo_embalagens', async () => {
-  // Corrigido (auditoria 2026-09-09 [B1]): esperado = insumos + embalagem (R$ 5 + R$ 1,50 = R$ 6,50).
+  // Corrigido (auditoria 2026-09-09 [B1]): esperado = insumos + embalagem (R$\u00A05 + R$\u00A01,50 = R$\u00A06,50).
   const state = {
     materias: [{ id: 1, preco_por_kg: 10, unidade_medida: 'g' }],
     embalagens: [{ id: 7, preco_unitario: 1.5 }],
@@ -336,7 +336,7 @@ test('3.5 composição do preço sugerido fecha 100%: CMV + lucroR + fixoR + var
   assert.ok(close(ml, PROD.lucroPerc));
 });
 
-test('3.6 lucro bruto vs líquido — balcão R$ 25, CMV 4,13, fixos 22,78%, var 11,5% → bruto 20,87 (83,5%) / líquido 12,30 (49,2%)', () => {
+test('3.6 lucro bruto vs líquido — balcão R$\u00A025, CMV 4,13, fixos 22,78%, var 11,5% → bruto 20,87 (83,5%) / líquido 12,30 (49,2%)', () => {
   const p = PROD.precoBalcao;
   const bruto = p - PROD.cmv;
   assert.ok(close(bruto, 20.87));
@@ -377,7 +377,7 @@ test('4.1 buildContextoFinanceiro — fixos 2.733,60 sobre faturamento médio 12
   assert.equal(da.extrairImpostoPercentual([{ descricao: 'Nota fiscal', percentual: 0.06 }]), 0); // ⚠ não reconhecido
 });
 
-test('4.2 "mesmo lucro" — lucro líquido balcão = 25 − 4,13 − 25×(22,78%+11,5%) = R$ 12,30; preço delivery = (12,30+4,13)/(1−22,78%−15,2%) = R$ 26,49 ✔', () => {
+test('4.2 "mesmo lucro" — lucro líquido balcão = 25 − 4,13 − 25×(22,78%+11,5%) = R$\u00A012,30; preço delivery = (12,30+4,13)/(1−22,78%−15,2%) = R$\u00A026,49 ✔', () => {
   // DeliveryHubScreen:390-391 (réplica)
   const lucroLiqBalcao = Math.max(0, PROD.precoBalcao - PROD.cmv - PROD.precoBalcao * (PROD.fixoPerc + PROD.variavelPerc));
   assert.equal(r2(lucroLiqBalcao), 12.3);
@@ -392,7 +392,7 @@ test('4.2 "mesmo lucro" — lucro líquido balcão = 25 − 4,13 − 25×(22,78%
   assert.equal(r2(alt), 12.44);
 });
 
-test('4.3 "sugerido (margem financ.)" — 4,13 × (1+5% seg.) / (1 − 15% − 22,78% − 12% − 3,2%) = R$ 9,22 ✔ (sem seg.: 8,78; com 22,22%: 8,68)', () => {
+test('4.3 "sugerido (margem financ.)" — 4,13 × (1+5% seg.) / (1 − 15% − 22,78% − 12% − 3,2%) = R$\u00A09,22 ✔ (sem seg.: 8,78; com 22,22%: 8,68)', () => {
   const ctx = { lucroPerc: PROD.lucroPerc, fixoPerc: PROD.fixoPerc, impostoPerc: PROD.impostoPerc, margemSegurancaPerc: PROD.margemSegurancaPerc };
   const r = dp.calcSugestaoDeliveryCompleta({ cmv: PROD.cmv, plat: PROD.plat, contexto: ctx });
   assert.ok(r.validacao.ok);
@@ -407,17 +407,17 @@ test('4.3 "sugerido (margem financ.)" — 4,13 × (1+5% seg.) / (1 − 15% − 2
   assert.ok(close(viaAdapter.preco, semSeg.preco));
 });
 
-test('4.4 legenda DeliveryPrecosScreen:636 ("pra você ter o MESMO lucro líquido do balcão") NÃO descreve o sugerido: a R$ 9,22 sobra R$ 1,38 (15%), não R$ 12,30', () => {
+test('4.4 legenda DeliveryPrecosScreen:636 ("pra você ter o MESMO lucro líquido do balcão") NÃO descreve o sugerido: a R$\u00A09,22 sobra R$\u00A01,38 (15%), não R$\u00A012,30', () => {
   const preco = 9.22;
   const ll = precif.calcularLucroLiquido({ preco, cmv: PROD.cmv, variavelPerc: 0.152, fixoPerc: PROD.fixoPerc });
-  // lucro sobre CMV real (sem a seg. de 5%) ≈ 15% + 5% de seg. → ~R$ 1,59; sobre CMV protegido = 15% exato
+  // lucro sobre CMV real (sem a seg. de 5%) ≈ 15% + 5% de seg. → ~R$\u00A01,59; sobre CMV protegido = 15% exato
   assert.ok(ll.llR < 2, `lucro líquido no sugerido = ${ll.llR.toFixed(2)}`);
   assert.ok(Math.abs(ll.llR - 12.3) > 10); // muito longe do "mesmo lucro"
   // e o próprio app classifica sugerido < balcão como "Erro de cálculo detectado"
   assert.equal(precif.compararDeliveryVsBalcao(preco, PROD.precoBalcao).nivel, 'critico');
 });
 
-test('4.5 lucro estimado por venda — DeliveryPrecosScreen/Hub mostram calcResultadoDelivery (SEM fixos/imposto): a R$ 26,49 "lucro" = 18,33 (69%), enquanto o líquido é 12,30', () => {
+test('4.5 lucro estimado por venda — DeliveryPrecosScreen/Hub mostram calcResultadoDelivery (SEM fixos/imposto): a R$\u00A026,49 "lucro" = 18,33 (69%), enquanto o líquido é 12,30', () => {
   const r = dp.calcResultadoDelivery({ precoVenda: 26.49, custoUnit: PROD.cmv, plat: PROD.plat });
   assert.ok(close(r.comissaoPct, 0.152));
   assert.ok(close(r.valorComissao, 26.49 * 0.152));
@@ -448,7 +448,7 @@ test('4.6 comissão = 0 — "mesmo lucro" devolve preço MENOR que o balcão (21
   assert.ok(close(s.preco, b.preco));
 });
 
-test('4.7 cupom R$ 2 e frete subsidiado R$ 3 entram como custo absoluto no numerador (mesmo lucro e sugerido)', () => {
+test('4.7 cupom R$\u00A02 e frete subsidiado R$\u00A03 entram como custo absoluto no numerador (mesmo lucro e sugerido)', () => {
   const plat = { ...PROD.plat, desconto_promocao: 2, taxa_entrega: 3 };
   const r = dp.calcPrecoMesmoLucroReais({ cmv: PROD.cmv, lucroAlvoReais: 12.3, plat, contexto: { fixoPerc: PROD.fixoPerc, impostoPerc: 0 } });
   assert.ok(close(r.preco, (12.3 + 4.13 + 5) / (1 - 0.2278 - 0.152)));
@@ -457,7 +457,7 @@ test('4.7 cupom R$ 2 e frete subsidiado R$ 3 entram como custo absoluto no numer
   assert.ok(close(s.composicao.cmv + s.composicao.custosAbsolutos + s.composicao.lucroR + s.composicao.fixoR + s.composicao.variavelR, s.preco));
 });
 
-test('4.8 Hub "Visão Geral" e Comparativo usam um TERCEIRO sugerido (sugerirPrecoDelivery / break-even, margem BRUTA 30%, sem fixos): 4,13 / (0,848 − 0,30) = R$ 7,54', () => {
+test('4.8 Hub "Visão Geral" e Comparativo usam um TERCEIRO sugerido (sugerirPrecoDelivery / break-even, margem BRUTA 30%, sem fixos): 4,13 / (0,848 − 0,30) = R$\u00A07,54', () => {
   const s = dp.sugerirPrecoDelivery({ custoUnit: PROD.cmv, plat: PROD.plat, margemAlvo: 0.30, arredondar: false });
   assert.equal(r2(s.precoSugerido), 7.54);
   // break-even sobre o preço balcão (ComparativoCanaisScreen:208): 25 / 0,848 = 29,48 → arredonda 29,50
@@ -481,7 +481,7 @@ test('5.1 custo do combo = Σ custoUnit × qtd (DeliveryCombosScreen:741 calcSom
   assert.equal(r2(s.preco), 19.64);
   const c = s.composicao;
   assert.ok(close(c.cmv + c.lucroR + c.fixoR + c.variavelR, s.preco));
-  // com desconto R$ 2 a composição é refeita e o lucro cai
+  // com desconto R$\u00A02 a composição é refeita e o lucro cai
   const d = precif.calcularPrecoCombo({ cmvCombo: total, lucroPerc: 0.15, fixoPerc: PROD.fixoPerc, variavelPerc: PROD.variavelPerc, descontoR: 2 });
   assert.ok(close(d.preco, s.preco - 2));
   assert.ok(close(d.composicao.lucroR, d.preco - total - d.preco * (PROD.fixoPerc + PROD.variavelPerc)));
@@ -517,10 +517,10 @@ test('5.3 sem dupla contagem de embalagem: produto já traz sua embalagem; item 
 });
 
 test('5.4 insumo em kg dentro do combo — modal (DeliveryCombosScreen:661 getItemCustoEUnidade, "1 kg") vs lista/cascade/DeliveryPrecos (quantidade tratada como GRAMAS) divergem 1000×', async () => {
-  // Corrigido (auditoria 2026-09-09 [B2]): o modal mostra "1 kg de farinha = R$ 5,00" (unidade
+  // Corrigido (auditoria 2026-09-09 [B2]): o modal mostra "1 kg de farinha = R$\u00A05,00" (unidade
   // nativa, sessão 28.51) e agora DeliveryCombosScreen, DeliveryPrecosScreen, DeliveryProdutosScreen
   // e cascadeRecalc.recalcularCombo usam a mesma unidade nativa (resolveCustoUnitarioItemCombo).
-  // Esperado (o que o usuário viu no modal): R$ 5,00.
+  // Esperado (o que o usuário viu no modal): R$\u00A05,00.
   const state = {
     materias: [{ id: 1, preco_por_kg: 5, unidade_medida: 'kg' }],
     preparos: [{ id: 20, rendimento_total: 1, unidade_medida: 'kg', custo_por_kg: 8 }],
@@ -551,7 +551,7 @@ test('5.5 MatrizBCGScreen:294 — custo do combo faz prodCostMap[item.item_id] p
     return a + calc.safeNum(comboPricing.resolveCustoUnitarioItemCombo(item.tipo, dados).custo) * calc.safeNum(item.quantidade || 1);
   }, 0);
   const esperado = 4.13 + 0.5;
-  assert.ok(close(bcgCusto, esperado), `BCG custo ${bcgCusto} (embalagem contada como produto R$ 12) ≠ ${esperado}`);
+  assert.ok(close(bcgCusto, esperado), `BCG custo ${bcgCusto} (embalagem contada como produto R$\u00A012) ≠ ${esperado}`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -622,21 +622,21 @@ test('7.1 Home — CMV médio = Σcusto/Σpreço (não ponderado por vendas); PE
   });
   assert.ok(close(k.cmvPercent, 5.78 / 35));
   assert.ok(close(k.dfPerc, 0.2278, 1e-4));
-  // "Mínimo pra pagar as contas R$ 3.765,88 / dia R$ 125,53" — consistente (÷30)
+  // "Mínimo pra pagar as contas R$\u00A03.765,88 / dia R$\u00A0125,53" — consistente (÷30)
   const pe = 2711.43 / (1 - 0.165 - 0.115);
-  assert.equal(formatCurrency(pe), 'R$ 3.765,88');
-  assert.equal(formatCurrency(pe / 30), 'R$ 125,53');
-  assert.equal(formatCurrency(3765.88 / 30), 'R$ 125,53');
+  assert.equal(formatCurrency(pe), 'R$\u00A03.765,88');
+  assert.equal(formatCurrency(pe / 30), 'R$\u00A0125,53');
+  assert.equal(formatCurrency(3765.88 / 30), 'R$\u00A0125,53');
 });
 
 test('7.2 Home — "Sobra do mês" desconta fixas + CMV médio + variáveis (calcSobraMes) e não contradiz mais o card "Mínimo pra pagar as contas"', () => {
   // Corrigido (audit B10): antes era faturamento − fixas = +767 ("Receita cobre custos")
-  // enquanto o PE 3.796 > 3.500 dizia "Falta R$ 296".
+  // enquanto o PE 3.796 > 3.500 dizia "Falta R$\u00A0296".
   const k = homeKpis({
     produtos: [{ preco_venda: 25, custoUnit: 4.13 }, { preco_venda: 10, custoUnit: 1.65 }],
     totalFixas: 2733, totalVar: 0.115, fatMedio: 3500,
   });
-  assert.ok(k.pontoEquilibrio > 3500);              // card "Mínimo": PE 3.796 > 3.500 → "Falta R$ 296"
+  assert.ok(k.pontoEquilibrio > 3500);              // card "Mínimo": PE 3.796 > 3.500 → "Falta R$\u00A0296"
   assert.ok(k.resultadoFinanceiro < 0, 'sobra negativa — coerente com "Falta"');
   const resultadoReal = 3500 * (1 - k.cmvPercent - 0.115) - 2733;
   assert.ok(close(k.resultadoFinanceiro, resultadoReal, 1e-9));
@@ -653,7 +653,7 @@ test('7.3 Home "Quanto sobra por venda" = média simples das margens LÍQUIDAS (
 });
 
 // ═══════════════════════════════════════════════════════════════════════
-// 8. RELATÓRIOS — "De cada R$ 10,00" (RelatorioSimplesScreen.js:158-176 réplica)
+// 8. RELATÓRIOS — "De cada R$\u00A010,00" (RelatorioSimplesScreen.js:158-176 réplica)
 // ═══════════════════════════════════════════════════════════════════════
 function resumoR10({ produtos, dfPerc, totalVar }) {
   const totalReceita = produtos.reduce((a, p) => a + p.precoVenda, 0);
@@ -664,7 +664,7 @@ function resumoR10({ produtos, dfPerc, totalVar }) {
   return { ingredientes: f(percIng), fixas: f(dfPerc), variaveis: f(totalVar), lucro: f(Math.abs(percLucro)), lucroPositivo: percLucro > 0, percIng, percLucro };
 }
 
-test('8.1 "R$ 1,65 ingredientes, R$ 2,28 custos do mês, R$ 1,15 por venda, sobram R$ 4,92" — soma 10,00 e fecha com fixos 22,78% (não 22,22%)', () => {
+test('8.1 "R$\u00A01,65 ingredientes, R$\u00A02,28 custos do mês, R$\u00A01,15 por venda, sobram R$\u00A04,92" — soma 10,00 e fecha com fixos 22,78% (não 22,22%)', () => {
   const r = resumoR10({ produtos: [{ precoVenda: 25, custoUn: 4.13 }], dfPerc: PROD.fixoPerc, totalVar: PROD.variavelPerc });
   assert.equal(r.ingredientes, '1,65');
   assert.equal(r.fixas, '2,28');
@@ -714,7 +714,7 @@ function listaCompras({ prod, prodIngs, prodPreps, prepIngs, preparoMap, mpMap, 
   return consolidado;
 }
 
-test('9.1 350 g de uma receita de 700 g (500 g farinha) × 3 produtos → 750 g de farinha; custo estimado = 750/1000 × R$ 5 = R$ 3,75', () => {
+test('9.1 350 g de uma receita de 700 g (500 g farinha) × 3 produtos → 750 g de farinha; custo estimado = 750/1000 × R$\u00A05 = R$\u00A03,75', () => {
   const c = listaCompras({
     prod: { id: 1, rendimento_unidades: 1 },
     prodIngs: [],
@@ -773,13 +773,13 @@ function dre(n) {
 }
 const pctText = (valor, receita) => (receita <= 0 ? '' : `${((valor / receita) * 100).toFixed(1).replace('.', ',')}%`);
 
-test('10.1 DRE — receita 12.000, CMV 1.980 (16,5%), var 1.380 (11,5%), fixas 2.733,60 → resultado 5.906,40 = 49,2% (bate com "sobram R$ 4,92")', () => {
+test('10.1 DRE — receita 12.000, CMV 1.980 (16,5%), var 1.380 (11,5%), fixas 2.733,60 → resultado 5.906,40 = 49,2% (bate com "sobram R$\u00A04,92")', () => {
   const d = dre({ receitaBruta: 12000, deducoes: 0, devolucoes: 0, cmv: 1980, despesasFixas: 2733.6, despesasVariaveis: 1380, outrasDespesas: 0, outrasReceitas: 0 });
   assert.ok(close(d.lucroBruto, 10020));
   assert.ok(close(d.lucroOperacional, 5906.4));
   assert.ok(close(d.lucroLiquido, 5906.4));
   assert.equal(pctText(d.lucroLiquido, 12000), '49,2%');
-  assert.equal(formatCurrency(d.lucroLiquido), 'R$ 5.906,40');
+  assert.equal(formatCurrency(d.lucroLiquido), 'R$\u00A05.906,40');
 });
 
 test('10.2 DRE — deduções/devoluções antes do CMV; outras receitas/despesas só no líquido; prejuízo fica negativo', () => {

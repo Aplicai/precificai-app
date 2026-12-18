@@ -23,6 +23,10 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   // mesmo navegador pulava a Entrada.
   'entrada_adiada',
   'onboarding_done',
+  // C01/I01: aba e ferramenta do Mais da sessão anterior. Sem limpar, a conta
+  // nova entrava no menu Mais (ou no Financeiro) da conta que saiu.
+  'precificai_last_tab',
+  'precificai_last_mais_screen',
 ]);
 
 /**

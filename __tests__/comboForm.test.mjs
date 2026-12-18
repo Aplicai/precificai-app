@@ -3,7 +3,7 @@
  *  - preço de venda pré-preenchido velho (sugestão só do 1º item, nunca recalculada);
  *  - sugestão do combo sem margem de segurança;
  *  - autosave disparando ao só abrir um combo existente;
- *  - total "Produtos R$ 84,00" com linhas somando R$ 84,01.
+ *  - total "Produtos R$\u00A084,00" com linhas somando R$\u00A084,01.
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -36,17 +36,17 @@ test('calcCustoLinhaCombo: custoUnit × qtd em centavos; qtd vazia/0 conta como 
   assert.equal(calcCustoLinhaCombo({ custoUnit: 2, quantidade: '0,5' }), 1);
 });
 
-test('total do combo = soma das linhas exibidas (bug: "Produtos R$ 84,00" com linhas somando R$ 84,01)', () => {
-  // 3 linhas de R$ 28,003 cada: cruas somam 84,009 → "84,01" no total, mas cada
+test('total do combo = soma das linhas exibidas (bug: "Produtos R$\u00A084,00" com linhas somando R$\u00A084,01)', () => {
+  // 3 linhas de R$\u00A028,003 cada: cruas somam 84,009 → "84,01" no total, mas cada
   // linha aparece como "28,00" (soma visível 84,00). Agora total = soma visível.
   const itens = [
     { tipo: 'produto', custoUnit: 28.003, quantidade: 1 },
     { tipo: 'produto', custoUnit: 28.003, quantidade: 1 },
     { tipo: 'produto', custoUnit: 28.003, quantidade: 1 },
   ];
-  const somaVisivel = itens.reduce((a, it) => a + Number(formatCurrency(calcCustoLinhaCombo(it)).replace('R$ ', '').replace(',', '.')), 0);
+  const somaVisivel = itens.reduce((a, it) => a + Number(formatCurrency(calcCustoLinhaCombo(it)).replace('R$\u00A0', '').replace(',', '.')), 0);
   assert.equal(calcCustoTotalCombo(itens), 84);
-  assert.equal(formatCurrency(calcCustoTotalCombo(itens)), 'R$ 84,00');
+  assert.equal(formatCurrency(calcCustoTotalCombo(itens)), 'R$\u00A084,00');
   assert.equal(arredondarCentavos(somaVisivel), calcCustoTotalCombo(itens));
 });
 
@@ -79,8 +79,8 @@ test('precoAutoCombo: sem itens ou sem sugestão → campo vazio', () => {
 });
 
 test('precoAutoCombo: recalcula com a sugestão ATUAL (bug: ficava com a do 1º item)', () => {
-  // 1º item (embalagem de R$ 0,40) → sugestão R$ 1,20; depois do 3º item o
-  // custo é R$ 50,67 → o campo precisa acompanhar, não ficar em "1,20".
+  // 1º item (embalagem de R$\u00A00,40) → sugestão R$\u00A01,20; depois do 3º item o
+  // custo é R$\u00A050,67 → o campo precisa acompanhar, não ficar em "1,20".
   assert.equal(precoAutoCombo({ qtdItens: 1, precoSugerido: 1.2 }), '1,20');
   assert.equal(precoAutoCombo({ qtdItens: 3, precoSugerido: 152.0149 }), '152,01');
 });

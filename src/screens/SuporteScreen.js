@@ -177,7 +177,12 @@ export default function SuporteScreen({ navigation, route }) {
   const suggestionInputRef = useRef(null);
   const suggestionBoxY = useRef(0);
 
-  function irParaSugestao() {
+  // H54: o "Enviar e-mail" do topo abre a caixa como pedido de SUPORTE (não sugestão).
+  const [tipoMensagem, setTipoMensagem] = useState('sugestao');
+  const ehSuporte = tipoMensagem === 'suporte';
+
+  function irParaSugestao(tipo = 'suporte') {
+    setTipoMensagem(tipo);
     try {
       scrollRef.current?.scrollTo({ y: Math.max(0, suggestionBoxY.current - 12), animated: true });
     } catch (_) {}
@@ -202,7 +207,7 @@ export default function SuporteScreen({ navigation, route }) {
     const text = suggestion.trim();
     setSuggestionError(null);
     if (!text) {
-      setSuggestionError('Escreva sua sugestão antes de enviar.');
+      setSuggestionError('Escreva sua mensagem antes de enviar.');
       setTimeout(() => setSuggestionError(null), 3000);
       return;
     }
@@ -256,7 +261,8 @@ export default function SuporteScreen({ navigation, route }) {
       try {
         // Audit A3: e-mail do remetente vem do JWT no servidor — nunca do body.
         const { user_email: _omit, ...fnPayload } = payload;
-        const { data, error: fnError } = await supabase.functions.invoke('send-feedback-email', { body: fnPayload });
+        // `tipo` só vai para a função (assunto do e-mail); a tabela não tem a coluna.
+        const { data, error: fnError } = await supabase.functions.invoke('send-feedback-email', { body: { ...fnPayload, tipo: tipoMensagem } });
         if (fnError) {
           emailErrMsg = fnError.message || String(fnError);
           console.warn('[Suporte.feedback] edge function error:', fnError);
@@ -365,7 +371,7 @@ export default function SuporteScreen({ navigation, route }) {
       <View style={{ marginBottom: 12 }}>
         <TouchableOpacity
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primary + '15', borderRadius: 10, paddingVertical: 12, borderWidth: 1, borderColor: colors.primary + '40' }}
-          onPress={irParaSugestao}
+          onPress={() => irParaSugestao('suporte')}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Ir para a caixa de sugestão e mensagem"
@@ -521,15 +527,17 @@ export default function SuporteScreen({ navigation, route }) {
         <View style={styles.suggestionBox}>
           <View style={styles.suggestionHeader}>
             <Icon name="message-square" size={16} color={colors.primary} />
-            <Text style={styles.suggestionTitle}>Tem uma sugestão?</Text>
+            <Text style={styles.suggestionTitle}>{ehSuporte ? 'Fale com a gente' : 'Tem uma sugestão?'}</Text>
           </View>
           <Text style={styles.suggestionDesc}>
-            Escreva abaixo e enviaremos direto para nossa equipe.
+            {ehSuporte
+              ? 'Conte o que aconteceu ou qual é a sua dúvida, e a resposta chega no seu e-mail.'
+              : 'Escreva abaixo e a mensagem vai direto para a nossa equipe.'}
           </Text>
           <TextInput
             ref={suggestionInputRef}
             style={[styles.suggestionInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
-            placeholder="O que podemos melhorar?"
+            placeholder={ehSuporte ? 'Escreva sua dúvida ou o problema' : 'O que podemos melhorar?'}
             placeholderTextColor={colors.placeholder}
             value={suggestion}
             onChangeText={setSuggestion}
@@ -537,7 +545,7 @@ export default function SuporteScreen({ navigation, route }) {
             numberOfLines={4}
             textAlignVertical="top"
             maxLength={1000}
-            accessibilityLabel="Caixa de sugestão"
+            accessibilityLabel={ehSuporte ? 'Mensagem para o suporte' : 'Caixa de sugestão'}
           />
           <View style={styles.suggestionFooter}>
             <Text style={styles.suggestionCounter}>{suggestion.length}/1000</Text>
@@ -547,7 +555,7 @@ export default function SuporteScreen({ navigation, route }) {
               onPress={enviarSugestao}
               disabled={!suggestion.trim() || sending}
               accessibilityRole="button"
-              accessibilityLabel="Enviar sugestão"
+              accessibilityLabel={ehSuporte ? 'Enviar mensagem' : 'Enviar sugestão'}
               accessibilityState={{ disabled: !suggestion.trim() || sending, busy: sending }}
             >
               {sending ? (
@@ -570,7 +578,7 @@ export default function SuporteScreen({ navigation, route }) {
             <View style={styles.suggestionSuccess} accessibilityLiveRegion="polite">
               <Icon name="check-circle" size={14} color={colors.success || colors.primary} />
               <Text style={styles.suggestionSuccessText}>
-                Sugestão enviada! Nossa equipe lê todas e responde em até 1 dia útil.
+                Recebemos sua mensagem e respondemos em até 1 dia útil.
               </Text>
             </View>
           )}

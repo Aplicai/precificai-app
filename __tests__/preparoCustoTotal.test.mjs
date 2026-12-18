@@ -6,7 +6,7 @@
  *  1. cascadeRecalc.recalcularPreparo só gravava custo_por_kg — custo_total
  *     ficava congelado no valor que o Kit escreveu.
  *  2. marketPrices.getMarketPrice lia `qty` (em g/mL) como kg/L — preço 1000×
- *     menor (leite condensado 395 g → R$ 0,01). O Kit somava esse preço no
+ *     menor (leite condensado 395 g → R$\u00A00,01). O Kit somava esse preço no
  *     custo_total do preparo.
  *  3. PreparosScreen mostrava custo_total ao lado do selo "kg"; o reajuste em
  *     massa gravava custo_total/rendimento (por grama) em custo_por_kg.
@@ -49,7 +49,7 @@ function fakeDb(state) {
 
 test('recalcularPreparo grava custo_total junto com custo_por_kg (não deixa total congelado)', async () => {
   const state = {
-    // leite condensado R$ 19/kg, 395 g → 7,505
+    // leite condensado R$\u00A019/kg, 395 g → 7,505
     materias: [{ id: 1, preco_por_kg: 19, unidade_medida: 'g' }],
     preparos: [{ id: 10, rendimento_total: 600, unidade_medida: 'Grama(s)', custo_total: 0.0148, custo_por_kg: 0.0247 }],
     preparoIngs: [{ preparo_id: 10, materia_prima_id: 1, quantidade_utilizada: 395 }],
@@ -60,7 +60,7 @@ test('recalcularPreparo grava custo_total junto com custo_por_kg (não deixa tot
   assert.ok(close(p.custo_por_kg, 7.505 / 600 * 1000), `custo_por_kg ${p.custo_por_kg}`);
 });
 
-test('getMarketPrice: qty da base está em g/mL — 395 g de leite condensado custa R$ 7,50, não R$ 0,01', () => {
+test('getMarketPrice: qty da base está em g/mL — 395 g de leite condensado custa R$\u00A07,50, não R$\u00A00,01', () => {
   assert.equal(getMarketPrice('Leite condensado', 395, 'g'), 7.5);
   assert.equal(getMarketPrice('Farinha de trigo', 1, 'kg'), 5.5);
   assert.equal(getMarketPrice('Farinha de trigo', 500, 'g'), 2.75);
@@ -70,17 +70,17 @@ test('getMarketPrice: qty da base está em g/mL — 395 g de leite condensado cu
 test('calcCustoListaPreparo: custo por kg/L como está; receita em unidade → por 1 un', () => {
   assert.ok(close(calc.calcCustoListaPreparo(20.0633, 'Grama(s)'), 20.0633));
   assert.ok(close(calc.calcCustoListaPreparo(12, 'Mililitro(s)'), 12));
-  // 30 un custando R$ 45 → custo_por_kg = 45/30×1000 = 1500 → R$ 1,50/un
+  // 30 un custando R$\u00A045 → custo_por_kg = 45/30×1000 = 1500 → R$\u00A01,50/un
   assert.ok(close(calc.calcCustoListaPreparo(1500, 'un'), 1.5));
   assert.equal(calc.calcCustoListaPreparo(0, 'g'), 0);
 });
 
 test('formatCustoListaPreparo: rótulo do card desktop com a unidade (kg/L/un)', () => {
   // Card do grid desktop só mostrava "Rende 400 mL" — custo sumia (PR #61 só mudou a lista mobile).
-  assert.equal(calc.formatCustoListaPreparo(18.3222, 'g'), 'R$ 18,32/kg');
-  assert.equal(calc.formatCustoListaPreparo(12, 'Mililitro(s)'), 'R$ 12,00/L');
-  assert.equal(calc.formatCustoListaPreparo(1500, 'un'), 'R$ 1,50/un');
-  assert.equal(calc.formatCustoListaPreparo(0, 'g'), 'R$ 0,00/kg');
+  assert.equal(calc.formatCustoListaPreparo(18.3222, 'g'), 'R$\u00A018,32/kg');
+  assert.equal(calc.formatCustoListaPreparo(12, 'Mililitro(s)'), 'R$\u00A012,00/L');
+  assert.equal(calc.formatCustoListaPreparo(1500, 'un'), 'R$\u00A01,50/un');
+  assert.equal(calc.formatCustoListaPreparo(0, 'g'), 'R$\u00A00,00/kg');
 });
 
 test('calcCustoTotalPreparo deriva o total do custo_por_kg (inverso de calcCustoPorKgPreparo)', () => {
@@ -97,7 +97,7 @@ test('reajusteCustoPreparo: mantém custo_por_kg na escala por kg (não por gram
   const pct = calc.reajusteCustoPreparo(prep, 'percent', 1, 10);
   assert.ok(close(pct.custo_total, 13.2), `total ${pct.custo_total}`);
   assert.ok(close(pct.custo_por_kg, 22), `kg ${pct.custo_por_kg}`);
-  // +R$ 3,00 no total: 12 → 15; por kg 25
+  // +R$\u00A03,00 no total: 12 → 15; por kg 25
   const abs = calc.reajusteCustoPreparo(prep, 'value', 1, 3);
   assert.ok(close(abs.custo_total, 15));
   assert.ok(close(abs.custo_por_kg, 25));

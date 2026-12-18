@@ -83,8 +83,11 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
 
   // A tela que já tem o próprio aviso (Início: card "Configuração pendente")
   // não empilha este. Rota indefinida = tela inicial da pilha.
-  const telaAtual = ocultarNaTela ? (getFocusedRouteNameFromRoute(route) ?? ocultarNaTela) : null;
-  if (dispensado || !pendente || (ocultarNaTela && telaAtual === ocultarNaTela)) return null;
+  // Aceita uma lista (a 1ª é a tela inicial da pilha): no Início também o
+  // Financeiro aberto pelos atalhos da Home não repete a faixa sobre ele mesmo.
+  const ocultar = Array.isArray(ocultarNaTela) ? ocultarNaTela : ocultarNaTela ? [ocultarNaTela] : null;
+  const telaAtual = ocultar ? (getFocusedRouteNameFromRoute(route) ?? ocultar[0]) : null;
+  if (dispensado || !pendente || (ocultar && ocultar.includes(telaAtual))) return null;
 
   function dispensar() {
     dispensadoAteMem = Date.now() + DISPENSA_MS;
@@ -98,7 +101,7 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
       const parent = navigation.getParent();
       const tabNav = parent?.getParent?.() || parent;
       if (tabNav) {
-        tabNav.navigate('Mais', { screen: 'FinanceiroMain' });
+        tabNav.navigate('Mais', { screen: 'FinanceiroMain', initial: false });
       } else {
         navigation.navigate('FinanceiroMain');
       }

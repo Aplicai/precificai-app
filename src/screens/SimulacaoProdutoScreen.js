@@ -212,11 +212,11 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   }
 
   if (loading) {
-    return <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}><ActivityIndicator color={colors.primary} size="large" /></View>;
+    return <View style={[styles.container, isPopup && styles.containerPopup, { justifyContent: 'center', alignItems: 'center' }, isPopup && { paddingVertical: 32 }]}><ActivityIndicator color={colors.primary} size="large" /></View>;
   }
   if (!data) {
     return (
-      <View style={[styles.container, { padding: spacing.lg }]}>
+      <View style={[styles.container, isPopup && styles.containerPopup, { padding: spacing.lg }]}>
         <Text style={{ color: colors.textSecondary }}>Produto ou plataforma não encontrados.</Text>
       </View>
     );
@@ -267,9 +267,9 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   // TelaComTeclado (os dois juntos empurrariam em dobro).
   const Teclado = isPopup ? React.Fragment : TelaComTeclado;
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isPopup && styles.containerPopup]}>
       <Teclado>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+      <ScrollView style={isPopup ? styles.scrollPopup : { flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
         <View style={styles.header}>
           <Text style={styles.title}>{prod.nome}</Text>
           <Text style={styles.subtitle}>Simulação no <Text style={{ fontFamily: fontFamily.bold, color: colors.text }}>{plat.plataforma}</Text></Text>
@@ -467,6 +467,11 @@ export default function SimulacaoProdutoScreen({ route }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  // H40 (Android): a janela do Simulador só tem maxHeight (sem altura). Com
+  // flex: 1 o conteúdo media 0 e a janela abria só com o título. Aqui ele mede
+  // o conteúdo e só encolhe (rolando) quando passa do maxHeight.
+  containerPopup: { flex: 0, flexGrow: 0, flexShrink: 1 },
+  scrollPopup: { flexGrow: 0, flexShrink: 1 },
   content: { padding: spacing.md, maxWidth: 720, alignSelf: 'center', width: '100%' },
   header: { marginBottom: spacing.md },
   title: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },

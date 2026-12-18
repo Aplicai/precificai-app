@@ -880,7 +880,7 @@ export function pilhaDoPreco(estado) {
     avisos.push(textoBloqueio(soma));
   } else if (soma >= LIMITE_ATENCAO) {
     alerta = 'atencao';
-    avisos.push(`Salário, contas, taxas e lucro já somam ${pct(soma)} do que você vende por mês. Sobra pouco para pagar os ingredientes, por isso o preço sobe bastante. Confira se as vendas do mês estão certas.`);
+    avisos.push(`Salário, contas, taxas e lucro já levam ${pct(soma)} do que você vende por mês e sobra pouco para os ingredientes, por isso o preço sobe bastante; vale conferir se as vendas do mês estão certas.`);
   }
   if (temReceita && cu.semPreco.length) {
     avisos.push(`Falta o preço de ${listaNomes(cu.semPreco)}. Sem ele, o custo fica menor do que é.`);

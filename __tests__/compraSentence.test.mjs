@@ -1,5 +1,5 @@
 /**
- * Testes — src/utils/compraSentence.js (frase "Comprei [5] [kg] por R$ [25,00]").
+ * Testes — src/utils/compraSentence.js (frase "Comprei [5] [kg] por R$\u00A0[25,00]").
  * Roda via `npm test`.
  */
 import { test } from 'node:test';
@@ -51,11 +51,11 @@ test('sufixoPrecoBase — peso/volume/unidade', () => {
   assert.equal(sufixoPrecoBase('un'), 'por unidade');
 });
 
-test('fraseCustoResultado — "R$ 5,00 o kg"', () => {
-  assert.equal(fraseCustoResultado(5, 'kg'), 'R$ 5,00 o kg');
-  assert.equal(fraseCustoResultado(1234.5, 'g'), 'R$ 1.234,50 o kg');
-  assert.equal(fraseCustoResultado(0.75, 'mL'), 'R$ 0,75 o litro');
-  assert.equal(fraseCustoResultado(1.5, 'un'), 'R$ 1,50 cada unidade');
+test('fraseCustoResultado — "R$\u00A05,00 o kg"', () => {
+  assert.equal(fraseCustoResultado(5, 'kg'), 'R$\u00A05,00 o kg');
+  assert.equal(fraseCustoResultado(1234.5, 'g'), 'R$\u00A01.234,50 o kg');
+  assert.equal(fraseCustoResultado(0.75, 'mL'), 'R$\u00A00,75 o litro');
+  assert.equal(fraseCustoResultado(1.5, 'un'), 'R$\u00A01,50 cada unidade');
 });
 
 test('fraseCustoResultado — vazio pra preço inválido ou zero', () => {

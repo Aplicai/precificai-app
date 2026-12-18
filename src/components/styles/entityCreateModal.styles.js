@@ -322,12 +322,15 @@ export const entityCreateModalStyles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 4,
   },
+  // G04/G06: itálico cortava a última letra no Android e o texto passava da
+  // borda direita; agora encolhe dentro da linha e quebra se precisar.
   itensHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.textSecondary,
     fontFamily: fontFamily.regular,
-    fontStyle: 'italic',
     marginTop: spacing.md,
+    flexShrink: 1,
+    paddingRight: 2,
   },
 
   // Item já adicionado

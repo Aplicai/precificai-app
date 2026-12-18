@@ -148,10 +148,10 @@ test('Atenção: inclui prejuízo (margem negativa) e põe o pior primeiro', () 
   assert.deepEqual(lista.map(p => p.nome), ['Pão', 'Café', 'Bolo']);
 });
 
-test('Atenção: prejuízo vira "você perde R$ X a cada venda" com o preço sugerido', () => {
+test('Atenção: prejuízo vira "você perde R$\u00A0X a cada venda" com o preço sugerido', () => {
   const p = { nome: 'Pão', lucro: -0.42, precoVenda: 1, precoSugerido: 1.8 };
   assert.equal(vendeNoPrejuizo(p), true);
-  assert.equal(textoAtencao(p), 'Pão: você perde R$ 0,42 a cada venda. O preço sugerido é R$ 1,80 (hoje: R$ 1,00).');
+  assert.equal(textoAtencao(p), 'Pão: você perde R$\u00A00,42 a cada venda. O preço sugerido é R$\u00A01,80 (hoje: R$\u00A01,00).');
 });
 
 test('Atenção: margem apertada sem prejuízo mantém o texto; sugerido menor não manda aumentar', () => {
@@ -176,9 +176,9 @@ test('custo das receitas base: usa o custo atual sincronizado; sem Map mantém o
   assert.equal(aplicarCustoAtualPreparos(linhas, null), linhas);
 });
 
-// #5 (rodada 4): o bloco "Para onde vai o dinheiro" tem que somar R$ 100.
+// #5 (rodada 4): o bloco "Para onde vai o dinheiro" tem que somar R$\u00A0100.
 import { partesDeCem } from '../src/utils/relatorios.js';
-test('partesDeCem: as quatro partes somam exatamente R$ 100', () => {
+test('partesDeCem: as quatro partes somam exatamente R$\u00A0100', () => {
   const casos = [
     { ingredientes: 0.218, fixas: 0.611, variaveis: 0.021 },
     { ingredientes: 1 / 3, fixas: 1 / 3, variaveis: 0.1 },

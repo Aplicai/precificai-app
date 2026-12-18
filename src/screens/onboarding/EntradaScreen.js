@@ -99,7 +99,7 @@ import {
   fmtReais, fmtPerc, rotuloCompra, estadoInicial, retomada, textoDoAviso,
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
-  seloDoPasso, avisoPrecoAlto, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
+  seloDoPasso, avisoPrecoAlto, avisosDoLucro, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -438,7 +438,7 @@ export default function EntradaScreen({ navigation, route }) {
   const precoTelaRef = useRef(0);
   // Conteúdo maior que a tela: fade + "Role para ver mais" (sem cara de botão).
   const [maisAbaixo, setMaisAbaixo] = useState(false);
-  const rolagemRef = useRef({ alto: 0, conteudo: 0, y: 0 });
+  const rolagemRef = useRef({ alto: 0, conteudo: 0, y: 0, jaRolou: false });
   // Teclado aberto: o "Role para ver mais" some (não pode cobrir o campo).
   // App: eventos do teclado. Navegador: campo em foco ou o visual viewport encolhido.
   const insetTecladoWeb = useKeyboardInset();
@@ -459,6 +459,8 @@ export default function EntradaScreen({ navigation, route }) {
     return () => { a.remove(); b.remove(); };
   }, []);
   const tecladoAberto = tecladoNativo || campoEmFocoWeb || insetTecladoWeb > 0;
+  // Teclado de tela de verdade (app ou navegador do celular), não só um campo em foco no computador.
+  const tecladoCobreTela = tecladoNativo || insetTecladoWeb > 0;
   // Contas zeradas com "Não pago essa": o valor de antes, para o "Desfazer".
   const [contasAntes, setContasAntes] = useState({});
   // Parece receita base ("massa de brigadeiro"): { pedido, item, e } enquanto a pessoa escolhe o caminho.
@@ -507,6 +509,12 @@ export default function EntradaScreen({ navigation, route }) {
   const pilha = useMemo(() => pilhaSegura(estado), [estado]);
   const fase = faseDoPasso(passo);
   const ui = estado._ui || {};
+  // Tela nova (passo, etapa do cardápio, receita base, preço do ingrediente):
+  // a dica "Role para ver mais" pode voltar a aparecer.
+  useEffect(() => {
+    rolagemRef.current.jaRolou = false;
+    rolagemRef.current.y = 0;
+  }, [passo, cardapio?.etapa, !!base, ui.precoIdx]); // eslint-disable-line react-hooks/exhaustive-deps
   // Financeiro que a conta já tinha (cada cartão mostra "Seu valor atual").
   const atual = ui.atual || null;
   const [porcao, porcoes] = Array.isArray(ui.porcao) ? ui.porcao : ['unidade', 'unidades'];
@@ -629,25 +637,26 @@ export default function EntradaScreen({ navigation, route }) {
     enfileirar(() => salvarEntradaParcial(faseDoPasso(p), est));
   }, [modo]);
 
-  /** "Seu salário: + R$ 0,34 em cada unidade": quanto a resposta de `origem` mudou o preço. */
+  /** "Preço agora R$ 2,03 (+R$ 0,19 com as perdas)": quanto a resposta de `origem` mudou o preço. */
   function anotarEntrou(e, origem) {
     const pn = pilhaSegura(e);
     const novo = pn.bloqueado ? 0 : Number(pn.preco) || 0;
     // Próximo produto: salário, contas e lucro já estão salvos, então a 1ª
     // parte que aparece é o preço inteiro — não é "o que entrou da receita".
     const primeiraDoProximo = modo === 'proximo' && !(precoTelaRef.current > 0);
-    const pc = Array.isArray(e?._ui?.porcao) && e._ui.porcao[0] ? e._ui.porcao[0] : 'unidade';
-    // Rodada 4 (#6): o selo mostra a parte do preço como está AGORA (a mesma
-    // conta do "Ver a conta"), não a diferença desde a última tela.
-    const l = origem && !pn.bloqueado && !primeiraDoProximo ? seloDoPasso(origem, e, pilhaSegura, pc) : null;
-    setEntrou(l ? { id: Date.now(), texto: l.texto, nota: l.nota, sinal: l.sinal } : null);
+    // Rodada 4 (#6): "Preço agora R$ X (+R$ Y com <passo>)". Y = preço de agora
+    // menos o preço com que a pessoa chegou nesta tela (precoTelaRef), os dois
+    // da pilha do estado atual. Ir e voltar sem mudar nada dá "igual ao de antes".
+    const l = origem && !pn.bloqueado && !primeiraDoProximo ? seloDoPasso(origem, e, pilhaSegura, precoTelaRef.current) : null;
+    setEntrou(l ? { id: Date.now(), texto: l.texto, sinal: l.sinal } : null);
     precoTelaRef.current = novo;
   }
 
-  /** Mostra "Role para ver mais" quando falta rolar mais de 40 px. */
+  /** "Role para ver mais": só com conteúdo abaixo da dobra e antes de a pessoa rolar esta tela. */
   function conferirRolagem() {
     const r = rolagemRef.current;
-    const mais = r.alto > 0 && r.conteudo - r.alto - r.y > 40;
+    if (r.y > 16) r.jaRolou = true;
+    const mais = deveMostrarDicaRolagem(r);
     setMaisAbaixo((m) => (m === mais ? m : mais));
   }
 
@@ -664,6 +673,8 @@ export default function EntradaScreen({ navigation, route }) {
     setMsg(null);
     setOutroIng(null);
     persistir(p, novo);
+    rolagemRef.current.jaRolou = false;
+    rolagemRef.current.y = 0;
     try { scrollRef.current?.scrollTo?.({ y: 0, animated: false }); } catch (_) {}
   }
 
@@ -842,6 +853,22 @@ export default function EntradaScreen({ navigation, route }) {
     } catch (_) { /* sem a lista: cria uma nova */ }
     trackEvent('EntradaReceitaBase', { content_name: id ? 'abriu' : 'criou' });
     const params = id ? { openPreparoEdit: id } : { abrirNovoPreparo: limpo };
+    // B06: veio do app (Produtos, Home): cancelar a receita base volta para a
+    // aba de onde a pessoa abriu o "Montar com IA", não fica em Receitas.
+    if (modo === 'proximo' && navigation.canGoBack()) {
+      let abaDeOrigem = null;
+      try {
+        const raiz = navigation.getState();
+        const abas = raiz?.routes?.find((r) => r.name === 'MainTabs')?.state;
+        abaDeOrigem = abas?.routes?.[abas.index ?? 0]?.name || null;
+      } catch (_) { abaDeOrigem = null; }
+      saindoRef.current = true;
+      navigation.navigate('MainTabs', {
+        screen: 'Preparos',
+        params: { screen: 'Preparos', params: { ...params, voltarAoCancelar: abaDeOrigem && abaDeOrigem !== 'Preparos' ? abaDeOrigem : null } },
+      });
+      return;
+    }
     // Aba Receitas já com a receita base aberta (o modal de criar/editar da lista).
     navigation.dispatch(CommonActions.reset({
       index: 0,
@@ -872,7 +899,7 @@ export default function EntradaScreen({ navigation, route }) {
     trackEvent('EntradaReceitaBase', { content_name: 'anotou' });
     setBase(null);
     setTexto('');
-    setMsg(`Anotei ${limpo.toLowerCase()} para você montar na aba Receitas. Agora escreva um produto que você vende, como brigadeiro de 25 g.`);
+    setMsg(`Anotei ${limpo.toLowerCase()} para você montar na aba Receitas. Agora escreva um produto que você vende, como brigadeiro de 25\u00A0g.`);
   }
 
   /** "É um produto que eu vendo": segue para o preço com a receita já montada (ou monta agora). */
@@ -1235,7 +1262,7 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
           <View style={s.privado}>
             <Icon name="zap" size={15} color={VERDE} duotone />
-            <Text style={s.privadoTexto}>Escreva do seu jeito, por exemplo brigadeiro de 25 g, que a IA monta a receita com as quantidades e os preços do mercado.</Text>
+            <Text style={s.privadoTexto}>{'Escreva do seu jeito, por exemplo brigadeiro de 25\u00A0g, que a IA monta a receita com as quantidades e os preços do mercado.'}</Text>
           </View>
           {msg ? <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text> : null}
           <Text style={s.rotuloPeq}>Ou toque num exemplo</Text>
@@ -1273,7 +1300,7 @@ export default function EntradaScreen({ navigation, route }) {
           <Pergunta titulo={`"${nome}" é uma receita base?`} sub={`${FRASE_BASE} Ela fica na aba Receitas e você usa em quantos produtos quiser.`} />
           <View style={s.infoCartao}>
             <Icon name="info" size={16} color={VERDE} />
-            <Text style={s.infoCartaoTexto}>Receita base é o que entra em outros produtos, como massa de brigadeiro, ganache ou molho de tomate, e produto é o que vai para o cliente, como brigadeiro de 25 g, bolo de pote ou marmita.</Text>
+            <Text style={s.infoCartaoTexto}>Receita base é o que entra em outros produtos, como massa de brigadeiro, ganache ou molho de tomate, e produto é o que vai para o cliente, como brigadeiro de 25{'\u00A0'}g, bolo de pote ou marmita.</Text>
           </View>
           {modo === 'completo' ? <Text style={[s.dica, { marginTop: 14 }]}>Agora a gente calcula um produto que você vende, e a receita base você monta depois na aba Receitas.</Text> : null}
         </>
@@ -1695,7 +1722,7 @@ export default function EntradaScreen({ navigation, route }) {
                 </View>
                 {fora ? <Aviso texto={`Bem longe da média (${formatCurrency(item.medio)} ${emb || unBase === 'un' ? 'a unidade' : `o ${rotuloCompra(unBase)}`}). Confira o preço e a quantidade.`} /> : null}
                 {semPreco && !emb ? <Text style={s.dica}>Sem preço, ele fica fora do custo por enquanto.</Text> : null}
-                {!emb ? <Text style={s.dica}>Exemplo: se a lata de 395 g custa R$ 7,50, coloque 7,50 por 395 g.</Text> : null}
+                {!emb ? <Text style={s.dica}>{exemploPrecoPago(item.nome, unBase, precoAtual)}</Text> : null}
               </View>
             )}
           </View>
@@ -2217,7 +2244,12 @@ export default function EntradaScreen({ navigation, route }) {
             </>
           ) : null}
           <Text style={[s.dica, { marginTop: 14 }]}>
-            {pag.cartao === 0 ? (pag.taxaPix > 0 ? 'Essa taxa entra no preço de cada venda.' : 'Sem cartão e sem taxa no Pix, não entra taxa nenhuma no preço.') : 'Na próxima tela você diz quanto a maquininha cobra, em média.'}
+            {pag.cartao === 0
+              ? (pag.taxaPix > 0 ? 'Essa taxa entra no preço de cada venda.' : 'Sem cartão e sem taxa no Pix, não entra taxa nenhuma no preço.')
+              // A49: a taxa do Pix marcada em "Tudo no Pix" continua valendo; a próxima tela mostra e deixa mudar.
+              : pag.taxaPix > 0
+                ? `Na próxima tela você diz quanto a maquininha cobra e confere a taxa de ${fmtPerc(pag.taxaPix)} no Pix que você marcou.`
+                : 'Na próxima tela você diz quanto a maquininha cobra, em média.'}
             {seu && !estado.pagamento && !edit?.pag ? ' (Sua resposta de antes.)' : ''}
           </Text>
         </>
@@ -2260,6 +2292,8 @@ export default function EntradaScreen({ navigation, route }) {
               {pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
                   <Ajuste rotulo="Taxa no Pix" valor={fmtPerc(pag.taxaPix)} onMenos={() => mudar({ taxaPix: Math.max(0, r3(pag.taxaPix - 0.005)) })} onMais={() => mudar({ taxaPix: Math.min(0.05, r3(pag.taxaPix + 0.005)) })} />
+                  {/* A49: a taxa veio de uma resposta anterior (ex.: "Tudo no Pix"); fica à vista e já está no preço. */}
+                  {!edit?.pag ? <Text style={[s.dica, { marginTop: 8 }]}>Você marcou essa taxa antes e ela já está no preço; se o seu banco não cobra Pix, toque em Não cobra.</Text> : null}
                 </View>
               ) : <Text style={[s.dica, { marginTop: 8 }]}>A maioria dos bancos não cobra Pix de quem vende como pessoa física ou MEI.</Text>}
             </>
@@ -2335,12 +2369,13 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   function telaLucro() {
-    const avisos = (pilha.avisos || []).map(textoDoAviso).filter(Boolean);
     const fat = Number(estado.faturamento) > 0 ? Number(estado.faturamento) : null;
     const lucroEx = estado.lucro != null ? Number(estado.lucro) : Number(atual?.lucro) > 0 ? Number(atual.lucro) : 0.15;
     // Preço de cada opção (a pessoa vê antes de escolher) e o aviso de preço alto (#1).
     const precoComLucro = (l) => { const px = pilhaSegura({ ...estado, lucro: l }); return px.bloqueado ? null : Number(px.preco) || null; };
     const avisoAltoLucro = avisoPrecoAlto(pilhaSegura({ ...estado, lucro: lucroEx }));
+    // A65: um aviso amarelo só (o de preço alto já diz o mesmo e traz o link).
+    const avisos = avisosDoLucro(pilha.avisos, avisoAltoLucro);
     return {
       corpo: (
         <>
@@ -2618,7 +2653,9 @@ export default function EntradaScreen({ navigation, route }) {
             </Pressable>
           </View>
           {/* Nas telas do cardápio a pilha do preço (R$ 0,00) não tem o que mostrar. */}
-          {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) ? (
+          {/* A09/A14/A29: com o teclado aberto o cartão do preço sai do topo e
+              sobra área para o campo (o rodapé continua acima do teclado). */}
+          {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) && !tecladoCobreTela ? (
             <View style={{ paddingHorizontal: 24, paddingTop: 6 }}>
               <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrou} vazio={passo === 'pedido' || passo === 'buscando'} />
             </View>
@@ -2642,20 +2679,18 @@ export default function EntradaScreen({ navigation, route }) {
             {erro ? <Text style={s.erro} accessibilityLiveRegion="assertive">{erro}</Text> : null}
           </View>
         </ScrollView>
-        {/* Tem mais conteúdo embaixo: fade + aviso discreto, sem cara de botão (não é clicável). */}
-        {maisAbaixo && !tecladoAberto ? (
-          <View pointerEvents="none" style={s.fadeFim} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {[0.15, 0.35, 0.55, 0.75, 0.92].map((o) => <View key={o} style={[s.fadeFaixa, { opacity: o }]} />)}
-            <View style={s.fadeTextoLinha}>
-              <Icon name="chevron-down" size={14} color="#8a929c" />
-              <Text style={s.fadeTexto}>Role para ver mais</Text>
-            </View>
-          </View>
-        ) : null}
       </View>
+      {/* Tem mais conteúdo embaixo: aviso discreto numa faixa própria entre a
+          rolagem e o rodapé (não cobre nada, não é clicável). Some ao rolar. */}
+      {maisAbaixo && !tecladoAberto ? (
+        <View pointerEvents="none" style={s.dicaRolagem} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Icon name="chevron-down" size={14} color="#8a929c" />
+          <Text style={s.fadeTexto}>Role para ver mais</Text>
+        </View>
+      ) : null}
 
       {tela.rodape ? (
-        <View style={[s.rodape, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
+        <View style={[s.rodape, { paddingBottom: tecladoCobreTela ? 10 : Math.max(16, insets.bottom + 8) }]}>
           <View style={s.coluna}>{tela.rodape}</View>
         </View>
       ) : null}
@@ -2949,9 +2984,7 @@ const s = StyleSheet.create({
   resLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, rowGap: 0, marginTop: 14 },
   resLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 },
   resLinkTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE },
-  fadeFim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 56, justifyContent: 'flex-end' },
-  fadeFaixa: { height: 8, backgroundColor: '#f4f6f5' },
-  fadeTextoLinha: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  dicaRolagem: { height: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#f4f6f5' },
   fadeTexto: { fontSize: 12, fontFamily: fontFamily.regular, color: '#8a929c' },
   // Modal
   modalFundo: { flex: 1, backgroundColor: '#00000066', alignItems: 'center', justifyContent: 'flex-end', padding: 16 },

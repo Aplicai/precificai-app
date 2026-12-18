@@ -41,6 +41,8 @@ const MENU_GROUPS = [
         set: 'feather',
         tab: 'Embalagens',
         screen: 'Embalagens',
+        // H06: no celular abre na pilha do Mais (o voltar retorna a este menu).
+        telaNoCelular: 'EmbalagensLista',
       },
       {
         key: 'financeiro',
@@ -242,7 +244,9 @@ export default function MaisScreen({ navigation }) {
                     activeOpacity={0.6}
                     onPress={() => {
                       // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
-                      if (item.tab) {
+                      if (item.telaNoCelular && !isDesktop) {
+                        navigation.navigate(item.telaNoCelular);
+                      } else if (item.tab) {
                         navigation.navigate(item.tab, { screen: item.screen });
                       } else {
                         navigation.navigate(item.screen);

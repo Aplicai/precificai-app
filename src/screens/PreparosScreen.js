@@ -191,6 +191,8 @@ export default function PreparosScreen({ navigation }) {
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // Sessão 28.9 — modal popup pra Novo / Editar Preparo
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const voltarAoCancelarRef = useRef(null);
+  const salvouRef = useRef(false);
   const [editingId, setEditingId] = useState(null);
   // Só leitura: criar/duplicar/editar abre a assinatura (exigirEscrita).
   // Nome que já vem no "Nova receita base" (deep-link da Entrada).
@@ -291,6 +293,9 @@ export default function PreparosScreen({ navigation }) {
   useEffect(() => {
     const preparoEditId = currentRoute?.params?.openPreparoEdit;
     if (preparoEditId) {
+      voltarAoCancelarRef.current = currentRoute?.params?.voltarAoCancelar || null;
+      salvouRef.current = false;
+      if (currentRoute?.params?.voltarAoCancelar) { try { navigation.setParams({ voltarAoCancelar: undefined }); } catch {} }
       setEditingId(preparoEditId);
       setShowCreateModal(true);
       // Limpa o param pra não reabrir em focus subsequentes
@@ -303,7 +308,11 @@ export default function PreparosScreen({ navigation }) {
   useEffect(() => {
     const novo = currentRoute?.params?.abrirNovoPreparo;
     if (novo) {
-      try { navigation.setParams({ abrirNovoPreparo: undefined }); } catch {}
+      // B06: "Criar como receita base" do Montar com IA manda a aba de origem;
+      // fechar sem salvar volta para lá.
+      voltarAoCancelarRef.current = currentRoute?.params?.voltarAoCancelar || null;
+      salvouRef.current = false;
+      try { navigation.setParams({ abrirNovoPreparo: undefined, voltarAoCancelar: undefined }); } catch {}
       // Rodada 3: a Entrada manda o nome ("Massa de brigadeiro") quando o
       // pedido é uma receita base; o modal já abre com ele.
       setNomeNovo(typeof novo === 'string' ? novo : null);
@@ -1141,6 +1150,12 @@ export default function PreparosScreen({ navigation }) {
           setShowCreateModal(false);
           setEditingId(null);
           setNomeNovo(null);
+          const voltarPara = voltarAoCancelarRef.current;
+          voltarAoCancelarRef.current = null;
+          if (voltarPara && !salvouRef.current) {
+            try { navigation.navigate(voltarPara); } catch (_) { /* fica em Receitas */ }
+            return;
+          }
           // Cascata 3 níveis (produto → preparo): se este modal de preparo foi
           // aberto a partir da edição de um preparo DENTRO de um produto, sobra
           // uma flag reopenEntityModalAfterEdit com mode 'produto'. Ao fechar/
@@ -1156,7 +1171,7 @@ export default function PreparosScreen({ navigation }) {
             }
           } catch (_) {}
         }}
-        onSaved={() => loadData()}
+        onSaved={() => { salvouRef.current = true; loadData(); }}
         // Bug A fix — botão Excluir no footer do modal (modo edit). Fecha o
         // modal primeiro pra ConfirmDeleteModal ficar visível por cima sem
         // empilhar duas Modals do RN-web (que pode ter z-index issue).

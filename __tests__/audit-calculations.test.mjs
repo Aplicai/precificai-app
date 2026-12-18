@@ -63,20 +63,20 @@ test('parseDecimalBR — ambiguidade "1.000" (mil em PT-BR) vira 1.0 (limitaçã
 
 test('_safeNum interno (calcCustoIngrediente etc.) entende milhar PT-BR como parseDecimalBR',
   () => {
-    const custo = calcCustoIngrediente('1.000,50', 1000, 'g', 'g'); // 1 kg a "R$ 1.000,50/kg"
+    const custo = calcCustoIngrediente('1.000,50', 1000, 'g', 'g'); // 1 kg a "R$\u00A01.000,50/kg"
     assert.ok(close(custo, 1000.5), `atual ${custo}`);
   });
 
 test('formatCurrency / formatPercent', () => {
-  assert.equal(formatCurrency(0), 'R$ 0,00');
-  assert.equal(formatCurrency(1234.5), 'R$ 1.234,50');
-  assert.equal(formatCurrency(1234567.891), 'R$ 1.234.567,89');
-  assert.equal(formatCurrency(-5), 'R$ -5,00');
-  assert.equal(formatCurrency(-1234.5), 'R$ -1.234,50');
-  assert.equal(formatCurrency(NaN), 'R$ 0,00');
-  assert.equal(formatCurrency(null), 'R$ 0,00');
-  assert.equal(formatCurrency('abc'), 'R$ 0,00');
-  assert.equal(formatCurrency(Infinity), 'R$ Infinity'); // documenta: Infinity não é tratado
+  assert.equal(formatCurrency(0), 'R$\u00A00,00');
+  assert.equal(formatCurrency(1234.5), 'R$\u00A01.234,50');
+  assert.equal(formatCurrency(1234567.891), 'R$\u00A01.234.567,89');
+  assert.equal(formatCurrency(-5), 'R$\u00A0-5,00');
+  assert.equal(formatCurrency(-1234.5), 'R$\u00A0-1.234,50');
+  assert.equal(formatCurrency(NaN), 'R$\u00A00,00');
+  assert.equal(formatCurrency(null), 'R$\u00A00,00');
+  assert.equal(formatCurrency('abc'), 'R$\u00A00,00');
+  assert.equal(formatCurrency(Infinity), 'R$\u00A0Infinity'); // documenta: Infinity não é tratado
   assert.equal(formatPercent(0.1234), '12,34%');
   assert.equal(formatPercent(1), '100,00%');
   assert.equal(formatPercent(NaN), '0,00%');
@@ -222,7 +222,7 @@ test('AUDIT BUG (ALTO): preparo com unidade_medida "kg"/"L" — custo_por_kg sai
   const custoPorKgCorreto = (custoTotal / converterParaBase(rendimento, unidade)) * 1000; // 10
   assert.equal(custoPorKgCorreto, 10);
   assert.equal(custoPorKgApp, 10000);
-  // Produto usa 0,5 kg do molho → app: R$ 5.000 ; correto: R$ 5
+  // Produto usa 0,5 kg do molho → app: R$\u00A05.000 ; correto: R$\u00A05
   assert.ok(close(calcCustoPreparo(custoPorKgApp, 0.5, 'kg'), 5000));
   assert.ok(close(calcCustoPreparo(custoPorKgCorreto, 0.5, 'kg'), 5));
 });
@@ -399,7 +399,7 @@ test('MateriaPrimaFormScreen:1263 (botão Salvar) — preco_por_kg do histórico
   assert.equal(calcPrecoBase(6, 1000, 'g'), 6);
 });
 
-test('formatNumberBR / formatPercentBR / roundMoney (walkthrough 2026-10: "20.0%", "1.1 kg", R$ 1,49 x 1,50)', () => {
+test('formatNumberBR / formatPercentBR / roundMoney (walkthrough 2026-10: "20.0%", "1.1 kg", R$\u00A01,49 x 1,50)', () => {
   const { formatNumberBR, formatPercentBR, roundMoney } = calc;
   assert.equal(formatPercentBR(47.7), '47,7%');
   assert.equal(formatPercentBR(20, 1), '20,0%');
@@ -412,7 +412,7 @@ test('formatNumberBR / formatPercentBR / roundMoney (walkthrough 2026-10: "20.0%
   // e o card (valor que volta do banco = 1.495) mostrava 1,50.
   assert.equal(roundMoney(29.9 / 20), 1.5);
   assert.equal(formatCurrency(29.9 / 20), formatCurrency(1.495));
-  assert.equal(formatCurrency(1.005), 'R$ 1,01');
-  assert.equal(formatCurrency(-1.495), 'R$ -1,50');
+  assert.equal(formatCurrency(1.005), 'R$\u00A01,01');
+  assert.equal(formatCurrency(-1.495), 'R$\u00A0-1,50');
   assert.equal(roundMoney(-0.001), 0);
 });

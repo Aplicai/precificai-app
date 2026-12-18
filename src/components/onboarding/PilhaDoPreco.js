@@ -147,7 +147,7 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
           {falta ? <Text style={styles.contaNota}>As partes que faltam entram quando você responder as próximas perguntas.</Text> : null}
           {/* Rodada 4 (#6): por que o salário "cresce" quando entram taxas, perdas e lucro. */}
           {lista.some((c) => (c.chave === 'salario' || c.chave === 'contas') && !c.pendente) ? (
-            <Text style={styles.contaNota}>Salário e contas são uma parte de cada venda, então crescem junto com o preço quando entram as taxas, as perdas e o lucro, e vendendo mais por mês essa parte diminui.</Text>
+            <Text style={styles.contaNota}>Seu salário e as contas do mês são pagos por um pedaço de cada venda, por isso a parte deles cresce quando entram as taxas, as perdas e o lucro. É por isso que o "+" de cada pergunta pode ser maior que a linha dela aqui.</Text>
           ) : null}
         </ScrollView>
         <Pressable onPress={onFechar} style={({ pressed }) => [styles.contaBotao, pressed && { opacity: 0.9 }]} accessibilityRole="button">
@@ -201,7 +201,7 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
       </View>
       {texto ? (
         <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
-          <Icon name={entrou?.sinal < 0 ? 'minus-circle' : 'plus-circle'} size={16} color="#00a98d" weight="fill" />
+          <Icon name={entrou?.sinal < 0 ? 'minus-circle' : entrou?.sinal === 0 ? 'check-circle' : 'plus-circle'} size={16} color="#00a98d" weight="fill" />
           <View style={{ flex: 1 }}>
             <Text style={styles.entrouTexto}>{texto}</Text>
             {entrou?.nota ? <Text style={styles.entrouNota}>{entrou.nota}</Text> : null}

@@ -1054,15 +1054,17 @@ export default function ProdutosListScreen({ navigation, route }) {
     }
     return items;
   }
-  const faixasLucro = config.margemMeta != null ? (() => {
+  // E11: na folha "Filtrar" do celular os chips quebram linha (antes rolavam de
+  // lado e o último saía cortado na borda direita). No computador, uma linha só.
+  const renderFaixasLucro = (quebrar) => {
+    if (config.margemMeta == null) return null;
     const items = itensFaixaLucro();
+    const Caixa = quebrar ? View : ScrollView;
+    const caixaProps = quebrar
+      ? { style: [styles.lucroFiltroRow, { flexWrap: 'wrap' }] }
+      : { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: styles.lucroFiltroRow, nestedScrollEnabled: true };
     return (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.lucroFiltroRow}
-        nestedScrollEnabled
-      >
+      <Caixa {...caixaProps}>
         <TouchableOpacity
           key="todos"
           onPress={() => setFiltroLucro(null)}
@@ -1104,9 +1106,10 @@ export default function ProdutosListScreen({ navigation, route }) {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </Caixa>
     );
-  })() : null;
+  };
+  const faixasLucro = renderFaixasLucro(false);
 
   const menuOrdenar = (
     <SortMenu
@@ -1461,7 +1464,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               {faixasLucro ? (
                 <>
                   <Text style={styles.sheetLabel}>Quanto sobra</Text>
-                  {faixasLucro}
+                  {renderFaixasLucro(true)}
                 </>
               ) : null}
               <TouchableOpacity style={styles.sheetPronto} onPress={() => setFiltroSheetVisible(false)} accessibilityRole="button">

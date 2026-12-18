@@ -1093,7 +1093,7 @@ export default function EntityCreateModal({
         <View style={styles.itensHeader}>
           <Text style={styles.subtitle}>{isProduto ? `Itens (${itens.length})` : `Ingredientes (${itens.length})`}</Text>
           {itens.length > 0 && (
-            <Text style={styles.itensHint}>Ajuste a quantidade de cada item ↓</Text>
+            <Text style={styles.itensHint}>Ajuste as quantidades abaixo</Text>
           )}
         </View>
         {itens.length === 0 && (
@@ -1434,7 +1434,7 @@ export default function EntityCreateModal({
                     activeOpacity={0.7}
                     onPress={() => {
                       try { onClose && onClose(); } catch {}
-                      try { navigation.navigate('Mais', { screen: 'FinanceiroMain' }); } catch {}
+                      try { navigation.navigate('Mais', { screen: 'FinanceiroMain', initial: false }); } catch {}
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="A soma de gastos, taxas e lucro passou de 100% do preço. Revise o Financeiro."
@@ -1452,7 +1452,7 @@ export default function EntityCreateModal({
                     activeOpacity={0.7}
                     onPress={() => {
                       try { onClose && onClose(); } catch {}
-                      try { navigation.navigate('Mais', { screen: 'FinanceiroMain' }); } catch {}
+                      try { navigation.navigate('Mais', { screen: 'FinanceiroMain', initial: false }); } catch {}
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Preencher Financeiro para incluir despesas fixas no preço sugerido"
@@ -2183,6 +2183,17 @@ export default function EntityCreateModal({
   // atual via deep-equal (JSON.stringify de objeto normalizado). Reverter um
   // campo ao valor inicial NÃO conta mais como dirty.
   const hasUnsavedDraft = (() => {
+    // E10: num cadastro NOVO, categoria/rendimento/tipo de venda chegam sozinhos
+    // depois do snapshot (carga assíncrona) e o "Mudanças não salvas" aparecia
+    // sem a pessoa ter mexido. Só conta o que ela escreveu: nome (diferente do
+    // sugerido), preço ou itens.
+    if (!isEditing) {
+      const nomeDigitado = String(nome || '').trim();
+      const nomeSugerido = String(nomeInicial || '').trim().slice(0, 80);
+      return (!!nomeDigitado && nomeDigitado !== nomeSugerido)
+        || !!String(precoVenda || '').trim()
+        || (itens || []).length > 0;
+    }
     if (!snapshotReadyRef.current) return false; // ainda carregando
     if (initialSnapshotRef.current == null) return false;
     try {

@@ -28,6 +28,7 @@ export const ROUTE_TITLES = {
   'PreparoForm': 'Editar Receita base',
   'Embalagens': 'Embalagens',
   'EmbalagensMain': 'Embalagens',
+  'EmbalagensLista': 'Embalagens',
   'EmbalagemForm': 'Editar Embalagem',
   'Produtos': 'Produtos',
   'ProdutosMain': 'Produtos',

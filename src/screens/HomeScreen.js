@@ -541,6 +541,14 @@ export default function HomeScreen({ navigation }) {
     if (seq === loadSeqRef.current) setLoading(false);
   }
 
+  // Rodada 4 (H01-H04/I08): no celular a ferramenta abre na pilha do Início
+  // (o voltar retorna para cá e a aba Mais continua no menu). No computador
+  // segue no Mais, com o menu lateral.
+  function abrirFerramenta(screen, params) {
+    if (!isDesktop) { navigation.navigate(screen, params); return; }
+    navigation.getParent()?.navigate('Mais', { screen, params, initial: false });
+  }
+
   function nav(tab) {
     if (tab === 'Configuracoes') { navigation.navigate('Configuracoes'); return; }
     if (tab === 'MargemBaixa') { navigation.navigate('MargemBaixa'); return; }
@@ -561,7 +569,7 @@ export default function HomeScreen({ navigation }) {
     const ferramentasScreens = ['Financeiro', 'BCG', 'Delivery', 'AtualizarPrecos', 'ListaCompras'];
     const screenMap = { 'Financeiro': 'FinanceiroMain', 'BCG': 'MatrizBCG', 'Delivery': 'DeliveryHub', 'AtualizarPrecos': 'AtualizarPrecos', 'ListaCompras': 'ListaCompras' };
     if (ferramentasScreens.includes(tab)) {
-      navigation.getParent()?.navigate('Mais', { screen: screenMap[tab] });
+      abrirFerramenta(screenMap[tab]);
       return;
     }
     navigation.getParent()?.navigate(tab);
@@ -746,7 +754,7 @@ export default function HomeScreen({ navigation }) {
   // (texto branco). Prejuízo fica no cartão branco com o número em vermelho.
   const resumoPositivo = de100 >= 0;
   const resumo = mostrarResumo ? (
-    <TouchableOpacity style={[simplesStyles.resumo, resumoPositivo && simplesStyles.resumoDestaque]} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
+    <TouchableOpacity style={[simplesStyles.resumo, resumoPositivo && simplesStyles.resumoDestaque]} activeOpacity={0.8} onPress={() => abrirFerramenta('Relatorios')} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
       <View style={simplesStyles.resumoTopo}>
         <Text style={[simplesStyles.resumoRotulo, resumoPositivo && simplesStyles.resumoRotuloDestaque]}>{de100 >= 0 ? 'Lucro de cada R$ 100 vendidos' : 'Prejuízo em cada R$ 100 vendidos'}</Text>
         <Icon name="chevron-right" size={18} color={resumoPositivo ? 'rgba(255,255,255,0.8)' : colors.textSecondary} />
@@ -1023,9 +1031,12 @@ export default function HomeScreen({ navigation }) {
             <View style={styles.notifHeaderLeft}>
               <Icon name="bell" size={18} color={colors.primary} />
               <Text style={styles.notifTitle}>Pendências</Text>
-              <View style={styles.notifBadge}>
-                <Text style={styles.notifBadgeText}>{alertas.length}</Text>
-              </View>
+              {/* D04: sem pendência, sem selo vermelho com "0". */}
+              {alertas.length > 0 ? (
+                <View style={styles.notifBadge}>
+                  <Text style={styles.notifBadgeText}>{alertas.length}</Text>
+                </View>
+              ) : null}
             </View>
             <TouchableOpacity onPress={() => setShowNotif(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Icon name="x" size={20} color={colors.textSecondary} />

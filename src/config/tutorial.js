@@ -12,7 +12,7 @@ export const TUTORIAL_DURACAO = '5 min';
 // Início de cada capítulo, em segundos.
 export const CAPITULOS = {
   abertura:     { t: 0,   titulo: 'O que você vai aprender' },
-  primeiroAcesso: { t: 17,  titulo: 'Primeiro acesso e Kit de Início' },
+  primeiroAcesso: { t: 17,  titulo: 'Primeiro acesso' },
   tela:         { t: 53,  titulo: 'Conhecendo a tela' },
   financeiro:   { t: 93,  titulo: 'Financeiro: as contas do mês' },
   ingrediente:  { t: 173, titulo: 'Cadastrando o primeiro ingrediente' },

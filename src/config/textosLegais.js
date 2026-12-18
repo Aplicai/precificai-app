@@ -11,7 +11,7 @@ import { vendePeloSite } from '../utils/vendaNoApp';
 
 export const TERMOS_URL = 'https://app.precificaiapp.com/terms';
 export const POLITICA_URL = 'https://app.precificaiapp.com/privacy';
-export const VERSAO_POLITICA = 'Versão 2.2 · 14 de outubro de 2026';
+export const VERSAO_POLITICA = 'Versão 2.3 · 18 de dezembro de 2026';
 
 export const RESUMO_TERMOS = [
   { icon: 'briefcase', texto: `O Precificaí é oferecido pela ${EMPRESA_IDENTIFICACAO}.` },
@@ -24,7 +24,8 @@ export const RESUMO_TERMOS = [
 export const RESUMO_PRIVACIDADE = [
   { icon: 'briefcase', texto: `Responsável pelos seus dados: ${EMPRESA_IDENTIFICACAO}.` },
   { icon: 'database', texto: 'Os dados do seu negócio (ingredientes, receitas, preços, custos) são seus. Não vendemos nem compartilhamos com anunciantes.' },
-  { icon: 'shield', texto: 'Usamos poucos parceiros para o app funcionar: banco de dados e login (Supabase), hospedagem (Vercel), erros (Sentry) e, se você escolher, login com Google.' },
+  { icon: 'shield', texto: 'Usamos poucos parceiros para o app funcionar: banco de dados e login (Supabase), hospedagem (Vercel), erros (Sentry), envio de e-mails (Resend) e, se você escolher, login com Google.' },
+  { icon: 'cpu', texto: 'Quando você usa a IA (montar a receita pelo nome do produto, ler o cardápio ou a nota de compra), o nome, a foto ou o PDF passam pela nossa função no Supabase e vão para o Google Gemini só para a leitura; não guardamos a foto nem o arquivo.' },
   { icon: 'target', texto: 'No site, com o seu aceite no aviso de cookies, a Meta mede nossos anúncios e mostra anúncios do Precificaí a quem já nos visitou.' },
   { icon: 'mail', texto: `Podemos usar seu e-mail, embaralhado, para anúncios do Precificaí no Facebook e Instagram. Para não participar, escreva para ${EMPRESA.email} com o assunto "Não usar meu e-mail em anúncios".` },
   { icon: 'user-check', texto: 'Você pode pedir a qualquer momento acesso, correção ou exclusão dos seus dados pelo mesmo e-mail.' },
