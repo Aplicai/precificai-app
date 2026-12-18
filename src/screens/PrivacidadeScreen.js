@@ -1,5 +1,5 @@
 /**
- * Política de Privacidade dentro do app.
+ * Política de privacidade dentro do app.
  *
  * Havia aqui uma cópia própria da política (maio/2026), que ficou para trás da
  * versão publicada em /privacy e passou a contradizê-la (dizia "não usamos
@@ -26,7 +26,7 @@ export default function PrivacidadeScreen() {
           <Icon name="shield" size={16} color={colors.accent} duotone={false} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} accessibilityRole="header">Política de Privacidade</Text>
+          <Text style={styles.title} accessibilityRole="header">Política de privacidade</Text>
           <Text style={styles.subtitle}>{VERSAO_POLITICA}</Text>
         </View>
       </View>

@@ -46,7 +46,9 @@ export async function categoriaAutomaticaId(db, nomeProduto) {
   }
 }
 
-const PRAZO_IA_MS = 13000; // a edge function desiste em 11 s
+// Rodada 5 (C04): prazo folgado no cliente (rede lenta no celular) e 1 nova
+// tentativa em erro de rede/prazo/5xx.
+const PRAZO_IA_MS = 30000;
 
 // Receita da IA por nome: voltar à tela ("Ver ou mudar") não gasta outra
 // consulta do dia nem troca os ingredientes sugeridos.
@@ -118,23 +120,33 @@ export async function carregarPrecosConta(db, { estrito = false } = {}) {
  * { desconhecido: true } = a IA não sabe o que é o produto (rodada 5, C10).
  * descricao: o que vai no produto (do cardápio ou escrito pela pessoa).
  */
-export async function pedirReceitaIA(invocar, produto, nicho, descricao = null) {
+export async function pedirReceitaIA(invocar, produto, nicho, descricao = null, { tentativas = 2, prazoMs = PRAZO_IA_MS } = {}) {
   if (typeof invocar !== 'function') return null;
-  let prazo;
-  try {
-    const desc = String(descricao || '').trim().slice(0, 160);
-    const r = await Promise.race([
-      invocar('montar-receita', { body: { produto, nicho: nicho || undefined, descricao: desc || undefined } }),
-      new Promise((ok) => { prazo = setTimeout(() => ok(null), PRAZO_IA_MS); }),
-    ]);
-    if (!r || r.error || !r.data?.ok) return null;
-    if (iaNaoConhece(r.data.receita)) return { desconhecido: true };
-    return canonizarReceita(validarRespostaIA(r.data.receita, produto), nomesConhecidos());
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(prazo);
+  const desc = String(descricao || '').trim().slice(0, 160);
+  for (let i = 0; i < Math.max(1, tentativas); i += 1) {
+    let prazo;
+    let r;
+    try {
+      r = await Promise.race([
+        invocar('montar-receita', { body: { produto, nicho: nicho || undefined, descricao: desc || undefined } }),
+        new Promise((ok) => { prazo = setTimeout(() => ok(null), prazoMs); }),
+      ]);
+    } catch (_) {
+      r = null;
+    } finally {
+      clearTimeout(prazo);
+    }
+    // Rede/prazo (null) ou erro do client (5xx, fetch): tenta mais uma vez.
+    if (!r || r.error) continue;
+    if (!r.data?.ok) return null;
+    try {
+      if (iaNaoConhece(r.data.receita)) return { desconhecido: true };
+      return canonizarReceita(validarRespostaIA(r.data.receita, produto), nomesConhecidos());
+    } catch (_) {
+      return null;
+    }
   }
+  return null;
 }
 
 /**

@@ -498,8 +498,8 @@ test('cobra hoje: abaixo do custo de tudo vira prejuízo, em vermelho e com o m�
 });
 
 // ── Rodada 5: "Continuar" só com a resposta dada; Funcionário(s) ────────────
-test('pagamentoPodeSeguir: sem escolha não segue; tudo no Pix pede a taxa do Pix', () => {
-  assert.equal(H.pagamentoPodeSeguir({ cartao: 0.6 }).podeSeguir, false, 'nada tocado: 60% é só o desenho');
+test('pagamentoPodeSeguir: o que aparece marcado vale; tudo no Pix pede a taxa do Pix', () => {
+  assert.equal(H.pagamentoPodeSeguir({ cartao: 0.6 }).podeSeguir, true, 'A33: 60% já marcado conta como escolhido');
   assert.equal(H.pagamentoPodeSeguir({ cartao: 0.5 }, { editado: true }).podeSeguir, true);
   const pix = H.pagamentoPodeSeguir({ cartao: 0, taxaPix: 0 }, { editado: true });
   assert.equal(pix.podeSeguir, false, 'tudo no Pix sem responder a taxa');
@@ -518,11 +518,14 @@ test('impostoPodeSeguir: MEI com DAS, empresa com % escolhida, sem CNPJ direto',
   assert.equal(H.impostoPodeSeguir('nenhum'), true);
 });
 
-test('extrasPreenchidos: "Funcionário(s)" com encargos e o nome antigo cai nela', () => {
-  const f = H.CONTAS_SUGERIDAS.find((c) => c.descricao === 'Funcionário(s)');
+test('extrasPreenchidos: "Funcionários" com encargos e os nomes antigos caem nela', () => {
+  const f = H.CONTAS_SUGERIDAS.find((c) => c.descricao === 'Funcionários');
   assert.ok(f && /INSS/.test(f.dica) && /FGTS/.test(f.dica));
   const l = H.extrasPreenchidos([{ descricao: 'Funcionário ou ajudante', valor: 2000 }, { descricao: 'Aluguel da máquina', valor: 50 }]);
-  assert.equal(l.find((x) => x.descricao === 'Funcionário(s)').valor, 2000);
+  assert.equal(l.find((x) => x.descricao === 'Funcionários').valor, 2000);
+  const l2 = H.extrasPreenchidos([{ descricao: 'Funcionário(s)', valor: 1500 }]);
+  assert.equal(l2.find((x) => x.descricao === 'Funcionários').valor, 1500);
+  assert.equal(l2.length, H.CONTAS_SUGERIDAS.length, 'não duplica com o nome da rodada 5');
   assert.equal(l.filter((x) => /ajudante/.test(x.descricao)).length, 0, 'não duplica com o nome antigo');
   assert.ok(l.some((x) => x.descricao === 'Aluguel da máquina' && !x.sugerida));
 });

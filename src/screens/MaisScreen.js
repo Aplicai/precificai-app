@@ -171,7 +171,7 @@ export default function MaisScreen({ navigation }) {
   // Sessão 28.8 — Combos como recurso avançado opcional
   const [combosAvancado] = useFeatureFlag('modo_avancado_combos');
   // Feature flags SISTEMA (whitelist por email + toggle local de ativação).
-  // Item de menu Fluxo de Caixa + DRE só aparece se: tem o flag E ativou o toggle.
+  // Item de menu Fluxo de caixa + DRE só aparece se: tem o flag E ativou o toggle.
   const featureFlags = useFeatureFlags();
   const [dreActive] = usePersistedState('feature_dre_fluxo_caixa_active', false);
   const showDre = !!featureFlags.dreFluxoCaixa && !!dreActive;
@@ -202,7 +202,7 @@ export default function MaisScreen({ navigation }) {
     .filter((g) => flagOn(g.flag))
     .map((g) => {
       let items = g.items.filter((it) => !it.oculto && flagOn(it.flag) && (!it.desktopOnly || isDesktop));
-      // Feature beta: injeta "Fluxo de Caixa + DRE" no grupo Análise quando o
+      // Feature beta: injeta "Fluxo de caixa + DRE" no grupo Análise quando o
       // usuário tem o flag (whitelist por email) E ativou o toggle no Config.
       if (g.key === 'analise' && showDre) {
         items = [

@@ -184,6 +184,66 @@ export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
   return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))} com ${com})`, sinal, delta };
 }
 
+// ── "Quanto cada passo somou" (rodada 5, #6) ───────────────────────────
+// O selo do topo diz "+R$ X com <passo>": X = preço depois − preço antes de
+// responder aquele passo (mesma pilhaDoPreco). Os mesmos X ficam guardados
+// por passo (somados, se a pessoa volta e muda) e aparecem na "Ver a conta",
+// então o selo e a conta mostram os mesmos números.
+
+/** Grupo de cada passo na lista "quanto cada passo somou" (os da receita viram um só). */
+const GRUPO_SOMA = {
+  pedido: 'receita', receita: 'receita', custo: 'receita', rende: 'receita', precos: 'receita', receitaPronta: 'receita',
+  salario: 'salario', local: 'contas', aluguel: 'contas', contas: 'contas', mei: 'mei',
+  faturamento: 'faturamento', pagamento: 'pagamento', maquininha: 'pagamento', perdas: 'perdas', lucro: 'lucro',
+};
+const ROTULO_SOMA = {
+  receita: 'Ingredientes e embalagem',
+  salario: 'Seu salário',
+  contas: 'Contas do mês',
+  mei: 'Imposto',
+  faturamento: 'Vendas do mês',
+  pagamento: 'Cartão e Pix',
+  perdas: 'Perdas',
+  lucro: 'Lucro',
+};
+const ORDEM_SOMA = ['receita', 'salario', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro'];
+
+/** Diferença de preço em centavos (null = sem preço de um dos lados). */
+export function deltaDoPasso(precoAntes, precoDepois) {
+  const a = Math.round((Number(precoAntes) || 0) * 100);
+  const d = Math.round((Number(precoDepois) || 0) * 100);
+  return (d - a) / 100;
+}
+
+/** somas = { grupo: R$ } → nova cópia com `delta` somado ao grupo do `passo`. */
+export function somarPasso(somas, passo, delta) {
+  const g = GRUPO_SOMA[passo];
+  const out = { ...(somas && typeof somas === 'object' ? somas : {}) };
+  const d = Math.round((Number(delta) || 0) * 100);
+  if (!g || !d) return out;
+  out[g] = Math.round((Number(out[g]) || 0) * 100 + d) / 100;
+  return out;
+}
+
+/**
+ * Linhas da "Ver a conta": [{ chave, rotulo, valor }]. A 1ª (ingredientes e
+ * embalagem) é o preço menos o que os outros passos somaram, então a lista
+ * sempre fecha no preço. Passos que não mudaram nada ficam de fora.
+ * null quando só há a receita (nada para comparar).
+ */
+export function linhasQuantoSomou(somas, preco) {
+  const sm = somas && typeof somas === 'object' ? somas : {};
+  const total = Math.round((Number(preco) || 0) * 100);
+  if (!(total > 0)) return null;
+  const outros = ORDEM_SOMA.slice(1)
+    .map((g) => ({ chave: g, rotulo: ROTULO_SOMA[g], centavos: Math.round((Number(sm[g]) || 0) * 100) }))
+    .filter((l) => l.centavos !== 0);
+  if (!outros.length) return null;
+  const base = total - outros.reduce((a, l) => a + l.centavos, 0);
+  return [{ chave: 'receita', rotulo: ROTULO_SOMA.receita, centavos: base }, ...outros]
+    .map(({ chave, rotulo, centavos }) => ({ chave, rotulo, valor: centavos / 100 }));
+}
+
 /**
  * Aviso do preço muito acima do custo (rodada 4, #1): preço maior que 6× o
  * custo dos ingredientes e embalagem. → texto | null.
@@ -445,10 +505,11 @@ export function contasParaGravar(contas) {
 export const CONTAS_SUGERIDAS = [
   { descricao: 'Contador', dica: 'Mensalidade do escritório de contabilidade' },
   // A30: custo TOTAL de quem trabalha com você, não só o salário.
-  { descricao: 'Funcionário(s)', dica: 'O custo total de cada um no mês: salário + INSS + FGTS e outros encargos', antes: ['Funcionário ou ajudante'] },
+  // A25b: dica curta (cabia cortada) e sem o "(s)".
+  { descricao: 'Funcionários', dica: 'Custo total no mês: salário, INSS, FGTS e encargos', antes: ['Funcionário ou ajudante', 'Funcionário(s)'] },
   { descricao: 'Sistema ou aplicativo', dica: 'Cardápio online, app de pedidos, emissor de nota' },
   { descricao: 'Marketing e Instagram', dica: 'Anúncio, impulsionamento, quem cuida das redes' },
-  { descricao: 'Manutenção de equipamentos', dica: 'Conserto do forno, da batedeira, da geladeira' },
+  { descricao: 'Manutenção de equipamentos', dica: 'Conserto do forno, da geladeira e de outros aparelhos' },
   { descricao: 'Transporte e combustível', dica: 'Gasolina das entregas e das compras do mês' },
   { descricao: 'Produtos de limpeza', dica: 'Detergente, álcool, pano, luva' },
 ];
@@ -763,6 +824,28 @@ export function deveMostrarDicaRolagem({ alto, conteudo, y = 0, jaRolou = false,
  * dizem quase a mesma coisa. Com os dois, fica só o de preço alto.
  * avisosPilha = pilha.avisos (texto ou objeto). → string[]
  */
+/** Acima disso, a soma salário + contas + taxas + lucro vira aviso (A48: 70% assustava num preço normal). */
+export const LIMITE_AVISO_CONTA = 0.85;
+
+/** Aviso "Salário, contas, taxas e lucro já levam X%..." só acima de 85%. → texto | null. */
+export function avisoDaConta(pilha) {
+  const soma = Number(pilha?.percentuais?.soma) || 0;
+  if (!(soma > LIMITE_AVISO_CONTA)) return null;
+  return (Array.isArray(pilha?.avisos) ? pilha.avisos : []).map(textoDoAviso).find((t) => /já (levam|somam) [\d.,]+\s?%/.test(t)) || null;
+}
+
+/**
+ * Tela do lucro (A46): no máximo UM aviso amarelo. Ordem: preço alto (> 6×
+ * o custo); a soma acima de 85%; outro aviso da pilha (preço faltando etc.).
+ */
+export function avisoUnicoDoLucro(pilha, avisoAlto) {
+  if (avisoAlto) return { texto: avisoAlto, alto: true };
+  const conta = avisoDaConta(pilha);
+  if (conta) return { texto: conta, alto: false };
+  const outro = (Array.isArray(pilha?.avisos) ? pilha.avisos : []).map(textoDoAviso).find((t) => t && !/já (levam|somam) [\d.,]+\s?%/.test(t));
+  return outro ? { texto: outro, alto: false } : null;
+}
+
 export function avisosDoLucro(avisosPilha, avisoAlto) {
   const lista = (Array.isArray(avisosPilha) ? avisosPilha : []).map(textoDoAviso).filter(Boolean);
   if (!avisoAlto) return lista;
@@ -864,7 +947,9 @@ export function textoCobrando(cobrado, r, { porcao, produto, faturamento } = {})
  * pag = o que está na tela; editado = a pessoa mexeu agora; respondidoAntes = estado/Financeiro.
  */
 export function pagamentoPodeSeguir(pag, { editado = false, respondidoAntes = false } = {}) {
-  const escolheu = !!(editado || respondidoAntes);
+  // A33: a divisão que já aparece marcada (padrão do ramo) conta como escolhida.
+  const cartao0 = Number(pag?.cartao);
+  const escolheu = !!(editado || respondidoAntes || Number.isFinite(cartao0));
   const pixRespondido = !!(pag?.pixOk || (!editado && respondidoAntes));
   const cartao = Number(pag?.cartao);
   return { escolheu, pixRespondido, podeSeguir: escolheu && Number.isFinite(cartao) && (cartao > 0 || pixRespondido) };
@@ -874,6 +959,39 @@ export function pagamentoPodeSeguir(pag, { editado = false, respondidoAntes = fa
  * Imposto: MEI precisa do DAS (> 0); empresa, da porcentagem escolhida (entre
  * 0 e 50%, nunca preenchida sozinha); sem CNPJ segue direto. Sem escolha, não.
  */
+/**
+ * A35/A36: mexer na divisão cartão × Pix. A taxa do Pix respondida em "Tudo no
+ * Pix" não vale mais quando passa a ter cartão (a tela da maquininha pergunta
+ * de novo); com tudo no cartão não há Pix e a taxa zera.
+ */
+export function pagamentoAoMudar(pag, patch = {}) {
+  const novo = { ...(pag || {}), ...patch };
+  if (patch.cartao != null) {
+    const c = Number(patch.cartao);
+    const antes = Number(pag?.cartao);
+    if (c >= 1) { novo.taxaPix = 0; novo.pixOk = false; }
+    else if (c > 0 && !(antes > 0)) { novo.taxaPix = 0; novo.pixOk = false; }
+  }
+  return novo;
+}
+
+/** O que grava: com 100% no cartão a taxa do Pix é 0. */
+export function pagamentoParaGravar(pag) {
+  const cartao = Math.min(1, Math.max(0, Number(pag?.cartao) || 0));
+  return { cartao, taxaCartao: Number(pag?.taxaCartao) || 0, taxaPix: cartao >= 1 ? 0 : Math.max(0, Number(pag?.taxaPix) || 0) };
+}
+
+/** Texto embaixo da divisão (sem citar taxa do Pix antiga). */
+export function dicaDoPagamento(pag, { pixRespondido = false } = {}) {
+  const c = Number(pag?.cartao) || 0;
+  if (c <= 0) {
+    if (!pixRespondido) return 'Responda se a sua conta cobra taxa no Pix.';
+    return Number(pag?.taxaPix) > 0 ? 'Essa taxa entra no preço de cada venda.' : 'Sem cartão e sem taxa no Pix, não entra taxa nenhuma no preço.';
+  }
+  if (c >= 1) return 'Na próxima tela você diz quanto a maquininha cobra, em média.';
+  return 'Na próxima tela você diz quanto a maquininha cobra e se a sua conta cobra taxa no Pix.';
+}
+
 export function impostoPodeSeguir(cnpj, { das, perc } = {}) {
   if (cnpj === 'mei') return Number(das) > 0;
   if (cnpj === 'empresa') return perc != null && Number(perc) > 0 && Number(perc) < 0.5;

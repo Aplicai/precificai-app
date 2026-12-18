@@ -452,7 +452,7 @@ export default function DeliveryCombosScreen() {
         precoVendaAvulso = p ? safeNum(p.precoVenda) : 0;
       } else if (item.tipo === 'delivery_produto') {
         const dp = allDeliveryProdutos.find(x => x.id === item.item_id);
-        nome = dp ? dp.nome : 'Produto Delivery';
+        nome = dp ? dp.nome : 'Produto do delivery';
         dados = dp;
         precoVendaAvulso = dp ? safeNum(dp.precoVenda) : 0;
       } else if (item.tipo === 'materia_prima') {
@@ -1184,7 +1184,7 @@ export default function DeliveryCombosScreen() {
       {/* APP-38 — toast de sucesso */}
       {saveSuccessMsg && (
         <View
-          style={[styles.errorBanner, { backgroundColor: '#dcfce7', borderColor: '#16a34a' }]}
+          style={[styles.errorBanner, { backgroundColor: '#dcfce7', borderLeftColor: '#16a34a' }]}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
@@ -1340,7 +1340,7 @@ export default function DeliveryCombosScreen() {
                     </View>
                     <View style={styles.comboResumoCell}>
                       <Text style={styles.comboResumoCellLabel}>Preço sugerido</Text>
-                      <Text style={[styles.comboResumoCellValue, { color: colors.textSecondary }]}>{formatCurrency(precoSugerido)}</Text>
+                      <Text style={styles.comboResumoCellValue}>{formatCurrency(precoSugerido)}</Text>
                       {podeUsarSugerido && (
                         <TouchableOpacity
                           onPress={usarPrecoSugerido}
@@ -1379,7 +1379,7 @@ export default function DeliveryCombosScreen() {
                 <View style={styles.comboResumo}>
                   {/* Rodada 5 (H30/H31): "lucro do combo" explicado numa frase,
                       sem "sobra líquida" nem "margem líq.". */}
-                  <View style={styles.comboResumoHeader}>
+                  <View style={[styles.comboResumoHeader, { justifyContent: 'space-between' }]}>
                     <Text style={styles.comboResumoTitle}>Lucro do combo</Text>
                     <Text style={[styles.comboResumoValor, { color: lucroCombo >= 0 ? colors.primary : colors.error }]}>
                       {precoVendaModal > 0 ? formatCurrency(lucroCombo) : '\u2014'}
@@ -1387,7 +1387,7 @@ export default function DeliveryCombosScreen() {
                   </View>
                   <Text style={styles.comboResumoFrase}>
                     {!(precoVendaModal > 0)
-                      ? 'Coloque o preço de venda para ver quanto sobra para você em cada combo.'
+                      ? 'Coloque o preço de venda para ver quanto você lucra em cada combo.'
                       : lucroCombo >= 0
                         ? `Vendendo por ${formatCurrency(precoVendaModal)}, você ganha ${formatCurrency(lucroCombo)} em cada combo, depois de pagar ingredientes, contas e taxas.`
                         : `Vendendo por ${formatCurrency(precoVendaModal)}, você perde ${formatCurrency(Math.abs(lucroCombo))} em cada combo depois de pagar ingredientes, contas e taxas.`}
@@ -2100,8 +2100,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: fontFamily.medium,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
     marginBottom: 2,
   },
   comboCardV2MetricValue: {
@@ -2489,8 +2487,6 @@ const styles = StyleSheet.create({
     fontSize: fonts.small, fontWeight: '700', fontFamily: fontFamily.bold,
     color: colors.text,
     marginTop: spacing.md, marginBottom: spacing.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   emptyItemsText: {
     textAlign: 'center', color: colors.textSecondary, fontSize: fonts.regular,
@@ -2760,7 +2756,7 @@ const styles = StyleSheet.create({
   comboResumoHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 6,
     marginBottom: 4,
   },
@@ -2781,9 +2777,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   comboResumoCellLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     marginBottom: 2,
   },

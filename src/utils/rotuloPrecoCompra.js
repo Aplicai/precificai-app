@@ -20,9 +20,23 @@ export function quantidadeDoPreco(item) {
   return `${formatarNumeroCampo(qtd)} ${unidadeCurta(item.unidade_medida, qtd)}`;
 }
 
-/** Rótulo do preço: "Valor pago por 1 kg", "Preço do pacote com 100 unidades". */
+/**
+ * Rodada 5 (D12): "1000 g" / "1 kg" vira "kg"; "1000 ml" / "1 L" vira "litro".
+ * Outras quantidades seguem com o número ("395 g").
+ */
+function quantidadeRedonda(item) {
+  const qtd = item.aba === 'embalagens' ? safeNum(item.quantidade) : safeNum(item.quantidade_bruta);
+  const u = String(item.unidade_medida || '').trim().toLowerCase();
+  if ((u === 'g' && qtd === 1000) || (u === 'kg' && qtd === 1)) return 'kg';
+  if ((u === 'ml' && qtd === 1000) || ((u === 'l' || u === 'litro' || u === 'litros') && qtd === 1)) return 'litro';
+  return null;
+}
+
+/** Rótulo do preço: "Valor pago por kg", "Valor pago por 395 g", "Preço do pacote com 100 unidades". */
 export function rotuloDoPreco(item) {
   const aba = item?.aba;
+  const redonda = aba === 'insumos' && item ? quantidadeRedonda(item) : null;
+  if (redonda) return `Valor pago por ${redonda}`;
   const qtd = quantidadeDoPreco(item);
   if (aba === 'insumos') return qtd ? `Valor pago por ${qtd}` : 'Valor pago';
   if (aba === 'embalagens') return qtd ? `Preço do pacote com ${qtd}` : 'Preço da embalagem';

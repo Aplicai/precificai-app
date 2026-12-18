@@ -423,7 +423,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   // Dynamic title
   useEffect(() => {
-    navigation.setOptions({ title: editId ? (form.nome || 'Ficha Técnica') : 'Nova Ficha Técnica' });
+    navigation.setOptions({ title: editId ? (form.nome || 'Ficha técnica') : 'Nova ficha técnica' });
   }, [editId, form.nome]);
 
   useFocusEffect(
@@ -1265,7 +1265,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       console.error('[ProdutoForm.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
-      titulo: 'Excluir Produto',
+      titulo: 'Excluir produto',
       nome: form.nome,
       mensagemExtra,
       onConfirm: async () => {
@@ -1464,7 +1464,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   {custoUnitario <= 0 ? 'Sugerir preço (adicione custos)' : 'Sugerir preço'}
                 </Text>
               </TouchableOpacity>
-              {/* Sessão 26: Simulador como ação contextual da Ficha Técnica */}
+              {/* Sessão 26: Simulador como ação contextual da Ficha técnica */}
               <TouchableOpacity
                 style={styles.simuladorBtn}
                 onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador', initial: false })}
@@ -1858,7 +1858,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         {showInfoAdicionais && (
         <Card title="Delivery" style={{ marginTop: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
-            <Text style={{ fontSize: fonts.regular, color: colors.text, fontFamily: fontFamily.medium }}>Vende no delivery?</Text>
+            <Text style={{ fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.medium }}>Vende no delivery?</Text>
             <Switch
               value={deliveryOn}
               onValueChange={setDeliveryOn}
@@ -2037,10 +2037,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
         )}
         {showInfoAdicionais && (
           <Card title="Validade e preparo" style={{ marginTop: spacing.sm }}>
-            <Text style={styles.subSectionTitle}>Validade</Text>
-            <InputField label="Validade: quantos dias o produto dura" value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" style={{ maxWidth: 120 }} />
+            {/* Rodada 5 (E07): um nível de título só (o do cartão); rótulos
+                simples e o campo de dias na mesma linha do rótulo. */}
+            <View style={styles.validadeLinha}>
+              <Text style={styles.validadeRotulo}>Validade (quantos dias o produto dura)</Text>
+              <InputField value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" style={{ width: 96, marginBottom: 0 }} />
+            </View>
 
-            <Text style={[styles.subSectionTitle, { marginTop: spacing.md }]}>Como conservar</Text>
+            <Text style={[styles.subSectionTitle, { marginTop: spacing.sm }]}>Como conservar</Text>
             {CONSERVACAO_OPCOES.map(opt => (
               <View key={opt.key} style={styles.conservBlock}>
                 <Pressable
@@ -2080,7 +2084,6 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
             <View style={styles.separator} />
 
-            <Text style={styles.subSectionTitle}>Modo de preparo e observações</Text>
             <InputField label="Modo de preparo" value={form.modo_preparo} onChangeText={(v) => setForm(p => ({ ...p, modo_preparo: v }))} multiline numberOfLines={4} placeholder="Descreva os passos..." />
             <InputField label="Observações" value={form.observacoes} onChangeText={(v) => setForm(p => ({ ...p, observacoes: v }))} multiline numberOfLines={3} />
           </Card>
@@ -2686,7 +2689,10 @@ const styles = StyleSheet.create({
   custoTotal: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: spacing.xs, paddingTop: spacing.sm },
   custoTotalText: { fontSize: fonts.regular, fontWeight: '700', color: colors.primary },
   separator: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
-  subSectionTitle: { fontSize: fonts.regular, fontWeight: '700', color: colors.primary, marginBottom: spacing.sm, marginTop: spacing.xs },
+  // Rodada 5 (E07): rótulo simples (não um segundo título) dentro do cartão.
+  subSectionTitle: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: spacing.xs },
+  validadeLinha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  validadeRotulo: { flex: 1, fontSize: 14, lineHeight: 19, fontFamily: fontFamily.medium, color: colors.text },
 
   // Result grid (executive summary)
   resultGrid: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
@@ -2754,23 +2760,23 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05, shadowRadius: 1,
   },
   collapsibleIcon: { fontSize: 12, color: colors.primary, marginRight: spacing.sm, width: 16 },
-  collapsibleText: { fontSize: fonts.regular, fontWeight: '700', color: colors.text, flex: 1 },
-  collapsibleOpcional: { fontSize: fonts.tiny, fontWeight: '400', color: colors.textSecondary },
+  collapsibleText: { fontSize: compact.sectionTitle, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, flex: 1 },
+  collapsibleOpcional: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
 
   // Conservação
-  conservBlock: { marginBottom: spacing.sm },
+  conservBlock: { marginBottom: 6 },
   conservToggle: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.sm,
+    minHeight: 40, paddingVertical: 6, paddingHorizontal: spacing.sm,
     backgroundColor: colors.inputBg, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
   },
   conservToggleAtivo: { backgroundColor: colors.primary + '15', borderColor: colors.primary },
-  conservLabel: { fontSize: fonts.regular, color: colors.text, flex: 1, fontWeight: '600' },
+  conservLabel: { fontSize: 14, fontFamily: fontFamily.medium, color: colors.text, flex: 1, fontWeight: '500' },
   conservLabelAtivo: { color: colors.primary },
   conservCheck: { fontSize: 18, color: colors.primary, fontWeight: '700', width: 24, textAlign: 'center' },
   conservCheckbox: {
-    width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.border,
+    width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: colors.border,
     backgroundColor: colors.inputBg, alignItems: 'center', justifyContent: 'center',
   },
   conservCheckboxAtivo: { backgroundColor: colors.primary, borderColor: colors.primary },

@@ -13,16 +13,16 @@ import { parseDecimalBR, parseMoneyBR, formatNumberBR } from '../../utils/calcul
 export const WIZARD_STEPS = [
   {
     key: 'lucro',
-    titulo: 'De cada R$ 100 que você vende, quanto quer que sobre pra você?',
-    ajuda: 'Digite em %. É o que fica no seu bolso depois de pagar tudo.',
-    exemplo: 'Ex.: 20% → em R$ 100 vendidos, sobram R$ 20.',
-    pendente: 'Diga quanto quer que sobre de cada R$ 100 para continuar.',
+    titulo: 'De cada R$ 100 que você vende, quanto quer de lucro?',
+    ajuda: 'Digite em %. É o lucro do negócio, depois de pagar tudo, inclusive o seu salário.',
+    exemplo: 'Ex.: 15% → em R$ 100 vendidos, R$ 15 de lucro.',
+    pendente: 'Diga quanto quer de lucro em cada R$ 100 para continuar.',
   },
   {
     key: 'faturamento',
     titulo: 'Quanto o seu negócio vende por mês, mais ou menos?',
     ajuda: 'Some tudo o que você vende num mês comum. Não precisa ser exato.',
-    exemplo: 'Ex.: uma padaria de bairro recebe uns R$ 15.000 por mês.',
+    exemplo: 'Ex.: quem vende uns 30 pedidos de R$ 50 por semana recebe cerca de R$ 6.000 por mês.',
     pendente: 'Diga quanto entra por mês, mais ou menos, para continuar.',
   },
   {
@@ -42,15 +42,15 @@ export const WIZARD_STEPS = [
 ];
 
 /**
- * Exemplo ao vivo da margem em reais: "Em R$ 100 vendidos, sobram R$ 20".
+ * Exemplo ao vivo da margem em reais: "Em R$ 100 vendidos, R$ 20 de lucro".
  * Recebe o texto do input (PT-BR). Inválido/zero → '' (nada a mostrar).
  */
 export function exemploMargemEmReais(str) {
   const r = validarLucroInput(str);
   if (!r.ok || !(r.valor > 0)) return '';
-  const sobra = Math.round(r.valor * 100 * 100) / 100;
-  const txt = Number.isInteger(sobra) ? String(sobra) : formatNumberBR(sobra, 2);
-  return `Em R$ 100 vendidos, sobram R$ ${txt}`;
+  const lucro = Math.round(r.valor * 100 * 100) / 100;
+  const txt = Number.isInteger(lucro) ? String(lucro) : formatNumberBR(lucro, 2);
+  return `Em R$ 100 vendidos, R$ ${txt} de lucro`;
 }
 
 export const SUGESTOES_LUCRO = [10, 20, 30];

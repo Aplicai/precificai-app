@@ -87,7 +87,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
     if (!hasFeature('relatorio_insumos')) {
       setUpgradeModal({
         requiredPlan: 'pro',
-        title: 'Relatório de Ingredientes é um recurso Pro',
+        title: 'Relatório de ingredientes é um recurso Pro',
         message: 'Ver o relatório é grátis. Para corrigir os ingredientes direto daqui, assine:',
         highlights: ['Relatório de ingredientes completo', 'Delivery, Lista de compras, PDF e mais'],
       });
@@ -309,7 +309,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
         <ProPreviewBanner
           feature="relatorio_insumos"
-          tela="Relatório de Ingredientes"
+          tela="Relatório de ingredientes"
           acao="corrigir os ingredientes direto daqui"
           style={{ marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm }}
         />
@@ -321,7 +321,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               <Icon name="bar-chart-2" size={22} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Relatório de Ingredientes</Text>
+              <Text style={styles.title}>Relatório de ingredientes</Text>
               <Text style={styles.subtitle}>
                 {pendencias > 0
                   ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`

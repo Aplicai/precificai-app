@@ -405,9 +405,9 @@ export default function MatrizBCGScreen({ navigation }) {
     if (!hasFeature('ranking_bcg')) {
       setUpgradeModal({
         requiredPlan: 'pro',
-        title: 'Ranking de Produtos é um recurso Pro',
+        title: 'Ranking de produtos é um recurso Pro',
         message: 'Ver o ranking é grátis. Para abrir e ajustar cada produto a partir dele, assine:',
-        highlights: ['Ranking de Produtos', 'Delivery, Lista de compras, Relatórios e PDF'],
+        highlights: ['Ranking de produtos', 'Delivery, Lista de compras, Relatórios e PDF'],
       });
       return;
     }
@@ -513,7 +513,7 @@ export default function MatrizBCGScreen({ navigation }) {
     >
       <ProPreviewBanner
         feature="ranking_bcg"
-        tela="Ranking de Produtos"
+        tela="Ranking de produtos"
         acao="abrir e ajustar cada produto a partir do ranking"
         style={{ marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm }}
       />
@@ -548,7 +548,7 @@ export default function MatrizBCGScreen({ navigation }) {
       {/* Step 1: Header */}
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {/* Sprint 1 Q4 — "Ranking de Produtos" no header (linguagem clara). */}
+          {/* Sprint 1 Q4 — "Ranking de produtos" no header (linguagem clara). */}
           {/* Rodada 5 (H41): o título já está na barra; aqui fica só a frase. */}
           <Text style={[styles.subtitle, { marginTop: 0, flexShrink: 1 }]}>
             Com base nas vendas do mês passado, que já fechou.

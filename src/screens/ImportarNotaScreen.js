@@ -23,7 +23,7 @@ import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calculations';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import {
-  interpretarItemNota, sugerirCorrespondencia, textoVariacao, planoAtualizacaoInsumo,
+  interpretarItemNota, sugerirCorrespondencia, textoVariacao, textoAntesDepois, planoAtualizacaoInsumo,
   planoAtualizacaoEmbalagem, unidadeDoApp,
   agruparLinhasNota, decidirAcaoInicial, aplicarCriarTodos, contarNovosParaCriar, LIMITE_VARIACAO,
   montarLinhasRevisao,
@@ -70,7 +70,7 @@ function textoAcao(linha, plano) {
   const a = linha.acao;
   const p = plano || linha.plano;
   const comPreco = (nome) => (p && p.ok && p.antigo != null
-    ? `${nome} (${formatCurrency(p.antigo)} → ${formatCurrency(p.novo)}, ${textoVariacao(p.pct)})`
+    ? `${nome} (${textoAntesDepois(p.antigo, p.novoExato ?? p.novo)}, ${textoVariacao(p.pct)})`
     : nome);
   if (a.tipo === 'ignorar' && linha.motivo === 'variacao' && linha.alvoSugerido) {
     return `Confira a quantidade: atualizar ${comPreco(linha.alvoSugerido.nome)}`;

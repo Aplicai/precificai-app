@@ -640,7 +640,7 @@ function LojasSection({ userId }) {
           <Icon name="home" size={18} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={lojasStyles.title}>Minhas Lojas</Text>
+          <Text style={lojasStyles.title}>Minhas lojas</Text>
           <Text style={lojasStyles.subtitle}>Cadastre suas unidades e escolha a que você está usando agora</Text>
         </View>
       </View>

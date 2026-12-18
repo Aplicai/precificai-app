@@ -100,7 +100,8 @@ import {
   fmtReais, fmtPerc, rotuloCompra, estadoInicial, retomada, textoDoAviso,
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
-  seloDoPasso, avisoPrecoAlto, avisosDoLucro, pagamentoPodeSeguir, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
+  seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
+  somarPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -206,12 +207,12 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
 }
 
 // A30/A33: borda verde só no campo em foco (antes todo campo preenchido parecia "em edição").
-function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo }) {
+function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = false }) {
   const [foco, setFoco] = useState(false);
   return (
-    <View style={[s.campoDin, foco && s.campoFoco]}>
+    <View style={[s.campoDin, foco && s.campoFoco, encolhe && { alignSelf: 'auto', flexShrink: 1, minWidth: 0 }]}>
       <Text style={s.campoDinRS}>R$</Text>
-      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} />
+      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} />
       {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
     </View>
   );
@@ -483,7 +484,17 @@ export default function EntradaScreen({ navigation, route }) {
   // Parece receita base ("massa de brigadeiro"): { pedido, item, e } enquanto a pessoa escolhe o caminho.
   const [base, setBase] = useState(null);
   // Rodada 5 (C10): produto que a IA não conhece ("Tchó Tchó"): a pessoa descreve.
-  const [descricaoTxt, setDescricaoTxt] = useState('');
+  const [descricaoTxt, setDescricaoTxtRaw] = useState('');
+  // C16: o que a pessoa escreveu em "O que vai no X?" fica guardado por produto
+  // (voltar e montar de novo não perde o texto).
+  const descricoesRef = useRef({});
+  const descricaoChaveRef = useRef('');
+  const setDescricaoTxt = (v) => {
+    setDescricaoTxtRaw(v);
+    if (descricaoChaveRef.current) descricoesRef.current[descricaoChaveRef.current] = v;
+  };
+  // C14/C15: lista "Salvei N produtos" do cardápio, para o ‹ da receita voltar a ela.
+  const cardapioSalvosRef = useRef(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
   const [resultado, setResultado] = useState(null);
@@ -498,6 +509,13 @@ export default function EntradaScreen({ navigation, route }) {
   const [cardapio, setCardapio] = useState(null);
   const [fonteCardapio, setFonteCardapio] = useState(false); // janela câmera / galeria / arquivo
   const leituraRef = useRef(0);
+  // C04: erro da leitura do cardápio no topo, com "Tentar de novo" (mesmo arquivo).
+  const [erroLeitura, setErroLeitura] = useState(null);
+  const arqCardapioRef = useRef(null);
+  useEffect(() => { setErroLeitura(null); }, [passo]);
+  useEffect(() => {
+    if (erroLeitura) { try { scrollRef.current?.scrollTo({ y: 0, animated: true }); } catch (_) {} }
+  }, [erroLeitura]);
   const autoRef = useRef(false);
   const salvandoPrecoRef = useRef(false);
   // Veio do cardápio (params) no fluxo completo: não grava progresso parcial
@@ -673,8 +691,21 @@ export default function EntradaScreen({ navigation, route }) {
     // menos o preço com que a pessoa chegou nesta tela (precoTelaRef), os dois
     // da pilha do estado atual. Ir e voltar sem mudar nada dá "igual ao de antes".
     const l = origem && !pn.bloqueado && !primeiraDoProximo ? seloDoPasso(origem, e, pilhaSegura, precoTelaRef.current) : null;
-    setEntrou(l ? { id: Date.now(), texto: l.texto, sinal: l.sinal } : null);
-    precoTelaRef.current = novo;
+    setEntrou(l ? { id: Date.now(), texto: l.texto, sinal: l.sinal, preco: novo } : null);
+    if (!pn.bloqueado) precoTelaRef.current = novo;
+  }
+
+  /**
+   * Rodada 5 (#6): o quanto a tela que a pessoa está deixando (`deixando`)
+   * mudou o preço vai para _ui.somas (mesmo X do selo), que a "Ver a conta"
+   * mostra em "Quanto cada passo somou".
+   */
+  function comSomaDoPasso(e, deixando) {
+    const pn = pilhaSegura(e);
+    if (pn.bloqueado || !(precoTelaRef.current > 0)) return e;
+    const delta = deltaDoPasso(precoTelaRef.current, pn.preco);
+    if (!delta) return e;
+    return { ...e, _ui: { ...(e._ui || {}), somas: somarPasso(e._ui?.somas, deixando, delta) } };
   }
 
   /** "Role para ver mais": só com conteúdo abaixo da dobra e antes de a pessoa rolar esta tela. */
@@ -689,7 +720,7 @@ export default function EntradaScreen({ navigation, route }) {
   function irPara(p, e = estado, origem = null) {
     // Contas do mês (rodada 4): vêm zeradas (ou com o valor que a conta já tinha); a pessoa preenche as que tem.
     const base = p === 'contas' ? { ...e, contas: contasPreenchidas(e.contas, {}, e._ui?.atual || null) } : e;
-    const novo = { ...base, _ui: { ...(base._ui || {}), passo: p } };
+    const novo = comSomaDoPasso({ ...base, _ui: { ...(base._ui || {}), passo: p } }, passo);
     anotarEntrou(novo, origem);
     setEstado(novo);
     setPasso(p);
@@ -727,7 +758,23 @@ export default function EntradaScreen({ navigation, route }) {
   function voltar() {
     clearTimeout(avancoRef.current);
     setEntrou(null);
-    if (edit) { setEdit(null); return; }
+    // C14: na receita vazia (pessoa vai colocar os ingredientes), o ‹ volta de
+    // verdade em vez de só fechar a edição.
+    const receitaVazia = passo === 'receita' && !(estado.receita?.ingredientes || []).length;
+    if (edit && !(edit.ajustar && receitaVazia)) { setEdit(null); return; }
+    if (edit) setEdit(null);
+    // C14/C15: item do cardápio: o ‹ da receita (ou do "O que vai no X?") volta
+    // para a lista "Salvei N produtos", sem perder o contexto do cardápio.
+    const doCardapio = cardapioSalvosRef.current && ui.itemCardapio?.produtoId
+      && ((passo === 'pedido' && base?.descrever) || (passoAnterior(passo, estado, modo) === 'pedido'));
+    if (doCardapio) {
+      buscaRef.current += 1;
+      setBase(null);
+      setMsg(null);
+      setCardapio(cardapioSalvosRef.current);
+      setPasso('pedido');
+      return;
+    }
     if (passo === 'pedido' && base) { setBase(null); return; }
     if (passo === 'pedido' && cardapio) {
       // Veio de "Importar cardápio" (Produtos): voltar da escolha do arquivo volta para o app.
@@ -840,7 +887,10 @@ export default function EntradaScreen({ navigation, route }) {
     if (generica && !descricao) {
       trackEvent('EntradaDescrever', { content_name: t.slice(0, 60) });
       setEstado(e0);
-      setDescricaoTxt(item?.descricao || '');
+      // C10: a descrição do cardápio ("prato-assinatura da casa") não diz o que
+      // vai no prato: campo vazio, com ela só como dica acima do campo.
+      descricaoChaveRef.current = normTexto(t);
+      setDescricaoTxtRaw(descricoesRef.current[descricaoChaveRef.current] || '');
       setBase({ descrever: true, pedido: t, item });
       setPasso('pedido');
       return;
@@ -979,9 +1029,18 @@ export default function EntradaScreen({ navigation, route }) {
       return;
     }
     if (!arq) return;
+    arqCardapioRef.current = arq;
+    await enviarCardapio(arq);
+  }
+
+  /** Manda o arquivo para a IA (também o "Tentar de novo" do erro, com o mesmo arquivo). */
+  async function enviarCardapio(arq) {
+    setErro(null);
+    setErroLeitura(null);
+    if (!arq) return;
     const id = ++leituraRef.current;
     // Veio da tela "Importe seu cardápio": erro de leitura volta para ela, não para "O que você vende?".
-    const voltaPara = cardapio?.etapa === 'escolher' ? { etapa: 'escolher' } : null;
+    const voltaPara = cardapio?.etapa === 'escolher' || cardapio?.voltaPara ? { etapa: 'escolher' } : null;
     setCardapio({ etapa: 'lendo', voltaPara });
     trackEvent('CardapioEnviado', { content_name: arq.mime });
     const inicio = Date.now();
@@ -991,12 +1050,12 @@ export default function EntradaScreen({ navigation, route }) {
     if (id !== leituraRef.current) return;
     if (!r || !r.ok) {
       setCardapio(voltaPara);
-      setErro(mensagemErroCardapio(r?.error, r?.motivo));
+      setErroLeitura({ texto: mensagemErroCardapio(r?.error, r?.motivo), repetir: r?.error === 'rede' || r?.error === 'ia' || r?.error === 'erro' });
       trackEvent('CardapioErro', { content_name: String(r?.motivo || r?.error || 'erro') });
       return;
     }
     const itens = normalizarItensCardapio(r.itens).map((it) => ({ ...it, nicho: r.nicho || null }));
-    if (!itens.length) { setCardapio(voltaPara); setErro(mensagemErroCardapio('vazio')); return; }
+    if (!itens.length) { setCardapio(voltaPara); setErroLeitura({ texto: mensagemErroCardapio('vazio'), repetir: false }); return; }
     const marcados = {};
     itens.forEach((it) => { if (!it.duvidoso) marcados[it.id] = true; });
     trackEvent('CardapioLido', { value: itens.length });
@@ -1057,6 +1116,7 @@ export default function EntradaScreen({ navigation, route }) {
   function calcularDoCardapio(prod) {
     const item = { ...itemDoProduto({ id: prod.produtoId, nome: prod.nome, preco_venda: prod.preco }), descricao: prod.descricao || null };
     trackEvent('CardapioPrimeiro', { value: 1 });
+    if (cardapio?.etapa === 'salvos') cardapioSalvosRef.current = cardapio;
     setCardapio(null);
     buscar(item.pedido, item);
   }
@@ -1161,11 +1221,14 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   // ── Gravação final ────────────────────────────────────────────────────
-  async function finalizar(e) {
+  async function finalizar(e0) {
     if (salvandoRef.current) return;
     // Virou só leitura no meio (o teste acabou): cartão de assinar, sem erro de gravação.
-    if (!exigirEscrita()) { setEstado(e); setLeitura(true); return; }
-    const p = pilhaSegura(e);
+    if (!exigirEscrita()) { setEstado(e0); setLeitura(true); return; }
+    const p = pilhaSegura(e0);
+    // #6: a última resposta (o lucro) também entra em "Quanto cada passo somou".
+    const e = comSomaDoPasso(e0, passo);
+    if (!p.bloqueado && Number(p.preco) > 0) precoTelaRef.current = Number(p.preco);
     if (p.bloqueado || !(Number(p.preco) > 0) || !Number.isFinite(Number(p.preco))) {
       setEstado(e);
       const aviso = (p.avisos || []).map(textoDoAviso).find(Boolean);
@@ -1257,7 +1320,8 @@ export default function EntradaScreen({ navigation, route }) {
         avisoAlto: avisoPrecoAlto(pFinal),
         // A65: na tela do lucro fica o aviso do preço alto; o da soma (salário,
         // contas, taxas e lucro já levam X%) aparece aqui no resultado.
-        avisoConta: (pFinal.avisos || []).map(textoDoAviso).find((t) => /já (levam|somam) [\d.,]+\s?%/.test(t)) || null,
+        // A48: só acima de 85% (com 70% aparecia num preço normal).
+        avisoConta: avisoDaConta(pFinal),
       });
       setPasso('resultado');
     } catch (err) {
@@ -1364,6 +1428,9 @@ export default function EntradaScreen({ navigation, route }) {
       corpo: (
         <>
           <Pergunta titulo={`O que vai no ${nome}?`} sub="Não conheço esse nome, então conte em poucas palavras o que vai nele e a IA monta a receita a partir disso." />
+          {base?.item?.descricao ? (
+            <Text style={s.dicaCardapio} numberOfLines={3}>No cardápio: “{String(base.item.descricao).trim()}”</Text>
+          ) : null}
           <View style={s.caixaTexto}>
             <TextInput
               style={s.textoGrande}
@@ -1467,7 +1534,8 @@ export default function EntradaScreen({ navigation, route }) {
         corpo: (
           <>
             <View style={{ alignItems: 'center', marginBottom: 4 }}>
-              <View style={s.trofeu}><Icon name="check" size={22} color={VERDE_ESC} duotone={false} /></View>
+              {/* C09: igual às outras comemorações (círculo verde, ícone branco). */}
+              <View style={s.festaIcone}><Icon name="check" size={22} color="#fff" duotone={false} /></View>
             </View>
             <Pergunta titulo={titulo} sub={sub} />
             {faltam.length && onde.length > 1 ? <Text style={[s.dica, { marginTop: 8 }]}>{`${onde.slice(1).join(', ').replace(/^./, (x) => x.toUpperCase())}.`}</Text> : null}
@@ -1865,14 +1933,15 @@ export default function EntradaScreen({ navigation, route }) {
             ) : (
               <View style={{ marginTop: 14, gap: 10 }}>
                 <Text style={s.rotuloCampo}>{emb ? 'Quanto você paga no pacote?' : `Quanto você paga e em que quantidade de ${String(item.nome || '').toLowerCase()}`}</Text>
-                <View style={s.porLinha}>
-                  <View>
-                    <CampoDinheiro valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
+                {/* A09: tudo numa linha só (o chip "g" quebrava sozinho); o campo do R$ encolhe. */}
+                <View style={[s.porLinha, { flexWrap: 'nowrap', gap: 6 }]}>
+                  <View style={{ flexShrink: 1, minWidth: 0 }}>
+                    <CampoDinheiro encolhe valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
                   </View>
                   <Text style={s.porTexto}>{emb ? 'com' : 'por'}</Text>
-                  <CampoNumero style={s.porInput} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x })} accessibilityLabel="Quantidade que vem nesse preço" />
+                  <CampoNumero style={[s.porInput, { width: 52 }]} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x })} accessibilityLabel="Quantidade que vem nesse preço" />
                   {opcoesUn.length > 1 ? opcoesUn.map((u) => (
-                    <Pressable key={u} onPress={() => setEdit({ ...ed, un: u })} style={[s.unChip, ed.un === u && s.unChipOn]} accessibilityRole="button" accessibilityState={{ selected: ed.un === u }}>
+                    <Pressable key={u} onPress={() => setEdit({ ...ed, un: u })} style={[s.unChip, { minWidth: 34, paddingHorizontal: 8, flexShrink: 0 }, ed.un === u && s.unChipOn]} accessibilityRole="button" accessibilityState={{ selected: ed.un === u }}>
                       <Text style={[s.unChipTexto, ed.un === u && { color: '#fff' }]}>{u}</Text>
                     </Pressable>
                   )) : <Text style={s.porTexto}>{Number(ed.qtd) === 1 ? 'unidade' : 'unidades'}</Text>}
@@ -2165,7 +2234,7 @@ export default function EntradaScreen({ navigation, route }) {
         <View style={s.contaLinha}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.contaNome} numberOfLines={2}>{titulo}</Text>
-            {nota ? <Text style={s.contaNota} numberOfLines={2}>{nota}</Text> : null}
+            {nota ? <Text style={s.contaNota} numberOfLines={4}>{nota}</Text> : null}
           </View>
           <CampoConta valor={valor} onValor={onValor} titulo={titulo} />
           {onTirar ? (
@@ -2369,14 +2438,15 @@ export default function EntradaScreen({ navigation, route }) {
     const dupTaxas = taxasDuplicadas(atual);
     const { base, seu } = pagamentoAtual();
     const pag = edit?.pag || base;
-    const mudar = (patch) => setEdit({ pag: { ...pag, ...patch } });
+    // A35/A36: sair de "Tudo no Pix" (ou ir para tudo no cartão) zera a taxa do Pix antiga.
+    const mudar = (patch) => setEdit({ pag: pagamentoAoMudar(pag, patch) });
     const r3 = (x) => Math.round(x * 1000) / 1000;
     const pct = Math.round(pag.cartao * 100);
     // A46: Continuar só depois de a pessoa escolher (ou já ter respondido antes);
     // em "Tudo no Pix", também a pergunta da taxa do Pix.
     const { escolheu, pixRespondido, podeSeguir } = pagamentoPodeSeguir(pag, { editado: !!edit?.pag, respondidoAntes: !!(estado.pagamento || seu) });
     const seguir = () => {
-      const p = { cartao: pag.cartao, taxaCartao: pag.taxaCartao, taxaPix: pag.taxaPix };
+      const p = pagamentoParaGravar(pag);
       avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) });
     };
     return {
@@ -2417,13 +2487,7 @@ export default function EntradaScreen({ navigation, route }) {
             </>
           ) : null}
           <Text style={[s.dica, { marginTop: 14 }]}>
-            {!escolheu ? 'Toque numa opção ou ajuste no − e no +.'
-              : pag.cartao === 0
-              ? (!pixRespondido ? 'Responda se a sua conta cobra taxa no Pix.' : pag.taxaPix > 0 ? 'Essa taxa entra no preço de cada venda.' : 'Sem cartão e sem taxa no Pix, não entra taxa nenhuma no preço.')
-              // A49: a taxa do Pix marcada em "Tudo no Pix" continua valendo; a próxima tela mostra e deixa mudar.
-              : pag.taxaPix > 0
-                ? `Na próxima tela você diz quanto a maquininha cobra e confere a taxa de ${fmtPerc(pag.taxaPix)} no Pix que você marcou.`
-                : 'Na próxima tela você diz quanto a maquininha cobra, em média.'}
+            {escolheu ? dicaDoPagamento(pag, { pixRespondido }) : ''}
             {seu && !estado.pagamento && !edit?.pag ? ' (Sua resposta de antes.)' : ''}
           </Text>
         </>
@@ -2442,11 +2506,11 @@ export default function EntradaScreen({ navigation, route }) {
     const pag = edit?.pag || base;
     const mudar = (patch) => setEdit({ pag: { ...pag, ...patch } });
     const r3 = (x) => Math.round(x * 1000) / 1000;
-    const temPix = pag.cartao < 1;
-    const media = taxaEfetiva(pag);
+    const temPix = pag.cartao > 0 && pag.cartao < 1;
+    const media = taxaEfetiva(pagamentoParaGravar(pag));
     const pct = Math.round(pag.cartao * 100);
     const seguir = () => {
-      const p = { cartao: pag.cartao, taxaCartao: pag.taxaCartao, taxaPix: temPix ? pag.taxaPix : 0 };
+      const p = pagamentoParaGravar({ ...pag, taxaPix: temPix ? pag.taxaPix : 0 });
       avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) });
     };
     return {
@@ -2474,7 +2538,7 @@ export default function EntradaScreen({ navigation, route }) {
           ) : null}
           <View style={[s.infoCartao, { marginTop: 18 }]}>
             <Icon name="percent" size={16} color={VERDE} />
-            <Text style={s.infoCartaoTexto}>Somando cartão e Pix, você paga em média {fmtPerc(media)} de taxa em cada venda.</Text>
+            <Text style={s.infoCartaoTexto}>{temPix ? `Somando cartão e Pix, você paga em média ${fmtPerc(media)} de taxa em cada venda.` : `Você paga ${fmtPerc(media)} de taxa em cada venda.`}</Text>
           </View>
         </>
       ),
@@ -2546,9 +2610,10 @@ export default function EntradaScreen({ navigation, route }) {
     const fat = Number(estado.faturamento) > 0 ? Number(estado.faturamento) : null;
     const lucroEx = estado.lucro != null ? Number(estado.lucro) : Number(atual?.lucro) > 0 ? Number(atual.lucro) : 0.15;
     // A54: opções sem o preço do produto ("R$ 10 a cada R$ 100"); aviso de preço alto (#1).
-    const avisoAltoLucro = avisoPrecoAlto(pilhaSegura({ ...estado, lucro: lucroEx }));
-    // A65: um aviso amarelo só (o de preço alto já diz o mesmo e traz o link).
-    const avisos = avisosDoLucro(pilha.avisos, avisoAltoLucro);
+    const pilhaLucro = pilhaSegura({ ...estado, lucro: lucroEx });
+    const avisoAltoLucro = avisoPrecoAlto(pilhaLucro);
+    // A46/A65: no máximo UM aviso amarelo nesta tela.
+    const aviso = avisoUnicoDoLucro(pilhaLucro, avisoAltoLucro);
     return {
       corpo: (
         <>
@@ -2563,7 +2628,8 @@ export default function EntradaScreen({ navigation, route }) {
                 destaque={Number(atual?.lucro) > 0 && Math.abs(o.valor - atual.lucro) < 1e-9 ? 'Seu valor atual' : null}
                 selecionado={estado.lucro != null && Math.abs(estado.lucro - o.valor) < 1e-9}
                 disabled={salvando}
-                onPress={() => escolherEAvancar({ lucro: o.valor })}
+                // A41/A47: tocar só escolhe; "Ver meu preço" monta o preço.
+                onPress={() => { setErro(null); setEstado((e) => ({ ...e, lucro: o.valor })); }}
               />
             ))}
           </View>
@@ -2574,16 +2640,17 @@ export default function EntradaScreen({ navigation, route }) {
               <Text style={s.infoCartaoTexto}>Com {fmtReais(fat)} de vendas, {fmtPerc(lucroEx)} são <Text style={{ fontFamily: fontFamily.bold }}>{fmtReais(Math.round(fat * lucroEx * 100) / 100)} por mês</Text> que ficam no caixa, depois de pagar as contas e o seu salário.</Text>
             </View>
           ) : null}
-          {avisos.map((a) => <Aviso key={a} texto={a} />)}
-          {avisoAltoLucro ? (
+          {aviso ? (
             <View>
-              <Aviso texto={avisoAltoLucro} />
-              <Link texto="Ajustar quanto vendo por mês" onPress={() => irPara('faturamento')} />
+              <Aviso texto={aviso.texto} />
+              {aviso.alto || /já (levam|somam)/.test(aviso.texto) ? <Link texto="Ajustar quanto vendo por mês" onPress={() => irPara('faturamento')} /> : null}
             </View>
           ) : null}
         </>
       ),
-      rodape: erro && estado.lucro != null && !pilha.bloqueado ? <Botao texto="Tentar de novo" icone="refresh-cw" carregando={salvando} onPress={() => finalizar(estado)} /> : null,
+      rodape: erro && estado.lucro != null && !pilha.bloqueado
+        ? <Botao texto="Tentar de novo" icone="refresh-cw" carregando={salvando} onPress={() => finalizar(estado)} />
+        : <Botao texto="Ver meu preço" icone="arrow-right" disabled={estado.lucro == null || salvando} carregando={salvando} onPress={() => avancar()} />,
     };
   }
 
@@ -2628,15 +2695,18 @@ export default function EntradaScreen({ navigation, route }) {
     const temEscolha = !!(r.produtoId && manter && Math.abs(manter - r.preco) >= 0.01);
     const titulo = modo === 'proximo' ? 'Mais um preço pronto' : 'Parabéns, seu primeiro preço está pronto';
     // #1: volta para "quanto vende por mês" e recalcula o MESMO produto (nada de produto repetido).
-    const ajustarVendas = () => {
+    const refazerEm = (tela) => {
       semProgressoRef.current = true;
       const e2 = r.produtoId
         ? { ...estado, _ui: { ...ui, itemCardapio: { id: null, produtoId: r.produtoId, refazer: true, pedido: estado.pedido || estado.produto, nome: r.nome || estado.produto, tamanho: null, preco: null, nicho: estado.nicho || null } } }
         : estado;
       setResultado(null);
       setPrecoHoje(null);
-      irPara('faturamento', e2);
+      irPara(tela, e2);
     };
+    const ajustarVendas = () => refazerEm('faturamento');
+    // A41/A47: volta à tela do lucro e recalcula o MESMO produto (substituirReceita).
+    const mudarLucro = () => refazerEm('lucro');
     return {
       corpo: (
         <>
@@ -2718,6 +2788,12 @@ export default function EntradaScreen({ navigation, route }) {
               <Icon name="layers" size={16} color={VERDE} />
               <Text style={s.resLinkTexto}>Ver a conta</Text>
             </Pressable>
+            {modo === 'completo' ? (
+              <Pressable onPress={mudarLucro} style={s.resLink} accessibilityRole="button">
+                <Icon name="trending-up" size={16} color={VERDE} />
+                <Text style={s.resLinkTexto}>Mudar o lucro</Text>
+              </Pressable>
+            ) : null}
             {!tabela && linkZap ? (
               <Pressable
                 onPress={() => { trackEvent('EntradaWhatsApp', { content_name: modo || 'entrada' }); Linking.openURL(linkZap).catch(() => {}); }}
@@ -2732,7 +2808,7 @@ export default function EntradaScreen({ navigation, route }) {
           {!tabela && linkZap ? <Text style={[s.dica, { textAlign: 'center', marginTop: 4 }]}>A mensagem leva só o nome e o preço de venda, nunca os seus custos.</Text> : null}
           {tabela ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>Com 3 preços, sua tabela para mandar aos clientes no WhatsApp está pronta.</Text> : null}
           {faltam > 0 ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>{faltam === 1 ? 'Falta a receita de 1 produto.' : `Falta a receita de ${faltam} produtos.`}</Text> : null}
-          <TelaDaConta visivel={verConta} onFechar={() => setVerConta(false)} camadas={camadas} preco={r.preco} produto={r.nome || estado.produto} />
+          <TelaDaConta visivel={verConta} onFechar={() => setVerConta(false)} camadas={camadas} preco={r.preco} produto={r.nome || estado.produto} somou={linhasQuantoSomou(ui.somas, r.preco)} />
         </>
       ),
       // Uma ação principal; o resto vira link.
@@ -2774,7 +2850,8 @@ export default function EntradaScreen({ navigation, route }) {
   };
 
   if (!pronto) {
-    return <View style={[s.tela, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={VERDE} /></View>;
+    // I03: fundo claro no carregamento: hora e bateria escuras.
+    return <View style={[s.tela, { alignItems: 'center', justifyContent: 'center' }]}><StatusBar style="dark" /><ActivityIndicator color={VERDE} /></View>;
   }
 
   if (leitura) {
@@ -2795,6 +2872,17 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   const ehResultado = passo === 'resultado';
+  // #6 (A25/A47): o preço já mudou nesta tela (a pessoa está respondendo): a
+  // faixa mostra o preço novo e quanto ESTA tela está somando, nada de
+  // "igual ao de antes" com o número do topo diferente.
+  let entrouAgora = entrou;
+  const precoVivo = Number(pilha.preco) || 0;
+  if (!pilha.bloqueado && precoTelaRef.current > 0 && Math.abs(precoVivo - precoTelaRef.current) >= 0.005) {
+    const l = seloDoPasso(passo, estado, pilhaSegura, precoTelaRef.current);
+    entrouAgora = l ? { id: `vivo-${passo}`, texto: l.texto, sinal: l.sinal, preco: precoVivo } : null;
+  } else if (entrou && entrou.preco != null && Math.abs(precoVivo - entrou.preco) >= 0.005) {
+    entrouAgora = null;
+  }
   const telaDoCardapio = passo === 'pedido' && !!cardapio;
   const telaDaBase = passo === 'pedido' && !cardapio && !!base;
   const tela = passo === 'buscando'
@@ -2831,7 +2919,7 @@ export default function EntradaScreen({ navigation, route }) {
               sobra área para o campo (o rodapé continua acima do teclado). */}
           {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) && !tecladoCobreTela ? (
             <View style={{ paddingHorizontal: 24, paddingTop: 6 }}>
-              <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrou} vazio={passo === 'pedido' || passo === 'buscando'} />
+              <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrouAgora} somou={linhasQuantoSomou(precoTelaRef.current > 0 && !pilha.bloqueado ? somarPasso(ui.somas, passo, deltaDoPasso(precoTelaRef.current, pilha.preco)) : ui.somas, pilha.preco)} vazio={passo === 'pedido' || passo === 'buscando'} />
             </View>
           ) : null}
         </View>
@@ -2849,6 +2937,23 @@ export default function EntradaScreen({ navigation, route }) {
           onScroll={(ev) => { rolagemRef.current.y = ev.nativeEvent.contentOffset.y; conferirRolagem(); }}
         >
           <View style={s.coluna} key={`${passo}-${cardapio?.etapa || ''}-${base ? 'base' : ''}-${ui.precoIdx || 0}`}>
+            {erroLeitura && cardapio?.etapa !== 'lendo' ? (
+              <View style={s.erroTopo} accessibilityLiveRegion="assertive">
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                  <Icon name="alert-circle" size={18} color={colors.error} />
+                  <Text style={s.erroTopoTexto}>{erroLeitura.texto}</Text>
+                  <Pressable onPress={() => setErroLeitura(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar aviso">
+                    <Icon name="x" size={16} color="#6b7280" />
+                  </Pressable>
+                </View>
+                {erroLeitura.repetir && arqCardapioRef.current ? (
+                  <Pressable onPress={() => enviarCardapio(arqCardapioRef.current)} style={s.erroTopoBotao} accessibilityRole="button">
+                    <Icon name="refresh-cw" size={15} color={VERDE} />
+                    <Text style={s.erroTopoBotaoTexto}>Tentar de novo</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
             <Entra>{tela.corpo}</Entra>
             {erro ? <Text style={s.erro} accessibilityLiveRegion="assertive">{erro}</Text> : null}
           </View>
@@ -2965,6 +3070,11 @@ const s = StyleSheet.create({
   linkTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, color: VERDE, textDecorationLine: 'underline' },
   aviso: { flexDirection: 'row', gap: 8, backgroundColor: AMARELO_CL, borderRadius: 10, padding: 12, marginTop: 10 },
   avisoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: '#6b5208' },
+  dicaCardapio: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#6b7280', marginBottom: 8 },
+  erroTopo: { marginBottom: 12, padding: 12, borderRadius: 10, backgroundColor: '#FDECEC', borderWidth: 1, borderColor: '#F5C2C0', gap: 10 },
+  erroTopoTexto: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.medium, color: '#7A1F1B' },
+  erroTopoBotao: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#fff', borderWidth: 1, borderColor: VERDE },
+  erroTopoBotaoTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: VERDE },
   erro: { marginTop: 14, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold, color: colors.error, textAlign: 'center' },
   msg: { marginTop: 10, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: VERDE, backgroundColor: MENTA_CL, borderRadius: 12, padding: 10 },
   // Buscando
@@ -3051,6 +3161,7 @@ const s = StyleSheet.create({
   seloAmTexto: { fontSize: 12, fontFamily: fontFamily.bold, color: '#7a5d07' },
   campoDin: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 10, paddingHorizontal: 10, minHeight: 40 },
   campoDinRS: { fontSize: 14, fontFamily: fontFamily.bold, color: '#8a929c' },
+  campoDinInputFlex: { flex: 1, minWidth: 48, maxWidth: 96, fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 4, ...Platform.select({ web: { outlineStyle: 'none' } }) },
   campoDinInput: { width: 96, fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 4, ...Platform.select({ web: { outlineStyle: 'none' } }) },
   campoDinSufixo: { fontSize: 13, fontFamily: fontFamily.semiBold, color: '#5d6673' },
   porLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },

@@ -25,6 +25,12 @@ import { colors, spacing, fonts, fontFamily } from '../utils/theme';
 
 export default function BackToSettings({ navigation, label = 'Voltar para Configurações' }) {
   if (!navigation) return null;
+  // Rodada 5 (H37/H39): com a seta ‹ no cabeçalho (nativo ou WebHeader, que
+  // aparece sempre que dá para voltar), o link repetia a mesma ação. Só
+  // aparece quando a tela abriu sem ter para onde voltar (link direto/F5).
+  let temVoltarNoCabecalho = false;
+  try { temVoltarNoCabecalho = !!(navigation.canGoBack && navigation.canGoBack()); } catch (_) {}
+  if (temVoltarNoCabecalho) return null;
 
   function onPress() {
     try {

@@ -467,7 +467,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                   <Icon name="zap" size={18} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.planTitle}>Plano Grátis</Text>
+                  <Text style={styles.planTitle}>Plano grátis</Text>
                 </View>
               </View>
 {vende && (
@@ -536,7 +536,7 @@ export default function ContaSegurancaScreen({ navigation }) {
       </View>
 
       {/* Sessão 28.50: "Alterar E-mail" REMOVIDO a pedido do user.
-          Somente "E-mail atual" (read-only acima) + "Alterar Senha" abaixo. */}
+          Somente "E-mail atual" (read-only acima) + "Alterar senha" abaixo. */}
 
       {/* Conta só Google: não há senha para trocar. */}
       {!temSenha && (
@@ -557,10 +557,10 @@ export default function ContaSegurancaScreen({ navigation }) {
         onPress={() => setSection(section === 'senha' ? null : 'senha')}
       >
         <View style={styles.optionHeader}>
-          <View style={[styles.iconBox, { backgroundColor: colors.coral + '12' }]}>
-            <Icon name="key" size={18} color={colors.coral} />
+          <View style={[styles.iconBox, { width: 24, height: 24 }]}>
+            <Icon name="key" size={18} color={colors.primary} />
           </View>
-          <Text style={styles.optionTitle}>Alterar Senha</Text>
+          <Text style={styles.optionTitle}>Alterar senha</Text>
           <Icon name={section === 'senha' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.disabled} />
         </View>
       </TouchableOpacity>
@@ -641,7 +641,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             {loading ? <ActivityIndicator size="small" color="#fff" /> : (
               <>
                 <Icon name="check" size={16} color="#fff" />
-                <Text style={styles.saveBtnText}>Alterar Senha</Text>
+                <Text style={styles.saveBtnText}>Alterar senha</Text>
               </>
             )}
           </TouchableOpacity>
@@ -683,7 +683,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         visible={showUpgrade}
         onClose={() => setShowUpgrade(false)}
         requiredPlan="pro"
-        title="Assinatura do Precificaí"
+        title="Assine o Precificaí"
         message={modoAcesso === 'teste'
           ? 'Nos 7 dias de teste tudo fica liberado de graça. Depois disso, a assinatura mantém o app do jeito que você já está usando.'
           : 'Com a assinatura você volta a editar produtos, ingredientes e preços, com tudo o que já cadastrou.'}
@@ -763,7 +763,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 {deleting ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.deleteModalDeleteBtnText}>Excluir Conta</Text>
+                  <Text style={styles.deleteModalDeleteBtnText}>Excluir conta</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 1,
   },
   infoLabel: { fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.medium },
-  infoValue: { fontSize: fonts.body, color: colors.text, fontFamily: fontFamily.semiBold, marginTop: 2 },
+  infoValue: { fontSize: 14, color: colors.text, fontFamily: fontFamily.medium, marginTop: 2 },
   infoText: { fontSize: 13, color: colors.text, fontFamily: fontFamily.regular, marginTop: 2, lineHeight: 18 },
   // Fase 2 — card "Meu Plano"
   planCard: {
@@ -825,7 +825,7 @@ const styles = StyleSheet.create({
   optionCardActive: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   optionHeader: { flexDirection: 'row', alignItems: 'center' },
   iconBox: { width: 36, height: 36, borderRadius: borderRadius.sm, justifyContent: 'center', alignItems: 'center', marginRight: spacing.sm },
-  optionTitle: { flex: 1, fontSize: fonts.body, fontFamily: fontFamily.semiBold, color: colors.text },
+  optionTitle: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
   formCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md,
     borderTopLeftRadius: 0, borderTopRightRadius: 0,

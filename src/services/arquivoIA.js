@@ -428,9 +428,33 @@ async function corpoDoErro(contexto) {
 /**
  * @param {string} nome 'ler-cardapio' | 'ler-nota'
  * @param {{ arquivo: string, mime: string }} payload
- * @param {{ prazoMs?: number }} [opts]
+ * @param {{ prazoMs?: number, tentativas?: number }} [opts]
  */
+/** Erros que valem 1 nova tentativa automática: rede/prazo e IA fora do ar (5xx). */
+export function erroVaiDeNovo(r) {
+  return !!r && r.ok === false && (r.error === 'rede' || r.error === 'ia');
+}
+
+/**
+ * Rodada 5 (C04): a função responde em ~13 s e às vezes cai por rede/prazo.
+ * Tenta `tentativas` vezes (padrão 2) enquanto o erro for de rede/IA;
+ * login, arquivo e limite não repetem.
+ */
+export async function comNovaTentativa(fn, { tentativas = 2, esperaMs = 800 } = {}) {
+  let r = null;
+  for (let i = 0; i < Math.max(1, tentativas); i += 1) {
+    if (i > 0 && esperaMs > 0) await new Promise((ok) => setTimeout(ok, esperaMs));
+    r = await fn(i);
+    if (!erroVaiDeNovo(r)) return r;
+  }
+  return r;
+}
+
 export async function chamarFuncaoIA(nome, payload, opts = {}) {
+  return comNovaTentativa(() => chamarFuncaoIAUmaVez(nome, payload, opts), { tentativas: opts.tentativas ?? 2 });
+}
+
+async function chamarFuncaoIAUmaVez(nome, payload, opts = {}) {
   const prazoMs = Number(opts.prazoMs) > 0 ? Number(opts.prazoMs) : PRAZO_FUNCAO_MS;
   let timer = null;
   try {

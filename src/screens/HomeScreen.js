@@ -696,7 +696,7 @@ export default function HomeScreen({ navigation }) {
 
   // CTA
   let ctaLabel = null, ctaAction = null;
-  if (financeiroNaFrente) { ctaLabel = 'Configurar Financeiro'; ctaAction = 'Financeiro'; }
+  if (financeiroNaFrente) { ctaLabel = 'Configurar o Financeiro'; ctaAction = 'Financeiro'; }
   else if (d.totalInsumos === 0 && d.totalProdutos === 0) { ctaLabel = 'Calcular meu primeiro preço'; ctaAction = 'Entrada'; }
   else if (d.totalInsumos === 0) { ctaLabel = 'Cadastre seu primeiro ingrediente'; ctaAction = 'NovoIngrediente'; }
   // UX audit 09/09 (Fase B, item 6): vazio com exemplo concreto.
@@ -707,23 +707,23 @@ export default function HomeScreen({ navigation }) {
   // Quick actions
   const acoes = [];
   if (financeiroNaFrente) acoes.push({ label: 'Financeiro', icon: 'dollar-sign', set: 'feather', tab: 'Financeiro' });
-  if (d.totalInsumos === 0) acoes.push({ label: 'Cadastrar Ingrediente', icon: 'apple', set: 'feather', tab: 'Insumos' });
-  if (d.totalEmbalagens === 0 && acoes.length < 4) acoes.push({ label: 'Cadastrar Embalagem', icon: 'package', set: 'feather', tab: 'Embalagens' });
-  if (d.totalPreparos === 0 && acoes.length < 4) acoes.push({ label: 'Nova Receita base', icon: 'pot', set: 'feather', tab: 'Preparos' });
-  if (d.totalProdutos === 0 && acoes.length < 4) acoes.push({ label: 'Novo Produto', icon: 'box', set: 'feather', tab: 'ProdutoFormHome' });
-  if (usaDelivery && d.impactoDelivery === 0 && d.totalProdutos > 0 && acoes.length < 4) acoes.push({ label: 'Configurar Delivery', icon: 'moped', set: 'feather', tab: 'Delivery' });
+  if (d.totalInsumos === 0) acoes.push({ label: 'Cadastrar ingrediente', icon: 'apple', set: 'feather', tab: 'Insumos' });
+  if (d.totalEmbalagens === 0 && acoes.length < 4) acoes.push({ label: 'Cadastrar embalagem', icon: 'package', set: 'feather', tab: 'Embalagens' });
+  if (d.totalPreparos === 0 && acoes.length < 4) acoes.push({ label: 'Nova receita base', icon: 'pot', set: 'feather', tab: 'Preparos' });
+  if (d.totalProdutos === 0 && acoes.length < 4) acoes.push({ label: 'Novo produto', icon: 'box', set: 'feather', tab: 'ProdutoFormHome' });
+  if (usaDelivery && d.impactoDelivery === 0 && d.totalProdutos > 0 && acoes.length < 4) acoes.push({ label: 'Configurar delivery', icon: 'moped', set: 'feather', tab: 'Delivery' });
   // Defaults proativos. Ordem reflete frequência de uso:
   // 1) Atualizar preços (alta) → 2) Novo produto (média) →
   // 3) Engenharia do cardápio (análise, atrás da flag) → 4) Delivery (atrás da flag).
   // Estoque foi removido daqui — vira ação inline na lista de Insumos quando
   // flag.modo_avancado_estoque estiver ativa (Fase B3).
   const defaults = [
-    { label: 'Atualizar Preços', icon: 'refresh-cw', set: 'feather', tab: 'AtualizarPrecos' },
-    { label: 'Novo Produto', icon: 'box', set: 'feather', tab: 'ProdutoFormHome' },
+    { label: 'Atualizar preços', icon: 'refresh-cw', set: 'feather', tab: 'AtualizarPrecos' },
+    { label: 'Novo produto', icon: 'box', set: 'feather', tab: 'ProdutoFormHome' },
     // Sprint 1 Q4 — "Ranking de Produtos" (linguagem clara para usuário leigo).
-    ...(analiseAvancada ? [{ label: 'Ranking de Produtos', icon: 'award', set: 'feather', tab: 'BCG' }] : []),
+    ...(analiseAvancada ? [{ label: 'Ranking de produtos', icon: 'award', set: 'feather', tab: 'BCG' }] : []),
     ...(usaDelivery ? [{ label: 'Delivery', icon: 'moped', set: 'feather', tab: 'Delivery' }] : []),
-    { label: 'Lista de Compras', icon: 'shopping-cart', set: 'feather', tab: 'ListaCompras' }, // CORE — Sessão 26
+    { label: 'Lista de compras', icon: 'shopping-cart', set: 'feather', tab: 'ListaCompras' }, // CORE — Sessão 26
   ];
   for (const def of defaults) {
     if (acoes.length >= 4) break;
@@ -839,6 +839,27 @@ export default function HomeScreen({ navigation }) {
     </View>
   ) : null;
 
+  // Atalhos 4×1 (rodada 5, D10): no painel completo E na Home simples (a partir
+  // do 1º produto). Todos no mesmo fundo claro do tema com traço primary e
+  // duotone padrão; só o WhatsApp fica no verde dele (#25D366, ícone branco).
+  const atalhos = (
+    <View style={simplesStyles.atalhos}>
+      {[
+        { label: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+        { label: 'Atualizar compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
+        { label: 'Tabela no WhatsApp', icon: 'whatsapp', fundo: '#25D366', cor: '#FFFFFF', onPress: () => navigation.navigate('TabelaPrecos') },
+        { label: 'Relatórios', icon: 'bar-chart-2', onPress: () => abrirFerramenta('Relatorios') },
+      ].map((a) => (
+        <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.label}>
+          <View style={[simplesStyles.atalhoCirculo, a.fundo ? { backgroundColor: a.fundo } : null]}>
+            <Icon name={a.icon} size={20} color={a.cor || colors.primary} duotone={!a.fundo} />
+          </View>
+          <Text style={simplesStyles.atalhoTexto} numberOfLines={2}>{a.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
   // Topo da Home (17/12/2026, refeito): fundo claro, perfil dela à esquerda
   // (inicial do negócio), "Olá!" + nome do negócio do Perfil, logo pequeno e
   // discreto em cima. O número de lucro saiu da faixa verde e virou um cartão
@@ -937,6 +958,7 @@ export default function HomeScreen({ navigation }) {
           {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
           <Jornada compacto onEstado={atualizarJornada} />
           {resumo}
+          {d.totalProdutos > 0 ? atalhos : null}
           {seusProdutos}
           {/* Sem produto com preço o painel não tem o que mostrar (C04: o link
               parecia quebrado). Aparece a partir do 1º preço. */}
@@ -1014,24 +1036,8 @@ export default function HomeScreen({ navigation }) {
       {/* Seu próximo passo: UM só. Configuração pendente vem primeiro; senão a
           Jornada compacta (produto sem receita ou a missão da vez); sem passo
           nela, o cartão de status (margem baixa, alerta ou "tudo certo"). */}
-      {/* Atalhos redondos (Nubank/PicPay): as 3 ações do dia a dia. */}
-      {dadosOk && d.prodsComPreco > 0 && (
-        <View style={simplesStyles.atalhos}>
-          {[
-            // Rodada 5: grade 4×1, ícones pequenos sem duotone sobre o fundo claro;
-            // o do WhatsApp no verde do WhatsApp (D05).
-            { label: 'Novo produto', icon: 'plus-circle', fundo: colors.primary + '14', cor: colors.primary, onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
-            { label: 'Atualizar compras', icon: 'refresh-cw', fundo: colors.yellowPale + '99', cor: colors.warningDark, onPress: () => nav('AtualizarPrecos') },
-            { label: 'Tabela no WhatsApp', icon: 'whatsapp', fundo: '#25D366', cor: '#FFFFFF', onPress: () => navigation.navigate('TabelaPrecos') },
-            { label: 'Relatórios', icon: 'bar-chart-2', fundo: colors.coral + '1A', cor: colors.coral, onPress: () => abrirFerramenta('Relatorios') },
-          ].map((a) => (
-            <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.label}>
-              <View style={[simplesStyles.atalhoCirculo, { backgroundColor: a.fundo }]}><Icon name={a.icon} size={20} color={a.cor} duotone={false} /></View>
-              <Text style={simplesStyles.atalhoTexto} numberOfLines={2}>{a.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
+      {/* Atalhos (grade 4×1): os mesmos da Home simples. */}
+      {dadosOk && d.prodsComPreco > 0 ? atalhos : null}
 
       {/* Pendências como linhas simples (sem caixas): próximo passo da jornada,
           produtos sem receita e o alerta da vez (Financeiro, sem preço, prejuízo). */}
@@ -1182,7 +1188,7 @@ export default function HomeScreen({ navigation }) {
       <TecladoNoModal>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ backgroundColor: '#fff', maxWidth: 340, width: '90%', borderRadius: borderRadius.lg, padding: spacing.lg }}>
-          <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm }}>Meta de Lucro</Text>
+          <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm }}>Meta de lucro</Text>
           <Text style={{ fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 }}>
             Defina a margem de lucro mínima desejada. Ao salvar, atualiza também o Financeiro.
           </Text>
@@ -1228,7 +1234,7 @@ export default function HomeScreen({ navigation }) {
               setShowMargemMeta(false);
               loadAll();
             }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: colors.success, borderRadius: borderRadius.md }}>
-              <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 14 }}>Salvar e Aplicar</Text>
+              <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 14 }}>Salvar e aplicar</Text>
             </TouchableOpacity>
           </View>
         </View>

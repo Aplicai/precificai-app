@@ -18,9 +18,9 @@ import { exigirEscrita } from '../utils/somenteLeitura';
 import { getFinanceiroStatus, textoPendenciaFinanceiro } from '../utils/financeiroStatus';
 // UX audit 09/09 (Fase B) — wizard guiado de primeiro uso: helpers puros + copy dos passos
 import {
-  WIZARD_STEPS, SUGESTOES_LUCRO, wizardProgressLabel, deveMostrarWizard,
+  WIZARD_STEPS, SUGESTOES_LUCRO, wizardProgressLabel,
   passoConcluido, primeiroPassoPendente, validarLucroInput, validarFaturamentoInput,
-  fracaoParaInputPercentual, formatMarkup, exemploMargemEmReais, MARKUP_NAO_FECHA,
+  formatMarkup, exemploMargemEmReais, MARKUP_NAO_FECHA,
   mensagemPendenteWizard,
 } from '../components/financeiro/wizardSteps';
 // APP-30/33/34 — config centralizada de constantes financeiras
@@ -137,8 +137,7 @@ export default function FinanceiroConfigScreen() {
   const [vendasDelivery, setVendasDelivery] = useState('');
   // Wizard guiado (UX audit 09/09, Fase B): `wizardMode` null = formulário completo;
   // 'steps' = um passo por tela; 'resumo' = markup/CMV + botão Concluir.
-  // A decisão de ENTRAR no wizard acontece UMA vez por montagem (wizardDecidedRef),
-  // pra não expulsar o usuário do formulário completo a cada autosave/refocus.
+  // Só abre pelo link "Configurar com ajuda" (rodada 5, I08: não abre sozinho).
   const [wizardMode, setWizardMode] = useState(null);
   // UX 16/12/2026: no celular o resumo começa fechado (o essencial são os
   // 4 passos) e a margem de segurança fica em "mais opções".
@@ -160,7 +159,6 @@ export default function FinanceiroConfigScreen() {
   const [wizardErro, setWizardErro] = useState('');
   const [wizardLucroInput, setWizardLucroInput] = useState('');
   const [wizardFatInput, setWizardFatInput] = useState('');
-  const wizardDecidedRef = useRef(false);
   // Densidade global de listas (P3-G)
 
   const mesesCurtos = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -391,18 +389,10 @@ export default function FinanceiroConfigScreen() {
     setFinStatus(status);
     if (completoAntesRef.current === false && status?.completo) setMostrarCompleto(true);
     completoAntesRef.current = !!status?.completo;
-    // Roteamento de entrada (design wizard-financeiro): financeiro incompleto →
-    // Modo Guiado, começando no primeiro passo pendente. Quem já completou cai
-    // direto no formulário completo. Decidido uma única vez por montagem.
-    if (!wizardDecidedRef.current) {
-      wizardDecidedRef.current = true;
-      if (deveMostrarWizard(status)) {
-        setWizardLucroInput(fracaoParaInputPercentual(config?.lucro_desejado));
-        setWizardFatInput(avgStr);
-        setWizardStep(Math.max(0, primeiroPassoPendente(status)));
-        setWizardMode('steps');
-      }
-    }
+    // Rodada 5 (I08): a tela SEMPRE abre na lista de seções (o Financeiro novo),
+    // mesmo com pendência: o assistente antigo ("Passo 2 de 4") abria sozinho
+    // quando o banner/Home levava para cá e duplicava o onboarding. O passo a
+    // passo continua no link "Configurar com ajuda".
     return status;
     } catch (e) {
       setLoadError(true);
@@ -831,9 +821,9 @@ export default function FinanceiroConfigScreen() {
               </View>
             );
           }
-          // UX 17/12/2026: a faixa (saudável/atenção/crítico) olha só as CONTAS.
-          // O salário da dona aparece à parte, sem cor: com ele junto, quem vende
-          // R$ 4.000 e tira R$ 2.000 via "61,1% Crítico" com o preço certo.
+          // Rodada 5 (H02): o número e o selo são contas + salário, o mesmo
+          // "Custos do mês R$ X" da barra de cada R$ 100 logo abaixo (antes o
+          // selo olhava só as contas, 11% "Saudável", ao lado de R$ 61).
           const sc = saudeCustosDoMes(despesasFixas, faturamentoMedio);
           const faixa = sc.faixa || 'saudavel';
           const corFundo = faixa === 'saudavel' ? colors.success + '12'
@@ -847,22 +837,21 @@ export default function FinanceiroConfigScreen() {
             <View style={[s.saudeBox, { backgroundColor: corFundo, borderLeftColor: corBorda }]}>
               <View style={s.saudeBoxHead}>
                 <Text style={s.saudeBoxTitle}>
-                  Contas do mês: <Text style={{ color: corBorda }}>{formatPercentBR(sc.percContas * 100, 1)}</Text> do que você vende
+                  Custos do mês: <Text style={{ color: corBorda }}>{formatPercentBR(sc.percTotal * 100, 1)}</Text> do que você vende
                 </Text>
                 <InfoTooltip
-                  title="Contas do mês: quanto é bom?"
-                  text={'Olha só as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários), sem o seu salário.\n\nAté 25%: saudável.\n25% a 35%: atenção, vale revisar contas que dá para reduzir.\nAcima de 35%: crítico.\n\nSeu salário não entra nessa conta: ele é o que o preço paga para você.'}
+                  title="Custos do mês: quanto é bom?"
+                  text={'Soma as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários) e o seu salário. É o mesmo número da barra "de cada R$ 100".\n\nAté 45%: saudável.\n45% a 65%: atenção, o preço fica bem acima do custo dos ingredientes.\nAcima de 65%: crítico, fica pouco para ingredientes e lucro.\n\nSe só as contas (sem o salário) passarem de 25% das vendas, também vale revisar.'}
                 />
               </View>
               <Text style={[s.saudeBoxStatus, { color: corBorda }]}>{tituloFaixa}</Text>
               <Text style={s.saudeBoxExplain}>
-                Contas: {formatCurrency(sc.contas)} de {formatCurrency(faturamentoMedio)} por mês
+                Contas: {formatCurrency(sc.contas)} ({formatPercentBR(sc.percContas * 100, 1)})
+                {sc.salario > 0 ? ` · Seu salário: ${formatCurrency(sc.salario)} (${formatPercentBR(sc.percSalario * 100, 1)})` : ''}
               </Text>
-              {sc.salario > 0 ? (
-                <Text style={s.saudeBoxExplain}>
-                  Seu salário: {formatCurrency(sc.salario)} ({formatPercentBR(sc.percSalario * 100, 1)} das vendas)
-                </Text>
-              ) : null}
+              <Text style={s.saudeBoxExplain}>
+                Vendas: {formatCurrency(faturamentoMedio)} por mês
+              </Text>
             </View>
           );
         })()}
@@ -993,6 +982,11 @@ export default function FinanceiroConfigScreen() {
     const step = WIZARD_STEPS[wizardStep] || WIZARD_STEPS[0];
     const total = WIZARD_STEPS.length;
     const progresso = isResumo ? 1 : wizardStep / total;
+    // Rodada 5 (I08): "Continuar" só liga com o passo respondido.
+    const preenchido = (str) => !!String(str ?? '').trim();
+    const podeContinuar = step.key === 'lucro' ? preenchido(wizardLucroInput)
+      : step.key === 'faturamento' ? preenchido(wizardFatInput)
+      : passoConcluido(finStatus, step.key);
     return (
       <View style={s.wizardWrap}>
         <View style={s.wizardTop}>
@@ -1049,8 +1043,8 @@ export default function FinanceiroConfigScreen() {
                       value={wizardLucroInput}
                       onChangeText={(t) => { setWizardLucroInput(t); setWizardTentativa(null); setWizardErro(''); }}
                       keyboardType="decimal-pad"
-                      placeholder="20"
-                      placeholderTextColor={colors.placeholder}
+                      placeholder="ex.: 15"
+                      placeholderTextColor={colors.disabled}
                       accessibilityLabel="Margem de lucro em porcentagem"
                     />
                     <Text style={s.wizardInputUnit}>%</Text>
@@ -1084,12 +1078,12 @@ export default function FinanceiroConfigScreen() {
                       value={wizardFatInput}
                       onChangeText={(t) => { setWizardFatInput(t); setWizardTentativa(null); setWizardErro(''); }}
                       keyboardType="decimal-pad"
-                      placeholder="15.000,00"
-                      placeholderTextColor={colors.placeholder}
+                      placeholder="ex.: 15.000"
+                      placeholderTextColor={colors.disabled}
                       accessibilityLabel="Faturamento médio por mês em reais"
                     />
                   </View>
-                  <Text style={s.fieldMicroCopy}>Varia muito de um mês pro outro? Preencha mês a mês no formulário completo.</Text>
+                  <Text style={s.fieldMicroCopy}>Varia muito de um mês para o outro? Preencha mês a mês no formulário completo.</Text>
                 </View>
               )}
 
@@ -1121,10 +1115,12 @@ export default function FinanceiroConfigScreen() {
               </TouchableOpacity>
             ) : <View />}
             <TouchableOpacity
-              style={s.wizardPrimaryBtn}
+              style={[s.wizardPrimaryBtn, !podeContinuar && s.wizardPrimaryBtnOff]}
               activeOpacity={0.8}
               onPress={avancarWizard}
+              disabled={!podeContinuar}
               accessibilityRole="button"
+              accessibilityState={{ disabled: !podeContinuar }}
               accessibilityLabel="Continuar para o próximo passo"
             >
               <Text style={s.wizardPrimaryBtnText}>Continuar</Text>
@@ -1498,7 +1494,7 @@ export default function FinanceiroConfigScreen() {
             accessibilityRole="button"
             accessibilityLabel="Informar percentual do novo custo por venda"
             onPress={() => setCurrencyModal({
-              title: 'Percentual da Despesa',
+              title: 'Percentual da despesa',
               value: novaVariavel.percentual,
               suffix: '%',
               placeholder: '0,00',
@@ -1532,7 +1528,7 @@ export default function FinanceiroConfigScreen() {
   // linha mostra o valor e abre a SUA folha para editar; nada mais abre e
   // fecha no meio da tela (antes a tela pulava ao trocar de caixa).
   const corposSecao = {};
-  function secao(chave, { icone, cor, titulo, resumo, pendente }, corpo) {
+  function secao(chave, { icone, titulo, resumo, pendente }, corpo) {
     corposSecao[chave] = { titulo, corpo };
     return (
       <TouchableOpacity
@@ -1543,8 +1539,10 @@ export default function FinanceiroConfigScreen() {
         accessibilityRole="button"
         accessibilityLabel={`${titulo}${resumo ? `: ${resumo}` : ''}`}
       >
-        <View style={[s.secaoIcone, { backgroundColor: cor + '18' }]}>
-          <Icon name={icone} size={18} color={cor} duotone />
+        {/* Rodada 5 (H01): todos os ícones no mesmo fundo neutro e traço
+            primary (antes um quadradinho pastel de cor diferente por linha). */}
+        <View style={s.secaoIcone}>
+          <Icon name={icone} size={18} color={colors.primary} duotone />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.secaoTitulo} numberOfLines={2}>{titulo}</Text>
@@ -1770,7 +1768,7 @@ export default function FinanceiroConfigScreen() {
       <View>
         <Text style={s.stepSubtitle}>Toda produção perde um pouco, e esse pouco precisa entrar no preço; conte as duas partes.</Text>
         {bloco('producao', 'Na produção', 'O que fica na panela e na colher, a massa que gruda e o doce que sai feio e você não vende. Funciona como uma margem de segurança no custo dos ingredientes.')}
-        {bloco('depois', 'Depois de pronto', 'O que já estava pronto e se perdeu, como bolo que quebra na entrega, brigadeiro que sobra da festa ou salgado que passa da validade.')}
+        {bloco('depois', 'Depois de pronto', 'O que já estava pronto e se perdeu, como bolo que quebra na entrega, brigadeiro que não saiu na festa ou salgado que passa da validade.')}
         <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>
           {total > 0 ? `Juntas, as perdas somam ${formatPercentBR(total * 100, 1)} ao custo dos ingredientes.` : 'Sem perdas, o custo dos ingredientes fica como está.'}
         </Text>
@@ -1899,7 +1897,7 @@ export default function FinanceiroConfigScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={faturamentoMedio > 0 ? `Editar faturamento médio mensal, atual ${formatCurrency(faturamentoMedio)}` : 'Definir faturamento médio mensal'}
                   onPress={() => setCurrencyModal({
-                    title: 'Faturamento Médio Mensal',
+                    title: 'Faturamento médio por mês',
                     value: faturamentoMedioInput,
                     prefix: 'R$',
                     placeholder: '0,00',
@@ -2254,9 +2252,9 @@ const s = StyleSheet.create({
   },
   wizardProgress: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
   wizardLink: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary, textDecorationLine: 'underline' },
-  wizardTitle: { fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, marginBottom: 4 },
-  wizardHelp: { fontSize: fonts.body, color: colors.text, lineHeight: 20 },
-  wizardExample: { fontSize: fonts.small, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
+  wizardTitle: { fontSize: compact.sectionTitle + 2, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 4 },
+  wizardHelp: { fontFamily: fontFamily.regular, fontSize: compact.body, color: colors.text, lineHeight: compact.bodyLineHeight },
+  wizardExample: { fontFamily: fontFamily.regular, fontSize: compact.small, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.sm },
   wizardInputRow: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.primary + '08',
@@ -2265,10 +2263,10 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md, marginBottom: spacing.sm,
   },
   wizardInput: {
-    flex: 1, fontSize: fonts.title, fontFamily: fontFamily.bold, fontWeight: '800', color: colors.primary,
-    paddingVertical: spacing.md, minHeight: 56,
+    flex: 1, fontSize: compact.value, fontFamily: fontFamily.bold, color: colors.primary,
+    paddingVertical: 0, height: compact.inputHeight + 4,
   },
-  wizardInputUnit: { fontSize: fonts.title, fontFamily: fontFamily.bold, color: colors.primary, marginHorizontal: 4 },
+  wizardInputUnit: { fontSize: compact.value, fontFamily: fontFamily.bold, color: colors.primary, marginHorizontal: 4 },
   wizardPendente: {
     flexDirection: 'row', alignItems: 'flex-start',
     marginTop: spacing.sm, paddingHorizontal: spacing.xs,
@@ -2281,11 +2279,12 @@ const s = StyleSheet.create({
   wizardPrimaryBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.primary, borderRadius: radius.md,
-    paddingHorizontal: spacing.lg, minHeight: 44, flexGrow: 1,
+    paddingHorizontal: spacing.lg, height: compact.buttonHeight, flexGrow: 1,
   },
-  wizardPrimaryBtnText: { color: '#fff', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: 15 },
-  wizardBackBtn: { paddingVertical: spacing.md, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  wizardBackText: { color: colors.textSecondary, fontFamily: fontFamily.semiBold, fontSize: fonts.body },
+  wizardPrimaryBtnOff: { backgroundColor: colors.disabled },
+  wizardPrimaryBtnText: { color: '#fff', fontFamily: fontFamily.semiBold, fontSize: compact.buttonFont },
+  wizardBackBtn: { paddingHorizontal: spacing.md, height: compact.buttonHeight, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
+  wizardBackText: { color: colors.text, fontFamily: fontFamily.semiBold, fontSize: compact.buttonSecondaryFont },
   // Sessão 28.15: footer agora inline, padding normal
   // Bug-fix (Agent 4): paddingBottom era spacing.lg (24), insuficiente —
   // os botões "+" inline (adicionar custo mensal / custo por venda) e o
@@ -2295,7 +2294,7 @@ const s = StyleSheet.create({
 
   // APP-30 — microcopy + warning inline
   fieldMicroCopy: {
-    fontSize: fonts.tiny, color: colors.textSecondary,
+    fontFamily: fontFamily.regular, fontSize: fonts.tiny, color: colors.textSecondary,
     marginTop: 6, paddingHorizontal: 2, lineHeight: 14,
   },
   warningInline: {
@@ -2361,11 +2360,11 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   saudeBoxExplain: {
-    fontSize: 13, color: colors.textSecondary,
+    fontFamily: fontFamily.regular, fontSize: 13, color: colors.textSecondary,
     lineHeight: 18, marginTop: 2,
   },
   saudeBoxTextMuted: {
-    flex: 1, fontSize: fonts.small, color: colors.textSecondary, fontStyle: 'italic',
+    flex: 1, fontFamily: fontFamily.regular, fontSize: fonts.small, color: colors.textSecondary, fontStyle: 'italic',
   },
 
   // APP-11: banner explicando auto-save
@@ -2384,7 +2383,7 @@ const s = StyleSheet.create({
     fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: 2,
   },
   autoSaveText: {
-    fontSize: fonts.tiny, color: colors.textSecondary, lineHeight: 16,
+    fontFamily: fontFamily.regular, fontSize: fonts.tiny, color: colors.textSecondary, lineHeight: 16,
   },
 
   // Sessão 28.15: footer agora inline (não mais absolute), faz parte do scroll
@@ -2412,7 +2411,6 @@ const s = StyleSheet.create({
     color: '#fff',
     fontSize: 15,
     fontFamily: fontFamily.semiBold,
-    fontWeight: '600',
   },
 
   // Page header
@@ -2428,10 +2426,10 @@ const s = StyleSheet.create({
     marginRight: spacing.sm + 2,
   },
   pageTitle: {
-    fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text,
+    fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text,
   },
   pageSubtitle: {
-    fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 1,
+    fontFamily: fontFamily.regular, fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 1,
   },
   statusBadge: {
     width: 36, height: 36, borderRadius: 18,
@@ -2439,7 +2437,7 @@ const s = StyleSheet.create({
   },
   statusBadgeOk: { backgroundColor: colors.success + '15' },
   statusBadgePending: { backgroundColor: '#FFF3E0' },
-  statusBadgeText: { fontSize: fonts.small, fontWeight: '800', color: '#E65100' },
+  statusBadgeText: { fontSize: fonts.small, fontFamily: fontFamily.extraBold, color: '#E65100' },
 
   // Desktop layout
   desktopLayout: {
@@ -2464,7 +2462,7 @@ const s = StyleSheet.create({
     marginBottom: 0,
   },
   summaryTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: fonts.regular, fontFamily: fontFamily.semiBold,
     color: colors.text, marginBottom: spacing.sm + 2,
   },
   summaryHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
@@ -2483,7 +2481,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   kpiValue: {
-    fontSize: fonts.title, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: fonts.title, fontFamily: fontFamily.semiBold,
     color: colors.primary, marginBottom: 2,
   },
   kpiLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
@@ -2497,7 +2495,7 @@ const s = StyleSheet.create({
     borderTopColor: colors.border,
   },
   compositionTitle: {
-    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 13, fontFamily: fontFamily.semiBold,
     color: colors.text, marginBottom: spacing.sm,
   },
   stackedBar: {
@@ -2524,7 +2522,7 @@ const s = StyleSheet.create({
     fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, flex: 1,
   },
   legendValue: {
-    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 13, fontFamily: fontFamily.semiBold,
   },
   summaryWarning: {
     flexDirection: 'row',
@@ -2535,10 +2533,10 @@ const s = StyleSheet.create({
     borderTopColor: colors.border,
   },
   summaryWarningText: {
-    fontSize: 13, color: colors.primary, flex: 1,
+    fontFamily: fontFamily.regular, fontSize: 13, color: colors.primary, flex: 1,
   },
   kpiValueNaoFecha: {
-    fontSize: 11, lineHeight: 15, color: colors.error, textAlign: 'center',
+    fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 15, color: colors.error, textAlign: 'center',
   },
 
   inviabilityBanner: {
@@ -2564,7 +2562,7 @@ const s = StyleSheet.create({
     backgroundColor: '#FFF3E0', borderColor: '#FFB74D', borderWidth: 1,
     borderRadius: borderRadius.md, padding: spacing.md, marginBottom: spacing.md,
   },
-  suspeitosTitulo: { fontSize: fonts.body, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  suspeitosTitulo: { fontSize: fonts.body, fontFamily: fontFamily.semiBold, color: colors.text },
   suspeitoItem: { marginTop: spacing.sm },
   suspeitoTexto: { fontSize: fonts.body, fontFamily: fontFamily.regular, color: colors.text, lineHeight: 20 },
   suspeitoBotoes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
@@ -2572,12 +2570,12 @@ const s = StyleSheet.create({
     backgroundColor: colors.primary, borderRadius: borderRadius.md,
     paddingVertical: 10, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center',
   },
-  suspeitoBtnCorrigirText: { color: '#fff', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small },
+  suspeitoBtnCorrigirText: { color: '#fff', fontFamily: fontFamily.semiBold, fontSize: fonts.small },
   suspeitoBtnManter: {
     borderColor: colors.border, borderWidth: 1, borderRadius: borderRadius.md,
     paddingVertical: 10, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center',
   },
-  suspeitoBtnManterText: { color: colors.text, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small },
+  suspeitoBtnManterText: { color: colors.text, fontFamily: fontFamily.semiBold, fontSize: fonts.small },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2593,7 +2591,7 @@ const s = StyleSheet.create({
     flex: 1,
     fontSize: fonts.small,
     color: colors.error,
-    fontWeight: '600',
+    fontFamily: fontFamily.semiBold,
     marginRight: spacing.sm,
   },
   errorBannerBtn: {
@@ -2605,7 +2603,7 @@ const s = StyleSheet.create({
   errorBannerBtnText: {
     color: '#fff',
     fontSize: fonts.tiny,
-    fontWeight: '700',
+    fontFamily: fontFamily.bold,
   },
 
   // Progress — refinamento visual 09/09: sem sombra, borda 1px.
@@ -2624,7 +2622,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   progressLabel: {
-    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
+    fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text,
   },
   progressCount: {
     fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.textSecondary,
@@ -2643,7 +2641,7 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
   },
-  pendenciaText: { fontSize: 11, color: '#E65100' },
+  pendenciaText: { fontFamily: fontFamily.regular, fontSize: 11, color: '#E65100' },
 
   // Form column
   formColumn: { flex: 1 },
@@ -2670,13 +2668,13 @@ const s = StyleSheet.create({
     marginRight: spacing.sm + 2,
   },
   stepCircleText: {
-    fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '800', color: '#fff',
+    fontSize: fonts.regular, fontFamily: fontFamily.bold, color: '#fff',
   },
   stepTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text,
+    fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text,
   },
   stepSubtitle: {
-    fontSize: 14, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 1, marginBottom: spacing.md,
+    fontFamily: fontFamily.regular, fontSize: 14, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 1, marginBottom: spacing.md,
   },
   // Visual original preservado: radius 12 (não-pílula) + padding um pouco maior.
   // Cor (bg + fg) e tipografia (fonts.tiny + fontFamily.bold) ficam por conta do Chip.
@@ -2686,8 +2684,7 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   stepBody: {
-    padding: spacing.md,
-    paddingTop: spacing.sm + 2,
+    padding: compact.cardPadding,
   },
 
   // Big value button (margem, faturamento)
@@ -2707,7 +2704,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.md,
   },
   bigValueText: {
-    fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary,
+    fontSize: 18, fontFamily: fontFamily.bold, color: colors.primary,
   },
 
   // Markup preview
@@ -2721,7 +2718,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   markupPreviewText: {
-    fontSize: fonts.small, color: colors.text, marginLeft: spacing.xs,
+    fontFamily: fontFamily.regular, fontSize: fonts.small, color: colors.text, marginLeft: spacing.xs,
   },
 
   // Benchmarks
@@ -2744,7 +2741,7 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   benchmarkChipText: {
-    fontSize: 11, color: colors.textSecondary,
+    fontFamily: fontFamily.regular, fontSize: 11, color: colors.textSecondary,
   },
 
   // Sub section (margem seguranca inside step 1)
@@ -2760,7 +2757,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   subSectionTitle: {
-    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 13, fontFamily: fontFamily.semiBold,
     color: colors.text, marginLeft: spacing.xs + 2,
   },
   subSectionValue: {
@@ -2780,10 +2777,10 @@ const s = StyleSheet.create({
     gap: spacing.xs,
   },
   inlineValueText: {
-    fontSize: fonts.regular, color: colors.disabled,
+    fontFamily: fontFamily.regular, fontSize: fonts.regular, color: colors.disabled,
   },
   inlineValueTextFilled: {
-    color: colors.text, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    color: colors.text, fontFamily: fontFamily.semiBold,
   },
 
   // Mode toggle (faturamento)
@@ -2808,13 +2805,13 @@ const s = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   modeBtnText: {
-    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary,
+    fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.textSecondary,
   },
   modeBtnTextActive: {
     color: '#fff',
   },
   fieldHint: {
-    fontSize: fonts.tiny, color: colors.textSecondary, marginBottom: spacing.sm,
+    fontFamily: fontFamily.regular, fontSize: fonts.tiny, color: colors.textSecondary, marginBottom: spacing.sm,
   },
 
   // Faturamento grid
@@ -2829,7 +2826,7 @@ const s = StyleSheet.create({
   },
   fatItemDesktop: { width: '25%' },
   fatLabel: {
-    fontSize: 10, color: colors.textSecondary, fontWeight: '700',
+    fontSize: 10, color: colors.textSecondary, fontFamily: fontFamily.bold,
     textAlign: 'center', marginBottom: 2,
   },
   fatValueBox: {
@@ -2842,10 +2839,10 @@ const s = StyleSheet.create({
     backgroundColor: colors.primary + '08', borderColor: colors.primary + '30',
   },
   fatValueText: {
-    fontSize: 10, color: colors.disabled, textAlign: 'center',
+    fontFamily: fontFamily.regular, fontSize: 10, color: colors.disabled, textAlign: 'center',
   },
   fatValueTextFilled: {
-    color: colors.text, fontWeight: '600',
+    color: colors.text, fontFamily: fontFamily.semiBold,
   },
   avgRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -2853,9 +2850,9 @@ const s = StyleSheet.create({
     paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
     marginTop: spacing.sm,
   },
-  avgLabel: { fontSize: fonts.small, fontWeight: '600', color: colors.text },
-  avgValue: { fontSize: fonts.regular, fontWeight: '800', color: colors.primary },
-  avgSub: { fontSize: 10, color: colors.textSecondary, textAlign: 'right', marginTop: 2 },
+  avgLabel: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
+  avgValue: { fontSize: fonts.regular, fontFamily: fontFamily.extraBold, color: colors.primary },
+  avgSub: { fontFamily: fontFamily.regular, fontSize: 10, color: colors.textSecondary, textAlign: 'right', marginTop: 2 },
 
   // Despesas table
   despTable: {
@@ -2873,7 +2870,7 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.sm + 2,
   },
   despTableHeaderText: {
-    fontSize: 11, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 11, fontFamily: fontFamily.semiBold,
     color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5,
   },
   despTableRow: {
@@ -2895,10 +2892,10 @@ const s = StyleSheet.create({
     alignItems: 'flex-end',
   },
   despTableValue: {
-    fontSize: fonts.small, color: colors.disabled,
+    fontFamily: fontFamily.regular, fontSize: fonts.small, color: colors.disabled,
   },
   despTableValueFilled: {
-    color: colors.primary, fontFamily: fontFamily.bold, fontWeight: '700',
+    color: colors.primary, fontFamily: fontFamily.bold,
   },
   despDeleteBtn: {
     padding: spacing.xs + 2,
@@ -2921,7 +2918,7 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: borderRadius.sm,
     paddingHorizontal: spacing.sm,
-    fontSize: fonts.small,
+    fontFamily: fontFamily.regular, fontSize: fonts.small,
     color: colors.text,
   },
   addValueBtn: {
@@ -2936,10 +2933,10 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   addValueText: {
-    fontSize: fonts.small, color: colors.disabled,
+    fontFamily: fontFamily.regular, fontSize: fonts.small, color: colors.disabled,
   },
   addValueTextFilled: {
-    color: colors.text, fontWeight: '600',
+    color: colors.text, fontFamily: fontFamily.semiBold,
   },
   addCircleBtn: {
     width: 40, height: 40, borderRadius: 20,
@@ -3007,9 +3004,9 @@ const s = StyleSheet.create({
     paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
     marginTop: spacing.xs,
   },
-  totalLabel: { fontSize: fonts.small, fontWeight: '600', color: colors.text },
-  totalValue: { fontSize: fonts.regular, fontWeight: '800', color: colors.primary },
-  totalSub: { fontSize: 10, color: colors.textSecondary, textAlign: 'right', marginTop: 2 },
+  totalLabel: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
+  totalValue: { fontSize: fonts.regular, fontFamily: fontFamily.extraBold, color: colors.primary },
+  totalSub: { fontFamily: fontFamily.regular, fontSize: 10, color: colors.textSecondary, textAlign: 'right', marginTop: 2 },
 
   // Toast
   toast: {
@@ -3020,7 +3017,7 @@ const s = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2, shadowRadius: 8, elevation: 6,
   },
-  toastText: { color: colors.textLight, fontSize: fonts.small, fontWeight: '600' },
+  toastText: { color: colors.textLight, fontSize: fonts.small, fontFamily: fontFamily.semiBold },
 
   // Edit Modal
   modalOverlay: {
@@ -3032,11 +3029,11 @@ const s = StyleSheet.create({
     padding: spacing.lg, width: '100%', maxWidth: 400,
   },
   modalTitle: {
-    fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700',
+    fontSize: fonts.large, fontFamily: fontFamily.bold,
     color: colors.text, marginBottom: spacing.lg, textAlign: 'center',
   },
   modalLabel: {
-    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: fonts.small, fontFamily: fontFamily.semiBold,
     color: colors.textSecondary, marginBottom: spacing.xs,
   },
   modalInput: {
@@ -3047,7 +3044,7 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: borderRadius.sm,
     paddingHorizontal: spacing.sm,
-    fontSize: fonts.regular,
+    fontFamily: fontFamily.regular, fontSize: fonts.regular,
     color: colors.text,
   },
   modalActions: {
@@ -3059,7 +3056,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   modalCancelText: {
-    color: colors.textSecondary, fontWeight: '600', fontSize: fonts.regular,
+    color: colors.textSecondary, fontFamily: fontFamily.semiBold, fontSize: fonts.regular,
   },
   modalSaveBtn: {
     flex: 1, flexDirection: 'row',
@@ -3067,7 +3064,7 @@ const s = StyleSheet.create({
     borderRadius: borderRadius.sm, backgroundColor: colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
-  modalSaveText: { color: '#fff', fontWeight: '700', fontSize: fonts.regular },
+  modalSaveText: { color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.regular },
   // Acordeão (UX 17/12/2026)
   secaoCard: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
   secaoCardAberta: { borderColor: colors.primary + '55' },
@@ -3092,7 +3089,7 @@ const s = StyleSheet.create({
     paddingHorizontal: layout.screenX, paddingTop: 18, paddingBottom: 12,
     borderBottomWidth: 1, borderBottomColor: colors.border,
   },
-  folhaTitulo: { flex: 1, fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  folhaTitulo: { flex: 1, fontSize: 17, fontFamily: fontFamily.bold, color: colors.text },
   folhaFechar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   // Sem flex: 1 (o mesmo bug do "Novo combo" no Android): mede o conteúdo e
   // encolhe só quando passa do maxHeight da folha.
@@ -3102,7 +3099,7 @@ const s = StyleSheet.create({
     borderRadius: compact.radius, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
-  folhaProntoTexto: { fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  folhaProntoTexto: { fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, color: colors.text },
   // Contas do mês / custos por venda: linhas com valor à direita.
   contaDica: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: spacing.sm },
   contaLista: { borderTopWidth: 1, borderTopColor: colors.border },
@@ -3110,11 +3107,11 @@ const s = StyleSheet.create({
   contaRowToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 8 },
   contaNome: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text, fontFamily: fontFamily.regular },
   contaValor: { fontSize: 14, color: colors.textSecondary, fontFamily: fontFamily.regular },
-  contaValorPreenchido: { color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  contaValorPreenchido: { color: colors.primary, fontFamily: fontFamily.semiBold, },
   addOutraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, marginTop: spacing.xs },
-  addOutraTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
-  secaoIcone: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  secaoTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  addOutraTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.primary },
+  secaoIcone: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceTint },
+  secaoTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
   secaoResumo: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   secaoResumoPendente: { color: '#B54708', fontFamily: fontFamily.semiBold },
   secaoCorpo: { paddingHorizontal: 16, paddingBottom: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },

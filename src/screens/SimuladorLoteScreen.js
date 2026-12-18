@@ -44,7 +44,7 @@ function corMinimo(okFin, sugFinanceiro, precoBalcao) {
 }
 
 // Plataforma de EXEMPLO pra quem está no Grátis e ainda não cadastrou nenhuma:
-// a Visão Geral mostra o que a pessoa teria (preços sugeridos por produto) em
+// a Visão geral mostra o que a pessoa teria (preços sugeridos por produto) em
 // vez de um vazio "cadastre uma plataforma" — que ela não pode salvar sem o Pro.
 // iFood Plano Entrega (23% + 3,2% online), o mesmo padrão de
 // deliveryPlataformasPadrao (taxas de referência de dez/2026).
@@ -53,7 +53,7 @@ const PLATAFORMA_EXEMPLO = Object.freeze({
   taxa_plataforma: 23, taxa_entrega: 0, comissao_app: 3.2, desconto_promocao: 0, outros_perc: 0, ativo: 1,
 });
 
-// Rodada 5 (H38): `embutido` = dentro da aba Visão Geral do Delivery, que já
+// Rodada 5 (H38): `embutido` = dentro da aba Visão geral do Delivery, que já
 // tem margem e título; aqui não repete nenhum dos dois.
 export default function SimuladorLoteScreen({ embutido = false } = {}) {
   const navigation = useNavigation();
@@ -294,7 +294,7 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
           {/* Sessão 28.50: título limpo. "Simulador em lote" removido (era ruído).
               Subtítulo com fórmula virou tooltip ao lado do título. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {!embutido && <Text style={styles.title}>Visão Geral</Text>}
+            {!embutido && <Text style={styles.title}>Visão geral</Text>}
             {/* Auditoria Play 12/2026: o `title` (hover) só existia no navegador do
                 computador; no celular não explicava nada. */}
             <InfoTooltip

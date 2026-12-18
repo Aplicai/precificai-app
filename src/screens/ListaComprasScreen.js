@@ -38,7 +38,7 @@ function normalizeStr(str) {
 const WEB_NOME_TRUNCADO = { display: 'flex', flex: 1, minWidth: 0, overflow: 'hidden' };
 
 // Área de toque dos botões +/− (vertical: sem invadir o campo do lado).
-const QTY_HIT_SLOP = { top: 4, bottom: 4, left: 2, right: 2 };
+const QTY_HIT_SLOP = { top: 8, bottom: 8, left: 3, right: 3 };
 
 function escapeHtml(str) {
   if (!str) return '';
@@ -90,7 +90,7 @@ export default function ListaComprasScreen({ navigation }) {
     if (hasFeature('lista_compras')) return false;
     setUpgradeModal({
       requiredPlan: 'pro',
-      title: 'Lista de Compras é um recurso Pro',
+      title: 'Lista de compras é um recurso Pro',
       message: 'Montar a seleção é grátis. Para gerar a lista e exportar em PDF, assine:',
       highlights: ['Lista de compras automática', 'Delivery, Relatórios, PDF e mais'],
     });
@@ -348,7 +348,7 @@ export default function ListaComprasScreen({ navigation }) {
       // Sessão 28.53 — feedback após gerar lista
       setToast({ message: `Lista gerada · ${items.length} ${items.length === 1 ? 'item' : 'itens'}`, icon: 'shopping-cart' });
     } catch (e) {
-      // Audit P0: catch silencioso fazia "Gerar Lista" não responder.
+      // Audit P0: catch silencioso fazia "Gerar lista" não responder.
       console.error('[ListaCompras.gerarLista]', e);
       setGerarError('Não foi possível gerar a lista. Verifique seus dados e tente novamente.');
     } finally {
@@ -386,7 +386,7 @@ export default function ListaComprasScreen({ navigation }) {
       .map(p => `<li>${escapeHtml(p.nome)}${p.isCombo ? ' (Combo)' : ''} — ${quantidades[p.id]} un</li>`).join('');
 
     let html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-    <title>Lista de Compras - Precificaí</title>
+    <title>Lista de compras - Precificaí</title>
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       body { font-family: 'Segoe UI', sans-serif; padding: 40px; color: #333; max-width: 800px; margin: 0 auto; }
@@ -409,7 +409,7 @@ export default function ListaComprasScreen({ navigation }) {
     </style></head><body>
     <div class="header">
       ${nomeEmpresa ? `<div style="font-size:13px;color:#004d47;font-weight:700;letter-spacing:0.5px;margin-bottom:6px">${escapeHtml(nomeEmpresa)}</div>` : ''}
-      <h1>Lista de Compras</h1>
+      <h1>Lista de compras</h1>
       <p>Gerada por Precificaí em ${new Date().toLocaleDateString('pt-BR')}</p>
     </div>
     <div class="produtos"><strong>Produção planejada:</strong><ul style="margin:8px 0 0 20px;padding:0">${prodsSelecionados}</ul></div>`;
@@ -475,7 +475,7 @@ export default function ListaComprasScreen({ navigation }) {
       >
         <ProPreviewBanner
           feature="lista_compras"
-          tela="Lista de Compras"
+          tela="Lista de compras"
           acao="gerar a lista e exportar em PDF"
           style={{ marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm }}
         />
@@ -499,10 +499,10 @@ export default function ListaComprasScreen({ navigation }) {
           </View>
         ) : null}
         {/* Info */}
+        {/* Rodada 5 (H35): o título já está na barra; aqui só a explicação. */}
         <View style={styles.infoCard}>
-          <Icon name="shopping-cart" size={18} color={colors.primary} />
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.infoTitle}>Lista de Compras</Text>
+          <Icon name="shopping-cart" size={16} color={colors.primary} />
+          <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.infoDesc}>
               Diga quanto vai produzir e gere a lista de ingredientes (receitas base incluídas).
             </Text>
@@ -556,12 +556,12 @@ export default function ListaComprasScreen({ navigation }) {
                   <View key={catName}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: isCompact ? 4 : 6, marginTop: ci > 0 ? (isCompact ? 8 : 12) : 0 }}>
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[ci % CATEGORY_COLORS.length] }} />
-                      <Text style={{ fontSize: titleFontSize, fontFamily: fontFamily.semiBold, color: colors.text }}>{catName}</Text>
-                      <Text style={{ fontSize: listItemSubtitleFontSize, color: colors.textSecondary }}>({items.length})</Text>
+                      <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text }}>{catName}</Text>
+                      <Text style={{ fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary }}>({items.length})</Text>
                     </View>
                     <View style={isDesktop ? styles.gridContainer : undefined}>
                       {items.map(p => (
-                        <View key={p.id} style={isDesktop ? styles.gridCardProduto : [styles.produtoRow, { minHeight: rowMinHeight, paddingVertical: isCompact ? 8 : 14 }]}>
+                        <View key={p.id} style={isDesktop ? styles.gridCardProduto : [styles.produtoRow, { minHeight: 48, paddingVertical: 6 }]}>
                           {Platform.OS === 'web' ? (
                             // minWidth:0 é crítico — sem isso o flex:1 não permite
                             // que o filho com texto truncado encolha (28.55).
@@ -685,7 +685,7 @@ export default function ListaComprasScreen({ navigation }) {
       </ScrollView>
       </TelaComTeclado>
 
-      {/* Sticky bottom CTA — Gerar Lista */}
+      {/* Sticky bottom CTA — Gerar lista */}
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">
         <TouchableOpacity
           style={[styles.gerarBtn, (!temProdutosSelecionados || gerando) && styles.gerarBtnDisabled]}
@@ -700,7 +700,7 @@ export default function ListaComprasScreen({ navigation }) {
           ) : (
             <>
               <Icon name="list" size={16} color="#fff" />
-              <Text style={styles.gerarBtnText}>Gerar Lista</Text>
+              <Text style={styles.gerarBtnText}>Gerar lista</Text>
             </>
           )}
         </TouchableOpacity>
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   // da BottomTab (que tem zIndex maior no AppNavigator).
   stickyFooter: {
     position: 'absolute', left: 0, right: 0,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
     borderTopWidth: 1, borderTopColor: colors.border,
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: -2 },
@@ -749,27 +749,27 @@ const styles = StyleSheet.create({
   errorBannerText: { color: '#dc2626', fontSize: fonts.small, flex: 1, fontFamily: fontFamily.regular },
 
   infoCard: {
-    flexDirection: 'row', alignItems: 'flex-start',
+    flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.primary + '08', borderRadius: borderRadius.md,
-    padding: spacing.md, marginBottom: spacing.md,
+    paddingVertical: 8, paddingHorizontal: 12, marginBottom: spacing.sm,
     borderWidth: 1, borderColor: colors.primary + '20',
   },
   infoTitle: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary, marginBottom: 2 },
-  infoDesc: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 20 },
+  infoDesc: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 18 },
 
   card: {
     backgroundColor: colors.surface, borderRadius: borderRadius.lg,
-    padding: spacing.md, marginBottom: spacing.md,
+    padding: 12, marginBottom: spacing.md,
     borderWidth: 1, borderColor: colors.border,
   },
-  cardTitle: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: spacing.sm },
+  cardTitle: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: spacing.sm },
   searchRow: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.background, borderRadius: borderRadius.sm,
     paddingHorizontal: 10, paddingVertical: 8, marginBottom: spacing.sm,
     borderWidth: 1, borderColor: colors.border,
   },
-  searchInput: { flex: 1, fontSize: fonts.small, color: colors.text, padding: 0 },
+  searchInput: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.text, padding: 0 },
   emptyText: { fontSize: fonts.small, color: colors.textSecondary, textAlign: 'center', paddingVertical: spacing.lg },
 
   produtoRow: {
@@ -781,18 +781,19 @@ const styles = StyleSheet.create({
   // Sessão 28.55: nome longo (ex. "Bolo branco com maracujá") sobrepunha os
   // controles de quantidade. flex:1 + minWidth:0 + flexShrink:1 garante que o
   // texto reduza/quebre antes de empurrar o grupo de qty.
-  produtoNome: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text, marginRight: 12 },
+  produtoNome: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: 14, fontFamily: fontFamily.medium, color: colors.text, marginRight: 12 },
   // qtyGroup tem flexShrink:0 + minWidth pra nunca colapsar.
   // Auditoria Play 12/2026: +/− de 32 era pequeno para o dedo — 40 visível + hitSlop vertical (48).
-  qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, minWidth: 136 },
+  // Rodada 5 (H35): botões de 32 (o hitSlop leva o toque a 48) e campo de 32.
+  qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 120 },
   qtyBtn: {
-    width: 40, height: 40, borderRadius: 20,
+    width: 32, height: 32, borderRadius: 16,
     backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   // Android: padding vertical padrão (~10 dp) cortava o número em campo baixo.
   qtyInput: {
-    width: 48, height: 40, borderWidth: 1, borderColor: colors.border,
+    width: 44, height: 32, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: fonts.small, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
@@ -801,10 +802,10 @@ const styles = StyleSheet.create({
   gerarBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: colors.primary, borderRadius: borderRadius.md,
-    paddingVertical: 14, minHeight: 48,
+    paddingVertical: 8, minHeight: 40,
   },
   gerarBtnDisabled: { opacity: 0.5 },
-  gerarBtnText: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: '#fff' },
+  gerarBtnText: { fontSize: 14, fontFamily: fontFamily.bold, color: '#fff' },
 
   resultCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.lg,

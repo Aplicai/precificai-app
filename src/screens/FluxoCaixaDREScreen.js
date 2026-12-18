@@ -7,7 +7,7 @@
  *  - Única integração com o resto do app: tabela `despesas_fixas` (toggle
  *    "Usar Financeiro" pode importar o total). User pode desligar e digitar.
  *  - Integração interna: a DRE pode opcionalmente puxar Receita Bruta /
- *    Outras Receitas / Outras Despesas do Fluxo de Caixa do mesmo mês.
+ *    Outras Receitas / Outras Despesas do Fluxo de caixa do mesmo mês.
  *  - Valor passou a ser TextInput inline (decimal-pad + formatação BR),
  *    nada de CurrencyInputModal.
  *  - Layout reformulado: seletor de mês proeminente compartilhado pelas 2
@@ -106,7 +106,7 @@ function shiftMonth(monthKey, delta) {
 }
 
 const TABS = [
-  { key: 'fluxo', label: 'Fluxo de Caixa', icon: 'trending-up' },
+  { key: 'fluxo', label: 'Fluxo de caixa', icon: 'trending-up' },
   { key: 'dre', label: 'Resultado do mês', icon: 'bar-chart-2' },
 ];
 
@@ -513,7 +513,7 @@ export default function FluxoCaixaDREScreen() {
     // QUALQUER saída importada — não só quando despFixas > 0 — já que o custo fixo
     // pode ter sido classificado fora de SAIDAS_FIXAS.
     if (totalSaidas > 0) setUseFixasFromFinanceiro(false);
-    showToast('Receitas e custos importados do Fluxo de Caixa', 'download');
+    showToast('Receitas e custos importados do Fluxo de caixa', 'download');
   }
 
   function setDreField(field, raw) {
@@ -812,7 +812,7 @@ export default function FluxoCaixaDREScreen() {
 }
 
 // ============================================================
-// Aba 1 — Fluxo de Caixa
+// Aba 1 — Fluxo de caixa
 // ============================================================
 function FluxoTab({ loading, movimentos, resumo, onAdd, onEdit, onDelete, isDesktop }) {
   return (

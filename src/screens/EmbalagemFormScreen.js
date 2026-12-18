@@ -105,7 +105,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   }
 
   useEffect(() => {
-    navigation.setOptions({ title: editId ? 'Editar Embalagem' : 'Nova Embalagem' });
+    navigation.setOptions({ title: editId ? 'Editar embalagem' : 'Nova embalagem' });
     if (editId) {
       loadItem();
     } else {
@@ -270,7 +270,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const precoUn = calcPrecoUnitarioEmbalagem(preco, qtd);
   const temDadosCalculo = qtd > 0 && preco > 0;
 
-  const formTitle = editId ? 'Editar Embalagem' : 'Nova Embalagem';
+  const formTitle = editId ? 'Editar embalagem' : 'Nova embalagem';
   // Sessão 28.71: modo modal empilhado fecha o modal em vez de navegar.
   const goBack = () => {
     if (asModal) { onCloseModal && onCloseModal(); return; }
@@ -502,7 +502,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       console.error('[EmbalagemForm.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
-      titulo: 'Excluir Embalagem',
+      titulo: 'Excluir embalagem',
       nome: form.nome || 'esta embalagem',
       mensagemExtra,
       onConfirm: async () => {
@@ -728,7 +728,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         {/* Histórico de Preço */}
         {editId && historicoPrecos.length > 1 && (
           <View style={styles.historicoCard}>
-            <Text style={styles.historicoTitle}>Histórico de Preço</Text>
+            <Text style={styles.historicoTitle}>Histórico de preço</Text>
             {(() => {
               const sorted = [...historicoPrecos].reverse();
               const prices = sorted.map(x => x.valor_pago);
@@ -870,7 +870,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       ) : (
         <View style={styles.stickyFooter}>
           <TouchableOpacity style={[styles.btnSave, saving && { opacity: 0.6 }]} onPress={salvarNovo} disabled={saving}>
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar Embalagem'}</Text>
+            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar embalagem'}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -917,7 +917,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               </>
             ) : (
               <>
-                <Text style={styles.modalTitle}>Nova Categoria</Text>
+                <Text style={styles.modalTitle}>Nova categoria</Text>
 
                 <Text style={styles.modalLabel}>Nome</Text>
                 <TextInput
@@ -944,7 +944,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
                     setCatPickerVisible(false);
                     loadCategorias();
                   }}>
-                    <Text style={styles.modalSaveText}>Criar e Selecionar</Text>
+                    <Text style={styles.modalSaveText}>Criar e selecionar</Text>
                   </TouchableOpacity>
                 </View>
               </>

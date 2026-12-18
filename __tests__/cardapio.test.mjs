@@ -156,7 +156,8 @@ test('comparacaoDoCardapio: peso diferente da porção não compara', () => {
 
 test('mensagemErroCardapio: textos do contrato', () => {
   assert.equal(C.mensagemErroCardapio('limite'), 'Você já leu 5 cardápios hoje. Tente amanhã ou escreva o produto.');
-  assert.equal(C.mensagemErroCardapio('ia'), 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.');
+  assert.equal(C.mensagemErroCardapio('ia'), 'A leitura do cardápio não terminou (internet lenta ou o serviço demorou). Toque em "Tentar de novo".');
+  assert.equal(C.mensagemErroCardapio('erro'), 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.');
   assert.equal(C.mensagemErroCardapio('rede'), C.mensagemErroCardapio('ia'));
   assert.equal(C.mensagemErroCardapio('arquivo'), 'Arquivo muito grande ou formato não aceito.');
   assert.equal(C.mensagemErroCardapio('unauthorized', 'confirmar_email'), 'Confirme seu e-mail para usar a leitura do cardápio. Enquanto isso, escreva o produto.');

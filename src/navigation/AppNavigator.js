@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { NavigationContainer, CommonActions, StackActions, useFocusEffect } from '@react-navigation/native';
-// Título da aba do browser: mesmo mapa do WebHeader (rota crua "HomeMain" → "Painel Geral").
+// Título da aba do browser: mesmo mapa do WebHeader (rota crua "HomeMain" → "Painel geral").
 import { ROUTE_TITLES } from '../components/web/WebHeader';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -22,6 +22,7 @@ import { determineInitialRoute, determineInitialRouteSafe, reiniciarEntradaConfe
 import { useAuth } from '../contexts/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 
 import LoginScreen from '../screens/LoginScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
@@ -65,20 +66,24 @@ import MargemBaixaScreen from '../screens/MargemBaixaScreen';
 // relatórios, DRE) viram chunks carregados sob demanda. `lazyScreen` mantém a
 // identidade do componente estável (exigência do React Navigation) e mostra o
 // Loader enquanto o chunk baixa.
-function lazyScreen(factory) {
+// `semCabecalho`: tela cheia sem a barra verde (fundo claro). Enquanto o
+// chunk carrega, os ícones da barra de status ficam escuros (I03); nas telas
+// com cabeçalho verde o spinner fica embaixo da barra e os ícones seguem claros.
+function lazyScreen(factory, { semCabecalho = false } = {}) {
   const LazyComp = React.lazy(factory);
   return function LazyScreenWrapper(props) {
     return (
-      <React.Suspense fallback={<ScreenFallback />}>
+      <React.Suspense fallback={<ScreenFallback barraEscura={semCabecalho} />}>
         <LazyComp {...props} />
       </React.Suspense>
     );
   };
 }
 
-function ScreenFallback() {
+function ScreenFallback({ barraEscura = false }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
+      {barraEscura && Platform.OS !== 'web' ? <StatusBar style="dark" /> : null}
       <ActivityIndicator size="large" color={colors.primary} />
     </View>
   );
@@ -86,13 +91,13 @@ function ScreenFallback() {
 
 const RelatoriosHubScreen = lazyScreen(() => import('../screens/RelatoriosHubScreen'));
 const RegisterScreen = lazyScreen(() => import('../screens/RegisterScreen'));
-const ComoFuncionaScreen = lazyScreen(() => import('../screens/ComoFuncionaScreen'));
-const PrecoRapidoScreen = lazyScreen(() => import('../screens/PrecoRapidoScreen'));
-const TabelaPrecosScreen = lazyScreen(() => import('../screens/TabelaPrecosScreen'));
-const PrimeiroPrecoScreen = lazyScreen(() => import('../screens/PrimeiroPrecoScreen'));
-const MontarReceitaScreen = lazyScreen(() => import('../screens/MontarReceitaScreen'));
-const EntradaScreen = lazyScreen(() => import('../screens/onboarding/EntradaScreen'));
-const ImportarNotaScreen = lazyScreen(() => import('../screens/ImportarNotaScreen'));
+const ComoFuncionaScreen = lazyScreen(() => import('../screens/ComoFuncionaScreen'), { semCabecalho: true });
+const PrecoRapidoScreen = lazyScreen(() => import('../screens/PrecoRapidoScreen'), { semCabecalho: true });
+const TabelaPrecosScreen = lazyScreen(() => import('../screens/TabelaPrecosScreen'), { semCabecalho: true });
+const PrimeiroPrecoScreen = lazyScreen(() => import('../screens/PrimeiroPrecoScreen'), { semCabecalho: true });
+const MontarReceitaScreen = lazyScreen(() => import('../screens/MontarReceitaScreen'), { semCabecalho: true });
+const EntradaScreen = lazyScreen(() => import('../screens/onboarding/EntradaScreen'), { semCabecalho: true });
+const ImportarNotaScreen = lazyScreen(() => import('../screens/ImportarNotaScreen'), { semCabecalho: true });
 const SimuladorScreen = lazyScreen(() => import('../screens/SimuladorScreen'));
 const SimuladorLoteScreen = lazyScreen(() => import('../screens/SimuladorLoteScreen'));
 const FluxoCaixaDREScreen = lazyScreen(() => import('../screens/FluxoCaixaDREScreen'));
@@ -249,16 +254,16 @@ function HomeStack() {
         <Stack.Screen name="HomeMain" component={HomeScreen} options={{
           header: () => null, // Custom header rendered inside HomeScreen
         }} />
-        <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu Perfil' }} />
+        <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu perfil' }} />
         <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} options={{ title: 'Configurações' }} />
-        <Stack.Screen name="MargemBaixa" component={MargemBaixaScreen} options={{ title: 'Margem Baixa' }} />
-        <Stack.Screen name="ProdutoFormHome" component={ProdutoFormScreen} options={{ title: 'Ficha Técnica' }} />
+        <Stack.Screen name="MargemBaixa" component={MargemBaixaScreen} options={{ title: 'Margem baixa' }} />
+        <Stack.Screen name="ProdutoFormHome" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
         {/* Audit A4: ProdutoForm aberto pela Home navega para estes forms (criar insumo/
             preparo/embalagem inline, duplicar) — sem registro aqui era no-op silencioso. */}
-        <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha Técnica' }} />
-        <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo Ingrediente', presentation: 'transparentModal', headerShown: false }} />
-        <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova Receita base', presentation: 'transparentModal', headerShown: false }} />
-        <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova Embalagem', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
+        <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo ingrediente', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova receita base', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova embalagem', presentation: 'transparentModal', headerShown: false }} />
         {/* Rodada 4 (#7): atalho "Atualizar compras" da Home abre aqui, com seta
             de voltar para o Início (antes abria solto na aba Mais, sem seta). */}
         <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar preços' }} />
@@ -274,11 +279,11 @@ function ProdutosStack() {
     <StackWithBanner>
       <Stack.Navigator screenOptions={screenOptions}>
         <Stack.Screen name="ProdutosList" component={ProdutosListScreen} options={({ navigation }) => ({ title: 'Produtos', ...backToHomeOption(navigation) })} />
-        <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha Técnica' }} />
+        <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
         <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
-        <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo Ingrediente', presentation: 'transparentModal', headerShown: false }} />
-        <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova Receita base', presentation: 'transparentModal', headerShown: false }} />
-        <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova Embalagem', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo ingrediente', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova receita base', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova embalagem', presentation: 'transparentModal', headerShown: false }} />
       </Stack.Navigator>
     </StackWithBanner>
   );
@@ -313,8 +318,8 @@ function InsumosStack() {
         <Stack.Screen name="MateriasPrimas" component={MateriasPrimasScreen} options={({ navigation }) => ({ title: 'Ingredientes', ...backToHomeOption(navigation) })} />
         <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Ingrediente', presentation: 'transparentModal', headerShown: false }} />
         {/* Audit A4: "Dar entrada"/"Ajustar saldo" na lista de insumos (modo estoque). */}
-        <Stack.Screen name="EntradaEstoque" component={EntradaEstoqueScreen} options={{ title: 'Entrada de Estoque', presentation: 'transparentModal', headerShown: false }} />
-        <Stack.Screen name="AjusteEstoque" component={AjusteEstoqueScreen} options={{ title: 'Ajuste de Estoque', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="EntradaEstoque" component={EntradaEstoqueScreen} options={{ title: 'Entrada de estoque', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="AjusteEstoque" component={AjusteEstoqueScreen} options={{ title: 'Ajuste de estoque', presentation: 'transparentModal', headerShown: false }} />
       </Stack.Navigator>
     </StackWithBanner>
   );
@@ -337,7 +342,7 @@ function PreparosStack() {
       <Stack.Navigator screenOptions={screenOptions}>
         <Stack.Screen name="Preparos" component={PreparosScreen} options={({ navigation }) => ({ title: 'Receitas base', ...backToHomeOption(navigation) })} />
         <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Receita base', presentation: 'transparentModal', headerShown: false }} />
-        <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo Ingrediente', presentation: 'transparentModal', headerShown: false }} />
+        <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo ingrediente', presentation: 'transparentModal', headerShown: false }} />
       </Stack.Navigator>
     </StackWithBanner>
   );
@@ -346,9 +351,9 @@ function PreparosStack() {
 function BCGStack() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
-      {/* Sprint 1 Q4 — display "Ranking de Produtos". */}
-      <Stack.Screen name="MatrizBCG" component={MatrizBCGScreen} options={{ title: 'Ranking de Produtos' }} />
-      <Stack.Screen name="BCGProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha Técnica' }} />
+      {/* Sprint 1 Q4 — display "Ranking de produtos". */}
+      <Stack.Screen name="MatrizBCG" component={MatrizBCGScreen} options={{ title: 'Ranking de produtos' }} />
+      <Stack.Screen name="BCGProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
     </Stack.Navigator>
   );
 }
@@ -359,7 +364,7 @@ function DeliveryStack() {
       <Stack.Screen name="DeliveryHub" component={DeliveryHubScreen} options={{ title: 'Delivery' }} />
       <Stack.Screen name="DeliveryPlataformas" component={DeliveryPlataformasScreen} options={{ title: 'Plataformas' }} />
       <Stack.Screen name="DeliveryPrecos" component={DeliveryPrecosScreen} options={{ title: 'Precificação' }} />
-      <Stack.Screen name="DeliveryProdutosScreen" component={DeliveryProdutosScreen} options={{ title: 'Produtos Delivery' }} />
+      <Stack.Screen name="DeliveryProdutosScreen" component={DeliveryProdutosScreen} options={{ title: 'Produtos no delivery' }} />
       <Stack.Screen name="SimuladorLote" component={SimuladorLoteScreen} options={{ title: 'Simulador em lote' }} />
       {/* 17/12/2026: Combos aberto pelo "Mais" fica no Mais (antes ia para a pilha de
           Produtos e a barra acendia "Produtos" com a pessoa vindo do "Mais"). */}
@@ -470,44 +475,44 @@ function telasDasFerramentas(pular = []) {
   const telas = (
     <>
       <Stack.Screen name="FinanceiroMain" component={FinanceiroConfigScreen} options={{ title: 'Financeiro' }} />
-      {/* Sprint 1 Q4 — display "Ranking de Produtos" (route name MatrizBCG mantido). */}
-      <Stack.Screen name="MatrizBCG" component={MatrizBCGScreen} options={{ title: 'Ranking de Produtos' }} />
-      <Stack.Screen name="BCGProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha Técnica' }} />
+      {/* Sprint 1 Q4 — display "Ranking de produtos" (route name MatrizBCG mantido). */}
+      <Stack.Screen name="MatrizBCG" component={MatrizBCGScreen} options={{ title: 'Ranking de produtos' }} />
+      <Stack.Screen name="BCGProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
       {/* Audit A4: mesmos forms inline que o ProdutoForm usa (ver HomeStack). */}
-      <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha Técnica' }} />
-      <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo Ingrediente', presentation: 'transparentModal', headerShown: false }} />
-      <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova Receita base', presentation: 'transparentModal', headerShown: false }} />
-      <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova Embalagem', presentation: 'transparentModal', headerShown: false }} />
+      <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
+      <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo ingrediente', presentation: 'transparentModal', headerShown: false }} />
+      <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova receita base', presentation: 'transparentModal', headerShown: false }} />
+      <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova embalagem', presentation: 'transparentModal', headerShown: false }} />
       <Stack.Screen name="DeliveryHub" component={DeliveryHubScreen} options={{ title: 'Delivery' }} />
       <Stack.Screen name="DeliveryPlataformas" component={DeliveryPlataformasScreen} options={{ title: 'Plataformas' }} />
       <Stack.Screen name="DeliveryPrecos" component={DeliveryPrecosScreen} options={{ title: 'Precificação' }} />
-      <Stack.Screen name="DeliveryProdutosScreen" component={DeliveryProdutosScreen} options={{ title: 'Produtos Delivery' }} />
+      <Stack.Screen name="DeliveryProdutosScreen" component={DeliveryProdutosScreen} options={{ title: 'Produtos no delivery' }} />
       <Stack.Screen name="SimuladorLote" component={SimuladorLoteScreen} options={{ title: 'Simulador em lote' }} />
       <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} options={{ title: 'Configurações' }} />
-      <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu Perfil' }} />
-      <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar Preços' }} />
+      <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu perfil' }} />
+      <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar preços' }} />
       {/* Rodada 4 (#7): Combos também na pilha do Mais. Sem isto, "Combos e kits"
           (Mais) e o atalho de Atualizar preços caíam na pilha de Produtos e a
           seta voltava para a lista de Produtos em vez de Ferramentas. */}
       <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
-      <Stack.Screen name="Simulador" component={SimuladorScreen} options={{ title: 'Simulador E se?' }} />
+      <Stack.Screen name="Simulador" component={SimuladorScreen} options={{ title: 'Simulador: e se?' }} />
       {/* Sessão 28.40: Relatórios unificados em uma única página com tabs internas (Geral / Insumos).
           Rotas legadas (RelatorioSimples / RelatorioInsumos) removidas — usar `Relatorios` com param `aba`. */}
       <Stack.Screen name="Relatorios" component={RelatoriosHubScreen} options={{ title: 'Relatórios' }} />
-      <Stack.Screen name="Fornecedores" component={FornecedoresScreen} options={{ title: 'Comparar Fornecedores' }} />
-      <Stack.Screen name="PrecosPlataforma" component={PrecosPlataformaScreen} options={{ title: 'Preços por Plataforma' }} />
-      <Stack.Screen name="SimulacaoProduto" component={SimulacaoProdutoScreen} options={{ title: 'Simulação de Preço' }} />
-      <Stack.Screen name="ListaCompras" component={ListaComprasScreen} options={{ title: 'Lista de Compras' }} />
-      <Stack.Screen name="Sobre" component={SobreScreen} options={{ title: 'Sobre o App' }} />
-      <Stack.Screen name="ContaSeguranca" component={ContaSegurancaScreen} options={{ title: 'Conta e Segurança' }} />
-      <Stack.Screen name="ExportPDF" component={ExportPDFScreen} options={{ title: 'Fichas Técnicas' }} />
+      <Stack.Screen name="Fornecedores" component={FornecedoresScreen} options={{ title: 'Comparar fornecedores' }} />
+      <Stack.Screen name="PrecosPlataforma" component={PrecosPlataformaScreen} options={{ title: 'Preços por plataforma' }} />
+      <Stack.Screen name="SimulacaoProduto" component={SimulacaoProdutoScreen} options={{ title: 'Simulação de preço' }} />
+      <Stack.Screen name="ListaCompras" component={ListaComprasScreen} options={{ title: 'Lista de compras' }} />
+      <Stack.Screen name="Sobre" component={SobreScreen} options={{ title: 'Sobre o app' }} />
+      <Stack.Screen name="ContaSeguranca" component={ContaSegurancaScreen} options={{ title: 'Conta e segurança' }} />
+      <Stack.Screen name="ExportPDF" component={ExportPDFScreen} options={{ title: 'Fichas técnicas' }} />
       <Stack.Screen name="Suporte" component={SuporteScreen} options={{ title: 'Suporte' }} />
-      <Stack.Screen name="EntradaEstoque" component={EntradaEstoqueScreen} options={{ title: 'Entrada de Estoque', presentation: 'transparentModal', headerShown: false }} />
-      <Stack.Screen name="AjusteEstoque" component={AjusteEstoqueScreen} options={{ title: 'Ajuste de Estoque', presentation: 'transparentModal', headerShown: false }} />
+      <Stack.Screen name="EntradaEstoque" component={EntradaEstoqueScreen} options={{ title: 'Entrada de estoque', presentation: 'transparentModal', headerShown: false }} />
+      <Stack.Screen name="AjusteEstoque" component={AjusteEstoqueScreen} options={{ title: 'Ajuste de estoque', presentation: 'transparentModal', headerShown: false }} />
       <Stack.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
-      <Stack.Screen name="ComparativoCanais" component={ComparativoCanaisScreen} options={{ title: 'Comparativo Canais' }} />
-      <Stack.Screen name="Termos" component={TermosScreen} options={{ title: 'Termos de Uso' }} />
-      <Stack.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Política de Privacidade' }} />
+      <Stack.Screen name="ComparativoCanais" component={ComparativoCanaisScreen} options={{ title: 'Comparativo de canais' }} />
+      <Stack.Screen name="Termos" component={TermosScreen} options={{ title: 'Termos de uso' }} />
+      <Stack.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Política de privacidade' }} />
       <Stack.Screen name="FluxoCaixaDRE" component={FluxoCaixaDREScreen} options={{ title: 'Fluxo de caixa' }} />
     </>
   );
@@ -679,7 +684,7 @@ function MainTabs({ route, navigation: rootNavigation }) {
 
   if (isDesktop) {
     // UX audit 09/09: até o Tab.Navigator publicar seu estado no pai, WebHeader e
-    // Sidebar não sabem qual aba está focada (fallback "Painel Geral" com conteúdo
+    // Sidebar não sabem qual aba está focada (fallback "Painel geral" com conteúdo
     // de outra aba após restaurar LAST_TAB_KEY). A aba inicial resolve o 1º frame.
     return <WebLayout initialTab={initialTabName}>{tabNavigator}{popupPagamento}</WebLayout>;
   }
@@ -803,7 +808,13 @@ function AppContent() {
     );
   }
 
-  if (!initialRoute) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  if (!initialRoute) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {Platform.OS !== 'web' ? <StatusBar style="dark" /> : null}
+      </View>
+    );
+  }
 
   return (
     <RootStack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
@@ -816,7 +827,7 @@ function AppContent() {
       {/* Auditoria Play 12/2026: "Configuração do app" (Início) navega para
           'Onboarding' — a rota agora existe sempre (antes faltava quando a rota
           inicial era 'Entrada', e o toque não fazia nada). */}
-      <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={comCabecalhoDaMarca({ title: 'Configuração Inicial' })} />
+      <RootStack.Screen name="Onboarding" component={OnboardingScreen} options={comCabecalhoDaMarca({ title: 'Configuração inicial' })} />
       {/* 16/10/2026: vídeo de 1 min depois do perfil (substitui o Kit no setup). */}
       {/* Registrado sempre: a Home simples tem "Ver o vídeo de 1 minuto". */}
       <RootStack.Screen name="ComoFunciona" component={ComoFuncionaScreen} options={{ headerShown: false, title: 'Como funciona' }} />

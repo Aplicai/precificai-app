@@ -9,7 +9,7 @@
  * de cada plataforma na aba Plataformas.
  *
  * Use case: usuária quer comparar o que ela JÁ COBRA no iFood vs o que o
- * sistema sugere (Visão Geral / Lote já mostra ambos lado a lado).
+ * sistema sugere (Visão geral / Lote já mostra ambos lado a lado).
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert } from 'react-native';
@@ -97,7 +97,7 @@ export default function PrecosPlataformaScreen({ route, navigation }) {
         <View style={styles.header}>
           <Text style={styles.title}>Preços de venda — {plataformaNome}</Text>
           <Text style={styles.subtitle}>
-            Quanto você cobra HOJE de cada produto nesta plataforma. A Visão Geral usa esse valor pra comparar com o sugerido. Salvo automaticamente.
+            Quanto você cobra HOJE de cada produto nesta plataforma. A Visão geral usa esse valor pra comparar com o sugerido. Salvo automaticamente.
           </Text>
         </View>
 

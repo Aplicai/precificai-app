@@ -4,7 +4,7 @@ import Icon from '../Icon';
 import { useNavigationState, CommonActions, StackActions } from '@react-navigation/native';
 import { colors, spacing, fontFamily, webLayout } from '../../utils/theme';
 import useFeatureFlag from '../../hooks/useFeatureFlag';
-// Feature beta — DRE/Fluxo de Caixa gated por whitelist + toggle local
+// Feature beta — DRE/Fluxo de caixa gated por whitelist + toggle local
 import useFeatureFlags from '../../hooks/useFeatureFlags';
 import usePersistedState from '../../hooks/usePersistedState';
 // Sessão 28.8 — alinha altura do logoArea com WebHeader.container (mesmo token)
@@ -24,7 +24,7 @@ const NAV_SECTIONS = [
       // navegação dos demais itens (navigate com _t) — confiável em 1 clique.
       // Antes (sem screen) caía no CommonActions.reset frágil → exigia 2 cliques
       // no web (1º só destacava, conteúdo não trocava).
-      { key: 'home', label: 'Painel Geral', icon: 'home', iconSet: 'feather', tab: 'Início', screen: 'HomeMain' },
+      { key: 'home', label: 'Painel geral', icon: 'home', iconSet: 'feather', tab: 'Início', screen: 'HomeMain' },
       { key: 'insumos', label: 'Ingredientes', icon: 'shopping-bag', iconSet: 'feather', tab: 'Insumos', screen: 'MateriasPrimas' },
       { key: 'preparos', label: 'Receitas base', icon: 'pot', iconSet: 'feather', tab: 'Preparos', screen: 'Preparos' },
       { key: 'embalagens', label: 'Embalagens', icon: 'package', iconSet: 'feather', tab: 'Embalagens', screen: 'Embalagens' },
@@ -39,14 +39,14 @@ const NAV_SECTIONS = [
     items: [
       { key: 'financeiro', label: 'Financeiro', icon: 'dollar-sign', iconSet: 'feather', tab: 'Mais', screen: 'FinanceiroMain' },
       { key: 'delivery', label: 'Delivery', icon: 'truck', iconSet: 'feather', tab: 'Mais', screen: 'DeliveryHub', feature: 'delivery' },
-      // Sprint 1 Q4 — "Eng. do Cardápio" → "Ranking de Produtos" (linguagem clara para usuário leigo).
-      { key: 'bcg', label: 'Ranking de Produtos', icon: 'award', iconSet: 'feather', tab: 'Mais', screen: 'MatrizBCG', feature: 'ranking_bcg' },
-      { key: 'precos', label: 'Atualizar Preços', icon: 'refresh-cw', iconSet: 'feather', tab: 'Mais', screen: 'AtualizarPrecos' },
-      // Sessão 26 — Simulador agora é CTA contextual dentro da Ficha Técnica
+      // Sprint 1 Q4 — "Eng. do Cardápio" → "Ranking de produtos" (linguagem clara para usuário leigo).
+      { key: 'bcg', label: 'Ranking de produtos', icon: 'award', iconSet: 'feather', tab: 'Mais', screen: 'MatrizBCG', feature: 'ranking_bcg' },
+      { key: 'precos', label: 'Atualizar preços', icon: 'refresh-cw', iconSet: 'feather', tab: 'Mais', screen: 'AtualizarPrecos' },
+      // Sessão 26 — Simulador agora é CTA contextual dentro da Ficha técnica
       // Sessão 28.40: relatórios unificados em uma única página com tabs internas
       { key: 'relatorio', label: 'Relatórios', icon: 'bar-chart-2', iconSet: 'feather', tab: 'Mais', screen: 'Relatorios' },
-      { key: 'listacompras', label: 'Lista de Compras', icon: 'shopping-cart', iconSet: 'feather', tab: 'Mais', screen: 'ListaCompras', feature: 'lista_compras' },
-      { key: 'exportpdf', label: 'Fichas Técnicas', icon: 'file-text', iconSet: 'feather', tab: 'Mais', screen: 'ExportPDF' },
+      { key: 'listacompras', label: 'Lista de compras', icon: 'shopping-cart', iconSet: 'feather', tab: 'Mais', screen: 'ListaCompras', feature: 'lista_compras' },
+      { key: 'exportpdf', label: 'Fichas técnicas', icon: 'file-text', iconSet: 'feather', tab: 'Mais', screen: 'ExportPDF' },
     ],
   },
   {
@@ -61,7 +61,7 @@ const NAV_SECTIONS = [
 // Tela focada → item da sidebar. Um único mapa reusado por TODAS as tabs:
 // telas como Perfil/Configuracoes/Suporte/Relatorios podem ser empilhadas
 // dentro do stack de Início (menu da conta, ações rápidas da Home) e antes
-// o highlight ficava preso em "Painel Geral" nesses casos.
+// o highlight ficava preso em "Painel geral" nesses casos.
 const SCREEN_TO_KEY = {
   HomeMain: 'home',
   // Insumos (Entrada/Ajuste de estoque vivem no contexto de Insumos — modo avançado)
@@ -248,7 +248,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
   const [analiseAvancada] = useFeatureFlag('modo_avancado_analise');
   // Sessão 28.8 — Combos como recurso avançado opcional (independente de delivery)
   const [combosAvancado] = useFeatureFlag('modo_avancado_combos');
-  // Feature beta — Fluxo de Caixa + DRE (whitelist por email + toggle local).
+  // Feature beta — Fluxo de caixa + DRE (whitelist por email + toggle local).
   // Aparece SOMENTE quando email tem permissão E user ativou o toggle em Configurações.
   const featureFlags = useFeatureFlags();
   const [dreActive] = usePersistedState('feature_dre_fluxo_caixa_active', false);
@@ -266,7 +266,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
     if (Array.isArray(flag)) return flag.some(_isFlagOn);
     return _isFlagOn(flag);
   };
-  // Injeta item "Fluxo de Caixa + DRE" logo após "Ranking de Produtos" (bcg)
+  // Injeta item "Fluxo de caixa + DRE" logo após "Ranking de produtos" (bcg)
   // somente quando o user tem a feature liberada + toggle ativo.
   const fluxoDreItem = {
     key: 'fluxocaixadre',
@@ -317,7 +317,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
 
   return (
     <View style={[styles.container, { width: sidebarWidth }]}>
-      {/* Logo — D-32 (sessão 28.12): clique vai pro Painel Geral */}
+      {/* Logo — D-32 (sessão 28.12): clique vai pro Painel geral */}
       <TouchableOpacity
         onPress={() => {
           try { navigation.navigate('Início', { screen: 'HomeMain' }); }
@@ -325,7 +325,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
         }}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="Ir para o Painel Geral"
+        accessibilityLabel="Ir para o Painel geral"
         style={[styles.logoArea, { height: headerHeight }]}
       >
         {collapsed ? (

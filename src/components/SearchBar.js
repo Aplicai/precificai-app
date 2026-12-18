@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { View, TextInput, StyleSheet, TouchableOpacity, Platform, Text } from 'react-native';
+import { View, TextInput, StyleSheet, TouchableOpacity, Platform, Text, AccessibilityInfo } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius, fontFamily, radius, layout } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
@@ -49,6 +49,26 @@ export default function SearchBar({
   const enableShortcut = shortcut === undefined ? !isModal : shortcut;
   const inputRef = useRef(null);
   const isWeb = Platform.OS === 'web';
+
+  // Rodada 5 (G06/H17): no Android, quando um modal/folha fecha (salvar
+  // receita base, combo...), o sistema devolve o foco ao primeiro campo da
+  // tela e a busca ganhava cursor sozinha. Foco sem toque na busca (e sem
+  // leitor de tela, que foca de outro jeito) é desfeito na hora.
+  const toqueRecenteRef = useRef(0);
+  const leitorDeTelaRef = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    let vivo = true;
+    AccessibilityInfo.isScreenReaderEnabled?.().then((on) => { if (vivo) leitorDeTelaRef.current = !!on; }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('screenReaderChanged', (on) => { leitorDeTelaRef.current = !!on; });
+    return () => { vivo = false; try { sub && sub.remove && sub.remove(); } catch (_) {} };
+  }, []);
+  const marcarToque = () => { toqueRecenteRef.current = Date.now(); };
+  const handleFocus = () => {
+    if (Platform.OS !== 'android' || autoFocus || leitorDeTelaRef.current) return;
+    if (Date.now() - toqueRecenteRef.current < 1500) return;
+    try { inputRef.current && inputRef.current.blur(); } catch (_) {}
+  };
   const { isCompact } = useListDensity();
   // Compact mantém hitSlop suficiente via área visual total + ícones; height 40 / 48.
   const containerHeight = 40; // rodada 5: 40 em qualquer densidade
@@ -81,6 +101,9 @@ export default function SearchBar({
         placeholder={placeholder}
         placeholderTextColor={colors.placeholder}
         autoFocus={autoFocus}
+        onPressIn={marcarToque}
+        onTouchStart={marcarToque}
+        onFocus={handleFocus}
       />
       {local ? (
         <TouchableOpacity onPress={handleClear} style={styles.clearBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { colors, spacing, fonts, borderRadius, compact } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 
 /**
@@ -111,6 +111,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.textSecondary,
+    fontFamily: fontFamily.semiBold,
     fontWeight: '600',
   },
   inputContainer: {
@@ -129,6 +130,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: 6,
     fontSize: compact.inputFont,
+    fontFamily: fontFamily.regular,
     color: colors.text,
   },
   inputDisabled: {
@@ -147,11 +149,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     fontSize: 14,
     color: colors.textSecondary,
+    fontFamily: fontFamily.semiBold,
     fontWeight: '600',
   },
   suffix: {
     marginLeft: spacing.sm,
     fontSize: 13,
+    fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     flexShrink: 0,
   },
@@ -159,6 +163,7 @@ const styles = StyleSheet.create({
     fontSize: fonts.tiny || 11,
     color: colors.error,
     marginTop: 2,
+    fontFamily: fontFamily.medium,
     fontWeight: '500',
   },
 });

@@ -300,7 +300,7 @@ export default function OnboardingScreen({ navigation }) {
               ))}
             </View>
             <TouchableOpacity style={styles.finCta} onPress={() => navToStep(finStep)} activeOpacity={0.7}>
-              <Text style={styles.finCtaText}>Configurar Financeiro</Text>
+              <Text style={styles.finCtaText}>Configurar financeiro</Text>
             </TouchableOpacity>
           </View>
         )}

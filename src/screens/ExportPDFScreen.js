@@ -983,7 +983,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fichas Técnicas - Precificaí</title>
+<title>Fichas técnicas - Precificaí</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -1219,7 +1219,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
       ${nomeNegocio ? `<div class="negocio-nome">${escapeHtml(nomeNegocio)}</div>` : ''}
     </div>
     <div class="meta">
-      <div style="font-size:18px; font-weight:600;">Fichas Técnicas</div>
+      <div style="font-size:18px; font-weight:600;">Fichas técnicas</div>
       <div>${dataStr}</div>
     </div>
   </div>
@@ -1324,7 +1324,7 @@ function buildPreparosHTML(fichas, perfil, incluirAdicionais = true) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fichas Técnicas de Receitas base - Precificaí</title>
+<title>Fichas técnicas de Receitas base - Precificaí</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -1392,7 +1392,7 @@ function buildPreparosHTML(fichas, perfil, incluirAdicionais = true) {
       ${nomeNegocio ? `<div class="negocio-nome">${escapeHtml(nomeNegocio)}</div>` : ''}
     </div>
     <div class="meta">
-      <div style="font-size:18px; font-weight:600;">Fichas Técnicas - Receitas base</div>
+      <div style="font-size:18px; font-weight:600;">Fichas técnicas - Receitas base</div>
       <div>${dataStr}</div>
     </div>
   </div>

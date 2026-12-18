@@ -448,7 +448,7 @@ export default function PreparosScreen({ navigation }) {
       console.error('[PreparosScreen.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
-      titulo: 'Excluir Receita base',
+      titulo: 'Excluir receita base',
       nome,
       aviso: mensagemExtra,
       onConfirm: async () => {
@@ -484,7 +484,7 @@ export default function PreparosScreen({ navigation }) {
       console.error('[PreparosScreen.solicitarExclusaoEmMassa.deps]', e);
     }
     setConfirmDelete({
-      titulo: ids.length === 1 ? 'Excluir Receita base' : `Excluir ${ids.length} receitas base`,
+      titulo: ids.length === 1 ? 'Excluir receita base' : `Excluir ${ids.length} receitas base`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       aviso: mensagemExtra,
       onConfirm: async () => {
@@ -667,7 +667,7 @@ export default function PreparosScreen({ navigation }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover Categoria',
+      titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
       onConfirm: async () => {
         const db = await getDatabase();
@@ -1057,7 +1057,7 @@ export default function PreparosScreen({ navigation }) {
       )}
 
       {!bulk.active && (
-        <FAB onPress={() => abrirCriacao()} label={isDesktop ? 'Nova Receita base' : undefined} />
+        <FAB onPress={() => abrirCriacao()} label={isDesktop ? 'Nova receita base' : undefined} />
       )}
 
       <BulkActionBar

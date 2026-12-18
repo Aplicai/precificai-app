@@ -130,7 +130,7 @@ const GANHOS = [
   { icon: 'tag', texto: 'Preço certo para todos os seus produtos' },
   { icon: 'truck', texto: 'Preço para iFood e outros apps de entrega' },
   { icon: 'shopping-cart', texto: 'Lista de compras e fichas técnicas em PDF' },
-  { icon: 'bar-chart-2', texto: 'Relatórios: quanto sobra e o que vende mais' },
+  { icon: 'bar-chart-2', texto: 'Relatórios: quanto você lucra e o que vende mais' },
 ];
 
 function ListaGanhos() {
@@ -283,6 +283,18 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
                 {ciclo === 'anual' && planos.anual?.porMes ? (
                   <Text style={styles.precoSub}>Sai a {planos.anual.porMes} por mês.</Text>
                 ) : null}
+              </View>
+            )}
+
+            {/* Rodada 5 (H38): sem o preço da loja (fora da Play Store ou sem
+                internet), mostra o preço do plano para a pessoa saber quanto é. */}
+            {!carregando && !planos && PLAN_PRICES.pro > 0 && (
+              <View style={styles.precoCaixa}>
+                <Text style={styles.precoLinha}>
+                  <Text style={styles.precoValor}>{`R$ ${PLAN_PRICES.pro.toFixed(2).replace('.', ',')}`}</Text>
+                  <Text style={styles.precoPer}> por mês na Play Store</Text>
+                </Text>
+                <Text style={styles.precoSub}>7 dias grátis com tudo liberado. Cancele quando quiser.</Text>
               </View>
             )}
 

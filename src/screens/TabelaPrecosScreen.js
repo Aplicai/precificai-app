@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   linhaPreco: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, marginBottom: spacing.sm },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 52, paddingHorizontal: spacing.md },
-  botaoWhats: { backgroundColor: '#1f8f4e', borderColor: '#1f8f4e' },
+  botaoWhats: { backgroundColor: '#25D366', borderColor: '#25D366' },
   botaoTexto: { color: '#fff', fontSize: fonts.medium, fontFamily: fontFamily.bold },
   botaoSecundario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, minHeight: 46, paddingHorizontal: spacing.sm, marginTop: spacing.sm },
   botaoSecundarioTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, textAlign: 'center' },

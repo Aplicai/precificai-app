@@ -70,7 +70,10 @@ const MARGEM_SEM_RECEITA = -2;
 function getMargemClass(margem, meta) {
   if (margem === MARGEM_SEM_RECEITA) return 'sem_receita';
   if (margem === -1) return 'sem_preco';
-  return classificarMargem(margem, meta) || 'sem_preco';
+  // E09: classifica pelo percentual como aparece na tela (uma casa decimal):
+  // quem mostra "15,0%" cai em "15% ou mais", nunca na faixa de baixo.
+  const m = typeof margem === 'number' && Number.isFinite(margem) ? Math.round(margem * 1000) / 1000 : margem;
+  return classificarMargem(m, meta) || 'sem_preco';
 }
 
 const HEALTH = {
@@ -307,7 +310,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         // Limpa o param pra não reabrir em focos futuros
         navigation.setParams({ openProductEdit: undefined });
       }
-      // AUDITORIA UX: unifica os 2 fluxos de criar produto — o "Novo Produto" do
+      // AUDITORIA UX: unifica os 2 fluxos de criar produto — o "Novo produto" do
       // Painel agora abre ESTE modal (via openNovoProduto) em vez da tela cheia.
       if (route?.params?.openNovoProduto) {
         navigation.setParams({ openNovoProduto: undefined });
@@ -503,7 +506,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       console.error('[ProdutosListScreen.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
-      titulo: 'Excluir Produto',
+      titulo: 'Excluir produto',
       nome,
       aviso: mensagemExtra,
       onConfirm: async () => {
@@ -550,7 +553,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       console.error('[ProdutosListScreen.solicitarExclusaoEmMassa.deps]', e);
     }
     setConfirmDelete({
-      titulo: ids.length === 1 ? 'Excluir Produto' : `Excluir ${ids.length} produtos`,
+      titulo: ids.length === 1 ? 'Excluir produto' : `Excluir ${ids.length} produtos`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       aviso: mensagemExtra,
       onConfirm: async () => {
@@ -791,7 +794,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover Categoria',
+      titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
       onConfirm: async () => {
         try {
@@ -888,7 +891,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                           borderColor: getHealthBorderColor(item.margemParaMeta ?? item.margem, config.margemMeta),
                         }]}>
                           <Text style={[styles.gridCardMargemPillText, { color: getHealthColor(item.margemParaMeta ?? item.margem, config.margemMeta) }]}>
-                            sobra {Math.round(item.margem * 100)}%
+                            lucro {Math.round(item.margem * 100)}%
                           </Text>
                         </View>
                       )}
@@ -953,7 +956,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       ? {
           icon: 'box',
           title: 'Seu primeiro produto',
-          description: 'Cadastre o que você vende e veja quanto sobra em cada venda.',
+          description: 'Cadastre o que você vende e veja quanto você lucra em cada venda.',
           ctaLabel: 'Criar produto',
           onPress: () => abrirCriacao(),
         }
@@ -1037,16 +1040,16 @@ export default function ProdutosListScreen({ navigation, route }) {
     </View>
   ) : null;
 
-  // Faixas de lucro em linguagem simples ("Sobra 20% ou mais"). Mesmas chaves
+  // Faixas de lucro em linguagem simples ("Lucro de 20% ou mais"). Mesmas chaves
   // de filtro de antes (acima/medio/abaixo/sem_preco/sem_receita).
   function itensFaixaLucro() {
     if (config.margemMeta == null) return null;
     const metaPct = Math.round(config.margemMeta * 100);
     const limiteInf = Math.max(0, metaPct - Math.round(FAIXA_ATENCAO_MARGEM * 100));
     const items = [
-      { key: 'acima', label: `Sobra ${metaPct}% ou mais`, bg: colors.success + '12', border: colors.success + '50', active: colors.success },
-      { key: 'medio', label: `Sobra de ${limiteInf} a ${metaPct}%`, bg: YELLOW + '18', border: YELLOW + '60', active: YELLOW },
-      { key: 'abaixo', label: `Sobra menos de ${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
+      { key: 'acima', label: `Lucro de ${metaPct}% ou mais`, bg: colors.success + '12', border: colors.success + '50', active: colors.success },
+      { key: 'medio', label: `Lucro de ${limiteInf} a ${metaPct}%`, bg: YELLOW + '18', border: YELLOW + '60', active: YELLOW },
+      { key: 'abaixo', label: `Lucro abaixo de ${limiteInf}%`, bg: colors.error + '12', border: colors.error + '50', active: colors.error },
       { key: 'sem_preco', label: 'Sem preço', bg: colors.disabled + '0C', border: colors.disabled + '40', active: colors.disabled },
     ];
     if (totalSemReceita > 0 || filtroLucro === 'sem_receita') {
@@ -1124,8 +1127,8 @@ export default function ProdutosListScreen({ navigation, route }) {
         { key: 'modificados', label: 'Editados recentemente', icon: 'edit-2' },
         { key: 'preco_desc', label: 'Preço (maior)', icon: 'trending-up' },
         { key: 'preco_asc', label: 'Preço (menor)', icon: 'trending-down' },
-        { key: 'lucro_desc', label: 'Sobra mais', icon: 'award' },
-        { key: 'margem_asc', label: 'Sobra menos (%)', icon: 'alert-triangle' },
+        { key: 'lucro_desc', label: 'Mais lucro', icon: 'award' },
+        { key: 'margem_asc', label: 'Menos lucro (%)', icon: 'alert-triangle' },
       ]}
     />
   );
@@ -1148,7 +1151,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       onPress={() => setFiltroSheetVisible(true)}
       hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       accessibilityRole="button"
-      accessibilityLabel={filtrosAtivos.length > 0 ? `Filtrar (${filtrosAtivos.length} ${filtrosAtivos.length === 1 ? 'filtro ativo' : 'filtros ativos'})` : 'Filtrar por categoria ou quanto sobra'}
+      accessibilityLabel={filtrosAtivos.length > 0 ? `Filtrar (${filtrosAtivos.length} ${filtrosAtivos.length === 1 ? 'filtro ativo' : 'filtros ativos'})` : 'Filtrar por categoria ou lucro'}
     >
       <Icon name="sliders" size={16} color={filtrosAtivos.length > 0 ? colors.primary : colors.textSecondary} />
     </TouchableOpacity>
@@ -1260,7 +1263,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         </View>
       )}
 
-      {/* UX audit 09/09: barra tracejada "Novo Produto" removida — CTA duplicada com o FAB. */}
+      {/* UX audit 09/09: barra tracejada "Novo produto" removida — CTA duplicada com o FAB. */}
 
       {/* Content */}
       {isGrid ? (
@@ -1347,7 +1350,7 @@ export default function ProdutosListScreen({ navigation, route }) {
                 ? 'Sem preço de venda'
                 : prejuizo
                   ? `Prejuízo de ${formatCurrency(Math.abs(item.lucro))} ${porQue}`
-                  : `Sobra ${formatCurrency(item.lucro)} ${porQue}`;
+                  : `Lucro ${formatCurrency(item.lucro)} ${porQue}`;
 
             return (
               <TouchableOpacity
@@ -1413,7 +1416,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       )}
 
       {!bulk.active && (
-        <FAB onPress={() => abrirCriacao()} label={isDesktop ? 'Novo Produto' : undefined} />
+        <FAB onPress={() => abrirCriacao()} label={isDesktop ? 'Novo produto' : undefined} />
       )}
 
       <BulkActionBar
@@ -1463,7 +1466,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               {filtrosCategoria}
               {faixasLucro ? (
                 <>
-                  <Text style={styles.sheetLabel}>Quanto sobra</Text>
+                  <Text style={styles.sheetLabel}>Lucro</Text>
                   {renderFaixasLucro(true)}
                 </>
               ) : null}
@@ -1513,8 +1516,8 @@ export default function ProdutosListScreen({ navigation, route }) {
           { label: 'Categoria', value: previewItem.categoria_nome || previewItem.categoria || 'Sem categoria' },
           { label: 'Preço de venda', value: formatCurrency(previewItem.preco_venda) },
           { label: 'Custo dos itens', value: formatCurrency(previewItem.custoTotal) },
-          { label: 'Sobra por venda', value: previewItem.semReceita ? 'Falta a receita' : formatCurrency(previewItem.lucro) },
-          { label: '% que sobra', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '-', accent: true },
+          { label: 'Lucro por venda', value: previewItem.semReceita ? 'Falta a receita' : formatCurrency(previewItem.lucro) },
+          { label: 'Lucro (%)', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '-', accent: true },
         ] : []}
         onEdit={() => {
           const id = previewItem?.id;
@@ -1553,7 +1556,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
               <Icon name="folder-plus" size={18} color={colors.primary} />
-              <Text style={styles.modalTitle}>Nova Categoria</Text>
+              <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>

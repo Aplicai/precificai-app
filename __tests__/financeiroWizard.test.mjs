@@ -57,10 +57,10 @@ test('WIZARD_STEPS: copy em reais e linguagem do dia a dia (sem jargão contábi
   }
 });
 
-test('exemploMargemEmReais: "Em R$ 100 vendidos, sobram R$ X" a partir do input em %', () => {
-  assert.equal(exemploMargemEmReais('20'), 'Em R$ 100 vendidos, sobram R$ 20');
-  assert.equal(exemploMargemEmReais('12,5'), 'Em R$ 100 vendidos, sobram R$ 12,50');
-  assert.equal(exemploMargemEmReais('30.0'), 'Em R$ 100 vendidos, sobram R$ 30');
+test('exemploMargemEmReais: "Em R$ 100 vendidos, R$ X de lucro" a partir do input em %', () => {
+  assert.equal(exemploMargemEmReais('20'), 'Em R$ 100 vendidos, R$ 20 de lucro');
+  assert.equal(exemploMargemEmReais('12,5'), 'Em R$ 100 vendidos, R$ 12,50 de lucro');
+  assert.equal(exemploMargemEmReais('30.0'), 'Em R$ 100 vendidos, R$ 30 de lucro');
   assert.equal(exemploMargemEmReais('0'), '');
   assert.equal(exemploMargemEmReais(''), '');
   assert.equal(exemploMargemEmReais('abc'), '');

@@ -405,7 +405,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     const deps = await getInsumoDependencies([id]);
     const aviso = buildCascadeAviso(deps);
     setConfirmDelete({
-      titulo: 'Excluir Ingrediente',
+      titulo: 'Excluir ingrediente',
       nome,
       aviso,
       onConfirm: async () => {
@@ -431,7 +431,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     const deps = await getInsumoDependencies(ids);
     const aviso = buildCascadeAviso(deps);
     setConfirmDelete({
-      titulo: ids.length === 1 ? 'Excluir Ingrediente' : `Excluir ${ids.length} ingredientes`,
+      titulo: ids.length === 1 ? 'Excluir ingrediente' : `Excluir ${ids.length} ingredientes`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       aviso,
       onConfirm: async () => {
@@ -619,7 +619,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover Categoria',
+      titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
       onConfirm: async () => {
         try {
@@ -734,19 +734,20 @@ export default function MateriasPrimasScreen({ navigation }) {
     </ScrollView>
   );
 
-  // Importar nota fiscal (10/12/2026): entrada secundária; o "+" segue indo direto ao cadastro.
+  // Importar nota fiscal: rodada 5 (F04) saiu de dentro do "Filtrar" (ninguém
+  // achava) e virou botão visível ao lado da busca. O "+" segue indo direto ao
+  // cadastro; com estoque avançado, o menu do "+" também oferece a nota.
+  const abrirImportarNota = () => { if (exigirEscrita()) navigation.navigate('ImportarNota'); };
   const botaoImportarNota = (
-    <View style={styles.importarNotaWrap}>
     <TouchableOpacity
-      style={styles.importarNotaBtn}
-      onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }}
+      style={[styles.filtrarBtn, { marginLeft: spacing.xs }]}
+      onPress={abrirImportarNota}
       accessibilityRole="button"
       accessibilityLabel="Importar nota fiscal"
     >
       <Icon name="file-text" size={14} color={colors.primary} />
-      <Text style={styles.importarNotaTexto}>Importar nota fiscal</Text>
+      <Text style={styles.filtrarTexto}>Nota fiscal</Text>
     </TouchableOpacity>
-    </View>
   );
 
   const menuOrdenar = (
@@ -794,7 +795,6 @@ export default function MateriasPrimasScreen({ navigation }) {
           <Text style={[styles.painelLinkTexto, { color: colors.error }]}>Excluir esta categoria</Text>
         </TouchableOpacity>
       ) : null}
-      {botaoImportarNota}
       {statsList.length > 0 ? <ListStatsStrip stats={statsList} /> : null}
     </View>
   ) : null;
@@ -836,6 +836,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder="Buscar ingrediente..." />
           </View>
           {botaoFiltrar}
+          {botaoImportarNota}
         </View>
         {linhaFiltroAtivo}
         {painelFiltros}
@@ -865,7 +866,7 @@ export default function MateriasPrimasScreen({ navigation }) {
               {loading ? (
                 <Skeleton.List count={6} />
               ) : visibleSections.length === 0 ? (
-                loadError ? null : <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+                loadError ? null : <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={abrirImportarNota} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
               ) : (
                 <View style={styles.desktopGrid}>
                   {visibleSections.map((section, catIdx) => (
@@ -988,7 +989,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             loading ? (
               <Skeleton.List count={6} />
             ) : loadError ? null : (
-              <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+              <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={abrirImportarNota} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
             )
           }
           renderSectionHeader={({ section }) => {
@@ -1098,11 +1099,17 @@ export default function MateriasPrimasScreen({ navigation }) {
         estoqueOn ? (
           <FABMenu
             primary={{
-              label: 'Novo Ingrediente',
+              label: 'Novo ingrediente',
               icon: 'plus',
               onPress: novoIngrediente,
             }}
             actions={[
+              {
+                key: 'nota',
+                label: 'Importar nota fiscal',
+                icon: 'file-text',
+                onPress: abrirImportarNota,
+              },
               {
                 key: 'compra',
                 label: 'Lançar compra',
@@ -1118,7 +1125,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             ]}
           />
         ) : (
-          <FAB onPress={novoIngrediente} label={isDesktop ? 'Novo Ingrediente' : undefined} />
+          <FAB onPress={novoIngrediente} label={isDesktop ? 'Novo ingrediente' : undefined} />
         )
       )}
 
@@ -1364,7 +1371,6 @@ const styles = StyleSheet.create({
     marginTop: -spacing.md,
     paddingBottom: spacing.xs,
   },
-  importarNotaWrap: { paddingHorizontal: layout.screenX },
   // Refinamento visual 09/09: chips 30px de altura, raio 15, sem preenchimento
   // quando não selecionados; selecionado = verde-escuro da marca + texto branco.
   filtroChip: {

@@ -48,7 +48,7 @@ async function openExternal(url, onError) {
 }
 
 const CATEGORY_ICONS = {
-  'Primeiros Passos': 'play-circle',
+  'Primeiros passos': 'play-circle',
   'Precificação': 'dollar-sign',
   'Gestão': 'briefcase',
   'Recursos': 'tool',
@@ -59,7 +59,7 @@ const CATEGORY_ICONS = {
 const FAQ_ITEMS = [
   // — Primeiros Passos —
   {
-    category: 'Primeiros Passos',
+    category: 'Primeiros passos',
     question: 'Como começar a usar o Precificaí?',
     answer: [
       'Na primeira vez, o app pergunta o que você vende e monta o primeiro produto com você, em três partes.',

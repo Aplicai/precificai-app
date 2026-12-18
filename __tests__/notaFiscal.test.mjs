@@ -269,3 +269,17 @@ test('LT/L sem medida na descrição, ou L fracionado, continua litro (granel)',
   const kg = interpretarItemNota('QUEIJO MUSSARELA', 2.35, 'KG', 80);
   assert.deepEqual([kg.qtdCompra, kg.unidadeCompra], [2.35, 'kg']);
 });
+
+test('F08: variação de preço de centavos calculada sem arredondar e mostrada com 3 casas', async () => {
+  const { textoAntesDepois } = await import('../src/utils/notaFiscal.js');
+  // Forminha nº 5: 300 un por R$ 16,50 = R$ 0,055 a unidade; antes R$ 0,05.
+  const it = interpretarItemNota('FORMINHA N5 MARROM C/300', 1, 'PCT', 16.5);
+  const p = planoAtualizacaoEmbalagem({ ...it, unidadeCompra: 'un', qtdCompra: 300 }, { unidade_medida: 'Unidades', quantidade: 1, preco_embalagem: 0.05 });
+  assert.equal(p.ok, true);
+  assert.ok(Math.abs(p.novoExato - 0.055) < 1e-12);
+  assert.equal(p.pct, 10); // não +20% (0,05 → 0,06 arredondado)
+  assert.equal(textoVariacao(p.pct), '+10%');
+  assert.equal(textoAntesDepois(p.antigo, p.novoExato), 'R$ 0,050 → R$ 0,055');
+  // Acima de R$ 0,10 segue com 2 casas.
+  assert.equal(textoAntesDepois(6.99, 7.49), 'R$ 6,99 → R$ 7,49');
+});

@@ -346,7 +346,7 @@ export default function EmbalagensScreen({ navigation }) {
       console.error('[EmbalagensScreen.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
-      titulo: 'Excluir Embalagem',
+      titulo: 'Excluir embalagem',
       nome,
       mensagemExtra,
       onConfirm: async () => {
@@ -383,7 +383,7 @@ export default function EmbalagensScreen({ navigation }) {
       console.error('[EmbalagensScreen.solicitarExclusaoEmMassa.deps]', e);
     }
     setConfirmDelete({
-      titulo: ids.length === 1 ? 'Excluir Embalagem' : `Excluir ${ids.length} embalagens`,
+      titulo: ids.length === 1 ? 'Excluir embalagem' : `Excluir ${ids.length} embalagens`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       mensagemExtra,
       onConfirm: async () => {
@@ -467,7 +467,7 @@ export default function EmbalagensScreen({ navigation }) {
       );
     }));
     // Receitas base que usam essas embalagens têm o custo refeito (antes só a tela de
-    // edição individual/Atualizar Preços faziam o cascade). Em segundo plano.
+    // edição individual/Atualizar preços faziam o cascade). Em segundo plano.
     (async () => {
       try {
         const { sincronizarCustosPreparos } = await import('../services/cascadeRecalc');
@@ -565,7 +565,7 @@ export default function EmbalagensScreen({ navigation }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover Categoria',
+      titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
       onConfirm: async () => {
         try {
@@ -761,7 +761,7 @@ export default function EmbalagensScreen({ navigation }) {
         {painelFiltros}
       </View>
 
-      {/* UX audit 09/09: barra tracejada "Nova Embalagem" removida — CTA duplicada com o FAB. */}
+      {/* UX audit 09/09: barra tracejada "Nova embalagem" removida — CTA duplicada com o FAB. */}
 
       {/* Lista agrupada */}
       {isGrid ? (
@@ -960,7 +960,7 @@ export default function EmbalagensScreen({ navigation }) {
       )}
 
       {!bulk.active && (
-        <FAB onPress={novaEmbalagem} label={isDesktop ? 'Nova Embalagem' : undefined} />
+        <FAB onPress={novaEmbalagem} label={isDesktop ? 'Nova embalagem' : undefined} />
       )}
 
       <BulkActionBar
@@ -1046,7 +1046,7 @@ export default function EmbalagensScreen({ navigation }) {
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
               <Icon name="folder-plus" size={18} color={colors.primary} />
-              <Text style={styles.modalTitle}>Nova Categoria</Text>
+              <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>

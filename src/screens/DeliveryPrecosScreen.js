@@ -337,7 +337,7 @@ export default function DeliveryPrecosScreen() {
     const precoBalcao = safeNum(item?.precoVenda);
     if (cmv <= 0) return { preco: null, modo: 'nenhum', lucroAlvo: 0, resultado: null };
     // Auditoria 12/2026: o lucro do BALCÃO usa o custo do balcão (sem a
-    // embalagem de delivery), igual à Visão Geral e à janela "Quanto cobro" do
+    // embalagem de delivery), igual à Visão geral e à janela "Quanto cobro" do
     // Hub. Antes usava o custo no delivery e o sugerido saía menor que lá.
     const m = calcPrecoMesmoLucroDoBalcao({
       precoBalcao,
@@ -505,7 +505,7 @@ export default function DeliveryPrecosScreen() {
     // do delivery = custoDelivery (cmv + embalagem de delivery) quando existir.
     const custoUn = safeNum(item.custoDelivery ?? item.custoUnitario);
     const precoVenda = safeNum(item.precoVenda);
-    // [B5] "mesmo lucro do balcão" (igual à Visão Geral) — fallback por margem %.
+    // [B5] "mesmo lucro do balcão" (igual à Visão geral) — fallback por margem %.
     const sug = calcSugestaoLinha(item, plat);
     const sugDelivery = sug.resultado;
     const precoSugerido = sug.preco;
@@ -711,7 +711,7 @@ export default function DeliveryPrecosScreen() {
               )}
             </TouchableOpacity>
             <View style={[styles.priceCol, { flex: 1.2 }]}>
-              <Text style={styles.priceLabel}>Preço Delivery</Text>
+              <Text style={styles.priceLabel}>Preço no delivery</Text>
               {campoPrecoDelivery}
               {avisoCombo}
             </View>
@@ -786,7 +786,7 @@ export default function DeliveryPrecosScreen() {
           <Text style={styles.eduTitle}>Como o preço delivery é calculado</Text>
         </View>
         <Text style={styles.eduText}>
-          O preço sugerido é o mesmo da Visão Geral: parte do <Text style={{ fontWeight: '700' }}>lucro líquido em R$</Text> que o produto rende hoje no balcão (preço − ingredientes − custos do mês e por venda) e soma o que muda no delivery: comissão da plataforma + taxa de pagamento online + impostos + cupons + frete subsidiado. Resultado: <Text style={{ fontWeight: '700' }}>o mesmo lucro líquido em R$</Text> do balcão, mesmo vendendo no iFood. Produto sem preço de balcão usa a margem % do Financeiro.
+          O preço sugerido é o mesmo da Visão geral: parte do <Text style={{ fontWeight: '700' }}>lucro líquido em R$</Text> que o produto rende hoje no balcão (preço − ingredientes − custos do mês e por venda) e soma o que muda no delivery: comissão da plataforma + taxa de pagamento online + impostos + cupons + frete subsidiado. Resultado: <Text style={{ fontWeight: '700' }}>o mesmo lucro líquido em R$</Text> do balcão, mesmo vendendo no iFood. Produto sem preço de balcão usa a margem % do Financeiro.
         </Text>
         <Text style={[styles.eduText, { marginTop: 6 }]}>
           Você pode ajustar o preço manualmente na caixa de cada plataforma e clicar em <Text style={{ fontWeight: '700' }}>Salvar</Text> pra usar como preço oficial. Se deixar em branco, o sistema usa o sugerido.

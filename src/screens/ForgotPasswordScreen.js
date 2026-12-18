@@ -112,7 +112,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             </>
           ) : (
             <>
-              <Text style={styles.cardTitle}>Recuperar Senha</Text>
+              <Text style={styles.cardTitle}>Recuperar senha</Text>
               <Text style={styles.desc}>Digite seu email e enviaremos um link para redefinir sua senha.</Text>
 
               {error ? (
@@ -149,7 +149,7 @@ export default function ForgotPasswordScreen({ navigation }) {
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={styles.primaryBtnText}>Enviar Link</Text>
+                    <Text style={styles.primaryBtnText}>Enviar link</Text>
                     <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
                   </View>
                 )}

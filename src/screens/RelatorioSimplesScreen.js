@@ -81,6 +81,11 @@ function SecaoRecolhivel({ titulo, icone, children }) {
 // Sessão 28.40: prop `embedded` — quando true, renderizado dentro do
 // RelatoriosHubScreen (sem header próprio).
 export default function RelatorioSimplesScreen({ navigation, embedded = false }) {
+  // Rodada 5 (H23/H24): abre o MESMO editor de tela cheia da Home (rota
+  // ProdutoForm, registrada na pilha do Início e na das ferramentas), empilhado
+  // sobre o relatório: voltar/cancelar/salvar retorna ao relatório. Antes ia para
+  // a aba Produtos e abria o modal "Editar produto" de lá.
+  const abrirProduto = (id) => navigation.navigate('ProdutoForm', { id });
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [perfilNome, setPerfilNome] = useState('');
@@ -123,10 +128,10 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       try {
         const perfil = await db.getAllAsync('SELECT * FROM perfil');
         if (perfil && perfil[0] && perfil[0].nome_negocio) setPerfilNome(perfil[0].nome_negocio);
-        else setPerfilNome('Meu Negócio');
+        else setPerfilNome('Meu negócio');
       } catch (e) {
         console.warn('[RelatorioSimples.perfilNome]', e);
-        setPerfilNome('Meu Negócio');
+        setPerfilNome('Meu negócio');
       }
 
       // Custo das receitas base refeito dos preços atuais (o gravado pode estar
@@ -420,7 +425,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   function construirTextoResumido() {
     if (!data) return '';
     const linhas = [];
-    linhas.push(`Relatório Precificaí · ${perfilNome || 'Meu Negócio'}`);
+    linhas.push(`Relatório Precificaí · ${perfilNome || 'Meu negócio'}`);
     linhas.push(new Date().toLocaleDateString('pt-BR'));
     linhas.push('');
 
@@ -477,14 +482,14 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
     if (data.resumo) {
       sections.push({
-        title: 'Resumo Geral',
+        title: 'Resumo geral',
         text: `De cada R$ 100 que você vende (média de todos os produtos), R$ ${data.resumo.ingredientes} vão para ingredientes e embalagens, R$ ${data.resumo.fixas} para as contas do mês, R$ ${data.resumo.variaveis} para as taxas de cada venda e ${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${data.resumo.lucro} ${data.resumo.lucroPositivo ? 'de lucro' : '(prejuízo)'}.`,
       });
     }
 
     if (data.melhores && data.melhores.length > 0) {
       sections.push({
-        title: 'Seus Melhores Produtos',
+        title: 'Seus melhores produtos',
         text: data.melhores.map((p, i) =>
           i === 0
             ? `${p.nome} é seu campeão: você ganha ${formatCurrency(p.margemReais)} a cada unidade vendida.`
@@ -505,12 +510,12 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       if (data.pontoEquilibrio.qtdMedia > 0) {
         peText += ` São cerca de ${data.pontoEquilibrio.qtdMedia} unidades por dia, somando todos os produtos.`;
       }
-      sections.push({ title: 'Ponto de Equilíbrio Traduzido', text: peText });
+      sections.push({ title: 'Ponto de equilíbrio', text: peText });
     }
 
     if (data.deliveryInsight) {
       sections.push({
-        title: 'Delivery vs Balcão',
+        title: 'Delivery x balcão',
         text: `No ${data.deliveryInsight.plataforma || 'delivery'}, seu ${data.deliveryInsight.produto} rende ${data.deliveryInsight.percentMenos}% menos que no balcão por causa das taxas.`,
       });
     }
@@ -1016,7 +1021,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                   key={p.id}
                   style={[styles.precRow, idx % 2 === 0 && styles.precRowEven]}
                   activeOpacity={0.7}
-                  onPress={() => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openProductEdit: p.id } })}
+                  onPress={() => abrirProduto(p.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`Editar ${p.nome}`}
                 >
@@ -1041,7 +1046,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 key={p.id}
                 style={[styles.precCardMobile, idx === 0 && { borderTopWidth: 0 }]}
                 activeOpacity={0.7}
-                onPress={() => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openProductEdit: p.id } })}
+                onPress={() => abrirProduto(p.id)}
                 accessibilityRole="button"
                 accessibilityLabel={`Editar ${p.nome}`}
               >

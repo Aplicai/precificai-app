@@ -360,7 +360,14 @@ export default function AtualizarPrecosScreen({ navigation }) {
       <View style={[styles.headerBar, isDesktop && styles.headerBarDesktop]}>
         <View style={[styles.headerInner, isDesktop && styles.headerInnerDesktop]}>
           {/* Tabs */}
-          <View style={[styles.tabsRow, isDesktop && styles.tabsRowDesktop]}>
+          {/* Rodada 5 (D12/H10): mesma fonte em todas as abas (sem encolher
+              "Ingredientes"/"Embalagens"); se não couber, a fileira rola de lado. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={[styles.tabsRow, isDesktop && styles.tabsRowDesktop, { flexGrow: 1 }]}
+          >
             {TABS.map(tab => {
               const isActive = activeTab === tab.key;
               return (
@@ -390,7 +397,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       style={{ marginRight: 6 }}
                     />
                   )}
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[
+                  <Text numberOfLines={1} style={[
                     styles.tabText,
                     isDesktop && styles.tabTextDesktop,
                     isActive && styles.tabTextActive,
@@ -401,7 +408,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
           {/* Search */}
           <View style={isDesktop ? styles.searchWrapDesktop : styles.searchWrapMobile}>
@@ -529,7 +536,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
         <TecladoNoModal>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setEditModal(null)}>
           <TouchableOpacity activeOpacity={1} style={[styles.modalContent, isDesktop && styles.modalContentDesktop]} onPress={Keyboard.dismiss}>
-            <Text style={styles.modalTitle}>Atualizar Preço</Text>
+            <Text style={styles.modalTitle}>Atualizar preço</Text>
             <Text style={styles.modalItemName} numberOfLines={2}>{editModal?.item?.nome}</Text>
             <Text style={styles.modalPriceLabel}>{getPriceLabel(editModal?.item)}</Text>
 
@@ -675,10 +682,11 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
   },
   tab: {
-    flex: 1,
-    minHeight: 36,
+    flexGrow: 1,
+    flexShrink: 0,
+    minHeight: 34,
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 10,
     borderRadius: 18,
     backgroundColor: colors.inputBg,
     alignItems: 'center',
@@ -687,7 +695,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   tabDesktop: {
-    flex: 0,
+    flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'transparent',

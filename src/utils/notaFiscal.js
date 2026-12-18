@@ -12,7 +12,7 @@
  *  - variacaoPreco(antigo, novo) → % (7.15) ou null
  *  - planoAtualizacaoInsumo / planoAtualizacaoEmbalagem: os valores a gravar.
  */
-import { calcPrecoBase, normalizarUnidade, getTipoUnidade, converterParaBase, roundMoney } from './calculations';
+import { calcPrecoBase, normalizarUnidade, getTipoUnidade, converterParaBase, roundMoney, formatCurrency, formatNumberBR } from './calculations';
 
 // ---------- normalização ----------
 
@@ -454,6 +454,22 @@ export function textoVariacao(pct) {
   return `${r > 0 ? '+' : ''}${r}%`;
 }
 
+/**
+ * "R$ 4,50 → R$ 4,80". Preço de centavos (abaixo de R$ 0,10, ex.: forminha a
+ * R$ 0,055) com 3 casas nos dois lados: com 2 casas "R$ 0,05 → R$ 0,06"
+ * parecia +20% quando era +10% (rodada 5, F08).
+ */
+export function textoAntesDepois(antigo, novo) {
+  const a = Number(antigo);
+  const n = Number(novo);
+  if (!Number.isFinite(a) || !Number.isFinite(n)) return '';
+  if (Math.min(a, n) < 0.1) {
+    const f = (v) => `R$\u00A0${formatNumberBR(v, 3)}`;
+    return `${f(a)} → ${f(n)}`;
+  }
+  return `${formatCurrency(a)} → ${formatCurrency(n)}`;
+}
+
 /** Unidade do contrato ('ml') → unidade do app ('mL'). */
 export function unidadeDoApp(un) {
   return normalizarUnidade(un) || 'un';
@@ -483,13 +499,16 @@ export function planoAtualizacaoInsumo(item, row) {
   const valor_pago = roundMoney(item.valorPago);
   const preco_por_kg = calcPrecoBase(valor_pago, quantidade_liquida, unRow);
   const antigo = Number(row.valor_pago) > 0 && qbAntiga > 0 ? Number(row.valor_pago) : null;
-  const novoMesmoTamanho = antigo != null ? roundMoney((valor_pago / quantidade_bruta) * qbAntiga) : valor_pago;
+  // Variação calculada SEM arredondar (rodada 5, F08); `novo` arredondado
+  // segue para quem precisa de centavos, `novoExato` para o texto.
+  const novoExato = antigo != null ? (valor_pago / quantidade_bruta) * qbAntiga : valor_pago;
+  const novoMesmoTamanho = roundMoney(novoExato);
   return {
     ok: true,
     valor_pago, quantidade_bruta, quantidade_liquida, unidade_medida: unRow,
     fator_correcao: quantidade_bruta > 0 ? quantidade_liquida / quantidade_bruta : 1,
     preco_por_kg,
-    antigo, novo: novoMesmoTamanho, pct: antigo != null ? variacaoPreco(antigo, novoMesmoTamanho) : null,
+    antigo, novo: novoMesmoTamanho, novoExato, pct: antigo != null ? variacaoPreco(antigo, novoExato) : null,
   };
 }
 
@@ -505,11 +524,12 @@ export function planoAtualizacaoEmbalagem(item, row) {
   const preco_unitario = preco_embalagem / quantidade;
   const qAntiga = Number(row.quantidade) || 0;
   const antigo = Number(row.preco_embalagem) > 0 && qAntiga > 0 ? Number(row.preco_embalagem) : null;
-  const novo = antigo != null ? roundMoney(preco_unitario * qAntiga) : preco_embalagem;
+  const novoExato = antigo != null ? preco_unitario * qAntiga : preco_embalagem;
+  const novo = roundMoney(novoExato);
   return {
     ok: true, quantidade, preco_embalagem, preco_unitario,
     unidade_medida: row.unidade_medida || 'Unidades',
-    antigo, novo, pct: antigo != null ? variacaoPreco(antigo, novo) : null,
+    antigo, novo, novoExato, pct: antigo != null ? variacaoPreco(antigo, novoExato) : null,
   };
 }
 

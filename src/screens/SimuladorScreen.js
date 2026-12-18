@@ -16,8 +16,8 @@ import MetaVsRealidadeChart from '../components/MetaVsRealidadeChart';
 import { resolverMargemMeta, classificarMargem, isMargemBaixa } from '../utils/margemMeta';
 
 const TABS = [
-  { key: 'ese', label: 'Simulador de Impacto', icon: 'trending-up' },
-  { key: 'meta', label: 'Meta de Faturamento', icon: 'target' },
+  { key: 'ese', label: 'Simulador de impacto', icon: 'trending-up' },
+  { key: 'meta', label: 'Meta de faturamento', icon: 'target' },
 ];
 
 function normalizeStr(str) {
@@ -126,7 +126,7 @@ export default function SimuladorScreen({ navigation }) {
       });
       setProdutos(prodData);
 
-      // CMV médio para a Meta de Faturamento e o ponto de equilíbrio: a MESMA
+      // CMV médio para a Meta de faturamento e o ponto de equilíbrio: a MESMA
       // conta da Home (Σ custo ÷ Σ preço dos produtos com receita e preço).
       // Antes: média simples dos CMV% e produto sem receita (custo 0) entrando.
       let somaCustos = 0;
@@ -269,7 +269,7 @@ export default function SimuladorScreen({ navigation }) {
         <View style={styles.infoCard}>
           <Icon name="zap" size={18} color={colors.primary} />
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.infoTitle}>Simulador de Impacto</Text>
+            <Text style={styles.infoTitle}>Simulador de impacto</Text>
             <Text style={styles.infoDesc}>
               Simule o efeito de uma variação de preço nos seus custos e margens. Escolha um ingrediente específico ou aplique a todos.
             </Text>
@@ -462,7 +462,7 @@ export default function SimuladorScreen({ navigation }) {
           if (!(pe > 0)) return null;
           return (
             <View style={[styles.metaCard, { borderLeftWidth: 3, borderLeftColor: colors.warning }]}>
-              <Text style={{ fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.warning, marginBottom: 4 }}>Ponto de Equilíbrio</Text>
+              <Text style={{ fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.warning, marginBottom: 4 }}>Ponto de equilíbrio</Text>
               <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: 6 }}>
                 Faturamento mínimo para cobrir todos os custos (lucro zero)
               </Text>

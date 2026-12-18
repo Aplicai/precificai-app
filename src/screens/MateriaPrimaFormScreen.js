@@ -209,7 +209,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   }
 
   useEffect(() => {
-    navigation.setOptions({ title: editId ? 'Editar Ingrediente' : 'Novo Ingrediente' });
+    navigation.setOptions({ title: editId ? 'Editar ingrediente' : 'Novo ingrediente' });
     if (editId) {
       loadItem();
     } else {
@@ -419,7 +419,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const precoBase = calcPrecoBase(valorPago, qtLiquida, form.unidade_medida);
 
   const temDadosCalculo = qtBruta > 0 && qtLiquida > 0 && valorPago > 0;
-  const formTitle = editId ? 'Editar Ingrediente' : 'Novo Ingrediente';
+  const formTitle = editId ? 'Editar ingrediente' : 'Novo ingrediente';
   const perdaPercent = qtBruta > 0 ? ((1 - qtLiquida / qtBruta) * 100) : 0;
   // Aproveitamento (líquida/bruta × 100) — substitui o chip "FC" (pouco claro)
   const aproveitamento = aproveitamentoPercent(qtBruta, qtLiquida);
@@ -946,7 +946,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       console.warn('[MateriaPrimaFormScreen.solicitarExclusao] erro ao checar dependências:', e?.message);
     }
     setConfirmDelete({
-      titulo: 'Excluir Ingrediente',
+      titulo: 'Excluir ingrediente',
       nome: form.nome || 'este ingrediente',
       mensagemExtra: mensagemDeps,
       onConfirm: async () => {

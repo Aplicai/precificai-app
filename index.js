@@ -183,18 +183,48 @@ if (typeof document !== 'undefined') {
 // pela tela sempre ganham. React 19 ignora defaultProps em componente de
 // função, por isso o Text é embrulhado. Se o módulo não deixar trocar, segue
 // o padrão (nada quebra). Web e iOS não mudam.
+//
+// Fonte (rodada 5, E07/D04/H38): Text sem `fontFamily` caía na fonte do
+// sistema (Roboto) e destoava do DM Sans. Sem fontFamily no estilo, o
+// wrapper escolhe o DM Sans pelo peso pedido (400/500/600/700/800).
+const DM_SANS_POR_PESO = {
+  '100': 'DMSans-Regular', '200': 'DMSans-Regular', '300': 'DMSans-Regular',
+  '400': 'DMSans-Regular', normal: 'DMSans-Regular',
+  '500': 'DMSans-Medium',
+  '600': 'DMSans-SemiBold',
+  '700': 'DMSans-Bold', bold: 'DMSans-Bold',
+  '800': 'DMSans-ExtraBold', '900': 'DMSans-ExtraBold',
+};
 try {
-  const { Platform } = require('react-native');
+  const { Platform, StyleSheet } = require('react-native');
   if (Platform.OS === 'android') {
     const React = require('react');
     const mod = require('react-native/Libraries/Text/Text');
     const Original = mod && mod.default;
+    let Ancestral = null;
+    try {
+      const ctx = require('react-native/Libraries/Text/TextAncestorContext');
+      Ancestral = (ctx && (ctx.default || ctx)) || null;
+    } catch (_) { Ancestral = null; }
     if (typeof Original === 'function' && !Original.__padraoPrecificai) {
-      const TextoPadrao = (props) => React.createElement(Original, {
-        textBreakStrategy: 'simple',
-        maxFontSizeMultiplier: 1.3,
-        ...props,
-      });
+      const TextoPadrao = (props) => {
+        // Text dentro de Text herda a fonte do pai: não sobrescrever.
+        const aninhado = Ancestral && Ancestral.$$typeof ? React.useContext(Ancestral) : false;
+        let style = props && props.style;
+        if (!aninhado) try {
+          const plano = StyleSheet.flatten(style) || {};
+          if (!plano.fontFamily) {
+            const familia = DM_SANS_POR_PESO[String(plano.fontWeight || '400')] || 'DMSans-Regular';
+            style = [{ fontFamily: familia }, style];
+          }
+        } catch (_) { /* mantém o estilo da tela */ }
+        return React.createElement(Original, {
+          textBreakStrategy: 'simple',
+          maxFontSizeMultiplier: 1.3,
+          ...props,
+          style,
+        });
+      };
       TextoPadrao.displayName = 'Text';
       TextoPadrao.__padraoPrecificai = true;
       try { mod.default = TextoPadrao; } catch (_) { /* export somente leitura */ }

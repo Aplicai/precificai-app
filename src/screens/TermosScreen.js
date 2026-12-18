@@ -1,5 +1,5 @@
 /**
- * Termos de Uso dentro do app.
+ * Termos de uso dentro do app.
  *
  * Havia aqui uma cópia própria dos Termos (maio/2026), com outro nome de empresa
  * ("Aplicais"), razão social e CNPJ por preencher e planos pagos "futuros". A
@@ -24,7 +24,7 @@ export default function TermosScreen() {
         <View style={styles.iconCircle}>
           <Icon name="file-text" size={16} color={colors.primary} duotone={false} />
         </View>
-        <Text style={styles.title} accessibilityRole="header">Termos de Uso</Text>
+        <Text style={styles.title} accessibilityRole="header">Termos de uso</Text>
       </View>
 
       <ResumoLegal

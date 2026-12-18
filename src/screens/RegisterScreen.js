@@ -222,9 +222,9 @@ export default function RegisterScreen({ navigation }) {
   const termos = (
     <Text style={authStyles.termos}>
       Ao continuar, você aceita os{' '}
-      <Text style={authStyles.termosLink} onPress={() => setShowTerms(true)} accessibilityRole="link">Termos de Uso</Text>
+      <Text style={authStyles.termosLink} onPress={() => setShowTerms(true)} accessibilityRole="link">Termos de uso</Text>
       {' '}e a{' '}
-      <Text style={authStyles.termosLink} onPress={() => setShowPrivacy(true)} accessibilityRole="link">Política de Privacidade</Text>.
+      <Text style={authStyles.termosLink} onPress={() => setShowPrivacy(true)} accessibilityRole="link">Política de privacidade</Text>.
     </Text>
   );
 
@@ -400,7 +400,7 @@ export default function RegisterScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Termos de Uso</Text>
+              <Text style={styles.modalTitle}>Termos de uso</Text>
               <TouchableOpacity onPress={() => setShowTerms(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -427,7 +427,7 @@ export default function RegisterScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Política de Privacidade</Text>
+              <Text style={styles.modalTitle}>Política de privacidade</Text>
               <TouchableOpacity onPress={() => setShowPrivacy(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>

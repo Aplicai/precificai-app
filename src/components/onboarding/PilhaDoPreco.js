@@ -119,7 +119,7 @@ export function BarraDoPreco({ camadas, altura = 14 }) {
  * cores, o valor de cada parte e o total. Durante as perguntas as partes que
  * faltam aparecem como "falta".
  */
-export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
+export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou }) {
   const insets = useSafeAreaInsets();
   const lista = Array.isArray(camadas) ? camadas : [];
   const falta = lista.some((c) => c.pendente);
@@ -145,9 +145,27 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
             </View>
           </View>
           {falta ? <Text style={styles.contaNota}>As partes que faltam entram quando você responder as próximas perguntas.</Text> : null}
-          {/* Rodada 4 (#6): por que o salário "cresce" quando entram taxas, perdas e lucro. */}
-          {lista.some((c) => (c.chave === 'salario' || c.chave === 'contas') && !c.pendente) ? (
-            <Text style={styles.contaNota}>Seu salário e as contas do mês são pagos por um pedaço de cada venda, por isso a parte deles cresce quando entram as taxas, as perdas e o lucro. É por isso que o "+" de cada pergunta pode ser maior que a linha dela aqui.</Text>
+          {/* Rodada 5 (#6): os mesmos "+R$ X" que apareceram no topo a cada
+              resposta, somando até o preço (o selo e a conta conversam). */}
+          {Array.isArray(somou) && somou.length > 1 ? (
+            <>
+              <Text style={styles.contaSecao}>Quanto cada resposta somou</Text>
+              <View style={styles.contaLista}>
+                <View style={{ gap: 6 }}>
+                  {somou.map((l, i) => (
+                    <View key={l.chave} style={styles.linha}>
+                      <Text style={[styles.linhaRotulo, { flex: 1, color: '#1B2A27' }]}>{i === 0 ? `${l.rotulo} (começo)` : l.rotulo}</Text>
+                      <Text style={[styles.linhaValor, { color: '#1B2A27' }]}>{i === 0 ? formatCurrency(num(l.valor)) : `${num(l.valor) < 0 ? '−' : '+'}${formatCurrency(Math.abs(num(l.valor)))}`}</Text>
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.contaTotal}>
+                  <Text style={styles.contaTotalT}>{falta ? 'Preço até agora' : 'Preço certo'}</Text>
+                  <Text style={styles.contaTotalV}>{formatCurrency(num(preco))}</Text>
+                </View>
+              </View>
+              <Text style={styles.contaNota}>Esses são os mesmos valores que apareceram no topo a cada resposta. Eles são diferentes das partes de cima porque o salário e as contas são um pedaço de cada venda: quando o preço sobe, a parte deles sobe junto.</Text>
+            </>
           ) : null}
         </ScrollView>
         <Pressable onPress={onFechar} style={({ pressed }) => [styles.contaBotao, pressed && { opacity: 0.9 }]} accessibilityRole="button">
@@ -164,7 +182,7 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
  * seu salário") e o link "Ver a conta" (tela cheia).
  * props: pilha, produto, vazio (antes da receita), entrou ({ id, texto, sinal: 1 | -1 } | null).
  */
-export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) {
+export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, somou }) {
   const [conta, setConta] = useState(false);
   const camadas = Array.isArray(pilha?.camadas) ? pilha.camadas : [];
   const preco = num(pilha?.preco);
@@ -216,7 +234,7 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
           </View>
         </Animated.View>
       ) : null}
-      <TelaDaConta visivel={conta} onFechar={() => setConta(false)} camadas={camadas} preco={preco} produto={nome} />
+      <TelaDaConta visivel={conta} onFechar={() => setConta(false)} camadas={camadas} preco={preco} produto={nome} somou={somou} />
     </View>
   );
 }
@@ -250,6 +268,7 @@ const styles = StyleSheet.create({
   contaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 12, paddingTop: 10 },
   contaTotalT: { fontSize: 15, fontFamily: fontFamily.bold, color: '#1B2A27' },
   contaTotalV: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
+  contaSecao: { fontSize: 15, lineHeight: 20, fontFamily: fontFamily.bold, color: '#003833', marginTop: 20 },
   contaNota: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 12 },
   contaBotao: { marginHorizontal: 24, minHeight: 40, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
   contaBotaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.semiBold },

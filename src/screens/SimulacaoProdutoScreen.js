@@ -2,13 +2,13 @@
  * SimulacaoProdutoScreen — Sessão 28.20
  *
  * Tela DEDICADA de simulação de preço produto×plataforma. Acessada ao tocar
- * em uma célula da Visão Geral / Lote.
+ * em uma célula da Visão geral / Lote.
  *
  * Diferença pro modal "Como calculado": permite EDITAR um novo preço de venda
  * e PERSISTIR (em produto_preco_delivery) com 1 clique.
  *
  * Fluxo:
- *   1. User clica numa célula da Visão Geral
+ *   1. User clica numa célula da Visão geral
  *   2. Cai aqui mostrando: produto + plataforma + composição completa
  *   3. Input "Quanto quero cobrar" pré-preenchido com sugestão da margem do financeiro
  *   4. Botão "Salvar como meu preço delivery" → persiste em produto_preco_delivery
@@ -94,7 +94,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         db.getAllAsync('SELECT pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?', [produtoId]),
         db.getAllAsync('SELECT pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.produto_id = ?', [produtoId]),
         db.getAllAsync('SELECT preco_venda FROM produto_preco_delivery WHERE produto_id = ? AND plataforma_id = ?', [produtoId, plataformaId]).catch(() => []),
-        // Embalagem(ns) de delivery do produto — mesma fonte da Visão Geral
+        // Embalagem(ns) de delivery do produto — mesma fonte da Visão geral
         // (SimuladorLoteScreen). O wrapper SQL só aceita um JOIN: resolve em JS.
         db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens').catch(() => []),
       ]);
@@ -112,7 +112,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
       const custoEmb = (embsRows || []).reduce((a, e) => a + safe(e.preco_unitario) * safe(e.quantidade_utilizada), 0);
       const cmv = (custoIng + custoPr + custoEmb) / getDivisorRendimento(prod);
       // Custo no delivery = CMV + embalagem de delivery do produto — o MESMO que a
-      // tabela da Visão Geral usa. Antes o popup usava só o CMV e o "Mesmo lucro"
+      // tabela da Visão geral usa. Antes o popup usava só o CMV e o "Mesmo lucro"
       // saía menor que o da tabela (R$ 12,84 x R$ 14,78). O lucro alvo do balcão
       // continua calculado com o CMV do balcão.
       const embDelivery = embalagemDeliveryDoProduto(prod, embsCatalogo || []);
@@ -339,7 +339,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
           <View style={styles.flashOK}>
             <Icon name="check-circle" size={14} color={colors.success} />
             <Text style={{ color: colors.success, fontSize: 13, fontFamily: fontFamily.medium }}>
-              Preço salvo. A Visão Geral já mostra esse valor.
+              Preço salvo. A Visão geral já mostra esse valor.
             </Text>
           </View>
         )}

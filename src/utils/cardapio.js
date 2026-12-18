@@ -361,6 +361,9 @@ export function mensagemErroCardapio(codigo, motivo) {
     case 'permissao': return 'O app não tem acesso à câmera ou às fotos. Libere nas configurações do celular.';
     case 'unauthorized': return 'Sua sessão expirou. Entre de novo para ler o cardápio.';
     case 'vazio': return 'Não achei produtos nesse arquivo. Tente uma foto mais nítida ou escreva o produto.';
+    // Rodada 5 (C04): rede/prazo ou IA fora do ar não é culpa do arquivo.
+    case 'rede':
+    case 'ia': return 'A leitura do cardápio não terminou (internet lenta ou o serviço demorou). Toque em "Tentar de novo".';
     default: return 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.';
   }
 }

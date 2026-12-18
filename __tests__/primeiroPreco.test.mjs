@@ -80,7 +80,7 @@ test('linha do cartão "Preço salvo" com o lucro no padrão brasileiro', () => 
 
 test('PrimeiroPreco: lazy no RootStack e com título no WebHeader', () => {
   const nav = readFileSync(new URL('../src/navigation/AppNavigator.js', import.meta.url), 'utf8');
-  assert.match(nav, /const PrimeiroPrecoScreen = lazyScreen\(\(\) => import\('\.\.\/screens\/PrimeiroPrecoScreen'\)\);/);
+  assert.match(nav, /const PrimeiroPrecoScreen = lazyScreen\(\(\) => import\('\.\.\/screens\/PrimeiroPrecoScreen'\)(, \{ semCabecalho: true \})?\);/);
   assert.match(nav, /<RootStack\.Screen name="PrimeiroPreco" component=\{PrimeiroPrecoScreen\}/);
   const header = readFileSync(new URL('../src/components/web/WebHeader.js', import.meta.url), 'utf8');
   assert.match(header, /'PrimeiroPreco': '[^']+'/);

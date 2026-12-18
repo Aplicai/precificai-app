@@ -13,7 +13,7 @@ import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR, formatNumberBR } from '../utils/calculations';
-// Conta única do "mesmo lucro do balcão" (mesma da Visão Geral e de Preços do Delivery).
+// Conta única do "mesmo lucro do balcão" (mesma da Visão geral e de Preços do Delivery).
 import { calcPrecoMesmoLucroDoBalcao } from '../utils/deliveryPricing';
 import { lerTaxaDigitada, textoDaTaxa } from '../utils/deliveryTaxasPlataforma';
 // Sessão 28.12 (D-22b): adapter pra extrair imposto% das despesas variáveis
@@ -104,7 +104,7 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
   );
 }
 
-// A aba "Visão Geral" é o SimuladorLoteScreen (conta completa: custos do mês,
+// A aba "Visão geral" é o SimuladorLoteScreen (conta completa: custos do mês,
 // imposto, comissão, taxa online, outras taxas, cupom, frete). O simulador
 // antigo e a visão geral antiga deste arquivo (conta sem custos do mês nem
 // imposto, cupom contado duas vezes e margem fixa de 30%) estavam desligados e
@@ -119,7 +119,7 @@ function temAjustesSalvos(plat) {
 
 const TABS = [
   { key: 'plataformas', label: 'Plataformas', icon: 'smartphone' },
-  { key: 'lote', label: 'Visão Geral', icon: 'grid' },
+  { key: 'lote', label: 'Visão geral', icon: 'grid' },
 ];
 
 // Atalhos (nomes de deliveryPlataformasPadrao, taxas de dez/2026). Uber Eats
@@ -744,7 +744,7 @@ export default function DeliveryHubScreen({ navigation }) {
                     <Text style={{ flex: 2, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5 }}>PRODUTO</Text>
                     <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>DIRETO</Text>
                     {/* "Mesmo lucro" (só leitura): preço nesta plataforma que rende o MESMO
-                        lucro líquido R$ do balcão — mesma conta da Visão Geral e de
+                        lucro líquido R$ do balcão — mesma conta da Visão geral e de
                         Preços do Delivery (calcPrecoMesmoLucroDoBalcao). */}
                     <Text style={{ width: 90, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>LUCRAR O MESMO</Text>
                     <Text style={{ width: 110, fontSize: 11, color: colors.primary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>QUANTO COBRO</Text>

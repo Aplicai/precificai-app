@@ -764,7 +764,7 @@ export default function PreparoFormScreen({ route, navigation }) {
       console.error('[PreparoForm.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
-      titulo: 'Excluir Receita base',
+      titulo: 'Excluir receita base',
       nome: form.nome || 'esta receita base',
       mensagemExtra,
       onConfirm: async () => {
@@ -778,7 +778,7 @@ export default function PreparoFormScreen({ route, navigation }) {
     });
   }
 
-  const formTitle = editId ? 'Editar Receita base' : 'Nova Receita base';
+  const formTitle = editId ? 'Editar receita base' : 'Nova receita base';
 
   return (
     <ModalFormWrapper title={formTitle} onClose={() => navigation.goBack()}>
