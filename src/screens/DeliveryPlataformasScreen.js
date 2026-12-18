@@ -7,7 +7,7 @@ import Card from '../components/Card';
 import InputField from '../components/InputField';
 import InfoTooltip from '../components/InfoTooltip';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { safeNum } from '../utils/calculations';
 import { useCampoNumero } from '../components/CampoNumero';
 import { mesmoNumeroCampo, formatarNumeroCampo } from '../utils/campoNumero';
@@ -16,12 +16,24 @@ import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { isPlanRejection, mensagemErroSalvar } from '../utils/planGate';
-import { PLATAFORMAS_PADRAO, plataformaPadraoPorNome, taxasPadraoDaPlataforma } from '../utils/deliveryPlataformasPadrao';
+import {
+  PLATAFORMAS_PADRAO, plataformaPadraoPorNome, taxasPadraoDaPlataforma,
+  avisoDaPlataforma, comissaoPendente, TAXAS_REFERENCIA_NOTA,
+} from '../utils/deliveryPlataformasPadrao';
+import { extrairMaquininhaPercentual, custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 
 // Audit P0: SQL injection defense — whitelist permitted UPDATE fields
 const PLAT_NUMERIC_FIELDS = Object.freeze([
   'taxa_plataforma', 'taxa_entrega', 'comissao_app', 'desconto_promocao', 'outros_perc', 'ativo',
+  // 12/2026: cupom/entrega por pedido ÷ itens_por_pedido; mensalidade ÷ unidades_mes.
+  'itens_por_pedido', 'mensalidade', 'unidades_mes',
 ]);
+
+// Campos que aceitam "em branco" (null): comissão ainda não preenchida
+// (Keeta, plataforma nova) e os opcionais de unidades.
+const PLAT_NULLABLE_FIELDS = new Set(['taxa_plataforma', 'itens_por_pedido', 'unidades_mes']);
+// Unidades: 1 ou mais.
+const PLAT_UNIDADES_FIELDS = new Set(['itens_por_pedido', 'unidades_mes']);
 
 // Field-specific validation: percent fields capped at [0, 100]
 // APP-29: comissao_app agora é %; desconto_promocao agora é R$ (cupom recorrente)
@@ -44,8 +56,8 @@ const KNOWN_PLATFORMS = [
   { match: 'ifood',        icon: 'shopping-bag', color: '#EA1D2C' },
   { match: 'rappi',        icon: 'moped',        color: '#FF6B00' },
   { match: '99food',       icon: 'moped',        color: '#FFCC00' },
-  { match: 'uber eats',    icon: 'moped',        color: '#06C167' },
-  { match: 'ubereats',     icon: 'moped',        color: '#06C167' },
+  { match: 'keeta',        icon: 'moped',        color: '#FFC400' },
+  { match: 'whatsapp',     icon: 'shopping-bag', color: colors.primary },
   { match: 'venda direta', icon: 'shopping-bag', color: colors.primary },
 ];
 
@@ -59,14 +71,13 @@ function getPlatformStyle(name) {
   return null;
 }
 
-// APP-29/29b: mapping semântico dos campos existentes (sem migration de schema)
-//   taxa_plataforma  (%)  = Comissão da plataforma
-//   comissao_app     (%)  = Taxa de pagamento online (REPURPOSED — antes era R$)
-//   desconto_promocao(R$) = Cupom de desconto recorrente (REPURPOSED — antes era %)
-//   taxa_entrega     (R$) = Frete subsidiado recorrente
-// Defaults pré-cadastrados: comissão + taxa pgto online padrão de mercado 2025-2026.
-// Fonte única em utils/deliveryPlataformasPadrao (também usada pelo DeliveryHub).
+// Mapa das colunas em deliveryAdapter.js (taxa_plataforma = comissão %,
+// comissao_app = pagamento online %, desconto_promocao/taxa_entrega = R$ por
+// PEDIDO, itens_por_pedido, mensalidade, unidades_mes).
+// Taxas de referência (dez/2026): utils/deliveryPlataformasPadrao (também usada
+// pelo DeliveryHub). A lista inicial só traz as marcadas como `semente`.
 const DEFAULT_PLATFORMS = PLATAFORMAS_PADRAO;
+const SEMENTES = PLATAFORMAS_PADRAO.filter((p) => p.semente);
 
 // Auditoria pré-Play (12/2026): antes cada tecla convertia e gravava no banco —
 // "3," virava 3 e a vírgula sumia ("3,2" → 32%; "5,50" → R$ 550). Agora o texto
@@ -74,8 +85,9 @@ const DEFAULT_PLATFORMS = PLATAFORMAS_PADRAO;
 // ou ao sair do campo (o que vier primeiro), e só se o valor mudou.
 const ATRASO_GRAVAR_MS = 800;
 
-function CampoTaxa({ valor, percentual = false, onSalvar, ...inputProps }) {
-  const salvo = safeNum(valor);
+function CampoTaxa({ valor, percentual = false, tipo, vazio = 0, onSalvar, ...inputProps }) {
+  // null = em branco (comissão pendente, unidades não informadas).
+  const salvo = valor === null || valor === undefined || valor === '' ? null : safeNum(valor);
   const salvoRef = useRef(salvo);
   salvoRef.current = salvo;
   const onSalvarRef = useRef(onSalvar);
@@ -87,7 +99,8 @@ function CampoTaxa({ valor, percentual = false, onSalvar, ...inputProps }) {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     pendenteRef.current = null;
-    if (mesmoNumeroCampo(n, salvoRef.current)) return;
+    if (n === null && salvoRef.current === null) return;
+    if (n !== null && salvoRef.current !== null && mesmoNumeroCampo(n, salvoRef.current)) return;
     onSalvarRef.current(n);
   }, []);
 
@@ -98,7 +111,8 @@ function CampoTaxa({ valor, percentual = false, onSalvar, ...inputProps }) {
 
   const campo = useCampoNumero({
     valor: salvo,
-    tipo: percentual ? 'percentual' : 'dinheiro',
+    tipo: tipo || (percentual ? 'percentual' : 'dinheiro'),
+    vazio,
     mostrarZero: false,
     onChange: (n) => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -132,6 +146,7 @@ export default function DeliveryPlataformasScreen() {
   const [saveError, setSaveError] = useState(null);
   const isLoadingRef = useRef(false);
   const saveErrorTimerRef = useRef(null);
+  const maquininhaRef = useRef(0);
   // Planos: ver as plataformas é livre; salvar (adicionar, taxas, ativar) é Pro.
   const { hasFeature } = usePlan();
   const [upgradeModal, setUpgradeModal] = useState(null);
@@ -159,6 +174,19 @@ export default function DeliveryPlataformasScreen() {
     }, [])
   );
 
+  // Taxa da maquininha do Financeiro (decimal): vira o "pagamento" do Site
+  // Próprio / WhatsApp ao criar. Falha de leitura → 0 (a pessoa preenche).
+  async function lerMaquininha(db) {
+    try {
+      const vars = await db.getAllAsync('SELECT descricao, percentual FROM despesas_variaveis');
+      const m = extrairMaquininhaPercentual(Array.isArray(vars) ? vars : []);
+      maquininhaRef.current = m;
+      return m;
+    } catch {
+      return maquininhaRef.current;
+    }
+  }
+
   async function loadData() {
     if (isLoadingRef.current) return;
     isLoadingRef.current = true;
@@ -166,12 +194,14 @@ export default function DeliveryPlataformasScreen() {
     try {
       const db = await getDatabase();
       let plats = await db.getAllAsync('SELECT * FROM delivery_config ORDER BY id');
+      const maq = await lerMaquininha(db);
       if (plats.length === 0) {
         try {
-          for (const p of DEFAULT_PLATFORMS) {
+          for (const p of SEMENTES) {
+            const t = taxasPadraoDaPlataforma(p.plataforma, { maquininhaPerc: maq });
             await db.runAsync(
               'INSERT INTO delivery_config (plataforma, taxa_plataforma, taxa_entrega, comissao_app, desconto_promocao, ativo) VALUES (?, ?, ?, ?, ?, ?)',
-              [p.plataforma, p.taxa_plataforma, p.taxa_entrega, p.comissao_app, p.desconto_promocao, p.ativo]
+              [p.plataforma, t.taxa_plataforma, t.taxa_entrega, t.comissao_app, t.desconto_promocao, p.ativo]
             );
           }
         } catch (seedErr) {
@@ -181,7 +211,7 @@ export default function DeliveryPlataformasScreen() {
         }
         plats = await db.getAllAsync('SELECT * FROM delivery_config ORDER BY id');
         if (plats.length === 0) {
-          plats = DEFAULT_PLATFORMS.map((p, i) => ({ ...p, id: -(i + 1) }));
+          plats = SEMENTES.map((p, i) => ({ ...p, ...taxasPadraoDaPlataforma(p.plataforma, { maquininhaPerc: maq }), id: -(i + 1) }));
         }
       }
       setPlataformas(plats);
@@ -200,9 +230,15 @@ export default function DeliveryPlataformasScreen() {
       console.error('[DeliveryPlataformasScreen.updatePlatform] campo não permitido:', field);
       return;
     }
-    const numValue = safeNum(value);
-    if (numValue < 0) {
+    const emBranco = value === null || value === undefined || value === '';
+    if (emBranco && !PLAT_NULLABLE_FIELDS.has(field)) value = 0;
+    const numValue = emBranco && PLAT_NULLABLE_FIELDS.has(field) ? null : safeNum(value);
+    if (numValue !== null && numValue < 0) {
       showSaveError('Valor não pode ser negativo.');
+      return;
+    }
+    if (numValue !== null && PLAT_UNIDADES_FIELDS.has(field) && numValue < 1) {
+      showSaveError('Use 1 ou mais unidades.');
       return;
     }
     if (PLAT_PERCENT_FIELDS.has(field) && numValue > 100) {
@@ -236,8 +272,9 @@ export default function DeliveryPlataformasScreen() {
       return;
     }
     // D-08: se o nome bate com uma plataforma conhecida, traz os defaults (comissão + taxa pgto online)
+    // Desconhecida (ou Keeta): comissão em branco — a pessoa digita a do contrato.
     const knownDefault = plataformaPadraoPorNome(nome);
-    const defaults = taxasPadraoDaPlataforma(nome);
+    const defaults = taxasPadraoDaPlataforma(nome, { maquininhaPerc: maquininhaRef.current });
     try {
       const db = await getDatabase();
       await db.runAsync(
@@ -245,9 +282,12 @@ export default function DeliveryPlataformasScreen() {
         [nome, defaults.taxa_plataforma, defaults.taxa_entrega, defaults.comissao_app, defaults.desconto_promocao, 1]
       );
       setNovaPlataforma('');
-      loadData();
-      if (knownDefault && typeof console !== 'undefined' && console.log) {
-        console.log(`[DeliveryPlataformas] Defaults aplicados: ${defaults.taxa_plataforma}% comissão + ${defaults.comissao_app}% taxa pgto online`);
+      await loadData();
+      // Sem comissão conhecida: já abre a plataforma para preencher.
+      if (!knownDefault || comissaoPendente(defaults)) {
+        const db2 = await getDatabase();
+        const rows = await db2.getAllAsync('SELECT id FROM delivery_config WHERE plataforma = ?', [nome]);
+        if (rows?.[0]?.id != null) setExpandedId(rows[0].id);
       }
     } catch (e) {
       console.error('[DeliveryPlataformasScreen.adicionarPlataforma]', e);
@@ -335,15 +375,16 @@ export default function DeliveryPlataformasScreen() {
           headerRight={
             <InfoTooltip
               title="Plataformas de Delivery"
-              text="Configure as taxas de cada plataforma. Plataformas ativas serão usadas no cálculo de preços."
+              text="Configure as taxas de cada plataforma. As ativas entram no cálculo dos preços."
               examples={[
-                'Taxa da plataforma: comissão cobrada sobre o pedido',
-                'Taxa de entrega: custo fixo por pedido',
-                'Desative plataformas que não usa',
+                'Comissão: o que a plataforma fica de cada venda',
+                'Cupom e entrega: valor do pedido, dividido pelas unidades',
+                'Desative as plataformas que você não usa',
               ]}
             />
           }
         >
+          <Text style={styles.notaReferencia}>{TAXAS_REFERENCIA_NOTA}</Text>
           {plataformas.map((plat, index) => {
             const isExpanded = expandedId === plat.id;
             const isActive = plat.ativo === 1;
@@ -374,7 +415,11 @@ export default function DeliveryPlataformasScreen() {
                         <Text style={[styles.platformName, !isActive && { color: colors.disabled }]} numberOfLines={1}>
                           {plat.plataforma}
                         </Text>
-                        {safeNum(plat.taxa_plataforma) > 0 && (
+                        {comissaoPendente(plat) ? (
+                          <View style={[styles.taxaBadge, styles.taxaBadgePendente]}>
+                            <Text style={[styles.taxaBadgeText, { color: colors.error }]}>preencha a comissão</Text>
+                          </View>
+                        ) : safeNum(plat.taxa_plataforma) > 0 && (
                           <View style={[styles.taxaBadge, !isActive && { backgroundColor: colors.disabled }]}>
                             <Text style={styles.taxaBadgeText}>{formatarNumeroCampo(plat.taxa_plataforma, 'percentual')}%</Text>
                           </View>
@@ -408,67 +453,131 @@ export default function DeliveryPlataformasScreen() {
                   />
                 </TouchableOpacity>
 
-                {isExpanded && (
+                {isExpanded && (() => {
+                  const aviso = avisoDaPlataforma(plat.plataforma);
+                  const pendente = comissaoPendente(plat);
+                  const porUn = custosPorUnidadeDaPlataforma(plat);
+                  return (
                   <View style={styles.platformFields}>
-                    {/* APP-25/29: campos remapeados pro modelo correto de delivery.
-                        Comissão e Taxa pgto online são SEMPRE aplicadas; cupom e frete são promoções recorrentes opcionais. */}
+                    {/* Auditoria 12/2026: taxas de referência + aviso da plataforma
+                        (Rappi taxa zero, 99 cobra km, Keeta sem número oficial). */}
+                    {aviso && <Text style={styles.avisoText}>{aviso}</Text>}
+                    {pendente && (
+                      <Text style={[styles.avisoText, { color: colors.error }]}>
+                        Digite a comissão do seu contrato. Sem ela o app não calcula o preço aqui.
+                      </Text>
+                    )}
                     <View style={styles.subSectionHeader}>
-                      <Text style={styles.subSectionTitle}>Custos sempre aplicados</Text>
+                      <Text style={styles.subSectionTitle}>Taxas de cada venda</Text>
                       <InfoTooltip
-                        title="Custos fixos da plataforma"
-                        text="A comissão é o que a plataforma fica com cada venda. A taxa de pagamento online é cobrada à parte (substitui a maquininha do balcão)."
+                        title="Taxas de cada venda"
+                        text="A comissão é o que a plataforma fica de cada venda. O pagamento online é a taxa do cartão ou Pix pago pelo app. Na venda pelo seu WhatsApp ou site, ponha aqui a taxa da sua maquininha, Pix ou link de pagamento."
                       />
                     </View>
 
+                    <View style={styles.fieldRow}>
+                      <CampoTaxa
+                        label="Comissão (%)"
+                        valor={plat.taxa_plataforma}
+                        percentual
+                        vazio={null}
+                        onSalvar={(n) => updatePlatform(plat.id, 'taxa_plataforma', n)}
+                        placeholder={pendente ? 'Obrigatório' : 'Ex: 23'}
+                        error={pendente}
+                        style={styles.fieldHalf}
+                        accessibilityLabel={`Comissão da plataforma ${plat.plataforma} em porcentagem`}
+                      />
+                      <CampoTaxa
+                        label="Pagamento online (%)"
+                        valor={plat.comissao_app}
+                        percentual
+                        onSalvar={(n) => updatePlatform(plat.id, 'comissao_app', n)}
+                        placeholder="Ex: 3,2"
+                        style={styles.fieldHalf}
+                        accessibilityLabel={`Taxa de pagamento online da plataforma ${plat.plataforma}`}
+                      />
+                    </View>
+                    {/* Sessão 28.27: "Outros %" pra taxas embutidas que não se encaixam acima */}
                     <CampoTaxa
-                      label="Comissão da plataforma (%)"
-                      valor={plat.taxa_plataforma}
-                      percentual
-                      onSalvar={(n) => updatePlatform(plat.id, 'taxa_plataforma', n)}
-                      placeholder="Ex: 27"
-                      accessibilityLabel={`Comissão da plataforma ${plat.plataforma} em porcentagem`}
-                    />
-                    <CampoTaxa
-                      label="Taxa de pagamento online (%)"
-                      valor={plat.comissao_app}
-                      percentual
-                      onSalvar={(n) => updatePlatform(plat.id, 'comissao_app', n)}
-                      placeholder="Ex: 3,2"
-                      accessibilityLabel={`Taxa de pagamento online da plataforma ${plat.plataforma}`}
-                    />
-                    {/* Sessão 28.27: novo campo "Outros %" pra taxas embutidas que não se encaixam acima */}
-                    <CampoTaxa
-                      label="Outras taxas embutidas (%)"
+                      label="Outras taxas (%)"
                       valor={plat.outros_perc}
                       percentual
                       onSalvar={(n) => updatePlatform(plat.id, 'outros_perc', n)}
-                      placeholder="Ex: 2 (fundo de propaganda, marketing, etc)"
+                      placeholder="Ex: 2 (propaganda, antecipação)"
                       accessibilityLabel={`Outras taxas embutidas da plataforma ${plat.plataforma}`}
                     />
 
-                    <View style={[styles.subSectionHeader, { marginTop: spacing.md }]}>
-                      <Text style={styles.subSectionTitle}>Promoções recorrentes (opcional)</Text>
+                    <View style={[styles.subSectionHeader, { marginTop: spacing.xs }]}>
+                      <Text style={styles.subSectionTitle}>Por pedido (opcional)</Text>
                       <InfoTooltip
-                        title="Quando preencher"
-                        text="Use só se você dá cupom fixo todo dia ou subsidia frete grátis sempre. Para promoções pontuais, deixe em branco e simule manualmente."
+                        title="Cupom e entrega"
+                        text="Use só se você banca cupom ou entrega grátis sempre. O valor é do pedido inteiro: o app divide pelas unidades que vão num pedido."
                       />
                     </View>
+                    <View style={styles.fieldRow}>
+                      <CampoTaxa
+                        label="Cupom (R$)"
+                        valor={plat.desconto_promocao}
+                        onSalvar={(n) => updatePlatform(plat.id, 'desconto_promocao', n)}
+                        placeholder="Ex: 5,00"
+                        style={styles.fieldHalf}
+                        accessibilityLabel={`Cupom que você banca por pedido na plataforma ${plat.plataforma}, em reais`}
+                      />
+                      <CampoTaxa
+                        label="Entrega (R$)"
+                        valor={plat.taxa_entrega}
+                        onSalvar={(n) => updatePlatform(plat.id, 'taxa_entrega', n)}
+                        placeholder="Ex: 8,00"
+                        style={styles.fieldHalf}
+                        accessibilityLabel={`Entrega que você banca por pedido na plataforma ${plat.plataforma}, em reais`}
+                      />
+                    </View>
+                    <CampoTaxa
+                      label="Unidades num pedido, em média"
+                      valor={plat.itens_por_pedido}
+                      tipo="quantidade"
+                      vazio={null}
+                      onSalvar={(n) => updatePlatform(plat.id, 'itens_por_pedido', n)}
+                      placeholder="1"
+                      accessibilityLabel={`Unidades num pedido em média na plataforma ${plat.plataforma}`}
+                    />
+                    <Text style={styles.ajudaText}>
+                      Marmita: 1. Docinhos: algo como 10.
+                      {(porUn.cupomPedido > 0 || porUn.fretePedido > 0) && porUn.itensPorPedido > 1
+                        ? ` Cada unidade carrega R$ ${formatarNumeroCampo(porUn.cupomR + porUn.freteR, 'dinheiro')} de cupom e entrega.`
+                        : ''}
+                    </Text>
 
-                    <CampoTaxa
-                      label="Cupom de desconto recorrente (R$)"
-                      valor={plat.desconto_promocao}
-                      onSalvar={(n) => updatePlatform(plat.id, 'desconto_promocao', n)}
-                      placeholder="Ex: 5,00"
-                      accessibilityLabel={`Cupom recorrente da plataforma ${plat.plataforma} em reais`}
-                    />
-                    <CampoTaxa
-                      label="Frete subsidiado recorrente (R$)"
-                      valor={plat.taxa_entrega}
-                      onSalvar={(n) => updatePlatform(plat.id, 'taxa_entrega', n)}
-                      placeholder="Ex: 8,00"
-                      style={{ marginBottom: spacing.xs }}
-                      accessibilityLabel={`Frete subsidiado da plataforma ${plat.plataforma} em reais`}
-                    />
+                    <View style={[styles.subSectionHeader, { marginTop: spacing.xs }]}>
+                      <Text style={styles.subSectionTitle}>Mensalidade (opcional)</Text>
+                    </View>
+                    <View style={styles.fieldRow}>
+                      <CampoTaxa
+                        label="Mensalidade (R$)"
+                        valor={plat.mensalidade}
+                        onSalvar={(n) => updatePlatform(plat.id, 'mensalidade', n)}
+                        placeholder="Ex: 150,00"
+                        style={styles.fieldHalf}
+                        accessibilityLabel={`Mensalidade da plataforma ${plat.plataforma} em reais`}
+                      />
+                      <CampoTaxa
+                        label="Unidades por mês nela"
+                        valor={plat.unidades_mes}
+                        tipo="quantidade"
+                        vazio={null}
+                        onSalvar={(n) => updatePlatform(plat.id, 'unidades_mes', n)}
+                        placeholder="Ex: 600"
+                        style={styles.fieldHalf}
+                        accessibilityLabel={`Unidades vendidas por mês na plataforma ${plat.plataforma}`}
+                      />
+                    </View>
+                    <Text style={[styles.ajudaText, porUn.mensalidadeSemUnidades && { color: colors.error }]}>
+                      {porUn.mensalidadeSemUnidades
+                        ? 'Ponha as unidades por mês: sem elas a mensalidade fica fora da conta.'
+                        : porUn.mensalidadeR > 0
+                          ? `Cada unidade carrega R$ ${formatarNumeroCampo(porUn.mensalidadeR, 'dinheiro')} de mensalidade.`
+                          : 'A mensalidade é dividida pelas unidades vendidas no mês nessa plataforma.'}
+                    </Text>
                     <TouchableOpacity
                       style={styles.removeBtn}
                       onPress={() => removerPlataforma(plat.id, plat.plataforma)}
@@ -481,7 +590,8 @@ export default function DeliveryPlataformasScreen() {
                       <Text style={styles.removeBtnText}>Remover</Text>
                     </TouchableOpacity>
                   </View>
-                )}
+                  );
+                })()}
               </View>
             );
           })}
@@ -509,7 +619,7 @@ export default function DeliveryPlataformasScreen() {
                       {p.plataforma}
                     </Text>
                     <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                      {p.taxa_plataforma > 0 ? `${p.taxa_plataforma}%` : 'sem comissão'}
+                      {p.taxa_plataforma === null ? 'você digita' : p.taxa_plataforma > 0 ? `${formatarNumeroCampo(p.taxa_plataforma, 'percentual')}%` : 'sem comissão'}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -674,6 +784,23 @@ const styles = StyleSheet.create({
   statusIndicatorText: {
     fontSize: 11, fontFamily: fontFamily.medium, fontWeight: '500',
   },
+
+  // Auditoria 12/2026: avisos, ajuda e campos em dupla (tela mais baixa)
+  notaReferencia: {
+    fontSize: compact.small, color: colors.textSecondary, fontFamily: fontFamily.regular,
+    marginBottom: spacing.sm,
+  },
+  avisoText: {
+    fontSize: compact.small, lineHeight: 17, color: colors.textSecondary,
+    fontFamily: fontFamily.regular, marginBottom: spacing.sm,
+  },
+  ajudaText: {
+    fontSize: compact.small, lineHeight: 17, color: colors.textSecondary,
+    fontFamily: fontFamily.regular, marginTop: -4, marginBottom: spacing.sm,
+  },
+  fieldRow: { flexDirection: 'row', gap: spacing.sm },
+  fieldHalf: { flex: 1 },
+  taxaBadgePendente: { backgroundColor: colors.error + '14' },
 
   // Taxa badge
   taxaBadge: {

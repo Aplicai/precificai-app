@@ -1,4 +1,20 @@
 /**
+ * Precificação do delivery.
+ *
+ * CONTA CANÔNICA (12/2026) — use estas funções em tela nova:
+ *   calcPrecoMesmoLucroDoBalcao / calcPrecoMesmoLucroReais (preço que rende o
+ *   mesmo lucro em R$ do balcão), calcLucroDeliveryLiquido (a inversa) e
+ *   calcSugestaoDeliveryCompleta (meta de lucro %), todas com:
+ *     preço = (custo no delivery × (1 + perdas) + contas do mês em R$ do balcão
+ *              + lucro + cupom/entrega por unidade + mensalidade por unidade)
+ *             ÷ (1 − comissão − pagamento online − outras taxas − imposto)
+ *   Cupom e entrega que a loja banca são POR PEDIDO (÷ itens_por_pedido) e a
+ *   mensalidade é por mês (÷ unidades_mes) — custosPorUnidadeDaPlataforma.
+ *
+ * O bloco abaixo (calcResultadoDelivery, sugerirPrecoDelivery,
+ * calcPrecoBreakEven) é o MODELO ANTIGO, sem contas do mês nem imposto. Nenhuma
+ * tela usa mais; fica só pelos testes de histórico. Texto original:
+ *
  * Sprint 2 S3 — Módulo único e canônico de precificação delivery.
  *
  * MOTIVAÇÃO (audit P0-03):
@@ -27,13 +43,13 @@
  *
  * Se o divisor ≤ 0 → INVIÁVEL (descontos + comissão + margem alvo ≥ 100% do preço).
  *
- * NOMENCLATURA DAS COLUNAS DA TABELA `delivery_plataformas` (idem `plat.*`):
- *   plat.taxa_plataforma   → comissão % (legacy nome — herdado do schema antigo)
- *   plat.comissao_app      → idem (alias usado em algumas telas)
- *   plat.desconto_promocao → desconto % aplicado em campanha
- *   plat.embalagem_extra   → cupom R$ (legacy nome — historicamente era "embalagem")
- *   plat.taxa_entrega      → frete cobrado do cliente em R$
+ * Colunas de `delivery_config`: ver o mapa em deliveryAdapter.js (taxa_plataforma
+ * = comissão %, comissao_app = pagamento online %, outros_perc = outras taxas %,
+ * desconto_promocao = cupom R$ por pedido, taxa_entrega = entrega R$ por pedido).
  */
+
+import { custosPorUnidadeDaPlataforma } from './deliveryAdapter';
+import { comissaoPendente } from './deliveryPlataformasPadrao';
 
 const DEFAULT_MARGEM_ALVO = 0.30; // 30%
 
@@ -48,21 +64,19 @@ function roundUpTo50(value) {
 }
 
 /**
- * Normaliza configuração de plataforma para o shape canônico esperado pelas funções.
- * Aceita os múltiplos nomes legacy.
+ * Shape do MODELO ANTIGO (calcResultadoDelivery/sugerirPrecoDelivery).
+ * comissaoPct = comissão + pagamento online + outras taxas (decimal);
+ * cupom e entrega em R$ POR UNIDADE (por pedido ÷ itens_por_pedido).
+ * descontoPct fica em 0: cupom em % de campanha não é modelado.
  */
 export function normalizePlatform(plat) {
+  const porUn = custosPorUnidadeDaPlataforma(plat);
   return {
     nome: plat?.plataforma || plat?.nome || 'Plataforma',
-    // Audit (CRÍTICO delivery): semântica CANÔNICA = DeliveryPlataformasScreen /
-    // deliveryAdapter — taxa_plataforma = comissão %, comissao_app = taxa de
-    // pagamento online %, outros_perc = outras taxas %, desconto_promocao = cupom R$.
-    // Somamos os três % (todos são custos reais sobre a venda). `embalagem_extra`
-    // era o "Cupom R$" do editor antigo do Hub — mantido como fallback aditivo.
     comissaoPct: (safeNum(plat?.taxa_plataforma) + safeNum(plat?.comissao_app) + safeNum(plat?.outros_perc)) / 100,
     descontoPct: 0,
-    cupomR$: safeNum(plat?.desconto_promocao) + safeNum(plat?.embalagem_extra),
-    taxaEntregaR$: safeNum(plat?.taxa_entrega),
+    cupomR$: porUn.cupomR,
+    taxaEntregaR$: porUn.freteR,
   };
 }
 
@@ -155,12 +169,11 @@ export function sugerirPrecoDelivery({ custoUnit, plat, margemAlvo = DEFAULT_MAR
 }
 
 /**
- * Versão "simples" — mantida apenas para preservar compatibilidade com o card
- * "preço sugerido para cobrir taxa" (que NÃO considera margem, só break-even).
+ * Preço do balcão ÷ (1 − taxas), arredondado para cima de R$ 0,50 em R$ 0,50.
  * Equivale a `sugerirPrecoDelivery({ custoUnit: precoVenda, plat, margemAlvo: 0 })`.
  *
- * @deprecated Prefira `sugerirPrecoDelivery` nas novas telas. Mantido para
- *   minimizar diff em DeliveryPrecosScreen + ComparativoCanaisScreen.
+ * @deprecated Nenhuma tela usa (o Comparativo de Canais passou para
+ *   calcPrecoMesmoLucroDoBalcao em 12/2026). Mantido pelos testes antigos.
  */
 export function calcPrecoBreakEven(precoVenda, plat) {
   const r = sugerirPrecoDelivery({
@@ -192,6 +205,7 @@ export function calcPrecoBreakEven(precoVenda, plat) {
 //   - Frete subsidiado em R$ (taxa_entrega)
 //
 // Mantém o legado pra não quebrar telas existentes; novas telas devem usar este.
+// (12/2026: cupom e frete por PEDIDO ÷ itens_por_pedido; mensalidade ÷ unidades_mes.)
 
 import { calcularPrecoDelivery as _engCalcDelivery, compararDeliveryVsBalcao as _engCompara } from './precificacao';
 import { formatPercentBR } from './calculations';
@@ -236,36 +250,36 @@ export function fixoReaisPorUnidade({ precoBalcao, contexto }) {
  */
 export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto, precoBalcao }) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  // Sessão 28.14 + 28.23 — BUG FIX dupla:
-  // 1. cupomR (28.14): de desconto_promocao % pra embalagem_extra R$ (alinhar com normalizePlatform)
-  // 2. comissão (28.23): UI de plataforma escreve "Comissão" em `comissao_app` (legacy nome).
-  //    Engine antes usava só `taxa_plataforma` → mostrava 0%. Agora usa o fallback igual normalizePlatform.
-  // Audit: semântica canônica (ver normalizePlatform) — comissão = taxa_plataforma;
-  // taxa de pagamento online = comissao_app; cupom R$ = desconto_promocao.
-  const impostoComDesconto = safe(contexto?.impostoPerc);
+  // Semântica canônica (mapa em deliveryAdapter.js): comissão = taxa_plataforma;
+  // pagamento online = comissao_app; outras taxas = outros_perc (somadas ao
+  // pagamento online: o engine trata as duas como % sobre o preço).
   const comissaoPerc = safe(plat?.taxa_plataforma) / 100;
   const taxaOnlinePerc = safe(plat?.comissao_app) / 100;
-  // Sessão 28.27: novo campo "Outros %" pra taxas embutidas (marketing, fundo
-  // de propaganda, etc) que o user contrata com a plataforma. Soma como mais
-  // um custo variável.
   const outrosPerc = safe(plat?.outros_perc) / 100;
-  return _engCalcDelivery({
+  const porUn = custosPorUnidadeDaPlataforma(plat);
+  const r = _engCalcDelivery({
     cmv,
     lucroPerc: safe(contexto?.lucroPerc),
     fixoPerc: safe(contexto?.fixoPerc),
-    impostoPerc: impostoComDesconto,
+    impostoPerc: safe(contexto?.impostoPerc),
     comissaoPerc,
-    // Sessão 28.23: taxaPagamentoOnline desativada (não tem campo dedicado no schema atual,
-    // o `comissao_app` virou o campo de "Comissão" na UI). Deixa em 0 pra não dobrar.
-    // Sessão 28.27: usamos esse slot pra "outros %" — engine só somava esse campo
-    // como variável, mesmo efeito final. Mantém compatibilidade pra simulações antigas
-    // (onde outros_perc não existe → fallback 0).
     taxaPagamentoOnlinePerc: taxaOnlinePerc + outrosPerc,
-    cupomR: safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra),
-    freteSubsidiadoR: safe(plat?.taxa_entrega),
+    cupomR: porUn.cupomR,
+    freteSubsidiadoR: porUn.freteR,
+    mensalidadeR: porUn.mensalidadeR,
     margemSegurancaPerc: safe(contexto?.margemSegurancaPerc),
     fixoReais: fixoReaisPorUnidade({ precoBalcao, contexto }),
   });
+  if (comissaoPendente(plat)) {
+    // Comissão em branco (Keeta, plataforma desconhecida): sem 0% silencioso.
+    return {
+      ...r,
+      preco: 0,
+      comissaoPendente: true,
+      validacao: { ok: false, nivel: 'inviavel', mensagem: 'Preencha a comissão da plataforma para calcular.' },
+    };
+  }
+  return r;
 }
 
 /**
@@ -280,6 +294,8 @@ export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto, precoBalcao 
  *
  * Aqui invertemos a fórmula para fixar o LUCRO EM R$ (não a margem %):
  *   lucro = preco − cmv×(1 + perdas) − fixoR$ − custosAbsolutos − preco×variavel%
+ *   custosAbsolutos = cupom e entrega por unidade (por pedido ÷ itens_por_pedido)
+ *                   + mensalidade por unidade (÷ unidades_mes)
  *   ⟹ preco = (lucroAlvoR$ + cmv×(1 + perdas) + fixoR$ + custosAbsolutos) / (1 − variavel%)
  * (perdas = contexto.margemSegurancaPerc — calcPrecoParaLucroReais em breakeven.js)
  *
@@ -309,14 +325,21 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto, 
   const fixoR = fixoReaisPorUnidade({ precoBalcao, contexto });
   // Fixo em R$ do balcão (numerador); sem preço de balcão, o % legado (divisor).
   const fixoPerc = fixoR === null ? safe(contexto?.fixoPerc) : 0;
-  const cupomR = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
-  const freteR = safe(plat?.taxa_entrega);
+  // Cupom/entrega por pedido ÷ unidades no pedido; mensalidade ÷ unidades no mês.
+  const { cupomR, freteR, mensalidadeR } = custosPorUnidadeDaPlataforma(plat);
 
   const variavelPerc = impostoPerc + comissaoPerc + outrosPerc;
-  const custosAbsolutos = cupomR + freteR + (fixoR ?? 0);
+  const custosAbsolutos = cupomR + freteR + mensalidadeR + (fixoR ?? 0);
   const divisor = 1 - fixoPerc - variavelPerc;
   const lucroAlvo = safe(lucroAlvoReais);
   const cmvR = safe(cmv);
+
+  if (comissaoPendente(plat)) {
+    return {
+      preco: 0, lucroReais: 0, fixoReais: fixoR ?? 0, divisor, inviavel: true, comissaoPendente: true,
+      validacao: { ok: false, nivel: 'inviavel', mensagem: 'Preencha a comissão da plataforma para calcular.' },
+    };
+  }
 
   if (!(divisor > 0)) {
     return {
@@ -364,7 +387,8 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto, 
  * composição de "Simulação no <plataforma>" (SimulacaoProdutoScreen) e a
  * inversa exata de calcPrecoMesmoLucroReais:
  *
- *   lucro = preco − cmv×(1 + perdas) − preco×(fixo% + imposto% + comissão% + online% + outros%) − cupomR$ − freteR$
+ *   lucro = preco − cmv×(1 + perdas) − preco×(fixo% + imposto% + comissão% + online% + outros%)
+ *           − cupom e entrega por unidade − mensalidade por unidade
  *
  * Auditoria 12/2026: as perdas (margem_seguranca) entram no preço do delivery
  * mas não saíam do lucro — o delivery sobrava mais que a conta do preço.
@@ -390,13 +414,15 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto, prec
   const fixoPerc = fixoR === null ? safe(contexto?.fixoPerc) : 0;
   const impostoPerc = safe(contexto?.impostoPerc);
   const comissaoPerc = (safe(plat?.taxa_plataforma) + safe(plat?.comissao_app) + safe(plat?.outros_perc)) / 100;
-  const cupomR = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
-  const freteR = safe(plat?.taxa_entrega);
+  // R$ por unidade: cupom/entrega do pedido ÷ unidades no pedido; mensalidade ÷ unidades no mês.
+  const { cupomR, freteR, mensalidadeR } = custosPorUnidadeDaPlataforma(plat);
+  const pendente = comissaoPendente(plat);
 
   const perdasPerc = perdasDoContexto(contexto);
   if (!(preco > 0)) {
     return {
-      preco: 0, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR,
+      preco: 0, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR, mensalidadeR,
+      comissaoPendente: pendente,
       valorFixos: 0, valorImposto: 0, valorComissao: 0, valorPerdas: 0,
       lucro: 0, margem: 0, margemParaMeta: 0, inviavel: true,
     };
@@ -412,10 +438,12 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto, prec
     fixasPerc: fixoPerc,
     variaveisPerc: impostoPerc + comissaoPerc,
     perdasPerc,
-    custosAbsolutos: cupomR + freteR + (fixoR ?? 0),
+    custosAbsolutos: cupomR + freteR + mensalidadeR + (fixoR ?? 0),
   });
   return {
-    preco, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR,
+    preco, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR, mensalidadeR,
+    // Comissão em branco: o lucro sai sem comissão — a tela avisa para preencher.
+    comissaoPendente: pendente,
     valorFixos, valorImposto, valorComissao, valorPerdas: v.valorPerdas,
     lucro: v.lucro, margem: v.margem, margemParaMeta: v.margemParaMeta,
     // Inviável = os % sobre o preço já comem 100% dele (nenhum preço resolve).
@@ -488,9 +516,11 @@ export function calcTaxaMaximaPlataforma({ precoVenda, cmv, plat, contexto, prec
  * Linhas do "Comparativo Canal vs Delivery" (ComparativoCanaisScreen): balcão +
  * cada plataforma, todas em lucro LÍQUIDO.
  *   balcão:   preço − custo×(1 + perdas) − preço×(fixos% + variáveis%)
- *   delivery: calcLucroDeliveryLiquido no preço que repassa a taxa (calcPrecoBreakEven)
- * Antes (até 2026-11-11) os dois canais eram lucro bruto (sem custos do mês,
- * maquininha nem imposto).
+ *   delivery: preço que rende o MESMO lucro do balcão (calcPrecoMesmoLucroDoBalcao,
+ *             a mesma conta da Visão Geral e de Preços do Delivery), sem arredondar.
+ *             Balcão sem lucro → preço que empata (lucro 0).
+ * Auditoria 12/2026: antes era preço do balcão ÷ (1 − taxas) arredondado de
+ * R$ 0,50 em R$ 0,50 (calcPrecoBreakEven) — outros números que as outras telas.
  *
  * @param {object} params
  * @param {object} params.item        - { precoVenda, custoUnitario, custoDelivery? }
@@ -524,7 +554,14 @@ export function montarCanaisComparativo({ item, plataformas, contexto }) {
   });
 
   for (const plat of plataformas || []) {
-    const precoSugerido = calcPrecoBreakEven(precoBalcao, plat);
+    const mesmo = calcPrecoMesmoLucroDoBalcao({
+      precoBalcao, cmvBalcao: custo, cmvDelivery: custoDeliveryCanal, plat, contexto,
+    });
+    let precoSugerido = mesmo.preco;
+    if (precoSugerido === null && !(mesmo.lucroAlvo > 0) && precoBalcao > 0) {
+      const empate = calcPrecoMesmoLucroReais({ cmv: custoDeliveryCanal, lucroAlvoReais: 0, plat, contexto, precoBalcao });
+      precoSugerido = empate.inviavel ? null : empate.preco;
+    }
     const inviavelPreco = precoSugerido === null || !(precoSugerido > 0);
     const preco = inviavelPreco ? 0 : precoSugerido;
     const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: custoDeliveryCanal, plat, contexto, precoBalcao });
@@ -657,8 +694,7 @@ export function simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao, plat, 
     const comissao = safe(plat?.taxa_plataforma) / 100;
     const online = safe(plat?.comissao_app) / 100;
     const outros = safe(plat?.outros_perc) / 100;
-    const cupom = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
-    const frete = safe(plat?.taxa_entrega);
+    const { cupomR: cupom, freteR: frete, mensalidadeR: mensalidade } = custosPorUnidadeDaPlataforma(plat);
     partes.push({ chave: 'custo', valor: custoDel });
     if (resultado.valorPerdas > 0) partes.push({ chave: 'perdas', perc: resultado.perdasPerc, valor: resultado.valorPerdas });
     partes.push({ chave: 'contas', valor: resultado.valorFixos });
@@ -668,6 +704,7 @@ export function simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao, plat, 
     if (outros > 0) partes.push({ chave: 'outros', perc: outros, valor: preco * outros });
     if (cupom > 0) partes.push({ chave: 'cupom', valor: cupom });
     if (frete > 0) partes.push({ chave: 'frete', valor: frete });
+    if (mensalidade > 0) partes.push({ chave: 'mensalidade', valor: mensalidade });
   }
   return { lucroBalcao, lucroPercBalcao, sugerido, mesmoLucro, resultado, partes };
 }

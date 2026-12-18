@@ -26,12 +26,16 @@ import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { mensagemErroSalvar } from '../utils/planGate';
-import { taxasPadraoDaPlataforma } from '../utils/deliveryPlataformasPadrao';
+import {
+  taxasPadraoDaPlataforma, avisoDaPlataforma, comissaoPendente, plataformaPadraoPorNome, TAXAS_REFERENCIA_NOTA,
+} from '../utils/deliveryPlataformasPadrao';
+import { custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // Whitelist de campos numéricos editáveis em delivery_config (defesa contra SQL injection no UPDATE dinâmico)
 const PLAT_NUMERIC_FIELDS = Object.freeze([
   'taxa_plataforma', 'taxa_entrega', 'comissao_app', 'desconto_promocao',
+  'itens_por_pedido', 'mensalidade', 'unidades_mes',
 ]);
 
 /**
@@ -39,7 +43,7 @@ const PLAT_NUMERIC_FIELDS = Object.freeze([
  * grava ao sair do campo a partir desse texto — no Android o onBlur não traz
  * `e.nativeEvent.text`, então ler do evento nunca salvava.
  */
-function CampoTaxaPlataforma({ valor, campo, onSalvar }) {
+function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro = false }) {
   const [texto, setTexto] = useState(() => textoDaTaxa(valor, campo));
   const editandoRef = useRef(false);
   const textoRef = useRef(texto);
@@ -77,7 +81,7 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar }) {
   }, []);
   return (
     <TextInput
-      style={styles.platInput}
+      style={[styles.platInput, erro && { borderColor: colors.error }]}
       value={texto}
       onFocus={() => { editandoRef.current = true; }}
       onChangeText={(t) => {
@@ -94,7 +98,7 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar }) {
       onEndEditing={gravar}
       onBlur={gravar}
       keyboardType="decimal-pad"
-      placeholder="0"
+      placeholder={placeholder}
       placeholderTextColor={colors.placeholder}
     />
   );
@@ -110,12 +114,15 @@ const TABS = [
   { key: 'lote', label: 'Visão Geral', icon: 'grid' },
 ];
 
+// Atalhos (nomes de deliveryPlataformasPadrao, taxas de dez/2026). Uber Eats
+// saiu: parou de entregar comida de restaurante no Brasil em 2022.
 const KNOWN_PLATFORMS = [
-  { nome: 'iFood', cor: '#EA1D2C', icon: 'smartphone' },
-  { nome: 'Rappi', cor: '#FF6B00', icon: 'zap' },
-  { nome: 'Uber Eats', cor: '#06C167', icon: 'truck' },
-  { nome: '99Food', cor: '#FFCC00', icon: 'package' },
-  { nome: 'Venda Direta', cor: colors.primary, icon: 'shopping-bag' },
+  { nome: 'iFood Entrega', match: 'ifood', cor: '#EA1D2C', icon: 'smartphone' },
+  { nome: 'iFood Básico — você entrega', match: 'ifood', cor: '#EA1D2C', icon: 'smartphone' },
+  { nome: '99Food — entrega da 99', match: '99', cor: '#FFCC00', icon: 'package' },
+  { nome: 'Rappi', match: 'rappi', cor: '#FF6B00', icon: 'zap' },
+  { nome: 'Keeta', match: 'keeta', cor: '#FFC400', icon: 'package' },
+  { nome: 'Site Próprio / WhatsApp', match: 'whatsapp', cor: colors.primary, icon: 'shopping-bag' },
 ];
 
 export default function DeliveryHubScreen({ navigation }) {
@@ -340,7 +347,10 @@ export default function DeliveryHubScreen({ navigation }) {
       return false;
     }
     const atual = plataformas.find(p => p.id === platId);
-    if (atual && Math.abs(safeNum(atual[field]) - lido.valor) < 1e-9) return true;
+    if (atual) {
+      const salvoVazio = atual[field] === null || atual[field] === undefined || atual[field] === '';
+      if (lido.valor === null ? salvoVazio : (!salvoVazio && Math.abs(safeNum(atual[field]) - lido.valor) < 1e-9)) return true;
+    }
     if (gateDelivery()) return false;
     try {
       const db = await getDatabase();
@@ -362,7 +372,9 @@ export default function DeliveryHubScreen({ navigation }) {
     if (gateDelivery()) return;
     // Plataforma conhecida (iFood, Rappi...) já entra com a comissão e a taxa de
     // pagamento online padrão — antes gravava 0% e 0 mesmo pelo atalho "iFood".
-    const t = taxasPadraoDaPlataforma(nome);
+    // Desconhecida (ou Keeta): comissão em branco — a pessoa digita a do contrato.
+    // Site Próprio / WhatsApp: pagamento = taxa da maquininha do Financeiro.
+    const t = taxasPadraoDaPlataforma(nome, { maquininhaPerc: contextoFin?.maquininhaPerc });
     try {
       const db = await getDatabase();
       await db.runAsync(
@@ -370,7 +382,11 @@ export default function DeliveryHubScreen({ navigation }) {
         [nome, t.taxa_plataforma, t.taxa_entrega, t.comissao_app, t.desconto_promocao, 1]
       );
       setNewPlatNome('');
-      loadData();
+      await loadData();
+      if (!plataformaPadraoPorNome(nome) || comissaoPendente(t)) {
+        const rows = await db.getAllAsync('SELECT id FROM delivery_config WHERE plataforma = ?', [nome]);
+        if (rows?.[0]?.id != null) setEditingPlat(rows[0].id);
+      }
     } catch (e) {
       console.error('[DeliveryHubScreen.addPlataforma]', e);
       setSaveError(mensagemErroSalvar(e, 'Não foi possível adicionar a plataforma.'));
@@ -392,7 +408,7 @@ export default function DeliveryHubScreen({ navigation }) {
   }
 
   function getPlatColor(nome) {
-    const found = KNOWN_PLATFORMS.find(p => nome.toLowerCase().includes(p.nome.toLowerCase()));
+    const found = KNOWN_PLATFORMS.find(p => nome.toLowerCase().includes(p.match));
     return found?.cor || colors.primary;
   }
 
@@ -464,7 +480,7 @@ export default function DeliveryHubScreen({ navigation }) {
             <View style={styles.infoCard}>
               <Icon name="info" size={16} color={colors.primary} />
               <Text style={styles.infoText}>
-                Coloque o iFood ou outro app de delivery e as taxas que ele cobra; com isso a gente calcula quanto cobrar lá.
+                Coloque o iFood ou outro app de delivery e as taxas que ele cobra; com isso a gente calcula quanto cobrar lá. {TAXAS_REFERENCIA_NOTA}
               </Text>
             </View>
 
@@ -503,30 +519,66 @@ export default function DeliveryHubScreen({ navigation }) {
 
                   {isExpanded && (
                     <View style={styles.platBody}>
+                      {/* Auditoria 12/2026: aviso da plataforma e comissão obrigatória. */}
+                      {avisoDaPlataforma(plat.plataforma) && (
+                        <Text style={styles.platAviso}>{avisoDaPlataforma(plat.plataforma)}</Text>
+                      )}
+                      {comissaoPendente(plat) && (
+                        <Text style={[styles.platAviso, { color: colors.error }]}>
+                          Digite a comissão do seu contrato. Sem ela o app não calcula o preço aqui.
+                        </Text>
+                      )}
                       <View style={styles.platFieldsRow}>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Comissão do app (%)</Text>
+                          <Text style={[styles.platFieldLabel, comissaoPendente(plat) && { color: colors.error }]}>Comissão do app (%)</Text>
                           <View style={styles.platFieldInput}>
-                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} /></View>
+                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" placeholder={comissaoPendente(plat) ? 'Digite' : '0'} erro={comissaoPendente(plat)} onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} /></View>
                         </View>
                         <View style={styles.platField}>
                           {/* Audit: mesmos campos/colunas da tela Plataformas (antes este editor
                               gravava "Comissão" em comissao_app e "Cupom" em embalagem_extra —
-                              semântica oposta à do motor de preço). */}
+                              semântica oposta à do motor de preço). No WhatsApp/site é a taxa
+                              da maquininha, Pix ou link. */}
                           <Text style={styles.platFieldLabel}>Pagamento online (%)</Text>
                           <View style={styles.platFieldInput}>
                           <CampoTaxaPlataforma valor={plat.comissao_app} campo="comissao_app" onSalvar={(t) => savePlatField(plat.id, 'comissao_app', t)} /></View>
                         </View>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Entrega que você banca (R$)</Text>
+                          <Text style={styles.platFieldLabel}>Entrega que você banca, por pedido (R$)</Text>
                           <View style={styles.platFieldInput}>
                           <CampoTaxaPlataforma valor={plat.taxa_entrega} campo="taxa_entrega" onSalvar={(t) => savePlatField(plat.id, 'taxa_entrega', t)} /></View>
                         </View>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Cupom que você banca (R$)</Text>
+                          <Text style={styles.platFieldLabel}>Cupom que você banca, por pedido (R$)</Text>
                           <View style={styles.platFieldInput}>
                           <CampoTaxaPlataforma valor={plat.desconto_promocao} campo="desconto_promocao" onSalvar={(t) => savePlatField(plat.id, 'desconto_promocao', t)} /></View>
                         </View>
+                        <View style={styles.platField}>
+                          <Text style={styles.platFieldLabel}>Unidades num pedido, em média</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.itens_por_pedido} campo="itens_por_pedido" placeholder="1" onSalvar={(t) => savePlatField(plat.id, 'itens_por_pedido', t)} /></View>
+                        </View>
+                        <Text style={styles.platAjuda}>Cupom e entrega são divididos por esse número. Marmita: 1. Docinhos: algo como 10.</Text>
+                        <View style={styles.platField}>
+                          <Text style={styles.platFieldLabel}>Mensalidade (R$ por mês)</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.mensalidade} campo="mensalidade" onSalvar={(t) => savePlatField(plat.id, 'mensalidade', t)} /></View>
+                        </View>
+                        <View style={styles.platField}>
+                          <Text style={styles.platFieldLabel}>Unidades vendidas por mês nela</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.unidades_mes} campo="unidades_mes" placeholder="—" onSalvar={(t) => savePlatField(plat.id, 'unidades_mes', t)} /></View>
+                        </View>
+                        {(() => {
+                          const porUn = custosPorUnidadeDaPlataforma(plat);
+                          if (porUn.mensalidadeSemUnidades) {
+                            return <Text style={[styles.platAjuda, { color: colors.error }]}>Ponha as unidades por mês: sem elas a mensalidade fica fora da conta.</Text>;
+                          }
+                          if (porUn.mensalidadeR > 0) {
+                            return <Text style={styles.platAjuda}>Cada unidade carrega {formatCurrency(porUn.mensalidadeR)} de mensalidade.</Text>;
+                          }
+                          return null;
+                        })()}
                       </View>
                       {/* Sessão 28.21: botão minimalista alinhado à estética do app — sem emoji, ícone discreto */}
                       <TouchableOpacity

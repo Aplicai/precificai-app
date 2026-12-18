@@ -87,6 +87,9 @@ export const deliveryHubStyles = StyleSheet.create({
   platFieldsRow: { flexDirection: 'column', gap: 6 },
   platField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   platFieldInput: { width: 96 },
+  // Auditoria 12/2026: aviso da plataforma e ajuda curta dos campos.
+  platAviso: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: 6 },
+  platAjuda: { fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: -2 },
   // Área 9 — labels 11→13 pra leitura confortável no mobile, balanceando o input maior
   platFieldLabel: { flex: 1, fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
   platInput: {

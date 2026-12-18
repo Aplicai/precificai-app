@@ -111,18 +111,18 @@ test('Comparativo: balcão desconta fixos + variáveis; delivery desconta fixos 
   // balcão: 30 − 16,0478 − 30×(0,25 + 0,09) = 3,7522 (o "lucro no balcão" do Short 23)
   close(balcao.lucro, 30 - CMV_HB - 30 * 0.34);
   close(balcao.margem, (balcao.lucro / 30) * 100);
-  // iFood no preço "repassa a taxa" (break-even legado) com a conta completa
+  // Auditoria 12/2026: o iFood mostra o preço do "mesmo lucro do balcão"
+  // (calcPrecoMesmoLucroDoBalcao, sem arredondar) — antes 30 ÷ 0,73 → R$ 41,50.
   close(ifood.lucro, calcLucroDeliveryLiquido({ precoVenda: ifood.preco, cmv: CMV_HB, plat: IFOOD, contexto: CTX_HB, precoBalcao: 30 }).lucro);
-  // repassa a taxa: 30 / 0,73 = 41,10 → arredonda 41,50.
-  // Bug 12/2026: contas do mês = o R$ do balcão (30 × 25% = 7,50), não 25% de 41,50.
-  // lucro = 41,5 − 16,0478 − 7,50 − 41,5 × 0,33 = 4,26 (antes 41,5 − 16,0478 − 41,5×0,58 = 1,38)
-  assert.equal(ifood.preco, 41.5);
-  close(ifood.lucro, 41.5 - CMV_HB - 30 * 0.25 - 41.5 * 0.33);
+  close(ifood.lucro, balcao.lucro);
+  // (16,0478 + 7,50 + 3,7522) ÷ (1 − 0,33) = 40,746
+  close(ifood.preco, (CMV_HB + 30 * 0.25 + balcao.lucro) / 0.67);
   assert.equal(ifood.inviavel, false);
   assert.equal(temPrejuizo, false);
-  // sem lucro no balcão vira prejuízo dos dois lados
+  // sem lucro no balcão: o balcão dá prejuízo e o iFood mostra o preço que empata
   const caro = montarCanaisComparativo({ item: { precoVenda: 22, custoUnitario: CMV_HB }, plataformas: [{ id: 1, ...IFOOD }], contexto: CTX_HB });
-  assert.ok(caro.canais[0].lucro < 0 && caro.canais[1].lucro < 0);
+  assert.ok(caro.canais[0].lucro < 0);
+  close(caro.canais[1].lucro, 0);
   assert.equal(caro.temPrejuizo, true);
 });
 

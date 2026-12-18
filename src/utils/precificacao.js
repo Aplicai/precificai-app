@@ -161,8 +161,8 @@ export function calcularPrecoBalcao({ cmv, lucroPerc, fixoPerc, variavelPerc, ma
  *  - imposto CONTINUA somando
  *  - comissão da plataforma soma
  *  - taxa de pagamento online soma (separada da comissão)
- *  - cupom recorrente em R$ entra como custo absoluto no numerador
- *  - frete subsidiado em R$ entra como custo absoluto no numerador
+ *  - cupom, frete subsidiado e mensalidade entram em R$ POR UNIDADE no numerador
+ *    (cupom/frete do pedido ÷ unidades no pedido; mensalidade ÷ unidades no mês)
  *
  * @param {object} params
  * @param {number} params.cmv                  - CMV do produto em R$ (pode incluir embalagem específica de delivery — APP-29c)
@@ -171,8 +171,9 @@ export function calcularPrecoBalcao({ cmv, lucroPerc, fixoPerc, variavelPerc, ma
  * @param {number} params.impostoPerc          - Imposto % (decimal)
  * @param {number} params.comissaoPerc         - Comissão da plataforma % (decimal)
  * @param {number} params.taxaPagamentoOnlinePerc - Taxa pagamento online % (decimal)
- * @param {number} [params.cupomR]             - Cupom recorrente em R$ (opcional, default 0)
- * @param {number} [params.freteSubsidiadoR]   - Frete subsidiado em R$ (opcional, default 0)
+ * @param {number} [params.cupomR]             - Cupom em R$ por unidade (opcional, default 0)
+ * @param {number} [params.freteSubsidiadoR]   - Frete subsidiado em R$ por unidade (opcional, default 0)
+ * @param {number} [params.mensalidadeR]       - Mensalidade da plataforma em R$ por unidade (opcional, default 0)
  * @param {number} [params.fixoReais]          - Contas do mês em R$ por unidade (fixo% × preço do balcão).
  *   Quando informado, substitui `fixoPerc`: o custo fixo não cresce porque a venda foi pela plataforma.
  */
@@ -185,11 +186,13 @@ export function calcularPrecoDelivery({
   taxaPagamentoOnlinePerc,
   cupomR = 0,
   freteSubsidiadoR = 0,
+  mensalidadeR = 0,
   margemSegurancaPerc = 0,
   fixoReais = null,
 }) {
   const variavelPerc = safe(impostoPerc) + safe(comissaoPerc) + safe(taxaPagamentoOnlinePerc);
-  const custosAbsolutos = safe(cupomR) + safe(freteSubsidiadoR);
+  // cupomR/freteSubsidiadoR/mensalidadeR já vêm POR UNIDADE (custosPorUnidadeDaPlataforma).
+  const custosAbsolutos = safe(cupomR) + safe(freteSubsidiadoR) + safe(mensalidadeR);
   const resultado = calcularPrecoSugerido({
     cmv,
     lucroPerc,
@@ -207,6 +210,7 @@ export function calcularPrecoDelivery({
       taxaPagamentoOnlineR: resultado.preco * safe(taxaPagamentoOnlinePerc),
       cupomR: safe(cupomR),
       freteSubsidiadoR: safe(freteSubsidiadoR),
+      mensalidadeR: safe(mensalidadeR),
     };
   }
   return resultado;

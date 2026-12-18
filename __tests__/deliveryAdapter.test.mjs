@@ -47,7 +47,7 @@ test('plataformaParaParamsDelivery — mesmo mapa, no shape do engine', () => {
   assert.deepEqual(params, {
     lucroPerc: 0.15, fixoPerc: 0.2, impostoPerc: 0.05,
     comissaoPerc: 0.27, taxaPagamentoOnlinePerc: 0.032,
-    cupomR: 5, freteSubsidiadoR: 8,
+    cupomR: 5, freteSubsidiadoR: 8, mensalidadeR: 0,
   });
 });
 

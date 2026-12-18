@@ -17,9 +17,10 @@ import { calcLucroDeliveryLiquido, calcTaxaMaximaPlataforma, calcSugestaoDeliver
 // Auditoria 2026-09-09 [B2]: custo de 1 unidade NATIVA (kg/L/un/g) de item de
 // combo / produto delivery — mesma função do modal de combos.
 import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
+import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 // APP-25: extrair imposto separado das demais variáveis (maquininha não entra no delivery)
 // Design embalagem-delivery-no-produto (2026-09-09): custoDelivery = cmv + embalagem de delivery.
-import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo } from '../utils/deliveryAdapter';
+import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo, custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -61,7 +62,9 @@ function buildResultadoMesmoLucro(r, { cmv, lucroAlvo, plat, contexto }) {
   const comissaoPerc = (safeNum(plat?.taxa_plataforma) + safeNum(plat?.comissao_app)) / 100;
   const outrosPerc = safeNum(plat?.outros_perc) / 100;
   const variavelPerc = impostoPerc + comissaoPerc + outrosPerc;
-  const custosAbsolutos = safeNum(plat?.desconto_promocao) + safeNum(plat?.embalagem_extra) + safeNum(plat?.taxa_entrega);
+  // Cupom/entrega por pedido ÷ unidades no pedido + mensalidade ÷ unidades no mês.
+  const porUn = custosPorUnidadeDaPlataforma(plat);
+  const custosAbsolutos = porUn.cupomR + porUn.freteR + porUn.mensalidadeR;
   return {
     ...r,
     lucroPerc: preco > 0 ? lucroAlvo / preco : 0,
@@ -506,7 +509,9 @@ export default function DeliveryPrecosScreen() {
     const sug = calcSugestaoLinha(item, plat);
     const sugDelivery = sug.resultado;
     const precoSugerido = sug.preco;
-    const sugSubLabel = sug.modo === 'mesmo_lucro'
+    const sugSubLabel = comissaoPendente(plat)
+      ? 'preencha a comissão desta plataforma'
+      : sug.modo === 'mesmo_lucro'
       ? `mesmo lucro do balcão (${formatCurrency(sug.lucroAlvo)})`
       : sug.modo === 'margem'
         ? `margem de ${(safeNum(contextoFinanceiro.lucroPerc) * 100).toFixed(0)}% (sem preço balcão)`
@@ -845,8 +850,8 @@ export default function DeliveryPrecosScreen() {
             title="Preços de Delivery"
             text="Para cada produto ou combo, veja o preço sugerido em cada plataforma ativa. Clique na categoria para expandir, depois no item para ver os detalhes por plataforma."
             examples={[
-              'Sugerido = (Lucro líquido do balcão + custo dos ingredientes + cupom + frete) ÷ (1 − fixos% − imposto% − comissão% − outros%)',
-              'Lucro = Delivery − Custo − Custos do mês − Imposto − Taxas − Cupom − Frete',
+              'Sugerido = (lucro da venda direta + (custo + embalagem de entrega) × (1 + perdas) + contas do mês em R$ da venda direta + cupom, entrega e mensalidade por unidade) ÷ (1 − comissão − pagamento online − outras taxas − imposto)',
+              'Lucro = preço − (custo + embalagem de entrega) × (1 + perdas) − contas do mês em R$ − imposto − taxas − cupom, entrega e mensalidade por unidade',
               'Verde = lucro positivo / Vermelho = prejuízo',
             ]}
           />
@@ -1035,9 +1040,9 @@ export default function DeliveryPrecosScreen() {
             <Text style={styles.legendText}>Prejuízo -- revise o preço ou os custos</Text>
           </View>
           <Text style={styles.legendFormula}>
-            Sugerido = (Lucro líquido do balcão + custo dos ingredientes + cupom + frete) ÷ (1 − fixos% − imposto% − comissão% − outros%){'\n'}
-            Lucro = Delivery − Custo − Custos do mês − Imposto − Taxas − Cupom − Frete{'\n'}
-            Custo no delivery = ingredientes + embalagem de delivery do produto.
+            Sugerido = (lucro da venda direta + (custo + embalagem de entrega) × (1 + perdas) + contas do mês em R$ da venda direta + cupom, entrega e mensalidade por unidade) ÷ (1 − comissão − pagamento online − outras taxas − imposto){'\n'}
+            Lucro = preço − (custo + embalagem de entrega) × (1 + perdas) − contas do mês em R$ − imposto − taxas − cupom, entrega e mensalidade por unidade.{'\n'}
+            Cupom e entrega são por pedido: divididos pelas unidades que vão num pedido.
           </Text>
         </Card>
       )}

@@ -212,6 +212,9 @@ CREATE TABLE delivery_config (
   comissao_app REAL DEFAULT 0,
   desconto_promocao REAL DEFAULT 0,
   outros_perc REAL DEFAULT 0, -- 28.27: outras taxas embutidas em %
+  itens_por_pedido REAL,      -- 12/2026: unidades num pedido (NULL = 1)
+  mensalidade REAL DEFAULT 0, -- 12/2026: R$ por mês
+  unidades_mes REAL,          -- 12/2026: unidades por mês nela (NULL = mensalidade fora)
   ativo INTEGER DEFAULT 1
 );
 

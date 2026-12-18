@@ -11,11 +11,18 @@
  *   ────────────────────      ───────────────────────     ─────────
  *   taxa_plataforma           Comissão da plataforma      % (0–100)
  *   comissao_app              Taxa de pagamento online    % (0–100)
- *   desconto_promocao         Cupom de desconto recorrente R$
- *   taxa_entrega              Frete subsidiado recorrente R$
+ *   desconto_promocao         Cupom que a loja banca       R$ POR PEDIDO
+ *   taxa_entrega              Entrega que a loja banca     R$ POR PEDIDO
  *   embalagem_extra           [DEPRECATED — não usar]      —
  *   outros_perc               Outras taxas embutidas (28.27) % (0–100)
+ *   itens_por_pedido          Unidades num pedido, em média (12/2026; null = 1)
+ *   mensalidade               Mensalidade do plano          R$/mês (12/2026)
+ *   unidades_mes              Unidades vendidas/mês nela    (12/2026; null = mensalidade fora da conta)
  *   ativo                     Plataforma ativa             INT 0/1
+ *
+ * Cupom e entrega são por PEDIDO: viram custo por unidade divididos por
+ * itens_por_pedido (custosPorUnidadeDaPlataforma). Antes entravam inteiros em
+ * cada unidade — R$ 5 de frete levavam um brigadeiro de R$ 4,34 a R$ 11,50.
  *
  * IMPORTANTE: nomes das colunas continuam legacy pra evitar migration
  * destrutiva. Toda nova lógica deve passar por `normalizePlataforma()` que
@@ -38,14 +45,17 @@ import { calcularPrecoDelivery, compararDeliveryVsBalcao } from './precificacao'
  */
 export function plataformaParaParamsDelivery(plataformaRow, contextoFinanceiro) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const porUn = custosPorUnidadeDaPlataforma(plataformaRow);
   return {
     lucroPerc: safe(contextoFinanceiro.lucroPerc),
     fixoPerc: safe(contextoFinanceiro.fixoPerc),
     impostoPerc: safe(contextoFinanceiro.impostoPerc),
     comissaoPerc: safe(plataformaRow.taxa_plataforma) / 100,
     taxaPagamentoOnlinePerc: safe(plataformaRow.comissao_app) / 100,
-    cupomR: safe(plataformaRow.desconto_promocao) + safe(plataformaRow.embalagem_extra),
-    freteSubsidiadoR: safe(plataformaRow.taxa_entrega),
+    // Por unidade (cupom/entrega por pedido ÷ unidades no pedido) + mensalidade.
+    cupomR: porUn.cupomR,
+    freteSubsidiadoR: porUn.freteR,
+    mensalidadeR: porUn.mensalidadeR,
   };
 }
 
@@ -63,10 +73,25 @@ export function calcularPrecoDeliveryPlataforma(cmv, plataformaRow, contextoFina
 }
 
 /**
+ * A despesa variável é imposto? Palavra inteira: "imposto(s)", "ICMS", "ISS",
+ * "ISSQN", "Simples", "MEI", "tributo(s)" e "DAS" — este só como sigla
+ * (maiúsculo, num texto que não está todo em maiúsculas) ou no começo
+ * ("Das do MEI"). Auditoria 12/2026: `\bdas\b` casava a preposição e
+ * "Taxa das maquininhas" virava imposto no delivery.
+ */
+export function ehDescricaoImposto(descricao) {
+  const original = String(descricao || '');
+  const desc = original.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\b(imposto|impostos|icms|iss|issqn|simples|mei|tributo|tributos)\b/.test(desc)) return true;
+  const tudoMaiusculo = original === original.toUpperCase();
+  if (!tudoMaiusculo && /\bDAS\b/.test(original)) return true;
+  return /^\s*das\b(?!\s+(maquin|vend|taxa|compra|entrega))/i.test(original);
+}
+
+/**
  * Helper: extrai imposto% das despesas_variaveis cadastradas.
  *
- * No delivery, imposto continua mas maquininha não. Este helper tenta
- * separar — se a descrição contém "imposto", "ICMS", "ISS", soma.
+ * No delivery, imposto continua mas maquininha não (ver ehDescricaoImposto).
  *
  * @param {Array} despesasVariaveis - rows de despesas_variaveis (percentual em decimal 0-1)
  * @returns {number} imposto em decimal
@@ -74,12 +99,53 @@ export function calcularPrecoDeliveryPlataforma(cmv, plataformaRow, contextoFina
 export function extrairImpostoPercentual(despesasVariaveis) {
   if (!Array.isArray(despesasVariaveis)) return 0;
   return despesasVariaveis
-    .filter((d) => {
-      const desc = String(d.descricao || '').toLowerCase();
-      // Audit: match por palavra — "comISSão" e "MEIa-entrega" casavam por substring.
-      return /\b(imposto|impostos|icms|iss|issqn|simples|mei|das|tributo|tributos)\b/.test(desc);
-    })
+    .filter((d) => ehDescricaoImposto(d?.descricao))
     .reduce((acc, d) => acc + (Number.isFinite(d.percentual) ? d.percentual : 0), 0);
+}
+
+/**
+ * Taxa da maquininha (decimal) cadastrada no Financeiro: soma das despesas
+ * variáveis de cartão/maquininha/Pix que não são imposto. É o "pagamento" do
+ * Site Próprio / WhatsApp (Pix, link ou maquininha na entrega).
+ */
+export function extrairMaquininhaPercentual(despesasVariaveis) {
+  if (!Array.isArray(despesasVariaveis)) return 0;
+  return despesasVariaveis
+    .filter((d) => !ehDescricaoImposto(d?.descricao) && /maquin|cart[aã]o|cr[eé]dito|d[eé]bito|\bpix\b/i.test(String(d?.descricao || '')))
+    .reduce((acc, d) => {
+      const n = Number(d.percentual);
+      return acc + (Number.isFinite(n) ? n : 0);
+    }, 0);
+}
+
+/**
+ * Custos em R$ da plataforma que cada UNIDADE carrega:
+ *  - cupom e entrega que a loja banca são por PEDIDO → ÷ itens_por_pedido
+ *    (sem o campo, ou inválido, vale 1: dados salvos antes continuam iguais);
+ *  - mensalidade do plano ÷ unidades vendidas por mês nessa plataforma
+ *    (sem as unidades, fica fora da conta e `mensalidadeSemUnidades` avisa).
+ */
+export function custosPorUnidadeDaPlataforma(plat) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const itensRaw = Number(plat?.itens_por_pedido);
+  const itensPorPedido = plat?.itens_por_pedido != null && plat?.itens_por_pedido !== '' && Number.isFinite(itensRaw) && itensRaw > 0
+    ? itensRaw : 1;
+  const cupomPedido = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
+  const fretePedido = safe(plat?.taxa_entrega);
+  const mensalidade = Math.max(0, safe(plat?.mensalidade));
+  const unidadesMes = Math.max(0, safe(plat?.unidades_mes));
+  const mensalidadeR = mensalidade > 0 && unidadesMes > 0 ? mensalidade / unidadesMes : 0;
+  return {
+    itensPorPedido,
+    cupomPedido,
+    fretePedido,
+    cupomR: cupomPedido / itensPorPedido,
+    freteR: fretePedido / itensPorPedido,
+    mensalidade,
+    unidadesMes,
+    mensalidadeR,
+    mensalidadeSemUnidades: mensalidade > 0 && !(unidadesMes > 0),
+  };
 }
 
 export { compararDeliveryVsBalcao };
@@ -97,8 +163,9 @@ export { compararDeliveryVsBalcao };
  *   comissaoPct: number,         // decimal 0-1 (era taxa_plataforma)
  *   taxaOnlinePct: number,       // decimal 0-1 (era comissao_app)
  *   outrosPct: number,           // decimal 0-1 (28.27 — outros_perc)
- *   cupomR: number,              // R$ (era desconto_promocao)
- *   freteSubsidiadoR: number,    // R$ (era taxa_entrega)
+ *   cupomR: number,              // R$ por unidade (desconto_promocao ÷ itens_por_pedido)
+ *   freteSubsidiadoR: number,    // R$ por unidade (taxa_entrega ÷ itens_por_pedido)
+ *   mensalidadeR: number,        // R$ por unidade (mensalidade ÷ unidades_mes)
  * }}
  */
 export function normalizePlataforma(platRow) {
@@ -110,8 +177,10 @@ export function normalizePlataforma(platRow) {
     comissaoPct: safe(platRow?.taxa_plataforma) / 100,
     taxaOnlinePct: safe(platRow?.comissao_app) / 100,
     outrosPct: safe(platRow?.outros_perc) / 100,
-    cupomR: safe(platRow?.desconto_promocao) + safe(platRow?.embalagem_extra),
-    freteSubsidiadoR: safe(platRow?.taxa_entrega),
+    // Por unidade: cupom/entrega são por pedido (÷ itens_por_pedido).
+    cupomR: custosPorUnidadeDaPlataforma(platRow).cupomR,
+    freteSubsidiadoR: custosPorUnidadeDaPlataforma(platRow).freteR,
+    mensalidadeR: custosPorUnidadeDaPlataforma(platRow).mensalidadeR,
   };
 }
 
@@ -154,13 +223,14 @@ export function buildContextoFinanceiro({ cfgRows, fixasRows, varsRows, fatRows,
     : (Number.isFinite(lucroDesejado) ? lucroDesejado : 0.15);
 
   const impostoPerc = extrairImpostoPercentual(varsRows || []);
+  const maquininhaPerc = extrairMaquininhaPercentual(varsRows || []);
   const variavelPerc = (varsRows || []).reduce(
     (a, d) => a + (Number.isFinite(numOuNaN(d.percentual)) ? numOuNaN(d.percentual) : 0),
     0
   );
 
   return {
-    lucroPerc, fixoPerc, impostoPerc, variavelPerc,
+    lucroPerc, fixoPerc, impostoPerc, variavelPerc, maquininhaPerc,
     // Margem de segurança (decimal) — protege o CMV no preço sugerido (balcão/delivery/combo).
     margemSegurancaPerc: Number.isFinite(numOuNaN(cfg.margem_seguranca)) ? numOuNaN(cfg.margem_seguranca) : 0,
   };

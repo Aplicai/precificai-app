@@ -25,6 +25,7 @@ import {
 } from '../utils/calculations';
 import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao } from '../utils/deliveryPricing';
 import { calcularPrecoBalcao } from '../utils/precificacao';
+import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
@@ -45,11 +46,11 @@ function corMinimo(okFin, sugFinanceiro, precoBalcao) {
 // Plataforma de EXEMPLO pra quem está no Grátis e ainda não cadastrou nenhuma:
 // a Visão Geral mostra o que a pessoa teria (preços sugeridos por produto) em
 // vez de um vazio "cadastre uma plataforma" — que ela não pode salvar sem o Pro.
-// Comissão do iFood (27%) + taxa de pagamento online (3,2%), mesmos defaults de
-// DeliveryPlataformasScreen.
+// iFood Plano Entrega (23% + 3,2% online), o mesmo padrão de
+// deliveryPlataformasPadrao (taxas de referência de dez/2026).
 const PLATAFORMA_EXEMPLO = Object.freeze({
-  id: 'exemplo-ifood', plataforma: 'iFood', exemplo: true,
-  taxa_plataforma: 27, taxa_entrega: 0, comissao_app: 3.2, desconto_promocao: 0, outros_perc: 0, ativo: 1,
+  id: 'exemplo-ifood', plataforma: 'iFood Entrega', exemplo: true,
+  taxa_plataforma: 23, taxa_entrega: 0, comissao_app: 3.2, desconto_promocao: 0, outros_perc: 0, ativo: 1,
 });
 
 // Rodada 5 (H38): `embutido` = dentro da aba Visão Geral do Delivery, que já
@@ -302,6 +303,13 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
             />
           </View>
         </View>
+
+        {/* Auditoria 12/2026: comissão em branco (Keeta, plataforma nova) → "—" na tabela. */}
+        {plataformas.some(comissaoPendente) && (
+          <Text style={{ fontSize: 12, lineHeight: 17, color: colors.error, fontFamily: fontFamily.regular, marginBottom: 6 }}>
+            Preencha a comissão de {plataformas.filter(comissaoPendente).map((p) => p.plataforma).join(', ')} na aba Plataformas para ver os preços.
+          </Text>
+        )}
 
         {/* Audit 09/09: os dois blocos explicativos (aviso amarelo "Estratégia"
             + "O que cada coluna significa") viraram UM toggle "Como ler esta

@@ -22,6 +22,7 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 import { simularPrecoNaPlataforma } from '../utils/deliveryPricing';
+import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 // Sessão 28.26: service unificado de upsert do preço delivery
@@ -225,9 +226,12 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
     comissao: (p) => `Comissão do ${nomePlat} (${pct(p.perc)})`,
     online: (p) => `Pagamento online (${pct(p.perc)})`,
     outros: (p) => `Outras taxas do ${nomePlat} (${pct(p.perc)})`,
-    cupom: () => 'Cupom que você banca',
-    frete: () => 'Entrega que você banca',
+    cupom: () => 'Cupom que você banca (por unidade)',
+    frete: () => 'Entrega que você banca (por unidade)',
+    mensalidade: () => `Mensalidade do ${nomePlat} (por unidade)`,
   };
+  // Comissão em branco (Keeta, plataforma nova): sem conta até preencher.
+  const comissaoEmBranco = comissaoPendente(plat);
   const okMesmo = !!(sugMantemMargem?.validacao?.ok && sugMantemMargem.preco > 0);
   const okSug = !!(sugFinanceiro?.validacao?.ok && sugFinanceiro.preco > 0);
   const usar = (v) => setPrecoEscolhido(String(v.toFixed(2)).replace('.', ','));
@@ -249,6 +253,11 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
           {embDeliveryCusto > 0 ? ` No ${nomePlat} o custo sobe para ${formatCurrency(cmvDelivery)} com a embalagem de entrega.` : ''}
         </Text>
 
+        {comissaoEmBranco && (
+          <Text style={[styles.subtitle, { color: colors.error }]}>
+            Preencha a comissão do {nomePlat} em Delivery › Plataformas para ver as sugestões.
+          </Text>
+        )}
         <Text style={styles.sectionTitle}>Sugestões (toque para usar)</Text>
         <View style={styles.sugRow}>
           <TouchableOpacity

@@ -51,8 +51,14 @@ test('taxa: dinheiro usa parseMoneyBR ("1.200" é mil e duzentos, "3,50" é 3,5)
   assert.deepEqual(lerTaxaDigitada('desconto_promocao', 'R$ 2,00'), { ok: true, valor: 2 });
 });
 
-test('taxa: vazio vale 0; negativo, texto e 100% ou mais são recusados', () => {
-  assert.deepEqual(lerTaxaDigitada('taxa_plataforma', ''), { ok: true, valor: 0 });
+test('taxa: vazio vale 0 (comissão e unidades ficam em branco); negativo, texto e 100% ou mais são recusados', () => {
+  assert.deepEqual(lerTaxaDigitada('comissao_app', ''), { ok: true, valor: 0 });
+  // Auditoria 18/12: comissão vazia = não preenchida (nunca 0% silencioso).
+  assert.deepEqual(lerTaxaDigitada('taxa_plataforma', ''), { ok: true, valor: null });
+  assert.deepEqual(lerTaxaDigitada('itens_por_pedido', ''), { ok: true, valor: null });
+  assert.deepEqual(lerTaxaDigitada('itens_por_pedido', '10'), { ok: true, valor: 10 });
+  assert.equal(lerTaxaDigitada('itens_por_pedido', '0').ok, false);
+  assert.deepEqual(lerTaxaDigitada('mensalidade', '150,00'), { ok: true, valor: 150 });
   assert.equal(lerTaxaDigitada('taxa_plataforma', '-1').ok, false);
   assert.equal(lerTaxaDigitada('taxa_entrega', 'abc').ok, false);
   assert.equal(lerTaxaDigitada('taxa_plataforma', '100').ok, false);
@@ -64,8 +70,10 @@ test('taxa: texto mostrado mantém a vírgula e volta ao mesmo valor', () => {
   assert.equal(textoDaTaxa(12, 'taxa_plataforma'), '12');
   assert.equal(textoDaTaxa(3.5, 'taxa_entrega'), '3,50');
   assert.equal(textoDaTaxa(null, 'taxa_entrega'), '0');
+  assert.equal(textoDaTaxa(null, 'taxa_plataforma'), '');
   for (const campo of Object.keys(CAMPOS_TAXA_PLATAFORMA)) {
-    for (const v of [0, 1, 2.5, 12.75, 27]) {
+    const unidades = CAMPOS_TAXA_PLATAFORMA[campo] === 'quantidade';
+    for (const v of unidades ? [1, 2.5, 12.75, 27] : [0, 1, 2.5, 12.75, 27]) {
       assert.equal(lerTaxaDigitada(campo, textoDaTaxa(v, campo)).valor, v, `${campo} ${v}`);
     }
   }
@@ -74,7 +82,8 @@ test('taxa: texto mostrado mantém a vírgula e volta ao mesmo valor', () => {
 test('Hub: campos de taxa não leem mais e.nativeEvent.text (Android não manda)', () => {
   const hub = fonte('src/screens/DeliveryHubScreen.js');
   assert.ok(!/nativeEvent\.text\)/.test(hub), 'ainda lê nativeEvent.text');
-  assert.equal((hub.match(/<CampoTaxaPlataforma /g) || []).length, 4);
+  // 4 taxas + unidades no pedido, mensalidade e unidades por mês (12/2026).
+  assert.equal((hub.match(/<CampoTaxaPlataforma /g) || []).length, 7);
   assert.match(hub, /lerTaxaDigitada\(field, texto\)/);
   assert.match(hub, /onEndEditing=\{gravar\}/);
   // Android: fechar o teclado com o voltar não tira o foco → grava também com atraso e ao desmontar.

@@ -363,18 +363,9 @@ export async function seedDatabase() {
     await db.runAsync('INSERT INTO delivery_combos (nome, preco_venda) VALUES (?,?)', [combo.nome, combo.preco]);
   }
 
-  // Plataformas
-  const plataformas = [
-    { nome: 'iFood', taxa: 0.12, comissao: 0.27, ativo: 1 },
-    { nome: 'Rappi', taxa: 0.10, comissao: 0.25, ativo: 1 },
-    { nome: 'Venda Direta', taxa: 0, comissao: 0, ativo: 1 },
-  ];
-  for (const p of plataformas) {
-    await db.runAsync(
-      'INSERT INTO delivery_config (plataforma, taxa_plataforma, comissao_app, ativo) VALUES (?,?,?,?)',
-      [p.nome, p.taxa, p.comissao, p.ativo]
-    );
-  }
+  // Plataformas: removidas (auditoria 12/2026) — gravavam iFood com
+  // taxa_plataforma 0.12 e comissao_app 0.27 (escala e colunas trocadas).
+  // As plataformas padrão vêm de src/utils/deliveryPlataformasPadrao.js.
 
   // ========== DELIVERY ADICIONAIS ==========
   const adicionais = [

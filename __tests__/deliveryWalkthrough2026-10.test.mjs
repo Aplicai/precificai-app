@@ -27,44 +27,60 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fonte = (rel) => readFileSync(join(raiz, rel), 'utf8');
 
 // ─── 1. Taxas padrão ao adicionar plataforma ───────────────────────────
-test('iFood (atalho e digitado) entra com 27% de comissão e 3,2% de pagamento online', () => {
-  for (const nome of ['iFood', 'ifood', ' IFOOD ', 'i food', 'iFood Loja 2']) {
+// Auditoria 18/12/2026: iFood em dois planos (23% Entrega, 12% Básico), casa
+// pelo nome completo (não pela 1ª palavra) e desconhecida não entra com 0%.
+test('iFood (atalho e digitado) entra no Plano Entrega: 23% + 3,2%', () => {
+  for (const nome of ['iFood', 'ifood', ' IFOOD ', 'i food', 'iFood Entrega']) {
     assert.deepEqual(taxasPadraoDaPlataforma(nome), {
-      taxa_plataforma: 27, taxa_entrega: 0, comissao_app: 3.2, desconto_promocao: 0,
+      taxa_plataforma: 23, taxa_entrega: 0, comissao_app: 3.2, desconto_promocao: 0,
     }, nome);
   }
 });
 
-test('outras plataformas conhecidas casam pelo nome ou pela primeira palavra', () => {
-  assert.equal(taxasPadraoDaPlataforma('Rappi').taxa_plataforma, 25);
-  assert.equal(taxasPadraoDaPlataforma('Uber Eats').taxa_plataforma, 30);
-  assert.equal(taxasPadraoDaPlataforma('Uber').taxa_plataforma, 30);
-  assert.equal(taxasPadraoDaPlataforma('99Food').taxa_plataforma, 22);
-  assert.equal(plataformaPadraoPorNome('99 Food')?.plataforma, '99Food');
+test('plataformas conhecidas casam pelo nome completo ou apelido, não pela 1ª palavra', () => {
+  assert.equal(taxasPadraoDaPlataforma('iFood Básico — você entrega').taxa_plataforma, 12);
+  assert.equal(taxasPadraoDaPlataforma('iFood Básico').taxa_plataforma, 12);
+  assert.equal(taxasPadraoDaPlataforma('Rappi').taxa_plataforma, 0);
+  assert.equal(taxasPadraoDaPlataforma('99Food').taxa_plataforma, 8.9);
+  assert.equal(taxasPadraoDaPlataforma('99Food — você entrega').taxa_plataforma, 10.9);
+  assert.equal(plataformaPadraoPorNome('99 Food')?.plataforma, '99Food — entrega da 99');
+  // "iFood Loja 2" não é mais o iFood pela 1ª palavra: comissão em branco.
+  assert.equal(taxasPadraoDaPlataforma('iFood Loja 2').taxa_plataforma, null);
+  // Uber Eats saiu da lista.
+  assert.equal(plataformaPadraoPorNome('Uber Eats'), null);
+  assert.ok(!PLATAFORMAS_PADRAO.some((p) => /uber/i.test(p.plataforma)));
 });
 
-test('plataforma desconhecida ou canal próprio entra sem taxas', () => {
-  const zero = { taxa_plataforma: 0, taxa_entrega: 0, comissao_app: 0, desconto_promocao: 0 };
-  assert.deepEqual(taxasPadraoDaPlataforma('Venda Direta'), zero);
-  assert.deepEqual(taxasPadraoDaPlataforma('Minha Loja'), zero);
-  assert.deepEqual(taxasPadraoDaPlataforma(''), zero);
-  assert.deepEqual(taxasPadraoDaPlataforma(null), zero);
+test('plataforma desconhecida e Keeta entram com a comissão em branco (obrigatória)', () => {
+  const pendente = { taxa_plataforma: null, taxa_entrega: 0, comissao_app: 0, desconto_promocao: 0 };
+  assert.deepEqual(taxasPadraoDaPlataforma('Minha Loja'), pendente);
+  assert.deepEqual(taxasPadraoDaPlataforma(''), pendente);
+  assert.deepEqual(taxasPadraoDaPlataforma(null), pendente);
+  assert.equal(taxasPadraoDaPlataforma('Keeta').taxa_plataforma, null);
   assert.equal(plataformaPadraoPorNome('   '), null);
+});
+
+test('Site Próprio / WhatsApp e Venda Direta: sem comissão, pagamento = maquininha do Financeiro', () => {
+  assert.deepEqual(taxasPadraoDaPlataforma('Site Próprio / WhatsApp', { maquininhaPerc: 0.021 }), {
+    taxa_plataforma: 0, taxa_entrega: 0, comissao_app: 2.1, desconto_promocao: 0,
+  });
+  assert.equal(taxasPadraoDaPlataforma('Venda Direta', { maquininhaPerc: 0.035 }).comissao_app, 3.5);
+  assert.equal(taxasPadraoDaPlataforma('WhatsApp').comissao_app, 0);
 });
 
 test('PLATAFORMAS_PADRAO não pode ser alterada por quem importa', () => {
   assert.ok(Object.isFrozen(PLATAFORMAS_PADRAO));
   const r = taxasPadraoDaPlataforma('iFood');
   r.taxa_plataforma = 99;
-  assert.equal(taxasPadraoDaPlataforma('iFood').taxa_plataforma, 27);
+  assert.equal(taxasPadraoDaPlataforma('iFood').taxa_plataforma, 23);
 });
 
 test('Hub e tela de Plataformas usam a fonte única ao criar plataforma', () => {
   const hub = fonte('src/screens/DeliveryHubScreen.js');
-  assert.match(hub, /taxasPadraoDaPlataforma\(nome\)/);
+  assert.match(hub, /taxasPadraoDaPlataforma\(nome, \{ maquininhaPerc/);
   assert.doesNotMatch(hub, /\[newPlatNome\.trim\(\), 0, 0, 0, 0, 1\]/);
   const plats = fonte('src/screens/DeliveryPlataformasScreen.js');
-  assert.match(plats, /taxasPadraoDaPlataforma\(nome\)/);
+  assert.match(plats, /taxasPadraoDaPlataforma\(nome, \{ maquininhaPerc/);
   // Chip passava pelo setTimeout com closure velha (nome vazio) e não adicionava.
   assert.doesNotMatch(plats, /setTimeout\(\(\) => adicionarPlataforma\(\)/);
 });
