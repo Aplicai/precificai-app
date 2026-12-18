@@ -34,7 +34,14 @@ const ALTURA_MARCA_TECLADO = 44;
 const VERDE_ATRAS_DO_QUADRO = 96;
 const ALTURA_ONDA = 34;
 const ALTURA_ONDA_TECLADO = 22;
-const ONDA = 'M0 30C220 8 420 46 720 30S1180 4 1440 24V48H0Z';
+// A onda é desenhada em VERDE (a parte de cima da curva) sobre o fundo creme do
+// container, e não em creme sobre o verde: assim o pé da onda não tem nenhuma
+// borda verde por baixo. Antes, o creme por cima do verde deixava uma linha
+// cinza de 1px atravessando a tela (antialiasing/arredondamento da borda do
+// verde, mais visível no web). O verde reto sobrepõe o topo da onda em
+// SOBREPOR_ONDA px para a emenda de cima ficar verde sobre verde.
+const ONDA = 'M0 0H1440V24C1180 4 1020 14 720 30C420 46 220 8 0 30Z';
+const SOBREPOR_ONDA = 2;
 const ESTRELA = 'M12 2.6c.5 4.7 2.1 7 7.4 9.2-5.2 1.7-6.9 3.9-7.5 9.6-.7-5.7-2.6-7.9-7.8-9.5 5.4-2.3 7.3-4.6 7.9-9.3z';
 
 // Bolinhas em volta do P: deslocamento a partir do centro da marca (não das
@@ -132,11 +139,13 @@ export function AuthTela({ children, rodape }) {
     <KeyboardAvoidingView style={styles.container} behavior={COMPORTAMENTO_TECLADO}>
       <ScrollView contentContainerStyle={styles.rolagem} keyboardShouldPersistTaps="handled">
         {/* Topo verde de ponta a ponta (também no computador), com a onda no pé. */}
-        <View style={[styles.topoVerde, { height: alturaVerde }]} pointerEvents="none">
-          <Svg width="100%" height={alturaOnda} viewBox="0 0 1440 48" preserveAspectRatio="none" style={styles.onda}>
-            <Path d={ONDA} fill={CREME_AUTH} />
-          </Svg>
-        </View>
+        <View style={[styles.topoVerde, { height: alturaVerde - alturaOnda + SOBREPOR_ONDA }]} pointerEvents="none" />
+        <Svg
+          width="100%" height={alturaOnda} viewBox="0 0 1440 48" preserveAspectRatio="none"
+          style={[styles.onda, { top: alturaVerde - alturaOnda }]} pointerEvents="none"
+        >
+          <Path d={ONDA} fill={colors.primary} />
+        </Svg>
         <View style={[styles.inner, { paddingTop: topo + recuo }, teclado && { paddingBottom: 16 }]}>
           <AuthMarca compacta={teclado} />
           {children}
@@ -166,8 +175,8 @@ export const authStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: CREME_AUTH },
   rolagem: { flexGrow: 1 },
-  topoVerde: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.primary, overflow: 'hidden' },
-  onda: { position: 'absolute', left: 0, right: 0, bottom: -1 },
+  topoVerde: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.primary },
+  onda: { position: 'absolute', left: 0, right: 0 },
   inner: {
     flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: spacing.lg,
     paddingBottom: 40, maxWidth: 440, width: '100%', alignSelf: 'center',

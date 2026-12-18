@@ -336,6 +336,66 @@ export function receitaDaSugestao(s) {
   };
 }
 
+// ── Prato de dividir (tábua, porção, pizza/bolo inteiro) ─────────────────
+// A IA lê "Tchó Tchó — tábua, serve 4" como uma receita que rende 4 porções e
+// o preço sai por porção, mas o restaurante vende a tábua inteira. Quando o
+// nome/descrição indica um prato servido inteiro para dividir, a Entrada
+// pergunta "Inteiro ou por porção?" (aplicarComoVende).
+
+// Pedaço/porção individual de algo que normalmente se divide: não pergunta.
+const RE_INDIVIDUAL = /\b(fatia|fatias|pedaco|pedacos|individual|mini|pote|cupcake|marmita|marmitex)\b/;
+const RE_DIVIDIR = [
+  /\btabuas?\b/,
+  /\bporcao\b/,
+  /\bserve (ate |de )?\d+/,
+  /\b(para|pra|p) (ate )?\d+ (a \d+ )?pessoas\b/,
+  /\b\d+ (a \d+ )?pessoas\b/,
+  /\bcombo (de )?(mesa|familia|casal|galera)\b/,
+  /\b(familia|compartilhar|barca|travessa|balde)\b/,
+  /\bpizzas?\b/,
+  /\b(bolo|torta|quiche|cuca|pudim)s? .*\binteir[oa]s?\b/,
+  /\binteir[oa]s? .*\b(bolo|torta|quiche|cuca|pudim)\b/,
+  /\bbolo\b.*\b\d+ ?(kg|quilos?)\b/,
+];
+
+/**
+ * O item parece um prato servido inteiro para dividir (tábua, porção,
+ * "serve 4", "para 2 pessoas", combo de mesa, pizza, bolo/torta inteiro)?
+ * Fatia, pedaço, mini, pote e porção individual ficam de fora.
+ */
+export function pratoDeDividir(nome, descricao) {
+  const nomeN = normTexto(nome);
+  const descN = normTexto(descricao);
+  if (!nomeN) return false;
+  // "Bolo de 2 kg" com a descrição contando o tamanho: olha nome + descrição juntos.
+  const tudo = `${nomeN} ${descN}`.trim();
+  if (RE_INDIVIDUAL.test(nomeN)) return false;
+  return RE_DIVIDIR.some((re) => re.test(tudo));
+}
+
+/** Pergunta "inteiro ou por porção?" só se for prato de dividir e a receita render mais de 1. */
+export function perguntarComoVende({ nome, descricao, rende } = {}) {
+  return Number(rende) > 1 && pratoDeDividir(nome, descricao);
+}
+
+/**
+ * Resposta da pergunta: 'inteiro' → a receita rende 1 unidade (o preço é do
+ * prato inteiro; o rendimento fica marcado como da pessoa para o tamanho não
+ * o recalcular); 'porcao' → mantém o rendimento da IA. Não altera `estado`.
+ */
+export function aplicarComoVende(estado, escolha) {
+  const e = estado || {};
+  const ui = e._ui || {};
+  if (escolha === 'inteiro') {
+    return {
+      ...e,
+      receita: { ...(e.receita || {}), rende: 1 },
+      _ui: { ...ui, porcao: ['unidade', 'unidades'], rendeManual: true, vendeInteiro: true },
+    };
+  }
+  return { ...e, _ui: { ...ui, vendeInteiro: false } };
+}
+
 /** Ingrediente único "custo da receita" (a pessoa digitou quanto gasta). */
 export function ingredienteDeCusto(produto, custo) {
   const nome = `Receita de ${String(produto || 'produto').trim().toLowerCase()} (custo)`;

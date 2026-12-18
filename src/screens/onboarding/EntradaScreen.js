@@ -103,6 +103,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
+  perguntarComoVende, aplicarComoVende,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -802,7 +803,7 @@ export default function EntradaScreen({ navigation, route }) {
     // C14/C15: item do cardápio: o ‹ da receita (ou do "O que vai no X?") volta
     // para a lista "Salvei N produtos", sem perder o contexto do cardápio.
     const doCardapio = cardapioSalvosRef.current && ui.itemCardapio?.produtoId
-      && ((passo === 'pedido' && base?.descrever) || (passoAnterior(passo, estado, modo) === 'pedido'));
+      && ((passo === 'pedido' && (base?.descrever || base?.dividir)) || (passoAnterior(passo, estado, modo) === 'pedido'));
     if (doCardapio) {
       buscaRef.current += 1;
       setBase(null);
@@ -972,7 +973,33 @@ export default function EntradaScreen({ navigation, route }) {
       setMsg(`Não consegui montar a receita sozinho, então toque em Outro ingrediente e coloque o que vai no ${nomeMinusculo(produto)}.`);
       return;
     }
+    seguirComReceita(e, semReceita, descricao || item?.descricao || null);
+  }
+
+  /**
+   * Receita montada: segue para a receita (ou o custo). Prato de dividir
+   * (tábua, porção, "serve 4", pizza/bolo inteiro) com a IA rendendo mais de 1
+   * para antes na pergunta "Inteiro ou por porção?" (telaComoVende).
+   */
+  function seguirComReceita(e, semReceita, descricao = null) {
+    const nome = `${e?.pedido || ''} ${e?.produto || ''}`.trim();
+    if (perguntarComoVende({ nome, descricao, rende: e?.receita?.rende })) {
+      trackEvent('EntradaPratoDividir', { content_name: String(e?.produto || '').slice(0, 60), value: Number(e?.receita?.rende) || 0 });
+      setEstado(e);
+      setBase({ dividir: true, pedido: e?.pedido || '', e, semReceita, escolha: null, item: e?._ui?.itemCardapio || null });
+      setPasso('pedido');
+      return;
+    }
     irPara(semReceita ? 'custo' : 'receita', e, 'pedido');
+  }
+
+  /** "Inteiro" → rende 1 (preço do prato); "Por porção" → o rendimento da IA. */
+  function responderComoVende(escolha) {
+    const b = base;
+    if (!b?.e) return;
+    trackEvent('EntradaComoVende', { content_name: escolha });
+    setBase(null);
+    irPara(b.semReceita ? 'custo' : 'receita', aplicarComoVende(b.e, escolha), 'pedido');
   }
 
   /** Parece receita base: abre (ou cria) a receita base na aba Receitas. */
@@ -1074,7 +1101,7 @@ export default function EntradaScreen({ navigation, route }) {
   function seguirComoProduto() {
     const b = base;
     setBase(null);
-    if (b?.e) { irPara(b.semReceita ? 'custo' : 'receita', b.e, 'pedido'); return; }
+    if (b?.e) { seguirComReceita(b.e, b.semReceita); return; }
     buscar(b?.pedido || texto, null, { comoProduto: true });
   }
 
@@ -1531,8 +1558,31 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   /** Parece receita base (rodada 3): explica em uma frase e oferece os dois caminhos. */
+  /** Prato de dividir: a pessoa vende o prato inteiro ou por porção? */
+  function telaComoVende() {
+    const nome = String(base?.e?.produto || base?.pedido || '').trim();
+    const rende = Math.max(1, Math.round(Number(base?.e?.receita?.rende) || 1));
+    const escolha = base?.escolha || null;
+    const op = (k, titulo, subtitulo, icone) => (
+      <CartaoEscolha titulo={titulo} subtitulo={subtitulo} icone={icone} selecionado={escolha === k} onPress={() => setBase((b) => ({ ...b, escolha: k }))} />
+    );
+    return {
+      corpo: (
+        <>
+          <Pergunta titulo="Você vende esse prato inteiro ou por pedaço/porção?" sub={nome ? `${nome} parece um prato para dividir, então o preço depende de como ele sai para o cliente.` : 'O preço depende de como ele sai para o cliente.'} />
+          <View style={s.grade}>
+            {op('inteiro', 'Inteiro', 'O cliente pede o prato todo e o preço é do prato inteiro', 'tag')}
+            {op('porcao', 'Por porção', `Vendo em pedaços ou porções (a receita rende ${rende})`, 'pie-chart')}
+          </View>
+        </>
+      ),
+      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!escolha} onPress={() => responderComoVende(escolha)} />,
+    };
+  }
+
   function telaBase() {
     if (base?.descrever) return telaDescrever();
+    if (base?.dividir) return telaComoVende();
     const nome = String(base?.pedido || texto || '').trim();
     return {
       corpo: (
@@ -3085,7 +3135,7 @@ export default function EntradaScreen({ navigation, route }) {
             {passo === 'inicio'
               ? <View style={{ flex: 1, alignItems: 'center' }}><Image source={LOGO_P} style={s.logoP} resizeMode="contain" accessibilityLabel="Precificaí" /></View>
               : telaDoCardapio || telaDaBase
-              ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>{telaDaBase ? (base?.descrever ? 'Montar a receita' : 'Receita base') : 'Seu cardápio'}</Text></View>
+              ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>{telaDaBase ? (base?.descrever ? 'Montar a receita' : base?.dividir ? 'Como você vende' : 'Receita base') : 'Seu cardápio'}</Text></View>
               : modo === 'proximo'
                 ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>Próximo produto · só a receita</Text></View>
                 : <BarraFases atual={numFase} titulo={tituloFase} />}
