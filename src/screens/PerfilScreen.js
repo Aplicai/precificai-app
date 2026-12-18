@@ -1,19 +1,24 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, Keyboard, Pressable, TouchableOpacity, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { getDatabase } from '../database/database';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import BackToSettings from '../components/BackToSettings';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { TelaComTeclado } from '../components/TecladoNoModal';
-import { formatarTelefoneBR, digitosTelefone } from '../utils/telefoneBR';
+import { formatarTelefoneBR, digitosTelefone, telefoneBRValido } from '../utils/telefoneBR';
 import {
   SEGMENTOS_SETUP, SEGMENTO_OUTRO, CHAVE_PERFIL_SETUP, chipDoSegmento, segmentoDoChip,
+  negocioSetupValido,
 } from '../utils/perfilSetup';
+import { rotaDepoisDoNegocio } from '../utils/initialRoute';
+import { supabase } from '../config/supabase';
+
 
 // Multi-tenant: cada usuário tem sua chave de avatar (mesmo padrão de
 // usePushPermissions). Sem userId, não persiste nada — evita vazamento entre contas.
@@ -50,8 +55,180 @@ function telefoneParaExibir(valor) {
   return n === 10 || n === 11 ? formatarTelefoneBR(bruto) : bruto;
 }
 
-export default function PerfilScreen({ navigation, route }) {
-  const isSetup = route?.params?.setup || route?.name === 'ProfileSetup';
+export default function PerfilScreen(props) {
+  const isSetup = props.route?.params?.setup || props.route?.name === 'ProfileSetup';
+  // Rodada 6 (18/12/2026): no primeiro acesso, "Seu negócio" vem antes do onboarding de preço.
+  return isSetup ? <NegocioSetup {...props} /> : <PerfilNormal {...props} />;
+}
+
+/**
+ * Primeiro acesso (rodada 6): nome do negócio (obrigatório), seu nome,
+ * WhatsApp e cidade. O segmento continua sendo escolhido na Entrada.
+ * Grava em `perfil` (nome_negocio, telefone; o segmento fica como está);
+ * seu nome e a cidade vão para o user_metadata (a tabela `perfil` não tem
+ * essas colunas). Depois segue para a Entrada.
+ */
+function NegocioSetup({ navigation }) {
+  const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [nome, setNome] = useState('');
+  const [dono, setDono] = useState('');
+  const [tel, setTel] = useState('');
+  const [cidade, setCidade] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState(null);
+  const carregou = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (carregou.current) return undefined;
+      carregou.current = true;
+      let vivo = true;
+      (async () => {
+        try {
+          const db = await getDatabase();
+          const row = await db.getFirstAsync('SELECT * FROM perfil LIMIT 1');
+          if (!vivo || !row) return;
+          if (row.nome_negocio) setNome(String(row.nome_negocio));
+          if (row.telefone) setTel(telefoneParaExibir(row.telefone));
+        } catch (_) { /* campos vazios */ }
+      })();
+      const m = user?.user_metadata || {};
+      const nomePessoa = [m.full_name, m.name].find((v) => typeof v === 'string' && v.trim() && !v.includes('@'));
+      if (nomePessoa) setDono(nomePessoa.trim());
+      if (typeof m.cidade === 'string') setCidade(m.cidade);
+      return () => { vivo = false; };
+    }, [user?.id])
+  );
+
+  const telDigitos = digitosTelefone(tel);
+  const telInvalido = telDigitos.length > 0 && !telefoneBRValido(tel);
+  const pode = negocioSetupValido({ nomeNegocio: nome }) && !telInvalido && !salvando;
+
+  async function continuar() {
+    if (!pode) return;
+    setSalvando(true);
+    setErro(null);
+    try {
+      const db = await getDatabase();
+      const nomeNeg = nome.trim();
+      const telefone = telDigitos ? formatarTelefoneBR(tel) : '';
+      const existing = await db.getFirstAsync('SELECT id FROM perfil LIMIT 1');
+      if (existing) {
+        await db.runAsync('UPDATE perfil SET nome_negocio = ?, telefone = ? WHERE id = ?', [nomeNeg, telefone, existing.id]);
+      } else {
+        await db.runAsync('INSERT INTO perfil (nome_negocio, segmento, telefone) VALUES (?, ?, ?)', [nomeNeg, '', telefone]);
+      }
+    } catch (e) {
+      console.error('[NegocioSetup.salvar]', e);
+      setErro('Não deu para salvar agora. Confira a internet e toque em Continuar de novo.');
+      setSalvando(false);
+      return;
+    }
+    // Seu nome e cidade: sem coluna em `perfil`, ficam no cadastro (best-effort).
+    try {
+      const m = user?.user_metadata || {};
+      const dados = {};
+      if (dono.trim() && dono.trim() !== m.full_name) dados.full_name = dono.trim();
+      if (cidade.trim() !== (m.cidade || '')) dados.cidade = cidade.trim();
+      if (Object.keys(dados).length) await supabase.auth.updateUser({ data: dados });
+    } catch (_) { /* não segura a pessoa aqui */ }
+    try { await AsyncStorage.setItem(CHAVE_PERFIL_SETUP, 'true'); } catch (_) {}
+    const rota = await rotaDepoisDoNegocio();
+    navigation.replace(rota);
+  }
+
+  const campo = (rotulo, opcional, input) => (
+    <View style={setupStyles.campo}>
+      <Text style={setupStyles.rotulo}>
+        {rotulo}
+        {opcional ? <Text style={setupStyles.opcional}> (opcional)</Text> : null}
+      </Text>
+      {input}
+    </View>
+  );
+
+  return (
+    <TelaComTeclado>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <ScrollView contentContainerStyle={setupStyles.conteudo} keyboardShouldPersistTaps="handled">
+          <Text style={setupStyles.titulo} accessibilityRole="header">Conte sobre o seu negócio</Text>
+          <Text style={setupStyles.sub}>O nome aparece no app e nas fichas que você compartilhar.</Text>
+          <View style={setupStyles.cartao}>
+            {campo('Nome do negócio', false, (
+              <TextInput
+                style={setupStyles.input}
+                value={nome}
+                onChangeText={setNome}
+                placeholder="Ex.: Doces da Maria"
+                placeholderTextColor={colors.placeholder}
+                accessibilityLabel="Nome do negócio"
+                autoCapitalize="words"
+                returnKeyType="next"
+                maxLength={60}
+              />
+            ))}
+            {campo('Seu nome', true, (
+              <TextInput
+                style={setupStyles.input}
+                value={dono}
+                onChangeText={setDono}
+                placeholder="Ex.: Maria"
+                placeholderTextColor={colors.placeholder}
+                accessibilityLabel="Seu nome"
+                autoCapitalize="words"
+                maxLength={60}
+              />
+            ))}
+            {campo('WhatsApp', true, (
+              <TextInput
+                style={[setupStyles.input, telInvalido && { borderColor: colors.error }]}
+                value={tel}
+                onChangeText={(v) => setTel(formatarTelefoneBR(v))}
+                placeholder="(00) 00000-0000"
+                placeholderTextColor={colors.placeholder}
+                keyboardType="phone-pad"
+                accessibilityLabel="WhatsApp com DDD"
+                maxLength={15}
+              />
+            ))}
+            {telInvalido ? <Text style={setupStyles.erroCampo}>Confira o número: DDD e mais 8 ou 9 dígitos.</Text> : null}
+            {campo('Cidade e estado', true, (
+              <TextInput
+                style={setupStyles.input}
+                value={cidade}
+                onChangeText={setCidade}
+                placeholder="Ex.: Recife, PE"
+                placeholderTextColor={colors.placeholder}
+                accessibilityLabel="Cidade e estado"
+                autoCapitalize="words"
+                maxLength={60}
+              />
+            ))}
+          </View>
+          {erro ? <Text style={setupStyles.erro} accessibilityLiveRegion="polite">{erro}</Text> : null}
+        </ScrollView>
+        <View style={[setupStyles.rodape, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
+          <TouchableOpacity
+            style={[setupStyles.botao, !pode && setupStyles.botaoOff]}
+            activeOpacity={0.85}
+            onPress={continuar}
+            disabled={!pode}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !pode }}
+            accessibilityLabel="Continuar"
+          >
+            <Text style={setupStyles.botaoTexto} numberOfLines={1}>{salvando ? 'Salvando…' : 'Continuar'}</Text>
+            {!salvando ? <Icon name="arrow-right" size={16} color="#fff" duotone={false} style={{ marginLeft: 6 }} /> : null}
+          </TouchableOpacity>
+        </View>
+      </View>
+    </TelaComTeclado>
+  );
+}
+
+function PerfilNormal({ navigation, route }) {
+  const isSetup = false;
   const cameFromConfig = veioDeConfiguracoes(navigation, route);
   const { user } = useAuth();
   // Sessão 29 — "Minhas Lojas" oculto no mobile (feature multi-loja parked).
@@ -620,6 +797,31 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   continueBtnText: { color: '#fff', fontSize: 16, fontWeight: '600', fontFamily: fontFamily.semiBold },
+});
+
+// Rodada 6: tela "Seu negócio" do primeiro acesso, no tamanho compacto (regra nº 1).
+const setupStyles = StyleSheet.create({
+  conteudo: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  titulo: { fontSize: compact.screenTitle, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text },
+  sub: { fontSize: compact.body, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 6, marginBottom: 14 },
+  cartao: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: compact.cardPadding, gap: 10 },
+  campo: { gap: 4 },
+  rotulo: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
+  opcional: { fontFamily: fontFamily.regular, color: colors.textSecondary },
+  input: {
+    minHeight: compact.inputHeight, borderWidth: 1, borderColor: colors.border, borderRadius: compact.radius,
+    paddingHorizontal: 12, paddingVertical: 8, fontSize: compact.inputFont, fontFamily: fontFamily.regular,
+    color: colors.text, backgroundColor: colors.inputBg || '#fff',
+  },
+  erroCampo: { fontSize: 12, lineHeight: 16, color: colors.error, marginTop: -4 },
+  erro: { fontSize: 13, lineHeight: 18, color: colors.error, marginTop: 12 },
+  rodape: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
+  botao: {
+    height: 44, borderRadius: 12, backgroundColor: colors.primary, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'center', maxWidth: 472, width: '100%', alignSelf: 'center',
+  },
+  botaoOff: { opacity: 0.45 },
+  botaoTexto: { color: '#fff', fontSize: 15, fontFamily: fontFamily.semiBold },
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

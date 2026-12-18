@@ -567,11 +567,11 @@ export default function ExportPDFScreen({ navigation }) {
       </Text>
 
       {/* Tabs */}
-      <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: spacing.md }}>
+      <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: spacing.sm }}>
         {[{key: 'produtos', label: 'Produtos'}, {key: 'preparos', label: 'Receitas base'}].map(t => (
           <TouchableOpacity key={t.key} onPress={() => { setActiveTab(t.key); setSelected({}); setBusca(''); }}
-            style={{ paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 2, borderBottomColor: activeTab === t.key ? colors.primary : 'transparent' }}>
-            <Text style={{ fontSize: 13, fontFamily: activeTab === t.key ? fontFamily.bold : fontFamily.medium, color: activeTab === t.key ? colors.primary : colors.textSecondary }}>
+            style={{ paddingVertical: 8, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: activeTab === t.key ? colors.primary : 'transparent' }}>
+            <Text style={{ fontSize: 14, fontFamily: activeTab === t.key ? fontFamily.semiBold : fontFamily.regular, color: activeTab === t.key ? colors.primary : colors.textSecondary }}>
               {t.label}
             </Text>
           </TouchableOpacity>
@@ -623,10 +623,10 @@ export default function ExportPDFScreen({ navigation }) {
 
             return Object.entries(groups).map(([catName, items], ci) => (
               <View key={catName}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6, marginTop: ci > 0 ? 12 : 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, marginTop: ci > 0 ? 10 : 0 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[ci % CATEGORY_COLORS.length] }} />
                   <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text }}>{catName}</Text>
-                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>({items.length})</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary }}>({items.length})</Text>
                 </View>
                 <View style={isDesktop ? styles.gridContainer : undefined}>
                   {items.map(p => {
@@ -1545,8 +1545,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: compact.listItemPaddingV,
+    paddingHorizontal: 12,
+    minHeight: 44,
     marginBottom: spacing.sm,
     ...Platform.select({
       web: { boxShadow: '0 2px 8px rgba(0,77,71,0.06)' },
@@ -1559,10 +1559,10 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
-    marginLeft: spacing.md,
+    marginLeft: 12,
   },
   countLabel: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.medium,
     color: colors.textSecondary,
   },
@@ -1585,7 +1585,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     paddingHorizontal: 12,
-    minHeight: 48,
+    minHeight: 44,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },

@@ -7,6 +7,7 @@ import { startCheckout, verificarAtivacao, abrirNovaAba, marcaPlanoLocal } from 
 import usePlan from '../hooks/usePlan';
 import { podeVenderNoApp, vendePelaLoja, mensagemRecursoSemVenda } from '../utils/vendaNoApp';
 import { buscarPlanosDaLoja, comprarNaLoja, restaurarCompras } from '../services/assinaturaLoja';
+import { fraseValorPorDia } from '../utils/lojaRegras';
 import { syncPlanFromServer, getSubscriptionInfo as getInfoAssinatura } from '../hooks/usePlan';
 import { abrirTermosCompletos, abrirPoliticaCompleta } from '../config/textosLegais';
 
@@ -227,6 +228,8 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
   const ocupado = comprando || restaurando;
   const escolhido = ciclo === 'anual' ? planos?.anual : planos?.mensal;
   const precoMes = planos?.mensal?.preco || null;
+  // Rodada 6 (H38): preço como vantagem, com o valor real do mês (da loja ou do plano).
+  const fraseDia = fraseValorPorDia(planos?.mensal?.valor || PLAN_PRICES.pro);
 
   return (
     <Modal visible={!!visible} transparent animationType="fade" onRequestClose={ocupado ? undefined : onClose}>
@@ -239,7 +242,8 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
               <View style={styles.iconeAmigavel}>
                 <Icon name="star" size={20} color={colors.primary} duotone={false} />
               </View>
-              <Text style={styles.titleAmigavel}>{title || 'Continue com tudo liberado'}</Text>
+              <Text style={styles.titleAmigavel} numberOfLines={2}>{title || 'Precificaí Pro'}</Text>
+              {!!fraseDia && <Text style={styles.fraseDia}>{fraseDia}</Text>}
               <Text style={styles.messageAmigavel}>
                 {message || 'Nos 7 dias grátis você usa tudo à vontade. Depois, a assinatura mantém o app do jeito que você já conhece.'}
               </Text>
@@ -297,6 +301,16 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
                 <Text style={styles.precoSub}>7 dias grátis com tudo liberado. Cancele quando quiser.</Text>
               </View>
             )}
+
+            {/* Rodada 6 (H38): a compra na loja grava em `subscriptions` (revenuecat-webhook,
+                app_user_id = id do Supabase) e o site lê a mesma tabela (usePlan),
+                por isso a assinatura vale também no computador. */}
+            <View style={styles.webAviso}>
+              <Icon name="monitor" size={14} color={colors.textSecondary} duotone={false} />
+              <Text style={styles.webAvisoTexto}>
+                Use a mesma conta no computador: entre em app.precificaiapp.com com o mesmo e-mail.
+              </Text>
+            </View>
 
             {/* Fora da loja (ou sem internet): recado neutro, nada de vermelho. */}
             {!!erro && (
@@ -593,9 +607,17 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginBottom: 8,
   },
   titleAmigavel: {
-    fontSize: compact.screenTitle, lineHeight: 26, fontFamily: fontFamily.bold, fontWeight: '700',
-    color: colors.text, textAlign: 'center',
+    // Tour 6 (H47): largura total + sem fontWeight (no Android o peso com o
+    // DM Sans caía no Roboto e a 2ª linha do título era cortada).
+    fontSize: compact.screenTitle, lineHeight: 26, fontFamily: fontFamily.bold,
+    color: colors.text, textAlign: 'center', alignSelf: 'stretch',
   },
+  fraseDia: {
+    fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    color: colors.primary, textAlign: 'center', marginTop: 4,
+  },
+  webAviso: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 10, paddingHorizontal: 2 },
+  webAvisoTexto: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: colors.textSecondary },
   messageAmigavel: {
     fontSize: 13, lineHeight: compact.bodyLineHeight, fontFamily: fontFamily.regular,
     color: colors.textSecondary, textAlign: 'center', marginTop: 4, paddingHorizontal: 4,

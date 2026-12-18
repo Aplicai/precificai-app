@@ -36,7 +36,7 @@ import { gravarRespostasFinanceiro } from '../services/onboardingV2Service';
 import { saudeCustosDoMes } from '../utils/saudeCustos';
 import { DAS_MEI, TAXA_CARTAO_PADRAO } from '../data/contasPadrao';
 import { normTexto } from '../utils/montarReceita';
-import { montarContasDoMes, montarOutrosCustosPorVenda } from '../utils/contasDoMes';
+import { montarContasDoMes, montarOutrosCustosPorVenda, pareceTaxaDelivery } from '../utils/contasDoMes';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { validarValorCusto } from '../utils/validarCusto';
 
@@ -826,32 +826,44 @@ export default function FinanceiroConfigScreen() {
           // selo olhava só as contas, 11% "Saudável", ao lado de R$ 61).
           const sc = saudeCustosDoMes(despesasFixas, faturamentoMedio);
           const faixa = sc.faixa || 'saudavel';
+          // Tour 6 (H02): "Atenção" em amarelo (aviso), não em salmão/vermelho;
+          // "Crítico" em coral. Não é erro: o preço já paga esses custos.
           const corFundo = faixa === 'saudavel' ? colors.success + '12'
-                         : faixa === 'atencao' ? colors.warning + '14'
-                         : colors.error + '14';
+                         : faixa === 'atencao' ? colors.yellow + '26'
+                         : colors.warning + '14';
           const corBorda = faixa === 'saudavel' ? colors.success
-                         : faixa === 'atencao' ? colors.warning
-                         : colors.error;
+                         : faixa === 'atencao' ? colors.warningDark
+                         : colors.warning;
           const tituloFaixa = FAIXAS_SAUDE_CUSTO_FIXO[faixa].label;
+          // Rodada 6 (H02): menos junto. Uma linha com o % e o selo, e embaixo
+          // 3 mini-caixas claras (rótulo curto em cima, valor embaixo).
+          const minis = [
+            { k: 'contas', rotulo: 'Contas', valor: sc.contas, fundo: colors.success + '14' },
+            { k: 'salario', rotulo: 'Seu salário', valor: sc.salario, fundo: colors.yellowPale + '80' },
+            { k: 'vendas', rotulo: 'Vendas', valor: faturamentoMedio, fundo: colors.coral + '1A' },
+          ];
           return (
-            <View style={[s.saudeBox, { backgroundColor: corFundo, borderLeftColor: corBorda }]}>
+            <View style={s.saudeWrap}>
               <View style={s.saudeBoxHead}>
                 <Text style={s.saudeBoxTitle}>
-                  Custos do mês: <Text style={{ color: corBorda }}>{formatPercentBR(sc.percTotal * 100, 1)}</Text> do que você vende
+                  Custos do mês: <Text style={{ color: corBorda }}>{formatPercentBR(sc.percTotal * 100, 0)}</Text> do que você vende
                 </Text>
+                <View style={[s.saudeSelo, { backgroundColor: corFundo }]}>
+                  <Text style={[s.saudeSeloTexto, { color: corBorda }]}>{tituloFaixa}</Text>
+                </View>
                 <InfoTooltip
                   title="Custos do mês: quanto é bom?"
                   text={'Soma as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários) e o seu salário. É o mesmo número da barra "de cada R$ 100".\n\nAté 45%: saudável.\n45% a 65%: atenção, o preço fica bem acima do custo dos ingredientes.\nAcima de 65%: crítico, fica pouco para ingredientes e lucro.\n\nSe só as contas (sem o salário) passarem de 25% das vendas, também vale revisar.'}
                 />
               </View>
-              <Text style={[s.saudeBoxStatus, { color: corBorda }]}>{tituloFaixa}</Text>
-              <Text style={s.saudeBoxExplain}>
-                Contas: {formatCurrency(sc.contas)} ({formatPercentBR(sc.percContas * 100, 1)})
-                {sc.salario > 0 ? ` · Seu salário: ${formatCurrency(sc.salario)} (${formatPercentBR(sc.percSalario * 100, 1)})` : ''}
-              </Text>
-              <Text style={s.saudeBoxExplain}>
-                Vendas: {formatCurrency(faturamentoMedio)} por mês
-              </Text>
+              <View style={s.miniRow}>
+                {minis.map((m) => (
+                  <View key={m.k} style={[s.miniCaixa, { backgroundColor: m.fundo }]}>
+                    <Text style={s.miniRotulo} numberOfLines={1}>{m.rotulo}</Text>
+                    <Text style={s.miniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(Math.round(m.valor || 0)).replace(/,00$/, '')}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           );
         })()}
@@ -1210,7 +1222,7 @@ export default function FinanceiroConfigScreen() {
             preenchido: c.valor > 0,
             onEditar: () => editarContaComum(c),
           }))}
-          {outras.map((d) => linhaConta({
+          {outras.filter((d) => categoriaFixa(d.descricao) !== 'das').map((d) => linhaConta({
             key: `d${d.id}`,
             rotulo: d.descricao,
             valorTexto: formatCurrency(Number.isFinite(d.valor) ? d.valor : 0),
@@ -1219,6 +1231,31 @@ export default function FinanceiroConfigScreen() {
             onExcluir: () => removerDespesaFixa(d.id, d.descricao),
           }))}
         </View>
+
+        {/* Rodada 6 (H04b): o DAS só aparece para quem disse que é MEI, como
+            linha informativa; o valor muda em "Como você paga imposto". */}
+        {regimeAtual() === 'mei' ? (() => {
+          const das = outras.filter((d) => categoriaFixa(d.descricao) === 'das').reduce((a, d) => a + (Number(d.valor) || 0), 0);
+          if (!(das > 0)) return null;
+          return (
+            <TouchableOpacity
+              style={s.contaRow}
+              onPress={() => setAberta('imposto')}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Imposto do MEI, DAS: ${formatCurrency(das)}. Muda em Como você paga imposto`}
+            >
+              <View style={[s.contaRowToque, { flexDirection: 'row' }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.contaNome} numberOfLines={1}>Imposto do MEI (DAS)</Text>
+                  <Text style={s.contaNomeSub} numberOfLines={1}>Muda em "Como você paga imposto"</Text>
+                </View>
+                <Text style={[s.contaValor, s.contaValorPreenchido]}>{formatCurrency(das)}</Text>
+                <Icon name="chevron-right" size={14} color={colors.textSecondary} />
+              </View>
+            </TouchableOpacity>
+          );
+        })() : null}
 
         {mostrarNovaFixa ? (
           <View style={s.addRow}>
@@ -1312,8 +1349,14 @@ export default function FinanceiroConfigScreen() {
 
   function renderOutrosBody() {
     const { comuns, outras } = montarOutrosCustosPorVenda(outrosVariaveis);
+    // Rodada 6 (H05): linha antiga de taxa de app de delivery continua aqui
+    // (o valor não some), com um aviso para mover para a aba Delivery.
+    const temTaxaDelivery = outras.some((d) => pareceTaxaDelivery(d.descricao) && Number(d.percentual) > 0);
     return (
       <View>
+        {temTaxaDelivery ? (
+          <Text style={[s.contaDica, { color: colors.warning }]}>Você tem uma taxa de app de delivery aqui; ela entra em toda venda, até no balcão. Se ela é só do app, apague aqui e coloque na aba Delivery.</Text>
+        ) : null}
         <View style={s.contaLista}>
           {comuns.map((c) => linhaConta({
             key: c.chave,
@@ -1542,7 +1585,7 @@ export default function FinanceiroConfigScreen() {
         {/* Rodada 5 (H01): todos os ícones no mesmo fundo neutro e traço
             primary (antes um quadradinho pastel de cor diferente por linha). */}
         <View style={s.secaoIcone}>
-          <Icon name={icone} size={18} color={colors.primary} duotone />
+          <Icon name={icone} size={18} color={colors.primary} duotone={false} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.secaoTitulo} numberOfLines={2}>{titulo}</Text>
@@ -1630,7 +1673,7 @@ export default function FinanceiroConfigScreen() {
         accessibilityRole="radio"
         accessibilityState={{ checked: r === chave }}
       >
-        <Icon name={icone} size={20} color={colors.primary} duotone />
+        <Icon name={icone} size={20} color={colors.primary} duotone={false} />
         <View style={{ flex: 1 }}>
           <Text style={s.opcaoTitulo}>{titulo}</Text>
           <Text style={s.opcaoSub}>{sub}</Text>
@@ -1701,13 +1744,15 @@ export default function FinanceiroConfigScreen() {
     );
     return (
       <View>
-        <Text style={s.stepSubtitle}>De cada R$ 100 que você vende, quanto vem no cartão?</Text>
+        {/* Rodada 6 (H06): duas partes visuais, 1) quanto vem no cartão, 2) as taxas. */}
+        <Text style={s.parteTitulo}>Quanto vem no cartão</Text>
+        <Text style={s.opcaoSub}>De cada R$ 100 que você vende, quanto o cliente paga no cartão?</Text>
         {Array.isArray(finEstado?.duplicados?.taxaCartao) && finEstado.duplicados.taxaCartao.length > 1 ? (
           <Text style={[s.fieldMicroCopy, { marginBottom: spacing.sm }]}>
             Hoje você tem {finEstado.duplicados.taxaCartao.length} taxas de cartão ({finEstado.duplicados.taxaCartao.map((d) => `${d.descricao} ${formatPercentBR((d.percentual || 0) * 100, 1)}`).join(', ')}). Ao salvar, elas viram uma taxa média só.
           </Text>
         ) : null}
-        <View style={s.suggestionsRow}>
+        <View style={[s.suggestionsRow, { marginTop: 8 }]}>
           {[0, 0.25, 0.5, 0.75, 1].map((v) => (
             <TouchableOpacity key={v} style={[s.suggestionChip, Math.abs(p.cartao - v) < 1e-9 && s.chipOn]} onPress={() => mudar({ cartao: v })} accessibilityRole="button">
               <Text style={s.suggestionChipText}>{v === 0 ? 'Tudo no Pix' : v === 1 ? 'Tudo no cartão' : `${Math.round(v * 100)}%`}</Text>
@@ -1715,9 +1760,12 @@ export default function FinanceiroConfigScreen() {
           ))}
         </View>
         {ajuste('No cartão', `${Math.round(p.cartao * 100)}%`, () => mudar({ cartao: Math.max(0, r3(p.cartao - 0.05)) }), () => mudar({ cartao: Math.min(1, r3(p.cartao + 0.05)) }))}
-        {ajuste('Taxa da maquininha', formatPercentBR(p.taxaCartao * 100, 1), () => mudar({ taxaCartao: Math.max(0, r3(p.taxaCartao - 0.005)) }), () => mudar({ taxaCartao: Math.min(0.15, r3(p.taxaCartao + 0.005)) }), p.cartao === 0)}
-        {ajuste('Taxa no Pix', formatPercentBR(p.taxaPix * 100, 1), () => mudar({ taxaPix: Math.max(0, r3(p.taxaPix - 0.005)) }), () => mudar({ taxaPix: Math.min(0.05, r3(p.taxaPix + 0.005)) }), p.cartao === 1)}
-        <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>Na média, você paga {formatPercentBR(taxaEfetiva(p) * 100, 1)} de taxa em cada venda. É essa taxa média que entra no preço.</Text>
+        <View style={s.parteDivisor} />
+        <Text style={s.parteTitulo}>Taxas</Text>
+        <Text style={s.opcaoSub}>A da maquininha é uma média de crédito, débito e das maquininhas que você usa.</Text>
+        {ajuste('Maquininha (média)', formatPercentBR(p.taxaCartao * 100, 1), () => mudar({ taxaCartao: Math.max(0, r3(p.taxaCartao - 0.005)) }), () => mudar({ taxaCartao: Math.min(0.15, r3(p.taxaCartao + 0.005)) }), p.cartao === 0)}
+        {ajuste('Pix', formatPercentBR(p.taxaPix * 100, 1), () => mudar({ taxaPix: Math.max(0, r3(p.taxaPix - 0.005)) }), () => mudar({ taxaPix: Math.min(0.05, r3(p.taxaPix + 0.005)) }), p.cartao === 1)}
+        <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>Somando cartão e Pix, sai {formatPercentBR(taxaEfetiva(p) * 100, 1)} de taxa em cada venda, e é isso que entra no preço.</Text>
         {mudou ? (
           <TouchableOpacity
             style={s.salvarSecaoBtn}
@@ -1735,30 +1783,36 @@ export default function FinanceiroConfigScreen() {
     const base = { producao: partes?.perdasProducao ?? 0, depois: partes?.perdasDepois ?? 0 };
     const v = edPerdas || base;
     const mudou = !!edPerdas && (Math.abs(edPerdas.producao - base.producao) > 1e-9 || Math.abs(edPerdas.depois - base.depois) > 1e-9 || partes?.perdasProducao == null);
-    const OPS = [{ v: 0, t: 'Quase nada' }, { v: 0.05, t: 'Um pouco (5%)' }, { v: 0.1, t: 'Bastante (10%)' }];
+    // Rodada 6 (H08): opções como botões de verdade (borda, fundo cheio quando
+    // escolhida, com check), numa linha só, e textos mais curtos.
+    const OPS = [{ v: 0, t: 'Quase nada' }, { v: 0.05, t: '5%' }, { v: 0.1, t: '10%' }];
     const bloco = (campo, titulo, desc) => {
       const atual = v[campo];
       const outro = !OPS.some((o) => Math.abs(o.v - atual) < 1e-9);
+      const botao = (key, rotulo, on, onPress, a11y) => (
+        <TouchableOpacity
+          key={key}
+          style={[s.perdaBtn, rotulo.length > 6 && { flex: 1.7 }, on && s.perdaBtnOn]}
+          onPress={onPress}
+          activeOpacity={0.7}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: on }}
+          accessibilityLabel={`${titulo}: ${a11y || rotulo}`}
+        >
+          {on ? <Icon name="check" size={13} color="#fff" /> : null}
+          <Text style={[s.perdaBtnTexto, on && s.perdaBtnTextoOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{rotulo}</Text>
+        </TouchableOpacity>
+      );
       return (
-        <View style={{ marginTop: spacing.sm }}>
+        <View style={{ marginTop: spacing.md }}>
           <Text style={s.opcaoTitulo}>{titulo}</Text>
           <Text style={s.opcaoSub}>{desc}</Text>
-          <View style={[s.suggestionsRow, { marginTop: 6 }]}>
-            {OPS.map((o) => (
-              <TouchableOpacity key={o.v} style={[s.suggestionChip, !outro && Math.abs(atual - o.v) < 1e-9 && s.chipOn]} onPress={() => setEdPerdas({ ...v, [campo]: o.v })} accessibilityRole="button">
-                <Text style={s.suggestionChipText}>{o.t}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity
-              style={[s.suggestionChip, outro && s.chipOn]}
-              onPress={() => setCurrencyModal({
-                title: titulo, value: formatNumberBR(atual * 100, 1), suffix: '%', placeholder: '5',
-                onConfirm: (val) => { setCurrencyModal(null); const n = parseNum(val); if (Number.isFinite(n) && n >= 0 && n < 90) setEdPerdas({ ...v, [campo]: n / 100 }); },
-              })}
-              accessibilityRole="button"
-            >
-              <Text style={s.suggestionChipText}>{outro ? `Outro: ${formatPercentBR(atual * 100, 1)}` : 'Outro valor'}</Text>
-            </TouchableOpacity>
+          <View style={s.perdaRow} accessibilityRole="radiogroup">
+            {OPS.map((o) => botao(o.v, o.t, !outro && Math.abs(atual - o.v) < 1e-9, () => setEdPerdas({ ...v, [campo]: o.v })))}
+            {botao('outro', outro ? formatPercentBR(atual * 100, 1) : 'Outro', outro, () => setCurrencyModal({
+              title: titulo, value: formatNumberBR(atual * 100, 1), suffix: '%', placeholder: '5',
+              onConfirm: (val) => { setCurrencyModal(null); const n = parseNum(val); if (Number.isFinite(n) && n >= 0 && n < 90) setEdPerdas({ ...v, [campo]: n / 100 }); },
+            }), outro ? `outro valor, ${formatPercentBR(atual * 100, 1)}` : 'outro valor')}
           </View>
         </View>
       );
@@ -1766,9 +1820,9 @@ export default function FinanceiroConfigScreen() {
     const total = combinarPerdas(v.producao, v.depois);
     return (
       <View>
-        <Text style={s.stepSubtitle}>Toda produção perde um pouco, e esse pouco precisa entrar no preço; conte as duas partes.</Text>
-        {bloco('producao', 'Na produção', 'O que fica na panela e na colher, a massa que gruda e o doce que sai feio e você não vende. Funciona como uma margem de segurança no custo dos ingredientes.')}
-        {bloco('depois', 'Depois de pronto', 'O que já estava pronto e se perdeu, como bolo que quebra na entrega, brigadeiro que não saiu na festa ou salgado que passa da validade.')}
+        <Text style={s.opcaoSub}>Toque numa opção em cada parte.</Text>
+        {bloco('producao', 'Na produção', 'O que fica na panela e o doce que sai feio.')}
+        {bloco('depois', 'Depois de pronto', 'Bolo que quebra na entrega, doce que passa da validade.')}
         <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>
           {total > 0 ? `Juntas, as perdas somam ${formatPercentBR(total * 100, 1)} ao custo dos ingredientes.` : 'Sem perdas, o custo dos ingredientes fica como está.'}
         </Text>
@@ -2000,10 +2054,14 @@ export default function FinanceiroConfigScreen() {
         {secao('outros', {
           icone: 'percent', cor: colors.purple,
           titulo: 'Outros custos por venda',
-          resumo: outrosVariaveis.length ? `${pctCurto(totalOutrosVar)} de cada venda` : 'Comissão e taxa do app de delivery',
+          resumo: outrosVariaveis.length ? `${pctCurto(totalOutrosVar)} de cada venda` : 'Taxa de serviço, comissão, royalties',
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>O que mais sai de cada venda além da maquininha e do imposto, como a comissão de quem vende para você ou a taxa do iFood.</Text>
+            <Text style={s.stepSubtitle}>O que mais sai de toda venda além da maquininha e do imposto, como os 10% de serviço, a comissão de quem vende para você ou os royalties da franquia.</Text>
+            <View style={s.notaDelivery}>
+              <Icon name="truck" size={14} color={colors.primary} duotone={false} />
+              <Text style={s.notaDeliveryTexto}>Taxas de app de delivery ficam na aba Delivery, separadas por plataforma.</Text>
+            </View>
             {renderOutrosBody()}
           </View>
         ))}
@@ -2085,7 +2143,7 @@ export default function FinanceiroConfigScreen() {
         {/* Page header */}
         <View style={s.pageHeader}>
           <View style={s.pageHeaderIcon}>
-            <Icon name="settings" size={18} color={colors.primary} />
+            <Icon name="settings" size={18} color={colors.primary} duotone={false} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.pageTitle}>Os números do seu negócio</Text>
@@ -2252,21 +2310,21 @@ const s = StyleSheet.create({
   },
   wizardProgress: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
   wizardLink: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary, textDecorationLine: 'underline' },
-  wizardTitle: { fontSize: compact.sectionTitle + 2, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 4 },
+  wizardTitle: { fontSize: compact.sectionTitle + 1, lineHeight: 21, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 4 },
   wizardHelp: { fontFamily: fontFamily.regular, fontSize: compact.body, color: colors.text, lineHeight: compact.bodyLineHeight },
   wizardExample: { fontFamily: fontFamily.regular, fontSize: compact.small, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.sm },
   wizardInputRow: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.primary + '08',
-    borderWidth: 1.5, borderColor: colors.primary + '25',
+    borderWidth: 1, borderColor: colors.primary + '25',
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md, marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm + 4, marginBottom: spacing.sm,
   },
   wizardInput: {
-    flex: 1, fontSize: compact.value, fontFamily: fontFamily.bold, color: colors.primary,
-    paddingVertical: 0, height: compact.inputHeight + 4,
+    flex: 1, fontSize: 16, fontFamily: fontFamily.semiBold, color: colors.primary,
+    paddingVertical: 0, height: compact.inputHeight,
   },
-  wizardInputUnit: { fontSize: compact.value, fontFamily: fontFamily.bold, color: colors.primary, marginHorizontal: 4 },
+  wizardInputUnit: { fontSize: 16, fontFamily: fontFamily.semiBold, color: colors.primary, marginHorizontal: 4 },
   wizardPendente: {
     flexDirection: 'row', alignItems: 'flex-start',
     marginTop: spacing.sm, paddingHorizontal: spacing.xs,
@@ -2350,9 +2408,16 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     flexDirection: 'column',
   },
-  saudeBoxHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  saudeBoxHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  saudeWrap: { marginTop: spacing.sm + 2 },
+  saudeSelo: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  saudeSeloTexto: { fontSize: 12, fontFamily: fontFamily.semiBold },
+  miniRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  miniCaixa: { flex: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  miniRotulo: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  miniValor: { fontSize: 16, lineHeight: 22, fontFamily: fontFamily.semiBold, color: colors.text, marginTop: 2 },
   saudeBoxTitle: {
-    flexShrink: 1, fontSize: 13, fontFamily: fontFamily.semiBold,
+    flex: 1, fontSize: 13, fontFamily: fontFamily.semiBold,
     color: colors.text,
   },
   saudeBoxStatus: {
@@ -2505,15 +2570,14 @@ const s = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+    flexDirection: 'column',
+    gap: 4,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '48%',
-    marginBottom: 2,
+    width: '100%',
+    minHeight: 24,
   },
   legendDot: {
     width: 8, height: 8, borderRadius: 4, marginRight: 5,
@@ -3107,6 +3171,9 @@ const s = StyleSheet.create({
   contaRowToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 8 },
   contaNome: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text, fontFamily: fontFamily.regular },
   contaValor: { fontSize: 14, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  contaNomeSub: { fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  notaDelivery: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surfaceTint, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: spacing.sm },
+  notaDeliveryTexto: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.text, fontFamily: fontFamily.regular },
   contaValorPreenchido: { color: colors.primary, fontFamily: fontFamily.semiBold, },
   addOutraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, marginTop: spacing.xs },
   addOutraTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.primary },
@@ -3120,11 +3187,18 @@ const s = StyleSheet.create({
   opcaoTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
   opcaoSub: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primary + '14' },
-  ajusteLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
-  ajusteRotulo: { flex: 1, fontSize: 14.5, fontFamily: fontFamily.medium, color: colors.text },
-  ajusteBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '12', alignItems: 'center', justifyContent: 'center' },
-  ajusteSinal: { fontSize: 22, fontFamily: fontFamily.bold, color: colors.primary },
-  ajusteValor: { minWidth: 60, textAlign: 'center', fontSize: 15.5, fontFamily: fontFamily.bold, color: colors.text },
+  ajusteLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  ajusteRotulo: { flex: 1, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
+  ajusteBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primary + '12', alignItems: 'center', justifyContent: 'center' },
+  ajusteSinal: { fontSize: 18, fontFamily: fontFamily.bold, color: colors.primary },
+  ajusteValor: { minWidth: 56, textAlign: 'center', fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  perdaRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  perdaBtn: { flex: 1, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
+  perdaBtnOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  perdaBtnTexto: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.primary },
+  perdaBtnTextoOn: { color: '#fff', fontFamily: fontFamily.semiBold },
+  parteTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: 2 },
+  parteDivisor: { height: 1, backgroundColor: colors.border, marginTop: 14, marginBottom: 12 },
   salvarSecaoBtn: { marginTop: 14, minHeight: compact.buttonHeight, borderRadius: compact.radius, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   salvarSecaoBtnText: { color: '#fff', fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold },
 });

@@ -999,7 +999,7 @@ function DRETab({
       <View style={styles.dreActions}>
         <TouchableOpacity onPress={onImportarFluxo} style={[styles.btn, styles.btnOutline, { flex: 1 }]}>
           <Icon name="download" size={16} color={colors.primary} />
-          <Text style={styles.btnOutlineText}>Importar do Fluxo</Text>
+          <Text style={styles.btnOutlineText}>Importar do fluxo</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={onResetDre} style={[styles.btn, styles.btnGhost, { flex: 1 }]}>
           <Icon name="rotate-ccw" size={16} color={colors.textSecondary} />
@@ -1012,7 +1012,7 @@ function DRETab({
         <Icon name="info" size={14} color={colors.primary} />
         <Text style={styles.dreHelperText}>
           Você pode editar qualquer valor deste resultado. Pra agilizar, use{' '}
-          <Text style={{ fontFamily: fontFamily.semiBold }}>Importar do Fluxo</Text>
+          <Text style={{ fontFamily: fontFamily.semiBold }}>Importar do fluxo</Text>
           {' '}(puxa a Receita Bruta automaticamente) ou ative{' '}
           <Text style={{ fontFamily: fontFamily.semiBold }}>Usar cadastro do Financeiro</Text>
           {' '}nas Despesas Fixas. Os valores em cinza mostram o % de cada item sobre a Receita Bruta.

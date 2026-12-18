@@ -31,10 +31,10 @@ export const deliveryHubStyles = StyleSheet.create({
     flexDirection: 'row', gap: 10, alignItems: 'flex-start',
     backgroundColor: colors.primary + '08',
     borderLeftWidth: 3, borderLeftColor: colors.primary,
-    padding: spacing.md, marginTop: spacing.sm, marginHorizontal: spacing.md,
+    padding: 12, marginTop: spacing.sm, marginHorizontal: spacing.md,
     borderRadius: borderRadius.md,
   },
-  heroInfoText: { flex: 1, fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.regular, lineHeight: 18 },
+  heroInfoText: { flex: 1, fontSize: 13, color: colors.text, fontFamily: fontFamily.regular, lineHeight: 18 },
 
   // Tabs (underline style)
   tabsRow: {
@@ -43,7 +43,7 @@ export const deliveryHubStyles = StyleSheet.create({
     marginTop: spacing.md, marginBottom: spacing.sm,
   },
   tab: {
-    flex: 1, paddingVertical: spacing.md,
+    flex: 1, paddingVertical: 10,
     alignItems: 'center', flexDirection: 'row', gap: 6,
     borderBottomWidth: 2, borderBottomColor: 'transparent',
     justifyContent: 'center',
@@ -71,7 +71,7 @@ export const deliveryHubStyles = StyleSheet.create({
   },
   platHeader: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 12, paddingVertical: 8, minHeight: 48,
+    paddingHorizontal: 12, paddingVertical: 6, minHeight: 44,
   },
   // Área 9 — dot um pouco maior (10→14) pra equilibrar com texto, ainda discreto
   platDot: { width: 10, height: 10, borderRadius: 5, marginRight: spacing.sm },
@@ -91,8 +91,8 @@ export const deliveryHubStyles = StyleSheet.create({
   maisAjustesBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingVertical: 6 },
   maisAjustesText: { flexShrink: 1, fontSize: 13, color: colors.primary, fontFamily: fontFamily.semiBold },
   platFieldsRow: { flexDirection: 'column', gap: 6 },
-  platField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  platFieldInput: { width: 96 },
+  platField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  platFieldInput: { width: 88 },
   // Auditoria 12/2026: aviso da plataforma e ajuda curta dos campos.
   platAviso: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: 6 },
   platAjuda: { fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: -2 },
@@ -102,8 +102,8 @@ export const deliveryHubStyles = StyleSheet.create({
     backgroundColor: colors.inputBg, borderRadius: borderRadius.sm,
     // Área 9 — fontSize fonts.body (15) mantido; iOS Safari zoom é coberto pelo
     // CSS global em mobileWebFixes.js (16px mínimo). Altura 40→44 pra toque maior.
-    padding: 10, fontSize: fonts.body, fontFamily: fontFamily.regular, color: colors.text,
-    borderWidth: 1, borderColor: colors.border, height: 40,
+    paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text,
+    borderWidth: 1, borderColor: colors.border, height: 36,
   },
   deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md, alignSelf: 'flex-start' },
   deleteBtnText: { fontSize: 12, color: colors.error, fontFamily: fontFamily.medium },
@@ -111,7 +111,7 @@ export const deliveryHubStyles = StyleSheet.create({
   // Add platform
   addPlatCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md,
-    padding: spacing.md, marginTop: spacing.sm,
+    padding: 12, marginTop: spacing.sm,
     borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed',
   },
   addPlatTitle: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: spacing.sm },

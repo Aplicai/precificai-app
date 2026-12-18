@@ -790,7 +790,7 @@ export default function PreparoFormScreen({ route, navigation }) {
         <SomenteLeituraFaixa />
 
         {/* Bloco 1 — Dados do Preparo */}
-        <Card title="Dados da Receita base">
+        <Card title="Dados da receita base">
           <InputField
             label="Nome da receita base"
             value={form.nome}
@@ -941,7 +941,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                     <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{unidade}</Text>
                     <Text style={[styles.ingCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(custo)}</Text>
                     <TouchableOpacity onPress={(e) => { e.stopPropagation && e.stopPropagation(); removerIngrediente(idx); }} style={styles.ingRemoveBtn} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || mp?.nome || 'ingrediente'} da receita`}>
-                      <Text style={styles.ingRemoveText}>✕</Text>
+                      <Icon name="x" size={14} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
                   </TouchableOpacity>
                 );
@@ -980,7 +980,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                       accessibilityRole="button"
                       accessibilityLabel={`Tirar ${live?.nome || sp.sub_nome || 'receita base'} da receita`}
                     >
-                      <Text style={styles.ingRemoveText}>✕</Text>
+                      <Icon name="x" size={14} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
                   </View>
                 );
@@ -1122,7 +1122,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                         accessibilityRole="button"
                         accessibilityLabel={`Tirar ${pe.nome || 'embalagem'} da receita`}
                       >
-                        <Text style={styles.ingRemoveText}>✕</Text>
+                        <Icon name="x" size={14} color={colors.textSecondary} duotone={false} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -1133,7 +1133,7 @@ export default function PreparoFormScreen({ route, navigation }) {
         </Card>
 
             <InputField
-              label="Modo de Preparo"
+              label="Modo de preparo"
               value={form.modo_preparo}
               onChangeText={(v) => setForm(p => ({ ...p, modo_preparo: v }))}
               placeholder="Descreva o passo a passo..."
@@ -1380,7 +1380,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                     setCatPickerVisible(false);
                     loadCategorias();
                   }}>
-                    <Text style={styles.modalSaveText}>Criar e Selecionar</Text>
+                    <Text style={styles.modalSaveText}>Criar e selecionar</Text>
                   </TouchableOpacity>
                 </View>
               </>

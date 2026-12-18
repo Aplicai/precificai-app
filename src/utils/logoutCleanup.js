@@ -19,6 +19,10 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   'reopenPreparoFormAfterEdit',
   // Preferências da conta guardadas no aparelho.
   'segmento_negocio',
+  // Tour 6 (C02): segmento e receitas base anotadas na Entrada (chaves antigas,
+  // sem user_id; o segmento agora é salvo por conta).
+  'entrada_segmento',
+  'entrada_bases_anotadas',
   // Onboarding v2: flags do aparelho, não da conta. Sem limpar, a 2ª conta no
   // mesmo navegador pulava a Entrada.
   'entrada_adiada',

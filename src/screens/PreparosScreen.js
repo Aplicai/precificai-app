@@ -197,12 +197,14 @@ export default function PreparosScreen({ navigation }) {
   // Só leitura: criar/duplicar/editar abre a assinatura (exigirEscrita).
   // Nome que já vem no "Nova receita base" (deep-link da Entrada).
   const [nomeNovo, setNomeNovo] = useState(null);
+  // Tour 6 (B05): ingredientes e rendimento que a IA montou ("Criar como receita base").
+  const [prefillNovo, setPrefillNovo] = useState(null);
   function abrirCriacao() {
     if (!exigirEscrita()) return;
     setEditingId(null);
     setShowCreateModal(true);
   }
-  function abrirEdicao(id) { setNomeNovo(null); setEditingId(id); setShowCreateModal(true); }
+  function abrirEdicao(id) { setNomeNovo(null); setPrefillNovo(null); setEditingId(id); setShowCreateModal(true); }
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -312,10 +314,13 @@ export default function PreparosScreen({ navigation }) {
       // fechar sem salvar volta para lá.
       voltarAoCancelarRef.current = currentRoute?.params?.voltarAoCancelar || null;
       salvouRef.current = false;
-      try { navigation.setParams({ abrirNovoPreparo: undefined, voltarAoCancelar: undefined }); } catch {}
+      const itensIniciais = currentRoute?.params?.itensIniciais;
+      const rendeInicial = currentRoute?.params?.rendeInicial;
+      try { navigation.setParams({ abrirNovoPreparo: undefined, voltarAoCancelar: undefined, itensIniciais: undefined, rendeInicial: undefined }); } catch {}
       // Rodada 3: a Entrada manda o nome ("Massa de brigadeiro") quando o
       // pedido é uma receita base; o modal já abre com ele.
       setNomeNovo(typeof novo === 'string' ? novo : null);
+      setPrefillNovo(Array.isArray(itensIniciais) && itensIniciais.length ? { itens: itensIniciais, rende: Number(rendeInicial) || 0 } : null);
       abrirCriacao();
     }
   }, [currentRoute?.params?.abrirNovoPreparo, navigation]);
@@ -1145,11 +1150,14 @@ export default function PreparosScreen({ navigation }) {
         mode="preparo"
         editId={editingId}
         nomeInicial={editingId ? null : nomeNovo}
+        itensIniciais={editingId ? null : prefillNovo?.itens || null}
+        rendimentoInicial={editingId ? null : prefillNovo?.rende || null}
         defaultCategoriaId={filtroCategoria}
         onClose={async () => {
           setShowCreateModal(false);
           setEditingId(null);
           setNomeNovo(null);
+          setPrefillNovo(null);
           const voltarPara = voltarAoCancelarRef.current;
           voltarAoCancelarRef.current = null;
           if (voltarPara && !salvouRef.current) {

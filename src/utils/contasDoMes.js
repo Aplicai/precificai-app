@@ -45,11 +45,20 @@ export function montarContasDoMes(despesas) {
   return { comuns, outras };
 }
 
+// Rodada 6 (H05): a taxa de app de delivery saiu daqui (fica na aba Delivery,
+// por plataforma). Quem já tinha gravado uma linha assim continua vendo ela em
+// "outras", com o valor e a lixeira; nada é apagado nem muda no cálculo.
 export const OUTROS_CUSTOS_POR_VENDA = [
+  { chave: 'servico', rotulo: 'Taxa de serviço', re: /taxa de servico|^servico$|garcom|gorjeta|10 ?%/ },
   { chave: 'comissao', rotulo: 'Comissão de vendedor', re: /comissao|vendedor|revendedor/ },
-  { chave: 'marketplace', rotulo: 'Taxa de aplicativo de entrega', re: /marketplace|ifood|i food|rappi|aiqfome|99 ?food|plataforma|delivery/ },
+  { chave: 'royalties', rotulo: 'Royalties da franquia', re: /royalt|franquia/ },
   { chave: 'antecipacao', rotulo: 'Antecipação do cartão', re: /antecipa/ },
 ];
+
+/** Linha gravada que parece taxa de app de delivery (aviso na folha). */
+export function pareceTaxaDelivery(descricao) {
+  return /marketplace|ifood|i food|rappi|aiqfome|99 ?food|plataforma|delivery|aplicativo de entrega/.test(normTexto(descricao));
+}
 
 /** Mesma ideia para "Outros custos por venda" (percentuais). */
 export function montarOutrosCustosPorVenda(despesas) {

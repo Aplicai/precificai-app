@@ -195,6 +195,7 @@ const DM_SANS_POR_PESO = {
   '700': 'DMSans-Bold', bold: 'DMSans-Bold',
   '800': 'DMSans-ExtraBold', '900': 'DMSans-ExtraBold',
 };
+const PESOS_NEGRITO = new Set(['700', 'bold', '800', '900']);
 try {
   const { Platform, StyleSheet } = require('react-native');
   if (Platform.OS === 'android') {
@@ -211,11 +212,22 @@ try {
         // Text dentro de Text herda a fonte do pai: não sobrescrever.
         const aninhado = Ancestral && Ancestral.$$typeof ? React.useContext(Ancestral) : false;
         let style = props && props.style;
-        if (!aninhado) try {
+        try {
           const plano = StyleSheet.flatten(style) || {};
-          if (!plano.fontFamily) {
-            const familia = DM_SANS_POR_PESO[String(plano.fontWeight || '400')] || 'DMSans-Regular';
-            style = [{ fontFamily: familia }, style];
+          const peso = String(plano.fontWeight || '400');
+          const familia = plano.fontFamily;
+          const dmSans = !familia || /^DMSans/.test(String(familia));
+          if (dmSans && PESOS_NEGRITO.has(peso)) {
+            // Tour 6 (A00/B12b/H47): fontWeight >= 700 junto com o DM Sans faz o
+            // Android procurar "DMSans-Bold_bold.ttf", não achar e cair no
+            // Roboto Bold (e a medida do texto erra, cortando a 2ª linha). O
+            // peso vai pela família; o fontWeight fica neutro.
+            const escolhida = (!familia || familia === 'DMSans-Regular' || familia === 'DMSans-Medium')
+              ? DM_SANS_POR_PESO[peso] : familia;
+            style = [style, { fontFamily: escolhida, fontWeight: 'normal' }];
+          } else if (!aninhado && !familia) {
+            // Text dentro de Text herda a fonte do pai: só o de fora ganha família.
+            style = [{ fontFamily: DM_SANS_POR_PESO[peso] || 'DMSans-Regular' }, style];
           }
         } catch (_) { /* mantém o estilo da tela */ }
         return React.createElement(Original, {

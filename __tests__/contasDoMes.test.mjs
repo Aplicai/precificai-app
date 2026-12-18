@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { montarContasDoMes, CONTAS_COMUNS, montarOutrosCustosPorVenda } from '../src/utils/contasDoMes.js';
+import { montarContasDoMes, CONTAS_COMUNS, montarOutrosCustosPorVenda, pareceTaxaDelivery } from '../src/utils/contasDoMes.js';
 
 test('contas comuns aparecem zeradas quando não há nada gravado', () => {
   const { comuns, outras } = montarContasDoMes([]);
@@ -36,5 +36,20 @@ test('outros custos por venda: comissão casa, desconhecido vira "outras"', () =
     { id: 2, descricao: 'Royalties', percentual: 0.02 },
   ]);
   assert.equal(comuns.find((c) => c.chave === 'comissao').percentual, 0.05);
-  assert.deepEqual(outras.map((d) => d.id), [2]);
+  assert.equal(comuns.find((c) => c.chave === 'royalties').percentual, 0.02);
+  assert.deepEqual(outras, []);
+});
+
+test('outros custos por venda: taxa de app de delivery já gravada continua visível em "outras"', () => {
+  const { comuns, outras } = montarOutrosCustosPorVenda([
+    { id: 1, descricao: 'Taxa de aplicativo de entrega', percentual: 0.27 },
+    { id: 2, descricao: 'Taxa de serviço', percentual: 0.1 },
+  ]);
+  assert.ok(!comuns.some((c) => c.chave === 'marketplace'));
+  assert.equal(comuns.find((c) => c.chave === 'servico').percentual, 0.1);
+  assert.deepEqual(outras.map((d) => d.id), [1]);
+  assert.equal(outras[0].percentual, 0.27);
+  assert.ok(pareceTaxaDelivery(outras[0].descricao));
+  assert.ok(pareceTaxaDelivery('iFood'));
+  assert.ok(!pareceTaxaDelivery('Royalties'));
 });

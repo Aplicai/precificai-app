@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
-import { formatCurrency, formatPercent, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
+import { formatCurrency, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
 import {
   calcTendenciaFaturamento, indiceDoMes, precoSugeridoProduto,
   selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos, partesDeCem,
@@ -17,6 +17,7 @@ import { custoDelivery, embalagemDeliveryDoProduto, extrairImpostoPercentual } f
 import EmptyState from '../components/EmptyState';
 import Loader from '../components/Loader';
 import usePersistedState from '../hooks/usePersistedState';
+import { custosDosCombos, combosComoLinhasRelatorio } from '../utils/combosCusto';
 import { openPrintableHTML } from '../utils/openPrintableHTML';
 
 // Paleta de cores para chips de categoria — espelha o padrão de ProdutosListScreen
@@ -210,6 +211,31 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         return { ...p, custoUn, precoVenda, lucro, margem, margemParaMeta: venda.margemParaMeta, margemReais: lucro, despFixasVal, despVarVal, perdasVal, precoSugerido };
       });
 
+      // Rodada 6 (pedido do F3): combos entram SÓ na lista "Preço de cada
+      // produto" (não nas médias do topo, para não contar o produto duas vezes).
+      // Mesma conta de custo do Ranking; lucro pela calcLucroVendaConfig.
+      let linhasCombos = [];
+      if (filtroCategoria === 'todas') {
+        try {
+          const [combos, comboItens, embs, mps, preps, dps, dpItens, adds] = await Promise.all([
+            db.getAllAsync('SELECT * FROM delivery_combos'),
+            db.getAllAsync('SELECT * FROM delivery_combo_itens'),
+            db.getAllAsync('SELECT id, preco_unitario FROM embalagens').catch(() => []),
+            db.getAllAsync('SELECT id, preco_por_kg, unidade_medida FROM materias_primas').catch(() => []),
+            db.getAllAsync('SELECT id, custo_por_kg, unidade_medida FROM preparos').catch(() => []),
+            db.getAllAsync('SELECT * FROM delivery_produtos').catch(() => []),
+            db.getAllAsync('SELECT * FROM delivery_produto_itens').catch(() => []),
+            db.getAllAsync('SELECT id, custo FROM delivery_adicionais').catch(() => []),
+          ]);
+          const custos = custosDosCombos({
+            produtos: produtos.map((p) => ({ ...p, custoUnitario: p.custoUn })),
+            combos, comboItens, embalagens: embs, materias: mps, preparos: preps,
+            deliveryProdutos: dps, deliveryProdutoItens: dpItens, adicionais: adds,
+          });
+          linhasCombos = combosComoLinhasRelatorio(custos, pricingConfig);
+        } catch (e) { /* sem combos: relatório segue só com produtos */ }
+      }
+
       // Load delivery data — preços salvos por produto × plataforma e as
       // plataformas ativas (comissão = delivery_config.taxa_plataforma + ...).
       // Antes lia delivery_produtos (produtos SÓ de delivery, sem produto_id,
@@ -355,10 +381,11 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       // --- Sessão 28.8 — Precificação detalhada por produto ---
       // Para cada produto: nome, CMV (custo unitário), preço venda, lucro,
       // margem %, markup. Ordenado por nome para fácil consulta.
-      const precificacao = [...produtosComPreco]
+      const precificacao = [...produtosComPreco, ...linhasCombos]
         .sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || '')))
         .map(p => ({
           id: p.id,
+          isCombo: !!p.isCombo,
           nome: p.nome,
           categoria_id: p.categoria_id,
           cmv: p.custoUn,                       // custo dos ingredientes/preparos/embalagens
@@ -799,32 +826,61 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         />
       )}
 
-      {/* UX 16/12/2026: UM resumo no topo (frase + número). O detalhe vem
-          depois, recolhido. O "ponto de equilíbrio" virou a 2ª linha daqui. */}
-      {data.resumo && (
+      {/* Rodada 6 (H20): 3 mini-caixas lado a lado (rótulo curto em cima,
+          valor embaixo, fundos claros diferentes) e, logo abaixo, a lista
+          "Para onde vai o dinheiro" com barras finas. Sem frase longa. */}
+      {(data.resumo || data.pontoEquilibrio) && (
         <View style={styles.hero}>
-          {/* Mesma régua da Home: "de cada R$ 100". */}
-          <Text style={styles.heroLabel}>De cada R$ 100 que você vende</Text>
-          <Text style={[styles.heroValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
-            {`${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${data.resumo.lucro}`}
-          </Text>
-          {data.pontoEquilibrio && (
-            <Text style={styles.heroHint}>
-              Para não ter prejuízo, venda pelo menos{' '}
-              <Text style={styles.strong}>{formatCurrency(data.pontoEquilibrio.valorDiario).replace(' ', '\u00A0')}</Text> por dia
-              {data.pontoEquilibrio.qtdMedia > 0
-                ? `, cerca de ${data.pontoEquilibrio.qtdMedia} unidades somando todos os produtos.`
-                : '.'}
-            </Text>
+          <View style={styles.miniRow}>
+            {data.resumo && (
+              <View style={[styles.miniBox, { backgroundColor: (data.resumo.lucroPositivo ? colors.success : colors.error) + '14' }]}>
+                <Text style={styles.miniLabel} numberOfLines={2}>{data.resumo.lucroPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100'}</Text>
+                <Text style={[styles.miniValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>R$ {data.resumo.lucro}</Text>
+              </View>
+            )}
+            {data.pontoEquilibrio && (
+              <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>
+                <Text style={styles.miniLabel} numberOfLines={2}>Para não ter prejuízo</Text>
+                <Text style={styles.miniValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {formatCurrency(Math.ceil(data.pontoEquilibrio.valorDiario)).replace(/,00$/, '')}
+                  <Text style={styles.miniUnit}>/dia</Text>
+                </Text>
+              </View>
+            )}
+            {data.resumo && data.resumo.fatMedio > 0 && (
+              <View style={[styles.miniBox, { backgroundColor: colors.coral + '1A' }]}>
+                <Text style={styles.miniLabel} numberOfLines={2}>{data.resumo.percLucro >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
+                <Text style={[styles.miniValue, data.resumo.percLucro < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {formatCurrency(Math.round(Math.abs(data.resumo.fatMedio * data.resumo.percLucro))).replace(/,00$/, '')}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {data.resumo && (
+            <>
+              <Text style={styles.breakdownTitle}>Para onde vai o dinheiro</Text>
+              <Text style={styles.mutedText}>A cada R$ 100 vendidos, na média dos seus produtos</Text>
+              <View style={styles.breakdownList}>
+                {[
+                  { rotulo: 'Ingredientes e embalagens', valor: data.resumo.ingredientes, cor: colors.coral },
+                  { rotulo: 'Contas do mês e seu salário', valor: data.resumo.fixas, cor: colors.accent },
+                  { rotulo: 'Taxas de cada venda', valor: data.resumo.variaveis, cor: colors.purple },
+                  { rotulo: data.resumo.lucroPositivo ? 'Lucro do negócio' : 'Prejuízo', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
+                ].map((l) => (
+                  <View key={l.rotulo}>
+                    <View style={styles.breakdownItem}>
+                      <Text style={styles.breakdownText} numberOfLines={1}>{l.rotulo}</Text>
+                      <Text style={[styles.strong, styles.breakdownValor, l.cor === colors.success || l.cor === colors.error ? { color: l.cor } : null]}>R$ {l.valor}</Text>
+                    </View>
+                    <View style={styles.breakdownTrack}>
+                      <View style={{ width: `${Math.min(100, Math.max(0, Number(l.valor) || 0))}%`, height: '100%', backgroundColor: l.cor, borderRadius: 2 }} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </>
           )}
-        </View>
-      )}
-      {!data.resumo && data.pontoEquilibrio && (
-        <View style={styles.hero}>
-          <Text style={styles.heroHint}>
-            Para não ter prejuízo, venda pelo menos{' '}
-            <Text style={styles.strong}>{formatCurrency(data.pontoEquilibrio.valorDiario)}</Text> por dia.
-          </Text>
         </View>
       )}
 
@@ -925,145 +981,42 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
       {/* ── Detalhes (recolhidos) ─────────────────────────────────────── */}
 
-      {data.resumo && (
-        <SecaoRecolhivel titulo="Para onde vai o dinheiro" icone="pie-chart">
-          <Text style={styles.mutedText}>Média de todos os seus produtos, a cada R$ 100 vendidos.</Text>
-          {/* Rodada 5 (H18): lista curta com barras finas (de cada R$ 100). */}
-          <View style={styles.breakdownList}>
-            {[
-              { rotulo: 'Ingredientes e embalagens', valor: data.resumo.ingredientes, cor: colors.coral },
-              { rotulo: 'Contas do mês e seu salário', valor: data.resumo.fixas, cor: colors.accent },
-              { rotulo: 'Taxas de cada venda', valor: data.resumo.variaveis, cor: colors.purple },
-              { rotulo: data.resumo.lucroPositivo ? 'Lucro do negócio' : 'Prejuízo', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
-            ].map((l) => (
-              <View key={l.rotulo}>
-                <View style={styles.breakdownItem}>
-                  <Text style={styles.breakdownText}>{l.rotulo}</Text>
-                  <Text style={[styles.strong, styles.breakdownValor, l.cor === colors.success || l.cor === colors.error ? { color: l.cor } : null]}>R$ {l.valor}</Text>
-                </View>
-                <View style={styles.breakdownTrack}>
-                  <View style={{ width: `${Math.min(100, Math.max(0, Number(l.valor) || 0))}%`, height: '100%', backgroundColor: l.cor, borderRadius: 2 }} />
-                </View>
-              </View>
-            ))}
-          </View>
-
-          {/* Pie Chart */}
-          {Platform.OS === 'web' && (() => {
-            const slices = [
-              { label: 'Ingredientes', color: colors.coral, pct: data.resumo.percIng },
-              { label: 'Fixas', color: colors.accent, pct: data.resumo.percFixas },
-              { label: 'Variáveis', color: colors.purple, pct: data.resumo.percVar },
-              { label: data.resumo.lucroPositivo ? 'Lucro' : 'Prejuízo', color: data.resumo.lucroPositivo ? colors.success : colors.error, pct: Math.abs(data.resumo.percLucro) },
-            ];
-            // Calculate label positions (angle midpoint of each slice)
-            let cumAngle = 0;
-            const labelPositions = slices.map(s => {
-              const midAngle = cumAngle + (s.pct * 360) / 2;
-              cumAngle += s.pct * 360;
-              const rad = (midAngle - 90) * Math.PI / 180;
-              const r = 55; // radius for label placement
-              return { x: 90 + r * Math.cos(rad), y: 90 + r * Math.sin(rad), pctStr: formatNumberBR(s.pct * 100, 1) };
-            });
-            return (
-              <View style={styles.chartContainer}>
-                <View style={{ position: 'relative', width: 180, height: 180 }}>
-                  <View
-                    style={[styles.pieChart, {
-                      width: 180, height: 180, borderRadius: 90,
-                      backgroundImage: `conic-gradient(${colors.coral} 0deg ${data.resumo.percIng * 360}deg, ${colors.accent} ${data.resumo.percIng * 360}deg ${(data.resumo.percIng + data.resumo.percFixas) * 360}deg, ${colors.purple} ${(data.resumo.percIng + data.resumo.percFixas) * 360}deg ${(data.resumo.percIng + data.resumo.percFixas + data.resumo.percVar) * 360}deg, ${data.resumo.lucroPositivo ? colors.success : colors.error} ${(data.resumo.percIng + data.resumo.percFixas + data.resumo.percVar) * 360}deg 360deg)`,
-                    }]}
-                  />
-                  {slices.map((s, i) => s.pct >= 0.04 && (
-                    <View key={i} style={{ position: 'absolute', left: labelPositions[i].x - 18, top: labelPositions[i].y - 8, width: 36, alignItems: 'center' }}>
-                      <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }}>
-                        {labelPositions[i].pctStr}%
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-                {data.resumo.fatMedio > 0 && (
-                  <Text style={styles.chartCaption}>
-                    Base: você vende em média {formatCurrency(data.resumo.fatMedio)} por mês
-                  </Text>
-                )}
-              </View>
-            );
-          })()}
-        </SecaoRecolhivel>
-      )}
-
       {/* Sessão 28.8 — Precificação detalhada por produto */}
       {data.precificacao && data.precificacao.length > 0 && (
         <SecaoRecolhivel titulo={`Preço de cada produto (${data.precificacao.length})`} icone="tag">
-          <Text style={styles.mutedText}>Toque num produto para editar.</Text>
-
-          {/* Cabeçalho da tabela (só desktop) */}
-          {Platform.OS === 'web' && (
-            <View style={styles.precHeader}>
-              <Text style={[styles.precHeaderText, { flex: 2 }]}>Produto</Text>
-              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Ingredientes e embalagem</Text>
-              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Preço</Text>
-              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Lucro</Text>
-              <Text style={[styles.precHeaderText, { flex: 0.8, textAlign: 'right' }]}>Lucro %</Text>
-            </View>
-          )}
-
+          {/* Rodada 6 (H21): lista simples, uma linha de ~48 por produto:
+              nome | preço | lucro por unidade. Toque abre o produto. */}
+          <View style={styles.precHeader}>
+            <Text style={[styles.precHeaderText, { flex: 1 }]}>Produto</Text>
+            <Text style={[styles.precHeaderText, styles.precColPreco]}>Preço</Text>
+            <Text style={[styles.precHeaderText, styles.precColLucro]}>Lucro/un.</Text>
+            <View style={{ width: 16 }} />
+          </View>
           {data.precificacao.map((p, idx) => {
             const margemPos = !isMargemBaixa(p.margemParaMeta ?? p.margem, data.margemMeta);
             const margemAlerta = !margemPos && p.margem >= 0;
             const corMargem = margemPos ? colors.success : margemAlerta ? colors.warning : colors.error;
-
-            // Layout desktop: linha de tabela
-            if (Platform.OS === 'web') {
-              return (
-                <TouchableOpacity
-                  key={p.id}
-                  style={[styles.precRow, idx % 2 === 0 && styles.precRowEven]}
-                  activeOpacity={0.7}
-                  onPress={() => abrirProduto(p.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Editar ${p.nome}`}
-                >
-                  {/* Sessão 28.47 — bug #7: title=p.nome pra mostrar nome completo no hover (web). */}
-                  <Text
-                    style={[styles.precCell, { flex: 2 }]}
-                    numberOfLines={1}
-                    {...(Platform.OS === 'web' ? { dataSet: { tooltip: p.nome }, title: p.nome } : {})}
-                  >
-                    {p.nome}
-                  </Text>
-                  <Text style={[styles.precCell, { flex: 1, textAlign: 'right' }]}>{formatCurrency(p.cmv)}</Text>
-                  <Text style={[styles.precCell, { flex: 1, textAlign: 'right' }]}>{formatCurrency(p.precoVenda)}</Text>
-                  <Text style={[styles.precCell, { flex: 1, textAlign: 'right', color: p.lucro >= 0 ? colors.success : colors.error }]}>{formatCurrency(p.lucro)}</Text>
-                  <Text style={[styles.precCell, { flex: 0.8, textAlign: 'right', color: corMargem }]}>{formatPercent(p.margem)}</Text>
-                </TouchableOpacity>
-              );
-            }
-            // Layout mobile: linha simples (sem caixa dentro da caixa)
             return (
               <TouchableOpacity
                 key={p.id}
-                style={[styles.precCardMobile, idx === 0 && { borderTopWidth: 0 }]}
+                style={[styles.precRow, idx === 0 && { borderTopWidth: 0 }]}
                 activeOpacity={0.7}
-                onPress={() => abrirProduto(p.id)}
+                onPress={() => (p.isCombo ? navigation.navigate('CombosScreen') : abrirProduto(p.id))}
                 accessibilityRole="button"
-                accessibilityLabel={`Editar ${p.nome}`}
+                accessibilityLabel={`Editar ${p.nome}: vende por ${formatCurrency(p.precoVenda)}, ${p.lucro >= 0 ? 'lucro' : 'perde'} ${formatCurrency(Math.abs(p.lucro))} por unidade`}
               >
-                {/* Rodada 4 (B42): um destaque por linha (o lucro em R$); o
-                    resto numa frase curta. Saíram o % e o "4,80× o custo". */}
-                <View style={styles.precCardHeader}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.precCardTitle} numberOfLines={1}>{p.nome}</Text>
-                    <Text style={styles.mutedText} numberOfLines={1}>
-                      Vende por {formatCurrency(p.precoVenda)}, custa {formatCurrency(p.cmv)}
-                    </Text>
-                  </View>
-                  <Text style={[styles.precCardItemValue, { color: p.lucro >= 0 ? corMargem : colors.error }]}>
-                    {p.lucro >= 0 ? `lucro ${formatCurrency(p.lucro)}` : `perde ${formatCurrency(Math.abs(p.lucro))}`}
-                  </Text>
-                  <Icon name="chevron-right" size={16} color={colors.textSecondary} />
-                </View>
+                <Text
+                  style={[styles.precCell, { flex: 1 }]}
+                  numberOfLines={1}
+                  {...(Platform.OS === 'web' ? { title: p.nome } : {})}
+                >
+                  {p.nome}
+                </Text>
+                <Text style={[styles.precCell, styles.precColPreco]} numberOfLines={1}>{formatCurrency(p.precoVenda)}</Text>
+                <Text style={[styles.precCell, styles.precColLucro, styles.precLucro, { color: p.lucro >= 0 ? corMargem : colors.error }]} numberOfLines={1}>
+                  {p.lucro >= 0 ? formatCurrency(p.lucro) : `−${formatCurrency(Math.abs(p.lucro))}`}
+                </Text>
+                <Icon name="chevron-right" size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             );
           })}
@@ -1077,6 +1030,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         const maxM = Math.max(...data.margemPorCategoria.map(c => Math.abs(c.margem))) || 1;
         return (
           <SecaoRecolhivel titulo="Lucro por categoria" icone="layers">
+            <Text style={[styles.mutedText, { marginBottom: 4 }]}>Lucro a cada R$ 100 vendidos</Text>
             {data.margemPorCategoria.map((c, i) => {
               const pct = (Math.abs(c.margem) / maxM) * 100;
               const positiva = c.margem >= 0;
@@ -1086,7 +1040,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                   <View style={styles.hbarTrack}>
                     <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: positiva ? colors.primary : colors.error }]} />
                   </View>
-                  <Text style={styles.hbarValue}>{formatPercent(c.margem)}</Text>
+                  <Text style={[styles.hbarValue, !positiva && { color: colors.error }]} numberOfLines={1}>{`${positiva ? '' : '−'}R$ ${Math.round(Math.abs(c.margem) * 100)}`}</Text>
                 </View>
               );
             })}
@@ -1174,57 +1128,33 @@ const styles = StyleSheet.create({
   // Sessão 28.8 — Tabela/cards de Precificação por Produto
   precHeader: {
     flexDirection: 'row',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 6,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    marginTop: spacing.sm,
   },
   precHeaderText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontSize: 12,
+    fontFamily: fontFamily.regular,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
   },
   precRow: {
     flexDirection: 'row',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
     alignItems: 'center',
-  },
-  precRowEven: {
-    backgroundColor: colors.background,
-  },
-  precCell: {
-    fontSize: 13,
-    fontFamily: fontFamily.regular,
-    color: colors.text,
-  },
-  // UX 16/12/2026: linha com divisória (antes: caixa dentro do card).
-  precCardMobile: {
-    paddingVertical: 8,
+    gap: 8,
+    minHeight: 48,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  precCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  precCardTitle: {
+  precCell: {
     fontSize: 14,
-    fontFamily: fontFamily.semiBold,
-    fontWeight: '600',
+    fontFamily: fontFamily.regular,
     color: colors.text,
   },
-  precCardItemValue: {
-    fontSize: 13,
-    fontFamily: fontFamily.medium,
-    color: colors.text,
-  },
+  precColPreco: { width: 76, textAlign: 'right' },
+  precColLucro: { width: 76, textAlign: 'right' },
+  precLucro: { fontFamily: fontFamily.semiBold, fontWeight: '600' },
   hbarRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1352,6 +1282,42 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
+  },
+  miniRow: { flexDirection: 'row', gap: 8 },
+  miniBox: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+  },
+  miniLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+  },
+  miniValue: {
+    fontSize: 17,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
+    color: colors.text,
+    marginTop: 4,
+  },
+  miniUnit: {
+    fontSize: 12,
+    fontFamily: fontFamily.regular,
+    fontWeight: '400',
+    color: colors.textSecondary,
+  },
+  breakdownTitle: {
+    fontSize: 15,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
+    color: colors.text,
+    marginTop: 14,
+    marginBottom: 2,
   },
   heroLabel: {
     fontSize: 13,

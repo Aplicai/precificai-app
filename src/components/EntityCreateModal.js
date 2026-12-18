@@ -154,6 +154,10 @@ export default function EntityCreateModal({
   // Rodada 3 (17/12/2026): nome que já vem preenchido ao criar (receita base
   // que a Entrada reconheceu: "Massa de brigadeiro").
   nomeInicial = null,
+  // Tour 6 (B05): receita base que a IA montou na Entrada: [{ materiaPrimaId,
+  // quantidade }] (quantidade na unidade do ingrediente) e o rendimento em g.
+  itensIniciais = null,
+  rendimentoInicial = null,
   // Rodada 3: "Montar com IA" no novo produto (abre a Entrada com o nome digitado).
   onMontarComIA = null,
 }) {
@@ -453,6 +457,24 @@ export default function EntityCreateModal({
       resetFormFields();
       if (nomeInicial) setNome(String(nomeInicial).slice(0, 80));
       setLoading(false);
+      // Tour 6 (B05): abre com os ingredientes e o rendimento da IA.
+      if (!isProduto && Array.isArray(itensIniciais) && itensIniciais.length) {
+        (async () => {
+          try {
+            const db = await getDatabase();
+            const rows = rowsOrThrow(await db.getAllAsync('SELECT * FROM materias_primas'));
+            const porId = new Map(rows.map((r) => [Number(r.id), r]));
+            const lista = itensIniciais
+              .map((i) => { const r = porId.get(Number(i?.materiaPrimaId)); return r ? buildItem('materia_prima', r, Number(i.quantidade) || null) : null; })
+              .filter(Boolean);
+            if (lista.length) setItens(lista);
+            if (Number(rendimentoInicial) > 0) {
+              setRendimentoTotalPrep(String(rendimentoInicial).replace('.', ','));
+              setUnidadeMedidaPrep('g');
+            }
+          } catch (_) { /* abre só com o nome */ }
+        })();
+      }
 
       // Sessão 28.19: restaura draft do AsyncStorage (se voltou de editar item)
       // — antes os itens digitados eram perdidos quando user clicava em editar
@@ -1098,7 +1120,7 @@ export default function EntityCreateModal({
         {itens.length === 0 && (
           <EmptyState
             compact
-            icon="package"
+            icon="apple"
             title={isProduto ? 'Nenhum item ainda' : 'Sem ingredientes'}
             description="Use a busca acima para adicionar."
           />
@@ -1286,7 +1308,7 @@ export default function EntityCreateModal({
           <View style={styles.resumo}>
             <View style={styles.resumoHeader}>
               <Icon name="dollar-sign" size={14} color={colors.primary} />
-              <Text style={styles.resumoTitle}>Para onde vai o preço</Text>
+              <Text style={styles.resumoTitle}>{isProduto ? 'Para onde vai o preço' : 'Quanto custa a receita'}</Text>
             </View>
             {isProduto ? (
               <>
@@ -1297,7 +1319,7 @@ export default function EntityCreateModal({
                   <View style={styles.analiseBox}>
                     {[
                       { k: 'ing', rotulo: custoEmbalagens > 0 ? 'Ingredientes e embalagem' : 'Ingredientes', valor: cmvUnitario },
-                      { k: 'fix', rotulo: 'Contas do mês', valor: despFixasValor },
+                      { k: 'fix', rotulo: 'Contas do mês e seu salário', valor: despFixasValor },
                       { k: 'var', rotulo: 'Taxas', valor: despVarValor },
                       { k: 'per', rotulo: 'Perdas', valor: perdasValor },
                     ].filter((l) => l.k === 'ing' || l.valor > 0).map((l) => (
@@ -2372,33 +2394,33 @@ export default function EntityCreateModal({
                   )}
                 </>
               ) : (
-                <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
-                  {/* Rodada 4: campo só de número na largura do conteúdo, unidade ao lado. */}
-                  <View style={{ width: compact.numberInputWidth + 12 }}>
-                    <InputField
-                      label="Rende"
-                      value={rendimentoTotalPrep}
-                      onChangeText={setRendimentoTotalPrep}
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.fieldLabel, { marginTop: 0, marginBottom: 6 }]}>Unidade</Text>
-                    <View style={[styles.unidadeChipsRow, { marginTop: 0 }]}>
-                      {[{ k: 'g', l: 'g', label: 'Unidade gramas' }, { k: 'ml', l: 'ml', label: 'Unidade mililitros' }, { k: 'un', l: 'un', label: 'Unidade unidades' }].map(u => (
-                        <TouchableOpacity
-                          key={u.k}
-                          style={[styles.unidadeChip, unidadeMedidaPrep === u.k && styles.unidadeChipActive]}
-                          onPress={() => setUnidadeMedidaPrep(u.k)}
-                          accessibilityRole="button"
-                          accessibilityLabel={u.label}
-                          accessibilityState={{ selected: unidadeMedidaPrep === u.k }}
-                        >
-                          <Text style={[styles.unidadeChipText, unidadeMedidaPrep === u.k && styles.unidadeChipTextActive]}>{u.l}</Text>
-                        </TouchableOpacity>
-                      ))}
+                <View style={{ marginTop: spacing.sm }}>
+                  {/* Rodada 6 (G08): "Rende [500] g ml un" numa linha só, campo
+                      estreito e chips da altura do campo (era rótulo + campo + rótulo). */}
+                  <Text style={[styles.fieldLabel, { marginTop: 0, marginBottom: 4 }]}>Quanto a receita rende</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 84 }}>
+                      <InputField
+                        value={rendimentoTotalPrep}
+                        onChangeText={setRendimentoTotalPrep}
+                        keyboardType="decimal-pad"
+                        placeholder="0"
+                        style={{ marginBottom: 0 }}
+                        inputStyle={{ textAlign: 'center' }}
+                      />
                     </View>
+                    {[{ k: 'g', l: 'g', label: 'Unidade gramas' }, { k: 'ml', l: 'ml', label: 'Unidade mililitros' }, { k: 'un', l: 'un', label: 'Unidade unidades' }].map(u => (
+                      <TouchableOpacity
+                        key={u.k}
+                        style={[styles.unidadeChip, { flex: 0, minWidth: 44, paddingHorizontal: 8 }, unidadeMedidaPrep === u.k && styles.unidadeChipActive]}
+                        onPress={() => setUnidadeMedidaPrep(u.k)}
+                        accessibilityRole="button"
+                        accessibilityLabel={u.label}
+                        accessibilityState={{ selected: unidadeMedidaPrep === u.k }}
+                      >
+                        <Text style={[styles.unidadeChipText, unidadeMedidaPrep === u.k && styles.unidadeChipTextActive]}>{u.l}</Text>
+                      </TouchableOpacity>
+                    ))}
                   </View>
                 </View>
               )}
@@ -2532,18 +2554,13 @@ export default function EntityCreateModal({
               disabled={saving}
               accessibilityRole="link"
               accessibilityLabel="Editar informações da ficha técnica"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.md, minHeight: 40, borderTopWidth: 1, borderTopColor: colors.border }}
             >
-              <Icon name="file-text" size={14} color={colors.primary} />
-              {/* Rodada 4: duas linhas em vez de uma cortada na direita. */}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small, lineHeight: 20 }}>
-                  Editar a ficha técnica
-                </Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17 }}>
-                  Modo de preparo, validade e como guardar
-                </Text>
-              </View>
+              <Icon name="file-text" size={14} color={colors.primary} duotone={false} />
+              {/* Rodada 6 (G08): uma linha só; a faixa mais baixa corta menos a lista. */}
+              <Text style={{ flex: 1, minWidth: 0, color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: 13 }} numberOfLines={1}>
+                Ficha técnica <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.regular, fontWeight: '400', fontSize: 12 }}>(preparo, validade, como guardar)</Text>
+              </Text>
               <Icon name="chevron-right" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           )}

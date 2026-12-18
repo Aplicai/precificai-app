@@ -46,51 +46,13 @@ export default function SobreScreen() {
           <Text style={styles.errorBannerText}>{linkError}</Text>
         </View>
       )}
-      {/* Rodada 5 (H39): sem a caixa verde-escura e sem texto de marketing.
-          Só o essencial: versão, contato, termos e créditos. */}
-      <View style={[styles.card, styles.versaoLinha]}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.appNome}>Precificaí</Text>
-          <Text style={styles.appDesc}>Calcula o custo e o preço dos seus produtos.</Text>
-        </View>
-        <View style={styles.versionBadge}>
-          <Text style={styles.versionText}>Versão {VERSION}</Text>
-        </View>
-      </View>
-
-      {/* Contato */}
+      {/* Rodada 6 (H39/H40): duas caixinhas curtas. Sem caixa verde-escura,
+          sem lista de funções e sem frase de marketing. */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Contato</Text>
-        {/* App instalado: sem link para o site (lá tem os planos; política das lojas). */}
-        {vendePeloSite() && (
-        <TouchableOpacity
-          style={styles.linkRow}
-          onPress={() => handleLink('https://www.precificaiapp.com')}
-          activeOpacity={0.6}
-          accessibilityRole="link"
-          accessibilityLabel="Abrir site www.precificaiapp.com"
-        >
-          <Icon name="globe" size={16} color={colors.primary} />
-          <Text style={styles.linkText}>www.precificaiapp.com</Text>
-          <Icon name="external-link" size={14} color={colors.disabled} />
-        </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={styles.linkRow}
-          onPress={() => handleLink('mailto:contato@precificaiapp.com')}
-          activeOpacity={0.6}
-          accessibilityRole="link"
-          accessibilityLabel="Enviar e-mail para contato@precificaiapp.com"
-        >
-          <Icon name="mail" size={16} color={colors.primary} />
-          <Text style={styles.linkText}>contato@precificaiapp.com</Text>
-          <Icon name="external-link" size={14} color={colors.disabled} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Legal links */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Termos e privacidade</Text>
+        <Text style={styles.cardTitle}>Sobre o Precificaí</Text>
+        <Text style={styles.texto}>
+          O Precificaí ajuda quem vende comida a saber quanto custa cada produto e quanto cobrar para ter lucro. Os preços são estimativas feitas com os dados que você coloca; para decisões grandes, vale conversar com um contador.
+        </Text>
         <TouchableOpacity
           style={styles.linkRow}
           onPress={() => navigation.navigate('Termos')}
@@ -103,7 +65,7 @@ export default function SobreScreen() {
           <Icon name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.linkRow}
+          style={[styles.linkRow, styles.linkRowUltima]}
           onPress={() => navigation.navigate('Privacidade')}
           activeOpacity={0.6}
           accessibilityRole="button"
@@ -113,20 +75,42 @@ export default function SobreScreen() {
           <Text style={styles.linkText}>Política de privacidade</Text>
           <Icon name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
-        <Text style={styles.creditos}>
-          Ícones: Streamline (streamlinehq.com), licença CC BY 4.0, e desenhos próprios do Precificaí.
-        </Text>
       </View>
 
-      {/* Legal */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Informações legais</Text>
-        <Text style={styles.legalText}>
-          © {new Date().getFullYear()} Precificaí. Todos os direitos reservados.
-        </Text>
-        <Text style={styles.legalText}>
-          Os cálculos e sugestões de preço são estimativas baseadas nos dados informados pelo usuário.
-          Recomendamos consultar um contador para decisões financeiras importantes.
+        <View style={styles.tituloLinha}>
+          <Text style={[styles.cardTitle, { flex: 1, marginBottom: 0 }]}>Contato e versão</Text>
+          <View style={styles.versionBadge}>
+            <Text style={styles.versionText}>Versão {VERSION}</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={[styles.linkRow, !vendePeloSite() && styles.linkRowUltima]}
+          onPress={() => handleLink('mailto:contato@precificaiapp.com')}
+          activeOpacity={0.6}
+          accessibilityRole="link"
+          accessibilityLabel="Enviar e-mail para contato@precificaiapp.com"
+        >
+          <Icon name="mail" size={16} color={colors.primary} />
+          <Text style={styles.linkText}>contato@precificaiapp.com</Text>
+          <Icon name="external-link" size={14} color={colors.disabled} />
+        </TouchableOpacity>
+        {/* App instalado: sem link para o site (lá tem os planos; política das lojas). */}
+        {vendePeloSite() && (
+          <TouchableOpacity
+            style={[styles.linkRow, styles.linkRowUltima]}
+            onPress={() => handleLink('https://www.precificaiapp.com')}
+            activeOpacity={0.6}
+            accessibilityRole="link"
+            accessibilityLabel="Abrir site www.precificaiapp.com"
+          >
+            <Icon name="globe" size={16} color={colors.primary} />
+            <Text style={styles.linkText}>www.precificaiapp.com</Text>
+            <Icon name="external-link" size={14} color={colors.disabled} />
+          </TouchableOpacity>
+        )}
+        <Text style={styles.creditos}>
+          © {new Date().getFullYear()} Precificaí. Ícones: Streamline (streamlinehq.com), licença CC BY 4.0, e desenhos próprios do Precificaí.
         </Text>
       </View>
     </ScrollView>
@@ -147,9 +131,8 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular, lineHeight: 18,
   },
 
-  versaoLinha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  appNome: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.text },
-  appDesc: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  tituloLinha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 2 },
+  texto: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: 4 },
   versionBadge: {
     backgroundColor: colors.primary + '0F', borderRadius: 12,
     paddingHorizontal: 10, paddingVertical: 4,
@@ -167,14 +150,10 @@ const styles = StyleSheet.create({
   },
   linkRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    minHeight: 44, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border + '40',
+    minHeight: 40, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border + '40',
   },
+  linkRowUltima: { borderBottomWidth: 0 },
   linkText: { flex: 1, fontSize: 14, fontFamily: fontFamily.medium, color: colors.primary },
   creditos: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 8 },
-
-  legalText: {
-    fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary,
-    lineHeight: 18, marginBottom: spacing.xs,
-  },
 
 });

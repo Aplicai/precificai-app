@@ -18,10 +18,10 @@ import { rowsOrThrow, countOrThrow } from '../database/dbResult';
  */
 export function montarStatusFinanceiro({ lucroOk, faturamentoOk, fixasOk, variaveisOk }) {
   const etapas = [
-    { key: 'faturamento', label: 'Faturamento mensal', done: !!faturamentoOk },
+    { key: 'faturamento', label: 'Vendas do mês', done: !!faturamentoOk },
     { key: 'fixas', label: 'Custos do mês', done: !!fixasOk },
     { key: 'variaveis', label: 'Custos por venda', done: !!variaveisOk },
-    { key: 'lucro', label: 'Margem de lucro', done: !!lucroOk },
+    { key: 'lucro', label: 'Lucro do negócio', done: !!lucroOk },
   ];
 
   const concluidas = etapas.filter(e => e.done).length;
@@ -33,8 +33,8 @@ export function montarStatusFinanceiro({ lucroOk, faturamentoOk, fixasOk, variav
 
 // Ordem e palavras de quem vende comida (não de contador).
 const NOMES_PENDENCIA = [
-  ['lucro', 'margem de lucro'],
-  ['faturamento', 'quanto entra por mês'],
+  ['lucro', 'lucro do negócio'],
+  ['faturamento', 'quanto o negócio vende por mês'],
   ['fixas', 'custos do mês'],
   ['variaveis', 'custos por venda'],
 ];

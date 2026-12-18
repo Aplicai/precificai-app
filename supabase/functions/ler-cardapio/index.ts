@@ -36,8 +36,8 @@ const TIPO = 'cardapio';
 const MAX_POR_CONTA = 5;
 const MAX_PROJETO = 200;
 // O app desiste em 45 s. Imagem demora mais que texto: 25 s por tentativa.
-const PRAZO_TOTAL_MS = 40000;
-const PRAZO_TENTATIVA_MS = 25000;
+const PRAZO_TOTAL_MS = 55000;
+const PRAZO_TENTATIVA_MS = 30000;
 const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_CORPO = 6_000_000;
 
@@ -147,10 +147,16 @@ serve(async (req) => {
 
   const chave = Deno.env.get('GEMINI_API_KEY');
   if (!chave) { console.error('[ler-cardapio] sem GEMINI_API_KEY'); return json({ ok: false, error: 'ia' }, 502, req); }
-  const modelos = [
+  // Quando o Google está sobrecarregado (503) os modelos "lite" caem juntos;
+  // por isso a fila termina em modelos "flash" cheios, que ficam em outra fila.
+  // Se sobrar tempo, dá uma segunda volta (o 503 costuma passar em segundos).
+  const base = [
     Deno.env.get('GEMINI_MODEL_LEITURA') || Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
     Deno.env.get('GEMINI_MODEL_RESERVA') || 'gemini-flash-lite-latest',
-  ];
+    'gemini-flash-latest',
+    'gemini-3.5-flash',
+  ].filter((m, i, a) => m && a.indexOf(m) === i);
+  const modelos = [...base, ...base];
 
   // Cota só para e-mail confirmado (conta de teste descartável não gasta a
   // cota do projeto). Login Google já vem confirmado.
@@ -175,9 +181,11 @@ serve(async (req) => {
   // Devolve a cota só se TODAS as tentativas falharam do lado do Google
   // (5xx, 429, prazo, rede). Resposta 200 inútil ou 4xx (arquivo ruim) conta.
   let falhaDoGoogle = true;
+  const trilha: Array<{ modelo: string; status: number | string; ms: number }> = [];
   for (const modelo of modelos) {
     const resta = PRAZO_TOTAL_MS - (Date.now() - tReq);
     if (resta < 5000) break;
+    if (trilha.length >= base.length) await new Promise((ok) => setTimeout(ok, 600));
     const controle = new AbortController();
     const prazo = setTimeout(() => controle.abort(), Math.min(PRAZO_TENTATIVA_MS, resta));
     const t0 = Date.now();
@@ -187,6 +195,7 @@ serve(async (req) => {
       if (!r.ok) {
         if (!(r.status === 429 || r.status >= 500)) falhaDoGoogle = false;
         console.log(JSON.stringify({ ev: 'gemini', modelo, status: r.status, ms: Date.now() - t0 }));
+        trilha.push({ modelo, status: r.status, ms: Date.now() - t0 });
         continue;
       }
       const d = await r.json();
@@ -195,6 +204,7 @@ serve(async (req) => {
       let bruto: unknown = null;
       try { bruto = JSON.parse(textoIA); } catch (_) { bruto = null; }
       console.log(JSON.stringify({ ev: 'gemini', modelo, status: 200, ms: Date.now() - t0, ok: !!bruto }));
+      trilha.push({ modelo, status: bruto ? 200 : 'json_invalido', ms: Date.now() - t0 });
       falhaDoGoogle = false; // respondeu 200: o arquivo foi processado
       if (bruto && typeof bruto === 'object') {
         const { itens, nicho } = posCardapio(bruto);
@@ -203,6 +213,7 @@ serve(async (req) => {
       }
     } catch (e) {
       ultimoStatus = (e as Error)?.name === 'AbortError' ? 504 : 0;
+      trilha.push({ modelo, status: ultimoStatus || 'rede', ms: Date.now() - t0 });
       console.log(JSON.stringify({ ev: 'gemini', modelo, erro: (e as Error)?.name === 'AbortError' ? 'prazo' : (e as Error)?.message, ms: Date.now() - t0 }));
     } finally {
       clearTimeout(prazo);
@@ -213,5 +224,6 @@ serve(async (req) => {
     const dev = await admin.rpc('ia_uso_devolver', { p_tipo: TIPO, p_user_id: u.user.id });
     if (dev.error) console.error(`[${TIPO}] devolver`, dev.error.message);
   }
-  return json({ ok: false, error: ultimoStatus === 429 ? 'limite' : 'ia' }, ultimoStatus === 429 ? 429 : 502, req);
+  // `trilha` (modelo, status, ms) sem dados da pessoa: ajuda a ver no app/logs por que a IA falhou.
+  return json({ ok: false, error: ultimoStatus === 429 ? 'limite' : 'ia', trilha }, ultimoStatus === 429 ? 429 : 502, req);
 });

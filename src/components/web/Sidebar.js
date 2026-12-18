@@ -53,7 +53,7 @@ const NAV_SECTIONS = [
     label: 'Conta',
     items: [
       { key: 'config', label: 'Configurações', icon: 'settings', iconSet: 'feather', tab: 'Mais', screen: 'Configuracoes' },
-      { key: 'suporte', label: 'Suporte', icon: 'help-circle', iconSet: 'feather', tab: 'Mais', screen: 'Suporte' },
+      { key: 'suporte', label: 'Ajuda', icon: 'help-circle', iconSet: 'feather', tab: 'Mais', screen: 'Suporte' },
     ],
   },
 ];

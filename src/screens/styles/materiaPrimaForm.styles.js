@@ -15,7 +15,7 @@ export const materiaPrimaFormStyles = StyleSheet.create({
   // Rodada 4 (regra 5): cartão branco com borda em volta dos campos.
   formCard: {
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 14, padding: compact.cardPadding,
+    borderRadius: 12, padding: compact.cardPadding,
   },
   row: { flexDirection: 'row', gap: spacing.sm },
   catDot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
@@ -259,11 +259,11 @@ export const materiaPrimaFormStyles = StyleSheet.create({
   btnSaveEdit: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     alignSelf: 'center',
-    backgroundColor: colors.primary + '10', borderRadius: compact.radius,
-    borderWidth: 1, borderColor: colors.primary + '30',
-    minHeight: compact.buttonSecondaryHeight, paddingHorizontal: spacing.lg, marginTop: spacing.md,
+    // Rodada 6 (F02): botão cheio (o verde-claro parecia desligado).
+    alignSelf: 'stretch', backgroundColor: colors.primary, borderRadius: compact.radius,
+    minHeight: compact.buttonHeight, paddingHorizontal: spacing.lg, marginTop: spacing.md,
   },
-  btnSaveEditText: { color: colors.primary, fontWeight: '600', fontSize: fonts.small },
+  btnSaveEditText: { color: '#fff', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: compact.buttonFont },
   autoSaveInline: {
     alignItems: 'center', marginTop: spacing.xs,
   },
@@ -273,9 +273,9 @@ export const materiaPrimaFormStyles = StyleSheet.create({
   btnDelete: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#fff', borderWidth: 1, borderColor: colors.error + '40',
-    padding: spacing.xs + 4, borderRadius: borderRadius.sm, marginTop: spacing.sm,
+    minHeight: compact.buttonSecondaryHeight, paddingHorizontal: 12, borderRadius: compact.radius, marginTop: spacing.xs,
   },
-  btnDeleteText: { color: colors.error, fontWeight: '600', fontSize: fonts.small },
+  btnDeleteText: { color: colors.error, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: compact.buttonSecondaryFont },
 
   // Picker customizado — refinamento visual 09/09: label 13/500 sentence case,
   // input 44px, raio 10, borda 1px.

@@ -363,7 +363,7 @@ export function mensagemErroCardapio(codigo, motivo) {
     case 'vazio': return 'Não achei produtos nesse arquivo. Tente uma foto mais nítida ou escreva o produto.';
     // Rodada 5 (C04): rede/prazo ou IA fora do ar não é culpa do arquivo.
     case 'rede':
-    case 'ia': return 'A leitura do cardápio não terminou (internet lenta ou o serviço demorou). Toque em "Tentar de novo".';
+    case 'ia': return 'A leitura não terminou agora: o serviço de leitura está cheio ou a internet está lenta. Espere 1 minuto e toque em "Tentar de novo".';
     default: return 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.';
   }
 }
@@ -485,4 +485,65 @@ export function precoParaManter({ precoAtual, tamanho, nome, pedido, pesoPorcao 
     nomeFinal = /\([^()]*\)\s*$/.test(base) ? base.replace(/\([^()]*\)\s*$/, '(unidade)') : `${base} (unidade)`;
   }
   return { precoManter: conv ? conv.preco : null, nome: nomeFinal };
+}
+
+/**
+ * C09 (rodada 6): lista "Seus produtos do cardápio" depois de calcular um
+ * deles. Junta a lista de antes (ordem do cardápio), os produtos que o banco
+ * diz que ainda estão sem receita e o produto que acabou de ganhar preço.
+ *  - anteriores: [{ produtoId, nome, preco, descricao?, precoCalculado? }]
+ *  - semReceita: produtos do banco sem receita [{ id, nome, preco_venda }]
+ *  - atual: { produtoId, nome, preco } (preço que ficou gravado) ou null
+ * Devolve [{ produtoId, nome, preco, descricao, semReceita, precoCalculado }].
+ */
+export function listaDoCardapioDepois({ anteriores = [], semReceita = [], atual = null } = {}) {
+  const semIds = new Set((Array.isArray(semReceita) ? semReceita : []).map((p) => Number(p?.id)).filter((x) => Number.isFinite(x)));
+  const out = [];
+  const vistos = new Set();
+  const atualId = Number(atual?.produtoId);
+  const por = (p) => {
+    const id = Number(p?.produtoId);
+    if (!Number.isFinite(id) || vistos.has(id)) return;
+    vistos.add(id);
+    const ehAtual = id === atualId;
+    const precoCalc = ehAtual && Number(atual?.preco) > 0 ? Number(atual.preco) : (Number(p.precoCalculado) > 0 ? Number(p.precoCalculado) : null);
+    out.push({
+      produtoId: id,
+      nome: p.nome || '',
+      preco: Number(p.preco) > 0 ? Number(p.preco) : null,
+      descricao: p.descricao || null,
+      semReceita: ehAtual ? false : semIds.has(id),
+      precoCalculado: precoCalc,
+    });
+  };
+  (Array.isArray(anteriores) ? anteriores : []).forEach(por);
+  if (Number.isFinite(atualId) && !vistos.has(atualId)) por({ produtoId: atualId, nome: atual?.nome, preco: null });
+  (Array.isArray(semReceita) ? semReceita : []).forEach((p) => por({ produtoId: p?.id, nome: p?.nome, preco: lerPreco(p?.preco_venda) }));
+  return out;
+}
+
+/**
+ * C10 (rodada 6): a descrição do item do cardápio diz o que vai nele?
+ * "Carne de sol desfiada com mandioca frita e queijo coalho" → true;
+ * "Prato-assinatura da casa e o que mais vende" → false. Na dúvida, false
+ * (a tela pergunta à pessoa em vez de a IA inventar a receita).
+ */
+const PALAVRAS_INGREDIENTE = [
+  'carne', 'frango', 'peixe', 'camarao', 'bacalhau', 'porco', 'suina', 'linguica', 'calabresa', 'bacon', 'presunto',
+  'queijo', 'mussarela', 'muçarela', 'catupiry', 'requeijao', 'parmesao', 'coalho', 'cheddar', 'ovo', 'ovos',
+  'arroz', 'feijao', 'mandioca', 'macaxeira', 'aipim', 'batata', 'farofa', 'farinha', 'massa', 'macarrao', 'pao',
+  'tomate', 'cebola', 'alho', 'pimentao', 'milho', 'ervilha', 'alface', 'rucula', 'cenoura', 'abobora', 'palmito', 'azeitona',
+  'molho', 'creme', 'nata', 'leite', 'manteiga', 'margarina', 'oleo', 'azeite',
+  'chocolate', 'cacau', 'acucar', 'doce de leite', 'leite condensado', 'brigadeiro', 'granulado', 'morango', 'banana',
+  'coco', 'maracuja', 'limao', 'abacaxi', 'uva', 'nutella', 'avela', 'amendoim', 'castanha', 'nozes', 'ninho',
+  'fermento', 'baunilha', 'canela', 'mel', 'goiabada', 'acai', 'granola', 'iogurte', 'sorvete', 'chantilly',
+];
+
+export function descricaoTemIngredientes(descricao) {
+  const t = norm(descricao);
+  if (t.length < 6) return false;
+  const achadas = PALAVRAS_INGREDIENTE.filter((w) => new RegExp(`(^|[^a-z])${norm(w)}s?([^a-z]|$)`).test(t));
+  if (achadas.length >= 2) return true;
+  // Uma palavra só conta quando a frase tem cara de lista ("com", vírgula, " e ").
+  return achadas.length === 1 && (String(descricao).includes(',') || / (com|e) /.test(` ${t} `));
 }

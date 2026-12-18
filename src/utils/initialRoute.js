@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSetupStatus } from './setupStatus';
-import { rotaInicialEntrada, temFinanceiro, CHAVE_ENTRADA_ADIADA } from './perfilSetup';
+import { rotaInicialEntrada, temFinanceiro, temNomeNoPerfil, CHAVE_ENTRADA_ADIADA } from './perfilSetup';
 import { estaSomenteLeitura } from './somenteLeitura';
 import { isDbErrorResult } from '../database/supabaseDb';
 
@@ -24,11 +24,12 @@ async function rotaPeloPerfil(db) {
     await AsyncStorage.setItem('onboarding_done', 'true');
     return 'MainTabs';
   }
-  const [fixas, vars, fat, comPreco] = await Promise.all([
+  const [fixas, vars, fat, comPreco, perfil] = await Promise.all([
     db.getAllAsync('SELECT id FROM despesas_fixas LIMIT 1'),
     db.getAllAsync('SELECT id FROM despesas_variaveis LIMIT 1'),
     db.getAllAsync('SELECT valor FROM faturamento_mensal'),
     db.getAllAsync('SELECT id FROM produtos WHERE preco_venda > 0 LIMIT 1'),
+    db.getAllAsync('SELECT nome_negocio FROM perfil LIMIT 1'),
   ]);
   if ([fixas, vars, fat, comPreco].some((r) => isDbErrorResult(r))) return null;
   let adiada = false;
@@ -57,7 +58,26 @@ async function rotaPeloPerfil(db) {
     financeiro: temFinanceiro({ fixas, vars, fat }),
     somenteLeitura,
     temProdutoComPreco: Array.isArray(comPreco) && comPreco.length > 0,
+    // Rodada 6: conta nova sem nome do negócio passa antes pela tela "Seu negócio".
+    // Leitura do perfil com erro = desconhecido: segue direto para a Entrada.
+    temNomeNegocio: isDbErrorResult(perfil) ? true : temNomeNoPerfil(perfil) !== false,
   });
+}
+
+/**
+ * Depois da tela "Seu negócio" (ProfileSetup): conta nova segue para a
+ * Entrada; conta que caiu ali por erro na abertura volta para o app.
+ * @returns {Promise<'Entrada'|'MainTabs'>}
+ */
+export async function rotaDepoisDoNegocio() {
+  try {
+    const { getDatabase } = require('../database/database');
+    const db = await getDatabase();
+    const r = await rotaPeloPerfil(db);
+    return r === 'MainTabs' ? 'MainTabs' : 'Entrada';
+  } catch (_) {
+    return 'Entrada';
+  }
 }
 
 // Uma vez por abertura do app: a Home não fica mandando para a Entrada.
@@ -88,7 +108,10 @@ export async function deveAbrirEntradaNaHome() {
   try {
     const { getDatabase } = require('../database/database');
     const db = await getDatabase();
-    return (await rotaPeloPerfil(db)) === 'Entrada';
+    // Sem nome do negócio a rota seria a tela "Seu negócio", que só existe na
+    // abertura do app; aqui (Home) segue para a Entrada como antes.
+    const r = await rotaPeloPerfil(db);
+    return r === 'Entrada' || r === 'ProfileSetup';
   } catch (_) {
     return false;
   }

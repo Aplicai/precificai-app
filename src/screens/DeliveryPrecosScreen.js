@@ -847,7 +847,7 @@ export default function DeliveryPrecosScreen() {
         title="Precificação Delivery"
         headerRight={
           <InfoTooltip
-            title="Preços de Delivery"
+            title="Preços de delivery"
             text="Para cada produto ou combo, veja o preço sugerido em cada plataforma ativa. Clique na categoria para expandir, depois no item para ver os detalhes por plataforma."
             examples={[
               'Sugerido = (lucro da venda direta + (custo + embalagem de entrega) × (1 + perdas) + contas do mês em R$ da venda direta + cupom, entrega e mensalidade por unidade) ÷ (1 − comissão − pagamento online − outras taxas − imposto)',

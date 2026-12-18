@@ -34,6 +34,22 @@ export function planosDaOferta(pacotes) {
   return { mensal, anual, economiaPct: economiaDoAnual(mensal?.valor, anual?.valor) };
 }
 
+/**
+ * Rodada 6 (H38): o preço como vantagem, com o valor REAL do plano por mês.
+ * R$ 29,90 / 30 dias = R$ 1,00 → "Menos de R$ 1 por dia..." só se for < R$ 1
+ * de verdade; senão diz o valor ("Cerca de R$ 1,50 por dia...").
+ * @param {number} valorMensal - preço mensal em R$
+ * @returns {string|null}
+ */
+export function fraseValorPorDia(valorMensal) {
+  const m = Number(valorMensal);
+  if (!(m > 0)) return null;
+  const porDia = m / 30;
+  if (porDia < 1) return 'Menos de R$ 1 por dia para nunca mais vender no prejuízo';
+  const txt = (Math.round(porDia * 100) / 100).toFixed(2).replace('.', ',');
+  return `Cerca de R$ ${txt} por dia para nunca mais vender no prejuízo`;
+}
+
 /** % que o anual economiza frente a 12 mensalidades (inteiro; null se não fizer sentido). */
 export function economiaDoAnual(mensal, anual) {
   const m = Number(mensal);

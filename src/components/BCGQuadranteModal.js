@@ -74,7 +74,7 @@ const QUADRANTES = {
       'Ex.: aquela sobremesa caseira que dá ótima margem mas quase ninguém pede.',
   },
   interrogacao: {
-    titulo: 'Mina de Ouro',
+    titulo: 'Mina de ouro',
     emoji: '',
     icon: 'trending-up',
     color: '#388E3C',

@@ -254,7 +254,7 @@ function HomeStack() {
         <Stack.Screen name="HomeMain" component={HomeScreen} options={{
           header: () => null, // Custom header rendered inside HomeScreen
         }} />
-        <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu perfil' }} />
+        <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Perfil do negócio' }} />
         <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} options={{ title: 'Configurações' }} />
         <Stack.Screen name="MargemBaixa" component={MargemBaixaScreen} options={{ title: 'Margem baixa' }} />
         <Stack.Screen name="ProdutoFormHome" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
@@ -489,7 +489,7 @@ function telasDasFerramentas(pular = []) {
       <Stack.Screen name="DeliveryProdutosScreen" component={DeliveryProdutosScreen} options={{ title: 'Produtos no delivery' }} />
       <Stack.Screen name="SimuladorLote" component={SimuladorLoteScreen} options={{ title: 'Simulador em lote' }} />
       <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} options={{ title: 'Configurações' }} />
-      <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu perfil' }} />
+      <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Perfil do negócio' }} />
       <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar preços' }} />
       {/* Rodada 4 (#7): Combos também na pilha do Mais. Sem isto, "Combos e kits"
           (Mais) e o atalho de Atualizar preços caíam na pilha de Produtos e a
@@ -506,7 +506,7 @@ function telasDasFerramentas(pular = []) {
       <Stack.Screen name="Sobre" component={SobreScreen} options={{ title: 'Sobre o app' }} />
       <Stack.Screen name="ContaSeguranca" component={ContaSegurancaScreen} options={{ title: 'Conta e segurança' }} />
       <Stack.Screen name="ExportPDF" component={ExportPDFScreen} options={{ title: 'Fichas técnicas' }} />
-      <Stack.Screen name="Suporte" component={SuporteScreen} options={{ title: 'Suporte' }} />
+      <Stack.Screen name="Suporte" component={SuporteScreen} options={{ title: 'Ajuda' }} />
       <Stack.Screen name="EntradaEstoque" component={EntradaEstoqueScreen} options={{ title: 'Entrada de estoque', presentation: 'transparentModal', headerShown: false }} />
       <Stack.Screen name="AjusteEstoque" component={AjusteEstoqueScreen} options={{ title: 'Ajuste de estoque', presentation: 'transparentModal', headerShown: false }} />
       <Stack.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
@@ -821,9 +821,9 @@ function AppContent() {
       {initialRoute === 'WelcomeTour' && (
         <RootStack.Screen name="WelcomeTour" component={WelcomeTourScreen} />
       )}
-      {initialRoute === 'ProfileSetup' && (
-        <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={comCabecalhoDaMarca({ title: 'Seu negócio' })} />
-      )}
+      {/* "Seu negócio" é a 1ª tela da conta nova (rodada 6): registrada sempre,
+          porque o fluxo pode chegar nela vindo de outra rota inicial. */}
+      <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={comCabecalhoDaMarca({ title: 'Seu negócio' })} />
       {/* Auditoria Play 12/2026: "Configuração do app" (Início) navega para
           'Onboarding' — a rota agora existe sempre (antes faltava quando a rota
           inicial era 'Entrada', e o toque não fazia nada). */}

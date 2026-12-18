@@ -176,7 +176,7 @@ export default function SuggestPriceModal({
                   <Text style={styles.sectionLabel}>Atenção</Text>
                   {result.alertas.map((a, i) => (
                     <View key={i} style={styles.alertaRow}>
-                      <Icon name="info" size={14} color={colors.warning} />
+                      <Icon name="info" size={14} color={colors.warningDark} />
                       <Text style={styles.alertaText}>{a}</Text>
                     </View>
                   ))}

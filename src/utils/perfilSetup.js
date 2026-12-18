@@ -82,11 +82,27 @@ export function temFinanceiro({ fixas, vars, fat } = {}) {
  * Senão MainTabs. A tela de perfil e o Preço rápido saem do caminho da conta
  * nova (continuam abertos pelo app). `rotaInicialDoPerfil` fica para quem a usa.
  *
- * @returns {'Entrada'|'MainTabs'}
+ * Rodada 6 (18/12/2026): a conta nova sem nome do negócio passa antes pela
+ * tela "Seu negócio" (ProfileSetup), que grava o perfil e segue para a
+ * Entrada. `temNomeNegocio` desconhecido (leitura falhou) = true: não prende
+ * ninguém nessa tela.
+ *
+ * @returns {'Entrada'|'ProfileSetup'|'MainTabs'}
  */
-export function rotaInicialEntrada({ temIngredientes, entradaConcluida, adiada = false, financeiro = false, somenteLeitura = false, temProdutoComPreco = false }) {
+export function rotaInicialEntrada({ temIngredientes, entradaConcluida, adiada = false, financeiro = false, somenteLeitura = false, temProdutoComPreco = false, temNomeNegocio = true }) {
   // Rodada 3 (17/12/2026): quem já tem produto com preço (ex.: cardápio
   // importado) também começa pelo app.
   if (temIngredientes || temProdutoComPreco || entradaConcluida || adiada || financeiro || somenteLeitura) return 'MainTabs';
-  return 'Entrada';
+  return temNomeNegocio === false ? 'ProfileSetup' : 'Entrada';
+}
+
+/** Nome do negócio preenchido no perfil? null quando a leitura falhou (desconhecido). */
+export function temNomeNoPerfil(rows) {
+  if (!Array.isArray(rows)) return null;
+  return !!norm(rows[0]?.nome_negocio);
+}
+
+/** Campos da tela "Seu negócio": só o nome do negócio é obrigatório. */
+export function negocioSetupValido({ nomeNegocio } = {}) {
+  return norm(nomeNegocio).length >= 2;
 }

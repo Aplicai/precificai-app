@@ -48,7 +48,7 @@ const MSG_ERRO = {
   erro: 'Algo deu errado. Tente de novo.',
 };
 
-const ROTULO_TIPO = { criar_ingrediente: 'Criar ingrediente', criar_embalagem: 'Criar embalagem', ignorar: 'Ignorar' };
+const ROTULO_TIPO = { criar_ingrediente: 'Novo ingrediente', criar_embalagem: 'Nova embalagem', ignorar: 'Deixar de fora' };
 
 const fmtQtd = (q, un) => `${formatDecimalBR(q)}\u00A0${unidadeDoApp(un)}`;
 const UNIDADES_EDITAR = ['g', 'kg', 'ml', 'L', 'un'];
@@ -57,26 +57,29 @@ const variacaoAlta = (p) => !!(p && p.ok && p.pct != null && Math.abs(p.pct) > L
 
 /** Aviso curto embaixo do item, pelo motivo da ação inicial. */
 function dicaLinha(l) {
+  const plano = l.plano;
+  if (l.acao.tipo === 'atualizar' && variacaoAlta(plano)) return 'O preço mudou muito. Confira a quantidade.';
   if (l.acao.tipo !== 'ignorar') return null;
+  if (l.motivo === 'variacao') return 'O preço mudou muito. Confira a quantidade antes de atualizar.';
   if (l.motivo === 'unidade' && l.alvoSugerido) return `Unidade diferente de ${l.alvoSugerido.nome}. Ajuste a quantidade ou escolha outro.`;
-  if (l.motivo === 'novo') return 'Não está na sua lista.';
+  if (l.motivo === 'novo') return 'Ainda não está no seu cadastro.';
   if (l.motivo === 'nao_alimento') return 'Parece limpeza ou higiene.';
   if (l.motivo === 'sem_valor') return 'Sem valor na nota.';
   return null;
 }
 
-/** Texto do chip da ação de um item (plano = o do grupo, quando há itens somados). */
-function textoAcao(linha, plano) {
-  const a = linha.acao;
-  const p = plano || linha.plano;
-  const comPreco = (nome) => (p && p.ok && p.antigo != null
-    ? `${nome} (${textoAntesDepois(p.antigo, p.novoExato ?? p.novo)}, ${textoVariacao(p.pct)})`
-    : nome);
-  if (a.tipo === 'ignorar' && linha.motivo === 'variacao' && linha.alvoSugerido) {
-    return `Confira a quantidade: atualizar ${comPreco(linha.alvoSugerido.nome)}`;
-  }
-  if (a.tipo !== 'atualizar') return ROTULO_TIPO[a.tipo];
-  return `${variacaoAlta(p) ? 'Confira a quantidade. ' : ''}Atualizar: ${comPreco(a.alvo.nome)}`;
+/** Rodada 6 (F07): destino curto do item, num chip de uma linha. */
+const ROTULO_DESTINO = { criar_ingrediente: 'Novo ingrediente', criar_embalagem: 'Nova embalagem', ignorar: 'Fica de fora' };
+function textoDestino(l) {
+  if (l.acao.tipo === 'atualizar') return `Atualiza: ${l.acao.alvo.nome}`;
+  return ROTULO_DESTINO[l.acao.tipo] || 'Fica de fora';
+}
+
+/** "2026-12-10" → "10/12/2026"; outro formato passa como veio. */
+function dataBR(d) {
+  if (!d) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d);
 }
 
 function planoPara(it, alvo, mapas) {
@@ -229,6 +232,23 @@ export default function ImportarNotaScreen({ navigation }) {
     setBusca('');
   }
 
+  /** Ignorar / incluir de novo com um toque (volta para o destino que tinha). */
+  function alternarIgnorar(idx) {
+    const l = linhas[idx];
+    if (!l) return;
+    if (l.acao.tipo !== 'ignorar') {
+      setLinhas((ls) => ls.map((x, i) => (i === idx ? { ...x, acaoAntes: x.acao, planoAntes: x.plano, acao: { tipo: 'ignorar' }, plano: null, motivo: null } : x)));
+      return;
+    }
+    if (l.acaoAntes) {
+      setLinhas((ls) => ls.map((x, i) => (i === idx ? { ...x, acao: x.acaoAntes, plano: x.planoAntes, acaoAntes: null, planoAntes: null } : x)));
+      return;
+    }
+    if (l.alvoSugerido) { mudarAcao(idx, { tipo: 'atualizar', alvo: l.alvoSugerido }); return; }
+    setBusca('');
+    setPicker(idx);
+  }
+
   function abrirEditQtd(idx) {
     const l = linhas[idx];
     setEditQtd({ idx, texto: formatDecimalBR(l.it.qtdCompra), un: l.it.unidadeCompra });
@@ -274,6 +294,7 @@ export default function ImportarNotaScreen({ navigation }) {
 
   const ativos = linhas.filter((l) => l.acao.tipo !== 'ignorar');
   const nNovos = contarNovosParaCriar(linhas);
+  const totalNota = linhas.reduce((t, l) => t + (Number(l.it.valorPago) || 0), 0);
 
   // Itens que vão para o mesmo destino viram uma compra só (uma gravação, um histórico).
   const grupos = useMemo(() => agruparLinhasNota(linhas), [linhas]);
@@ -426,23 +447,50 @@ export default function ImportarNotaScreen({ navigation }) {
             contentContainerStyle={styles.conteudo}
             ListHeaderComponent={(
               <View style={[styles.coluna, { marginBottom: spacing.sm }]}>
-                <Text style={styles.texto}>
-                  {cabecalho.fornecedor ? `Compra em ${cabecalho.fornecedor}. ` : ''}
-                  {`${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'}. Na dúvida, o item fica em "Ignorar". Toque na ação para mudar.`}
-                </Text>
+                {/* Rodada 6 (F07): cabeçalho da compra num cartão só. */}
+                <View style={styles.cabecalho}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.cabFornecedor} numberOfLines={1}>{cabecalho.fornecedor || 'Nota de compra'}</Text>
+                    <Text style={styles.cabSub} numberOfLines={1}>
+                      {[dataBR(cabecalho.data), linhas.length === 1 ? '1 item' : `${linhas.length} itens`].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.cabSub}>Total</Text>
+                    <Text style={styles.cabTotal}>{formatCurrency(totalNota)}</Text>
+                  </View>
+                </View>
+                <Text style={styles.ajuda}>Toque no destino para trocar. Na dúvida, o item fica de fora.</Text>
                 {nNovos ? (
                   <TouchableOpacity style={styles.criarTodos} onPress={() => setLinhas((ls) => aplicarCriarTodos(ls))} accessibilityRole="button">
-                    <Icon name="plus-circle" size={16} color={colors.primary} />
-                    <Text style={styles.criarTodosTexto}>Criar todos os itens novos ({nNovos})</Text>
+                    <Icon name="plus" size={14} color={colors.primary} />
+                    <Text style={styles.criarTodosTexto}>Cadastrar os {nNovos === 1 ? '1 item novo' : `${nNovos} itens novos`}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
             )}
             renderItem={({ item: l, index }) => {
               const grupo = grupoDaLinha.get(l.key);
+              const plano = (grupo && grupo.plano) || l.plano;
+              const ignorado = l.acao.tipo === 'ignorar';
+              const mostraPreco = plano && plano.ok && plano.antigo != null
+                && (l.acao.tipo === 'atualizar' || (l.motivo === 'variacao' && l.alvoSugerido));
+              const pct = mostraPreco ? plano.pct : null;
+              const corPct = pct == null || Math.round(pct) === 0 ? colors.textSecondary : (pct < 0 ? colors.success : colors.error);
+              const alerta = l.motivo === 'variacao' || (l.acao.tipo === 'atualizar' && variacaoAlta(plano));
               return (
-              <View style={[styles.coluna, styles.linha]}>
-                <Text style={styles.itemNome}>{l.it.nomeLimpo}</Text>
+              <View style={[styles.coluna, styles.linha, ignorado && styles.linhaIgnorada]}>
+                <View style={styles.linhaTopo}>
+                  <Text style={[styles.itemNome, ignorado && { color: colors.textSecondary }]} numberOfLines={1}>{l.it.nomeLimpo}</Text>
+                  {editQtd && editQtd.idx === index ? null : (
+                    <TouchableOpacity onPress={() => abrirEditQtd(index)} accessibilityRole="button" accessibilityLabel={`Quantidade: ${fmtQtd(l.it.qtdCompra, l.it.unidadeCompra)}. Toque para corrigir`} style={styles.qtdLinha} hitSlop={{ top: 8, bottom: 8 }}>
+                      <Text style={styles.itemSub} numberOfLines={1}>
+                        <Text style={styles.qtdEditavel}>{fmtQtd(l.it.qtdCompra, l.it.unidadeCompra)}</Text>
+                        {' · '}{l.it.valorPago > 0 ? formatCurrency(l.it.valorPago) : 'sem valor'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
                 {editQtd && editQtd.idx === index ? (
                   <View style={styles.editQtd}>
                     <TextInput
@@ -468,44 +516,51 @@ export default function ImportarNotaScreen({ navigation }) {
                           <Text style={[styles.unChipTexto, editQtd.un === u && { color: '#fff' }]}>{unidadeDoApp(u)}</Text>
                         </Pressable>
                       ))}
+                      <TouchableOpacity onPress={aplicarEditQtd} style={styles.editQtdOk} accessibilityRole="button">
+                        <Text style={styles.editQtdOkTexto}>Pronto</Text>
+                      </TouchableOpacity>
                     </View>
-                    <TouchableOpacity onPress={aplicarEditQtd} style={styles.editQtdOk} accessibilityRole="button">
-                      <Text style={styles.editQtdOkTexto}>Pronto</Text>
-                    </TouchableOpacity>
                   </View>
-                ) : (
-                  <TouchableOpacity onPress={() => abrirEditQtd(index)} accessibilityRole="button" accessibilityLabel={`Quantidade: ${fmtQtd(l.it.qtdCompra, l.it.unidadeCompra)}. Toque para corrigir`} style={styles.qtdLinha}>
-                    <Text style={styles.itemSub} numberOfLines={1}>
-                      <Text style={styles.qtdEditavel}>{fmtQtd(l.it.qtdCompra, l.it.unidadeCompra)}</Text>
-                      {' · '}{l.it.valorPago > 0 ? formatCurrency(l.it.valorPago) : 'sem valor'}
-                    </Text>
-                    <Icon name="edit-2" size={12} color={colors.textSecondary} style={{ marginLeft: 6 }} />
+                ) : null}
+                <View style={styles.linhaDestino}>
+                  <Icon name="arrow-right" size={14} color={colors.textSecondary} />
+                  <TouchableOpacity
+                    style={[styles.chip, l.acao.tipo === 'atualizar' && styles.chipAtualizar, ignorado && styles.chipIgnorar, alerta && styles.chipAlerta]}
+                    onPress={() => { setBusca(''); setPicker(index); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Destino: ${textoDestino(l)}. Toque para trocar`}
+                  >
+                    <Text style={[styles.chipTexto, l.acao.tipo === 'atualizar' && { color: colors.primary }]} numberOfLines={1}>{textoDestino(l)}</Text>
+                    <Icon name="chevron-down" size={14} color={colors.textSecondary} style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
-                )}
-                <Text style={styles.itemNota} numberOfLines={1}>Na nota: {l.descricao}</Text>
-                {grupo ? <Text style={styles.somados}>{grupo.n} itens da nota somados</Text> : null}
+                  <TouchableOpacity
+                    onPress={() => alternarIgnorar(index)}
+                    style={styles.ignorarBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={ignorado ? `Incluir ${l.it.nomeLimpo}` : `Ignorar ${l.it.nomeLimpo}`}
+                  >
+                    <Text style={styles.ignorarTexto}>{ignorado ? 'Incluir' : 'Ignorar'}</Text>
+                  </TouchableOpacity>
+                </View>
+                {mostraPreco ? (
+                  <View style={styles.linhaPreco}>
+                    <Text style={styles.precoTexto} numberOfLines={1}>{textoAntesDepois(plano.antigo, plano.novoExato ?? plano.novo)}</Text>
+                    {pct != null ? (
+                      <View style={[styles.pctBadge, { backgroundColor: corPct + '1A' }]}>
+                        <Text style={[styles.pctTexto, { color: corPct }]}>{textoVariacao(pct)}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+                {grupo ? <Text style={styles.somados}>{grupo.n} linhas da nota somadas</Text> : null}
                 {dicaLinha(l) ? <Text style={styles.dica}>{dicaLinha(l)}</Text> : null}
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    l.acao.tipo === 'atualizar' && styles.chipAtualizar,
-                    l.acao.tipo === 'ignorar' && styles.chipIgnorar,
-                    (l.motivo === 'variacao' || (l.acao.tipo === 'atualizar' && variacaoAlta((grupo && grupo.plano) || l.plano))) && styles.chipAlerta,
-                  ]}
-                  onPress={() => { setBusca(''); setPicker(index); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${textoAcao(l, grupo && grupo.plano)}. Toque para mudar`}
-                >
-                  <Text style={[styles.chipTexto, l.acao.tipo === 'atualizar' && { color: colors.primary }]} numberOfLines={2}>{textoAcao(l, grupo && grupo.plano)}</Text>
-                  <Icon name="chevron-down" size={16} color={colors.textSecondary} style={{ marginLeft: 6 }} />
-                </TouchableOpacity>
-                {l.motivo === 'variacao' && l.acao.tipo === 'ignorar' && l.alvoSugerido ? (
+                {l.motivo === 'variacao' && ignorado && l.alvoSugerido ? (
                   <TouchableOpacity
                     onPress={() => mudarAcao(index, { tipo: 'atualizar', alvo: l.alvoSugerido })}
                     style={styles.confirmar}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.linkTexto}>Está certo, atualizar</Text>
+                    <Text style={styles.linkTexto}>A quantidade está certa, atualizar {l.alvoSugerido.nome}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -574,6 +629,7 @@ export default function ImportarNotaScreen({ navigation }) {
               <>
                 <Text style={styles.h2}>{linhas[picker].it.nomeLimpo}</Text>
                 <Text style={styles.itemSub}>{fmtQtd(linhas[picker].it.qtdCompra, linhas[picker].it.unidadeCompra)} · {formatCurrency(linhas[picker].it.valorPago)}</Text>
+                <Text style={styles.itemNota} numberOfLines={2}>Na nota: {linhas[picker].descricao}</Text>
                 <View style={styles.acoesFixas}>
                   {['criar_ingrediente', 'criar_embalagem', 'ignorar'].map((t) => (
                     <Pressable
@@ -644,7 +700,7 @@ const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background },
   topo: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   voltar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  topoTitulo: { flex: 1, fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text },
+  topoTitulo: { flex: 1, fontSize: compact.screenTitle - 2, fontFamily: fontFamily.bold, color: colors.text },
   conteudo: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl * 2 },
   coluna: { maxWidth: 560, width: '100%', alignSelf: 'center' },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
@@ -657,34 +713,48 @@ const styles = StyleSheet.create({
   opcaoTitulo: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
   privacidade: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   privacidadeTexto: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  linha: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.md, padding: 12, marginBottom: spacing.sm },
-  itemNome: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
-  itemSub: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
-  dica: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.warningDark, marginTop: 2 },
+  linha: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: compact.radius, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, gap: 6 },
+  linhaIgnorada: { backgroundColor: colors.background },
+  linhaTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  linhaDestino: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  linhaPreco: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20 },
+  precoTexto: { flexShrink: 1, fontSize: compact.small + 1, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  pctBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  pctTexto: { fontSize: compact.small, fontFamily: fontFamily.bold },
+  ignorarBtn: { minHeight: 32, paddingHorizontal: 8, justifyContent: 'center' },
+  ignorarTexto: { fontSize: compact.small + 1, fontFamily: fontFamily.semiBold, color: colors.textSecondary, textDecorationLine: 'underline' },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: compact.radius, padding: compact.cardPadding },
+  cabFornecedor: { fontSize: compact.body, fontFamily: fontFamily.semiBold, color: colors.text },
+  cabSub: { fontSize: compact.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  cabTotal: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
+  ajuda: { fontSize: compact.small + 1, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 10 },
+  itemNome: { flex: 1, minWidth: 0, fontSize: compact.body, fontFamily: fontFamily.semiBold, color: colors.text },
+  itemSub: { fontSize: compact.small + 1, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
+  dica: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.warningDark },
   chipAlerta: { borderColor: colors.warning, backgroundColor: colors.yellow + '26', borderStyle: 'solid' },
-  confirmar: { minHeight: 40, justifyContent: 'center', alignSelf: 'flex-start' },
-  criarTodos: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, backgroundColor: colors.surface },
-  criarTodosTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
-  qtdLinha: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 32 },
+  confirmar: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
+  criarTodos: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: compact.buttonSecondaryHeight, marginTop: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: compact.radius, backgroundColor: colors.surface },
+  criarTodosTexto: { fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, color: colors.primary },
+  qtdLinha: { flexShrink: 0, maxWidth: '55%' },
   qtdEditavel: { color: colors.primary, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
-  editQtd: { marginTop: spacing.xs, gap: spacing.xs },
-  editQtdInput: { minHeight: 44, width: 140, borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.sm, paddingHorizontal: 12, fontSize: fonts.regular, fontFamily: fontFamily.regular, color: colors.text, backgroundColor: colors.inputBg },
+  editQtd: { gap: 6 },
+  editQtdInput: { minHeight: compact.inputHeight, width: 120, borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.sm, paddingHorizontal: 12, fontSize: fonts.regular, fontFamily: fontFamily.regular, color: colors.text, backgroundColor: colors.inputBg },
   unChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  unChip: { minWidth: 44, minHeight: 36, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.sm, borderWidth: 1, borderColor: colors.border },
+  unChip: { minWidth: 40, minHeight: compact.choiceHeight, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.sm, borderWidth: 1, borderColor: colors.border },
   unChipSel: { backgroundColor: colors.primary, borderColor: colors.primary },
   unChipTexto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
-  editQtdOk: { minHeight: 40, justifyContent: 'center', alignSelf: 'flex-start' },
+  editQtdOk: { minHeight: compact.choiceHeight, justifyContent: 'center', paddingHorizontal: 8 },
   editQtdOkTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.bold },
-  somados: { fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.primary, marginTop: 2 },
+  somados: { fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.primary },
   itemNota: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', minHeight: 40, marginTop: spacing.sm, paddingHorizontal: 12, paddingVertical: 8, borderRadius: borderRadius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+  chip: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minHeight: 30, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 15, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
   chipAtualizar: { borderColor: colors.primary, backgroundColor: colors.surfaceTint },
   chipIgnorar: { borderStyle: 'dashed' },
-  chipTexto: { flexShrink: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
-  rodape: { paddingHorizontal: layout.screenX, paddingVertical: spacing.sm + 4, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  chipTexto: { flexShrink: 1, fontSize: compact.choiceFont, fontFamily: fontFamily.semiBold, color: colors.text },
+  rodape: { paddingHorizontal: layout.screenX, paddingVertical: 10, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: compact.radius, minHeight: compact.buttonHeight, paddingHorizontal: spacing.md, maxWidth: 560, width: '100%', alignSelf: 'center' },
   botaoApagado: { opacity: 0.5 },
-  botaoTexto: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold },
+  botaoTexto: { color: '#fff', fontSize: compact.buttonFont + 1, fontFamily: fontFamily.bold },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
   linkTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.bold },
   selo: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },

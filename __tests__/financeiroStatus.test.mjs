@@ -65,7 +65,7 @@ test('textoPendenciaFinanceiro: lista o que falta, em linguagem simples', () => 
   assert.equal(textoPendenciaFinanceiro(null), '');
   assert.equal(
     textoPendenciaFinanceiro(st()),
-    'Falta: margem de lucro, quanto entra por mês, custos do mês e custos por venda.',
+    'Falta: lucro do negócio, quanto o negócio vende por mês, custos do mês e custos por venda.',
   );
   assert.equal(
     textoPendenciaFinanceiro(st({ lucroOk: true, faturamentoOk: true })),
@@ -77,7 +77,7 @@ test('textoPendenciaFinanceiro: lista o que falta, em linguagem simples', () => 
   );
   assert.equal(
     textoPendenciaFinanceiro(st({ faturamentoOk: true, fixasOk: true, variaveisOk: true })),
-    'Falta: margem de lucro.',
+    'Falta: lucro do negócio.',
   );
 });
 

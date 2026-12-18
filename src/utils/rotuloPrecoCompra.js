@@ -17,6 +17,10 @@ export function quantidadeDoPreco(item) {
   if (!item) return '';
   const qtd = item.aba === 'embalagens' ? safeNum(item.quantidade) : safeNum(item.quantidade_bruta);
   if (!(qtd > 0)) return '';
+  // Tour 6 (H16): "2000 g" vira "2 kg" e "4740 g", "4,74 kg" (nota fiscal grava em g/ml).
+  const u = String(item.unidade_medida || '').trim().toLowerCase();
+  if (u === 'g' && qtd >= 1000) return `${formatarNumeroCampo(Math.round(qtd / 10) / 100)} kg`;
+  if (u === 'ml' && qtd >= 1000) return `${formatarNumeroCampo(Math.round(qtd / 10) / 100)} L`;
   return `${formatarNumeroCampo(qtd)} ${unidadeCurta(item.unidade_medida, qtd)}`;
 }
 

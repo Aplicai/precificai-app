@@ -218,18 +218,39 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
     : null;
   const lucroLiquido = sim?.resultado ? sim.resultado.lucro : 0;
   const pct = (v) => formatPercentBR((v || 0) * 100, 1);
+  // Rodada 6 (H31): a conta em linguagem natural ("Do preço de R$ 3,94:
+  // R$ 1,19 fica com o iFood, R$ 0,52 paga os ingredientes..."). O que vai
+  // para a plataforma (comissão, pagamento online, outras taxas, mensalidade)
+  // aparece numa linha só; os valores são os mesmos de simularPrecoNaPlataforma.
+  const PARTES_DA_PLATAFORMA = new Set(['comissao', 'online', 'outros', 'mensalidade']);
   const ROTULO_PARTE = {
-    custo: () => (embDeliveryCusto > 0 ? 'Ingredientes e embalagem de entrega' : 'Ingredientes e embalagem'),
-    perdas: (p) => `Perdas (${pct(p.perc)} do custo)`,
-    contas: () => (precoBalcaoNum > 0 ? 'Contas do mês (o mesmo da venda direta)' : `Contas do mês (${pct(contexto.fixoPerc)})`),
-    imposto: (p) => `Imposto (${pct(p.perc)})`,
-    comissao: (p) => `Comissão do ${nomePlat} (${pct(p.perc)})`,
-    online: (p) => `Pagamento online (${pct(p.perc)})`,
-    outros: (p) => `Outras taxas do ${nomePlat} (${pct(p.perc)})`,
-    cupom: () => 'Cupom que você banca (por unidade)',
-    frete: () => 'Entrega que você banca (por unidade)',
-    mensalidade: () => `Mensalidade do ${nomePlat} (por unidade)`,
+    custo: () => (embDeliveryCusto > 0 ? 'paga os ingredientes e a embalagem de entrega' : 'paga os ingredientes e a embalagem'),
+    perdas: () => 'cobre as perdas',
+    contas: () => 'ajuda a pagar as contas do mês',
+    imposto: () => 'vai para o imposto',
+    cupom: () => 'paga o cupom que você banca',
+    frete: () => 'paga a entrega que você banca',
   };
+  const linhasConta = (() => {
+    if (!sim?.partes) return [];
+    const plataformaPartes = sim.partes.filter((p) => PARTES_DA_PLATAFORMA.has(p.chave));
+    const valorPlataforma = plataformaPartes.reduce((t, p) => t + (p.valor || 0), 0);
+    const linhas = [];
+    if (plataformaPartes.length) {
+      const detalhe = plataformaPartes
+        .filter((p) => p.perc > 0)
+        .map((p) => (p.chave === 'comissao' ? `comissão de ${pct(p.perc)}` : p.chave === 'online' ? `pagamento online de ${pct(p.perc)}` : p.chave === 'outros' ? `outras taxas de ${pct(p.perc)}` : null))
+        .filter(Boolean);
+      if (plataformaPartes.some((p) => p.chave === 'mensalidade')) detalhe.push('parte da mensalidade');
+      linhas.push({ chave: 'plataforma', valor: valorPlataforma, texto: `fica com o ${nomePlat}`, detalhe: detalhe.join(' + ') });
+    }
+    sim.partes.forEach((p) => {
+      if (PARTES_DA_PLATAFORMA.has(p.chave)) return;
+      const rot = ROTULO_PARTE[p.chave];
+      if (rot) linhas.push({ chave: p.chave, valor: p.valor, texto: rot(p) });
+    });
+    return linhas;
+  })();
   // Comissão em branco (Keeta, plataforma nova): sem conta até preencher.
   const comissaoEmBranco = comissaoPendente(plat);
   const okMesmo = !!(sugMantemMargem?.validacao?.ok && sugMantemMargem.preco > 0);
@@ -248,7 +269,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         <Text style={styles.title} numberOfLines={2}>{prod.nome} no {nomePlat}</Text>
         <Text style={styles.subtitle}>
           {precoBalcaoNum > 0
-            ? `Vendendo direto por ${formatCurrency(precoBalcaoNum)}, você lucra ${formatCurrency(lucroLiqBalcaoR)} em cada um.`
+            ? `No balcão, por ${formatCurrency(precoBalcaoNum)}, você ganha ${formatCurrency(lucroLiqBalcaoR)} em cada um.`
             : 'Este produto ainda não tem preço de venda direta.'}
           {embDeliveryCusto > 0 ? ` No ${nomePlat} o custo sobe para ${formatCurrency(cmvDelivery)} com a embalagem de entrega.` : ''}
         </Text>
@@ -258,7 +279,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             Preencha a comissão do {nomePlat} em Delivery › Plataformas para ver as sugestões.
           </Text>
         )}
-        <Text style={styles.sectionTitle}>Sugestões (toque para usar)</Text>
+        <Text style={styles.sectionTitle}>Toque numa sugestão para usar</Text>
         <View style={styles.sugRow}>
           <TouchableOpacity
             style={styles.sugCard}
@@ -267,7 +288,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             disabled={!okMesmo}
             accessibilityRole="button"
           >
-            <Text style={styles.sugLabel} numberOfLines={2}>Para lucrar o mesmo ({formatCurrency(lucroLiqBalcaoR)})</Text>
+            <Text style={styles.sugLabel} numberOfLines={2}>Para ganhar o mesmo {formatCurrency(lucroLiqBalcaoR)}</Text>
             <Text style={styles.sugPrice}>{okMesmo ? formatCurrency(sugMantemMargem.preco) : '—'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -298,15 +319,18 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
 
         {sim?.resultado && (
           <View style={styles.compCard}>
-            <Text style={styles.compTitle}>De {formatCurrency(numEscolhido)} saem</Text>
-            {sim.partes.map((p) => (
-              <View key={p.chave} style={styles.compRow}>
-                <Text style={styles.compLabel}>{ROTULO_PARTE[p.chave](p)}</Text>
-                <Text style={styles.compVal}>−{formatCurrency(p.valor)}</Text>
+            <Text style={styles.compTitle}>Do preço de {formatCurrency(numEscolhido)}:</Text>
+            {linhasConta.map((l) => (
+              <View key={l.chave} style={styles.compRow}>
+                <Text style={styles.compVal}>{formatCurrency(l.valor)}</Text>
+                <Text style={styles.compLabel}>
+                  {l.texto}
+                  {l.detalhe ? <Text style={styles.compDetalhe}>{` (${l.detalhe})`}</Text> : null}
+                </Text>
               </View>
             ))}
             <View style={styles.compTotalRow}>
-              <Text style={styles.compTotalLabel}>Seu lucro em cada venda</Text>
+              <Text style={styles.compTotalLabel}>Sobra de lucro para você</Text>
               <Text style={[styles.compTotalVal, { color: lucroLiquido >= 0 ? colors.primary : colors.error }]}>
                 {formatCurrency(lucroLiquido)}
               </Text>
@@ -314,7 +338,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             {lucroLiquido < 0 ? (
               <Text style={styles.alertText}>Com esse preço você perde dinheiro em cada venda no {nomePlat}.</Text>
             ) : precoBalcaoNum > 0 ? (
-              <Text style={styles.compNota}>Vendendo direto, o lucro é {formatCurrency(lucroLiqBalcaoR)}.</Text>
+              <Text style={styles.compNota}>No balcão você ganha {formatCurrency(lucroLiqBalcaoR)} em cada um.</Text>
             ) : null}
           </View>
         )}
@@ -376,38 +400,39 @@ const styles = StyleSheet.create({
   // o conteúdo e só encolhe (rolando) quando passa do maxHeight.
   containerPopup: { flex: 0, flexGrow: 0, flexShrink: 1 },
   scrollPopup: { flexGrow: 0, flexShrink: 1 },
-  content: { padding: compact.cardPadding + 4, maxWidth: 720, alignSelf: 'center', width: '100%' },
-  title: { fontSize: compact.sectionTitle + 1, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 13, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 4, marginBottom: spacing.md },
-  sectionTitle: { fontSize: compact.body, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginBottom: 8 },
+  content: { padding: compact.cardPadding, maxWidth: 720, alignSelf: 'center', width: '100%' },
+  title: { fontSize: compact.sectionTitle, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 13, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 2, marginBottom: 10 },
+  sectionTitle: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginBottom: 8 },
   sugRow: { flexDirection: 'row', gap: 8 },
   sugCard: {
-    flex: 1, backgroundColor: colors.primary + '0F', paddingVertical: 10, paddingHorizontal: compact.cardPadding,
+    flex: 1, backgroundColor: colors.primary + '0F', paddingVertical: 8, paddingHorizontal: compact.cardPadding,
     borderRadius: compact.radius, borderWidth: 1, borderColor: colors.primary + '33',
   },
   sugLabel: { fontSize: compact.small, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular },
-  sugPrice: { fontSize: compact.value, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, marginTop: 4 },
+  sugPrice: { fontSize: 16, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, marginTop: 4 },
   inputBox: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, alignSelf: 'flex-start',
-    minWidth: 160, height: compact.inputHeight + 4, paddingHorizontal: compact.cardPadding,
+    minWidth: 140, height: compact.inputHeight, paddingHorizontal: compact.cardPadding,
     borderRadius: compact.radius, borderWidth: 1.5, borderColor: colors.primary,
   },
-  inputPrefix: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginRight: 6 },
-  priceInput: { flex: 1, minWidth: 90, fontSize: compact.value, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 0 },
+  inputPrefix: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginRight: 6 },
+  priceInput: { flex: 1, minWidth: 80, fontSize: 16, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 0 },
   compCard: {
     backgroundColor: colors.surface, padding: compact.cardPadding, borderWidth: 1, borderColor: colors.border,
-    borderRadius: compact.radius, marginTop: spacing.md,
+    borderRadius: compact.radius, marginTop: 12,
   },
   compTitle: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginBottom: 4 },
-  compRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingVertical: 3 },
-  compLabel: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, flex: 1, fontFamily: fontFamily.regular },
-  compVal: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text },
+  compRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 2 },
+  compLabel: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, flex: 1, fontFamily: fontFamily.regular },
+  compVal: { width: 64, fontSize: 12, lineHeight: 17, fontFamily: fontFamily.semiBold, color: colors.text },
+  compDetalhe: { fontSize: 12, color: colors.textSecondary },
   compTotalRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     borderTopWidth: 1, borderTopColor: colors.border, marginTop: 6, paddingTop: 8,
   },
-  compTotalLabel: { fontSize: compact.body, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
-  compTotalVal: { fontSize: compact.value, fontFamily: fontFamily.bold, fontWeight: '700' },
+  compTotalLabel: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  compTotalVal: { fontSize: 16, fontFamily: fontFamily.bold, fontWeight: '700' },
   compNota: { fontSize: compact.small, color: colors.textSecondary, marginTop: 4 },
   alertText: { fontSize: compact.small, color: colors.error, marginTop: 6 },
   saveBtn: {

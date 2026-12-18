@@ -246,7 +246,8 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
   let tipoIA = null; // 'base' | 'produto' | null (o que a IA disse; src/utils/tipoPedido.js)
   // Nome mais específico que a receita da biblioteca ("de carne seca" x
   // carne moída): a IA monta a certa; se falhar, fica a da biblioteca.
-  if ((!receita || !receitaCobreNome(nomeProduto, receita)) && normTexto(nomeProduto).replace(/[^a-z]/g, '').length >= 2) {
+  // C10 (r6): com a descrição do que vai no produto, a IA monta a partir dela (nem olha a biblioteca).
+  if ((String(descricao || '').trim() || !receita || !receitaCobreNome(nomeProduto, receita)) && normTexto(nomeProduto).replace(/[^a-z]/g, '').length >= 2) {
     const chave = `${normTexto(nomeProduto)}|${ramo || ''}|${normTexto(descricao)}`;
     let ia = cacheIA.get(chave) || null;
     if (!ia) {
@@ -268,6 +269,59 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
   }
   const s = montarSugestao({ receita, nicho, ingredientesPorNicho: INGREDIENTES_POR_NICHO, embalagemPorNicho: EMBALAGEM_POR_NICHO, porcaoPorNicho: PORCAO_POR_NICHO, precosConta });
   return { ...s, nicho, parecida: parecida ? receita.nome : null, conta: precosConta, tipo: tipoIA };
+}
+
+/**
+ * Tour 6 (B05): "Criar como receita base" no Montar com IA abria o formulário
+ * vazio, perdendo a receita que a IA já tinha montado. Liga cada ingrediente
+ * da receita a um ingrediente da conta (pelo id da tela ou pelo nome, mesma
+ * unidade) ou cria o que falta com o preço médio, como no salvar do produto.
+ * A receita base em si NÃO é gravada aqui: o formulário abre preenchido e a
+ * pessoa confere e salva (ou cancela).
+ *
+ * itens: formato de itensDaReceita (embalagem fica de fora).
+ * → { itens: [{ materiaPrimaId, quantidade }], rende } — quantidade na unidade
+ *   do ingrediente da conta (kg, g, L...); rende = soma de g/ml da receita.
+ */
+export async function ingredientesParaReceitaBase(db, itens) {
+  const lista = (Array.isArray(itens) ? itens : []).filter((i) => i && !i.emb && String(i.nome || '').trim() && Number(i.q) > 0);
+  if (!lista.length) return { itens: [], rende: 0 };
+  const conta = await carregarPrecosConta(db, { estrito: true });
+  const porId = new Map([...conta.values()].filter((c) => c.tabela === 'materias_primas').map((c) => [Number(c.id), c]));
+  const novos = new Map();
+  const out = [];
+  let gramas = 0;
+  for (const it of lista) {
+    let c = null;
+    if (it.contaId && (it.contaTabela || 'materias_primas') === 'materias_primas') {
+      c = porId.get(Number(it.contaId)) || { id: Number(it.contaId), un: it.un, unRaw: it.un };
+    }
+    if (!c) {
+      const x = conta.get(normTexto(it.nome));
+      if (x && x.tabela === 'materias_primas' && x.un === it.un) c = x;
+    }
+    if (!c) {
+      const k = `${normTexto(it.nome)}:${it.un}`;
+      c = novos.get(k) || null;
+      if (!c) {
+        const preco1 = Number(it.preco) > 0 ? Number(it.preco) : 0;
+        const unidade = it.un === 'ml' ? 'mL' : it.un;
+        const qtd = it.un === 'un' ? 1 : 1000;
+        const r = await db.runAsync(
+          'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
+          [String(it.nome).trim().slice(0, 80), '', null, qtd, qtd, 1, unidade, preco1, preco1],
+        );
+        const id = r?.lastInsertRowId;
+        if (!id) throw new Error('Não consegui salvar os ingredientes. Tente de novo.');
+        c = { id: Number(id), un: it.un, unRaw: unidade };
+        novos.set(k, c);
+      }
+    }
+    const q = c.un !== 'un' ? converterDeBase(Number(it.q), c.unRaw) : Number(it.q);
+    out.push({ materiaPrimaId: Number(c.id), quantidade: Math.round(q * 100000) / 100000 });
+    if (it.un !== 'un') gramas += Number(it.q);
+  }
+  return { itens: out, rende: Math.round(gramas) };
 }
 
 /**

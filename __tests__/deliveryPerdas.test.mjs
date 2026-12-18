@@ -173,7 +173,11 @@ test('Relatório não lê mais colunas inexistentes (delivery_produtos.comissao_
   const src = readFileSync(new URL('../src/screens/RelatorioSimplesScreen.js', import.meta.url), 'utf8');
   assert.ok(!/\.comissao_percent\b/.test(src));
   assert.ok(!/\.preco_delivery\b/.test(src));
-  assert.ok(!/FROM delivery_produtos/.test(src));
+  // Rodada 6: delivery_produtos só é lido para o custo dos combos (SELECT *),
+  // nunca para o insight do delivery.
+  const leituras = src.match(/FROM delivery_produtos\b[^_]/g) || [];
+  assert.ok(leituras.length <= 1);
+  if (leituras.length) assert.ok(/custosDosCombos\(/.test(src));
   assert.ok(/FROM produto_preco_delivery/.test(src));
   assert.ok(/piorProdutoNoDelivery\(/.test(src));
 });

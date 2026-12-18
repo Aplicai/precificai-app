@@ -200,7 +200,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
 
   if (carregando) {
     return (
-      <ModalFormWrapper title="Ajuste de Estoque" onClose={() => voltar()}>
+      <ModalFormWrapper title="Ajuste de estoque" onClose={() => voltar()}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator color={colors.primary} />
         </View>
@@ -209,7 +209,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
   }
 
   return (
-    <ModalFormWrapper title="Ajuste de Estoque" onClose={() => voltar()}>
+    <ModalFormWrapper title="Ajuste de estoque" onClose={() => voltar()}>
       {/* O ModalFormWrapper já afasta o teclado (KeyboardAvoidingView de fora). */}
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>

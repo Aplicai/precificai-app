@@ -583,9 +583,12 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         {temDadosCalculo ? (
           // Rodada 5 (G09): mesmo resumo do ingrediente, centralizado ("Sai a R$ 0,05 cada uma").
           <View style={[styles.resultChip, styles.resultChipHighlight, styles.resultadoUnico]}>
-            <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular }}>Sai a</Text>
-            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: 18, textAlign: 'center' }]}>
-              {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
+            {/* Rodada 6 (F02/G09): uma linha só, igual ao ingrediente. */}
+            <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              {'Sai a '}
+              <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fontFamily.bold, fontWeight: '700' }}>
+                {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
+              </Text>
             </Text>
           </View>
         ) : (
@@ -805,11 +808,11 @@ export default function EmbalagemFormScreen({ route, navigation }) {
                 try { Alert.alert('Erro', 'Não foi possível duplicar a embalagem. Tente novamente.'); } catch (_) {}
               }
             }}>
-              <Icon name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="copy" size={13} color={colors.primary} duotone={false} style={{ marginRight: 5 }} />
               <Text style={[styles.btnDeleteText, { color: colors.primary }]}>Duplicar</Text>
             </TouchableOpacity>}
             <TouchableOpacity style={styles.btnDelete} onPress={solicitarExclusao}>
-              <Icon name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
+              <Icon name="trash-2" size={13} color={colors.error} duotone={false} style={{ marginRight: 5 }} />
               <Text style={styles.btnDeleteText}>Excluir</Text>
             </TouchableOpacity>
           </View>
@@ -863,7 +866,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               }
             }, 200);
           }}>
-            <Icon name="check" size={16} color="#fff" />
+            <Icon name="check" size={14} color="#fff" duotone={false} />
             <Text style={styles.saveBackBtnText}>Salvar e voltar</Text>
           </TouchableOpacity>
         </View>
@@ -976,7 +979,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta embalagem ou continuar editando?
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
-              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Icon name="edit-2" size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
@@ -997,7 +1000,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.md },
   formCard: {
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 14, padding: compact.cardPadding,
+    borderRadius: 12, padding: compact.cardPadding,
   },
   row: { flexDirection: 'row', gap: spacing.sm },
   fieldCompact: { marginBottom: spacing.sm },
@@ -1008,7 +1011,7 @@ const styles = StyleSheet.create({
     fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular,
     marginTop: -spacing.xs, marginBottom: spacing.sm,
   },
-  resultadoUnico: { flex: 0, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, marginTop: spacing.xs },
+  resultadoUnico: { flex: 0, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, marginTop: spacing.xs },
   maisOpcoesHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 44, marginTop: spacing.md,
@@ -1064,7 +1067,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary, minHeight: compact.buttonHeight, paddingHorizontal: 20,
     borderRadius: compact.radius, justifyContent: 'center',
   },
-  saveBackBtnText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
+  saveBackBtnText: { fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
   autoSaveBar: {
     flexDirection: 'row', alignItems: 'center',
     gap: 6,
@@ -1091,9 +1094,9 @@ const styles = StyleSheet.create({
   btnDelete: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#fff', borderWidth: 1, borderColor: colors.error + '40',
-    padding: spacing.xs + 4, borderRadius: borderRadius.sm, marginTop: spacing.sm,
+    minHeight: compact.buttonSecondaryHeight, paddingHorizontal: 12, borderRadius: compact.radius, marginTop: spacing.xs,
   },
-  btnDeleteText: { color: colors.error, fontWeight: '600', fontSize: fonts.small },
+  btnDeleteText: { color: colors.error, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: compact.buttonSecondaryFont },
 
   // Picker customizado
   pickerContainer: { marginBottom: spacing.sm },

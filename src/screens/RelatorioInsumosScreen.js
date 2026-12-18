@@ -337,24 +337,6 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             </TouchableOpacity>
           </View>
         )}
-        {embedded && insumos.length > 0 && (
-          <View style={styles.resumo}>
-            {/* UX 16/12/2026: UM resumo no topo, em frase. */}
-            <Text style={[styles.resumoTexto, { color: pendencias > 0 ? colors.warning : colors.success }]}>
-              {pendencias > 0
-                ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`
-                : 'Seus ingredientes estão em dia'}
-            </Text>
-            <TouchableOpacity
-              onPress={carregar}
-              style={styles.refreshBtn}
-              accessibilityLabel="Atualizar relatório"
-            >
-              <Icon name="refresh-cw" size={16} color={colors.primary} />
-            </TouchableOpacity>
-          </View>
-        )}
-
         {insumos.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="package" size={32} color={colors.disabled} />
@@ -372,34 +354,65 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
           </View>
         ) : (
           <>
-            {/* ─────────── PANORAMA (KPIs em grid 3x2) ─────────── */}
-            <SectionBlock
-              icon="grid"
-              color={colors.primary}
-              title="Números do cadastro"
-              recolhivel
-            >
-              {/* Rodada 4 (B49): três números que a pessoa entende de cara.
-                  Saíram "custo médio por kg/un" (misturava kg com unidade) e
-                  "categoria mais cara". */}
-              <View style={styles.kpiGrid}>
-                <View style={styles.kpiTile}>
-                  <Text style={styles.kpiTileLabel}>Cadastrados</Text>
-                  <Text style={styles.kpiTileValue}>{insights.totalCadastrados}</Text>
-                  <Text style={styles.kpiTileSub}>{insights.comSeuPrecoCount} com preço</Text>
+            {/* Rodada 6 (H26): 3 mini-caixas coloridas claras na mesma linha
+                (rótulo em cima, número embaixo) e, logo abaixo, a lista dos
+                ingredientes que mais impactam no custo. */}
+            <View style={sectionBlockStyles.card}>
+              {embedded && (
+              <View style={styles.statusRow}>
+                <Text style={[styles.resumoTexto, { color: pendencias > 0 ? colors.warning : colors.success }]} numberOfLines={2}>
+                  {pendencias > 0
+                    ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`
+                    : 'Seus ingredientes estão em dia'}
+                </Text>
+                <TouchableOpacity
+                  onPress={carregar}
+                  style={styles.refreshBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Atualizar relatório"
+                >
+                  <Icon name="refresh-cw" size={16} color={colors.primary} duotone={false} />
+                </TouchableOpacity>
+              </View>
+              )}
+              <View style={styles.miniRow}>
+                <View style={[styles.miniBox, { backgroundColor: colors.success + '14' }]}>
+                  <Text style={styles.miniLabel} numberOfLines={1}>Cadastrados</Text>
+                  <Text style={styles.miniValue}>{insights.totalCadastrados}</Text>
                 </View>
-                <View style={[styles.kpiTile, insights.semSeuPrecoCount > 0 && styles.kpiTileError]}>
-                  <Text style={styles.kpiTileLabel}>Sem preço</Text>
-                  <Text style={[styles.kpiTileValue, insights.semSeuPrecoCount > 0 && { color: colors.error }]}>{insights.semSeuPrecoCount}</Text>
-                  <Text style={styles.kpiTileSub}>ficam fora da conta</Text>
+                <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>
+                  <Text style={styles.miniLabel} numberOfLines={1}>Sem preço</Text>
+                  <Text style={[styles.miniValue, insights.semSeuPrecoCount > 0 && { color: colors.error }]}>{insights.semSeuPrecoCount}</Text>
                 </View>
-                <View style={[styles.kpiTile, insights.desatualizadosCount > 0 && styles.kpiTileWarn]}>
-                  <Text style={styles.kpiTileLabel}>Preço antigo</Text>
-                  <Text style={[styles.kpiTileValue, insights.desatualizadosCount > 0 && { color: colors.warning }]}>{insights.desatualizadosCount}</Text>
-                  <Text style={styles.kpiTileSub}>mais de 60 dias</Text>
+                <View style={[styles.miniBox, { backgroundColor: colors.coral + '1A' }]}>
+                  <Text style={styles.miniLabel} numberOfLines={1}>Preço antigo</Text>
+                  <Text style={[styles.miniValue, insights.desatualizadosCount > 0 && { color: colors.warning }]}>{insights.desatualizadosCount}</Text>
                 </View>
               </View>
-            </SectionBlock>
+
+              {insights.top5Caros.length > 0 && (
+                <>
+                  <Text style={styles.listTitle}>Os que mais impactam no custo</Text>
+                  <Text style={styles.subtitle}>Vale pesquisar outro fornecedor para estes</Text>
+                  {insights.top5Caros.map((i, idx) => (
+                    <TouchableOpacity
+                      key={i.id || idx}
+                      style={[styles.listRow, idx === insights.top5Caros.length - 1 && { borderBottomWidth: 0 }]}
+                      onPress={() => abrirInsumo(i.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${i.nome}, ${formatPercentBR(i.parte * 100, 0)} do custo. Abrir para editar`}
+                    >
+                      <Text style={styles.rankNum}>{idx + 1}</Text>
+                      <Text style={styles.listRowNome} numberOfLines={1}>{i.nome}</Text>
+                      <Text style={[styles.listRowValor, { color: colors.text }]}>
+                        {formatPercentBR(i.parte * 100, 0)} do custo
+                      </Text>
+                      <Icon name="chevron-right" size={14} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  ))}
+                </>
+              )}
+            </View>
 
             {/* ─────────── PRECISA ATENÇÃO ─────────── */}
             {(insights.semPrecoCount > 0 || insights.desatualizadosCount > 0 || insights.semHistoricoCount > 0 || insights.kitOnlyCount > 0) && (
@@ -548,34 +561,6 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               </SectionBlock>
             )}
 
-            {/* ─────────── OPORTUNIDADES DE CUSTO ─────────── */}
-            {/* #9: ordem pelo quanto o ingrediente pesa no custo das receitas. */}
-            {insights.top5Caros.length > 0 && (
-              <SectionBlock
-                icon="dollar-sign"
-                color={colors.success}
-                title="Os que mais pesam no custo"
-                subtitle="Vale pesquisar outro fornecedor"
-                recolhivel
-              >
-                {insights.top5Caros.map((i, idx) => (
-                  <TouchableOpacity
-                    key={i.id || idx}
-                    style={styles.listRow}
-                    onPress={() => abrirInsumo(i.id)}
-                  >
-                    <View style={[styles.rankBadge, { backgroundColor: colors.primary + '14' }]}>
-                      <Text style={[styles.rankBadgeText, { color: colors.primary }]}>{idx + 1}</Text>
-                    </View>
-                    <Text style={[styles.listRowNome, { flex: 1 }]} numberOfLines={1}>{i.nome}</Text>
-                    <Text style={[styles.listRowValor, { color: colors.text }]}>
-                      {formatPercentBR(i.parte * 100, 0)} do custo
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </SectionBlock>
-            )}
-
             {/* ─────────── ANÁLISE POR CATEGORIA ─────────── */}
             {categoriaStats.filter(c => c.nome !== 'Sem categoria').length > 0 && (
               <SectionBlock
@@ -634,9 +619,9 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
 const sectionBlockStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 14,
-    marginBottom: spacing.md,
-    padding: spacing.md,
+    borderRadius: 12,
+    marginBottom: 10,
+    padding: 12,
     // Sombra discreta — separa visualmente do background sem competir
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -647,10 +632,10 @@ const sectionBlockStyles = StyleSheet.create({
     borderColor: colors.border + '80',
   },
   headerRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   title: {
-    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text,
+    fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text,
     fontWeight: '600',
   },
   subtitle: {
@@ -670,7 +655,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: borderRadius.md,
     padding: spacing.md, marginBottom: spacing.md,
   },
-  resumoTexto: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  resumoTexto: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, minHeight: 32 },
+  miniRow: { flexDirection: 'row', gap: 8 },
+  miniBox: { flex: 1, minWidth: 0, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 10 },
+  miniLabel: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  miniValue: { fontSize: 18, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginTop: 4 },
+  listTitle: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginTop: 14, marginBottom: 2 },
+  rankNum: { width: 18, fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
   subtitle: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
   empty: { alignItems: 'center', padding: spacing.lg, backgroundColor: colors.surface, borderRadius: borderRadius.md },
   emptyTitle: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text, marginTop: 8 },
@@ -694,7 +686,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   refreshBtn: {
-    width: 38, height: 38, borderRadius: 19,
+    width: 32, height: 32, borderRadius: 16,
     borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center',
@@ -739,10 +731,10 @@ const styles = StyleSheet.create({
   // então o primeiro item flui limpo. Cada linha vira uma "row" tipo tabela.
   listRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingVertical: 10, paddingHorizontal: 2,
+    minHeight: 44, paddingVertical: 6, paddingHorizontal: 2,
     borderBottomWidth: 1, borderBottomColor: colors.border + '80',
   },
-  listRowNome: { flex: 1, fontSize: 13, fontFamily: fontFamily.medium, color: colors.text },
+  listRowNome: { flex: 1, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
   listRowSub:  { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   listRowValor: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.medium },
   listMore: {

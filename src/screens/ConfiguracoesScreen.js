@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Constants from 'expo-constants';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, Switch } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, Switch, Modal, Pressable } from 'react-native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
@@ -75,19 +75,16 @@ export default function ConfiguracoesScreen({ navigation }) {
   const { signOut, user } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
 
-  async function handleLogout() {
+  // Tour 6 (I01): a confirmação era o diálogo nativo do Android (Roboto,
+  // CANCELAR/SAIR em caixa alta). Agora é a janela do próprio app.
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
+  function handleLogout() {
     if (signingOut) return;
-    const confirmar = Platform.OS === 'web'
-      ? window.confirm('Sair da sua conta?')
-      : await new Promise(resolve => Alert.alert(
-          'Sair da conta',
-          'Tem certeza que quer sair? Seus dados ficam salvos e você pode entrar de novo a qualquer momento.',
-          [
-            { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Sair', style: 'destructive', onPress: () => resolve(true) },
-          ]
-        ));
-    if (!confirmar) return;
+    setConfirmarSaida(true);
+  }
+  async function sairDeVez() {
+    setConfirmarSaida(false);
+    if (signingOut) return;
     setSigningOut(true);
     try { await signOut(); } catch (e) {
       console.error('[ConfiguracoesScreen.handleLogout]', e);
@@ -439,6 +436,34 @@ export default function ConfiguracoesScreen({ navigation }) {
 
       <Text style={styles.version}>Precificaí{APP_VERSION ? ` v${APP_VERSION}` : ''}</Text>
 
+      <Modal visible={confirmarSaida} transparent animationType="fade" onRequestClose={() => setConfirmarSaida(false)}>
+        <Pressable style={styles.sairFundo} onPress={() => setConfirmarSaida(false)} accessibilityLabel="Fechar">
+          <Pressable style={styles.sairCaixa} onPress={() => {}}>
+            <View style={styles.sairIcone}>
+              <Icon name="log-out" size={20} color={colors.primary} duotone={false} />
+            </View>
+            <Text style={styles.sairTitulo} accessibilityRole="header">Sair da conta?</Text>
+            <Text style={styles.sairTexto}>Seus dados ficam salvos e você pode entrar de novo quando quiser.</Text>
+            <Pressable
+              style={({ pressed }) => [styles.sairBotao, pressed && { opacity: 0.85 }]}
+              onPress={sairDeVez}
+              accessibilityRole="button"
+              accessibilityLabel="Sair"
+            >
+              <Text style={styles.sairBotaoTexto}>Sair</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.sairCancelar, pressed && { opacity: 0.7 }]}
+              onPress={() => setConfirmarSaida(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar"
+            >
+              <Text style={styles.sairCancelarTexto}>Cancelar</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
     </ScrollView>
   );
 }
@@ -500,6 +525,15 @@ const styles = StyleSheet.create({
   },
   version: { fontSize: fonts.tiny, color: colors.disabled, textAlign: 'center', marginTop: spacing.lg },
   // D-02: botão sair da conta
+  sairFundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  sairCaixa: { width: '100%', maxWidth: 380, backgroundColor: '#fff', borderRadius: 16, padding: 20, alignItems: 'center' },
+  sairIcone: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  sairTitulo: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' },
+  sairTexto: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: 6, marginBottom: 18 },
+  sairBotao: { alignSelf: 'stretch', minHeight: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  sairBotaoTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: '#fff' },
+  sairCancelar: { alignSelf: 'stretch', minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  sairCancelarTexto: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
   logoutBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.error + '0F',

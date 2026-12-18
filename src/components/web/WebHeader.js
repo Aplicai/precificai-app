@@ -66,7 +66,7 @@ export const ROUTE_TITLES = {
   'ListaCompras': 'Lista de compras',
   'ExportPDF': 'Fichas técnicas',
   'Sobre': 'Sobre o app',
-  'Suporte': 'Suporte',
+  'Suporte': 'Ajuda',
   'EntradaEstoque': 'Entrada de estoque',
   'AjusteEstoque': 'Ajuste de estoque',
   'Notificacoes': 'Notificações',

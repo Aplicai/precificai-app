@@ -561,7 +561,7 @@ export default function ListaComprasScreen({ navigation }) {
                     </View>
                     <View style={isDesktop ? styles.gridContainer : undefined}>
                       {items.map(p => (
-                        <View key={p.id} style={isDesktop ? styles.gridCardProduto : [styles.produtoRow, { minHeight: 48, paddingVertical: 6 }]}>
+                        <View key={p.id} style={isDesktop ? styles.gridCardProduto : [styles.produtoRow, { minHeight: 44, paddingVertical: 4 }]}>
                           {Platform.OS === 'web' ? (
                             // minWidth:0 é crítico — sem isso o flex:1 não permite
                             // que o filho com texto truncado encolha (28.55).
@@ -650,14 +650,13 @@ export default function ListaComprasScreen({ navigation }) {
                   </View>
                 ) : (
                   lista.grouped[cat].map(item => (
-                    <View key={item.mp_id} style={[styles.itemRow, { minHeight: rowMinHeight, paddingVertical: isCompact ? 6 : 10 }]}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemNome}>{item.nome}</Text>
-                        <Text style={[styles.itemQty, { fontSize: listItemSubtitleFontSize }]}>
-                          {formatQtdLista(item.displayQty)} {item.displayUnit}
-                        </Text>
-                      </View>
-                      <Text style={styles.itemCusto}>{formatCurrency(item.custoEstimado)}</Text>
+                    // Rodada 6 (H35): uma linha só de ~44: nome | quantidade | custo.
+                    <View key={item.mp_id} style={styles.itemRow}>
+                      <Text style={styles.itemNome} numberOfLines={1}>{item.nome}</Text>
+                      <Text style={styles.itemQty} numberOfLines={1}>
+                        {formatQtdLista(item.displayQty)} {item.displayUnit}
+                      </Text>
+                      <Text style={styles.itemCusto} numberOfLines={1}>{formatCurrency(item.custoEstimado)}</Text>
                     </View>
                   ))
                 )}
@@ -781,19 +780,19 @@ const styles = StyleSheet.create({
   // Sessão 28.55: nome longo (ex. "Bolo branco com maracujá") sobrepunha os
   // controles de quantidade. flex:1 + minWidth:0 + flexShrink:1 garante que o
   // texto reduza/quebre antes de empurrar o grupo de qty.
-  produtoNome: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: 14, fontFamily: fontFamily.medium, color: colors.text, marginRight: 12 },
+  produtoNome: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text, marginRight: 12 },
   // qtyGroup tem flexShrink:0 + minWidth pra nunca colapsar.
   // Auditoria Play 12/2026: +/− de 32 era pequeno para o dedo — 40 visível + hitSlop vertical (48).
   // Rodada 5 (H35): botões de 32 (o hitSlop leva o toque a 48) e campo de 32.
   qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 120 },
   qtyBtn: {
-    width: 32, height: 32, borderRadius: 16,
+    width: 30, height: 30, borderRadius: 15,
     backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   // Android: padding vertical padrão (~10 dp) cortava o número em campo baixo.
   qtyInput: {
-    width: 44, height: 32, borderWidth: 1, borderColor: colors.border,
+    width: 44, height: 30, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: fonts.small, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
@@ -809,39 +808,39 @@ const styles = StyleSheet.create({
 
   resultCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.lg,
-    padding: spacing.md, marginBottom: spacing.lg,
+    padding: 12, marginBottom: spacing.lg,
     borderWidth: 1, borderColor: colors.border,
   },
   resultHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginBottom: spacing.md, paddingBottom: spacing.sm,
+    marginBottom: spacing.sm, paddingBottom: spacing.sm,
     borderBottomWidth: 1, borderBottomColor: colors.border,
   },
-  resultTitle: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text },
+  resultTitle: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.text },
 
-  categorySection: { marginBottom: spacing.md },
+  categorySection: { marginBottom: spacing.sm },
   categoryHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginBottom: 8, paddingBottom: 4,
+    marginBottom: 2, paddingBottom: 2,
   },
   categoryTitle: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
 
   itemRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: 8, paddingLeft: 20,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: 44, paddingVertical: 4, paddingLeft: 14,
     borderBottomWidth: 1, borderBottomColor: colors.border + '40',
   },
-  itemNome: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
-  itemQty: { fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 },
-  itemCusto: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
+  itemNome: { flex: 1, minWidth: 0, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
+  itemQty: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, flexShrink: 0 },
+  itemCusto: { width: 76, textAlign: 'right', fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary, flexShrink: 0 },
 
   totalRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginTop: spacing.sm, paddingTop: spacing.md,
-    borderTopWidth: 2, borderTopColor: colors.primary + '30',
+    marginTop: spacing.sm, paddingTop: spacing.sm,
+    borderTopWidth: 1, borderTopColor: colors.primary + '30',
   },
-  totalLabel: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
-  totalValue: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.primary },
+  totalLabel: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
+  totalValue: { fontSize: 18, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
 
   // Desktop grid styles
   gridContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-start' },
@@ -874,8 +873,8 @@ const styles = StyleSheet.create({
 
   exportBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: spacing.md, paddingVertical: 12,
-    borderWidth: 1.5, borderColor: colors.primary, borderRadius: borderRadius.md,
+    marginTop: spacing.sm, minHeight: 36, paddingVertical: 6,
+    borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md,
     backgroundColor: colors.primary + '08',
   },
   exportBtnText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },

@@ -384,7 +384,7 @@ export default function DeliveryPlataformasScreen() {
           title="Plataformas"
           headerRight={
             <InfoTooltip
-              title="Plataformas de Delivery"
+              title="Plataformas de delivery"
               text="Configure as taxas de cada plataforma. As ativas entram no cálculo dos preços."
               examples={[
                 'Comissão: o que a plataforma fica de cada venda',

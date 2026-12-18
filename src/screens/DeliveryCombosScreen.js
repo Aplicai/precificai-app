@@ -14,7 +14,7 @@ import EmptyState from '../components/EmptyState';
 import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
 import { buildContextoFinanceiro, embalagemDeliveryDoProduto, parseEmbalagensDelivery, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
@@ -1233,7 +1233,15 @@ export default function DeliveryCombosScreen() {
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
             />
           )}
-          ListFooterComponent={<View style={{ height: 20 }} />}
+          ListFooterComponent={(
+            <View style={{ paddingBottom: 20 }}>
+              {combosFiltrados.length > 0 && (
+                <Text style={styles.comboOndeAparece}>
+                  Seus combos também aparecem nos preços do Delivery, nos Relatórios, nas Fichas técnicas e no Ranking de produtos.
+                </Text>
+              )}
+            </View>
+          )}
         />
       )}
 
@@ -1323,39 +1331,6 @@ export default function DeliveryCombosScreen() {
                 placeholder="Ex: Combo Festa"
               />
 
-              {/* Auditoria 2026-09-09 — ordem revista pra bater com o raciocínio da
-                  dona de padaria: primeiro custo + sugestão, DEPOIS o preço de
-                  venda (que já vem pré-preenchido com a sugestão), DEPOIS a sobra
-                  líquida e a economia do cliente. */}
-              {novoCombo.itens.length > 0 && (
-                <View style={styles.comboResumo}>
-                  <View style={styles.comboResumoHeader}>
-                    <Icon name="dollar-sign" size={14} color={colors.primary} />
-                    <Text style={styles.comboResumoTitle}>Custo e preço sugerido</Text>
-                  </View>
-                  <View style={styles.comboResumoGrid}>
-                    <View style={styles.comboResumoCell}>
-                      <Text style={styles.comboResumoCellLabel}>Custo dos itens</Text>
-                      <Text style={styles.comboResumoCellValue}>{formatCurrency(custoTotal)}</Text>
-                    </View>
-                    <View style={styles.comboResumoCell}>
-                      <Text style={styles.comboResumoCellLabel}>Preço sugerido</Text>
-                      <Text style={styles.comboResumoCellValue}>{formatCurrency(precoSugerido)}</Text>
-                      {podeUsarSugerido && (
-                        <TouchableOpacity
-                          onPress={usarPrecoSugerido}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Usar o preço sugerido como preço de venda"
-                        >
-                          <Text style={styles.comboUsarSugeridoText}>Usar este preço</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              )}
-
               <InputField
                 label="Preço de venda (R$)"
                 value={novoCombo.preco_venda}
@@ -1371,30 +1346,58 @@ export default function DeliveryCombosScreen() {
               />
               {!isEditing && novoCombo.precoAuto && !!novoCombo.preco_venda && (
                 <Text style={styles.comboPrecoAutoHint}>
-                  Preenchido com o preço sugerido. Ele muda conforme os itens até você digitar outro valor.
+                  Já veio com o preço sugerido, que acompanha os itens até você digitar outro valor.
                 </Text>
               )}
 
+              {/* Rodada 6 (H16): os três números em mini-caixas lado a lado, com
+                  fundos claros diferentes (custo, preço sugerido, lucro), e uma
+                  frase curta embaixo. Antes eram duas caixas altas com número 18-24. */}
               {novoCombo.itens.length > 0 && (
-                <View style={styles.comboResumo}>
-                  {/* Rodada 5 (H30/H31): "lucro do combo" explicado numa frase,
-                      sem "sobra líquida" nem "margem líq.". */}
-                  <View style={[styles.comboResumoHeader, { justifyContent: 'space-between' }]}>
-                    <Text style={styles.comboResumoTitle}>Lucro do combo</Text>
-                    <Text style={[styles.comboResumoValor, { color: lucroCombo >= 0 ? colors.primary : colors.error }]}>
+                <View style={styles.comboNumeros}>
+                  <View style={[styles.comboMiniCaixa, { backgroundColor: colors.coral + '1A' }]}>
+                    <Text style={styles.comboMiniRotulo} numberOfLines={1}>Custo dos itens</Text>
+                    <Text style={styles.comboMiniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(custoTotal)}</Text>
+                  </View>
+                  <View style={[styles.comboMiniCaixa, { backgroundColor: colors.yellowPale + '80' }]}>
+                    <Text style={styles.comboMiniRotulo} numberOfLines={1}>Preço sugerido</Text>
+                    <Text style={styles.comboMiniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(precoSugerido)}</Text>
+                    {podeUsarSugerido && (
+                      <TouchableOpacity
+                        onPress={usarPrecoSugerido}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Usar o preço sugerido como preço de venda"
+                      >
+                        <Text style={styles.comboUsarSugeridoText}>Usar</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  <View style={[styles.comboMiniCaixa, { backgroundColor: colors.success + '14' }]}>
+                    <Text style={styles.comboMiniRotulo} numberOfLines={1}>Lucro por combo</Text>
+                    <Text
+                      style={[styles.comboMiniValor, { color: !(precoVendaModal > 0) ? colors.textSecondary : lucroCombo >= 0 ? colors.primary : colors.error }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
                       {precoVendaModal > 0 ? formatCurrency(lucroCombo) : '\u2014'}
                     </Text>
                   </View>
+                </View>
+              )}
+              {novoCombo.itens.length > 0 && (
+                <View style={styles.comboFrases}>
                   <Text style={styles.comboResumoFrase}>
                     {!(precoVendaModal > 0)
                       ? 'Coloque o preço de venda para ver quanto você lucra em cada combo.'
                       : lucroCombo >= 0
-                        ? `Vendendo por ${formatCurrency(precoVendaModal)}, você ganha ${formatCurrency(lucroCombo)} em cada combo, depois de pagar ingredientes, contas e taxas.`
-                        : `Vendendo por ${formatCurrency(precoVendaModal)}, você perde ${formatCurrency(Math.abs(lucroCombo))} em cada combo depois de pagar ingredientes, contas e taxas.`}
+                        ? `Já descontados ingredientes, contas do mês e taxas.`
+                        : `Nesse preço você perde ${formatCurrency(Math.abs(lucroCombo))} em cada combo, depois de pagar ingredientes, contas e taxas.`}
                   </Text>
                   {mostrarEconomia && (
                     <Text style={styles.comboEconomiaText}>
-                      Cliente economiza {formatCurrency(economiaCombo.valor)} ({(economiaCombo.percentual * 100).toFixed(0)}%) comprando o combo em vez dos produtos separados
+                      O cliente economiza {formatCurrency(economiaCombo.valor)} ({(economiaCombo.percentual * 100).toFixed(0)}%) em vez de comprar separado.
                     </Text>
                   )}
                   <View style={styles.comboResumoBreakdown}>
@@ -1998,7 +2001,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.primary + '30',
   },
   screenHeaderTitle: {
-    fontSize: fonts.medium,
+    fontSize: 16,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,
@@ -2016,7 +2019,7 @@ const styles = StyleSheet.create({
   },
 
   // List
-  list: { paddingTop: spacing.md, paddingBottom: 80 },
+  list: { paddingTop: 12, paddingBottom: 80 },
 
   // Combo row (MateriasPrimas pattern)
   // Sessão 28.8 — Cards de combo V2 (informativos com 4 métricas)
@@ -2050,8 +2053,8 @@ const styles = StyleSheet.create({
   comboCardV2Header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: 6,
+    gap: 10,
+    marginBottom: 8,
   },
   comboCardV2Icon: {
     width: 30,
@@ -2062,7 +2065,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   comboCardV2Nome: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,
@@ -2080,14 +2083,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  comboLinhaTexto: { flex: 1, fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  comboLinhaTexto: { flex: 1, fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular },
   comboLinhaForte: { color: colors.text, fontFamily: fontFamily.semiBold, fontWeight: '600' },
-  comboLinhaLucro: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  comboLinhaLucro: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   comboCardV2Metrics: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
@@ -2122,8 +2125,9 @@ const styles = StyleSheet.create({
   modalItemV2: {
     backgroundColor: colors.background,
     borderRadius: borderRadius.sm,
-    padding: spacing.sm + 2,
-    marginBottom: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -2131,7 +2135,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   modalItemV2Name: {
     flex: 1,
@@ -2191,8 +2195,8 @@ const styles = StyleSheet.create({
   },
   // Android: TextInput de 32 dp cortava o número (padding vertical padrão).
   stepperV2Btn: {
-    width: 36,
-    height: 40,
+    width: 34,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2480,13 +2484,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   modalTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: compact.sectionTitle, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.text,
   },
   modalSubtitle: {
-    fontSize: fonts.small, fontWeight: '700', fontFamily: fontFamily.bold,
+    fontSize: 13, fontWeight: '700', fontFamily: fontFamily.bold,
     color: colors.text,
-    marginTop: spacing.md, marginBottom: spacing.sm,
+    marginTop: 12, marginBottom: 8,
   },
   emptyItemsText: {
     textAlign: 'center', color: colors.textSecondary, fontSize: fonts.regular,
@@ -2761,7 +2765,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   comboResumoValor: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700' },
-  comboResumoFrase: { fontSize: 13, lineHeight: 19, color: colors.text, fontFamily: fontFamily.regular },
+  comboResumoFrase: { fontSize: 12, lineHeight: 18, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  // Rodada 6 (H16): 3 mini-caixas lado a lado (custo, preço sugerido, lucro).
+  comboNumeros: { flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 8 },
+  comboMiniCaixa: { flex: 1, minWidth: 0, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  comboMiniRotulo: { fontSize: 11, lineHeight: 14, color: colors.textSecondary, fontFamily: fontFamily.medium, marginBottom: 4 },
+  comboMiniValor: { fontSize: 16, lineHeight: 20, color: colors.text, fontFamily: fontFamily.bold, fontWeight: '700' },
+  comboFrases: { marginBottom: 8, gap: 4 },
+  comboOndeAparece: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center', marginHorizontal: layout.screenX, marginTop: 4 },
   comboResumoTitle: {
     fontSize: 14,
     fontWeight: '700',
@@ -2808,21 +2819,22 @@ const styles = StyleSheet.create({
     color: colors.disabled,
   },
   comboUsarSugeridoText: {
-    fontSize: fonts.small,
+    fontSize: 12,
     fontFamily: fontFamily.medium,
     color: colors.primary,
     textDecorationLine: 'underline',
     marginTop: 2,
   },
   comboPrecoAutoHint: {
-    fontSize: fonts.small,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.textSecondary,
     marginTop: -spacing.xs,
-    marginBottom: spacing.sm,
+    marginBottom: 10,
   },
   // Auditoria 2026-09-09 — linha de "Cliente economiza R$X (Y%)" no resumo do combo.
   comboEconomiaText: {
-    fontSize: fonts.small,
+    fontSize: 12,
     fontFamily: fontFamily.medium,
     color: colors.success,
     marginTop: spacing.xs,

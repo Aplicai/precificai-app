@@ -81,7 +81,7 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
   }, []);
   return (
     <TextInput
-      style={[styles.platInput, erro && { borderColor: colors.error }]}
+      style={[styles.platInput, erro && { borderColor: colors.yellow }]}
       value={texto}
       onFocus={() => { editandoRef.current = true; }}
       onChangeText={(t) => {
@@ -130,7 +130,7 @@ const KNOWN_PLATFORMS = [
   { nome: '99Food — entrega da 99', match: '99', cor: '#FFCC00', icon: 'package' },
   { nome: 'Rappi', match: 'rappi', cor: '#FF6B00', icon: 'zap' },
   { nome: 'Keeta', match: 'keeta', cor: '#FFC400', icon: 'package' },
-  { nome: 'Site Próprio / WhatsApp', match: 'whatsapp', cor: colors.primary, icon: 'shopping-bag' },
+  { nome: 'Site próprio / WhatsApp', match: 'whatsapp', cor: colors.primary, icon: 'shopping-bag' },
 ];
 
 export default function DeliveryHubScreen({ navigation }) {
@@ -534,7 +534,8 @@ export default function DeliveryHubScreen({ navigation }) {
                         <Text style={styles.platAviso}>{avisoDaPlataforma(plat.plataforma)}</Text>
                       )}
                       {comissaoPendente(plat) && (
-                        <Text style={[styles.platAviso, { color: colors.error }]}>
+                        // Tour 6 (H39): pendência, não erro: aviso em amarelo-escuro, sem vermelho.
+                        <Text style={[styles.platAviso, { color: colors.warningDark }]}>
                           Digite a comissão do seu contrato. Sem ela o app não calcula o preço aqui.
                         </Text>
                       )}
@@ -542,7 +543,7 @@ export default function DeliveryHubScreen({ navigation }) {
                           fica em "Mais ajustes" (fechado, abre sozinho se já tem valor salvo). */}
                       <View style={styles.platTaxasRow}>
                         <View style={styles.platTaxaCol}>
-                          <Text style={[styles.platTaxaLabel, comissaoPendente(plat) && { color: colors.error }]}>Comissão do app (%)</Text>
+                          <Text style={[styles.platTaxaLabel, comissaoPendente(plat) && { color: colors.warningDark }]}>Comissão do app (%)</Text>
                           <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" placeholder={comissaoPendente(plat) ? 'Digite' : '0'} erro={comissaoPendente(plat)} onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} />
                         </View>
                         <View style={styles.platTaxaCol}>
@@ -709,15 +710,15 @@ export default function DeliveryHubScreen({ navigation }) {
             <View style={{ padding: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.primary + '08' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text }}>
+                  <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>
                     {precosPopupPlat?.nome}
                   </Text>
                   <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 }}>
-                    Coloque quanto você cobra de cada produto aqui
+                    Quanto você cobra de cada produto lá
                   </Text>
                 </View>
                 <TouchableOpacity onPress={fecharPrecosPopup} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ padding: 6 }}>
-                  <Icon name="x" size={22} color={colors.textSecondary} />
+                  <Icon name="x" size={20} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               {/* Sessão 28.47: indicador de auto-save removido por ruído visual. */}
@@ -760,24 +761,27 @@ export default function DeliveryHubScreen({ navigation }) {
                   const custoNoDelivery = prodComCusto
                     ? (Number.isFinite(prodComCusto.custoDelivery) ? prodComCusto.custoDelivery : prodComCusto.custoUnit)
                     : null;
-                  const mesmoLucro = (prodComCusto && platRow)
+                  const mesmoLucroRes = (prodComCusto && platRow)
                     ? calcPrecoMesmoLucroDoBalcao({
                         precoBalcao: balcao,
                         cmvBalcao: prodComCusto.custoUnit,
                         cmvDelivery: custoNoDelivery,
                         plat: platRow,
                         contexto: contextoFin,
-                      }).preco
+                      })
                     : null;
+                  const mesmoLucro = mesmoLucroRes ? mesmoLucroRes.preco : null;
+                  const lucroAlvo = mesmoLucroRes ? mesmoLucroRes.lucroAlvo : 0;
+                  const nomePlat = precosPopupPlat?.nome || 'app';
                   const campoPreco = (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
                       <Text style={{ fontSize: fonts.small, color: colors.text }}>R$</Text>
                       <TextInput
                         style={{
-                          width: precosEmCards ? 96 : 70, borderWidth: 1.5,
+                          width: precosEmCards ? 84 : 70, borderWidth: 1.5,
                           borderColor: tem ? colors.success : colors.border,
-                          borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6,
-                          fontSize: fonts.regular, color: colors.text,
+                          borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5,
+                          fontSize: 14, color: colors.text,
                           backgroundColor: '#fff', textAlign: 'right',
                           fontFamily: tem ? fontFamily.bold : fontFamily.regular,
                         }}
@@ -791,27 +795,21 @@ export default function DeliveryHubScreen({ navigation }) {
                     </View>
                   );
                   if (precosEmCards) {
+                    // H29: uma linha de leitura por produto, em frase natural:
+                    // "No balcão R$ 3,27 · No iFood cobre R$ 4,59 para ganhar o mesmo R$ 0,49".
                     return (
-                      <View key={p.id} style={{ paddingVertical: 10, paddingHorizontal: 8, borderRadius: 8, marginBottom: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: idx % 2 === 0 ? colors.surface : colors.background }}>
-                        <Text style={{ fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.semiBold }} numberOfLines={2}>{p.nome}</Text>
-                        {custoNoDelivery != null && (
-                          <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                            Ingredientes e embalagem de entrega: {formatCurrency(custoNoDelivery)}
-                          </Text>
-                        )}
-                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 8, gap: 8 }}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Vendendo direto</Text>
-                            <Text style={{ fontSize: fonts.small, color: colors.text }}>{formatCurrency(balcao)}</Text>
+                      <View key={p.id} style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, marginBottom: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={{ fontSize: 14, color: colors.text, fontFamily: fontFamily.semiBold }} numberOfLines={1}>{p.nome}</Text>
+                            <Text style={{ fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 }} numberOfLines={3}>
+                              {`No balcão ${formatCurrency(balcao)}`}
+                              {mesmoLucro != null
+                                ? <Text>{` · No ${nomePlat} cobre `}<Text style={{ color: colors.primary, fontFamily: fontFamily.semiBold }}>{formatCurrency(mesmoLucro)}</Text>{` para ganhar o mesmo ${formatCurrency(lucroAlvo)}`}</Text>
+                                : null}
+                            </Text>
                           </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Para lucrar o mesmo</Text>
-                            <Text style={{ fontSize: fonts.small, color: colors.text }}>{mesmoLucro != null ? formatCurrency(mesmoLucro) : '—'}</Text>
-                          </View>
-                          <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={{ fontSize: 11, color: colors.primary, fontFamily: fontFamily.semiBold, marginBottom: 2 }}>Quanto cobro</Text>
-                            {campoPreco}
-                          </View>
+                          {campoPreco}
                         </View>
                       </View>
                     );

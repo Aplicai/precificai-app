@@ -1398,7 +1398,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               {[
                 { rotulo: 'Ingredientes e embalagem', valor: custoUnitario, cor: colors.coral },
                 ...(perdasValor > 0 ? [{ rotulo: 'Perdas', valor: perdasValor, cor: colors.warning }] : []),
-                { rotulo: 'Contas do mês', valor: despFixasValor, cor: colors.accent },
+                { rotulo: 'Contas do mês e seu salário', valor: despFixasValor, cor: colors.accent },
                 { rotulo: 'Taxas de cada venda', valor: despVarValor, cor: colors.purple },
                 { rotulo: lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo', valor: lucroLiquido, cor: lucroLiquido >= 0 ? colors.primary : colors.error, forte: true },
               ].map((l) => (
@@ -1587,7 +1587,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <Icon name="edit-2" size={11} color={colors.primary} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => removerItemReceita('ingrediente', idx, ing.mp_nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || 'ingrediente'} da receita`}>
-                    <Text style={styles.removeBtn}>✕</Text>
+                    <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -1696,7 +1696,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       <Icon name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
-                      <Text style={styles.removeBtn}>✕</Text>
+                      <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
                   </View>
                 );
@@ -1781,7 +1781,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     />
                     <Text style={[styles.tableCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(custo)}</Text>
                     <TouchableOpacity onPress={() => removerItemReceita('embalagem', idx, pe.em_nome || em?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pe.em_nome || em?.nome || 'embalagem'} da receita`}>
-                      <Text style={styles.removeBtn}>✕</Text>
+                      <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
                   </View>
                 );
@@ -1932,7 +1932,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       accessibilityRole="button"
                       accessibilityLabel={`Remover ${l.nome} do delivery`}
                     >
-                      <Text style={styles.removeBtn}>✕</Text>
+                      <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -2040,45 +2040,54 @@ export default function ProdutoFormScreen({ route, navigation }) {
             {/* Rodada 5 (E07): um nível de título só (o do cartão); rótulos
                 simples e o campo de dias na mesma linha do rótulo. */}
             <View style={styles.validadeLinha}>
-              <Text style={styles.validadeRotulo}>Validade (quantos dias o produto dura)</Text>
+              <Text style={styles.validadeRotulo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Validade em dias</Text>
               <InputField value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" style={{ width: 96, marginBottom: 0 }} />
             </View>
 
             <Text style={[styles.subSectionTitle, { marginTop: spacing.sm }]}>Como conservar</Text>
-            {CONSERVACAO_OPCOES.map(opt => (
+            {/* Rodada 6 (E07): as 3 opções numa linha só, como chips (antes eram
+                3 caixas altas de 48 px). Marcou uma, os campos aparecem embaixo. */}
+            <View style={styles.conservChips}>
+              {CONSERVACAO_OPCOES.map(opt => {
+                const ativo = !!form[`conserv_${opt.key}`];
+                return (
+                  <Pressable
+                    key={opt.key}
+                    style={[styles.conservChip, ativo && styles.conservToggleAtivo]}
+                    onPress={() => setForm(p => ({ ...p, [`conserv_${opt.key}`]: !p[`conserv_${opt.key}`] }))}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: ativo }}
+                    accessibilityLabel={opt.label}
+                  >
+                    <Icon name={ativo ? 'check' : opt.icon} size={14} color={ativo ? colors.primary : colors.textSecondary} duotone={false} />
+                    <Text style={[styles.conservLabel, ativo && styles.conservLabelAtivo]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{opt.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {CONSERVACAO_OPCOES.filter(opt => form[`conserv_${opt.key}`]).map(opt => (
               <View key={opt.key} style={styles.conservBlock}>
-                <Pressable
-                  style={[styles.conservToggle, form[`conserv_${opt.key}`] && styles.conservToggleAtivo]}
-                  onPress={() => setForm(p => ({ ...p, [`conserv_${opt.key}`]: !p[`conserv_${opt.key}`] }))}
-                >
-                  <Icon name={opt.icon} size={16} color={form[`conserv_${opt.key}`] ? colors.primary : colors.textSecondary} style={{ marginRight: 8 }} />
-                  <Text style={[styles.conservLabel, form[`conserv_${opt.key}`] && styles.conservLabelAtivo]}>{opt.label}</Text>
-                  <View style={[styles.conservCheckbox, form[`conserv_${opt.key}`] && styles.conservCheckboxAtivo]}>
-                    {form[`conserv_${opt.key}`] && <Icon name="check" size={12} color="#fff" />}
+                <Text style={styles.conservFieldsTitulo}>{opt.label}</Text>
+                <View style={styles.conservFields}>
+                  <View style={{ flex: 1 }}>
+                    <InputField
+                      style={{ marginBottom: 0 }}
+                      label="Temperatura"
+                      value={form[`temp_${opt.key}`]}
+                      onChangeText={(v) => setForm(p => ({ ...p, [`temp_${opt.key}`]: v }))}
+                      placeholder={opt.tempDefault}
+                    />
                   </View>
-                </Pressable>
-                {form[`conserv_${opt.key}`] && (
-                  <View style={[styles.conservFields, !isDesktop && { flexDirection: 'column' }]}>
-                    <View style={{ flex: 1, marginRight: isDesktop ? spacing.sm : 0, marginBottom: isDesktop ? 0 : spacing.sm }}>
-                      <InputField
-                        style={{ marginBottom: 0 }}
-                        label="Temperatura"
-                        value={form[`temp_${opt.key}`]}
-                        onChangeText={(v) => setForm(p => ({ ...p, [`temp_${opt.key}`]: v }))}
-                        placeholder={opt.tempDefault}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <InputField
-                        style={{ marginBottom: 0 }}
-                        label="Validade (quantos dias dura)"
-                        value={form[`tempo_${opt.key}`]}
-                        onChangeText={(v) => setForm(p => ({ ...p, [`tempo_${opt.key}`]: v }))}
-                        placeholder="Ex: 5 dias"
-                      />
-                    </View>
+                  <View style={{ flex: 1 }}>
+                    <InputField
+                      style={{ marginBottom: 0 }}
+                      label="Dura quantos dias"
+                      value={form[`tempo_${opt.key}`]}
+                      onChangeText={(v) => setForm(p => ({ ...p, [`tempo_${opt.key}`]: v }))}
+                      placeholder="Ex: 5 dias"
+                    />
                   </View>
-                )}
+                </View>
               </View>
             ))}
 
@@ -2290,7 +2299,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             {/* Histórico de Preço de Venda */}
             {editId && historicoPrecos.length > 1 && (
               <View style={[styles.costsSummaryCard, { marginTop: spacing.sm }]}>
-                <Text style={[styles.costsTitle, { fontSize: 13, marginBottom: 8 }]}>Histórico de Preço</Text>
+                <Text style={[styles.costsTitle, { fontSize: 13, marginBottom: 8 }]}>Histórico de preço</Text>
                 {(() => {
                   const sorted = [...historicoPrecos].reverse();
                   const prices = sorted.map(x => x.valor_pago);
@@ -2397,7 +2406,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             {!novaCatMode ? (
               <>
-                <Text style={styles.modalTitle}>Categoria do Produto</Text>
+                <Text style={styles.modalTitle}>Categoria do produto</Text>
                 <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => {
                     const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
@@ -2444,7 +2453,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     setNovaCatMode(false); setCatPickerVisible(false);
                     loadCategorias();
                   }}>
-                    <Text style={styles.modalSaveText}>Criar e Selecionar</Text>
+                    <Text style={styles.modalSaveText}>Criar e selecionar</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -2764,7 +2773,14 @@ const styles = StyleSheet.create({
   collapsibleOpcional: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
 
   // Conservação
-  conservBlock: { marginBottom: 6 },
+  conservBlock: { marginTop: spacing.sm },
+  conservChips: { flexDirection: 'row', gap: 6 },
+  conservChip: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
+    height: 34, paddingHorizontal: 6, backgroundColor: colors.inputBg, borderRadius: borderRadius.sm,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  conservFieldsTitulo: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginBottom: 4 },
   conservToggle: {
     flexDirection: 'row', alignItems: 'center',
     minHeight: 40, paddingVertical: 6, paddingHorizontal: spacing.sm,
@@ -2772,7 +2788,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
   },
   conservToggleAtivo: { backgroundColor: colors.primary + '15', borderColor: colors.primary },
-  conservLabel: { fontSize: 14, fontFamily: fontFamily.medium, color: colors.text, flex: 1, fontWeight: '500' },
+  conservLabel: { flexShrink: 1, fontSize: 13, fontFamily: fontFamily.medium, color: colors.text, fontWeight: '500' },
   conservLabelAtivo: { color: colors.primary },
   conservCheck: { fontSize: 18, color: colors.primary, fontWeight: '700', width: 24, textAlign: 'center' },
   conservCheckbox: {
@@ -2780,7 +2796,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inputBg, alignItems: 'center', justifyContent: 'center',
   },
   conservCheckboxAtivo: { backgroundColor: colors.primary, borderColor: colors.primary },
-  conservFields: { flexDirection: 'row', marginTop: spacing.xs, paddingLeft: spacing.sm },
+  conservFields: { flexDirection: 'row', gap: spacing.sm },
 
   // Category picker
   pickerContainer: { marginBottom: spacing.md },

@@ -329,7 +329,7 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
         {legendaAberta && (
           <View style={styles.legend}>
             <Text style={styles.legendText}>
-              O preço "para lucrar o mesmo" é quanto cobrar na plataforma para sobrar o mesmo lucro em reais que você tem vendendo direto, já pagando a comissão dela e a embalagem de entrega.
+              O preço "para ganhar o mesmo" é quanto cobrar no app para você ganhar, em cada venda, o mesmo lucro que tem no balcão, já pagando a comissão dele e a embalagem de entrega.
             </Text>
             <Text style={[styles.legendText, { marginTop: 6 }]}>
               Toque no produto para colocar o preço que você cobra lá e ver a conta inteira.
@@ -347,12 +347,10 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
             {linhasCalculadas.map(linha => (
               <View key={linha.prod.id} style={styles.cardMobile}>
                 <Text style={styles.cardMobileNome} numberOfLines={2}>{linha.prod.nome}</Text>
-                <Text style={styles.cardMobileBalcao}>
-                  Vendendo direto: {linha.prod.precoVendaBalcao > 0 ? formatCurrency(linha.prod.precoVendaBalcao) : 'sem preço'}
-                </Text>
                 {linha.plataformaCells.map(({ plat, sugMantemMargem }) => {
                   const okMantem = sugMantemMargem?.validacao?.ok && Number.isFinite(sugMantemMargem?.preco) && sugMantemMargem.preco > 0;
                   const meuPreco = precosCadastrados[`${linha.prod.id}-${plat.id}`] || 0;
+                  const balcaoTxt = linha.prod.precoVendaBalcao > 0 ? formatCurrency(linha.prod.precoVendaBalcao) : 'sem preço';
                   return (
                     <TouchableOpacity
                       key={plat.id}
@@ -362,16 +360,18 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
                       accessibilityRole="button"
                       accessibilityLabel={`${linha.prod.nome} no ${plat.plataforma}: abrir e mudar o preço`}
                     >
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.cardMobilePlat}>No {plat.plataforma}</Text>
-                        <Text style={styles.cardMobileSub}>
-                          {meuPreco > 0 ? `Você cobra ${formatCurrency(meuPreco)}` : 'Toque para colocar o seu preço'}
-                        </Text>
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.cardMobilePreco}>{okMantem ? formatCurrency(sugMantemMargem.preco) : '—'}</Text>
-                        <Text style={styles.cardMobileSub}>para lucrar o mesmo</Text>
-                      </View>
+                      {/* Rodada 6 (H29): uma frase por produto e plataforma. */}
+                      <Text style={[styles.cardMobileBalcao, { flex: 1, minWidth: 0, marginTop: 0 }]}>
+                        {`No balcão ${balcaoTxt}`}
+                        {okMantem ? (
+                          <Text>
+                            {` · No ${plat.plataforma} cobre `}
+                            <Text style={styles.cardMobilePrecoInline}>{formatCurrency(sugMantemMargem.preco)}</Text>
+                            {` para ganhar o mesmo ${formatCurrency(linha.lucroLiqBalcaoReais)}`}
+                          </Text>
+                        ) : null}
+                        {meuPreco > 0 ? `\nHoje você cobra ${formatCurrency(meuPreco)} lá` : `\nToque para colocar o seu preço no ${plat.plataforma}`}
+                      </Text>
                       <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                     </TouchableOpacity>
                   );
@@ -569,12 +569,9 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
             style={{ backgroundColor: colors.surface, borderRadius: 16, width: '100%', maxWidth: 720, maxHeight: '92%', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}
           >
             {/* Sessão 28.51: header padronizado (mesmo formato do EntityCreateModal) */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + '15', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="smartphone" size={16} color={colors.primary} />
-              </View>
-              <Text style={{ flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text }}>
-                Editar preço por plataforma
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <Text style={{ flex: 1, fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }} numberOfLines={1}>
+                Preço no delivery
               </Text>
               <TouchableOpacity
                 onPress={() => setPopupSimulacao(null)}
@@ -628,6 +625,7 @@ const styles = StyleSheet.create({
   },
   cardMobilePlat: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   cardMobileSub: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  cardMobilePrecoInline: { fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
   cardMobilePreco: { fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
   container: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100 },

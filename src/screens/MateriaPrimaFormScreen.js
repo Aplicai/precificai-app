@@ -13,7 +13,7 @@ import Card from '../components/Card';
 import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import SaveStatus from '../components/SaveStatus';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import InfoTooltip from '../components/InfoTooltip';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
@@ -84,7 +84,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const { isDesktop } = useResponsiveLayout();
   const { isCompact, buttonHeight } = useListDensity();
   // Frase de compra 2026-10: as palavras entre os campos ("Comprei", "por R$").
-  const sentenceWordStyle = { fontSize: fonts.regular, color: colors.text, fontFamily: fontFamily.medium, fontWeight: '500' };
+  // Rodada 6 (F02): 14, igual ao resto do formulário (estava 16).
+  const sentenceWordStyle = { fontSize: compact.body, color: colors.text, fontFamily: fontFamily.medium, fontWeight: '500' };
 
   // Mapa estático: returnTo → tab pai (Sessão 24).
   // MateriaPrimaForm é registrado em 3 stacks distintos (Insumos, Produtos, Preparos)
@@ -1273,10 +1274,13 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {temDadosCalculo ? (
           <>
             {/* Rodada 5 (F02): resumo centralizado, "Sai a R$ 18,99 o kg". */}
-            <View style={[styles.resultChip, styles.resultChipHighlight, { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, marginTop: spacing.xs }]}>
-              <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular }}>Sai a</Text>
-              <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: 18, textAlign: 'center' }]}>
-                {fraseCustoResultado(precoBase, form.unidade_medida)}
+            {/* Rodada 6 (F02): uma linha só, caixa mais baixa. */}
+            <View style={[styles.resultChip, styles.resultChipHighlight, { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, marginTop: spacing.xs }]}>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {'Sai a '}
+                <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fontFamily.bold, fontWeight: '700' }}>
+                  {fraseCustoResultado(precoBase, form.unidade_medida)}
+                </Text>
               </Text>
               {/* Simplificação 12/2026: antes eram mais 2 caixinhas (Aproveitamento /
                   Perda) + 2 textos longos. Agora uma linha só, mesmos números. */}
@@ -1344,7 +1348,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <View style={styles.historicoSection}>
             <View style={styles.historicoHeader}>
               <Icon name="trending-up" size={14} color={colors.textSecondary} />
-              <Text style={styles.historicoTitle}>Histórico de Preço</Text>
+              <Text style={styles.historicoTitle}>Histórico de preço</Text>
             </View>
             <View style={styles.historicoChart}>
               {(() => {
@@ -1482,7 +1486,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             }
             goBackSafe();
           }}>
-            <Icon name="check" size={14} color={colors.primary} style={{ marginRight: 5 }} />
+            <Icon name="check" size={14} color="#fff" duotone={false} style={{ marginRight: 5 }} />
             <Text style={styles.btnSaveEditText}>Salvar e voltar</Text>
           </TouchableOpacity>
         )}
@@ -1504,11 +1508,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 [f.nome.trim() + ' (cópia)', f.marca, f.categoria_id, parseNum(f.quantidade_bruta) ?? 0, liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0, parseNum(f.fator_correcao) ?? 1, f.unidade_medida, parseMoney(f.valor_pago) ?? 0, parseNum(f.preco_por_kg) ?? 0]);
               if (result?.lastInsertRowId) { allowExit.current = true; navigation.replace('MateriaPrimaForm', { id: result.lastInsertRowId }); }
             }}>
-              <Icon name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="copy" size={13} color={colors.primary} duotone={false} style={{ marginRight: 5 }} />
               <Text style={[styles.btnDeleteText, { color: colors.primary }]}>Duplicar</Text>
             </TouchableOpacity>}
             <TouchableOpacity style={styles.btnDelete} onPress={solicitarExclusao}>
-              <Icon name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
+              <Icon name="trash-2" size={13} color={colors.error} duotone={false} style={{ marginRight: 5 }} />
               <Text style={styles.btnDeleteText}>Excluir</Text>
             </TouchableOpacity>
           </View>
@@ -1612,7 +1616,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     setCatPickerVisible(false);
                     loadCategorias();
                   }}>
-                    <Text style={styles.modalSaveText}>Criar e Selecionar</Text>
+                    <Text style={styles.modalSaveText}>Criar e selecionar</Text>
                   </TouchableOpacity>
                 </View>
               </>

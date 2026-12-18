@@ -25,7 +25,9 @@ export const RESUMO_PRIVACIDADE = [
   { icon: 'briefcase', texto: `Responsável pelos seus dados: ${EMPRESA_IDENTIFICACAO}.` },
   { icon: 'database', texto: 'Os dados do seu negócio (ingredientes, receitas, preços, custos) são seus. Não vendemos nem compartilhamos com anunciantes.' },
   // Rodada 5 (H47): a lista de parceiros saiu do resumo; continua na política completa (public/privacy).
-  { icon: 'cpu', texto: 'Quando você usa a IA (montar a receita pelo nome do produto, ler o cardápio ou a nota de compra), o nome, a foto ou o PDF passam pela nossa função no Supabase e vão para o Google Gemini só para a leitura; não guardamos a foto nem o arquivo.' },
+  // Rodada 6 (H42): sem nomes de ferramentas no resumo; os operadores (Supabase,
+  // Google Gemini...) continuam listados na política completa (public/privacy).
+  { icon: 'cpu', texto: 'Quando você usa a IA para montar uma receita ou ler um cardápio ou uma nota de compra, a foto ou o arquivo é usado só para essa leitura; não guardamos as fotos nem os arquivos que você envia.' },
   { icon: 'target', texto: 'No site, com o seu aceite no aviso de cookies, a Meta mede nossos anúncios e mostra anúncios do Precificaí a quem já nos visitou.' },
   { icon: 'mail', texto: `Podemos usar seu e-mail, embaralhado, para anúncios do Precificaí no Facebook e Instagram. Para não participar, escreva para ${EMPRESA.email} com o assunto "Não usar meu e-mail em anúncios".` },
   { icon: 'user-check', texto: 'Você pode pedir a qualquer momento acesso, correção ou exclusão dos seus dados pelo mesmo e-mail.' },

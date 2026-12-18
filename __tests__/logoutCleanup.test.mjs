@@ -13,6 +13,8 @@ test('lista de chaves cobre rascunhos, preferências da conta e onboarding', () 
     'entityDraftToRestore', 'reopenEntityModalAfterEdit', 'reopenNestedPreparoOnMount',
     'deliveryComboDraft', 'reopenPreparoFormAfterEdit', 'segmento_negocio',
     'entrada_adiada', 'onboarding_done',
+    // Tour 6 (C02): segmento da Entrada não passa para a próxima conta.
+    'entrada_segmento', 'entrada_bases_anotadas',
   ]) {
     assert.ok(LOCAL_KEYS_CLEARED_ON_SIGNOUT.includes(k), k);
   }

@@ -21,9 +21,9 @@ export const WIZARD_STEPS = [
   {
     key: 'faturamento',
     titulo: 'Quanto o seu negócio vende por mês, mais ou menos?',
-    ajuda: 'Some tudo o que você vende num mês comum. Não precisa ser exato.',
+    ajuda: 'Some o que entra num mês comum, sem precisar ser exato.',
     exemplo: 'Ex.: quem vende uns 30 pedidos de R$ 50 por semana recebe cerca de R$ 6.000 por mês.',
-    pendente: 'Diga quanto entra por mês, mais ou menos, para continuar.',
+    pendente: 'Diga quanto o negócio vende por mês, mais ou menos, para continuar.',
   },
   {
     key: 'fixas',

@@ -23,6 +23,13 @@ test('1000 g / 1 kg vira "por kg" e 1000 ml / 1 L vira "por litro"', () => {
   assert.equal(rotuloDoPreco({ aba: 'insumos', quantidade_bruta: 395, unidade_medida: 'g' }), 'Valor pago por 395 g');
 });
 
+test('tour 6 (H16): 2000 g vira 2 kg; 4740 g, 4,74 kg; 1500 ml, 1,5 L', () => {
+  assert.equal(rotuloDoPreco({ aba: 'insumos', quantidade_bruta: 2000, unidade_medida: 'g' }), 'Valor pago por 2 kg');
+  assert.equal(rotuloDoPreco({ aba: 'insumos', quantidade_bruta: 4740, unidade_medida: 'g' }), 'Valor pago por 4,74 kg');
+  assert.equal(rotuloDoPreco({ aba: 'insumos', quantidade_bruta: 1500, unidade_medida: 'ml' }), 'Valor pago por 1,5 L');
+  assert.equal(rotuloDoPreco({ aba: 'insumos', quantidade_bruta: 999, unidade_medida: 'g' }), 'Valor pago por 999 g');
+});
+
 test('preço zero bloqueado para ingrediente e embalagem', () => {
   assert.ok(erroDoNovoPreco(0, 'insumos'));
   assert.ok(erroDoNovoPreco(0, 'embalagens'));

@@ -683,7 +683,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         visible={showUpgrade}
         onClose={() => setShowUpgrade(false)}
         requiredPlan="pro"
-        title="Assine o Precificaí"
+        title="Precificaí Pro"
         message={modoAcesso === 'teste'
           ? 'Nos 7 dias de teste tudo fica liberado de graça. Depois disso, a assinatura mantém o app do jeito que você já está usando.'
           : 'Com a assinatura você volta a editar produtos, ingredientes e preços, com tudo o que já cadastrou.'}

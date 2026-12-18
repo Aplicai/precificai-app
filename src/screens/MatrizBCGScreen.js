@@ -16,10 +16,11 @@ import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento,
 import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, SEM_VENDAS } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
-import { resolveCustoUnitarioItemCombo } from '../utils/comboPricing';
+import { custosDosCombos } from '../utils/combosCusto';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
+import RankingImportarVendas from './RankingImportarVendas';
 
 // Classification config (audit P1-07): nomes afetivos em vez de jargão BCG.
 // Chaves mantidas em português gastronômico para compatibilidade com dados
@@ -33,7 +34,7 @@ const CLASSIFICATIONS = {
     short: 'Estrela',
   },
   'Cavalo de Batalha': {
-    icon: 'trending-up', label: 'Mina de Ouro', emoji: '',
+    icon: 'trending-up', label: 'Mina de ouro', emoji: '',
     bg: '#FFFFFF', border: '#388E3C', color: '#2E7D32',
     desc: 'Vendem muito mas a margem está apertada. Renegocie ingredientes ou suba o preço aos poucos.',
     acao: 'Otimizar custos',
@@ -113,6 +114,9 @@ export default function MatrizBCGScreen({ navigation }) {
   const [sortDir, setSortDir] = usePersistedState('bcg.sortDir', 'asc');
   const [searchText, setSearchText] = useState('');
   const [quadranteModal, setQuadranteModal] = useState(null); // chave do BCGQuadranteModal ou null
+  // Rodada 6 (H33): importar vendas por planilha, PDF ou foto.
+  const [showImportar, setShowImportar] = useState(false);
+  const [avisoImportar, setAvisoImportar] = useState(null);
   const { isDesktop, isMobile } = useResponsiveLayout();
   // Planos: o ranking inteiro aparece pra quem está no Grátis (com as vendas da
   // própria conta). Só a ação — abrir o produto a partir do ranking — é Pro.
@@ -218,6 +222,16 @@ export default function MatrizBCGScreen({ navigation }) {
       delete saveTimers.current[prodId];
       saveVenda(prodId, qty);
     }, 800);
+  }
+
+  // Rodada 6 (H33): quantidades vindas da importação entram como se tivessem
+  // sido digitadas (mesmo salvamento por produto); o que não veio fica como está.
+  function aplicarVendasImportadas(mapa) {
+    const chaves = Object.keys(mapa || {});
+    chaves.forEach((k) => handleVendaChange(Number(k), String(mapa[k])));
+    setAvisoImportar(chaves.length > 0
+      ? `${chaves.length} ${chaves.length === 1 ? 'quantidade preenchida' : 'quantidades preenchidas'}. Confira e toque em Atualizar análise.`
+      : null);
   }
 
   // Sessão 28.27: chamado quando user sai do modo Vendas → faz a reclassificação
@@ -335,50 +349,17 @@ export default function MatrizBCGScreen({ navigation }) {
         result.push({ ...p, custoUnitario, margemPerc, precoVenda, qtdVendida, isCombo: false });
       }
 
-      // Add combos
-      const byId = (rows) => { const m = {}; (rows || []).forEach(r => { m[r.id] = r; }); return m; };
-      const prodMap = byId(result); // { custoUnitario, unidade_rendimento, rendimento_total, ... }
-      const embMap = byId(embRows);
-      const mpMap = byId(mpRows);
-      const prepMap = byId(prepRows);
-      const addMap = byId(addRows);
-
-      // Auditoria 2026-09-09 [B3]: custo de UM item de combo, resolvido pelo TIPO
-      // (mesma regra de DeliveryPrecosScreen/DeliveryCombosScreen). `quantidade`
-      // vazia conta como 1 (comportamento anterior desta tela).
-      const custoItemCombo = (item, dpCostMap) => {
-        const qt = safeNum(item.quantidade || 1);
-        let dados = null;
-        if (item.tipo === 'produto') dados = prodMap[item.item_id];
-        else if (item.tipo === 'delivery_produto') dados = dpCostMap[item.item_id];
-        else if (item.tipo === 'materia_prima') dados = mpMap[item.item_id];
-        else if (item.tipo === 'embalagem') dados = embMap[item.item_id];
-        else if (item.tipo === 'preparo') dados = prepMap[item.item_id];
-        else if (item.tipo === 'adicional') {
-          const add = addMap[item.item_id];
-          return add ? safeNum(add.custo) * qt : 0;
-        }
-        return dados ? safeNum(resolveCustoUnitarioItemCombo(item.tipo, dados).custo) * qt : 0;
-      };
-
-      // Produtos delivery: custo = Σ itens (produto base + extras), como em DeliveryPrecosScreen.
-      const dpItensByDp = {};
-      (dpItensRows || []).forEach(i => { (dpItensByDp[i.delivery_produto_id] = dpItensByDp[i.delivery_produto_id] || []).push(i); });
-      const dpCostMap = {};
-      for (const dp of (dpRows || [])) {
-        const custo = (dpItensByDp[dp.id] || []).reduce((a, it) => a + custoItemCombo(it, {}), 0);
-        dpCostMap[dp.id] = { custoUnitario: custo };
-      }
-
-      const itensByCombo = {};
-      (comboItensRows || []).forEach(ci => { (itensByCombo[ci.combo_id] = itensByCombo[ci.combo_id] || []).push(ci); });
-
-      for (const c of (comboRows || [])) {
-        const precoVenda = safeNum(c.preco_venda);
+      // Add combos — custo pela mesma conta dos Relatórios (utils/combosCusto,
+      // rodada 6): item de combo resolvido pelo TIPO (unidade nativa), igual às
+      // telas de Combos e Delivery.
+      const custosCombos = custosDosCombos({
+        produtos: result, combos: comboRows, comboItens: comboItensRows,
+        embalagens: embRows, materias: mpRows, preparos: prepRows,
+        deliveryProdutos: dpRows, deliveryProdutoItens: dpItensRows, adicionais: addRows,
+      });
+      for (const { combo: c, custoUnitario, precoVenda } of custosCombos) {
         if (precoVenda <= 0) continue;
-        const itens = itensByCombo[c.id] || [];
-        const custoUnitario = itens.reduce((a, item) => a + custoItemCombo(item, dpCostMap), 0);
-        const margemPerc = precoVenda > 0 ? safeNum(((precoVenda - custoUnitario) / precoVenda) * 100) : 0;
+        const margemPerc = safeNum(((precoVenda - custoUnitario) / precoVenda) * 100);
         // Use negative ID for combo vendas to avoid collision with product IDs
         const comboVendaKey = -c.id;
         const qtdVendida = safeNum(vMap[comboVendaKey]);
@@ -592,8 +573,8 @@ export default function MatrizBCGScreen({ navigation }) {
               {needsUpdate
                 ? (carriedFrom
                     ? `Mostrando as vendas de ${carriedFrom} — confira e atualize para o mês novo`
-                    : 'Informe a quantidade vendida de cada produto para gerar a análise')
-                : 'Clique para editar as quantidades vendidas no mês'}
+                    : 'Anote quanto vendeu de cada produto, ou importe de uma planilha, PDF ou foto')
+                : 'Toque para mudar as quantidades ou importar do seu sistema'}
             </Text>
           </View>
           <Icon name="chevron-right" size={18} color={needsUpdate ? colors.warning : colors.primary} />
@@ -617,9 +598,22 @@ export default function MatrizBCGScreen({ navigation }) {
             </TouchableOpacity>
           </View>
 
+          {/* Rodada 6 (H33): importar do sistema (planilha/PDF) ou de uma foto. */}
+          <TouchableOpacity
+            style={styles.importarBtn}
+            onPress={() => { setAvisoImportar(null); setShowImportar(true); }}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Importar vendas do mês por planilha, PDF ou foto"
+          >
+            <Icon name="upload" size={16} color={colors.primary} />
+            <Text style={styles.importarBtnText} numberOfLines={1}>Importar vendas (planilha, PDF ou foto)</Text>
+          </TouchableOpacity>
+          {!!avisoImportar && <Text style={styles.importarAviso}>{avisoImportar}</Text>}
+
           {/* Product cards grouped by category in 3 columns on desktop */}
           {vendasByCategory.map((group) => (
-            <View key={group.catName} style={{ marginBottom: spacing.md }}>
+            <View key={group.catName} style={{ marginBottom: 12 }}>
               {/* Category header with colored dot */}
               <View style={styles.vendasCatHeader}>
                 <View style={[styles.vendasCatDot, { backgroundColor: group.color }]} />
@@ -670,6 +664,14 @@ export default function MatrizBCGScreen({ navigation }) {
         </View>
       )}
 
+      <RankingImportarVendas
+        visible={showImportar}
+        onClose={() => setShowImportar(false)}
+        itens={vendasProducts.map((p) => ({ chave: p.id, nome: p.nome, isCombo: !!p.isCombo }))}
+        onPreencher={aplicarVendasImportadas}
+        mesNome={capitalizeFirst(monthName)}
+      />
+
       {loading ? (
         <View style={styles.emptyState}>
           <Loader message="Classificando seu cardápio..." />
@@ -710,7 +712,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
           {/* Step 4: Product table */}
           <View style={styles.tableCard}>
-            <Text style={styles.tableTitle}>Classificação dos Produtos</Text>
+            <Text style={styles.tableTitle}>Classificação dos produtos</Text>
 
             {/* Search bar */}
             <View style={styles.searchRow}>
@@ -1062,14 +1064,14 @@ const styles = StyleSheet.create({
   },
   vendasCatHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginBottom: spacing.sm, paddingBottom: spacing.xs,
+    marginBottom: 2, paddingBottom: 4,
     borderBottomWidth: 1, borderBottomColor: colors.border + '40',
   },
   vendasCatDot: {
-    width: 10, height: 10, borderRadius: 5,
+    width: 8, height: 8, borderRadius: 4,
   },
   vendasCatName: {
-    fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700',
+    fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700',
     color: colors.text, flex: 1,
   },
   vendasCatCount: {
@@ -1083,14 +1085,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
   },
   vendasCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
-    paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
+    paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
   vendasCardDesktop: {
     width: '32%',
   },
   vendasCardName: {
-    fontSize: 14, fontFamily: fontFamily.regular, color: colors.text,
+    fontSize: 13, fontFamily: fontFamily.regular, color: colors.text,
   },
   vendasCardPrev: {
     fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary,
@@ -1125,12 +1127,20 @@ const styles = StyleSheet.create({
   vendaInputWrap: { width: 80, alignItems: 'center' },
   // Android: padding vertical padrão cortava o número com 34 dp → 40 + sem padding.
   vendaInput: {
-    width: 60, height: 36, borderWidth: 1, borderColor: colors.border,
+    width: 56, height: 34, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
-    fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
+    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
     backgroundColor: colors.inputBg, paddingHorizontal: 4,
   },
+  importarBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: compact.buttonSecondaryHeight, borderRadius: compact.radius,
+    borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '0F',
+    paddingHorizontal: 12, marginBottom: 12,
+  },
+  importarBtnText: { flexShrink: 1, fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
+  importarAviso: { fontSize: 12, lineHeight: 17, color: colors.primary, fontFamily: fontFamily.medium, marginTop: -4, marginBottom: 10 },
   updateBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: colors.primary, borderRadius: compact.radius,

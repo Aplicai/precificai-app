@@ -14,7 +14,8 @@ export const MENTA_CL = '#e3f8f4';
 export const AMARELO = '#e3b842';
 export const AMARELO_CL = '#fbf4df';
 
-export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress, icone, destaque, metade, accessibilityLabel, disabled }) {
+// compacto (A46 r6): caixa mais baixa, fonte menor, título numa linha só (no máx. 2 linhas no total).
+export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress, icone, destaque, metade, accessibilityLabel, disabled, compacto }) {
   return (
     <Pressable
       onPress={onPress}
@@ -25,6 +26,7 @@ export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress,
       style={({ pressed }) => [
         styles.cartao,
         metade && styles.metade,
+        compacto && styles.cartaoCompacto,
         selecionado && styles.selecionado,
         pressed && styles.pressionado,
         disabled && { opacity: 0.5 },
@@ -36,13 +38,20 @@ export default function CartaoEscolha({ titulo, subtitulo, selecionado, onPress,
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.titulo, selecionado && { color: VERDE_ESC }]}>{titulo}</Text>
-        {subtitulo ? <Text style={styles.sub}>{subtitulo}</Text> : null}
+        <Text
+          style={[styles.titulo, compacto && styles.tituloCompacto, selecionado && { color: VERDE_ESC }]}
+          numberOfLines={compacto ? 1 : undefined}
+          adjustsFontSizeToFit={!!compacto}
+          minimumFontScale={0.85}
+        >
+          {titulo}
+        </Text>
+        {subtitulo ? <Text style={[styles.sub, compacto && styles.subCompacto]} numberOfLines={compacto ? 1 : undefined}>{subtitulo}</Text> : null}
         {destaque ? <Text style={styles.destaque}>{destaque}</Text> : null}
       </View>
       {selecionado ? (
-        <View style={styles.check}>
-          <Icon name="check" size={13} color="#fff" weight="bold" />
+        <View style={[styles.check, compacto && styles.checkCompacto]}>
+          <Icon name="check" size={compacto ? 11 : 13} color="#fff" weight="bold" duotone={false} />
         </View>
       ) : null}
     </Pressable>
@@ -70,6 +79,10 @@ const styles = StyleSheet.create({
     borderRadius: 10, borderWidth: 1.5, borderColor: '#e2e8e6', backgroundColor: '#fff',
   },
   metade: { flexBasis: '47%', flexGrow: 1 },
+  cartaoCompacto: { minHeight: 40, paddingHorizontal: 10, paddingVertical: 6, gap: 6 },
+  tituloCompacto: { fontSize: 13, lineHeight: 18 },
+  subCompacto: { fontSize: 11, lineHeight: 15, marginTop: 0 },
+  checkCompacto: { width: 16, height: 16, borderRadius: 8 },
   selecionado: { borderColor: VERDE, backgroundColor: '#e8f1f0' },
   pressionado: { transform: [{ scale: 0.98 }] },
   icone: { width: 24, height: 28, alignItems: 'center', justifyContent: 'center' },

@@ -60,7 +60,7 @@ export const PLATAFORMAS_PADRAO = Object.freeze([
     aviso: 'A Keeta não publica as taxas. Digite a comissão e a taxa online do seu contrato.',
   }),
   Object.freeze({
-    plataforma: 'Site Próprio / WhatsApp', taxa_plataforma: 0, comissao_app: 0, taxa_entrega: 0, desconto_promocao: 0, ativo: 1,
+    plataforma: 'Site próprio / WhatsApp', taxa_plataforma: 0, comissao_app: 0, taxa_entrega: 0, desconto_promocao: 0, ativo: 1,
     semente: true, aliases: ['siteproprio', 'whatsapp', 'vendadireta', 'deliveryproprio'], usaMaquininha: true,
     aviso: 'Sem comissão. Em "Pagamento" vai a taxa da sua maquininha, Pix ou link de pagamento.',
   }),

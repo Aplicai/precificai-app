@@ -13,7 +13,7 @@ import {
   podeVenderNaPlataforma,
 } from '../src/utils/vendaNoAppRegras.js';
 import {
-  planosDaOferta, economiaDoAnual, lerErroDaLoja, urlAssinaturasPlay, assinaturaDaLoja,
+  planosDaOferta, economiaDoAnual, lerErroDaLoja, urlAssinaturasPlay, assinaturaDaLoja, fraseValorPorDia,
 } from '../src/utils/lojaRegras.js';
 import { calcAvisoVencimento, textoValidadePlano } from '../src/utils/avisoVencimento.js';
 import { montarAviso } from '../src/utils/avisoAcesso.js';
@@ -147,4 +147,12 @@ test('teste grátis acabando no Android com loja: texto de assinar (sem Pix/site
   const a = montarAviso({ modo: 'teste', diasRestantes: 1 }, null, null, true, null);
   assert.match(a.mensagem, /Assine o Pro/);
   assert.doesNotMatch(a.mensagem, /pix|site|precificaiapp/i);
+});
+
+test('fraseValorPorDia: "menos de R$ 1" só quando o mês / 30 fica abaixo de R$ 1', () => {
+  assert.equal(fraseValorPorDia(29.9), 'Menos de R$ 1 por dia para nunca mais vender no prejuízo');
+  assert.equal(fraseValorPorDia(30), 'Cerca de R$ 1,00 por dia para nunca mais vender no prejuízo');
+  assert.equal(fraseValorPorDia(45), 'Cerca de R$ 1,50 por dia para nunca mais vender no prejuízo');
+  assert.equal(fraseValorPorDia(0), null);
+  assert.equal(fraseValorPorDia(undefined), null);
 });

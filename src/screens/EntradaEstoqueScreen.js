@@ -142,7 +142,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
 
   if (carregando) {
     return (
-      <ModalFormWrapper title="Entrada de Estoque" onClose={() => voltar()}>
+      <ModalFormWrapper title="Entrada de estoque" onClose={() => voltar()}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator color={colors.primary} />
         </View>
@@ -152,7 +152,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
 
   if (insumos.length === 0 && embalagens.length === 0) {
     return (
-      <ModalFormWrapper title="Entrada de Estoque" onClose={() => voltar()}>
+      <ModalFormWrapper title="Entrada de estoque" onClose={() => voltar()}>
         <EmptyState
           icon="package"
           title="Nenhum item cadastrado"
@@ -167,7 +167,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
   const custoInvalido = valorPago !== '' && (totalNum === null || totalNum <= 0);
 
   return (
-    <ModalFormWrapper title="Entrada de Estoque" onClose={() => voltar()}>
+    <ModalFormWrapper title="Entrada de estoque" onClose={() => voltar()}>
       {/* O ModalFormWrapper já afasta o teclado (KeyboardAvoidingView de fora). */}
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>

@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { salvarPrecoMontado, carregarPrecosConta, pedirReceitaIA, buscarSugestao, limparCacheIA } from '../src/services/montarReceitaService.js';
+import { salvarPrecoMontado, carregarPrecosConta, pedirReceitaIA, buscarSugestao, limparCacheIA, ingredientesParaReceitaBase } from '../src/services/montarReceitaService.js';
 import { beforeEach } from 'node:test';
 beforeEach(() => limparCacheIA());
 import { calcularPrecoRapido } from '../src/utils/precoRapido.js';
@@ -277,4 +277,27 @@ test('rodada 500 (3): embalagem de lanche e petisco; sem ramo não usa a lista d
 test('rodada 500 (4): IA falhou em "Marmita vegana": nunca a marmita de frango', async () => {
   const s = await buscarSugestao({ db: dbFalso(), nomeProduto: 'Marmita vegana de lentilha', segmento: 'Marmitas', invocar: async () => ({ data: { ok: false } }) });
   assert.ok(!s.itens.some((i) => /frango|carne/i.test(i.nome)), s.itens.map((i) => i.nome).join(','));
+});
+
+test('tour 6 (B05): receita base da IA liga ingredientes da conta, cria os que faltam e soma o rendimento', async () => {
+  const db = dbFalso({ materias: [
+    { id: 7, nome: 'Leite condensado', preco_por_kg: 18.99, unidade_medida: 'kg', quantidade_bruta: 1 },
+    { id: 8, nome: 'Manteiga', preco_por_kg: 56, unidade_medida: 'g', quantidade_bruta: 1000 },
+  ] });
+  const r = await ingredientesParaReceitaBase(db, [
+    { nome: 'Leite condensado', q: 395, un: 'g', preco: 18.99, contaId: 7, contaTabela: 'materias_primas', emb: false },
+    { nome: 'Manteiga', q: 15, un: 'g', preco: 56, emb: false },
+    { nome: 'Chocolate em pó 50%', q: 40, un: 'g', preco: 50, emb: false },
+    { nome: 'Forminha nº 5', q: 1, un: 'un', preco: 0.05, emb: true },
+  ]);
+  const mps = db.chamadas.filter((x) => x.sql.startsWith('INSERT INTO materias_primas'));
+  assert.equal(mps.length, 1, 'só o chocolate é novo; embalagem fica de fora');
+  assert.deepEqual(mps[0].params, ['Chocolate em pó 50%', '', null, 1000, 1000, 1, 'g', 50, 50]);
+  assert.deepEqual(r.itens, [
+    { materiaPrimaId: 7, quantidade: 0.395 },
+    { materiaPrimaId: 8, quantidade: 15 },
+    { materiaPrimaId: 901, quantidade: 40 },
+  ]);
+  assert.equal(r.rende, 450);
+  assert.deepEqual(await ingredientesParaReceitaBase(db, []), { itens: [], rende: 0 });
 });

@@ -109,3 +109,38 @@ test('rota: já tem ingrediente → MainTabs, mesmo sem perfil e sem flag', () =
   assert.equal(rotaInicialDoPerfil({ perfil: null, temIngredientes: true, setupVisto: false, precoRapidoVisto: false }), 'MainTabs');
   assert.equal(rotaInicialDoPerfil({ perfil: { segmento: 'Pizzaria' }, temIngredientes: true, setupVisto: false, precoRapidoVisto: false }), 'MainTabs');
 });
+
+// ── Rodada 6: "Seu negócio" antes do onboarding de preço ─────────────────
+
+const { rotaInicialEntrada, temNomeNoPerfil, negocioSetupValido } = await import('../src/utils/perfilSetup.js');
+
+test('conta nova sem nome do negócio abre "Seu negócio" antes da Entrada', () => {
+  const nova = { temIngredientes: false, entradaConcluida: false };
+  assert.equal(rotaInicialEntrada({ ...nova, temNomeNegocio: false }), 'ProfileSetup');
+  assert.equal(rotaInicialEntrada({ ...nova, temNomeNegocio: true }), 'Entrada');
+  // Desconhecido (leitura falhou / chamada antiga): não prende na tela.
+  assert.equal(rotaInicialEntrada(nova), 'Entrada');
+});
+
+test('conta que já usa o app não vê "Seu negócio", mesmo sem nome', () => {
+  const sem = { temNomeNegocio: false, entradaConcluida: false };
+  assert.equal(rotaInicialEntrada({ ...sem, temIngredientes: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ ...sem, temIngredientes: false, adiada: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ ...sem, temIngredientes: false, financeiro: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ ...sem, temIngredientes: false, temProdutoComPreco: true }), 'MainTabs');
+  assert.equal(rotaInicialEntrada({ temIngredientes: false, entradaConcluida: true, temNomeNegocio: false }), 'MainTabs');
+});
+
+test('temNomeNoPerfil: linha com nome, sem linha, nome em branco, erro', () => {
+  assert.equal(temNomeNoPerfil([{ nome_negocio: 'Doces da Maria' }]), true);
+  assert.equal(temNomeNoPerfil([]), false);
+  assert.equal(temNomeNoPerfil([{ nome_negocio: '   ' }]), false);
+  assert.equal(temNomeNoPerfil(null), null);
+});
+
+test('negocioSetupValido: só o nome do negócio é obrigatório (2+ letras)', () => {
+  assert.equal(negocioSetupValido({ nomeNegocio: 'Doces da Maria' }), true);
+  assert.equal(negocioSetupValido({ nomeNegocio: ' ' }), false);
+  assert.equal(negocioSetupValido({ nomeNegocio: 'A' }), false);
+  assert.equal(negocioSetupValido({}), false);
+});

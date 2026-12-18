@@ -351,7 +351,7 @@ export function custoIngrediente(ing) {
 }
 
 /**
- * Cartões de "Confira os preços": os 3 ingredientes que mais pesam, depois
+ * Cartões de "Confira os preços": os 3 ingredientes que mais impactam, depois
  * os que estão sem preço (até 3, para nada ficar de fora em silêncio), depois
  * a embalagem. Cada cartão: { tipo: 'ingrediente', indice } | { tipo: 'embalagem' }.
  */

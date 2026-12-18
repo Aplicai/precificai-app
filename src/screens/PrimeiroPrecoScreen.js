@@ -178,7 +178,10 @@ export default function PrimeiroPrecoScreen({ navigation, route }) {
         <View style={styles.coluna}>
           {/* a) Preço salvo */}
           <View style={styles.salvo}>
-            <Text style={styles.salvoTitulo}>Preço salvo ✓</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="check-circle" size={18} color={colors.primary} />
+              <Text style={styles.salvoTitulo}>Preço salvo</Text>
+            </View>
             {produto ? (
               <>
                 <Text style={styles.salvoProduto} numberOfLines={2}>{produto.nome}</Text>

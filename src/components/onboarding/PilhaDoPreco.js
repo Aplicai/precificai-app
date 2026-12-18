@@ -119,7 +119,7 @@ export function BarraDoPreco({ camadas, altura = 14 }) {
  * cores, o valor de cada parte e o total. Durante as perguntas as partes que
  * faltam aparecem como "falta".
  */
-export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou }) {
+export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou, aviso, acaoAviso }) {
   const insets = useSafeAreaInsets();
   const lista = Array.isArray(camadas) ? camadas : [];
   const falta = lista.some((c) => c.pendente);
@@ -136,6 +136,20 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou 
           <Text style={styles.contaSub}>
             {produto ? `${produto}: cada` : 'Cada'} cor da barra é uma parte do preço de {formatCurrency(num(preco))}.
           </Text>
+          {/* A42 (r6): o aviso do resultado (preço alto) mora aqui, não na tela do preço. */}
+          {aviso ? (
+            <View style={styles.contaAviso}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <Icon name="alert-triangle" size={16} color="#7a5d07" duotone={false} />
+                <Text style={styles.contaAvisoTexto}>{aviso}</Text>
+              </View>
+              {acaoAviso ? (
+                <Pressable onPress={() => { onFechar?.(); acaoAviso.onPress(); }} accessibilityRole="button" hitSlop={6} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+                  <Text style={styles.contaAvisoLink}>{acaoAviso.texto}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           <View style={{ marginTop: 16 }}><BarraDoPreco camadas={lista} altura={14} /></View>
           <View style={styles.contaLista}>
             <ListaCamadas camadas={lista} explicar />
@@ -270,6 +284,9 @@ const styles = StyleSheet.create({
   contaTotalV: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
   contaSecao: { fontSize: 15, lineHeight: 20, fontFamily: fontFamily.bold, color: '#003833', marginTop: 20 },
   contaNota: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 12 },
+  contaAviso: { marginTop: 12, backgroundColor: '#fbf4dc', borderRadius: 10, padding: 12 },
+  contaAvisoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5e4806' },
+  contaAvisoLink: { fontSize: 13, fontFamily: fontFamily.bold, color: '#004d47', textDecorationLine: 'underline' },
   contaBotao: { marginHorizontal: 24, minHeight: 40, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
   contaBotaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.semiBold },
 });
