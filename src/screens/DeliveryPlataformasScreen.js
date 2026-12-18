@@ -47,6 +47,14 @@ const PLATFORM_COLORS = [
   colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
 ];
 
+// Rodada 5: "Mais ajustes" abre sozinho quando a plataforma já tem algum
+// desses valores salvos (outras taxas, cupom, entrega, unidades no pedido > 1, mensalidade).
+function temAjustesSalvos(plat) {
+  return safeNum(plat.outros_perc) > 0 || safeNum(plat.desconto_promocao) > 0
+    || safeNum(plat.taxa_entrega) > 0 || safeNum(plat.itens_por_pedido) > 1
+    || safeNum(plat.mensalidade) > 0 || safeNum(plat.unidades_mes) > 0;
+}
+
 function getPlatformColor(index) {
   return PLATFORM_COLORS[index % PLATFORM_COLORS.length];
 }
@@ -138,6 +146,8 @@ export default function DeliveryPlataformasScreen() {
   const isFocused = useIsFocused();
   const [plataformas, setPlataformas] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
+  // Rodada 5: bloco "Mais ajustes" por plataforma ({ [id]: aberto }); sem escolha, abre se já tem valor.
+  const [maisAjustes, setMaisAjustes] = useState({});
   const [novaPlataforma, setNovaPlataforma] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(null);
 
@@ -457,6 +467,7 @@ export default function DeliveryPlataformasScreen() {
                   const aviso = avisoDaPlataforma(plat.plataforma);
                   const pendente = comissaoPendente(plat);
                   const porUn = custosPorUnidadeDaPlataforma(plat);
+                  const maisAberto = maisAjustes[plat.id] ?? temAjustesSalvos(plat);
                   return (
                   <View style={styles.platformFields}>
                     {/* Auditoria 12/2026: taxas de referência + aviso da plataforma
@@ -497,6 +508,21 @@ export default function DeliveryPlataformasScreen() {
                         accessibilityLabel={`Taxa de pagamento online da plataforma ${plat.plataforma}`}
                       />
                     </View>
+                    {/* Rodada 5: só comissão e pagamento online à vista; o resto fica em
+                        "Mais ajustes" (fechado, abre sozinho se já tem valor salvo). */}
+                    <TouchableOpacity
+                      style={styles.maisAjustesBtn}
+                      onPress={() => setMaisAjustes((m) => ({ ...m, [plat.id]: !maisAberto }))}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mais ajustes de ${plat.plataforma}: cupom, entrega e mensalidade`}
+                      accessibilityState={{ expanded: maisAberto }}
+                    >
+                      <Text style={styles.maisAjustesText}>Mais ajustes (cupom, entrega, mensalidade)</Text>
+                      <Icon name={maisAberto ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} duotone={false} />
+                    </TouchableOpacity>
+                    {maisAberto && (
+                    <View>
                     {/* Sessão 28.27: "Outros %" pra taxas embutidas que não se encaixam acima */}
                     <CampoTaxa
                       label="Outras taxas (%)"
@@ -578,6 +604,8 @@ export default function DeliveryPlataformasScreen() {
                           ? `Cada unidade carrega R$ ${formatarNumeroCampo(porUn.mensalidadeR, 'dinheiro')} de mensalidade.`
                           : 'A mensalidade é dividida pelas unidades vendidas no mês nessa plataforma.'}
                     </Text>
+                    </View>
+                    )}
                     <TouchableOpacity
                       style={styles.removeBtn}
                       onPress={() => removerPlataforma(plat.id, plat.plataforma)}
@@ -697,6 +725,9 @@ const styles = StyleSheet.create({
   },
 
   // APP-25/29: sub-section headers for "Custos sempre aplicados" vs "Promoções recorrentes"
+  // Rodada 5: botão do bloco recolhido "Mais ajustes".
+  maisAjustesBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingVertical: 6 },
+  maisAjustesText: { flexShrink: 1, fontSize: 13, color: colors.primary, fontFamily: fontFamily.semiBold },
   subSectionHeader: {
     flexDirection: 'row', alignItems: 'center',
     marginBottom: spacing.sm,

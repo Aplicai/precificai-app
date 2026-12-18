@@ -84,6 +84,12 @@ export const deliveryHubStyles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   // Rodada 5 (H37): rótulo à esquerda e campo pequeno à direita, na mesma linha.
+  // Rodada 5: comissão e pagamento online lado a lado; o resto em "Mais ajustes".
+  platTaxasRow: { flexDirection: 'row', gap: 10, marginBottom: 4 },
+  platTaxaCol: { flex: 1, gap: 4 },
+  platTaxaLabel: { fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
+  maisAjustesBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingVertical: 6 },
+  maisAjustesText: { flexShrink: 1, fontSize: 13, color: colors.primary, fontFamily: fontFamily.semiBold },
   platFieldsRow: { flexDirection: 'column', gap: 6 },
   platField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   platFieldInput: { width: 96 },

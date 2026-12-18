@@ -109,6 +109,14 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
 // antigo e a visão geral antiga deste arquivo (conta sem custos do mês nem
 // imposto, cupom contado duas vezes e margem fixa de 30%) estavam desligados e
 // foram removidos na auditoria 12/2026.
+// Rodada 5: "Mais ajustes" abre sozinho quando a plataforma já tem algum
+// desses valores salvos (cupom, entrega, unidades no pedido > 1, mensalidade).
+function temAjustesSalvos(plat) {
+  return safeNum(plat.desconto_promocao) > 0 || safeNum(plat.taxa_entrega) > 0
+    || safeNum(plat.itens_por_pedido) > 1 || safeNum(plat.mensalidade) > 0
+    || safeNum(plat.unidades_mes) > 0;
+}
+
 const TABS = [
   { key: 'plataformas', label: 'Plataformas', icon: 'smartphone' },
   { key: 'lote', label: 'Visão Geral', icon: 'grid' },
@@ -139,6 +147,8 @@ export default function DeliveryHubScreen({ navigation }) {
   // Plataformas state
   const [plataformas, setPlataformas] = useState([]);
   const [editingPlat, setEditingPlat] = useState(null);
+  // Rodada 5: bloco "Mais ajustes" por plataforma ({ [id]: aberto }); sem escolha, abre se já tem valor.
+  const [maisAjustes, setMaisAjustes] = useState({});
   const [newPlatNome, setNewPlatNome] = useState('');
   const [deleteModal, setDeleteModal] = useState(null);
 
@@ -528,21 +538,39 @@ export default function DeliveryHubScreen({ navigation }) {
                           Digite a comissão do seu contrato. Sem ela o app não calcula o preço aqui.
                         </Text>
                       )}
-                      <View style={styles.platFieldsRow}>
-                        <View style={styles.platField}>
-                          <Text style={[styles.platFieldLabel, comissaoPendente(plat) && { color: colors.error }]}>Comissão do app (%)</Text>
-                          <View style={styles.platFieldInput}>
-                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" placeholder={comissaoPendente(plat) ? 'Digite' : '0'} erro={comissaoPendente(plat)} onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} /></View>
+                      {/* Rodada 5: só comissão e pagamento online à vista, lado a lado; o resto
+                          fica em "Mais ajustes" (fechado, abre sozinho se já tem valor salvo). */}
+                      <View style={styles.platTaxasRow}>
+                        <View style={styles.platTaxaCol}>
+                          <Text style={[styles.platTaxaLabel, comissaoPendente(plat) && { color: colors.error }]}>Comissão do app (%)</Text>
+                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" placeholder={comissaoPendente(plat) ? 'Digite' : '0'} erro={comissaoPendente(plat)} onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} />
                         </View>
-                        <View style={styles.platField}>
+                        <View style={styles.platTaxaCol}>
                           {/* Audit: mesmos campos/colunas da tela Plataformas (antes este editor
                               gravava "Comissão" em comissao_app e "Cupom" em embalagem_extra —
                               semântica oposta à do motor de preço). No WhatsApp/site é a taxa
                               da maquininha, Pix ou link. */}
-                          <Text style={styles.platFieldLabel}>Pagamento online (%)</Text>
-                          <View style={styles.platFieldInput}>
-                          <CampoTaxaPlataforma valor={plat.comissao_app} campo="comissao_app" onSalvar={(t) => savePlatField(plat.id, 'comissao_app', t)} /></View>
+                          <Text style={styles.platTaxaLabel}>Pagamento online (%)</Text>
+                          <CampoTaxaPlataforma valor={plat.comissao_app} campo="comissao_app" onSalvar={(t) => savePlatField(plat.id, 'comissao_app', t)} />
                         </View>
+                      </View>
+                      {(() => {
+                        const aberto = maisAjustes[plat.id] ?? temAjustesSalvos(plat);
+                        return (
+                          <>
+                            <TouchableOpacity
+                              style={styles.maisAjustesBtn}
+                              onPress={() => setMaisAjustes((m) => ({ ...m, [plat.id]: !aberto }))}
+                              activeOpacity={0.7}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Mais ajustes de ${plat.plataforma}: cupom, entrega e mensalidade`}
+                              accessibilityState={{ expanded: aberto }}
+                            >
+                              <Text style={styles.maisAjustesText}>Mais ajustes (cupom, entrega, mensalidade)</Text>
+                              <Icon name={aberto ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} duotone={false} />
+                            </TouchableOpacity>
+                            {aberto && (
+                      <View style={styles.platFieldsRow}>
                         <View style={styles.platField}>
                           <Text style={styles.platFieldLabel}>Entrega que você banca, por pedido (R$)</Text>
                           <View style={styles.platFieldInput}>
@@ -580,6 +608,10 @@ export default function DeliveryHubScreen({ navigation }) {
                           return null;
                         })()}
                       </View>
+                            )}
+                          </>
+                        );
+                      })()}
                       {/* Sessão 28.21: botão minimalista alinhado à estética do app — sem emoji, ícone discreto */}
                       <TouchableOpacity
                         style={{
