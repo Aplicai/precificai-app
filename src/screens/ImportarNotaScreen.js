@@ -24,16 +24,16 @@ import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calcul
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import {
   interpretarItemNota, sugerirCorrespondencia, textoVariacao, planoAtualizacaoInsumo,
-  planoAtualizacaoEmbalagem, novoInsumoDoItem, novaEmbalagemDoItem, sugerirCategoria, unidadeDoApp,
+  planoAtualizacaoEmbalagem, unidadeDoApp,
   agruparLinhasNota, decidirAcaoInicial, aplicarCriarTodos, contarNovosParaCriar, LIMITE_VARIACAO,
   montarLinhasRevisao,
 } from '../utils/notaFiscal';
 import { escolherArquivo, chamarFuncaoIA, formatosDisponiveis } from '../services/arquivoIA';
 import { getDatabase } from '../database/database';
-import { rowsOrThrow, isErrorResult, firstOrThrow } from '../database/dbResult';
+import { rowsOrThrow, isErrorResult } from '../database/dbResult';
 import { exigirEscrita } from '../utils/somenteLeitura';
-import { isPlanRejection } from '../utils/planGate';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
+import { gravarGruposNota } from '../services/notaFiscalGravar';
 
 const MAX_ITENS = 150;
 
@@ -298,74 +298,14 @@ export default function ImportarNotaScreen({ navigation }) {
     let criados = 0;
     const falhas = [];
     let mudouCusto = false;
-    let parou = false;
     try {
       const db = await getDatabase();
-      for (const g of grupos) {
-        const l = { acao: g.acao, it: g.it };
-        if (parou || !g.it) { falhas.push(...g.linhas); continue; }
-        try {
-          const a = l.acao;
-          if (a.tipo === 'atualizar' && a.alvo.tabela === 'materias_primas') {
-            // firstOrThrow: erro de leitura lança DbReadError (getFirstAsync o
-            // transformava em null, igual a "não existe").
-            const row = await firstOrThrow(db, 'SELECT * FROM materias_primas WHERE id = ?', [a.alvo.id]);
-            if (!row) throw new Error('nao_encontrado');
-            const p = planoAtualizacaoInsumo(l.it, row);
-            if (!p.ok) throw new Error(p.motivo);
-            await db.runAsync(
-              'UPDATE materias_primas SET quantidade_bruta=?, quantidade_liquida=?, fator_correcao=?, valor_pago=?, preco_por_kg=? WHERE id=?',
-              [p.quantidade_bruta, p.quantidade_liquida, p.fator_correcao, p.valor_pago, p.preco_por_kg, a.alvo.id]
-            );
-            const mudou = Math.abs((Number(row.valor_pago) || 0) - p.valor_pago) > 0.001
-              || Math.abs((Number(row.preco_por_kg) || 0) - p.preco_por_kg) > 0.0001;
-            if (mudou) {
-              try {
-                await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)',
-                  [a.alvo.id, p.valor_pago, p.preco_por_kg]);
-              } catch (_) { /* histórico é complemento: o preço já foi gravado */ }
-            }
-            atualizados += 1;
-            mudouCusto = true;
-          } else if (a.tipo === 'atualizar' && a.alvo.tabela === 'embalagens') {
-            const row = await firstOrThrow(db, 'SELECT * FROM embalagens WHERE id = ?', [a.alvo.id]);
-            if (!row) throw new Error('nao_encontrado');
-            const p = planoAtualizacaoEmbalagem(l.it, row);
-            if (!p.ok) throw new Error(p.motivo);
-            await db.runAsync(
-              'UPDATE embalagens SET quantidade=?, preco_embalagem=?, preco_unitario=?, updated_at=? WHERE id=?',
-              [p.quantidade, p.preco_embalagem, p.preco_unitario, new Date().toISOString(), a.alvo.id]
-            );
-            atualizados += 1;
-            mudouCusto = true;
-          } else if (a.tipo === 'criar_ingrediente') {
-            const n = novoInsumoDoItem(l.it);
-            const cat = sugerirCategoria(n.nome, base.catInsumos);
-            const r = await db.runAsync(
-              'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
-              [n.nome, '', cat, n.quantidade_bruta, n.quantidade_liquida, n.fator_correcao, n.unidade_medida, n.valor_pago, n.preco_por_kg]
-            );
-            if (n.valor_pago > 0 && r && r.lastInsertRowId) {
-              try {
-                await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)',
-                  [r.lastInsertRowId, n.valor_pago, n.preco_por_kg]);
-              } catch (_) { /* idem */ }
-            }
-            criados += 1;
-          } else if (a.tipo === 'criar_embalagem') {
-            const n = novaEmbalagemDoItem(l.it);
-            await db.runAsync(
-              'INSERT INTO embalagens (nome, marca, categoria_id, quantidade, unidade_medida, preco_embalagem, preco_unitario) VALUES (?,?,?,?,?,?,?)',
-              [n.nome, '', null, n.quantidade, n.unidade_medida, n.preco_embalagem, n.preco_unitario]
-            );
-            criados += 1;
-          }
-        } catch (e) {
-          falhas.push(...g.linhas);
-          // Só leitura (ou recusa do servidor): não adianta tentar os outros.
-          if (isPlanRejection(e) || (e && e.somenteLeitura)) parou = true;
-        }
-      }
+      // Rodada 5: gravação em services/notaFiscalGravar.js (testada com db falso).
+      const r = await gravarGruposNota(db, grupos, { catInsumos: base.catInsumos });
+      atualizados = r.atualizados;
+      criados = r.criados;
+      falhas.push(...r.falhas);
+      mudouCusto = r.mudouCusto;
 
       try {
         const { clearQueryCache } = await import('../database/supabaseDb');

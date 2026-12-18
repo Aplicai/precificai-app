@@ -30,6 +30,7 @@ import { View, Text, Modal, TouchableOpacity, StyleSheet, Animated, Easing, Plat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
+import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
 import { textosComemoracaoProduto } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 
@@ -56,10 +57,13 @@ export function pedirComemoracaoProduto(dados) {
   return true;
 }
 
-function Confete({ ativo }) {
-  const pecas = useMemo(() => Array.from({ length: 28 }, (_, i) => ({
+// Rodada 5 (B11/A56): confete leve, ~1,2 s, e nada com "reduzir movimento".
+function Confete({ ativo: ativoProp }) {
+  const reduzir = useReduzirMovimento();
+  const ativo = ativoProp && reduzir === false;
+  const pecas = useMemo(() => Array.from({ length: 24 }, (_, i) => ({
     x: Math.random(),
-    atraso: Math.random() * 600,
+    atraso: Math.random() * 150,
     giro: (Math.random() - 0.5) * 540,
     cor: CORES[i % CORES.length],
     larg: 8 + Math.round(Math.random() * 4),
@@ -68,7 +72,7 @@ function Confete({ ativo }) {
   useEffect(() => {
     if (!ativo) return undefined;
     const a = Animated.parallel(pecas.map((p) => Animated.timing(p.anim, {
-      toValue: 1, duration: 2600, delay: p.atraso, easing: Easing.out(Easing.quad), useNativeDriver: USA_DRIVER_NATIVO,
+      toValue: 1, duration: DURACAO_CONFETE - 150, delay: p.atraso, easing: Easing.out(Easing.quad), useNativeDriver: USA_DRIVER_NATIVO,
     })));
     a.start();
     return () => a.stop();
@@ -84,7 +88,7 @@ function Confete({ ativo }) {
             width: p.larg, height: p.larg * 1.6, borderRadius: 2, backgroundColor: p.cor,
             opacity: p.anim.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
             transform: [
-              { translateY: p.anim.interpolate({ inputRange: [0, 1], outputRange: [0, 620] }) },
+              { translateY: p.anim.interpolate({ inputRange: [0, 1], outputRange: [0, 480] }) },
               { rotate: p.anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.giro}deg`] }) },
             ],
           }}
@@ -109,13 +113,8 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
         <Confete ativo={!!visible} />
         <View style={styles.meio}>
           <Animated.View style={[styles.icones, { transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }], opacity: entrada }]}>
-            {t.progresso > 1 ? (
-              <View style={[styles.circulo, styles.circuloAnterior]}>
-                <Icon name="cookie" size={40} color={colors.primary} duotone />
-              </View>
-            ) : null}
-            <View style={[styles.circulo, styles.circuloAtual, t.progresso > 1 && { marginLeft: -22 }]}>
-              <Icon name="cookie" size={44} color="#fff" weight="fill" />
+            <View style={[styles.circulo, styles.circuloAtual]}>
+              <Icon name="award" size={24} color="#fff" duotone={false} />
             </View>
           </Animated.View>
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
@@ -150,7 +149,7 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
         <View style={styles.rodape}>
           <TouchableOpacity style={styles.botao} onPress={onVoltar} activeOpacity={0.85} accessibilityRole="button">
             <Text style={styles.botaoTexto}>Voltar para o início</Text>
-            <Icon name="arrow-right" size={20} color="#fff" style={{ marginLeft: 8 }} />
+            <Icon name="arrow-right" size={16} color="#fff" style={{ marginLeft: 8 }} />
           </TouchableOpacity>
           {t.botaoProximo && onFazerProximo ? (
             <TouchableOpacity style={styles.link} onPress={onFazerProximo} accessibilityRole="button">
@@ -223,38 +222,38 @@ export function ComemoracaoProdutoHost({ navigation }) {
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.lg },
   meio: { flex: 1, justifyContent: 'center', alignItems: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' },
-  icones: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg },
-  circulo: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
+  icones: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+  circulo: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   circuloAnterior: { backgroundColor: colors.surfaceTint },
   circuloAtual: { backgroundColor: colors.primary },
-  titulo: { fontSize: 28, lineHeight: 34, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, textAlign: 'center' },
-  detalhe: { fontSize: 16, lineHeight: 24, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm },
+  titulo: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, textAlign: 'center' },
+  detalhe: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm },
   valores: {
     alignSelf: 'stretch', backgroundColor: colors.surface, borderRadius: borderRadius.lg,
-    borderWidth: 1, borderColor: colors.border, paddingVertical: spacing.md, paddingHorizontal: spacing.md, marginTop: spacing.md,
+    borderWidth: 1, borderColor: colors.border, paddingVertical: 12, paddingHorizontal: 12, marginTop: 12,
   },
-  valoresNome: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
-  valoresLinha: { flexDirection: 'row', marginTop: 10 },
+  valoresNome: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
+  valoresLinha: { flexDirection: 'row', marginTop: 6 },
   valorCelula: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
   valorCelulaBorda: { borderLeftWidth: 1, borderLeftColor: colors.border },
-  valorRotulo: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.textSecondary, textAlign: 'center' },
-  valorNumero: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, marginTop: 2, fontVariant: ['tabular-nums'] },
+  valorRotulo: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.textSecondary, textAlign: 'center' },
+  valorNumero: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, marginTop: 2, fontVariant: ['tabular-nums'] },
   cartao: {
     alignSelf: 'stretch', backgroundColor: colors.surface, borderRadius: borderRadius.lg,
-    borderWidth: 1, borderColor: colors.border, padding: spacing.md + 4, marginTop: spacing.lg,
+    borderWidth: 1, borderColor: colors.border, padding: 12, marginTop: 12,
   },
   cartaoTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cartaoRotulo: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.6 },
-  cartaoConta: { fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.textSecondary },
-  barraFundo: { height: 8, borderRadius: 4, backgroundColor: colors.border, marginTop: 10, overflow: 'hidden' },
-  barra: { height: 8, borderRadius: 4, backgroundColor: colors.primarySoft },
-  cartaoTexto: { fontSize: 15, lineHeight: 22, fontFamily: fontFamily.regular, color: colors.text, marginTop: 12 },
+  cartaoRotulo: { fontSize: 12, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.4 },
+  cartaoConta: { fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.textSecondary },
+  barraFundo: { height: 6, borderRadius: 3, backgroundColor: colors.border, marginTop: 8, overflow: 'hidden' },
+  barra: { height: 6, borderRadius: 3, backgroundColor: colors.primarySoft },
+  cartaoTexto: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.text, marginTop: 8 },
   rodape: { maxWidth: 480, width: '100%', alignSelf: 'center' },
   botao: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.primary, borderRadius: borderRadius.lg, minHeight: 56,
+    backgroundColor: colors.primary, borderRadius: 12, minHeight: 40,
   },
-  botaoTexto: { color: '#fff', fontSize: 17, fontFamily: fontFamily.bold, fontWeight: '700' },
-  link: { alignSelf: 'center', paddingVertical: 14, paddingHorizontal: spacing.md, minHeight: 44 },
-  linkTexto: { color: colors.primary, fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', textDecorationLine: 'underline' },
+  botaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700' },
+  link: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: spacing.md, minHeight: 40 },
+  linkTexto: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700', textDecorationLine: 'underline' },
 });

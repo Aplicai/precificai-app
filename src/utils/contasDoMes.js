@@ -19,7 +19,7 @@ export const CONTAS_COMUNS = [
   { chave: 'agua', rotulo: 'Água', re: /\bagua\b/ },
   { chave: 'gas', rotulo: 'Gás', re: /\bgas\b|botijao/ },
   { chave: 'internet', rotulo: 'Internet e telefone', re: /internet|telefone|celular|wi ?fi/ },
-  { chave: 'ajudante', rotulo: 'Funcionário ou ajudante', re: /funcionari|ajudante|auxiliar|salarios|clt|freelancer|diarista/ },
+  { chave: 'ajudante', rotulo: 'Funcionário(s)', re: /funcionari|ajudante|auxiliar|salarios|clt|freelancer|diarista/ },
   { chave: 'contador', rotulo: 'Contador', re: /contador|contabil/ },
   { chave: 'sistema', rotulo: 'Sistema ou aplicativo', re: /sistema|software|aplicativo|\bapp\b|assinatura/ },
   { chave: 'marketing', rotulo: 'Marketing e Instagram', re: /marketing|instagram|anuncio|publicidade|propaganda/ },

@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', borderWidth: 1, borderColor: '#B45309',
     borderRadius: borderRadius.sm,
     paddingVertical: 10, paddingHorizontal: spacing.md,
-    minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    minHeight: 40, alignItems: 'center', justifyContent: 'center',
   },
   btnNeutroText: { color: '#92400E', fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700' },
 });

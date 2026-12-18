@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   title: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.bold,
     color: colors.text,
   },

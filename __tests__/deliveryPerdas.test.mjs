@@ -188,10 +188,12 @@ test('telas do delivery passam as perdas para as contas', () => {
   assert.ok(chamadas.length >= 7);
   for (const c of chamadas) assert.ok(/contextoFin\.margemSegurancaPerc\)/.test(c), c);
   // Simulação / Visão Geral: lucro do balcão vem da função compartilhada (com perdas)
+  // (a janela usa simularPrecoNaPlataforma, que chama calcLucroLiquidoBalcao
+  // e calcLucroDeliveryLiquido: deliverySimulacaoJanela.test.mjs)
   for (const f of ['SimulacaoProdutoScreen.js', 'SimuladorLoteScreen.js']) {
     const s = ler(f);
-    assert.ok(/calcLucroLiquidoBalcao\(/.test(s), f);
+    assert.ok(/calcLucroLiquidoBalcao\(|simularPrecoNaPlataforma\(/.test(s), f);
     assert.ok(!/precoBalcao \* \(contexto\.fixoPerc \+ contexto\.variavelPerc\)|precoVendaBalcao \* \(contexto\.fixoPerc \+ contexto\.variavelPerc\)/.test(s), f);
   }
-  assert.ok(/calcLucroDeliveryLiquido\(/.test(ler('SimulacaoProdutoScreen.js')));
+  assert.ok(/simularPrecoNaPlataforma\(/.test(ler('SimulacaoProdutoScreen.js')));
 });

@@ -282,13 +282,13 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: {
-    fontSize: fonts.medium, color: colors.text,
+    fontSize: 15, color: colors.text,
     fontFamily: fontFamily.bold, fontWeight: '700',
   },
 
   loadingBox: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   loadingText: {
-    fontSize: fonts.regular, color: colors.text,
+    fontSize: 14, color: colors.text,
     fontFamily: fontFamily.semiBold, fontWeight: '600', marginTop: spacing.sm,
   },
   loadingHint: {
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
 
   errorBox: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.sm },
   errorTitle: {
-    fontSize: fonts.regular, color: colors.text, fontFamily: fontFamily.bold, fontWeight: '700',
+    fontSize: 14, color: colors.text, fontFamily: fontFamily.bold, fontWeight: '700',
     marginTop: spacing.sm, textAlign: 'center',
   },
   errorText: {
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: 0.6,
   },
   precoValor: {
-    fontSize: fonts.title, color: colors.primary,
+    fontSize: 20, color: colors.primary,
     fontFamily: fontFamily.bold, fontWeight: '800',
     marginTop: 4,
   },
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular, marginBottom: 2,
   },
   statValue: {
-    fontSize: fonts.regular, color: colors.text,
+    fontSize: 14, color: colors.text,
     fontFamily: fontFamily.bold, fontWeight: '700',
   },
 
@@ -392,12 +392,12 @@ const styles = StyleSheet.create({
   actionsRow: { gap: spacing.sm, marginTop: spacing.sm },
   applyBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: colors.primary, paddingVertical: 11,
+    backgroundColor: colors.primary, paddingVertical: 9,
     borderRadius: borderRadius.md,
   },
-  applyText: { color: '#fff', fontFamily: fontFamily.bold, fontWeight: '700', fontSize: fonts.regular },
+  applyText: { color: '#fff', fontFamily: fontFamily.bold, fontWeight: '700', fontSize: 14 },
   applySecondaryBtn: {
-    paddingVertical: 12, borderRadius: borderRadius.md,
+    paddingVertical: 9, borderRadius: borderRadius.md,
     backgroundColor: colors.background,
     alignItems: 'center',
     borderWidth: 1, borderColor: colors.border,

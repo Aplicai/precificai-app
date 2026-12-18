@@ -239,12 +239,18 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
         // #5: de cada R$ 100 (mesma régua do topo e da Home), somando R$ 100.
         const cem = partesDeCem({ ingredientes: percIng, fixas: percFixas, variaveis: percVar });
+        // Rodada 5 (H18): reais inteiros ("R$ 22 em ingredientes"); o lucro
+        // fecha a conta para a soma continuar R$ 100.
+        const ingInt = Math.round(cem.ingredientes);
+        const fixInt = Math.round(cem.fixas);
+        const varInt = Math.round(cem.variaveis);
+        const lucroInt = 100 - ingInt - fixInt - varInt;
         resumo = {
-          ingredientes: formatNumberBR(cem.ingredientes, 2),
-          fixas: formatNumberBR(cem.fixas, 2),
-          variaveis: formatNumberBR(cem.variaveis, 2),
-          lucro: formatNumberBR(Math.abs(cem.lucro), 2),
-          lucroPositivo: cem.lucro > 0,
+          ingredientes: String(ingInt),
+          fixas: String(fixInt),
+          variaveis: String(varInt),
+          lucro: String(Math.abs(lucroInt)),
+          lucroPositivo: lucroInt > 0,
           percIng, percFixas, percVar, percLucro,
           fatMedio,
           totalFixas,
@@ -275,15 +281,12 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         const peMensal = calcPontoEquilibrio({ fixas: totalFixas, variaveisPerc: totalVar, cmvPerc: cmvPercPE, perdasPerc });
         if (peMensal > 0) {
           const peDiario = peMensal / 30;
-          // Produto mais vendido = o de menor preço (mais acessível, proxy)
-          const produtoRef = [...produtosComPreco].sort((a, b) => a.precoVenda - b.precoVenda)[0];
-          const qtdEquiv = produtoRef && produtoRef.precoVenda > 0
-            ? Math.ceil(peDiario / produtoRef.precoVenda)
-            : 0;
+          // Rodada 5 (D07/H17): sem escolher um produto qualquer; unidades
+          // pelo preço médio de todos os produtos com preço.
+          const precoMedio = produtosComPreco.reduce((a, p) => a + p.precoVenda, 0) / produtosComPreco.length;
           pontoEquilibrio = {
             valorDiario: peDiario,
-            produtoNome: produtoRef?.nome || '',
-            qtdProduto: qtdEquiv,
+            qtdMedia: precoMedio > 0 ? Math.ceil(peDiario / precoMedio) : 0,
           };
         }
       }
@@ -499,8 +502,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
     if (data.pontoEquilibrio) {
       let peText = `Você precisa vender pelo menos ${formatCurrency(data.pontoEquilibrio.valorDiario)} por dia para não ter prejuízo.`;
-      if (data.pontoEquilibrio.produtoNome) {
-        peText += ` Isso equivale a ${data.pontoEquilibrio.qtdProduto} unidades de ${data.pontoEquilibrio.produtoNome} por dia.`;
+      if (data.pontoEquilibrio.qtdMedia > 0) {
+        peText += ` São cerca de ${data.pontoEquilibrio.qtdMedia} unidades por dia, somando todos os produtos.`;
       }
       sections.push({ title: 'Ponto de Equilíbrio Traduzido', text: peText });
     }
@@ -552,7 +555,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       <div class="card">
         <h3>Lucro por unidade (top ${todosProdutosOrdenados.length})</h3>
         <p style="color: #6b7280; margin: 0 0 12px 0; font-size: 13px;">
-          Visualização do lucro líquido por unidade vendida.
+          Lucro de cada unidade vendida, depois de pagar tudo.
         </p>
         ${todosProdutosOrdenados.map(p => {
           const valor = Number(p.lucro) || 0;
@@ -803,9 +806,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           {data.pontoEquilibrio && (
             <Text style={styles.heroHint}>
               Para não ter prejuízo, venda pelo menos{' '}
-              <Text style={styles.strong}>{formatCurrency(data.pontoEquilibrio.valorDiario)}</Text> por dia
-              {data.pontoEquilibrio.produtoNome
-                ? ` (${data.pontoEquilibrio.qtdProduto} un. de ${data.pontoEquilibrio.produtoNome}).`
+              <Text style={styles.strong}>{formatCurrency(data.pontoEquilibrio.valorDiario).replace(' ', '\u00A0')}</Text> por dia
+              {data.pontoEquilibrio.qtdMedia > 0
+                ? `, cerca de ${data.pontoEquilibrio.qtdMedia} unidades somando todos os produtos.`
                 : '.'}
             </Text>
           )}
@@ -862,21 +865,11 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             <Icon name="award" size={18} color={colors.success} style={styles.cardIcon} />
             <Text style={styles.cardTitle}>Seus melhores produtos</Text>
           </View>
-          {data.melhores.map((p, i) => (
-            <View key={p.id} style={styles.insightRow}>
-              <Text style={styles.cardText}>
-                {i === 0 ? (
-                  <>
-                    O <Text style={styles.highlightSuccess}>{p.nome}</Text> é seu campeão: você ganha{' '}
-                    <Text style={styles.highlightSuccess}>{formatCurrency(p.margemReais)}</Text> a cada unidade vendida
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.highlightSuccess}>{p.nome}</Text>: lucro de{' '}
-                    <Text style={styles.highlightSuccess}>{formatCurrency(p.margemReais)}</Text> por unidade
-                  </>
-                )}
-              </Text>
+          {/* Rodada 5: uma linha por produto (nome + lucro), sem frase longa. */}
+          {data.melhores.map((p) => (
+            <View key={p.id} style={styles.melhorRow}>
+              <Text style={styles.melhorNome} numberOfLines={1}>{p.nome}</Text>
+              <Text style={styles.melhorValor}>{formatCurrency(p.margemReais)} por unidade</Text>
             </View>
           ))}
         </View>
@@ -930,35 +923,24 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       {data.resumo && (
         <SecaoRecolhivel titulo="Para onde vai o dinheiro" icone="pie-chart">
           <Text style={styles.mutedText}>Média de todos os seus produtos, a cada R$ 100 vendidos.</Text>
+          {/* Rodada 5 (H18): lista curta com barras finas (de cada R$ 100). */}
           <View style={styles.breakdownList}>
-            <View style={styles.breakdownItem}>
-              <View style={[styles.breakdownDot, { backgroundColor: colors.coral }]} />
-              <Text style={styles.breakdownText}>
-                <Text style={styles.strong}>R$ {data.resumo.ingredientes}</Text> em ingredientes e embalagens
-              </Text>
-            </View>
-            <View style={styles.breakdownItem}>
-              <View style={[styles.breakdownDot, { backgroundColor: colors.accent }]} />
-              <Text style={styles.breakdownText}>
-                <Text style={styles.strong}>R$ {data.resumo.fixas}</Text> nas contas do mês e no seu salário
-              </Text>
-            </View>
-            <View style={styles.breakdownItem}>
-              <View style={[styles.breakdownDot, { backgroundColor: colors.purple }]} />
-              <Text style={styles.breakdownText}>
-                <Text style={styles.strong}>R$ {data.resumo.variaveis}</Text> em taxas de cada venda
-              </Text>
-            </View>
-            <View style={styles.breakdownItem}>
-              <View style={[styles.breakdownDot, { backgroundColor: data.resumo.lucroPositivo ? colors.success : colors.error }]} />
-              <Text style={styles.breakdownText}>
-                {data.resumo.lucroPositivo ? 'e sobram ' : 'e faltam '}
-                <Text style={[styles.strong, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
-                  R$ {data.resumo.lucro}
-                </Text>
-                {data.resumo.lucroPositivo ? ' de lucro' : ' (prejuízo)'}
-              </Text>
-            </View>
+            {[
+              { rotulo: 'Ingredientes e embalagens', valor: data.resumo.ingredientes, cor: colors.coral },
+              { rotulo: 'Contas do mês e seu salário', valor: data.resumo.fixas, cor: colors.accent },
+              { rotulo: 'Taxas de cada venda', valor: data.resumo.variaveis, cor: colors.purple },
+              { rotulo: data.resumo.lucroPositivo ? 'Lucro do negócio' : 'Prejuízo', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
+            ].map((l) => (
+              <View key={l.rotulo}>
+                <View style={styles.breakdownItem}>
+                  <Text style={styles.breakdownText}>{l.rotulo}</Text>
+                  <Text style={[styles.strong, styles.breakdownValor, l.cor === colors.success || l.cor === colors.error ? { color: l.cor } : null]}>R$ {l.valor}</Text>
+                </View>
+                <View style={styles.breakdownTrack}>
+                  <View style={{ width: `${Math.min(100, Math.max(0, Number(l.valor) || 0))}%`, height: '100%', backgroundColor: l.cor, borderRadius: 2 }} />
+                </View>
+              </View>
+            ))}
           </View>
 
           {/* Pie Chart */}
@@ -1066,14 +1048,17 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 {/* Rodada 4 (B42): um destaque por linha (o lucro em R$); o
                     resto numa frase curta. Saíram o % e o "4,80× o custo". */}
                 <View style={styles.precCardHeader}>
-                  <Text style={styles.precCardTitle} numberOfLines={2}>{p.nome}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.precCardTitle} numberOfLines={1}>{p.nome}</Text>
+                    <Text style={styles.mutedText} numberOfLines={1}>
+                      Vende por {formatCurrency(p.precoVenda)}, custa {formatCurrency(p.cmv)}
+                    </Text>
+                  </View>
                   <Text style={[styles.precCardItemValue, { color: p.lucro >= 0 ? corMargem : colors.error }]}>
                     {p.lucro >= 0 ? `lucro ${formatCurrency(p.lucro)}` : `perde ${formatCurrency(Math.abs(p.lucro))}`}
                   </Text>
+                  <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                 </View>
-                <Text style={styles.mutedText}>
-                  Vende por {formatCurrency(p.precoVenda)}; ingredientes e embalagem custam {formatCurrency(p.cmv)}
-                </Text>
               </TouchableOpacity>
             );
           })}
@@ -1094,7 +1079,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 <View key={i} style={styles.hbarRow}>
                   <Text style={styles.hbarName} numberOfLines={1}>{c.nome}</Text>
                   <View style={styles.hbarTrack}>
-                    <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: positiva ? colors.accent : colors.error }]} />
+                    <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: positiva ? colors.primary : colors.error }]} />
                   </View>
                   <Text style={styles.hbarValue}>{formatPercent(c.margem)}</Text>
                 </View>
@@ -1214,7 +1199,7 @@ const styles = StyleSheet.create({
   },
   // UX 16/12/2026: linha com divisória (antes: caixa dentro do card).
   precCardMobile: {
-    paddingVertical: 12,
+    paddingVertical: 8,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
@@ -1222,12 +1207,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
     gap: 8,
   },
   precCardTitle: {
-    flex: 1,
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -1252,7 +1235,7 @@ const styles = StyleSheet.create({
   },
   hbarTrack: {
     flex: 1,
-    height: 12,
+    height: 6,
     backgroundColor: colors.inputBg,
     borderRadius: 6,
     overflow: 'hidden',
@@ -1287,11 +1270,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
     borderRadius: borderRadius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    height: 36,
+    paddingHorizontal: 14,
   },
   downloadBtnText: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.primary,
@@ -1349,9 +1332,9 @@ const styles = StyleSheet.create({
   // Cards
   card: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -1361,27 +1344,27 @@ const styles = StyleSheet.create({
   // UX 16/12/2026: resumo único no topo (frase + número).
   hero: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
   },
   heroLabel: {
-    fontSize: fonts.regular,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
   },
   heroValue: {
-    fontSize: fonts.title,
+    fontSize: 20,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     marginTop: 2,
   },
   heroHint: {
-    fontSize: fonts.regular,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
-    color: colors.text,
-    lineHeight: 22,
-    marginTop: spacing.sm,
+    color: colors.textSecondary,
+    lineHeight: 19,
+    marginTop: 6,
   },
   strong: {
     fontFamily: fontFamily.semiBold,
@@ -1399,21 +1382,21 @@ const styles = StyleSheet.create({
   secaoHeader: { flexDirection: 'row', alignItems: 'center' },
   secaoTitle: {
     flex: 1,
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
   },
   cardSuccess: {
-    borderLeftWidth: 4,
+    borderLeftWidth: 3,
     borderLeftColor: colors.success,
   },
   cardWarning: {
-    borderLeftWidth: 4,
+    borderLeftWidth: 3,
     borderLeftColor: colors.warning,
   },
   cardError: {
-    borderLeftWidth: 4,
+    borderLeftWidth: 3,
     borderLeftColor: colors.error,
   },
 
@@ -1423,7 +1406,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   cardTitle: {
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -1431,21 +1414,27 @@ const styles = StyleSheet.create({
   },
 
   cardText: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.regular,
     color: colors.text,
-    lineHeight: 24,
+    lineHeight: 20,
   },
 
   // Breakdown list (resumo geral)
   breakdownList: {
     marginTop: spacing.sm,
-    gap: spacing.sm,
+    gap: 8,
   },
   breakdownItem: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: 8,
   },
+  breakdownValor: { fontSize: 14 },
+  breakdownTrack: { height: 4, borderRadius: 2, backgroundColor: colors.inputBg, marginTop: 4, overflow: 'hidden' },
+  melhorRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  melhorNome: { flex: 1, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
+  melhorValor: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
   breakdownDot: {
     width: 10,
     height: 10,
@@ -1454,10 +1443,10 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   breakdownText: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.regular,
     color: colors.text,
-    lineHeight: 24,
+    lineHeight: 20,
     flex: 1,
   },
 

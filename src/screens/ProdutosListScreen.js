@@ -970,9 +970,9 @@ export default function ProdutosListScreen({ navigation, route }) {
   const vazioDeVerdade = !busca.trim() && totalProdutos === 0;
   const botaoImportarVazio = (
     <View style={styles.atalhosVazio}>
-      <TouchableOpacity style={styles.importarVazio} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com IA">
+      <TouchableOpacity style={styles.importarVazio} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com a nossa IA">
         <Icon name="zap" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-        <Text style={styles.importarTexto}>Montar com IA</Text>
+        <Text style={styles.importarTexto}>Montar com a nossa IA</Text>
       </TouchableOpacity>
       <TouchableOpacity style={styles.importarVazio} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
         <Icon name="book-open" size={16} color={colors.primary} style={{ marginRight: 6 }} />
@@ -1026,9 +1026,9 @@ export default function ProdutosListScreen({ navigation, route }) {
 
   const botaoImportarCardapio = totalProdutos > 0 ? (
     <View style={styles.atalhosIA}>
-      <TouchableOpacity style={styles.importarChip} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com IA">
+      <TouchableOpacity style={styles.importarChip} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com a nossa IA">
         <Icon name="zap" size={13} color={colors.primary} style={{ marginRight: 5 }} />
-        <Text style={styles.importarChipTexto} numberOfLines={1}>Montar com IA</Text>
+        <Text style={styles.importarChipTexto} numberOfLines={1}>Montar com a nossa IA</Text>
       </TouchableOpacity>
       <TouchableOpacity style={styles.importarChip} onPress={importarCardapio} accessibilityRole="button" accessibilityLabel="Importar cardápio">
         <Icon name="book-open" size={13} color={colors.primary} style={{ marginRight: 5 }} />

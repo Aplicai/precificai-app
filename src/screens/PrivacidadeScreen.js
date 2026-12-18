@@ -23,10 +23,12 @@ export default function PrivacidadeScreen() {
       <BackToSettings navigation={navigation} />
       <View style={styles.header}>
         <View style={styles.iconCircle}>
-          <Icon name="shield" size={22} color={colors.accent} />
+          <Icon name="shield" size={16} color={colors.accent} duotone={false} />
         </View>
-        <Text style={styles.title} accessibilityRole="header">Política de Privacidade</Text>
-        <Text style={styles.subtitle}>{VERSAO_POLITICA}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} accessibilityRole="header">Política de Privacidade</Text>
+          <Text style={styles.subtitle}>{VERSAO_POLITICA}</Text>
+        </View>
       </View>
 
       <ResumoLegal
@@ -50,13 +52,12 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  header: { alignItems: 'center', paddingVertical: spacing.md, marginBottom: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: spacing.sm, marginBottom: spacing.xs },
   iconCircle: {
-    width: 56, height: 56, borderRadius: 28,
+    width: 32, height: 32, borderRadius: 16,
     backgroundColor: colors.accent + '12',
     alignItems: 'center', justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
-  title: { fontSize: fonts.title, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  subtitle: { fontSize: fonts.small, color: colors.textSecondary, marginTop: 4, textAlign: 'center' },
+  title: { flexShrink: 1, fontSize: 20, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 12, color: colors.textSecondary },
 });

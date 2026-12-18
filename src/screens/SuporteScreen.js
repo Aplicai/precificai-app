@@ -72,7 +72,7 @@ const FAQ_ITEMS = [
   {
     question: 'Como coloco os outros produtos sem digitar tudo?',
     answer: [
-      'Em Produtos, toque em "Montar com IA" e escreva o produto do seu jeito, por exemplo "brigadeiro de 25 g"; a IA monta a receita e você confere.',
+      'Em Produtos, toque em "Montar com a nossa IA" e escreva o produto do seu jeito, por exemplo "brigadeiro de 25 g"; a IA monta a receita e você confere.',
       'Se você já tem cardápio, use "Importar cardápio" com uma foto ou um PDF; a IA lista os produtos e você escolhe quais entram.',
     ],
   },
@@ -157,7 +157,7 @@ const textoResposta = (a) => (Array.isArray(a) ? a.join(' ') : String(a || ''));
 
 const GUIDE_STEPS = [
   'Faça o primeiro produto com o passo a passo do começo, que já pergunta as contas do mês.',
-  'Coloque os outros produtos com "Montar com IA" ou importando o seu cardápio.',
+  'Coloque os outros produtos com "Montar com a nossa IA" ou importando o seu cardápio.',
   'Quando comprar ingredientes, atualize o preço ou importe a nota fiscal.',
   'Confira em Relatórios quanto sobra de cada R$ 100 que você vende.',
   'Se vende no iFood, cadastre a plataforma em Delivery para ver o preço certo lá.',
@@ -315,16 +315,16 @@ export default function SuporteScreen({ navigation, route }) {
       {/* APP-12/Auditoria 09/09: só mostra "Voltar para Configurações" quando a
           tela foi mesmo aberta a partir de Configurações. */}
       {cameFromConfig && <BackToSettings navigation={navigation} />}
-      <Text style={styles.header} accessibilityRole="header">Central de Suporte</Text>
+      {/* Rodada 5 (H50): sem o título repetido da barra ("Suporte" / "Central de Suporte"). */}
 
       {/* Vídeo tutorial 01 (YouTube): abre embutido; cada capítulo pula direto pro ponto. */}
       <View style={{
         backgroundColor: colors.surface,
         borderRadius: 12,
-        padding: 16,
-        marginBottom: 12,
-        borderLeftWidth: 3,
-        borderLeftColor: colors.primary,
+        padding: 12,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
       }}>
         <TouchableOpacity
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
@@ -333,8 +333,8 @@ export default function SuporteScreen({ navigation, route }) {
           accessibilityRole="button"
           accessibilityLabel="Assistir o vídeo de primeiros passos"
         >
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="play" size={18} color="#fff" />
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="play" size={14} color="#fff" duotone={false} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 2 }}>
@@ -345,12 +345,12 @@ export default function SuporteScreen({ navigation, route }) {
             </Text>
           </View>
         </TouchableOpacity>
-        <View style={{ marginTop: 12, gap: 2 }}>
+        <View style={{ marginTop: 8, gap: 0 }}>
           {ORDEM_CAPITULOS.map((k) => (
             <TouchableOpacity
               key={k}
               onPress={() => abrirTutorial(k)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}
               accessibilityRole="button"
               accessibilityLabel={`Assistir: ${CAPITULOS[k].titulo}`}
             >
@@ -370,7 +370,7 @@ export default function SuporteScreen({ navigation, route }) {
           fica como link secundário de texto abaixo. */}
       <View style={{ marginBottom: 12 }}>
         <TouchableOpacity
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primary + '15', borderRadius: 10, paddingVertical: 12, borderWidth: 1, borderColor: colors.primary + '40' }}
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primary + '0F', borderRadius: 10, height: 40, borderWidth: 1, borderColor: colors.primary + '40' }}
           onPress={() => irParaSugestao('suporte')}
           activeOpacity={0.7}
           accessibilityRole="button"
@@ -629,7 +629,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   sectionTitle: {
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -638,8 +638,8 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
+    borderRadius: 12,
+    padding: 12,
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -665,10 +665,10 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.regular,
     color: colors.text,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   faqItem: {
     paddingVertical: spacing.sm,
@@ -712,12 +712,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   faqCategory: {
-    fontSize: fonts.small,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontSize: 14,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.primary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   faqDivider: {
     height: 1,

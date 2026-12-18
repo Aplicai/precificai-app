@@ -116,6 +116,22 @@ test('buscarSugestao: biblioteca não chama a IA; desconhecido chama; IA falhou 
   assert.ok(s2.itens.length >= 5, 'lista do nicho tem ingredientes');
 });
 
+test('pedirReceitaIA/buscarSugestao: IA que não conhece o produto pede descrição, e a descrição vai para a IA', async () => {
+  limparCacheIA();
+  const corpos = [];
+  const naoSabe = async (_fn, opts) => { corpos.push(opts.body); return { data: { ok: true, receita: { conhecido: false, tipo: 'produto', porcao: 'porção', rende: 1, ingredientes: [] } } }; };
+  assert.deepEqual(await pedirReceitaIA(naoSabe, 'Tchó Tchó'), { desconhecido: true });
+  const s = await buscarSugestao({ db: dbFalso(), nomeProduto: 'Tchó Tchó', segmento: '', invocar: naoSabe });
+  assert.equal(s.fonte, 'desconhecido');
+  assert.equal(s.itens.length, 0, 'nada de receita de outro ramo');
+  const receita = { conhecido: true, tipo: 'produto', porcao: 'tábua', rende: 1, ingredientes: [{ nome: 'Picanha', quantidade: 500, unidade: 'g' }, { nome: 'Linguiça toscana', quantidade: 300, unidade: 'g' }, { nome: 'Mandioca', quantidade: 400, unidade: 'g' }] };
+  const comDesc = await buscarSugestao({ db: dbFalso(), nomeProduto: 'Tchó Tchó', segmento: '', descricao: 'tábua com picanha, linguiça e mandioca', invocar: async (_fn, opts) => { corpos.push(opts.body); return { data: { ok: true, receita } }; } });
+  assert.equal(comDesc.fonte, 'ia');
+  assert.ok(comDesc.itens.some((i) => /picanha/i.test(i.nome)));
+  assert.equal(corpos[corpos.length - 1].descricao, 'tábua com picanha, linguiça e mandioca');
+  assert.equal(corpos[0].descricao, undefined);
+});
+
 test('buscarSugestao: nome mais específico que a biblioteca usa a IA; IA falhou fica a biblioteca', async () => {
   const receitaIA = { porcao: 'marmita', rende: 6, embalagem: 'Marmita de aluminio com tampa', ingredientes: [{ nome: 'Carne seca', quantidade: 800, unidade: 'g' }, { nome: 'Aipim', quantidade: 1500, unidade: 'g' }, { nome: 'Requeijao', quantidade: 200, unidade: 'g' }] };
   let chamou = 0;

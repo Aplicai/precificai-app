@@ -23,6 +23,34 @@ export function exemplosDoSegmento(chave) {
   return s ? s.exemplos : EXEMPLOS_GERAIS;
 }
 
+// ── Exemplos do "Qual o próximo produto?" (rodada 5, B02) ───────────────
+
+function normEx(t) {
+  return String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** Ramo do app (montarReceita: confeitaria, salgados...) → chave do segmento da Entrada. */
+export function segmentoPeloNicho(nicho) {
+  const mapa = {
+    confeitaria: 'doces', salgados: 'salgados', padaria: 'salgados', marmitas: 'marmitas',
+    hamburgueria: 'lanches', pizzaria: 'restaurante', petiscos: 'restaurante',
+  };
+  return mapa[String(nicho || '')] || null;
+}
+
+/**
+ * Exemplos do segmento sem repetir o que a pessoa já calculou: tira o exemplo
+ * cuja primeira palavra é a de um produto feito ("Brigadeiro 25 g" tira
+ * "Brigadeiro de 25 g"). Se sobrar nada, devolve a lista toda.
+ */
+export function exemplosSemRepetir(chave, feitos = []) {
+  const lista = exemplosDoSegmento(chave);
+  const primeiras = new Set((Array.isArray(feitos) ? feitos : []).map((n) => normEx(n).split(' ')[0]).filter(Boolean));
+  if (!primeiras.size) return lista;
+  const resto = lista.filter((x) => !primeiras.has(normEx(x).split(' ')[0]));
+  return resto.length ? resto : lista;
+}
+
 export const QUANTIDADES_MES = [50, 100, 300];
 
 /** Diferença por venda × vendas no mês, arredondada a centavos. null se não der. */

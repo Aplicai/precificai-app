@@ -5,7 +5,6 @@ import { ROUTE_TITLES } from '../components/web/WebHeader';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text, View, Image, Platform, TouchableOpacity, ActivityIndicator, Dimensions } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { colors, fontFamily } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -170,16 +169,16 @@ const screenOptions = ({ navigation }) => {
 const comCabecalhoDaMarca = (extra) => (props) => ({ ...screenOptions(props), headerShown: true, ...extra });
 
 const TAB_ICONS = {
-  'Início':     { set: 'feather', name: 'home' },
-  'Insumos':    { set: 'material', name: 'food-apple-outline' },
-  'Embalagens': { set: 'feather', name: 'package' },
-  'Preparos':   { set: 'material', name: 'pot-steam-outline' },
-  'Produtos':   { set: 'feather', name: 'box' },
-  'Mais': { set: 'feather', name: 'menu' },
+  'Início':     { name: 'home' },
+  'Insumos':    { name: 'apple' },
+  'Embalagens': { name: 'package' },
+  'Preparos':   { name: 'pot' },
+  'Produtos':   { name: 'box' },
+  'Mais': { name: 'menu' },
 };
 
 function TabIcon({ label, focused, badge, baseSize }) {
-  const iconDef = TAB_ICONS[label] || { set: 'feather', name: 'file' };
+  const iconDef = TAB_ICONS[label] || { name: 'file' };
   // Refinamento visual 09/09: ícone fixo em 22px (regra "icon 22 + label 10/600"),
   // independente de densidade — antes variava 18/22 pelo useListDensity.
   const size = 22;
@@ -196,11 +195,8 @@ function TabIcon({ label, focused, badge, baseSize }) {
           borderRadius: 2, backgroundColor: colors.primary,
         }} />
       )}
-      {iconDef.set === 'material' ? (
-        <MaterialCommunityIcons name={iconDef.name} size={size} color={color} />
-      ) : (
-        <Icon name={iconDef.name} size={size} color={color} />
-      )}
+      {/* Rodada 5: tudo pelo Icon (Streamline); ativo com duotone, inativo só traço. */}
+      <Icon name={iconDef.name} size={size} color={color} duotone={focused} />
       {badge && (
         <View style={{
           position: 'absolute', top: -3, right: -6,

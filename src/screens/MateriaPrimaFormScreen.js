@@ -1227,12 +1227,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               }}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: temPerda }}
-              accessibilityLabel="Tem perda? (casca, osso, aparas)"
+              accessibilityLabel="Tem perda? (casca, aparas, o que vai fora)"
               activeOpacity={0.7}
             >
-              <Icon name={temPerda ? 'check-square' : 'square'} size={20} color={temPerda ? colors.primary : colors.textSecondary} />
-              <Text style={{ fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.medium, fontWeight: '500' }}>
-                Tem perda? (casca, osso, aparas)
+              <Icon name={temPerda ? 'check-square' : 'square'} size={18} color={temPerda ? colors.primary : colors.textSecondary} duotone={false} />
+              <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.regular }}>
+                Tem perda? (casca, aparas, o que vai fora)
               </Text>
             </TouchableOpacity>
             {temPerda && (
@@ -1272,14 +1272,16 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             (calcPrecoBase sobre a líquida efetiva). */}
         {temDadosCalculo ? (
           <>
-            <View style={[styles.resultChip, styles.resultChipHighlight, { alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.xs }]}>
-              <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.regular }]}>
+            {/* Rodada 5 (F02): resumo centralizado, "Sai a R$ 18,99 o kg". */}
+            <View style={[styles.resultChip, styles.resultChipHighlight, { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, marginTop: spacing.xs }]}>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular }}>Sai a</Text>
+              <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: 18, textAlign: 'center' }]}>
                 {fraseCustoResultado(precoBase, form.unidade_medida)}
               </Text>
               {/* Simplificação 12/2026: antes eram mais 2 caixinhas (Aproveitamento /
                   Perda) + 2 textos longos. Agora uma linha só, mesmos números. */}
               {perdaPercent > 0 && (
-                <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 }}>
+                <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2, textAlign: 'center' }}>
                   Já descontando a perda de {perdaPercent.toFixed(0)}% (aproveita {aproveitamento}%)
                 </Text>
               )}

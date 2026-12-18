@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: {
-    fontSize: fonts.medium,
+    fontSize: 15,
     color: colors.text,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   precoMinValue: {
-    fontSize: fonts.title,
+    fontSize: 20,
     color: colors.success,
     fontFamily: fontFamily.bold,
     fontWeight: '800',
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
 
   closeBtn: {
     backgroundColor: colors.primary,
-    paddingVertical: 12,
+    paddingVertical: 9,
     borderRadius: borderRadius.md,
     alignItems: 'center',
     marginTop: spacing.sm,
@@ -440,6 +440,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: fontFamily.bold,
     fontWeight: '700',
-    fontSize: fonts.regular,
+    fontSize: 14,
   },
 });

@@ -84,13 +84,13 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   title: {
-    fontSize: fonts.large,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.text,
     marginBottom: spacing.md,
   },
   message: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 24,
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   cancelText: {
     color: colors.textSecondary,
     fontWeight: '600',
-    fontSize: fonts.regular,
+    fontSize: 14,
   },
   confirmBtn: {
     flex: 1,
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   confirmText: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: fonts.regular,
+    fontSize: 14,
   },
   actionsStacked: {
     width: '100%',
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   confirmBtnFull: {
     width: '100%',
     paddingVertical: spacing.sm + 4,
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: borderRadius.sm,
     backgroundColor: colors.error,
     alignItems: 'center',
@@ -168,14 +168,14 @@ const styles = StyleSheet.create({
   cancelLink: {
     width: '100%',
     paddingVertical: spacing.sm + 2,
-    minHeight: 44,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelLinkText: {
     color: colors.textSecondary,
     fontWeight: '600',
-    fontSize: fonts.regular,
+    fontSize: 14,
     textDecorationLine: 'underline',
   },
 });

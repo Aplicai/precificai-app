@@ -82,7 +82,7 @@ export default function AcessoAviso({ modo = 'faixa' }) {
     if (!vende) {
       return (
         <View style={styles.chip} accessibilityRole="text">
-          <Icon name="clock" size={14} color="#004D47" />
+          <Icon name="clock" size={14} color="#004D47" duotone={false} />
           <Text style={styles.chipTexto}>{aviso.chip}</Text>
         </View>
       );
@@ -90,10 +90,10 @@ export default function AcessoAviso({ modo = 'faixa' }) {
     return (
       <View>
         <TouchableOpacity style={styles.chip} onPress={() => setAberto(true)} activeOpacity={0.8}
-          accessibilityRole="button" accessibilityLabel={`${aviso.chip}. Ver planos`}>
-          <Icon name="clock" size={14} color="#004D47" />
+          accessibilityRole="button" accessibilityLabel={`${aviso.chip}. Assinar agora`}>
+          <Icon name="clock" size={14} color="#004D47" duotone={false} />
           <Text style={styles.chipTexto}>{aviso.chip}</Text>
-          <Text style={styles.chipLink}>Ver planos</Text>
+          <Text style={styles.chipLink}>Assinar agora</Text>
         </TouchableOpacity>
         {modal}
       </View>
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   btnNeutro: {
     borderRadius: borderRadius.sm, borderWidth: 1, backgroundColor: '#fff',
     paddingVertical: 8, paddingHorizontal: spacing.md,
-    minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    minHeight: 40, alignItems: 'center', justifyContent: 'center',
   },
   btnNeutroText: { fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700' },
   chip: {

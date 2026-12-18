@@ -158,7 +158,7 @@ export default function ExportPDFScreen({ navigation }) {
         id: 'combo_' + c.id,
         comboId: c.id,
         nome: c.nome + ' (Combo)',
-        categoria_nome: 'Combos Delivery',
+        categoria_nome: 'Combos',
         isCombo: true,
         comboItens: itensByCombo[c.id] || [],
       }));
@@ -561,15 +561,10 @@ export default function ExportPDFScreen({ navigation }) {
       ) : null}
 
       {/* Header info */}
-      <View style={styles.infoCard}>
-        <Icon name="printer" size={22} color={colors.primary} />
-        <View style={{ flex: 1, marginLeft: spacing.md }}>
-          <Text style={styles.infoTitle}>Exportar Fichas Técnicas</Text>
-          <Text style={styles.infoDesc}>
-            Selecione {activeTab === 'produtos' ? 'os produtos' : 'as receitas base'} para gerar um PDF com as fichas técnicas completas.
-          </Text>
-        </View>
-      </View>
+      {/* Rodada 5 (H33): só uma frase (o título já está na barra). */}
+      <Text style={styles.infoDesc}>
+        Marque {activeTab === 'produtos' ? 'os produtos' : 'as receitas base'} e baixe um PDF com a ficha técnica de cada um.
+      </Text>
 
       {/* Tabs */}
       <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: spacing.md }}>
@@ -588,7 +583,7 @@ export default function ExportPDFScreen({ navigation }) {
         <View style={[styles.checkbox, allSelected && styles.checkboxActive]}>
           {allSelected && <Icon name="check" size={14} color="#fff" />}
         </View>
-        <Text style={styles.selectAllLabel}>Selecionar Todos</Text>
+        <Text style={styles.selectAllLabel}>Marcar todos</Text>
         <Text style={styles.countLabel}>{selectedCount} de {currentItems.length}</Text>
       </TouchableOpacity>
 
@@ -1529,15 +1524,16 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   infoDesc: {
-    fontSize: fonts.tiny,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
-    lineHeight: 18,
+    lineHeight: 19,
+    marginBottom: spacing.sm,
   },
   searchRow: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface, borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.md, paddingVertical: 10,
+    paddingHorizontal: 12, height: 40,
     marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.border,
   },
   searchInput: {
@@ -1559,7 +1555,7 @@ const styles = StyleSheet.create({
   },
   selectAllLabel: {
     flex: 1,
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -1571,9 +1567,9 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 5,
     borderWidth: 2,
     borderColor: colors.border,
     alignItems: 'center',
@@ -1588,12 +1584,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: compact.listItemPaddingV,
-    marginBottom: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
   productRowActive: {
     borderColor: colors.primary + '60',
@@ -1605,11 +1599,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     flexShrink: 1,
-    fontSize: fonts.regular,
-    fontFamily: fontFamily.semiBold,
-    fontWeight: '600',
+    fontSize: 14,
+    fontFamily: fontFamily.regular,
     color: colors.text,
-    marginLeft: spacing.md,
+    marginLeft: 12,
   },
   productPriceWrap: { flexShrink: 0, marginLeft: 8 },
   productCategory: {
@@ -1656,7 +1649,6 @@ const styles = StyleSheet.create({
     borderRadius: compact.radius,
     minHeight: compact.buttonHeight,
     paddingHorizontal: spacing.lg,
-    minHeight: 48,
     gap: 8,
   },
   exportBtnDisabled: {

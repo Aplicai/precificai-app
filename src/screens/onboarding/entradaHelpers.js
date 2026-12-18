@@ -444,7 +444,8 @@ export function contasParaGravar(contas) {
  */
 export const CONTAS_SUGERIDAS = [
   { descricao: 'Contador', dica: 'Mensalidade do escritório de contabilidade' },
-  { descricao: 'Funcionário ou ajudante', dica: 'Quem te ajuda todo mês, com valor fixo' },
+  // A30: custo TOTAL de quem trabalha com você, não só o salário.
+  { descricao: 'Funcionário(s)', dica: 'O custo total de cada um no mês: salário + INSS + FGTS e outros encargos', antes: ['Funcionário ou ajudante'] },
   { descricao: 'Sistema ou aplicativo', dica: 'Cardápio online, app de pedidos, emissor de nota' },
   { descricao: 'Marketing e Instagram', dica: 'Anúncio, impulsionamento, quem cuida das redes' },
   { descricao: 'Manutenção de equipamentos', dica: 'Conserto do forno, da batedeira, da geladeira' },
@@ -459,12 +460,16 @@ export const CONTAS_SUGERIDAS = [
 export function extrasPreenchidos(extras, sugeridas = CONTAS_SUGERIDAS) {
   const lista = (Array.isArray(extras) ? extras : []).filter((x) => x && String(x.descricao || '').trim());
   const val = (x) => Math.max(0, Number(x?.valor) || 0);
+  // Nome antigo da mesma conta ("Funcionário ou ajudante") cai na sugerida de hoje.
+  const nomes = (s) => [s.descricao, ...(Array.isArray(s.antes) ? s.antes : [])].map(normTexto);
+  const daSugerida = (x) => sugeridas.find((s) => nomes(s).includes(normTexto(x.descricao)));
   const out = sugeridas.map((s) => {
-    const achou = lista.filter((x) => normTexto(x.descricao) === normTexto(s.descricao));
+    const achou = lista.filter((x) => nomes(s).includes(normTexto(x.descricao)));
     return { descricao: s.descricao, valor: achou.reduce((a, x) => a + val(x), 0), sugerida: true };
   });
   for (const x of lista) {
-    const ja = out.find((o) => normTexto(o.descricao) === normTexto(x.descricao));
+    const sug = daSugerida(x);
+    const ja = sug ? out.find((o) => o.sugerida && o.descricao === sug.descricao) : out.find((o) => normTexto(o.descricao) === normTexto(x.descricao));
     if (ja) { if (!ja.sugerida) ja.valor += val(x); continue; }
     out.push({ descricao: String(x.descricao).trim(), valor: val(x), sugerida: false });
   }
@@ -849,4 +854,28 @@ export function textoCobrando(cobrado, r, { porcao, produto, faturamento } = {})
       : `No fim do mês, vendendo cerca de ${milhar(String(qtd))} ${uns}, são ${fmtReais2(Math.abs(r.lucroMes))} a menos, que faltam para pagar seu salário e as contas.`;
   }
   return { titulo, mes };
+}
+
+// ── "Continuar" só com a resposta dada (rodada 5, A37/A40/A46) ────────────
+
+/**
+ * Pagamento: segue quando a pessoa escolheu a divisão (ou já tinha respondido)
+ * e, com tudo no Pix, respondeu se a conta cobra taxa no Pix.
+ * pag = o que está na tela; editado = a pessoa mexeu agora; respondidoAntes = estado/Financeiro.
+ */
+export function pagamentoPodeSeguir(pag, { editado = false, respondidoAntes = false } = {}) {
+  const escolheu = !!(editado || respondidoAntes);
+  const pixRespondido = !!(pag?.pixOk || (!editado && respondidoAntes));
+  const cartao = Number(pag?.cartao);
+  return { escolheu, pixRespondido, podeSeguir: escolheu && Number.isFinite(cartao) && (cartao > 0 || pixRespondido) };
+}
+
+/**
+ * Imposto: MEI precisa do DAS (> 0); empresa, da porcentagem escolhida (entre
+ * 0 e 50%, nunca preenchida sozinha); sem CNPJ segue direto. Sem escolha, não.
+ */
+export function impostoPodeSeguir(cnpj, { das, perc } = {}) {
+  if (cnpj === 'mei') return Number(das) > 0;
+  if (cnpj === 'empresa') return perc != null && Number(perc) > 0 && Number(perc) < 0.5;
+  return cnpj === 'nenhum';
 }

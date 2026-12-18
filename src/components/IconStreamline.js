@@ -7,8 +7,10 @@
  *
  * Props:
  *   - name, size (default 12), color (default '#000'), style: same as Icon/Feather.
- *   - duotone: the 2nd-color fill layer is ON by default (the set is duotone by design);
+ *   - duotone: the 2nd-color fill layer is ON by default (the set is duotone by design),
+ *     except for white/light `color` (icon on a colored background → line-only);
  *     pass duotone={false} (or weight="regular"/"light"/"thin") for line-only.
+ *     Rule (round 5): on any colored/tinted background use duotone={false}.
  *   - duotoneColor / duotoneOpacity: override the 2nd color. Default: brand yellow #e3b842;
  *     translucent fills at 0.35 and the Freehand 2nd-color strokes (eye outline, brackets…)
  *     opaque. When `color` is white/light the 2nd color is `color` itself (fills 0.15,
@@ -80,8 +82,11 @@ export default function IconStreamline({
     return <Feather name={name} size={size} color={color} style={style} {...rest} />;
   }
 
-  const showDuo = duotone !== false && !(weight && LINE_WEIGHTS[weight]);
   const light = isLightColor(color);
+  // Rodada 5: ícone branco/claro está sempre sobre fundo colorido/escuro; ali o
+  // preenchimento de 2ª cor só "suja" o desenho. Sem duotone por padrão nesse caso
+  // (passe duotone explicitamente para forçar).
+  const showDuo = (duotone === undefined ? !light : duotone !== false) && !(weight && LINE_WEIGHTS[weight]);
   const duoColor = duotoneColor || (light ? color : BRAND_DUO);
   const duoOpacity = duotoneOpacity != null ? duotoneOpacity : light ? 0.15 : 0.35;
   const accentOpacity = duotoneOpacity != null ? duotoneOpacity : light ? 0.55 : 1;

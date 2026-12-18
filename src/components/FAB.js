@@ -16,10 +16,10 @@ export default function FAB({ onPress, iconName = 'plus', size, label, accessibi
   const { isMobile } = useResponsiveLayout();
   const { isCompact } = useListDensity();
   const bottomOffset = recuoFlutuante({ plataforma: Platform.OS, isMobile });
-  const fabSize = size != null ? size : (isCompact ? 48 : 56);
-  const iconSize = isCompact ? 20 : 24;
+  const fabSize = size != null ? size : (isCompact ? 48 : 52);
+  const iconSize = isCompact ? 20 : 22;
   const expandedPadH = isCompact ? 16 : 20;
-  const expandedPadV = 10; // rodada 4: botão com rótulo fica com ~44 de altura
+  const expandedPadV = 9; // rodada 5: botão com rótulo fica com ~40 de altura
   if (label) {
     return (
       <TouchableOpacity
@@ -29,14 +29,14 @@ export default function FAB({ onPress, iconName = 'plus', size, label, accessibi
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
       >
-        <Icon name={iconName} size={isCompact ? 18 : 20} color={colors.textLight} />
+        <Icon name={iconName} size={18} color={colors.textLight} duotone={false} />
         <Text style={styles.fabLabel} numberOfLines={1}>{label}</Text>
       </TouchableOpacity>
     );
   }
   return (
     <TouchableOpacity style={[styles.fab, { width: fabSize, height: fabSize, borderRadius: fabSize / 2, bottom: bottomOffset }]} onPress={onPress} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={a11yLabel}>
-      <Icon name={iconName} size={iconSize} color={colors.textLight} />
+      <Icon name={iconName} size={iconSize} color={colors.textLight} duotone={false} />
     </TouchableOpacity>
   );
 }
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   },
   fabLabel: {
     color: colors.textLight,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     fontFamily: fontFamily.semiBold,
   },

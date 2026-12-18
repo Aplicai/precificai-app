@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Modal, Pressable, StyleSheet, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import Icon from './Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { PLAN_LABELS, PLAN_PRICES, PLAN_PRICES_ANNUAL, PLAN_BENEFITS } from '../config/plans';
 import { startCheckout, verificarAtivacao, abrirNovaAba, marcaPlanoLocal } from '../services/checkout';
 import usePlan from '../hooks/usePlan';
@@ -97,29 +97,15 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
-            <View style={styles.header}>
-              <View style={styles.iconCircle}>
-                <Icon name="lock" size={22} color="#fff" />
+            <View style={styles.topoAmigavel}>
+              <View style={styles.iconeAmigavel}>
+                <Icon name="star" size={20} color={colors.primary} duotone={false} />
               </View>
-              <View style={styles.planTag}>
-                <Icon name="zap" size={11} color={colors.primary} />
-                <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
-              </View>
+              <Text style={styles.titleAmigavel}>{title || `Isso faz parte da assinatura`}</Text>
+              <Text style={styles.messageAmigavel}>{message || mensagemRecursoSemVenda(planLabel)}</Text>
             </View>
-            <Text style={styles.title}>{title || `Recurso do plano ${planLabel}`}</Text>
-            <Text style={styles.message}>{message || mensagemRecursoSemVenda(planLabel)}</Text>
             {benefits.length > 0 && (
-              <View style={styles.benefitsCard}>
-                <Text style={styles.benefitsTitle}>O que faz parte do {planLabel}</Text>
-                {benefits.map((b, i) => (
-                  <View key={i} style={styles.benefitRow}>
-                    <View style={styles.benefitCheck}>
-                      <Icon name="check" size={12} color="#fff" />
-                    </View>
-                    <Text style={styles.benefitText}>{b}</Text>
-                  </View>
-                ))}
-              </View>
+              <ListaGanhos />
             )}
             <Pressable
               style={({ pressed }) => [styles.btnPrimary, pressed && { opacity: 0.85 }]}
@@ -137,17 +123,41 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
 }
 
 /**
+ * Rodada 5 (H45): o que a pessoa ganha, em 4 linhas curtas com ícone. Texto de
+ * confeiteira para confeiteira, sem "módulo" nem lista de contrato.
+ */
+const GANHOS = [
+  { icon: 'tag', texto: 'Preço certo para todos os seus produtos' },
+  { icon: 'truck', texto: 'Preço para iFood e outros apps de entrega' },
+  { icon: 'shopping-cart', texto: 'Lista de compras e fichas técnicas em PDF' },
+  { icon: 'bar-chart-2', texto: 'Relatórios: quanto sobra e o que vende mais' },
+];
+
+function ListaGanhos() {
+  return (
+    <View style={styles.ganhos}>
+      {GANHOS.map((g) => (
+        <View key={g.icon} style={styles.ganhoLinha}>
+          <View style={styles.ganhoIcone}>
+            <Icon name={g.icon} size={16} color={colors.primary} duotone={false} />
+          </View>
+          <Text style={styles.ganhoTexto}>{g.texto}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
  * Android: assinatura pela Google Play (RevenueCat). O preço vem da loja (moeda
  * e impostos da conta Google da pessoa); o anual abre selecionado. Depois da
  * compra o servidor confere no RevenueCat e grava em `subscriptions`; o modal
  * fecha quando o plano pago chega pelo syncPlanFromServer.
  */
-function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, message, highlights, ctaLabel }) {
-  const planLabel = PLAN_LABELS[requiredPlan] || 'Pro';
-  const benefits = (highlights && highlights.length > 0) ? highlights : (PLAN_BENEFITS[requiredPlan] || []);
+function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
   const [planos, setPlanos] = useState(null); // { mensal, anual, economiaPct }
   const [carregando, setCarregando] = useState(false);
-  const [ciclo, setCiclo] = useState('anual');
+  const [ciclo, setCiclo] = useState('mensal');
   const [comprando, setComprando] = useState(false);
   const [restaurando, setRestaurando] = useState(false);
   const [erro, setErro] = useState('');
@@ -160,7 +170,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
     setCarregando(false);
     if (!r.ok) { setPlanos(null); setErro(r.erro || 'Os planos não carregaram.'); return; }
     setPlanos(r);
-    setCiclo(r.anual ? 'anual' : 'mensal');
+    setCiclo(r.mensal ? 'mensal' : 'anual');
   };
 
   useEffect(() => {
@@ -216,96 +226,83 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
 
   const ocupado = comprando || restaurando;
   const escolhido = ciclo === 'anual' ? planos?.anual : planos?.mensal;
+  const precoMes = planos?.mensal?.preco || null;
 
   return (
     <Modal visible={!!visible} transparent animationType="fade" onRequestClose={ocupado ? undefined : onClose}>
       <Pressable style={styles.overlay} onPress={ocupado ? undefined : onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
-            <View style={styles.header}>
-              <View style={styles.iconCircle}>
-                <Icon name="lock" size={22} color="#fff" />
+            {/* Rodada 5 (H45): tela de assinatura amigável. Um plano só, o que a
+                pessoa ganha, preço por mês claro, 7 dias grátis, sem vermelho. */}
+            <View style={styles.topoAmigavel}>
+              <View style={styles.iconeAmigavel}>
+                <Icon name="star" size={20} color={colors.primary} duotone={false} />
               </View>
-              <View style={styles.planTag}>
-                <Icon name="zap" size={11} color={colors.primary} />
-                <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
-              </View>
+              <Text style={styles.titleAmigavel}>{title || 'Continue com tudo liberado'}</Text>
+              <Text style={styles.messageAmigavel}>
+                {message || 'Nos 7 dias grátis você usa tudo à vontade. Depois, a assinatura mantém o app do jeito que você já conhece.'}
+              </Text>
             </View>
 
-            <Text style={styles.title}>{title || `Assine o ${planLabel}`}</Text>
-            {!!message && <Text style={styles.message}>{message}</Text>}
-
-            <View style={styles.benefitsCard}>
-              <Text style={styles.benefitsTitle}>Depois dos 7 dias grátis, a assinatura mantém tudo liberado</Text>
-              {benefits.map((b, i) => (
-                <View key={i} style={styles.benefitRow}>
-                  <View style={styles.benefitCheck}>
-                    <Icon name="check" size={12} color="#fff" />
-                  </View>
-                  <Text style={styles.benefitText}>{b}</Text>
-                </View>
-              ))}
-            </View>
+            <ListaGanhos />
 
             {carregando && (
-              <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
+              <View style={{ paddingVertical: 12, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color={colors.primary} />
               </View>
             )}
 
             {!carregando && planos && (
-              <View style={styles.cycleRow}>
-                {!!planos.mensal && (
-                  <Pressable
-                    style={[styles.cycleCard, ciclo === 'mensal' && styles.cycleCardActive]}
-                    onPress={() => setCiclo('mensal')}
-                    disabled={ocupado}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: ciclo === 'mensal' }}
-                    accessibilityLabel={`Mensal, ${planos.mensal.preco} por mês`}
-                  >
-                    <Text style={[styles.cycleLabel, ciclo === 'mensal' && styles.cycleLabelActive]}>Mensal</Text>
-                    <Text style={[styles.cyclePrice, ciclo === 'mensal' && styles.cyclePriceActive]}>
-                      {planos.mensal.preco}<Text style={styles.cyclePer}>/mês</Text>
-                    </Text>
-                    <Text style={styles.cycleHint}>renova todo mês</Text>
-                  </Pressable>
+              <View style={styles.precoCaixa}>
+                <Text style={styles.precoLinha}>
+                  <Text style={styles.precoValor}>{escolhido?.preco || precoMes}</Text>
+                  <Text style={styles.precoPer}>{ciclo === 'anual' ? ' por ano' : ' por mês'}</Text>
+                </Text>
+                <Text style={styles.precoSub}>7 dias grátis com tudo liberado. Cancele quando quiser.</Text>
+                {!!planos.mensal && !!planos.anual && (
+                  <View style={styles.cicloLinha}>
+                    {[
+                      { k: 'mensal', rotulo: 'Por mês' },
+                      { k: 'anual', rotulo: planos.economiaPct ? `Por ano (−${planos.economiaPct}%)` : 'Por ano' },
+                    ].map((c) => (
+                      <Pressable
+                        key={c.k}
+                        style={[styles.cicloPilula, ciclo === c.k && styles.cicloPilulaAtiva]}
+                        onPress={() => setCiclo(c.k)}
+                        disabled={ocupado}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: ciclo === c.k }}
+                        accessibilityLabel={c.k === 'anual' ? `Pagar por ano, ${planos.anual.preco}` : `Pagar por mês, ${planos.mensal.preco}`}
+                      >
+                        <Text style={[styles.cicloPilulaTexto, ciclo === c.k && styles.cicloPilulaTextoAtivo]} numberOfLines={1}>{c.rotulo}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 )}
-                {!!planos.anual && (
-                  <Pressable
-                    style={[styles.cycleCard, ciclo === 'anual' && styles.cycleCardActive]}
-                    onPress={() => setCiclo('anual')}
-                    disabled={ocupado}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: ciclo === 'anual' }}
-                    accessibilityLabel={`Anual, ${planos.anual.preco} por ano`}
-                  >
-                    {!!planos.economiaPct && (
-                      <View style={styles.cycleBadge}><Text style={styles.cycleBadgeText}>-{planos.economiaPct}%</Text></View>
-                    )}
-                    <Text style={[styles.cycleLabel, ciclo === 'anual' && styles.cycleLabelActive]}>Anual</Text>
-                    <Text style={[styles.cyclePrice, ciclo === 'anual' && styles.cyclePriceActive]}>
-                      {planos.anual.preco}<Text style={styles.cyclePer}>/ano</Text>
-                    </Text>
-                    <Text style={styles.cycleHint}>
-                      {planos.anual.porMes ? `${planos.anual.porMes}/mês` : 'renova todo ano'}
-                    </Text>
-                  </Pressable>
-                )}
+                {ciclo === 'anual' && planos.anual?.porMes ? (
+                  <Text style={styles.precoSub}>Sai a {planos.anual.porMes} por mês.</Text>
+                ) : null}
               </View>
             )}
 
-            {!!erro && <Text style={styles.errText}>{erro}</Text>}
+            {/* Fora da loja (ou sem internet): recado neutro, nada de vermelho. */}
+            {!!erro && (
+              <View style={styles.recadoNeutro}>
+                <Icon name="info" size={16} color={colors.textSecondary} duotone={false} />
+                <Text style={styles.recadoNeutroTexto}>{erro}</Text>
+              </View>
+            )}
             {!!recado && <Text style={styles.recado}>{recado}</Text>}
 
             {!carregando && !planos ? (
               <Pressable
-                style={({ pressed }) => [styles.btnPrimary, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [styles.btnOutline, { marginTop: 12, marginBottom: 0 }, pressed && { opacity: 0.85 }]}
                 onPress={carregar}
                 accessibilityRole="button"
               >
-                <Icon name="refresh-cw" size={16} color="#fff" />
-                <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tentar de novo</Text>
+                <Icon name="refresh-cw" size={15} color={colors.primary} duotone={false} />
+                <Text style={styles.btnOutlineText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tentar de novo</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -313,18 +310,19 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
                 onPress={assinar}
                 disabled={ocupado || carregando || !escolhido}
                 accessibilityRole="button"
-                accessibilityLabel={ctaLabel || `Assinar plano ${planLabel}`}
+                accessibilityLabel={ctaLabel || 'Assinar agora'}
               >
                 {comprando ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <>
-                    <Icon name="zap" size={16} color="#fff" />
-                    <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel || `Assinar ${planLabel}`}</Text>
-                  </>
+                  <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel || 'Assinar agora'}</Text>
                 )}
               </Pressable>
             )}
+
+            <Pressable style={styles.btnSecondary} onPress={onClose} disabled={ocupado} accessibilityRole="button">
+              <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Agora não</Text>
+            </Pressable>
 
             {/* Transparência exigida pela Google Play: renovação automática e como cancelar. */}
             <Text style={styles.lojaAviso}>
@@ -346,10 +344,6 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
                 <Text style={styles.lojaLink}>{restaurando ? 'Restaurando…' : 'Restaurar compras'}</Text>
               </Pressable>
             </View>
-
-            <Pressable style={styles.btnSecondary} onPress={onClose} disabled={ocupado} accessibilityRole="button">
-              <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Agora não</Text>
-            </Pressable>
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -488,32 +482,29 @@ function UpgradeModalVenda({
             </View>
           ) : (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
-            {/* Header */}
-            <View style={styles.header}>
-              <View style={styles.iconCircle}>
-                <Icon name="lock" size={22} color="#fff" />
+            {/* Rodada 5 (H45): mesmo topo amigável da versão da loja. */}
+            <View style={styles.topoAmigavel}>
+              <View style={styles.iconeAmigavel}>
+                <Icon name="star" size={20} color={colors.primary} duotone={false} />
               </View>
-              <View style={styles.planTag}>
-                <Icon name="zap" size={11} color={colors.primary} />
-                <Text style={styles.planTagText}>{planLabel.toUpperCase()}</Text>
-              </View>
+              <Text style={styles.titleAmigavel}>{title || 'Continue com tudo liberado'}</Text>
+              <Text style={styles.messageAmigavel}>
+                {message || 'Nos 7 dias grátis você usa tudo à vontade. Depois, a assinatura mantém o app do jeito que você já conhece.'}
+              </Text>
             </View>
 
-            <Text style={styles.title}>{title || `Recurso do plano ${planLabel}`}</Text>
-            {!!message && <Text style={styles.message}>{message}</Text>}
-
-            {/* Vantagens */}
-            <View style={styles.benefitsCard}>
-              <Text style={styles.benefitsTitle}>Depois dos 7 dias grátis, a assinatura mantém tudo liberado</Text>
-              {benefits.map((b, i) => (
-                <View key={i} style={styles.benefitRow}>
-                  <View style={styles.benefitCheck}>
-                    <Icon name="check" size={12} color="#fff" />
+            {highlights && highlights.length > 0 ? (
+              <View style={styles.ganhos}>
+                {benefits.map((b, i) => (
+                  <View key={i} style={styles.ganhoLinha}>
+                    <View style={styles.ganhoIcone}>
+                      <Icon name="check" size={14} color={colors.primary} duotone={false} />
+                    </View>
+                    <Text style={styles.ganhoTexto}>{b}</Text>
                   </View>
-                  <Text style={styles.benefitText}>{b}</Text>
-                </View>
-              ))}
-            </View>
+                ))}
+              </View>
+            ) : <ListaGanhos />}
 
             {/* Seleção de ciclo */}
             <View style={styles.cycleRow}>
@@ -547,7 +538,7 @@ function UpgradeModalVenda({
 
             {/* Reasseguramento — reduz risco percebido na decisão (conversão). */}
             <View style={styles.reassureRow}>
-              <Icon name="shield" size={12} color={colors.success} />
+              <Icon name="shield" size={12} color={colors.success} duotone={false} />
               <Text style={styles.reassureText}>
                 Cancele quando quiser · você mantém o acesso até o fim do período pago
               </Text>
@@ -561,15 +552,12 @@ function UpgradeModalVenda({
               onPress={handleSubscribe}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityLabel={ctaLabel || `Assinar plano ${planLabel}`}
+              accessibilityLabel={ctaLabel || 'Assinar agora'}
             >
               {loading ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <>
-                  <Icon name="zap" size={16} color="#fff" />
-                  <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel || `Assinar ${planLabel}`}</Text>
-                </>
+                <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel || 'Assinar agora'}</Text>
               )}
             </Pressable>
 
@@ -585,6 +573,50 @@ function UpgradeModalVenda({
 }
 
 const styles = StyleSheet.create({
+  // Rodada 5 (H45): topo e lista de ganhos amigáveis, compactos.
+  topoAmigavel: { alignItems: 'center', marginBottom: 4 },
+  iconeAmigavel: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: colors.yellowPale,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 8,
+  },
+  titleAmigavel: {
+    fontSize: compact.screenTitle, lineHeight: 26, fontFamily: fontFamily.bold, fontWeight: '700',
+    color: colors.text, textAlign: 'center',
+  },
+  messageAmigavel: {
+    fontSize: 13, lineHeight: compact.bodyLineHeight, fontFamily: fontFamily.regular,
+    color: colors.textSecondary, textAlign: 'center', marginTop: 4, paddingHorizontal: 4,
+  },
+  ganhos: { marginTop: 12, gap: 8 },
+  ganhoLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ganhoIcone: {
+    width: 30, height: 30, borderRadius: 8,
+    backgroundColor: colors.primary + '0F',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  ganhoTexto: { flex: 1, fontSize: compact.body, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.text },
+  precoCaixa: {
+    marginTop: 14, borderRadius: 12, padding: compact.cardPadding,
+    backgroundColor: colors.primary + '0F', alignItems: 'center',
+  },
+  precoLinha: { textAlign: 'center' },
+  precoValor: { fontSize: compact.valueHero, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
+  precoPer: { fontSize: 14, fontFamily: fontFamily.medium, color: colors.textSecondary },
+  precoSub: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 4, textAlign: 'center' },
+  cicloLinha: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  cicloPilula: {
+    minHeight: 30, paddingHorizontal: 12, borderRadius: 15, justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  cicloPilulaAtiva: { borderColor: colors.primary, backgroundColor: colors.primary },
+  cicloPilulaTexto: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
+  cicloPilulaTextoAtivo: { color: '#fff' },
+  recadoNeutro: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12,
+    backgroundColor: colors.surfaceTint, borderRadius: 10, padding: 10,
+  },
+  recadoNeutroTexto: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.text },
   lojaAviso: {
     fontSize: 11,
     fontFamily: fontFamily.regular,
@@ -621,8 +653,8 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     maxHeight: '92%',
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    padding: spacing.lg,
+    borderRadius: 16,
+    padding: 20,
     ...Platform.select({
       web: { boxShadow: '0 24px 70px rgba(0,0,0,0.28)' },
       default: { elevation: 16 },
@@ -659,14 +691,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   title: {
-    fontSize: fonts.title,
+    fontSize: compact.screenTitle,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,
     marginTop: spacing.xs,
   },
   message: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     marginTop: 4,
@@ -718,8 +750,8 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
+    borderRadius: 10,
+    paddingVertical: 8,
     paddingHorizontal: spacing.sm,
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -752,7 +784,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   cyclePrice: {
-    fontSize: 20,
+    fontSize: compact.value,
     fontFamily: fontFamily.bold,
     fontWeight: '800',
     color: colors.text,
@@ -776,7 +808,7 @@ const styles = StyleSheet.create({
   errText: {
     fontSize: fonts.small,
     fontFamily: fontFamily.regular,
-    color: colors.error || colors.danger || '#e11d48',
+    color: colors.text,
     marginTop: spacing.sm,
     textAlign: 'center',
   },
@@ -803,12 +835,12 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: colors.primary,
     borderRadius: borderRadius.md,
-    paddingVertical: 11,
-    minHeight: 44,
-    marginTop: spacing.md,
+    paddingVertical: 8,
+    minHeight: compact.buttonHeight + 2,
+    marginTop: 14,
   },
   btnPrimaryText: {
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: '#fff',
@@ -828,22 +860,23 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.primary,
     borderRadius: borderRadius.md,
-    paddingVertical: 12,
+    paddingVertical: 8,
+    minHeight: compact.buttonSecondaryHeight,
     marginBottom: spacing.sm,
   },
   btnOutlineText: {
     color: colors.primary,
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
   },
   btnSecondary: {
-    paddingVertical: 12,
-    marginTop: 4,
+    paddingVertical: 10,
+    marginTop: 2,
     alignItems: 'center',
   },
   btnSecondaryText: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     color: colors.textSecondary,
   },

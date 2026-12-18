@@ -355,8 +355,9 @@ export default function DeliveryHubScreen({ navigation }) {
     }
   }
 
-  async function addPlataforma() {
-    const nome = newPlatNome.trim();
+  // Rodada 5 (H35): o atalho (iFood, Rappi...) já adiciona com um toque.
+  async function addPlataforma(nomeAtalho) {
+    const nome = (typeof nomeAtalho === 'string' ? nomeAtalho : newPlatNome).trim();
     if (!nome) return;
     if (gateDelivery()) return;
     // Plataforma conhecida (iFood, Rappi...) já entra com a comissão e a taxa de
@@ -412,16 +413,7 @@ export default function DeliveryHubScreen({ navigation }) {
           Home/Simulador/Financeiro). Sem isso o conteúdo ficava colado à
           esquerda e destoava do resto do app. */}
       <View style={styles.pageShell}>
-      {/* Page Header */}
-      <View style={styles.pageHeader}>
-        <View style={styles.pageHeaderIcon}>
-          <Icon name="truck" size={20} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.pageHeaderTitle}>Delivery</Text>
-        </View>
-      </View>
-
+      {/* Rodada 5 (H34): sem o cabeçalho "Delivery" repetido (a barra já mostra). */}
       {/* Sessão 25: heroInfoCard removido — redundante com o subtítulo do
           pageHeader e o infoCard contextual de cada tab abaixo. */}
       <ProPreviewBanner feature="delivery" tela="Delivery" acao="salvar plataformas, taxas e preços" />
@@ -472,7 +464,7 @@ export default function DeliveryHubScreen({ navigation }) {
             <View style={styles.infoCard}>
               <Icon name="info" size={16} color={colors.primary} />
               <Text style={styles.infoText}>
-                Cadastre as plataformas de delivery e suas taxas. O simulador usará esses dados para calcular o preço ideal.
+                Coloque o iFood ou outro app de delivery e as taxas que ele cobra; com isso a gente calcula quanto cobrar lá.
               </Text>
             </View>
 
@@ -513,23 +505,27 @@ export default function DeliveryHubScreen({ navigation }) {
                     <View style={styles.platBody}>
                       <View style={styles.platFieldsRow}>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Comissão (%)</Text>
-                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} />
+                          <Text style={styles.platFieldLabel}>Comissão do app (%)</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.taxa_plataforma} campo="taxa_plataforma" onSalvar={(t) => savePlatField(plat.id, 'taxa_plataforma', t)} /></View>
                         </View>
                         <View style={styles.platField}>
                           {/* Audit: mesmos campos/colunas da tela Plataformas (antes este editor
                               gravava "Comissão" em comissao_app e "Cupom" em embalagem_extra —
                               semântica oposta à do motor de preço). */}
-                          <Text style={styles.platFieldLabel}>Taxa pgto. online (%)</Text>
-                          <CampoTaxaPlataforma valor={plat.comissao_app} campo="comissao_app" onSalvar={(t) => savePlatField(plat.id, 'comissao_app', t)} />
+                          <Text style={styles.platFieldLabel}>Pagamento online (%)</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.comissao_app} campo="comissao_app" onSalvar={(t) => savePlatField(plat.id, 'comissao_app', t)} /></View>
                         </View>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Frete subsidiado (R$)</Text>
-                          <CampoTaxaPlataforma valor={plat.taxa_entrega} campo="taxa_entrega" onSalvar={(t) => savePlatField(plat.id, 'taxa_entrega', t)} />
+                          <Text style={styles.platFieldLabel}>Entrega que você banca (R$)</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.taxa_entrega} campo="taxa_entrega" onSalvar={(t) => savePlatField(plat.id, 'taxa_entrega', t)} /></View>
                         </View>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Cupom recorrente (R$)</Text>
-                          <CampoTaxaPlataforma valor={plat.desconto_promocao} campo="desconto_promocao" onSalvar={(t) => savePlatField(plat.id, 'desconto_promocao', t)} />
+                          <Text style={styles.platFieldLabel}>Cupom que você banca (R$)</Text>
+                          <View style={styles.platFieldInput}>
+                          <CampoTaxaPlataforma valor={plat.desconto_promocao} campo="desconto_promocao" onSalvar={(t) => savePlatField(plat.id, 'desconto_promocao', t)} /></View>
                         </View>
                       </View>
                       {/* Sessão 28.21: botão minimalista alinhado à estética do app — sem emoji, ícone discreto */}
@@ -537,15 +533,15 @@ export default function DeliveryHubScreen({ navigation }) {
                         style={{
                           backgroundColor: colors.surface,
                           borderWidth: 1, borderColor: colors.primary,
-                          paddingVertical: 12, paddingHorizontal: spacing.md,
-                          borderRadius: borderRadius.md, marginTop: spacing.sm, marginBottom: spacing.xs,
+                          paddingVertical: 8, paddingHorizontal: 12,
+                          borderRadius: 10, marginTop: spacing.sm, marginBottom: spacing.xs,
                           flexDirection: 'row', alignItems: 'center', gap: 10,
                         }}
                         onPress={() => { if (gateDelivery()) return; setPrecosPopupPlat({ id: plat.id, nome: plat.plataforma }); }}
                         activeOpacity={0.7}
                       >
-                        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center' }}>
-                          <Icon name="dollar-sign" size={16} color={colors.primary} />
+                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center' }}>
+                          <Icon name="dollar-sign" size={14} color={colors.primary} duotone={false} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: colors.text, fontFamily: fontFamily.semiBold, fontSize: fonts.small }}>
@@ -592,7 +588,7 @@ export default function DeliveryHubScreen({ navigation }) {
                     <TouchableOpacity
                       key={kp.nome}
                       style={styles.suggestChip}
-                      onPress={() => setNewPlatNome(kp.nome)}
+                      onPress={() => addPlataforma(kp.nome)}
                     >
                       <View style={[styles.suggestDot, { backgroundColor: kp.cor }]} />
                       <Text style={styles.suggestText}>{kp.nome}</Text>
@@ -606,7 +602,7 @@ export default function DeliveryHubScreen({ navigation }) {
 
         {/* D-24: simulador em lote inline (sem trocar de tela) */}
         {activeTab === 'lote' && (
-          <SimuladorLoteScreen />
+          <SimuladorLoteScreen embutido />
         )}
       </ScrollView>
       </TelaComTeclado>

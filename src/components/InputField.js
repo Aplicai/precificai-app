@@ -44,10 +44,10 @@ export default function InputField({
   testID,
 }) {
   const { isCompact } = useListDensity();
-  const labelMarginBottom = isCompact ? 6 : 8;
-  // Rodada 4 (18/12): campo com 44 de altura e fonte 15 em qualquer densidade.
+  const labelMarginBottom = isCompact ? 4 : 6;
+  // Rodada 5 (18/12 tarde): campo com 40 de altura e fonte 14 em qualquer densidade.
   const inputHeight = compact.inputHeight;
-  const inputPaddingVertical = 8;
+  const inputPaddingVertical = 6;
   return (
     <View style={[styles.container, style]}>
       {label && (
@@ -63,7 +63,7 @@ export default function InputField({
             styles.input,
             { minHeight: inputHeight, paddingVertical: inputPaddingVertical },
             !editable && styles.inputDisabled,
-            multiline && { height: numberOfLines * 40, textAlignVertical: 'top' },
+            multiline && { height: numberOfLines * 36, textAlignVertical: 'top' },
             prefix && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeftWidth: 0 },
             error && { borderColor: colors.error, borderWidth: 1.5 },
             inputStyle,
@@ -99,7 +99,7 @@ export default function InputField({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   labelRow: {
     flexDirection: 'row',
@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
-    fontSize: fonts.small,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -121,13 +121,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44, // Sessão 28 — WCAG touch target 44pt mínimo
+    minHeight: compact.inputHeight, // rodada 5: 40 (era 44)
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: borderRadius.sm,
     paddingHorizontal: spacing.sm + 4,
-    paddingVertical: spacing.sm, // mantém vertical mais compacto, minHeight garante 44pt
+    paddingVertical: 6,
     fontSize: compact.inputFont,
     color: colors.text,
   },
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   suffix: {
     marginLeft: spacing.sm,
-    fontSize: fonts.small,
+    fontSize: 13,
     color: colors.textSecondary,
     flexShrink: 0,
   },

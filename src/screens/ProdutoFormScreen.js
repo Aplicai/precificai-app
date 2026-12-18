@@ -17,7 +17,6 @@ import SaveStatus from '../components/SaveStatus';
 import CostBreakdownChart from '../components/CostBreakdownChart';
 import SuggestPriceModal from '../components/SuggestPriceModal';
 import { suggestPrice, gatherFinancialContext, getCategoriaMedia, getHistoricoVendas } from '../services/aiPricing';
-import { Feather } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
@@ -1326,14 +1325,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
           <InputField label="Nome do produto *" value={form.nome} onChangeText={(v) => { setForm(p => ({ ...p, nome: v })); setErrors(p => ({ ...p, nome: undefined })); }} placeholder="Ex: Bolo de cenoura" error={errors.nome} errorText="Informe o nome do produto" />
 
           <InputField
-            label={tipoVenda === 'kg' ? 'Preço de venda por kg (R$)' : tipoVenda === 'litro' ? 'Preço de venda por litro (R$)' : 'Preço de venda /un (R$)'}
+            label={tipoVenda === 'kg' ? 'Preço do kg (R$)' : tipoVenda === 'litro' ? 'Preço do litro (R$)' : 'Preço de cada unidade (R$)'}
             value={form.preco_venda}
             onChangeText={(v) => { setForm(p => ({ ...p, preco_venda: v })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
             keyboardType="decimal-pad"
             placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
             error={errors.preco_venda}
             errorText="Informe o preço de venda"
-            style={{ maxWidth: 220 }}
+            style={{ maxWidth: 160 }}
           />
           {configStatus === 'erro' && (
             <Text style={styles.precoHint} accessibilityRole="alert">
@@ -1354,12 +1353,15 @@ export default function ProdutoFormScreen({ route, navigation }) {
             }
             const sobra = lucroLiquido >= 0;
             const valor = formatCurrency(Math.abs(lucroLiquido));
-            const frase = precoDigitado
-              ? (sobra ? `Sobra ${valor} ${emCada}` : `Prejuízo de ${valor} ${emCada}`)
-              : (sobra ? `No preço sugerido, sobra ${valor} ${emCada}` : `No preço sugerido, prejuízo de ${valor} ${emCada}`);
+            // Rodada 5 (E02): rótulo à esquerda e valor à direita, numa faixa clara
+            // (antes a frase verde ficava solta no cartão).
+            const rotulo = `${precoDigitado ? '' : 'No preço sugerido, '}${sobra ? 'lucro' : 'prejuízo'} ${emCada}`;
             return (
               <View style={styles.resultadoBloco} accessibilityLiveRegion="polite">
-                <Text style={[styles.resultadoFrase, { color: sobra ? colors.success : colors.error }]}>{frase}</Text>
+                <View style={[styles.resultadoLinha, !sobra && { backgroundColor: colors.error + '0F' }]}>
+                  <Text style={styles.resultadoRotulo}>{rotulo.charAt(0).toUpperCase() + rotulo.slice(1)}</Text>
+                  <Text style={[styles.resultadoValor, { color: sobra ? colors.primary : colors.error }]}>{sobra ? valor : `−${valor}`}</Text>
+                </View>
                 {(!precoDigitado || !sobra) && precoSugerido > 0 && (
                   <Text style={styles.resultadoDica}>
                     Preço sugerido: {formatCurrency(precoSugerido)}.{' '}
@@ -1390,9 +1392,29 @@ export default function ProdutoFormScreen({ route, navigation }) {
           )}
           {!isDesktop && temCustos && showDetalhesCusto && (
             <View style={styles.detalhesBloco}>
-              <View style={styles.custoRow}>
-                <Text style={styles.custoLabel}>Custo dos itens {tipoVenda === 'kg' ? 'por kg' : tipoVenda === 'litro' ? 'por litro' : 'por unidade'}</Text>
-                <Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text>
+              {/* Rodada 5 (E09): de um olhar, para onde vai o preço. Ingredientes,
+                  perdas, contas, taxas e lucro somam o preço (barras finas). */}
+              <Text style={styles.paraOndeTitulo}>Para onde vão os {formatCurrency(precoVenda)}{noSugerido ? ' do preço sugerido' : ''}</Text>
+              {[
+                { rotulo: 'Ingredientes e embalagem', valor: custoUnitario, cor: colors.coral },
+                ...(perdasValor > 0 ? [{ rotulo: 'Perdas', valor: perdasValor, cor: colors.warning }] : []),
+                { rotulo: 'Contas do mês', valor: despFixasValor, cor: colors.accent },
+                { rotulo: 'Taxas de cada venda', valor: despVarValor, cor: colors.purple },
+                { rotulo: lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo', valor: lucroLiquido, cor: lucroLiquido >= 0 ? colors.primary : colors.error, forte: true },
+              ].map((l) => (
+                <View key={l.rotulo} style={styles.paraOndeLinha}>
+                  <View style={styles.custoRow}>
+                    <Text style={[styles.custoLabel, l.forte && { color: colors.text, fontWeight: '600' }]}>{l.rotulo}</Text>
+                    <Text style={[styles.custoValue, l.forte && { color: l.cor }]}>{formatCurrency(l.valor)}</Text>
+                  </View>
+                  <View style={styles.paraOndeTrilho}>
+                    <View style={{ width: `${precoVenda > 0 ? Math.min(100, Math.max(0, (Math.abs(l.valor) / precoVenda) * 100)) : 0}%`, height: '100%', backgroundColor: l.cor, borderRadius: 2 }} />
+                  </View>
+                </View>
+              ))}
+              <View style={[styles.custoRow, styles.custoTotal]}>
+                <Text style={[styles.custoLabel, { color: colors.text, fontWeight: '600' }]}>Preço</Text>
+                <Text style={styles.custoValue}>{formatCurrency(precoVenda)}</Text>
               </View>
               <TouchableOpacity
                 style={styles.custoRow}
@@ -1401,44 +1423,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Ver como o preço sugerido foi calculado"
               >
-                <Text style={styles.custoLabel}>Preço sugerido <Feather name="info" size={12} color={colors.primary} /></Text>
+                <Text style={[styles.custoLabel, { color: colors.primary }]}>Preço sugerido (ver a conta)</Text>
                 <Text style={[styles.custoValue, { color: colors.primary }]}>{formatCurrency(precoSugerido)}</Text>
               </TouchableOpacity>
               <View style={styles.custoRow}>
-                <Text style={styles.custoLabel}>% que sobra{noSugerido}</Text>
-                <Text style={[styles.custoValue, { color: corFaixaMargem(classificarMargem(lucroPercMeta, lucroEfetivo)) }]}>{formatPercent(lucroPerc)}</Text>
-              </View>
-              <View style={styles.costsChartWrap}>
-                <CostBreakdownChart
-                  segments={[
-                    { label: 'Ingredientes', value: custoInsumos, color: colors.primary },
-                    { label: 'Receitas base', value: custoPreparos, color: colors.accent },
-                    { label: 'Embalagens', value: custoEmbalagens, color: colors.coral },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.separator} />
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Ingredientes</Text><Text style={styles.custoValue}>{formatCurrency(custoInsumos)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Receitas base</Text><Text style={styles.custoValue}>{formatCurrency(custoPreparos)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Embalagens</Text><Text style={styles.custoValue}>{formatCurrency(custoEmbalagens)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo da receita inteira</Text><Text style={styles.custoValue}>{formatCurrency(custoTotalReceita)}</Text></View>
-              {tipoVenda === 'unidade' ? (
-                rendUn > 1 && <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo por unidade ({rendUn} un)</Text><Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text></View>
-              ) : (
-                <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo por {tipoVenda === 'kg' ? 'kg' : 'litro'}</Text><Text style={styles.custoValue}>{formatCurrency(custoUnitario)}</Text></View>
-              )}
-
-              <View style={styles.separator} />
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custo dos itens no preço</Text><Text style={styles.custoValue}>{formatPercent(cmvPerc)}</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
-              <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
-              {perdasValor > 0 ? <View style={styles.custoRow}><Text style={styles.custoLabel}>Perdas</Text><Text style={styles.custoValue}>{formatCurrency(perdasValor)} ({formatPercent(config.margemSeguranca)} do custo)</Text></View> : null}
-              <View style={[styles.custoRow, styles.custoTotal]}>
-                <Text style={styles.custoLabel}>Sobra por venda{noSugerido}</Text>
-                <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
-                  {formatCurrency(lucroLiquido)} ({formatPercent(lucroPerc)})
-                </Text>
+                <Text style={styles.custoLabel}>{tipoVenda === 'unidade' && rendUn > 1 ? `Custo da receita inteira (rende ${rendUn})` : 'Custo da receita inteira'}</Text>
+                <Text style={styles.custoValue}>{formatCurrency(custoTotalReceita)}</Text>
               </View>
 
               <View style={styles.separator} />
@@ -1516,7 +1506,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               onChangeText={(v) => setForm(p => ({ ...p, rendimento_unidades: v }))}
               keyboardType="decimal-pad"
               placeholder="Ex: 10"
-              style={{ maxWidth: 200 }}
+              style={{ maxWidth: 120 }}
             />
           ) : (
             <InputField
@@ -1525,7 +1515,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               onChangeText={(v) => setForm(p => ({ ...p, rendimento_total: v }))}
               keyboardType="decimal-pad"
               placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
-              style={{ maxWidth: 200 }}
+              style={{ maxWidth: 120 }}
             />
           )}
 
@@ -1584,16 +1574,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   />
                   <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{ing.unidade}</Text>
                   {/* D-17: tap no custo abre prompt rápido pra atualizar preço do insumo */}
+                  {/* Rodada 5 (E05): lápis centralizado com o preço, com respiro até o ✕. */}
                   <TouchableOpacity
-                    style={{ flex: 1.2 }}
+                    style={styles.custoCelula}
                     onPress={() => setEditPrecoModal({ tipo: 'insumo', ing, idx })}
                     activeOpacity={0.6}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     accessibilityRole="button"
                     accessibilityLabel={`Editar preço de ${ing.mp_nome}`}
                   >
-                    <Text style={[styles.tableCellCusto, { textAlign: 'right' }]}>
-                      {formatCurrency(custoIng(ing))} <Feather name="edit-2" size={9} color={colors.primary} />
-                    </Text>
+                    <Text style={styles.tableCellCusto}>{formatCurrency(custoIng(ing))}</Text>
+                    <Icon name="edit-2" size={11} color={colors.primary} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => removerItemReceita('ingrediente', idx, ing.mp_nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || 'ingrediente'} da receita`}>
                     <Text style={styles.removeBtn}>✕</Text>
@@ -1601,7 +1592,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 </View>
               ))}
               <View style={styles.tableFooter}>
-                <Text style={styles.tableFooterLabel}>Total Ingredientes:</Text>
+                <Text style={styles.tableFooterLabel}>Total dos ingredientes</Text>
                 <Text style={styles.tableFooterValue}>{formatCurrency(custoInsumos)}</Text>
               </View>
             </View>
@@ -1695,13 +1686,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{unidade}</Text>
                     {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
                     <TouchableOpacity
-                      style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
+                      style={styles.custoCelula}
                       onPress={() => setEditPrecoModal({ tipo: 'preparo', pp, idx })}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       accessibilityRole="button"
                       accessibilityLabel="Editar custo da receita base"
                     >
-                      <Text style={[styles.tableCellCusto, { textAlign: 'right' }]}>{formatCurrency(custoPreparo(pp))}</Text>
+                      <Text style={styles.tableCellCusto}>{formatCurrency(custoPreparo(pp))}</Text>
                       <Icon name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
@@ -1711,7 +1702,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 );
               })}
               <View style={styles.tableFooter}>
-                <Text style={styles.tableFooterLabel}>Total Receitas base:</Text>
+                <Text style={styles.tableFooterLabel}>Total das receitas base</Text>
                 <Text style={styles.tableFooterValue}>{formatCurrency(custoPreparos)}</Text>
               </View>
             </View>
@@ -1796,7 +1787,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 );
               })}
               <View style={styles.tableFooter}>
-                <Text style={styles.tableFooterLabel}>Total Embalagens:</Text>
+                <Text style={styles.tableFooterLabel}>Total das embalagens</Text>
                 <Text style={styles.tableFooterValue}>{formatCurrency(custoEmbalagens)}</Text>
               </View>
             </View>
@@ -2047,7 +2038,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         {showInfoAdicionais && (
           <Card title="Validade e preparo" style={{ marginTop: spacing.sm }}>
             <Text style={styles.subSectionTitle}>Validade</Text>
-            <InputField label="Validade do produto (dias)" value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" />
+            <InputField label="Validade: quantos dias o produto dura" value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" style={{ maxWidth: 120 }} />
 
             <Text style={[styles.subSectionTitle, { marginTop: spacing.md }]}>Como conservar</Text>
             {CONSERVACAO_OPCOES.map(opt => (
@@ -2160,7 +2151,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <Text style={styles.costsTitle}>Resumo do custo</Text>
                 <InfoTooltip
                   title="Precificação"
-                  text="Preço sugerido = custo unitário × multiplicador. O multiplicador (markup) considera custos do mês, custos por venda e margem de lucro."
+                  text="O preço sugerido paga o custo dos ingredientes, as perdas, as contas do mês, as taxas de cada venda e ainda deixa o lucro que você escolheu no Financeiro."
                   examples={['Altere a margem individual abaixo', 'Preço sugerido se ajusta automaticamente']}
                 />
               </View>
@@ -2174,13 +2165,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   <Text style={[styles.costsItemValue, { color: colors.primary }]}>{formatCurrency(precoSugerido)}</Text>
                 </View>
                 <View style={[styles.costsItem, { minWidth: '45%' }]}>
-                  <Text style={styles.costsItemLabel}>Sobra por venda{noSugerido}</Text>
+                  <Text style={styles.costsItemLabel}>Lucro em cada venda{noSugerido}</Text>
                   <Text style={[styles.costsItemValue, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
                     {formatCurrency(lucroLiquido)}
                   </Text>
                 </View>
                 <View style={[styles.costsItem, { minWidth: '45%' }]}>
-                  <Text style={styles.costsItemLabel}>% que sobra{noSugerido}</Text>
+                  <Text style={styles.costsItemLabel}>Lucro sobre o preço{noSugerido}</Text>
                   <Text style={[styles.costsItemValue, { color: corFaixaMargem(classificarMargem(lucroPercMeta, lucroEfetivo)) }]}>
                     {formatPercent(lucroPerc)}
                   </Text>
@@ -2229,7 +2220,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
                     {perdasValor > 0 ? <View style={styles.custoRow}><Text style={styles.custoLabel}>Perdas</Text><Text style={styles.custoValue}>{formatCurrency(perdasValor)} ({formatPercent(config.margemSeguranca)} do custo)</Text></View> : null}
                     <View style={[styles.custoRow, styles.custoTotal]}>
-                      <Text style={[styles.custoLabel, styles.custoTotalText]}>Sobra por venda{noSugerido}</Text>
+                      <Text style={[styles.custoLabel, styles.custoTotalText]}>Lucro em cada venda{noSugerido}</Text>
                       <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>
                         {formatCurrency(lucroLiquido)} ({formatPercent(lucroPerc)})
                       </Text>
@@ -2650,27 +2641,30 @@ const styles = StyleSheet.create({
 
   // Table
   tableBlock: { marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.xs },
+  // Rodada 5 (E05): cabeçalho claro (sem faixa verde-escura nem caixa alta)
+  // e 8 de respiro lateral nas linhas.
   tableHeader: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 4, paddingHorizontal: spacing.xs,
-    backgroundColor: colors.primary, borderRadius: borderRadius.sm, marginBottom: 1,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingVertical: 4, paddingHorizontal: 8,
+    borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 1,
   },
-  tableHeaderText: { fontSize: 11, fontWeight: '700', color: colors.textLight, textTransform: 'uppercase' },
+  tableHeaderText: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.textSecondary },
   tableRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 5, paddingHorizontal: spacing.xs,
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
+    paddingVertical: 4, paddingHorizontal: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
   tableRowEven: { backgroundColor: colors.inputBg },
-  tableCell: { fontSize: 12, color: colors.text },
-  tableCellCusto: { fontSize: 12, fontWeight: '600', color: colors.primary },
+  tableCell: { fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
+  tableCellCusto: { fontSize: 13, fontWeight: '600', color: colors.primary },
+  custoCelula: { flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   tableFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.xs,
-    backgroundColor: colors.primary + '15', borderRadius: borderRadius.sm, marginTop: spacing.xs,
+    paddingVertical: 8, paddingHorizontal: 8,
+    backgroundColor: colors.primary + '0F', borderRadius: borderRadius.sm, marginTop: spacing.xs,
   },
-  tableFooterLabel: { fontSize: fonts.small, fontWeight: '700', color: colors.text },
-  tableFooterValue: { fontSize: fonts.regular, fontWeight: '700', color: colors.primary },
+  tableFooterLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
+  tableFooterValue: { fontSize: 15, fontWeight: '700', color: colors.primary },
 
   removeBtn: { color: colors.disabled, fontSize: 16, fontWeight: '700' },
   // ✕ da receita: 32×32 + hitSlop = alvo de 44×48 (antes 32×28).
@@ -2683,9 +2677,12 @@ const styles = StyleSheet.create({
   feedbackText: { color: colors.success, fontSize: fonts.tiny, fontWeight: '600', marginTop: spacing.xs, fontStyle: 'italic' },
 
   // Custos
-  custoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
-  custoLabel: { fontSize: fonts.small, color: colors.textSecondary },
-  custoValue: { fontSize: fonts.small, color: colors.text, fontWeight: '600' },
+  custoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  custoLabel: { flexShrink: 1, fontSize: 13, color: colors.textSecondary },
+  custoValue: { fontSize: 13, color: colors.text, fontWeight: '600' },
+  paraOndeTitulo: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginTop: 8, marginBottom: 2 },
+  paraOndeLinha: { marginBottom: 2 },
+  paraOndeTrilho: { height: 3, borderRadius: 2, backgroundColor: colors.inputBg, overflow: 'hidden' },
   custoTotal: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: spacing.xs, paddingTop: spacing.sm },
   custoTotalText: { fontSize: fonts.regular, fontWeight: '700', color: colors.primary },
   separator: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
@@ -2729,14 +2726,19 @@ const styles = StyleSheet.create({
 
   // Resultado em uma frase (topo do formulário)
   resultadoBloco: { marginTop: spacing.xs },
-  resultadoFrase: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600' },
-  resultadoDica: { fontSize: fonts.small, color: colors.textSecondary, marginTop: 2 },
+  resultadoLinha: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    backgroundColor: colors.primary + '0F', borderRadius: 10, paddingHorizontal: 12, minHeight: 44,
+  },
+  resultadoRotulo: { flexShrink: 1, fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
+  resultadoValor: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700' },
+  resultadoDica: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
   resultadoLink: { color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', textDecorationLine: 'underline' },
   detalhesToggle: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    alignSelf: 'flex-start', minHeight: 44, marginTop: spacing.xs,
+    alignSelf: 'flex-start', minHeight: 36, marginTop: 2,
   },
-  detalhesToggleText: { fontSize: fonts.small, color: colors.primary, fontFamily: fontFamily.medium },
+  detalhesToggleText: { fontSize: 13, color: colors.primary, fontFamily: fontFamily.medium },
   detalhesBloco: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.xs },
 
   // Preço hint
@@ -2753,7 +2755,7 @@ const styles = StyleSheet.create({
   },
   collapsibleIcon: { fontSize: 12, color: colors.primary, marginRight: spacing.sm, width: 16 },
   collapsibleText: { fontSize: fonts.regular, fontWeight: '700', color: colors.text, flex: 1 },
-  collapsibleOpcional: { fontSize: fonts.tiny, fontWeight: '400', color: colors.disabled, fontStyle: 'italic' },
+  collapsibleOpcional: { fontSize: fonts.tiny, fontWeight: '400', color: colors.textSecondary },
 
   // Conservação
   conservBlock: { marginBottom: spacing.sm },
@@ -2780,9 +2782,9 @@ const styles = StyleSheet.create({
   pickerSelector: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
-    borderRadius: borderRadius.sm, padding: spacing.sm + 2,
+    borderRadius: borderRadius.sm, paddingHorizontal: 12, minHeight: compact.inputHeight,
   },
-  pickerText: { fontSize: fonts.regular, color: colors.text },
+  pickerText: { fontSize: compact.inputFont, color: colors.text },
   pickerPlaceholder: { color: colors.disabled },
 
   // Modal

@@ -415,10 +415,10 @@ export default function ContaSegurancaScreen({ navigation }) {
                 onPress={() => setShowUpgrade(true)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel="Ver planos"
+                accessibilityLabel="Assinar agora"
               >
                 <Icon name="arrow-up-circle" size={16} color="#fff" />
-                <Text style={styles.planCtaText}>Ver planos</Text>
+                <Text style={styles.planCtaText}>Assinar agora</Text>
               </TouchableOpacity>
               )}
             </View>
@@ -476,10 +476,10 @@ export default function ContaSegurancaScreen({ navigation }) {
                 onPress={() => setShowUpgrade(true)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel="Ver planos e fazer upgrade"
+                accessibilityLabel="Assinar agora"
               >
                 <Icon name="arrow-up-circle" size={16} color="#fff" />
-                <Text style={styles.planCtaText}>Ver planos</Text>
+                <Text style={styles.planCtaText}>Assinar agora</Text>
               </TouchableOpacity>
               )}
             </View>

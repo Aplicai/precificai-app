@@ -50,7 +50,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
         accessibilityRole="button"
         accessibilityLabel={primary?.label || 'Adicionar'}
       >
-        <Icon name={primary?.icon || 'plus'} size={24} color={colors.textLight} />
+        <Icon name={primary?.icon || 'plus'} size={22} color={colors.textLight} duotone={false} />
       </TouchableOpacity>
     );
   }
@@ -99,7 +99,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
                 accessibilityRole="button"
                 accessibilityLabel={primary.label}
               >
-                <Icon name={primary.icon || 'plus'} size={18} color={colors.textLight} />
+                <Icon name={primary.icon || 'plus'} size={18} color={colors.textLight} duotone={false} />
                 <Text style={[styles.actionLabel, { color: colors.textLight }]}>{primary.label}</Text>
               </TouchableOpacity>
             )}
@@ -114,7 +114,7 @@ export default function FABMenu({ primary, actions = [], expanded: controlledExp
           accessibilityLabel={expanded ? 'Fechar menu' : 'Abrir menu de ações'}
           accessibilityState={{ expanded }}
         >
-          <Icon name={expanded ? 'x' : (primary?.icon || 'plus')} size={24} color={colors.textLight} />
+          <Icon name={expanded ? 'x' : (primary?.icon || 'plus')} size={22} color={colors.textLight} duotone={false} />
         </TouchableOpacity>
       </View>
     </>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   fab: {
-    width: 56, height: 56, borderRadius: 28,
+    width: 52, height: 52, borderRadius: 26,
     backgroundColor: colors.primary,
     justifyContent: 'center', alignItems: 'center',
     elevation: 6,
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   actionLabel: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,

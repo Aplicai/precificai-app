@@ -52,7 +52,9 @@ const PLATAFORMA_EXEMPLO = Object.freeze({
   taxa_plataforma: 27, taxa_entrega: 0, comissao_app: 3.2, desconto_promocao: 0, outros_perc: 0, ativo: 1,
 });
 
-export default function SimuladorLoteScreen() {
+// Rodada 5 (H38): `embutido` = dentro da aba Visão Geral do Delivery, que já
+// tem margem e título; aqui não repete nenhum dos dois.
+export default function SimuladorLoteScreen({ embutido = false } = {}) {
   const navigation = useNavigation();
   // Planos: a tabela inteira aparece pra quem está no Grátis (com os próprios
   // produtos). Só a ação — editar/salvar o preço por plataforma — é Pro.
@@ -286,12 +288,12 @@ export default function SimuladorLoteScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, embutido && styles.contentEmbutido]}>
+        <View style={[styles.header, embutido && { marginBottom: 4 }]}>
           {/* Sessão 28.50: título limpo. "Simulador em lote" removido (era ruído).
               Subtítulo com fórmula virou tooltip ao lado do título. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={styles.title}>Visão Geral</Text>
+            {!embutido && <Text style={styles.title}>Visão Geral</Text>}
             {/* Auditoria Play 12/2026: o `title` (hover) só existia no navegador do
                 computador; no celular não explicava nada. */}
             <InfoTooltip
@@ -329,7 +331,7 @@ export default function SimuladorLoteScreen() {
 
         {/* Sessão 28.23: layout MOBILE-FIRST — cards verticais por produto */}
         {isMobile ? (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 8 }}>
             {/* Rodada 4 (B79): uma linha por produto e plataforma, com o preço
                 no balcão e o preço lá. Saíram custo, % e a "margem atual"
                 (era a sobra depois dos ingredientes, não o lucro). Tocar abre
@@ -607,20 +609,21 @@ export default function SimuladorLoteScreen() {
 const styles = StyleSheet.create({
   // Rodada 4 (B79): cartão do celular, uma linha por plataforma.
   cardMobile: {
-    backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: 16, paddingVertical: 12,
+    backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: 12, paddingVertical: 8,
   },
-  cardMobileNome: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  cardMobileNome: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   cardMobileBalcao: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
   cardMobileLinha: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10, minHeight: 44,
+    borderTopWidth: 1, borderTopColor: colors.border, marginTop: 6, paddingTop: 6, minHeight: 40,
   },
   cardMobilePlat: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   cardMobileSub: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular },
   cardMobilePreco: { fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
   container: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100 },
+  contentEmbutido: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 24 },
   header: { marginBottom: spacing.md },
   title: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 4 },
   subtitle: { fontSize: fonts.small, color: colors.textSecondary, lineHeight: 18 },

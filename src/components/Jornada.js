@@ -216,7 +216,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
           accessibilityLabel={`Calcular ${proximo.nome}`}
         >
           <Text style={styles.botaoTexto} numberOfLines={1}>Calcular {proximo.nome}</Text>
-          <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+          <Icon name="arrow-right" size={16} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
         {n > 1 && onVerTodos ? (
           <TouchableOpacity onPress={onVerTodos} style={styles.secundario} accessibilityRole="button">
@@ -448,7 +448,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
           accessibilityLabel={c.botao}
         >
           <Text style={styles.botaoTexto}>{c.botao}</Text>
-          <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
+          <Icon name="arrow-right" size={16} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
         {c.secundario ? (
           <TouchableOpacity onPress={jaConferi} style={styles.secundario} accessibilityRole="button">
@@ -563,8 +563,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    padding: 12,
+    marginBottom: 12,
     overflow: 'hidden',
     maxWidth: 560,
     width: '100%',
@@ -573,53 +573,53 @@ const styles = StyleSheet.create({
   topo: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   anelCentro: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   anelNumero: { fontSize: fonts.tiny, fontFamily: fontFamily.bold, color: colors.text },
-  titulo: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },
-  sub: { fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  titulo: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
+  sub: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   celebracao: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.success + '14',
     borderRadius: borderRadius.sm, paddingVertical: 8, paddingHorizontal: spacing.sm, marginBottom: spacing.sm,
   },
-  celebracaoTexto: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.success },
-  missao: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
+  celebracaoTexto: { flex: 1, fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.success },
+  missao: { paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border },
   missaoLinha: { flexDirection: 'row', alignItems: 'center' },
   missaoAtual: {
     borderTopWidth: 0, borderWidth: 2, borderColor: colors.primary, borderRadius: borderRadius.md,
-    padding: spacing.sm + 4, marginVertical: spacing.xs,
+    padding: 10, marginVertical: spacing.xs,
   },
   bolinha: {
-    width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: colors.border,
+    width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center', marginRight: spacing.sm, backgroundColor: colors.surface,
   },
   bolinhaFeita: { backgroundColor: colors.success, borderColor: colors.success },
   bolinhaAtual: { backgroundColor: colors.primary, borderColor: colors.primary },
   bolinhaNumero: { fontSize: fonts.tiny, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
-  missaoTitulo: { flex: 1, fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, color: colors.text },
+  missaoTitulo: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
   missaoTituloFeita: { color: colors.textSecondary },
   selo: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.success, marginTop: 1 },
   missaoTexto: {
-    fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary,
-    marginTop: spacing.xs, marginBottom: spacing.sm,
+    fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary,
+    marginTop: 4, marginBottom: 8,
   },
   botao: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 48, paddingHorizontal: spacing.md,
+    backgroundColor: colors.primary, borderRadius: 12, minHeight: 40, paddingHorizontal: spacing.md,
   },
-  botaoTexto: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold },
+  botaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.bold },
   secundario: { alignItems: 'center', paddingTop: spacing.sm },
-  secundarioTexto: { color: colors.textSecondary, fontSize: fonts.small, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
+  secundarioTexto: { color: colors.textSecondary, fontSize: 13, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
   fila: { paddingTop: spacing.sm, marginTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
   filaSozinha: { paddingTop: 0, marginTop: 0, borderTopWidth: 0 },
   bolinhaFila: { backgroundColor: colors.primary + '14', borderColor: colors.primary + '40' },
   filaProximo: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
   filaBotao: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 36,
     borderWidth: 1.5, borderColor: colors.primary, borderRadius: borderRadius.md, marginTop: spacing.sm, paddingHorizontal: spacing.md,
   },
-  filaBotaoTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.bold },
-  link: { color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
-  linhaHome: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border, minHeight: 56 },
-  linhaTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
-  linhaDetalhe: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
+  filaBotaoTexto: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.bold },
+  link: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.semiBold, textDecorationLine: 'underline' },
+  linhaHome: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border, minHeight: 48 },
+  linhaTitulo: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
+  linhaDetalhe: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 1 },
   linhaAcao: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary },
   semCaixa: { borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginHorizontal: 0, marginVertical: 0 },
   passoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
@@ -627,9 +627,9 @@ const styles = StyleSheet.create({
   barraCheia: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
   passoContagem: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
   passoRotulo: { fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6 },
-  progressoLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, minHeight: 40 },
+  progressoLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, minHeight: 36 },
   pontos: { flexDirection: 'row', gap: 4 },
   ponto: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },
   pontoFeito: { backgroundColor: colors.success },
-  progressoTexto: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
+  progressoTexto: { flex: 1, fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
 });

@@ -10,9 +10,9 @@
  *     ler-cardapio recusa corpo maior que 6 MB; base64 = 4/3 do arquivo).
  *   - Outros problemas: Error com codigo 'arquivo' | 'permissao' (igual ao arquivoIA).
  */
-import { Platform } from 'react-native';
 import { escolherArquivo, erroArquivo, LIMITE_BASE64, mimePelaAssinatura, semPrefixoDataUrl } from './arquivoIA';
 import { pdfGrandeDemais } from '../utils/cardapio';
+import { rowsOrThrow } from '../database/dbResult';
 
 async function escolherPdfNoCelular() {
   // require tardio: só o app nativo carrega o seletor de documentos.
@@ -35,6 +35,8 @@ async function escolherPdfNoCelular() {
 }
 
 export async function escolherCardapio({ fonte } = {}) {
+  // require tardio: o módulo também roda nos testes em Node (sem react-native).
+  const { Platform } = require('react-native'); // eslint-disable-line global-require
   if (Platform.OS !== 'web' && fonte === 'pdf') return escolherPdfNoCelular();
   try {
     return await escolherArquivo({ aceitar: Platform.OS === 'web' ? ['imagem', 'pdf'] : ['imagem'], fonte });
@@ -43,4 +45,70 @@ export async function escolherCardapio({ fonte } = {}) {
     if (e?.codigo === 'arquivo' && /^Arquivo grande demais/.test(String(e?.message || ''))) throw erroArquivo('pdf_grande', e.message);
     throw e;
   }
+}
+
+// ── Receitas base e ingredientes do cardápio (rodada 5, C09) ─────────────
+// O cardápio lido pela IA separa o que é vendido (produtos), o que a casa faz
+// para usar dentro dos produtos (pão, massa de pizza, molho: receitas base,
+// que ficam para montar depois) e o que se compra pronto (ingredientes, com
+// o preço em branco para a pessoa completar). Nome que já existe não duplica.
+
+const POR_UNIDADE = /\b(pao|paes|ovo|ovos|lata|latas|garrafa|garrafas|unidade|unidades|tortilha|tortilhas|pita|bisnaga|baguete|disco|discos)\b/;
+
+function chave(s) {
+  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+async function linhasOuErro(db, sql) {
+  // `[]` do wrapper pode ser erro: lança, senão "nada na conta" duplicaria tudo.
+  return rowsOrThrow(await db.getAllAsync(sql));
+}
+
+/**
+ * Grava as receitas base (preparos sem ingredientes, para montar depois) e os
+ * ingredientes comprados (materias_primas sem preço). Itens com nome que já
+ * existe na conta não duplicam.
+ * → { bases: [{ id, nome, existia }], ingredientes: [{ id, nome, existia }] }
+ */
+export async function salvarBasesEIngredientesDoCardapio(db, { bases = [], ingredientes = [] } = {}) {
+  const out = { bases: [], ingredientes: [] };
+  const listaB = (Array.isArray(bases) ? bases : []).filter((b) => b && String(b.nome || '').trim());
+  const listaI = (Array.isArray(ingredientes) ? ingredientes : []).filter((i) => i && String(i.nome || '').trim());
+  if (listaB.length) {
+    const ja = new Map((await linhasOuErro(db, 'SELECT id, nome FROM preparos')).map((p) => [chave(p.nome), p]));
+    for (const b of listaB) {
+      const nome = String(b.nome).trim().slice(0, 80);
+      const k = chave(nome);
+      const existe = ja.get(k);
+      if (existe) { out.bases.push({ id: Number(existe.id), nome: existe.nome, existia: true }); continue; }
+      const r = await db.runAsync(
+        'INSERT INTO preparos (nome, categoria_id, rendimento_total, unidade_medida, custo_total, custo_por_kg) VALUES (?,?,?,?,?,?)',
+        [nome, null, 0, 'g', 0, 0],
+      );
+      const id = r?.lastInsertRowId;
+      if (!id) throw new Error('Não consegui salvar as receitas base. Tente de novo.');
+      ja.set(k, { id, nome });
+      out.bases.push({ id: Number(id), nome, existia: false });
+    }
+  }
+  if (listaI.length) {
+    const ja = new Map((await linhasOuErro(db, 'SELECT id, nome FROM materias_primas')).map((m) => [chave(m.nome), m]));
+    for (const i of listaI) {
+      const nome = String(i.nome).trim().slice(0, 80);
+      const k = chave(nome);
+      const existe = ja.get(k);
+      if (existe) { out.ingredientes.push({ id: Number(existe.id), nome: existe.nome, existia: true }); continue; }
+      const un = POR_UNIDADE.test(k) ? 'un' : 'g';
+      const qtd = un === 'un' ? 1 : 1000;
+      const r = await db.runAsync(
+        'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
+        [nome, '', null, qtd, qtd, 1, un, 0, 0],
+      );
+      const id = r?.lastInsertRowId;
+      if (!id) throw new Error('Não consegui salvar os ingredientes. Tente de novo.');
+      ja.set(k, { id, nome });
+      out.ingredientes.push({ id: Number(id), nome, existia: false });
+    }
+  }
+  return out;
 }

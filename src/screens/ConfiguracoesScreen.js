@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import Constants from 'expo-constants';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, Switch } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 import usePlan from '../hooks/usePlan';
 import { PLANS, PLAN_LABELS } from '../config/plans';
@@ -39,8 +38,7 @@ const OPCOES = [
  * Linha de toggle de feature flag — usado na seção "Recursos avançados".
  * Mantém visual coerente com as demais linhas (icon box + label/desc + control à direita).
  */
-function FlagToggleRow({ icon, materialIcon, label, desc, value, onChange }) {
-  const IconComp = materialIcon ? MaterialCommunityIcons : Icon;
+function FlagToggleRow({ icon, label, desc, value, onChange }) {
   // Sessão 28.16: BUG FIX — antes a TouchableOpacity envolvendo o row chamava onChange(!value)
   // junto com o Switch.onValueChange — no mobile o tap no switch dispara AMBOS, gerando
   // duplo-toggle (volta pro estado anterior). Agora a row é só layout (View), e o
@@ -48,7 +46,7 @@ function FlagToggleRow({ icon, materialIcon, label, desc, value, onChange }) {
   return (
     <View style={styles.flagRow} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: !!value }}>
       <View style={[styles.flagIconBox, { backgroundColor: (value ? colors.primary : colors.textSecondary) + '12' }]}>
-        <IconComp name={icon} size={18} color={value ? colors.primary : colors.textSecondary} />
+        <Icon name={icon} size={18} color={value ? colors.primary : colors.textSecondary} duotone={false} />
       </View>
       <TouchableOpacity
         style={styles.rowBody}
@@ -183,8 +181,8 @@ export default function ConfiguracoesScreen({ navigation }) {
           (depois respeita preferência persistida em AsyncStorage — ver useListDensity). */}
       <View style={styles.aparenciaSection}>
         <View style={styles.backupHeader}>
-          <View style={[styles.iconBox, { backgroundColor: colors.purple + '12' }]}>
-            <Icon name="layout" size={18} color={colors.purple} />
+          <View style={[styles.iconBox, { backgroundColor: colors.primary + '0F' }]}>
+            <Icon name="layout" size={18} color={colors.primary} duotone={false} />
           </View>
           <View style={styles.rowBody}>
             <Text style={styles.rowLabel}>Tamanho das listas</Text>
@@ -260,7 +258,7 @@ export default function ConfiguracoesScreen({ navigation }) {
         <View style={styles.advancedSection}>
           <View style={styles.backupHeader}>
             <View style={[styles.iconBox, { backgroundColor: colors.accent + '12' }]}>
-              <Icon name="zap" size={18} color={colors.accent} />
+              <Icon name="zap" size={18} color={colors.accent} duotone={false} />
             </View>
             <View style={styles.rowBody}>
               <Text style={styles.rowLabel}>Recursos em teste</Text>
@@ -281,8 +279,8 @@ export default function ConfiguracoesScreen({ navigation }) {
           Mantido só o "Exportar CSV". Renomeada a seção pra "Exportar Dados". */}
       <View style={styles.backupSection}>
         <View style={styles.backupHeader}>
-          <View style={[styles.iconBox, { backgroundColor: colors.blue + '12' }]}>
-            <Icon name="file-text" size={18} color={colors.blue} />
+          <View style={[styles.iconBox, { backgroundColor: colors.primary + '0F' }]}>
+            <Icon name="file-text" size={18} color={colors.primary} duotone={false} />
           </View>
           <View style={styles.rowBody}>
             <Text style={styles.rowLabel}>Exportar dados</Text>
@@ -419,7 +417,7 @@ export default function ConfiguracoesScreen({ navigation }) {
           accessibilityLabel="Exportar CSV para Excel"
         >
           <Icon name="download" size={16} color="#fff" />
-          <Text style={styles.backupBtnText}>Baixar CSV (Excel / contador)</Text>
+          <Text style={styles.backupBtnText}>Baixar planilha (CSV)</Text>
         </TouchableOpacity>
       </View>
 
@@ -448,32 +446,32 @@ export default function ConfiguracoesScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   // Sessão 28 — paddingBottom 40→100 para não ficar atrás do BottomTab (66pt)
-  content: { padding: spacing.md, paddingBottom: 100, maxWidth: 600, width: '100%', alignSelf: 'center' },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100, maxWidth: 600, width: '100%', alignSelf: 'center' },
   groupBox: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md,
     borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
   },
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: spacing.md, paddingVertical: 14, minHeight: 52,
+    paddingHorizontal: 12, paddingVertical: 10, minHeight: 48,
   },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   rowIcon: { width: 24, textAlign: 'center', marginRight: spacing.md },
   iconBox: {
-    width: 40, height: 40, borderRadius: borderRadius.md,
+    width: 32, height: 32, borderRadius: borderRadius.md,
     backgroundColor: colors.inputBg, justifyContent: 'center', alignItems: 'center',
     marginRight: spacing.md,
   },
   icon: { fontSize: 18 },
   rowBody: { flex: 1 },
-  rowLabel: { fontSize: fonts.regular, color: colors.text },
-  rowDesc: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  rowLabel: { fontSize: 15, color: colors.text },
+  rowDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 1 },
   chevron: { fontSize: 24, color: colors.disabled, marginLeft: spacing.sm },
   backupSection: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginTop: spacing.md,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 12,
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
   },
@@ -487,18 +485,18 @@ const styles = StyleSheet.create({
   backupBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: colors.primary, borderRadius: borderRadius.md,
-    paddingVertical: 12, marginBottom: spacing.sm,
+    height: 40, marginBottom: spacing.sm,
   },
   backupBtnText: {
-    fontSize: fonts.regular, fontWeight: '700', color: '#fff',
+    fontSize: 14, fontWeight: '700', color: '#fff',
   },
   backupBtnOutline: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: 'transparent', borderRadius: borderRadius.md,
-    paddingVertical: 12, borderWidth: 1.5, borderColor: colors.primary,
+    height: 40, borderWidth: 1.5, borderColor: colors.primary,
   },
   backupBtnOutlineText: {
-    fontSize: fonts.regular, fontWeight: '700', color: colors.primary,
+    fontSize: 14, fontWeight: '700', color: colors.primary,
   },
   version: { fontSize: fonts.tiny, color: colors.disabled, textAlign: 'center', marginTop: spacing.lg },
   // D-02: botão sair da conta
@@ -507,13 +505,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.error + '0F',
     borderWidth: 1, borderColor: colors.error + '40',
     borderRadius: borderRadius.md,
-    paddingVertical: 14, paddingHorizontal: spacing.lg,
+    height: 40, paddingHorizontal: spacing.lg,
     marginTop: spacing.lg, marginBottom: spacing.sm,
-    minHeight: 48,
   },
   logoutBtnText: {
     color: colors.error, fontFamily: fontFamily.bold,
-    fontSize: fonts.regular, fontWeight: '700',
+    fontSize: 14, fontWeight: '700',
   },
   loggedAs: {
     fontSize: fonts.tiny, color: colors.textSecondary,
@@ -521,9 +518,9 @@ const styles = StyleSheet.create({
   },
   aparenciaSection: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginTop: spacing.md,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 12,
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
   },
@@ -534,11 +531,11 @@ const styles = StyleSheet.create({
   },
   densityBtn: {
     flex: 1,
-    minHeight: 48,
-    paddingVertical: spacing.sm + 2,
+    minHeight: 40,
+    paddingVertical: 6,
     paddingHorizontal: spacing.xs,
-    borderRadius: borderRadius.md,
-    borderWidth: 2,
+    borderRadius: 10,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -569,9 +566,9 @@ const styles = StyleSheet.create({
   // Recursos avançados (Sessão 26)
   advancedSection: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginTop: spacing.md,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 12,
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
   },

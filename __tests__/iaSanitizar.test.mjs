@@ -104,17 +104,36 @@ test('posCardapio: limpa, converte preço, descarta vazio, dedup e nicho da list
     ],
     nicho: 'confeitaria',
   });
+  const extra = { descricao: null, tipo: 'produto', duvida: null };
   assert.deepEqual(r.itens, [
-    { nome: 'Brigadeiro', tamanho: '25 g', preco: 1.2, categoria: 'Doces' },
-    { nome: 'Bolo de pote', tamanho: null, preco: null, categoria: null },
-    { nome: 'Encomendas', tamanho: null, preco: null, categoria: null },
-    { nome: 'Torta', tamanho: null, preco: null, categoria: null },
-    { nome: 'Kit festa', tamanho: null, preco: 1234.5, categoria: null },
+    { nome: 'Brigadeiro', tamanho: '25 g', preco: 1.2, categoria: 'Doces', ...extra },
+    { nome: 'Bolo de pote', tamanho: null, preco: null, categoria: null, ...extra },
+    { nome: 'Encomendas', tamanho: null, preco: null, categoria: null, ...extra },
+    { nome: 'Torta', tamanho: null, preco: null, categoria: null, ...extra },
+    { nome: 'Kit festa', tamanho: null, preco: 1234.5, categoria: null, ...extra },
   ]);
   assert.equal(r.nicho, 'confeitaria');
   assert.equal(card.posCardapio({ itens: [], nicho: 'farmacia' }).nicho, null);
   assert.deepEqual(card.posCardapio(null), { itens: [], nicho: null });
   assert.deepEqual(card.posCardapio({ itens: 'x' }), { itens: [], nicho: null });
+});
+
+test('posCardapio: tipo (produto/base/ingrediente), descrição e pergunta de dúvida', () => {
+  const r = card.posCardapio({
+    itens: [
+      { nome: 'Tchó Tchó', preco: 89.9, descricao: 'Tábua com picanha, linguiça e mandioca', tipo: 'produto' },
+      { nome: 'Pão australiano', tipo: 'base', duvida: 'Você faz o pão ou compra pronto?' },
+      { nome: 'Queijo prato', tipo: 'ingrediente', duvida: 'ok' }, // pergunta sem "?" não vale
+      { nome: 'Molho da casa', tipo: 'outro' }, // tipo desconhecido vira produto
+    ],
+  });
+  assert.deepEqual(r.itens.map((i) => [i.nome, i.tipo, i.duvida]), [
+    ['Tchó Tchó', 'produto', null],
+    ['Pão australiano', 'base', 'Você faz o pão ou compra pronto?'],
+    ['Queijo prato', 'ingrediente', null],
+    ['Molho da casa', 'produto', null],
+  ]);
+  assert.equal(r.itens[0].descricao, 'Tábua com picanha, linguiça e mandioca');
 });
 
 test('posCardapio: no máximo 80 itens', () => {

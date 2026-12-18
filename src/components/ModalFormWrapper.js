@@ -20,10 +20,10 @@ import { useTopoSeguro } from './TelaSemCabecalho';
 export default function ModalFormWrapper({ children, title, onClose }) {
   const { isDesktop } = useResponsiveLayout();
   // Sessão 28.6 — densidade aplicada ao header mobile do modal.
-  const { isCompact, iconSize } = useListDensity();
+  const { isCompact } = useListDensity();
   const backBtnDim = isCompact ? 40 : 44;
-  const titleFontSize = isCompact ? 16 : 18;
-  const headerPadV = isCompact ? 8 : 14;
+  const titleFontSize = 16;
+  const headerPadV = 6;
   // App instalado (edge-to-edge): o cabeçalho verde não pode ficar sob a barra de status.
   const topoSeguro = useTopoSeguro();
 
@@ -33,7 +33,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
     // conteúdo no iOS para o footer não ficar atrás do teclado.
     return (
       <View style={styles.mobileWrapper}>
-        <View style={[styles.mobileHeader, { paddingVertical: headerPadV }, topoSeguro ? { paddingTop: headerPadV + topoSeguro, height: 56 + topoSeguro } : null]}>
+        <View style={[styles.mobileHeader, { paddingVertical: headerPadV }, topoSeguro ? { paddingTop: headerPadV + topoSeguro, height: 52 + topoSeguro } : null]}>
           <TouchableOpacity
             onPress={onClose}
             style={[styles.backBtn, { width: backBtnDim, height: backBtnDim, borderRadius: backBtnDim / 2 }]}
@@ -42,7 +42,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
             accessibilityRole="button"
             accessibilityLabel="Voltar"
           >
-            <Icon name="arrow-left" size={iconSize} color={colors.textLight} />
+            <Icon name="arrow-left" size={20} color={colors.textLight} duotone={false} />
           </TouchableOpacity>
           <Text style={[styles.mobileTitle, { fontSize: titleFontSize }]} numberOfLines={1}>{title}</Text>
           <View style={{ width: backBtnDim }} />
@@ -98,9 +98,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
-    height: 56,
+    height: 52,
     ...Platform.select({
-      ios: { paddingTop: 50, height: 96 },
+      ios: { paddingTop: 50, height: 92 },
       default: {},
     }),
   },
@@ -155,13 +155,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
   desktopTitle: {
     flex: 1,
-    fontSize: fonts.large,
+    fontSize: 17,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,

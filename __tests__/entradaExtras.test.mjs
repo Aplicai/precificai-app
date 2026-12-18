@@ -28,3 +28,15 @@ test('linkWhatsAppDoPreco: texto codificado; vazio → null', () => {
   assert.equal(linkWhatsAppDoPreco('', 'R$ 2,50'), null);
   assert.equal(linkWhatsAppDoPreco('Bolo', ''), null);
 });
+
+// Rodada 5 (B02): exemplos do próximo produto pelo ramo, sem repetir o já feito.
+test('segmentoPeloNicho e exemplosSemRepetir', async () => {
+  const X = await import('../src/utils/entradaExtras.js');
+  assert.equal(X.segmentoPeloNicho('confeitaria'), 'doces');
+  assert.equal(X.segmentoPeloNicho('hamburgueria'), 'lanches');
+  assert.equal(X.segmentoPeloNicho('xyz'), null);
+  assert.deepEqual(X.exemplosSemRepetir('doces', ['Brigadeiro 25 g']), ['Beijinho de 20 g', 'Bombom de morango', 'Trufa de 30 g']);
+  assert.deepEqual(X.exemplosSemRepetir('doces', []), X.exemplosDoSegmento('doces'));
+  const todos = X.exemplosDoSegmento('doces');
+  assert.deepEqual(X.exemplosSemRepetir('doces', ['brigadeiro', 'beijinho', 'bombom', 'trufa']), todos, 'nada sobrando: lista toda');
+});

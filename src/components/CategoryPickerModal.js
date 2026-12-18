@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs, marginBottom: spacing.xs,
   },
   title: {
-    fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700',
+    fontSize: 16, fontFamily: fontFamily.bold, fontWeight: '700',
     color: colors.text,
   },
   subtitle: {
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? { cursor: 'pointer' } : {}),
   },
   optionText: {
-    fontSize: fonts.regular, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.text, flex: 1,
   },
   empty: {
@@ -105,6 +105,6 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: colors.textSecondary, fontFamily: fontFamily.semiBold,
-    fontWeight: '600', fontSize: fonts.regular,
+    fontWeight: '600', fontSize: 14,
   },
 });

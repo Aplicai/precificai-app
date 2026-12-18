@@ -353,3 +353,53 @@ test('arquivoIA web: formato não aceito rejeita com codigo arquivo', async () =
     assert.equal(d.input.total(), 0);
   } finally { d.limpar(); }
 });
+
+// ── Rodada 5 (C09): produto vendido × receita base × ingrediente comprado ──
+test('normalizarItensCardapio: guarda tipo, pergunta e descrição; sem tipo é produto', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'X-burguer', preco: 25, descricao: 'Pão australiano, hambúrguer e queijo', tipo: 'produto' },
+    { nome: 'Pão australiano', tipo: 'base', duvida: 'Você faz o pão ou compra pronto?' },
+    { nome: 'Molho especial', tipo: 'base' },
+    { nome: 'Queijo prato', tipo: 'ingrediente' },
+    { nome: 'Coxinha', preco: 6 }, // função antiga: sem tipo
+    { nome: 'Massa de pizza', tipo: 'base', preco: 20 }, // tem preço e sem dúvida: é vendida
+    { nome: 'Batata', tipo: 'ingrediente', duvida: 'ok' }, // pergunta sem "?" não vale
+  ]);
+  assert.deepEqual(r.map((i) => [i.nome, i.tipo, i.duvida]), [
+    ['X-burguer', 'produto', null],
+    ['Pão australiano', 'base', 'Você faz o pão ou compra pronto?'],
+    ['Molho especial', 'base', null],
+    ['Queijo prato', 'ingrediente', null],
+    ['Coxinha', 'produto', null],
+    ['Massa de pizza', 'produto', null],
+    ['Batata', 'ingrediente', null],
+  ]);
+  assert.equal(r[0].descricao, 'Pão australiano, hambúrguer e queijo');
+  assert.equal(r[1].duvidoso, false);
+});
+
+test('perguntas do cardápio: opções, resposta muda o tipo, pendentes somem', () => {
+  const itens = C.normalizarItensCardapio([
+    { nome: 'Pão australiano', tipo: 'base', duvida: 'Você faz o pão ou compra pronto?' },
+    { nome: 'Tábua da casa', tipo: 'produto', preco: 80, duvida: 'Você vende a tábua ou é só para servir?' },
+    { nome: 'Brigadeiro', tipo: 'produto', preco: 2 },
+  ]);
+  assert.equal(C.perguntasPendentes(itens).length, 2);
+  assert.deepEqual(C.opcoesDaDuvida(itens[0]).map((o) => o.tipo), ['base', 'ingrediente']);
+  assert.deepEqual(C.opcoesDaDuvida(itens[1]).map((o) => o.tipo), ['produto', 'base', 'ingrediente']);
+  const r1 = C.responderDuvida(itens, itens[0].id, 'ingrediente');
+  assert.equal(r1[0].tipo, 'ingrediente');
+  assert.equal(C.perguntasPendentes(r1).length, 1);
+  assert.equal(C.responderDuvida(r1, itens[1].id, 'xyz'), r1, 'tipo inválido não muda nada');
+  const r2 = C.responderDuvida(r1, itens[1].id, 'produto');
+  assert.equal(C.perguntasPendentes(r2).length, 0);
+  const sep = C.separarPorTipo(r2);
+  assert.deepEqual([sep.produtos.length, sep.bases.length, sep.ingredientes.length], [2, 0, 1]);
+});
+
+test('resumoDoQueSalva: frase natural com o que tem', () => {
+  assert.equal(C.resumoDoQueSalva({ produtos: 3 }), '3 produtos');
+  assert.equal(C.resumoDoQueSalva({ produtos: 1, bases: 1 }), '1 produto e 1 receita base');
+  assert.equal(C.resumoDoQueSalva({ produtos: 2, bases: 2, ingredientes: 1 }), '2 produtos, 2 receitas base e 1 ingrediente');
+  assert.equal(C.resumoDoQueSalva({}), '');
+});

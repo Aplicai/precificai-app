@@ -150,7 +150,12 @@ export async function lerCorpoLimitado(req: Request, max: number): Promise<Recor
 export const MAX_ITENS_CARDAPIO = 80;
 export const NICHOS = ['confeitaria', 'salgados', 'marmitas', 'hamburgueria', 'pizzaria', 'padaria', 'acai_sorvete', 'bebidas', 'petiscos'];
 
-export type ItemCardapio = { nome: string; tamanho: string | null; preco: number | null; categoria: string | null };
+export const TIPOS_ITEM = ['produto', 'base', 'ingrediente'];
+export type TipoItem = 'produto' | 'base' | 'ingrediente';
+export type ItemCardapio = {
+  nome: string; tamanho: string | null; preco: number | null; categoria: string | null;
+  descricao: string | null; tipo: TipoItem; duvida: string | null;
+};
 
 /**
  * Resposta da IA → formato do contrato. Tira dado pessoal de todo texto,
@@ -172,10 +177,15 @@ export function posCardapio(raw: unknown): { itens: ItemCardapio[]; nicho: strin
     const p = numeroBR(it.preco);
     const preco = p !== null && p > 0 && p < 100000 ? arredondar(p, 2) : null;
     const categoria = limparTexto(it.categoria, 40) || null;
+    const descricao = limparTexto(it.descricao, 160) || null;
+    const tipo = (typeof it.tipo === 'string' && TIPOS_ITEM.includes(it.tipo) ? it.tipo : 'produto') as TipoItem;
+    // Pergunta só faz sentido com "?" e tamanho de pergunta (nada de texto solto da IA).
+    const d = limparTexto(it.duvida, 120);
+    const duvida = d.length >= 8 && /\?\s*$/.test(d) ? d : null;
     const chave = `${nome.toLowerCase()}|${(tamanho || '').toLowerCase()}|${preco ?? ''}`;
     if (vistos.has(chave)) continue;
     vistos.add(chave);
-    itens.push({ nome, tamanho, preco, categoria });
+    itens.push({ nome, tamanho, preco, categoria, descricao, tipo, duvida });
   }
   const nicho = typeof r.nicho === 'string' && NICHOS.includes(r.nicho) ? r.nicho : null;
   return { itens, nicho };

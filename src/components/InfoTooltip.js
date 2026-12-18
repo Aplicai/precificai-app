@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, Pressable } from 'react-native';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
+import Icon from './Icon';
 
 export default function InfoTooltip({ title, text, examples }) {
   const [visible, setVisible] = useState(false);
@@ -37,7 +38,7 @@ export default function InfoTooltip({ title, text, examples }) {
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
               >
-                <Text style={styles.closeText}>✕</Text>
+                <Icon name="x" size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: {
-    fontSize: fonts.medium,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.primary,
     flex: 1,
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   text: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     color: colors.text,
     lineHeight: 22,
     marginBottom: spacing.md,
@@ -132,7 +133,7 @@ const styles = StyleSheet.create({
     borderLeftColor: colors.primary,
   },
   examplesTitle: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.primary,
     marginBottom: spacing.sm,

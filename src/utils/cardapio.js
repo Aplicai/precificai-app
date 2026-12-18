@@ -2,7 +2,8 @@
  * Cardápio lido pela IA (função ler-cardapio, contrato docs/ia-importar/contrato.md).
  * Puro: sem React, sem Supabase. Testes em __tests__/cardapio.test.mjs.
  *
- * - normalizarItensCardapio(itens) → [{ id, nome, tamanho, preco, categoria, pedido, duvidoso }]
+ * - normalizarItensCardapio(itens) → [{ id, nome, tamanho, preco, categoria, pedido, duvidoso, tipo, duvida, descricao }]
+ *   `tipo` = 'produto' | 'base' | 'ingrediente'; `duvida` = pergunta para a pessoa (ou null).
  *   `pedido` = texto para entenderPedido ("Brigadeiro 25 g", "Marmita 400 g").
  *   `duvidoso` = nome genérico ("Combo do dia", "Promoção") que a tela mostra
  *   desmarcado.
@@ -106,6 +107,78 @@ function slug(s) {
   return norm(s).replace(/\s+/g, '-').slice(0, 60) || 'item';
 }
 
+// ── Tipo do item (rodada 5, C09) ──────────────────────────────────────────
+// A IA (ler-cardapio) diz se cada item é produto vendido, receita base que a
+// casa faz (pão, massa de pizza, molho) ou ingrediente comprado pronto, e
+// manda uma pergunta quando não tem certeza ("Você faz o pão ou compra
+// pronto?"). Sem o campo (função antiga), tudo é produto, como antes.
+
+export const TIPOS_ITEM = ['produto', 'base', 'ingrediente'];
+
+function tipoDoItem(bruto, nome, preco) {
+  const t = String(bruto?.tipo || '').toLowerCase();
+  if (TIPOS_ITEM.includes(t)) {
+    // Item com preço no cardápio é vendido, mesmo que a IA ache que é base.
+    if (t !== 'produto' && preco != null && !bruto?.duvida) return 'produto';
+    return t;
+  }
+  return 'produto';
+}
+
+function perguntaValida(d) {
+  const t = limpar(d).slice(0, 120);
+  return t.length >= 8 && /\?\s*$/.test(t) ? t : null;
+}
+
+/**
+ * Respostas possíveis para a pergunta de um item.
+ * Dúvida entre fazer e comprar (base × ingrediente): 2 opções. Dúvida num item
+ * que a IA acha que é vendido: também "Vendo assim".
+ * → [{ rotulo, tipo }]
+ */
+export function opcoesDaDuvida(item) {
+  const ops = [
+    { rotulo: 'Faço aqui', tipo: 'base' },
+    { rotulo: 'Compro pronto', tipo: 'ingrediente' },
+  ];
+  if (item?.tipo === 'produto') return [{ rotulo: 'Vendo assim', tipo: 'produto' }, ...ops];
+  return ops;
+}
+
+/** Itens com pergunta ainda sem resposta. */
+export function perguntasPendentes(itens) {
+  return (Array.isArray(itens) ? itens : []).filter((it) => it && it.duvida && !it.respondida);
+}
+
+/** Responde a pergunta do item `id`: muda o tipo e marca como respondida. */
+export function responderDuvida(itens, id, tipo) {
+  if (!TIPOS_ITEM.includes(tipo)) return itens;
+  return (Array.isArray(itens) ? itens : []).map((it) => (it && it.id === id ? { ...it, tipo, respondida: true } : it));
+}
+
+/** Separa os itens marcados (ou todos) pelo lugar onde vão no app. */
+export function separarPorTipo(itens) {
+  const out = { produtos: [], bases: [], ingredientes: [] };
+  for (const it of Array.isArray(itens) ? itens : []) {
+    if (!it) continue;
+    if (it.tipo === 'base') out.bases.push(it);
+    else if (it.tipo === 'ingrediente') out.ingredientes.push(it);
+    else out.produtos.push(it);
+  }
+  return out;
+}
+
+/** "3 produtos, 1 receita base e 2 ingredientes" (só o que tem). */
+export function resumoDoQueSalva({ produtos = 0, bases = 0, ingredientes = 0 } = {}) {
+  const partes = [];
+  if (produtos) partes.push(produtos === 1 ? '1 produto' : `${produtos} produtos`);
+  if (bases) partes.push(bases === 1 ? '1 receita base' : `${bases} receitas base`);
+  if (ingredientes) partes.push(ingredientes === 1 ? '1 ingrediente' : `${ingredientes} ingredientes`);
+  if (!partes.length) return '';
+  if (partes.length === 1) return partes[0];
+  return `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
+}
+
 /**
  * Itens da IA → lista limpa para a tela e para a fila.
  * Dedup por nome + tamanho (fica o primeiro; se ele não tinha preço e o
@@ -137,6 +210,8 @@ export function normalizarItensCardapio(itens) {
       continue;
     }
     if (out.length >= MAX_ITENS_CARDAPIO) break;
+    const tipo = tipoDoItem(bruto, nome, preco);
+    const duvida = perguntaValida(bruto.duvida);
     const item = {
       id: slug(`${nome} ${tamanho || ''}`),
       nome,
@@ -144,7 +219,10 @@ export function normalizarItensCardapio(itens) {
       preco,
       categoria,
       pedido: pedidoDoItem(nome, tamanho),
-      duvidoso: GENERICO.test(norm(nome)),
+      duvidoso: tipo === 'produto' && GENERICO.test(norm(nome)),
+      tipo,
+      duvida,
+      descricao: limpar(bruto.descricao).slice(0, 160) || null,
     };
     porChave.set(chave, item);
     out.push(item);

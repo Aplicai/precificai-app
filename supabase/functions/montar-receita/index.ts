@@ -14,8 +14,13 @@
 //   - a resposta da IA é validada de novo no app (validarRespostaIA). A IA
 //     não dá preço: os preços vêm da conta ou da base do app.
 //
-// Corpo: { produto: string, nicho?: string, porcao?: string }
-// Respostas: { ok: true, receita: { tipo, porcao, rende, ingredientes[{nome,quantidade,unidade}], embalagem } }
+// Corpo: { produto: string, nicho?: string, porcao?: string, descricao?: string }
+//   descricao (rodada 5, 18/12/2026): o que o cardápio diz que vai no produto
+//   ("tábua com picanha, linguiça e mandioca") ou o que a pessoa escreveu
+//   quando o app não conhecia o nome. Só texto do produto, nada pessoal.
+// Respostas: { ok: true, receita: { tipo, conhecido, porcao, rende, ingredientes[{nome,quantidade,unidade}], embalagem } }
+//   conhecido = false: a IA não sabe o que é o produto (nome da casa, "Tchó
+//   Tchó") e não chuta: o app pede para a pessoa descrever.
 //   tipo (rodada 3, 17/12/2026): 'base' = receita base que vai dentro de outros
 //   produtos (massa de brigadeiro, ganache, recheio, molho de tomate);
 //   'produto' = o que vai para o cliente (brigadeiro de 25 g, bolo de pote,
@@ -74,10 +79,23 @@ function limparProduto(v: unknown): string | null {
   return t.length >= 2 && t.length <= 80 ? t : null;
 }
 
+/** Descrição do produto: mesmo filtro do nome, até 160 caracteres, sem e-mail/telefone. */
+function limparDescricao(v: unknown): string | null {
+  const t = String(v ?? '')
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, ' ')
+    .replace(/\d{6,}/g, ' ')
+    .replace(/[^\p{L}\p{N} ,.'&/()-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+  return t.length >= 3 ? t : null;
+}
+
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
     tipo: { type: 'STRING', enum: ['base', 'produto'] },
+    conhecido: { type: 'BOOLEAN' },
     porcao: { type: 'STRING' },
     rende: { type: 'INTEGER' },
     ingredientes: {
@@ -94,25 +112,30 @@ const SCHEMA = {
     },
     embalagem: { type: 'STRING' },
   },
-  required: ['tipo', 'porcao', 'rende', 'ingredientes'],
+  required: ['tipo', 'conhecido', 'porcao', 'rende', 'ingredientes'],
 };
 
-function pedido(produto: string, nicho: string | null, porcao: string | null): string {
+function pedido(produto: string, nicho: string | null, porcao: string | null, descricao: string | null): string {
   return [
     `Pequeno negócio de comida no Brasil${nicho ? `, ramo de ${NOME_NICHO[nicho]}` : ''}.`,
     `Produto: "${produto}"${porcao ? `, vendido por ${porcao}` : ''}.`,
+    descricao ? `Descrição do produto, dita pelo próprio negócio: "${descricao}". Monte a receita a partir dela.` : '',
+    'Em "conhecido", diga false se você NÃO sabe o que é esse produto (nome inventado pela casa, apelido regional) e não há descrição que explique;',
+    'nesse caso não invente: devolva ingredientes vazio. Nunca troque o produto por outro de outro ramo (um petisco de bar não vira doce).',
     'Em "tipo", diga "base" se for uma RECEITA BASE que vai dentro de outros produtos e não é vendida sozinha',
     '(ex.: massa de brigadeiro, ganache, recheio de ninho, massa de bolo de chocolate, cobertura, calda, molho de tomate, massa de pizza),',
     'ou "produto" se for o que vai para o cliente (ex.: brigadeiro de 25 g, bolo de pote 250 ml, marmita 500 g, pizza de calabresa).',
     'Na dúvida, "produto".',
     'Liste os ingredientes da RECEITA INTEIRA, do jeito que a pessoa faz em casa para vender,',
     'com quantidade e unidade (g, ml ou un). Ovos em un. Líquidos em ml.',
+    'Se o nome trouxer o peso de UMA unidade (ex.: "brigadeiro de 25 g", "coxinha de 50 g"), a receita continua sendo a receita inteira',
+    '(a panelada, ex.: 1 lata de 395 g de leite condensado) e "rende" é quantas unidades daquele peso ela faz; nunca a receita de uma unidade só.',
     'Diga em "porcao" a unidade de venda no singular (fatia, pote, unidade, cento, marmita, lanche, pizza, copo, pacote, kg, porção)',
     'e em "rende" quantas porções a receita inteira faz. Se o nome trouxer tamanho ou quantidade (2kg, 500 ml, pacote com 20, mini), respeite.',
     'Em "embalagem", a embalagem de UMA porção (ou "nenhuma").',
     'Se o produto for frito, inclua o óleo de fritura em ml. Não liste água nem gelo.',
     'Nomes simples de supermercado, em português do Brasil com acentos, sem marcas. No máximo 15 ingredientes. Não informe preços.',
-  ].join(' ');
+  ].filter(Boolean).join(' ');
 }
 
 async function chamarGemini(texto: string, chave: string, modelo: string, sinal: AbortSignal): Promise<Response> {
@@ -147,6 +170,7 @@ serve(async (req) => {
   if (!produto) return json({ ok: false, error: 'produto' }, 400, req);
   const nicho = NICHOS.has(String(corpo.nicho)) ? String(corpo.nicho) : null;
   const porcao = limparProduto(corpo.porcao)?.slice(0, 20) ?? null;
+  const descricao = limparDescricao(corpo.descricao);
 
   const chave = Deno.env.get('GEMINI_API_KEY');
   if (!chave) { console.error('[montar-receita] sem GEMINI_API_KEY'); return json({ ok: false, error: 'ia' }, 503, req); }
@@ -164,7 +188,7 @@ serve(async (req) => {
   if (projeto.error) { console.error('[montar-receita] limite', projeto.error.message); return json({ ok: false, error: 'erro' }, 500, req); }
   if (projeto.data !== true) return json({ ok: false, error: 'limite' }, 429, req);
 
-  const texto = pedido(produto, nicho, porcao);
+  const texto = pedido(produto, nicho, porcao, descricao);
   // Prazo contado desde a chegada do pedido (login e cotas incluídos), para
   // terminar antes de o app desistir (13 s).
   const inicio = tReq;

@@ -129,7 +129,7 @@ export default function ListaComprasScreen({ navigation }) {
         id: 'combo_' + c.id,
         comboId: c.id,
         nome: c.nome,
-        categoria_nome: 'Combos Delivery',
+        categoria_nome: 'Combos',
         isCombo: true,
         comboItens: itensByCombo[c.id] || [],
       }));

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Image, Platform, TouchableOpacity } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../Icon';
 import { useNavigationState, CommonActions, StackActions } from '@react-navigation/native';
 import { colors, spacing, fontFamily, webLayout } from '../../utils/theme';
@@ -27,7 +26,7 @@ const NAV_SECTIONS = [
       // no web (1º só destacava, conteúdo não trocava).
       { key: 'home', label: 'Painel Geral', icon: 'home', iconSet: 'feather', tab: 'Início', screen: 'HomeMain' },
       { key: 'insumos', label: 'Ingredientes', icon: 'shopping-bag', iconSet: 'feather', tab: 'Insumos', screen: 'MateriasPrimas' },
-      { key: 'preparos', label: 'Receitas base', icon: 'pot-steam-outline', iconSet: 'material', tab: 'Preparos', screen: 'Preparos' },
+      { key: 'preparos', label: 'Receitas base', icon: 'pot', iconSet: 'feather', tab: 'Preparos', screen: 'Preparos' },
       { key: 'embalagens', label: 'Embalagens', icon: 'package', iconSet: 'feather', tab: 'Embalagens', screen: 'Embalagens' },
       { key: 'produtos', label: 'Produtos', icon: 'tag', iconSet: 'feather', tab: 'Produtos', screen: 'ProdutosList' },
       // D-05 — Combos depende APENAS da flag modo_avancado_combos (antes era OR com delivery,
@@ -354,7 +353,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
             {section.label && collapsed && sIdx > 0 && <View style={styles.divider} />}
             {section.items.map((item) => {
               const isActive = activeKey === item.key;
-              const IconComp = item.iconSet === 'material' ? MaterialCommunityIcons : Icon;
+              const IconComp = Icon;
               // Planos: feature paga fora do plano → tag "PRO"; a navegação segue livre.
               const isPro = !!item.feature && !hasFeature(item.feature);
               const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;

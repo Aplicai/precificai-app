@@ -19,11 +19,10 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { Alert } from 'react-native';
 import { getDatabase } from '../database/database';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR } from '../utils/calculations';
-import { isMargemBaixa } from '../utils/margemMeta';
-import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao, calcLucroDeliveryLiquido } from '../utils/deliveryPricing';
-import { buildContextoFinanceiro, normalizePlataforma, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
+import { simularPrecoNaPlataforma } from '../utils/deliveryPricing';
+import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 // Sessão 28.26: service unificado de upsert do preço delivery
 import { upsertPrecoDelivery } from '../services/precoDeliveryService';
@@ -124,35 +123,17 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         options: { usarLucroDelivery: true },
       });
 
-      // Sugestão pela margem do financeiro
+      // Rodada 5 (H40): sugestão pela margem, "mesmo lucro" e lucro do balcão
+      // numa conta só (simularPrecoNaPlataforma), a mesma do preço digitado.
+      // As contas do mês entram no R$ que a unidade carrega no balcão.
       const precoBalcao = safe(prod.preco_venda);
-      // Bug 12/2026: as contas do mês entram no R$ que a unidade carrega no
-      // balcão (precoBalcao), não como % do preço do delivery.
-      const sugFinanceiro = calcSugestaoDeliveryCompleta({ cmv: cmvDelivery, plat, contexto, precoBalcao });
-
-      // Sessão 28.34 BUG FIX — "MESMO LUCRO" agora casa o R$ de lucro (não a margem %).
-      // Antes (28.26) passávamos o lucro % líquido do balcão como `lucroPerc` alvo do
-      // delivery → preservava a MARGEM %, não o R$. Como o delivery tem custos variáveis
-      // diferentes (entra comissão, sai maquininha), o R$ resultante divergia do balcão.
-      // Agora calculamos o lucro líquido em R$ do balcão e invertemos a fórmula pra
-      // achar o preço delivery que rende EXATAMENTE esse mesmo R$ por venda.
-      const margemBrutaBalcao = precoBalcao > 0
-        ? Math.max(0, (precoBalcao - cmv) / precoBalcao)
-        : 0;
-      // Lucro líquido em R$ do balcão = preço − CMV × (1 + perdas) − custos fixos
-      // − custos variáveis (R$) — a conta da Home (auditoria 12/2026: antes sem perdas).
-      const lucroLiqBalcaoReais = calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao: cmv, contexto });
-      // Lucro líquido % do balcão (só pra exibição informativa)
-      const lucroPercBalcaoReal = precoBalcao > 0 ? lucroLiqBalcaoReais / precoBalcao : 0;
-      const sugMantemMargem = (precoBalcao > 0 && lucroLiqBalcaoReais > 0)
-        ? calcPrecoMesmoLucroReais({ cmv: cmvDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto, precoBalcao })
-        : null;
+      const sim = simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao, plat, contexto });
+      const sugFinanceiro = sim.sugerido;
 
       setData({
-        prod, plat, cmv, cmvDelivery, embDeliveryCusto: embDelivery.custo, contexto, sugFinanceiro, sugMantemMargem,
-        margemBrutaBalcao, lucroPercBalcaoReal, lucroLiqBalcaoReais,
-        // Mantém `margemAtual` por compat com código de UI a jusante
-        margemAtual: margemBrutaBalcao,
+        prod, plat, cmv, cmvDelivery, embDeliveryCusto: embDelivery.custo, contexto, sugFinanceiro,
+        sugMantemMargem: sim.mesmoLucro,
+        lucroLiqBalcaoReais: sim.lucroBalcao,
       });
 
       // Preço atual salvo
@@ -222,45 +203,34 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
     );
   }
 
-  const { prod, plat, cmv, cmvDelivery, embDeliveryCusto, contexto, sugFinanceiro, sugMantemMargem, margemAtual, lucroPercBalcaoReal, lucroLiqBalcaoReais } = data;
-  // Sessão 28.27/28.34: lucro LÍQUIDO em R$ no balcão (pra dar evidência concreta ao user).
-  // Vem pronto do carregar() — é o MESMO R$ que a sugestão "MESMO LUCRO" persegue.
+  const { prod, plat, cmv, cmvDelivery, embDeliveryCusto, contexto, sugFinanceiro, sugMantemMargem, lucroLiqBalcaoReais } = data;
   const precoBalcaoNum = safe(prod.preco_venda);
   const lucroLiqBalcaoR = lucroLiqBalcaoReais || 0;
   const numEscolhido = parseMoneyBR(precoEscolhido);
   const precoValido = Number.isFinite(numEscolhido) && numEscolhido > 0;
+  const nomePlat = plat.plataforma || 'aplicativo';
 
-  // Sessão 28.33: migrado pra normalizePlataforma — antes lia campos legacy direto
-  // (`plat.comissao_app`, `plat.embalagem_extra`, `plat.taxa_entrega`) com fallback
-  // pra `plat.taxa_plataforma`. Origem dos bugs em 28.14, 28.23, 28.27. Agora todo
-  // o componente usa shape semântico canônico.
-  // Bonus: composição agora inclui "outros %" (28.27) que estava faltando antes.
-  const platN = normalizePlataforma(plat);
-  const comissaoPct = platN.comissaoPct;
-  const taxaOnlinePct = platN.taxaOnlinePct;
-  const outrosPct = platN.outrosPct;
-  const cupomR = platN.cupomR;
-  const freteR = platN.freteSubsidiadoR;
-  // Composição com o preço escolhido (igual à do simulador). Lucro e margem vêm
-  // de calcLucroDeliveryLiquido — a mesma conta de "Preços do Delivery", com as
-  // perdas (auditoria 12/2026: antes a composição não as tirava).
-  const perdasPerc = Math.max(0, contexto.margemSegurancaPerc || 0);
-  const valPerdas = precoValido ? cmvDelivery * perdasPerc : 0;
-  const valImposto = precoValido ? numEscolhido * (contexto.impostoPerc || 0) : 0;
-  const valComissao = precoValido ? numEscolhido * comissaoPct : 0;
-  const valTaxaOnline = precoValido ? numEscolhido * taxaOnlinePct : 0;
-  const valOutros = precoValido ? numEscolhido * outrosPct : 0;
-  // Bug 12/2026: contas do mês = o R$ que a unidade carrega no balcão
-  // (fixo% × preço do balcão), não fixo% do preço escolhido no delivery.
-  const resLiquido = precoValido
-    ? calcLucroDeliveryLiquido({ precoVenda: numEscolhido, cmv: cmvDelivery, plat, contexto, precoBalcao: precoBalcaoNum })
+  // Rodada 5 (H40): a conta com o preço digitado vem da mesma função que deu
+  // as sugestões (simularPrecoNaPlataforma → calcLucroDeliveryLiquido).
+  const sim = precoValido
+    ? simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao: precoBalcaoNum, plat, contexto, precoEscolhido: numEscolhido })
     : null;
-  const valFixos = resLiquido ? resLiquido.valorFixos : 0;
-  const fixoNoBalcao = precoBalcaoNum > 0;
-  const lucroLiquido = resLiquido ? resLiquido.lucro : 0;
-  const margemLiquida = resLiquido ? resLiquido.margem : 0;
-  // Preço com centavos arredondados pode ficar meio centavo abaixo da meta.
-  const margemParaMeta = resLiquido ? resLiquido.margemParaMeta : 0;
+  const lucroLiquido = sim?.resultado ? sim.resultado.lucro : 0;
+  const pct = (v) => formatPercentBR((v || 0) * 100, 1);
+  const ROTULO_PARTE = {
+    custo: () => (embDeliveryCusto > 0 ? 'Ingredientes e embalagem de entrega' : 'Ingredientes e embalagem'),
+    perdas: (p) => `Perdas (${pct(p.perc)} do custo)`,
+    contas: () => (precoBalcaoNum > 0 ? 'Contas do mês (o mesmo da venda direta)' : `Contas do mês (${pct(contexto.fixoPerc)})`),
+    imposto: (p) => `Imposto (${pct(p.perc)})`,
+    comissao: (p) => `Comissão do ${nomePlat} (${pct(p.perc)})`,
+    online: (p) => `Pagamento online (${pct(p.perc)})`,
+    outros: (p) => `Outras taxas do ${nomePlat} (${pct(p.perc)})`,
+    cupom: () => 'Cupom que você banca',
+    frete: () => 'Entrega que você banca',
+  };
+  const okMesmo = !!(sugMantemMargem?.validacao?.ok && sugMantemMargem.preco > 0);
+  const okSug = !!(sugFinanceiro?.validacao?.ok && sugFinanceiro.preco > 0);
+  const usar = (v) => setPrecoEscolhido(String(v.toFixed(2)).replace('.', ','));
 
   // Auditoria Play 12/2026: no app instalado o teclado cobria o campo de preço.
   // Na janela (isPopup) quem cuida é o TecladoNoModal do Simulador; na tela, o
@@ -270,176 +240,101 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
     <View style={[styles.container, isPopup && styles.containerPopup]}>
       <Teclado>
       <ScrollView style={isPopup ? styles.scrollPopup : { flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{prod.nome}</Text>
-          <Text style={styles.subtitle}>Simulação no <Text style={{ fontFamily: fontFamily.bold, color: colors.text }}>{plat.plataforma}</Text></Text>
-        </View>
+        {/* Rodada 5 (H40): janela compacta, sem jargão ("margem", "líq."). */}
+        <Text style={styles.title} numberOfLines={2}>{prod.nome} no {nomePlat}</Text>
+        <Text style={styles.subtitle}>
+          {precoBalcaoNum > 0
+            ? `Vendendo direto por ${formatCurrency(precoBalcaoNum)}, você lucra ${formatCurrency(lucroLiqBalcaoR)} em cada um.`
+            : 'Este produto ainda não tem preço de venda direta.'}
+          {embDeliveryCusto > 0 ? ` No ${nomePlat} o custo sobe para ${formatCurrency(cmvDelivery)} com a embalagem de entrega.` : ''}
+        </Text>
 
-        {/* Tooltip estratégia */}
-        <View style={styles.tooltip}>
-          <Icon name="info" size={14} color="#92400E" style={{ marginTop: 2 }} />
-          <Text style={styles.tooltipText}>
-            <Text style={{ fontFamily: fontFamily.bold }}>Estratégia: </Text>
-            avalie o preço como parte do conjunto. Itens vitrine podem ter margem menor pra atrair pedidos.
-          </Text>
-        </View>
-
-        {/* KPI atual */}
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Custo dos ingredientes</Text>
-            <Text style={styles.kpiValue}>{formatCurrency(cmv)}</Text>
-            {embDeliveryCusto > 0 && (
-              <Text style={styles.kpiSub}>
-                No delivery: {formatCurrency(cmvDelivery)} (com embalagem de delivery)
-              </Text>
-            )}
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Preço balcão</Text>
-            <Text style={styles.kpiValue}>{formatCurrency(safe(prod.preco_venda))}</Text>
-            {/* Sessão 28.27: clareza — mostra lucro LÍQUIDO em R$ + % (não margem bruta) */}
-            <Text style={styles.kpiSub}>
-              Lucro líq.: {formatCurrency(lucroLiqBalcaoR)} ({formatPercentBR(lucroPercBalcaoReal * 100, 1)})
-            </Text>
-          </View>
-          {precoSalvo && (
-            <View style={[styles.kpiCard, { backgroundColor: colors.primary + '12' }]}>
-              <Text style={styles.kpiLabel}>Preço salvo</Text>
-              <Text style={[styles.kpiValue, { color: colors.primary }]}>{formatCurrency(precoSalvo)}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Sugestões — Sessão 28.21: copy mais claro */}
-        <Text style={styles.sectionTitle}>Toque numa sugestão pra usar como base:</Text>
+        <Text style={styles.sectionTitle}>Sugestões (toque para usar)</Text>
         <View style={styles.sugRow}>
           <TouchableOpacity
-            style={[styles.sugCard, { borderColor: colors.primary }]}
-            onPress={() => sugMantemMargem?.preco && setPrecoEscolhido(String(sugMantemMargem.preco.toFixed(2)).replace('.', ','))}
+            style={styles.sugCard}
+            onPress={() => okMesmo && usar(sugMantemMargem.preco)}
             activeOpacity={0.7}
-            disabled={!sugMantemMargem?.preco}
+            disabled={!okMesmo}
+            accessibilityRole="button"
           >
-            {/* Sessão 28.34: rotulado pelo LUCRO LÍQUIDO em R$ — e o preço agora
-                rende EXATAMENTE esse R$ (calcPrecoMesmoLucroReais). Antes o cálculo
-                perseguia a margem % do balcão, então o R$ prometido não batia. */}
-            <Text style={[styles.sugLabel, { color: colors.primary }]}>MESMO LUCRO EM R$</Text>
-            <Text style={styles.sugSub}>
-              Preço pra sobrar {formatCurrency(lucroLiqBalcaoR)} líquido por venda — o mesmo que você ganha hoje no balcão
-            </Text>
-            <Text style={[styles.sugPrice, { color: colors.primary }]}>
-              {sugMantemMargem?.validacao?.ok ? formatCurrency(sugMantemMargem.preco) : '—'}
-            </Text>
+            <Text style={styles.sugLabel} numberOfLines={2}>Para lucrar o mesmo ({formatCurrency(lucroLiqBalcaoR)})</Text>
+            <Text style={styles.sugPrice}>{okMesmo ? formatCurrency(sugMantemMargem.preco) : '—'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.sugCard, { borderColor: colors.success }]}
-            onPress={() => sugFinanceiro?.preco && setPrecoEscolhido(String(sugFinanceiro.preco.toFixed(2)).replace('.', ','))}
+            style={styles.sugCard}
+            onPress={() => okSug && usar(sugFinanceiro.preco)}
             activeOpacity={0.7}
-            disabled={!sugFinanceiro?.preco}
+            disabled={!okSug}
+            accessibilityRole="button"
           >
-            <Text style={[styles.sugLabel, { color: colors.success }]}>MARGEM DO FINANCEIRO</Text>
-            <Text style={styles.sugSub}>Pra atingir o lucro {formatPercentBR((contexto.lucroPerc || 0) * 100, 1)} que você definiu nas configurações</Text>
-            <Text style={[styles.sugPrice, { color: colors.success }]}>
-              {sugFinanceiro?.validacao?.ok ? formatCurrency(sugFinanceiro.preco) : '—'}
-            </Text>
+            <Text style={styles.sugLabel} numberOfLines={2}>Para lucrar R$ {Math.round((contexto.lucroPerc || 0) * 100)} a cada R$ 100</Text>
+            <Text style={styles.sugPrice}>{okSug ? formatCurrency(sugFinanceiro.preco) : '—'}</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Input preço escolhido */}
-        <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>Quanto eu quero cobrar?</Text>
+        <Text style={[styles.sectionTitle, { marginTop: spacing.md }]}>Quanto você cobra no {nomePlat}?</Text>
         <View style={styles.inputBox}>
-          <Text style={{ fontSize: 18, fontFamily: fontFamily.bold, color: colors.text, marginRight: 8 }}>R$</Text>
+          <Text style={styles.inputPrefix}>R$</Text>
           <TextInput
             style={styles.priceInput}
             value={precoEscolhido}
             onChangeText={setPrecoEscolhido}
             placeholder="0,00"
             keyboardType="numeric"
+            accessibilityLabel={`Preço no ${nomePlat}`}
             {...selecionarTudoAoFocarProps(Platform.OS)}
           />
         </View>
 
-        {/* Composição com preço escolhido */}
-        {precoValido && (
+        {sim?.resultado && (
           <View style={styles.compCard}>
-            <Text style={styles.compTitle}>Composição com este preço:</Text>
-            {[
-              { label: 'Preço cobrado', val: numEscolhido, color: colors.text, bold: true },
-              { label: embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem', val: -cmvDelivery, color: colors.error },
-              ...(valPerdas > 0 ? [{ label: `Perdas (${formatPercentBR(perdasPerc * 100, 1)} do custo)`, val: -valPerdas, color: colors.error }] : []),
-              { label: fixoNoBalcao ? 'Custos fixos (o mesmo R$ da unidade no balcão)' : `Custos fixos (${formatPercentBR((contexto.fixoPerc || 0) * 100, 1)})`, val: -valFixos, color: colors.error },
-              { label: `Imposto (${formatPercentBR((contexto.impostoPerc || 0) * 100, 1)})`, val: -valImposto, color: colors.error },
-              { label: `Comissão plataforma (${formatPercentBR(comissaoPct * 100, 1)})`, val: -valComissao, color: colors.error },
-              ...(taxaOnlinePct > 0 ? [{ label: `Taxa pagamento online (${formatPercentBR(taxaOnlinePct * 100, 1)})`, val: -valTaxaOnline, color: colors.error }] : []),
-              ...(outrosPct > 0 ? [{ label: `Outras taxas embutidas (${formatPercentBR(outrosPct * 100, 1)})`, val: -valOutros, color: colors.error }] : []),
-              ...(cupomR > 0 ? [{ label: 'Cupom recorrente', val: -cupomR, color: colors.error }] : []),
-              ...(freteR > 0 ? [{ label: 'Frete subsidiado', val: -freteR, color: colors.error }] : []),
-            ].map((row, i) => (
-              <View key={i} style={styles.compRow}>
-                <Text style={[styles.compLabel, row.bold && { fontFamily: fontFamily.bold, color: colors.text }]}>{row.label}</Text>
-                <Text style={[styles.compVal, row.bold && { fontFamily: fontFamily.bold }, { color: row.color || colors.text }]}>
-                  {row.val < 0 ? '-' : ''}{formatCurrency(Math.abs(row.val))}
-                </Text>
+            <Text style={styles.compTitle}>De {formatCurrency(numEscolhido)} saem</Text>
+            {sim.partes.map((p) => (
+              <View key={p.chave} style={styles.compRow}>
+                <Text style={styles.compLabel}>{ROTULO_PARTE[p.chave](p)}</Text>
+                <Text style={styles.compVal}>−{formatCurrency(p.valor)}</Text>
               </View>
             ))}
             <View style={styles.compTotalRow}>
-              <Text style={styles.compTotalLabel}>Lucro líquido /un</Text>
-              <Text style={[styles.compTotalVal, { color: lucroLiquido >= 0 ? colors.success : colors.error }]}>
+              <Text style={styles.compTotalLabel}>Seu lucro em cada venda</Text>
+              <Text style={[styles.compTotalVal, { color: lucroLiquido >= 0 ? colors.primary : colors.error }]}>
                 {formatCurrency(lucroLiquido)}
               </Text>
             </View>
-            <View style={styles.compRow}>
-              <Text style={styles.compLabel}>Margem líquida</Text>
-              <Text style={[styles.compVal, { fontFamily: fontFamily.bold, color: !isMargemBaixa(margemParaMeta, contexto.lucroPerc) ? colors.success : margemLiquida >= 0 ? colors.warning : colors.error }]}>
-                {formatPercentBR(margemLiquida * 100, 1)}
-              </Text>
-            </View>
-            {/* Sessão 28.27: comparação direta com balcão pra dar evidência ao user */}
-            {precoBalcaoNum > 0 && (
-              <View style={[styles.compRow, { paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 4 }]}>
-                <Text style={[styles.compLabel, { fontStyle: 'italic' }]}>vs balcão (lucro líq.)</Text>
-                <Text style={[styles.compVal, { fontStyle: 'italic', color: colors.textSecondary }]}>
-                  {formatCurrency(lucroLiqBalcaoR)} ({formatPercentBR(lucroPercBalcaoReal * 100, 1)})
-                </Text>
-              </View>
-            )}
-            {lucroLiquido < 0 && (
-              <Text style={styles.alertText}>
-                Você teria PREJUÍZO cobrando este valor. Aumente o preço ou reduza custos.
-              </Text>
-            )}
+            {lucroLiquido < 0 ? (
+              <Text style={styles.alertText}>Com esse preço você perde dinheiro em cada venda no {nomePlat}.</Text>
+            ) : precoBalcaoNum > 0 ? (
+              <Text style={styles.compNota}>Vendendo direto, o lucro é {formatCurrency(lucroLiqBalcaoR)}.</Text>
+            ) : null}
           </View>
         )}
 
-        {/* Salvar */}
         <TouchableOpacity
           style={[styles.saveBtn, (!precoValido || saving) && { opacity: 0.6 }]}
           onPress={salvarComoPrecoDelivery}
           disabled={!precoValido || saving}
           activeOpacity={0.8}
+          accessibilityRole="button"
         >
           {saving ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <>
-              <Icon name="check" size={18} color="#fff" />
-              <Text style={styles.saveBtnText}>
-                {precoSalvo ? 'Atualizar meu preço delivery' : 'Salvar como meu preço delivery'}
-              </Text>
-            </>
+            <Text style={styles.saveBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              {precoSalvo ? `Atualizar meu preço no ${nomePlat}` : `Salvar meu preço no ${nomePlat}`}
+            </Text>
           )}
         </TouchableOpacity>
 
         {savedFlash && (
           <View style={styles.flashOK}>
             <Icon name="check-circle" size={14} color={colors.success} />
-            <Text style={{ color: colors.success, fontSize: fonts.small, fontFamily: fontFamily.medium }}>
-              Preço salvo! A Visão Geral já reflete esse valor.
+            <Text style={{ color: colors.success, fontSize: 13, fontFamily: fontFamily.medium }}>
+              Preço salvo. A Visão Geral já mostra esse valor.
             </Text>
           </View>
         )}
-
-        <View style={{ height: 60 }} />
+        <View style={{ height: 24 }} />
       </ScrollView>
       </Teclado>
       <UpgradeModal
@@ -472,60 +367,46 @@ const styles = StyleSheet.create({
   // o conteúdo e só encolhe (rolando) quando passa do maxHeight.
   containerPopup: { flex: 0, flexGrow: 0, flexShrink: 1 },
   scrollPopup: { flexGrow: 0, flexShrink: 1 },
-  content: { padding: spacing.md, maxWidth: 720, alignSelf: 'center', width: '100%' },
-  header: { marginBottom: spacing.md },
-  title: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },
-  subtitle: { fontSize: fonts.small, color: colors.textSecondary, marginTop: 4 },
-  tooltip: {
-    flexDirection: 'row', backgroundColor: '#FEF3C7', borderRadius: 8,
-    padding: 10, marginBottom: spacing.md, gap: 8,
-    borderLeftWidth: 3, borderLeftColor: '#F59E0B',
-  },
-  tooltipText: { flex: 1, fontSize: 11, color: '#92400E', lineHeight: 16 },
-  kpiRow: { flexDirection: 'row', gap: 8, marginBottom: spacing.md },
-  kpiCard: {
-    flex: 1, backgroundColor: colors.surface, padding: spacing.sm,
-    borderRadius: borderRadius.md, alignItems: 'center',
-  },
-  kpiLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 2 },
-  kpiValue: { fontSize: 18, fontFamily: fontFamily.bold, color: colors.text },
-  kpiSub: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  sectionTitle: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.sm },
-  sugRow: { flexDirection: 'row', gap: 10 },
+  content: { padding: compact.cardPadding + 4, maxWidth: 720, alignSelf: 'center', width: '100%' },
+  title: { fontSize: compact.sectionTitle + 1, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 13, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 4, marginBottom: spacing.md },
+  sectionTitle: { fontSize: compact.body, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginBottom: 8 },
+  sugRow: { flexDirection: 'row', gap: 8 },
   sugCard: {
-    flex: 1, backgroundColor: colors.surface, padding: spacing.md,
-    borderRadius: borderRadius.md, borderWidth: 2, alignItems: 'center',
+    flex: 1, backgroundColor: colors.primary + '0F', paddingVertical: 10, paddingHorizontal: compact.cardPadding,
+    borderRadius: compact.radius, borderWidth: 1, borderColor: colors.primary + '33',
   },
-  sugLabel: { fontSize: 11, fontFamily: fontFamily.bold, letterSpacing: 0.5 },
-  sugSub: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  sugPrice: { fontSize: 22, fontFamily: fontFamily.bold, marginTop: 6 },
+  sugLabel: { fontSize: compact.small, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  sugPrice: { fontSize: compact.value, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, marginTop: 4 },
   inputBox: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md, paddingVertical: 4,
-    borderRadius: borderRadius.md, borderWidth: 1.5, borderColor: colors.primary,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, alignSelf: 'flex-start',
+    minWidth: 160, height: compact.inputHeight + 4, paddingHorizontal: compact.cardPadding,
+    borderRadius: compact.radius, borderWidth: 1.5, borderColor: colors.primary,
   },
-  priceInput: { flex: 1, fontSize: 24, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 12 },
+  inputPrefix: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginRight: 6 },
+  priceInput: { flex: 1, minWidth: 90, fontSize: compact.value, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 0 },
   compCard: {
-    backgroundColor: colors.surface, padding: spacing.md,
-    borderRadius: borderRadius.md, marginTop: spacing.md,
+    backgroundColor: colors.surface, padding: compact.cardPadding, borderWidth: 1, borderColor: colors.border,
+    borderRadius: compact.radius, marginTop: spacing.md,
   },
-  compTitle: { fontSize: fonts.small, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 8 },
-  compRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  compLabel: { fontSize: 12, color: colors.textSecondary, flex: 1 },
-  compVal: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.text },
+  compTitle: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginBottom: 4 },
+  compRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingVertical: 3 },
+  compLabel: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, flex: 1, fontFamily: fontFamily.regular },
+  compVal: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text },
   compTotalRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    borderTopWidth: 1.5, borderTopColor: colors.border, marginTop: 8, paddingTop: 10,
+    borderTopWidth: 1, borderTopColor: colors.border, marginTop: 6, paddingTop: 8,
   },
-  compTotalLabel: { fontSize: 13, fontFamily: fontFamily.bold, color: colors.text },
-  compTotalVal: { fontSize: 18, fontFamily: fontFamily.bold },
-  alertText: { fontSize: 11, color: colors.error, marginTop: 8, fontStyle: 'italic' },
+  compTotalLabel: { fontSize: compact.body, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  compTotalVal: { fontSize: compact.value, fontFamily: fontFamily.bold, fontWeight: '700' },
+  compNota: { fontSize: compact.small, color: colors.textSecondary, marginTop: 4 },
+  alertText: { fontSize: compact.small, color: colors.error, marginTop: 6 },
   saveBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: colors.primary, paddingVertical: 14,
-    borderRadius: borderRadius.md, marginTop: spacing.lg,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md,
+    backgroundColor: colors.primary, height: compact.buttonHeight,
+    borderRadius: compact.radius, marginTop: spacing.md,
   },
-  saveBtnText: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold },
+  saveBtnText: { color: '#fff', fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   flashOK: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: colors.success + '14', padding: 10,

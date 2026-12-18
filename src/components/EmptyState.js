@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Icon from './Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact as ct } from '../utils/theme';
 
 /**
  * EmptyState — placeholder amigável para listas vazias.
@@ -15,7 +15,7 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
   if (compact) {
     return (
       <View style={styles.compactContainer}>
-        <Icon name={icon} size={24} color={colors.primaryLight} style={{ marginBottom: 6 }} />
+        <Icon name={icon} size={22} color={colors.primaryLight} style={{ marginBottom: 6 }} />
         <Text style={styles.compactTitle}>{title || 'Nenhum item'}</Text>
         {description && <Text style={styles.compactDescription}>{description}</Text>}
       </View>
@@ -24,13 +24,13 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Icon name={icon} size={28} color={colors.primary} />
+        <Icon name={icon} size={ct.illustrationIcon - 6} color={colors.primary} />
       </View>
       <Text style={styles.title}>{title || 'Nenhum item'}</Text>
       {description && <Text style={styles.description}>{description}</Text>}
       {ctaLabel && onPress && (
         <TouchableOpacity style={styles.cta} activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={ctaLabel}>
-          {ctaIcon ? <Icon name={ctaIcon} size={16} color="#fff" style={{ marginRight: 6 }} /> : null}
+          {ctaIcon ? <Icon name={ctaIcon} size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} /> : null}
           <Text style={styles.ctaText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel}</Text>
         </TouchableOpacity>
       )}
@@ -42,22 +42,22 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xl + spacing.md,
+    paddingVertical: 24,
     paddingHorizontal: spacing.lg,
   },
-  // Rodada 4: ícone ilustrativo menor (círculo 72 → 56, ícone 40 → 28).
+  // Rodada 5: ícone ilustrativo menor (círculo 56 → 44, ícone 28 → 22).
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.surfaceTint,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   // UX audit 09/09: escala tipográfica — título 16 semibold, descrição 14
   title: {
-    fontSize: 16,
+    fontSize: ct.sectionTitle,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -65,23 +65,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   description: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     textAlign: 'center',
-    lineHeight: layout.subtitleLineHeight,
+    lineHeight: ct.bodyLineHeight,
     maxWidth: 300,
-    marginBottom: spacing.lg,
+    marginBottom: 16,
   },
   cta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
-    borderRadius: 12,
-    minHeight: 44,
+    borderRadius: ct.radius,
+    minHeight: ct.buttonHeight,
     maxWidth: '100%',
-    paddingVertical: spacing.sm,
+    paddingVertical: 6,
     paddingHorizontal: spacing.lg,
   },
   ctaText: {
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
-    fontSize: 15,
+    fontSize: ct.buttonFont,
   },
   // Variante compacta (dentro de modais/cards)
   compactContainer: {
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   compactTitle: {
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,

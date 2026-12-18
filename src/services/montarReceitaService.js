@@ -19,7 +19,7 @@
  * (ingredientes e embalagens), cada uma na ordem da receita.
  */
 import { calcularPrecoRapido, parseValorBR } from '../utils/precoRapido';
-import { normTexto, acharReceita, validarRespostaIA, montarSugestao, nichoDoSegmento, nichoDoProduto, canonizarReceita, receitaCobreNome, precoMedio, garantirOleoFritura } from '../utils/montarReceita';
+import { normTexto, acharReceita, validarRespostaIA, iaNaoConhece, montarSugestao, nichoDoSegmento, nichoDoProduto, canonizarReceita, receitaCobreNome, precoMedio, garantirOleoFritura } from '../utils/montarReceita';
 import { RECEITAS_SUGERIDAS, INGREDIENTES_POR_NICHO, EMBALAGEM_POR_NICHO, EMBALAGENS as E, PORCAO_POR_NICHO } from '../data/receitasSugeridas';
 import { garantirFinanceiro } from './precoRapidoService';
 import { rowsOrThrow } from '../database/dbResult';
@@ -113,16 +113,22 @@ export async function carregarPrecosConta(db, { estrito = false } = {}) {
   return mapa;
 }
 
-/** Chama a edge function com prazo. null = qualquer falha (o app segue com o nicho). */
-export async function pedirReceitaIA(invocar, produto, nicho) {
+/**
+ * Chama a edge function com prazo. null = qualquer falha (o app segue com o nicho).
+ * { desconhecido: true } = a IA não sabe o que é o produto (rodada 5, C10).
+ * descricao: o que vai no produto (do cardápio ou escrito pela pessoa).
+ */
+export async function pedirReceitaIA(invocar, produto, nicho, descricao = null) {
   if (typeof invocar !== 'function') return null;
   let prazo;
   try {
+    const desc = String(descricao || '').trim().slice(0, 160);
     const r = await Promise.race([
-      invocar('montar-receita', { body: { produto, nicho: nicho || undefined } }),
+      invocar('montar-receita', { body: { produto, nicho: nicho || undefined, descricao: desc || undefined } }),
       new Promise((ok) => { prazo = setTimeout(() => ok(null), PRAZO_IA_MS); }),
     ]);
     if (!r || r.error || !r.data?.ok) return null;
+    if (iaNaoConhece(r.data.receita)) return { desconhecido: true };
     return canonizarReceita(validarRespostaIA(r.data.receita, produto), nomesConhecidos());
   } catch (_) {
     return null;
@@ -217,7 +223,7 @@ function embalagemDoNicho(receita, ramo, nomeProduto = '', daBiblioteca = null) 
  * Sugestão para a tela: biblioteca (se cobre o nome) > IA > biblioteca > nicho.
  * @returns {{ fonte, porcao, rende, itens, nicho, tipo: 'base'|'produto'|null }}
  */
-export async function buscarSugestao({ db, nomeProduto, segmento, invocar }) {
+export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descricao = null }) {
   // O produto diz mais que o perfil: coxinha numa confeitaria é salgado.
   // Ramo de verdade (ou null): só ele vai para a IA e escolhe a embalagem.
   const ramo = nichoDoProduto(nomeProduto) || nichoDoSegmento(segmento) || nichoDoSegmento(nomeProduto);
@@ -229,11 +235,15 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar }) {
   // Nome mais específico que a receita da biblioteca ("de carne seca" x
   // carne moída): a IA monta a certa; se falhar, fica a da biblioteca.
   if ((!receita || !receitaCobreNome(nomeProduto, receita)) && normTexto(nomeProduto).replace(/[^a-z]/g, '').length >= 2) {
-    const chave = `${normTexto(nomeProduto)}|${ramo || ''}`;
+    const chave = `${normTexto(nomeProduto)}|${ramo || ''}|${normTexto(descricao)}`;
     let ia = cacheIA.get(chave) || null;
     if (!ia) {
-      ia = await pedirReceitaIA(invocar, String(nomeProduto || '').trim().slice(0, 80), ramo);
+      ia = await pedirReceitaIA(invocar, String(nomeProduto || '').trim().slice(0, 80), ramo, descricao);
       if (ia) cacheIA.set(chave, ia);
+    }
+    // A IA não sabe o que é: sem receita de outro ramo; a tela pede a descrição.
+    if (ia?.desconhecido) {
+      return { fonte: 'desconhecido', desconhecido: true, porcao: (PORCAO_POR_NICHO[nicho] || [['unidade', 'unidades']])[0], rende: 1, itens: [], nicho, parecida: null, conta: precosConta, tipo: null };
     }
     if (ia) {
       tipoIA = ia.tipo === 'base' || ia.tipo === 'produto' ? ia.tipo : null;

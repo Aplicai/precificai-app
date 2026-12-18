@@ -110,9 +110,10 @@ test('telas passam o preço do balcão (contas do mês em R$) para as contas do 
   assert.match(lote, /calcSugestaoDeliveryCompleta\(\{[^}]*precoBalcao: prod\.precoVendaBalcao/);
   assert.match(lote, /calcPrecoMesmoLucroReais\(\{[^}]*precoBalcao: prod\.precoVendaBalcao/);
   const sim = fonte('src/screens/SimulacaoProdutoScreen.js');
-  assert.match(sim, /calcSugestaoDeliveryCompleta\(\{[^}]*precoBalcao \}/);
-  assert.match(sim, /calcPrecoMesmoLucroReais\(\{[^}]*precoBalcao \}/);
-  assert.match(sim, /calcLucroDeliveryLiquido\(\{[^}]*precoBalcao: precoBalcaoNum/);
+  // Rodada 5 (H40): a janela usa simularPrecoNaPlataforma, que repassa o
+  // precoBalcao às três contas (sugerido, mesmo lucro, lucro do preço digitado).
+  assert.match(sim, /simularPrecoNaPlataforma\(\{[^}]*precoBalcao, plat/);
+  assert.match(sim, /simularPrecoNaPlataforma\(\{[^}]*precoBalcao: precoBalcaoNum/);
   const precos = fonte('src/screens/DeliveryPrecosScreen.js');
   assert.equal((precos.match(/calcLucroDeliveryLiquido\(\{[^}]*precoBalcao: precoVenda/g) || []).length, 2);
   assert.match(precos, /calcSugestaoDeliveryCompleta\(\{[^}]*precoBalcao \}/);

@@ -262,7 +262,7 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
               accessibilityRole="button"
               accessibilityLabel={`Modo ${opt.l}`}
             >
-              <Icon name={opt.icon === 'plus-minus' ? 'repeat' : opt.icon} size={14} color={modo === opt.v ? colors.primary : colors.textSecondary} />
+              <Icon name={opt.icon} size={14} color={modo === opt.v ? colors.primary : colors.textSecondary} />
               <Text style={[styles.toggleText, modo === opt.v && styles.toggleTextActive, { marginLeft: 4 }]}>{opt.l}</Text>
             </TouchableOpacity>
           ))}

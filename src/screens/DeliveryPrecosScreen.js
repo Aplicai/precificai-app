@@ -2,7 +2,6 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
-import { Feather } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
@@ -658,7 +657,7 @@ export default function DeliveryPrecosScreen() {
               accessibilityRole="button"
               accessibilityLabel="Ver como o preço sugerido foi calculado"
             >
-              <Text style={styles.priceStackLabel}>Sugerido <Feather name="info" size={11} color={colors.primary} />:</Text>
+              <Text style={styles.priceStackLabel}>Sugerido:</Text>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.priceStackValue}>
                   {precoSugerido === null ? '—' : formatCurrency(precoSugerido)}
@@ -698,7 +697,7 @@ export default function DeliveryPrecosScreen() {
               accessibilityRole="button"
               accessibilityLabel="Ver como o preço sugerido foi calculado"
             >
-              <Text style={styles.priceLabel}>Sugerido <Feather name="info" size={11} color={colors.primary} /></Text>
+              <Text style={styles.priceLabel}>Sugerido</Text>
               <Text style={styles.priceValue}>
                 {precoSugerido === null ? '—' : formatCurrency(precoSugerido)}
               </Text>

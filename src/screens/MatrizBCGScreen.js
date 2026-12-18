@@ -477,7 +477,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
     const groups = {};
     prods.forEach(p => {
-      const catName = p.isCombo ? 'Combos Delivery' : (catMap[p.categoria_id] || 'Sem categoria');
+      const catName = p.isCombo ? 'Combos' : (catMap[p.categoria_id] || 'Sem categoria');
       if (!groups[catName]) groups[catName] = [];
       groups[catName].push(p);
     });
@@ -486,8 +486,8 @@ export default function MatrizBCGScreen({ navigation }) {
     const sortedKeys = Object.keys(groups).sort((a, b) => {
       if (a === 'Sem categoria') return 1;
       if (b === 'Sem categoria') return -1;
-      if (a === 'Combos Delivery') return 1;
-      if (b === 'Combos Delivery') return -1;
+      if (a === 'Combos') return 1;
+      if (b === 'Combos') return -1;
       return a.localeCompare(b);
     });
 
@@ -549,17 +549,15 @@ export default function MatrizBCGScreen({ navigation }) {
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {/* Sprint 1 Q4 — "Ranking de Produtos" no header (linguagem clara). */}
-          <Text style={styles.title}>Ranking de Produtos</Text>
+          {/* Rodada 5 (H41): o título já está na barra; aqui fica só a frase. */}
+          <Text style={[styles.subtitle, { marginTop: 0, flexShrink: 1 }]}>
+            Com base nas vendas do mês passado, que já fechou.
+          </Text>
           <InfoTooltip
             title="Como funciona?"
             text={'Separa seus produtos em grupos olhando duas coisas: quanto cada um vendeu no mês passado e quanto sobra dele depois de pagar os ingredientes e a embalagem, comparado com os outros produtos seus.\n\nEstrelas vendem muito e sobram bem; Mina de ouro vende muito mas sobra pouco; Apostas sobram bem mas vendem pouco; Repensar vende pouco e sobra pouco.'}
           />
         </View>
-        {/* Área 9 — texto compactado pra caber em 1 linha no mobile. Detalhe completo
-            fica no InfoTooltip acima ("Como funciona?"). */}
-        <Text style={styles.subtitle}>
-          Com base nas vendas do mês passado, que já fechou.
-        </Text>
       </View>
 
       {/* Sales CTA - always visible when not editing */}
@@ -634,23 +632,25 @@ export default function MatrizBCGScreen({ navigation }) {
                 {group.products.map((p) => {
                   const prevQty = prevVendasMap[p.id] || 0;
                   return (
+                    // Rodada 5 (H41): uma linha por produto, campo na frente do nome.
                     <View key={p.id} style={[styles.vendasCard, isDesktop && styles.vendasCardDesktop]}>
-                      <Text style={styles.vendasCardName} numberOfLines={1}>{p.nome}</Text>
-                      {prevQty > 0 && (
-                        <Text style={styles.vendasCardPrev}>
-                          {prevMonthName.charAt(0).toUpperCase() + prevMonthName.slice(1)}: {prevQty}
-                        </Text>
-                      )}
-                      <View style={styles.vendasCardInputRow}>
-                        <TextInput
-                          style={[styles.vendaInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
-                          value={String(vendasMap[p.id] || '')}
-                          onChangeText={(v) => handleVendaChange(p.id, v)}
-                          keyboardType="numeric"
-                          placeholder={prevQty > 0 ? String(prevQty) : '0'}
-                          placeholderTextColor={colors.placeholder}
-                        />
-                        <Text style={styles.vendasCardUnit}>un</Text>
+                      <TextInput
+                        style={[styles.vendaInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
+                        value={String(vendasMap[p.id] || '')}
+                        onChangeText={(v) => handleVendaChange(p.id, v)}
+                        keyboardType="numeric"
+                        placeholder={prevQty > 0 ? String(prevQty) : '0'}
+                        placeholderTextColor={colors.placeholder}
+                        accessibilityLabel={`Unidades de ${p.nome} vendidas`}
+                      />
+                      <Text style={styles.vendasCardUnit}>un</Text>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.vendasCardName} numberOfLines={1}>{p.nome}</Text>
+                        {prevQty > 0 && (
+                          <Text style={styles.vendasCardPrev} numberOfLines={1}>
+                            {prevMonthName.charAt(0).toUpperCase() + prevMonthName.slice(1)}: {prevQty}
+                          </Text>
+                        )}
                       </View>
                     </View>
                   );
@@ -734,8 +734,8 @@ export default function MatrizBCGScreen({ navigation }) {
               <View style={styles.mobileSortRow}>
                 <Text style={styles.mobileSortLabel}>Ordenar:</Text>
                 {[
-                  { key: 'classificacao', label: 'Classe' },
-                  { key: 'margem', label: 'Margem' },
+                  { key: 'classificacao', label: 'Grupo' },
+                  { key: 'margem', label: 'Lucro' },
                   { key: 'vendas', label: 'Vendas' },
                   { key: 'nome', label: 'Nome' },
                 ].map(opt => {
@@ -1033,7 +1033,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flex: 1, marginRight: spacing.sm },
   title: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 14, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 4, lineHeight: 21 },
+  subtitle: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 4, lineHeight: 19 },
 
   // Update banner
   updateBanner: {
@@ -1045,8 +1045,8 @@ const styles = StyleSheet.create({
 
   // Vendas section
   vendasSection: {
-    backgroundColor: colors.surface, borderRadius: borderRadius.lg,
-    padding: spacing.md, marginBottom: spacing.md,
+    backgroundColor: colors.surface, borderRadius: 12,
+    padding: 12, marginBottom: spacing.md,
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 1,
   },
   vendasHeaderRow: {
@@ -1077,25 +1077,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1,
   },
   vendasGrid: {
-    flexDirection: 'column', gap: spacing.xs,
+    flexDirection: 'column', gap: 0,
   },
   vendasGridDesktop: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
   },
   vendasCard: {
-    backgroundColor: colors.background, borderRadius: borderRadius.md,
-    padding: spacing.sm, borderWidth: 1, borderColor: colors.border + '60',
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
+    paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
   vendasCardDesktop: {
     width: '32%',
   },
   vendasCardName: {
-    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
-    marginBottom: 4,
+    fontSize: 14, fontFamily: fontFamily.regular, color: colors.text,
   },
   vendasCardPrev: {
-    fontSize: 11, fontFamily: fontFamily.regular, color: colors.disabled,
-    marginBottom: 4,
+    fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary,
   },
   vendasCardInputRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -1127,7 +1125,7 @@ const styles = StyleSheet.create({
   vendaInputWrap: { width: 80, alignItems: 'center' },
   // Android: padding vertical padrão cortava o número com 34 dp → 40 + sem padding.
   vendaInput: {
-    width: 64, height: 40, borderWidth: 1, borderColor: colors.border,
+    width: 60, height: 36, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
     fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,

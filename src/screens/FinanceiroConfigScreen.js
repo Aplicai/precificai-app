@@ -76,13 +76,19 @@ const SUGESTOES_FIXAS = [
 const SUGESTOES_VARIAVEIS = [
   // Dono (10/09): PIX é coberto pela regra da maquininha (uma taxa só, a maior) — sai das sugestões.
   'Impostos (Simples)', 'Taxa maquininha',
-  'Comissão vendedores', 'Comissão garçom', 'Taxa marketplace',
+  'Comissão vendedores', 'Comissão garçom', 'Taxa do app de delivery',
   'Gorjeta', 'Devoluções', 'Bonificações', 'Royalties', 'Taxa antecipação cartão',
   'Imposto sobre serviço', 'ICMS', 'Contribuição sindical',
 ];
 
 // Detecta taxa de cartão/maquininha por nome — usado pra permitir SÓ UMA (crédito
 // e débito separados somariam no markup e o preço sairia errado).
+// Rodada 5 (H07): "15%" e não "15,0%"; só mostra a casa decimal quando existe.
+const pctCurto = (v) => {
+  const x = Math.round((Number(v) || 0) * 1000) / 10;
+  return formatPercentBR(x, Number.isInteger(x) ? 0 : 1);
+};
+
 const ehTaxaCartao = (s) => /maquin|cart[aã]o|cr[eé]dito|d[eé]bito/i.test(String(s || ''));
 
 export default function FinanceiroConfigScreen() {
@@ -756,6 +762,9 @@ export default function FinanceiroConfigScreen() {
   const perdasPerc = finEstado && finEstado.perdas != null ? Math.max(0, Number(finEstado.perdas) || 0)
     : Number.isFinite(perdasPercRaw) && perdasPercRaw > 0 ? perdasPercRaw / 100 : 0;
   const markupDisplay = markupValido ? formatMarkup(markup * (1 + perdasPerc)) : MARKUP_NAO_FECHA;
+  // Rodada 5 (H07/H08/H16): sem "multiplicador"; frase com o número de vezes.
+  const vezesCusto = markupValido ? (markup * (1 + perdasPerc)).toFixed(1).replace('.', ',') : null;
+  const fraseVezes = vezesCusto ? `Seu preço fica cerca de ${vezesCusto} vezes o custo dos ingredientes.` : MARKUP_NAO_FECHA;
 
   // Custos por venda que não são taxa do cartão/Pix nem imposto (esses têm caixa própria).
   const outrosVariaveis = despesasVariaveis.filter((d) => !categoriaVariavel(d.descricao));
@@ -791,7 +800,7 @@ export default function FinanceiroConfigScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[s.summaryTitle, { marginBottom: 0 }]}>Seu resumo</Text>
               {markupValido && !resumoAberto && (
-                <Text style={s.summaryHeaderHint}>Seu preço = ingredientes x {markupDisplay}</Text>
+                <Text style={s.summaryHeaderHint}>{fraseVezes}</Text>
               )}
             </View>
             <Icon name={resumoAberto ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
@@ -801,42 +810,15 @@ export default function FinanceiroConfigScreen() {
         )}
 
         {mostrarDetalhe && (<>
-        {/* KPI Cards */}
-        <View style={s.kpiRow}>
-          <View style={s.kpiCard}>
-            <Text style={[s.kpiValue, !markupValido && s.kpiValueNaoFecha]}>{markupDisplay}</Text>
-            <View style={s.kpiLabelRow}>
-              <Text style={s.kpiLabel}>Multiplicador do custo</Text>
-              <InfoTooltip
-                title="Como o mark-up é calculado"
-                text={'Quantas vezes o custo dos ingredientes vira preço de venda (o mark-up).\n\nConta: (1 + perdas %) / (1 - custos do mês % - custos por venda % - margem de lucro %).\n\nPreço de venda = custo dos ingredientes x multiplicador.'}
-              />
-            </View>
-          </View>
-          <View style={s.kpiCard}>
-            <Text style={s.kpiValue}>{totalFixas > 0 && !(faturamentoMedio > 0) ? '-' : formatPercent(despFixasPerc)}</Text>
-            <Text style={s.kpiLabel}>{totalFixas > 0 && !(faturamentoMedio > 0) ? 'Custos do mês · falta quanto você vende' : 'Custos do mês (com seu salário)'}</Text>
-          </View>
+        {/* Rodada 5 (H08): no lugar dos 4 números com %, uma frase e a barra
+            "Do que é feito seu preço" (de cada R$ 100). */}
+        <View style={s.vezesRow}>
+          <Text style={[s.vezesText, !markupValido && { color: colors.error }]}>{fraseVezes}</Text>
+          <InfoTooltip
+            title="De onde vem esse número"
+            text={'Seu preço paga os ingredientes, as perdas, as contas do mês (com o seu salário), as taxas de cada venda e o lucro do negócio.\n\nPor isso ele fica algumas vezes maior que o custo dos ingredientes.'}
+          />
         </View>
-        <View style={s.kpiRow}>
-          <View style={s.kpiCard}>
-            <Text style={s.kpiValue}>{formatPercent(totalVariaveis)}</Text>
-            <Text style={s.kpiLabel}>Custos por venda</Text>
-          </View>
-          <View style={s.kpiCard}>
-            <Text style={[s.kpiValue, custoMaxPerc < 0.2 && { color: colors.error }]}>
-              {formatPercent(custoMaxPerc)}
-            </Text>
-            <View style={s.kpiLabelRow}>
-              <Text style={[s.kpiLabel, { flexShrink: 1 }]}>Gasto máximo com ingredientes</Text>
-              <InfoTooltip
-                title="Como o gasto máximo com ingredientes é calculado"
-                text={'Gasto máximo com ingredientes = 100% - custos fixos % - custos por venda % - margem de lucro %.\n\nÉ o máximo que os ingredientes podem pesar no preço sem comer o lucro.'}
-              />
-            </View>
-          </View>
-        </View>
-
         {/* APP-34 — Card "Saúde dos custos fixos" com cores dinâmicas verde/amarelo/vermelho */}
         {(() => {
           if (!(faturamentoMedio > 0)) {
@@ -888,7 +870,7 @@ export default function FinanceiroConfigScreen() {
         {/* Composition bar */}
         {total > 0 && (
           <View style={s.compositionSection}>
-            <Text style={s.compositionTitle}>Do que é feito seu preço</Text>
+            <Text style={s.compositionTitle}>De cada R$ 100 que você vende</Text>
             <View style={s.stackedBar}>
               {slices.map((sl, i) => (
                 <View key={i} style={{
@@ -907,7 +889,7 @@ export default function FinanceiroConfigScreen() {
                 <View key={i} style={s.legendItem}>
                   <View style={[s.legendDot, { backgroundColor: sl.color }]} />
                   <Text style={s.legendLabel}>{sl.label}</Text>
-                  <Text style={[s.legendValue, { color: sl.color }]}>{formatPercentBR(sl.value * 100, 1)}</Text>
+                  <Text style={s.legendValue}>R$ {Math.round(sl.value * 100)}</Text>
                 </View>
               ))}
             </View>
@@ -941,7 +923,7 @@ export default function FinanceiroConfigScreen() {
       <View style={s.markupPreview}>
         <Icon name="zap" size={13} color={colors.accent} />
         <Text style={s.markupPreviewText}>
-          {markupValido ? 'Multiplicador do custo: ' : ''}<Text style={{ fontWeight: '800', color: markupValido ? colors.primary : colors.error }}>{markupDisplay}</Text>
+          <Text style={{ color: markupValido ? colors.text : colors.error }}>{fraseVezes}</Text>
         </Text>
       </View>
     );
@@ -1635,7 +1617,7 @@ export default function FinanceiroConfigScreen() {
     const pr = partes?.perdasProducao;
     const dp = partes?.perdasDepois;
     if (pr == null && dp == null) return 'Toque para responder';
-    return `Na produção ${formatPercentBR((pr || 0) * 100, 1)} · depois de pronto ${formatPercentBR((dp || 0) * 100, 1)}`;
+    return `Na produção ${pctCurto(pr)}, depois de pronto ${pctCurto(dp)}`;
   }
 
   function renderImpostoBody() {
@@ -2020,7 +2002,7 @@ export default function FinanceiroConfigScreen() {
         {secao('outros', {
           icone: 'percent', cor: colors.purple,
           titulo: 'Outros custos por venda',
-          resumo: outrosVariaveis.length ? `${formatPercentBR(totalOutrosVar * 100, 1)} de cada venda` : 'Comissão, marketplace...',
+          resumo: outrosVariaveis.length ? `${pctCurto(totalOutrosVar)} de cada venda` : 'Comissão e taxa do app de delivery',
         }, () => (
           <View>
             <Text style={s.stepSubtitle}>O que mais sai de cada venda além da maquininha e do imposto, como a comissão de quem vende para você ou a taxa do iFood.</Text>
@@ -2033,7 +2015,7 @@ export default function FinanceiroConfigScreen() {
         {secao('lucro', {
           icone: 'award', cor: colors.success,
           titulo: 'Lucro do negócio',
-          resumo: lucroPerc > 0 ? `${formatPercentBR(lucroPerc * 100, 1)} de cada venda, além do seu salário` : 'Falta preencher',
+          resumo: lucroPerc > 0 ? `${pctCurto(lucroPerc)} de cada venda, além do seu salário` : 'Falta preencher',
           pendente: !(lucroPerc > 0),
         }, () => (
           <View>
@@ -2361,8 +2343,8 @@ const s = StyleSheet.create({
 
   // APP-34 — card "Saúde dos custos fixos"
   saudeBox: {
-    marginTop: spacing.md,
-    padding: spacing.md,
+    marginTop: spacing.sm + 2,
+    padding: 12,
     borderRadius: radius.md,
     borderLeftWidth: 3,
     borderLeftColor: colors.textSecondary,
@@ -2375,8 +2357,8 @@ const s = StyleSheet.create({
     color: colors.text,
   },
   saudeBoxStatus: {
-    fontSize: fonts.regular, fontFamily: fontFamily.semiBold,
-    marginTop: spacing.xs,
+    fontSize: 14, fontFamily: fontFamily.semiBold,
+    marginTop: 2,
   },
   saudeBoxExplain: {
     fontSize: 13, color: colors.textSecondary,
@@ -2468,10 +2450,10 @@ const s = StyleSheet.create({
   // Summary Panel — refinamento visual 09/09: sem sombra, borda 1px (regra: sombra só em modal/FAB).
   summaryPanel: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
+    padding: 12,
     marginBottom: spacing.md,
   },
   summaryPanelDesktop: {
@@ -2487,6 +2469,8 @@ const s = StyleSheet.create({
   },
   summaryHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   summaryHeaderHint: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  vezesRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  vezesText: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.text },
   kpiRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -2717,7 +2701,8 @@ const s = StyleSheet.create({
     borderRadius: compact.radius,
     minHeight: compact.inputHeight,
     paddingHorizontal: spacing.md,
-    alignSelf: 'flex-start',
+    // Rodada 5 (H09/H16): caixa do valor centralizada na linha.
+    alignSelf: 'center',
     minWidth: 140,
     marginBottom: spacing.md,
   },

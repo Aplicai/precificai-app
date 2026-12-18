@@ -85,8 +85,9 @@ test('Mesmo lucro com embalagem de delivery é maior que sem ela (diferença = e
 
 test('popup (SimulacaoProduto) e tabela (SimuladorLote) passam o custo no delivery ao Mesmo lucro', () => {
   const popup = fonte('src/screens/SimulacaoProdutoScreen.js');
-  assert.match(popup, /calcPrecoMesmoLucroReais\(\{ cmv: cmvDelivery,/);
-  assert.match(popup, /calcSugestaoDeliveryCompleta\(\{ cmv: cmvDelivery,/);
+  // Rodada 5: as duas contas vêm de simularPrecoNaPlataforma (cmv do balcão +
+  // cmvDelivery; ver deliverySimulacaoJanela.test.mjs).
+  assert.match(popup, /simularPrecoNaPlataforma\(\{ cmv, cmvDelivery,/);
   assert.match(popup, /embalagemDeliveryDoProduto\(prod,/);
   const tabela = fonte('src/screens/SimuladorLoteScreen.js');
   assert.match(tabela, /cmv: prod\.cmvDelivery,\s*lucroAlvoReais/);

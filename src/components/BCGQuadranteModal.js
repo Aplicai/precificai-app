@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   },
   emoji: { fontSize: 28 },
   title: {
-    fontSize: fonts.medium,
+    fontSize: 15,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
   },
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
 
   // Close button
   closeBtn: {
-    paddingVertical: 12,
+    paddingVertical: 9,
     borderRadius: borderRadius.md,
     alignItems: 'center',
     marginTop: spacing.xs,
@@ -344,6 +344,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: fontFamily.bold,
     fontWeight: '700',
-    fontSize: fonts.regular,
+    fontSize: 14,
   },
 });

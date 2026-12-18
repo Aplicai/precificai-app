@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Alert, Platform, TextInput } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import UndoToast from '../components/UndoToast';
 import useUndoableDelete from '../hooks/useUndoableDelete';
@@ -16,7 +15,7 @@ import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
 import { buildContextoFinanceiro, embalagemDeliveryDoProduto, parseEmbalagensDelivery, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
 import ScreenInModal from '../components/ScreenInModal';
@@ -1005,9 +1004,15 @@ export default function DeliveryCombosScreen() {
     if (counts.embalagem) subtitleParts.push(`${counts.embalagem} ${counts.embalagem === 1 ? 'embalagem' : 'embalagens'}`);
     // Auditoria 2026-09-09 (item f): a tela precisa mostrar "o número de itens"
     // no card — antes `itemCount` era calculado e nunca usado (dead code).
+    // Rodada 5 (H32): "3 unidades" quando o combo é só de produtos (2 brigadeiros
+    // + 1 beijinho), em vez de "2 itens · 2 produtos".
+    const soProdutos = itemCount > 0 && itens.every(it => it.tipo === 'produto' || it.tipo === 'delivery_produto');
+    const unidadesCombo = itens.reduce((a, it) => a + (safeNum(it.quantidade) || 0), 0);
     const subtitle = itemCount === 0
       ? 'Combo vazio'
-      : `${itemCount} ${itemCount === 1 ? 'item' : 'itens'} · ${subtitleParts.join(' · ')}`;
+      : soProdutos && unidadesCombo > 0
+        ? `${formatNumberBR(unidadesCombo, Number.isInteger(unidadesCombo) ? 0 : 1)} ${unidadesCombo === 1 ? 'unidade' : 'unidades'}`
+        : subtitleParts.join(', ');
 
     return (
       <TouchableOpacity
@@ -1037,28 +1042,15 @@ export default function DeliveryCombosScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* D-30: métricas alinhadas com card de produto (CMV / Sugerido / Lucro Líquido / Margem Líq.) */}
+        {/* Rodada 5 (H32): sem tabela de 4 colunas em caixa alta; uma linha
+            com preço e custo e o lucro em verde. */}
         <View style={styles.comboCardV2Metrics}>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Custo dos itens</Text>
-            <Text style={styles.comboCardV2MetricValue}>{formatCurrency(custoC)}</Text>
-          </View>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Preço de Venda</Text>
-            <Text style={[styles.comboCardV2MetricValue, { fontWeight: '700', color: colors.primary }]}>{formatCurrency(precoV)}</Text>
-          </View>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Lucro Líquido</Text>
-            <Text style={[styles.comboCardV2MetricValue, { color: lucro >= 0 ? colors.success : colors.error }]}>{formatCurrency(lucro)}</Text>
-          </View>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Margem Líq.</Text>
-            <View style={[styles.comboCardV2Badge, { backgroundColor: margemColor + '15' }]}>
-              <Text style={[styles.comboCardV2BadgeText, { color: margemColor }]}>
-                {precoV > 0 ? formatPercentBR(margem, 1) : '—'}
-              </Text>
-            </View>
-          </View>
+          <Text style={styles.comboLinhaTexto} numberOfLines={1}>
+            Vende por <Text style={styles.comboLinhaForte}>{formatCurrency(precoV)}</Text>, custa {formatCurrency(custoC)}
+          </Text>
+          <Text style={[styles.comboLinhaLucro, { color: lucro >= 0 ? colors.primary : colors.error }]}>
+            {precoV > 0 ? (lucro >= 0 ? `lucro ${formatCurrency(lucro)}` : `perde ${formatCurrency(Math.abs(lucro))}`) : 'sem preço'}
+          </Text>
         </View>
       </TouchableOpacity>
     );
@@ -1117,26 +1109,12 @@ export default function DeliveryCombosScreen() {
           </TouchableOpacity>
         </View>
         <View style={styles.comboCardV2Metrics}>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Custo dos itens</Text>
-            <Text style={styles.comboCardV2MetricValue}>{formatCurrency(custoC)}</Text>
-          </View>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Preço</Text>
-            <Text style={[styles.comboCardV2MetricValue, { fontWeight: '700' }]}>{formatCurrency(precoV)}</Text>
-          </View>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Lucro/un</Text>
-            <Text style={[styles.comboCardV2MetricValue, { color: lucro >= 0 ? colors.success : colors.error }]}>{formatCurrency(lucro)}</Text>
-          </View>
-          <View style={styles.comboCardV2Metric}>
-            <Text style={styles.comboCardV2MetricLabel}>Margem</Text>
-            <View style={[styles.comboCardV2Badge, { backgroundColor: margemColor + '15' }]}>
-              <Text style={[styles.comboCardV2BadgeText, { color: margemColor }]}>
-                {precoV > 0 ? formatPercentBR(margem, 1) : '—'}
-              </Text>
-            </View>
-          </View>
+          <Text style={styles.comboLinhaTexto} numberOfLines={1}>
+            Vende por <Text style={styles.comboLinhaForte}>{formatCurrency(precoV)}</Text>, custa {formatCurrency(custoC)}
+          </Text>
+          <Text style={[styles.comboLinhaLucro, { color: lucro >= 0 ? colors.primary : colors.error }]}>
+            {precoV > 0 ? (lucro >= 0 ? `lucro ${formatCurrency(lucro)}` : `perde ${formatCurrency(Math.abs(lucro))}`) : 'sem preço'}
+          </Text>
         </View>
       </TouchableOpacity>
     );
@@ -1162,12 +1140,12 @@ export default function DeliveryCombosScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.screenHeaderTitle}>Combos / Kits</Text>
+              <Text style={styles.screenHeaderTitle}>Combos e kits</Text>
             </View>
             <Text style={styles.screenHeaderSubtitle} numberOfLines={1}>
               {totalCombos === 0
-                ? 'Pacotes de produtos vendidos juntos'
-                : `${totalCombos} ${totalCombos === 1 ? 'combo cadastrado' : 'combos cadastrados'}${totalLucroPotencial > 0 ? ` · ${formatCurrency(totalLucroPotencial)} de lucro potencial/un` : ''}`}
+                ? 'Produtos vendidos juntos, como uma caixinha com 4 brigadeiros'
+                : `${totalCombos} ${totalCombos === 1 ? 'combo' : 'combos'}`}
             </Text>
           </View>
         </View>
@@ -1399,24 +1377,21 @@ export default function DeliveryCombosScreen() {
 
               {novoCombo.itens.length > 0 && (
                 <View style={styles.comboResumo}>
+                  {/* Rodada 5 (H30/H31): "lucro do combo" explicado numa frase,
+                      sem "sobra líquida" nem "margem líq.". */}
                   <View style={styles.comboResumoHeader}>
-                    <Icon name="trending-up" size={14} color={colors.primary} />
-                    <Text style={styles.comboResumoTitle}>Sobra por combo</Text>
+                    <Text style={styles.comboResumoTitle}>Lucro do combo</Text>
+                    <Text style={[styles.comboResumoValor, { color: lucroCombo >= 0 ? colors.primary : colors.error }]}>
+                      {precoVendaModal > 0 ? formatCurrency(lucroCombo) : '\u2014'}
+                    </Text>
                   </View>
-                  <View style={styles.comboResumoGrid}>
-                    <View style={styles.comboResumoCell}>
-                      <Text style={styles.comboResumoCellLabel}>Sobra líquida</Text>
-                      <Text style={[styles.comboResumoCellValue, { color: lucroCombo >= 0 ? colors.primary : colors.error }]}>{formatCurrency(lucroCombo)}</Text>
-                    </View>
-                    <View style={styles.comboResumoCell}>
-                      <Text style={styles.comboResumoCellLabel}>Margem líq.</Text>
-                      <Text style={[styles.comboResumoCellValue, {
-                        color: corMargemCombo(margemModal, contextoFin.lucroPerc)
-                      }]}>
-                        {precoVendaModal > 0 ? formatPercentBR(margemModal, 1) : '\u2014'}
-                      </Text>
-                    </View>
-                  </View>
+                  <Text style={styles.comboResumoFrase}>
+                    {!(precoVendaModal > 0)
+                      ? 'Coloque o preço de venda para ver quanto sobra para você em cada combo.'
+                      : lucroCombo >= 0
+                        ? `Vendendo por ${formatCurrency(precoVendaModal)}, você ganha ${formatCurrency(lucroCombo)} em cada combo, depois de pagar ingredientes, contas e taxas.`
+                        : `Vendendo por ${formatCurrency(precoVendaModal)}, você perde ${formatCurrency(Math.abs(lucroCombo))} em cada combo depois de pagar ingredientes, contas e taxas.`}
+                  </Text>
                   {mostrarEconomia && (
                     <Text style={styles.comboEconomiaText}>
                       Cliente economiza {formatCurrency(economiaCombo.valor)} ({(economiaCombo.percentual * 100).toFixed(0)}%) comprando o combo em vez dos produtos separados
@@ -1429,7 +1404,7 @@ export default function DeliveryCombosScreen() {
                     {(custoProdutos > 0 || custoInsumos > 0) && custoPreparosCombo > 0 && <Text style={styles.comboResumoBreakdownSep}>{'\u00B7'}</Text>}
                     {custoPreparosCombo > 0 && <Text style={styles.comboResumoBreakdownItem}>Receitas base {formatCurrency(custoPreparosCombo)}</Text>}
                     {(custoProdutos > 0 || custoInsumos > 0 || custoPreparosCombo > 0) && custoEmbalagensCombo > 0 && <Text style={styles.comboResumoBreakdownSep}>{'\u00B7'}</Text>}
-                    {custoEmbalagensCombo > 0 && <Text style={styles.comboResumoBreakdownItem}>Emb. {formatCurrency(custoEmbalagensCombo)}</Text>}
+                    {custoEmbalagensCombo > 0 && <Text style={styles.comboResumoBreakdownItem}>Embalagens {formatCurrency(custoEmbalagensCombo)}</Text>}
                   </View>
                 </View>
               )}
@@ -1597,14 +1572,14 @@ export default function DeliveryCombosScreen() {
                         style={{
                           flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
                           borderWidth: 1, borderColor: colors.primary + '60', borderStyle: 'dashed',
-                          borderRadius: borderRadius.sm, padding: spacing.sm + 2, marginBottom: spacing.sm,
+                          borderRadius: borderRadius.sm, height: 36, paddingHorizontal: spacing.sm, marginBottom: spacing.sm,
                         }}
                         onPress={() => { setBuscaEmbDelivery(''); setEmbDeliveryAberto(true); }}
                         accessibilityRole="button"
                         accessibilityLabel="Adicionar embalagens do delivery ao combo"
                       >
                         <Icon name="plus" size={14} color={colors.primary} />
-                        <Text style={{ fontSize: fonts.regular, color: colors.primary, fontFamily: fontFamily.semiBold }}>
+                        <Text style={{ fontSize: 13, color: colors.primary, fontFamily: fontFamily.semiBold }}>
                           {linhas.length > 0 ? 'Adicionar mais embalagens' : 'Adicionar embalagens'}
                         </Text>
                       </TouchableOpacity>
@@ -1717,7 +1692,7 @@ export default function DeliveryCombosScreen() {
                 {[
                   { key: 'todos', label: 'Tudo', icon: 'grid' },
                   { key: 'produto', label: 'Produtos', icon: 'tag' },
-                  { key: 'preparo', label: 'Receitas base', icon: 'pot-steam-outline', material: true },
+                  { key: 'preparo', label: 'Receitas base', icon: 'pot' },
                   { key: 'materia_prima', label: 'Ingredientes', icon: 'shopping-bag' },
                   { key: 'embalagem', label: 'Embalagens', icon: 'package' },
                 ].map(opt => {
@@ -1732,11 +1707,7 @@ export default function DeliveryCombosScreen() {
                       accessibilityState={{ selected: isActive }}
                       accessibilityLabel={opt.label}
                     >
-                      {opt.material ? (
-                        <MaterialCommunityIcons name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
-                      ) : (
-                        <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
-                      )}
+                      <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} duotone={!isActive} style={{ marginRight: 4 }} />
                       <Text style={[styles.tipoFilterChipText, isActive && styles.tipoFilterChipTextActive]}>{opt.label}</Text>
                     </TouchableOpacity>
                   );
@@ -2051,8 +2022,9 @@ const styles = StyleSheet.create({
   // Sessão 28.8 — Cards de combo V2 (informativos com 4 métricas)
   comboCardV2: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     marginHorizontal: layout.screenX,
     marginBottom: spacing.sm,
     borderWidth: 1,
@@ -2079,18 +2051,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
+    marginBottom: 6,
   },
   comboCardV2Icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
   comboCardV2Nome: {
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,
@@ -2108,11 +2080,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  comboLinhaTexto: { flex: 1, fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  comboLinhaForte: { color: colors.text, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  comboLinhaLucro: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   comboCardV2Metrics: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.sm,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
@@ -2774,22 +2749,25 @@ const styles = StyleSheet.create({
 
   // Combo Resumo de Custos (full cost report card)
   comboResumo: {
-    backgroundColor: colors.primary + '06',
-    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary + '0F',
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.primary + '20',
-    padding: spacing.md,
-    marginTop: spacing.md,
+    padding: 12,
+    marginTop: spacing.sm,
     marginBottom: spacing.sm,
   },
   comboResumoHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 6,
-    marginBottom: spacing.sm,
+    marginBottom: 4,
   },
+  comboResumoValor: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700' },
+  comboResumoFrase: { fontSize: 13, lineHeight: 19, color: colors.text, fontFamily: fontFamily.regular },
   comboResumoTitle: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.text,
     fontFamily: fontFamily.bold,

@@ -2,22 +2,49 @@
  * Confete (onboarding v2): peças coloridas caindo, só com Animated + View
  * (funciona no web e no nativo, sem dependência nova). Não bloqueia toques.
  * Para disparar de novo, mude a `key` ou passe `ativo` de false para true.
+ * Rodada 5 (A22/A56): leve e rápido (~1,2 s) e nada com "reduzir movimento"
+ * ligado no aparelho (useReduzirMovimento).
  */
-import React, { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+
+/** true quando o aparelho pede menos movimento (null enquanto não sabe). */
+export function useReduzirMovimento() {
+  const [reduzir, setReduzir] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    let sub = null;
+    try {
+      Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
+        .then((v) => { if (vivo) setReduzir(!!v); })
+        .catch(() => { if (vivo) setReduzir(false); });
+      sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => setReduzir(!!v));
+    } catch (_) {
+      setReduzir(false);
+    }
+    return () => { vivo = false; try { sub?.remove?.(); } catch (_) {} };
+  }, []);
+  return reduzir;
+}
+
+/** Duração total do confete (atraso máximo + queda mais longa), em ms. */
+export const DURACAO_CONFETE = 1200;
 
 const CORES = ['#00c9a7', '#e3b842', '#004d47', '#ea8262', '#72dbd3', '#f8db89', '#ffffff'];
 const NATIVO = Platform.OS !== 'web';
 
-export default function Comemoracao({ ativo = true, pecas = 46, onFim }) {
+export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim }) {
   const { width, height } = useWindowDimensions();
+  const reduzir = useReduzirMovimento();
+  // Só anima quando sabe que pode (evita um flash de confete para quem pediu menos movimento).
+  const ativo = ativoProp && reduzir === false;
   const lista = useMemo(() => Array.from({ length: pecas }, (_, i) => ({
     id: i,
     x: Math.random() * width,
     deriva: (Math.random() - 0.5) * 140,
     giro: (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540),
-    atraso: Math.random() * 450,
-    duracao: 1700 + Math.random() * 1300,
+    atraso: Math.random() * 150,
+    duracao: 800 + Math.random() * (DURACAO_CONFETE - 950),
     cor: CORES[i % CORES.length],
     largura: 6 + Math.random() * 6,
     altura: 9 + Math.random() * 8,
@@ -57,7 +84,7 @@ export default function Comemoracao({ ativo = true, pecas = 46, onFim }) {
             backgroundColor: p.cor,
             opacity: p.v.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
             transform: [
-              { translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.9] }) },
+              { translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] }) },
               { translateX: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, p.deriva] }) },
               { rotate: p.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.giro}deg`] }) },
             ],

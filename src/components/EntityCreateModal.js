@@ -27,7 +27,6 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from './Icon';
 import { useNavigation } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -1163,12 +1162,13 @@ export default function EntityCreateModal({
           })();
           return (
             <View key={`${it.tipo}-${it.id}-${index}`} style={styles.itemRow}>
+              {/* Rodada 5 (G04): uma linha só, ~52 px: nome + "R$/kg · total" à
+                  esquerda, quantidade e unidade à direita, lixeira no fim. O selo
+                  de tipo só aparece para receita base/embalagem (ingrediente é o
+                  caso comum e repetia em toda linha). */}
               <View style={styles.itemRowHeader}>
-                <View style={[styles.itemTipoBadge, { backgroundColor: badge.color + '15' }]}>
-                  <Text style={[styles.itemTipoBadgeText, { color: badge.color }]}>{badge.label}</Text>
-                </View>
                 <TouchableOpacity
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, minWidth: 0 }}
                   onPress={() => {
                     if (!navigation) return;
                     try {
@@ -1208,24 +1208,16 @@ export default function EntityCreateModal({
                   accessibilityLabel={`Editar ${it.nome}`}
                   activeOpacity={0.6}
                 >
-                  <Text style={styles.itemNome} numberOfLines={1}>{it.nome} <Feather name="edit-2" size={10} color={colors.primary} /></Text>
-                  {rateLabel && (
-                    <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }} numberOfLines={1}>
-                      {rateLabel}
-                    </Text>
-                  )}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Text style={[styles.itemNome, { flexShrink: 1 }]} numberOfLines={1}>{it.nome}</Text>
+                    <Icon name="edit-2" size={11} color={colors.primary} duotone={false} />
+                  </View>
+                  <Text style={styles.itemSubLinha} numberOfLines={1}>
+                    {it.tipo !== 'materia_prima' ? <Text style={{ color: badge.color }}>{badge.label} · </Text> : null}
+                    {rateLabel ? `${rateLabel} · ` : ''}
+                    <Text style={styles.itemCustoTotal}>{formatCurrency(total)}</Text>
+                  </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => removerItem(index)}
-                  style={styles.itemDeleteBtn}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remover ${it.nome}`}
-                >
-                  <Icon name="trash-2" size={15} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-              <View style={styles.itemRowFooter}>
                 {(() => {
                   // Fix walkthrough #1 — stepper anda 10 em 10 pra g/ml (senão
                   // 1 g nunca sai do lugar visualmente) e 1 em 1 pra un/kg/L.
@@ -1275,10 +1267,17 @@ export default function EntityCreateModal({
                     return it.unidade;
                   })()}</Text>
                 </View>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Text style={styles.itemCustoTotal}>{formatCurrency(total)}</Text>
-                </View>
+                <TouchableOpacity
+                  onPress={() => removerItem(index)}
+                  style={styles.itemDeleteBtn}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remover ${it.nome}`}
+                >
+                  <Icon name="trash-2" size={15} color={colors.textSecondary} />
+                </TouchableOpacity>
               </View>
+
             </View>
           );
         })}
@@ -1287,67 +1286,52 @@ export default function EntityCreateModal({
           <View style={styles.resumo}>
             <View style={styles.resumoHeader}>
               <Icon name="dollar-sign" size={14} color={colors.primary} />
-              <Text style={styles.resumoTitle}>Resumo de Custos</Text>
+              <Text style={styles.resumoTitle}>Para onde vai o preço</Text>
             </View>
             {isProduto ? (
               <>
-                {/* Fix walkthrough #2 — antes "Lucro/Margem" aqui (bruto, só
-                    preço − CMV) e "Lucro Líquido" na Composição (após despesas
-                    fixas/variáveis) mostravam DOIS números de "lucro"
-                    diferentes pro mesmo produto, sem deixar claro qual é qual.
-                    Agora "Sobra líquida" (o real, líquido) é o destaque
-                    grande colorido por saúde; Lucro/Margem brutos ficam
-                    secundários dentro do grid. */}
-                <View style={styles.resumoDestaque}>
-                  <Text style={styles.resumoDestaqueLabel}>Sobra líquida{usandoSugerido ? ' no sugerido' : ''}</Text>
-                  {/* Cor pela meta de margem (a mesma da lista e do Painel). */}
-                  <Text style={[styles.resumoDestaqueValue, {
-                    color: precoEfetivo > 0
-                      ? ({ acima: colors.success, medio: colors.accent, abaixo: colors.error }[classificarMargem(lucroLiquidoPercMeta, lucroAlvoEfetivo)] || colors.textSecondary)
-                      : colors.textSecondary,
-                  }]}>
-                    {!pricingPronto
-                      ? '…'
-                      : precoEfetivo > 0
-                        ? <>{formatCurrency(lucroLiquido)} <Text style={styles.resumoDestaquePerc}>({formatPercent(lucroLiquidoPerc)})</Text></>
-                        : '—'}
-                  </Text>
-                </View>
-                <View style={styles.resumoGrid}>
-                  <View style={styles.resumoCell}>
-                    <Text style={styles.resumoLabel}>Custo {tipoVenda === 'unidade' ? 'unit.' : `/${tipoVenda === 'kg' ? 'kg' : 'L'}`}</Text>
-                    <Text style={styles.resumoValue}>{formatCurrency(cmvUnitario)}</Text>
-                  </View>
-                  <View style={styles.resumoCell}>
-                    <Text style={styles.resumoLabel}>
-                      Sugerido{sugeridoSemFixos ? ' *' : ''}
-                    </Text>
-                    {!pricingPronto ? (
-                      <Text style={[styles.resumoValue, { color: colors.textSecondary }]}>{pricingConfigErro ? '—' : '…'}</Text>
-                    ) : precoSugerido > 0 ? (
-                      <Text style={[styles.resumoValue, { color: colors.textSecondary }]}>
-                        {formatCurrency(precoSugerido)}
+                {/* Rodada 5 (E09): resumo como lista simples, lido num olhar:
+                    Ingredientes / Contas do mês / Taxas / Perdas / Lucro = Preço.
+                    Sem "sobra líquida", "lucro bruto" nem "margem". */}
+                {pricingPronto && precoEfetivo > 0 ? (
+                  <View style={styles.analiseBox}>
+                    {[
+                      { k: 'ing', rotulo: custoEmbalagens > 0 ? 'Ingredientes e embalagem' : 'Ingredientes', valor: cmvUnitario },
+                      { k: 'fix', rotulo: 'Contas do mês', valor: despFixasValor },
+                      { k: 'var', rotulo: 'Taxas', valor: despVarValor },
+                      { k: 'per', rotulo: 'Perdas', valor: perdasValor },
+                    ].filter((l) => l.k === 'ing' || l.valor > 0).map((l) => (
+                      <View key={l.k} style={styles.analiseLinha}>
+                        <Text style={styles.analiseLabel}>{l.rotulo}</Text>
+                        <Text style={styles.analiseValor}>{formatCurrency(l.valor)}</Text>
+                      </View>
+                    ))}
+                    <View style={styles.analiseLinha}>
+                      <Text style={styles.analiseLabel}>{lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo'}</Text>
+                      <Text style={[styles.analiseValor, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>
+                        {formatCurrency(Math.abs(lucroLiquido))}
                       </Text>
-                    ) : (
-                      <Text style={[styles.resumoValue, { color: colors.textSecondary }]}>—</Text>
-                    )}
+                    </View>
+                    <View style={[styles.analiseLinha, styles.analiseLinhaTotal]}>
+                      <Text style={[styles.analiseLabel, styles.analiseLabelTotal]}>= Preço{usandoSugerido ? ' sugerido' : ''}</Text>
+                      <Text style={[styles.analiseValor, { color: colors.text, fontWeight: '700' }]}>{formatCurrency(precoEfetivo)}</Text>
+                    </View>
                   </View>
-                  <View style={styles.resumoCell}>
-                    <Text style={styles.resumoLabel}>Lucro bruto</Text>
-                    <Text style={[styles.resumoValue, { color: colors.textSecondary }]}>
-                      {pricingPronto && precoEfetivo > 0 ? formatCurrency(lucroUnit) : '—'}
-                    </Text>
+                ) : (
+                  <View style={styles.analiseBox}>
+                    <View style={styles.analiseLinha}>
+                      <Text style={styles.analiseLabel}>Custo {tipoVenda === 'unidade' ? 'de cada unidade' : `do ${tipoVenda === 'kg' ? 'kg' : 'litro'}`}</Text>
+                      <Text style={styles.analiseValor}>{formatCurrency(cmvUnitario)}</Text>
+                    </View>
+                    <View style={styles.analiseLinha}>
+                      <Text style={styles.analiseLabel}>Preço sugerido{sugeridoSemFixos ? ' *' : ''}</Text>
+                      <Text style={styles.analiseValor}>{!pricingPronto ? (pricingConfigErro ? '—' : '…') : precoSugerido > 0 ? formatCurrency(precoSugerido) : '—'}</Text>
+                    </View>
                   </View>
-                  <View style={styles.resumoCell}>
-                    <Text style={styles.resumoLabel}>Margem bruta</Text>
-                    <Text style={[styles.resumoValue, { color: colors.textSecondary }]}>
-                      {pricingPronto && precoEfetivo > 0 ? formatPercentBR(margem, 1) : '—'}
-                    </Text>
-                  </View>
-                </View>
+                )}
                 {pricingPronto && usandoSugerido && (
                   <Text style={[styles.analiseHintText, { flex: 0, marginTop: 4 }]}>
-                    Sem preço de venda: sobra e lucro calculados no preço sugerido. Coloque o seu preço para ver os números reais.
+                    Sem preço de venda, a conta usa o preço sugerido; coloque o seu preço para ver o lucro de verdade.
                   </Text>
                 )}
                 {!pricingPronto && (
@@ -1377,51 +1361,6 @@ export default function EntityCreateModal({
                       ? `▲ Acima do sugerido (+${formatCurrency(diffSugerido)})`
                       : `▼ Abaixo do sugerido (${formatCurrency(diffSugerido)})`}
                   </Text>
-                )}
-                {(custoInsumos > 0 || custoPreparos > 0 || custoEmbalagens > 0) && (
-                  <View style={styles.resumoBreakdown}>
-                    {custoInsumos > 0 && <Text style={styles.resumoBreakdownItem}>Ingredientes {formatCurrency(custoInsumos / divisor)}</Text>}
-                    {custoInsumos > 0 && custoPreparos > 0 && <Text style={styles.resumoBreakdownSep}>·</Text>}
-                    {custoPreparos > 0 && <Text style={styles.resumoBreakdownItem}>Receitas base {formatCurrency(custoPreparos / divisor)}</Text>}
-                    {(custoInsumos > 0 || custoPreparos > 0) && custoEmbalagens > 0 && <Text style={styles.resumoBreakdownSep}>·</Text>}
-                    {custoEmbalagens > 0 && <Text style={styles.resumoBreakdownItem}>Emb. {formatCurrency(custoEmbalagens / divisor)}</Text>}
-                  </View>
-                )}
-                {pricingPronto && precoEfetivo > 0 && (pc.despFixasPerc > 0 || pc.despVarPerc > 0) && (
-                  <View style={styles.analiseBox}>
-                    <Text style={styles.analiseTitulo}>Composição por unidade vendida</Text>
-                    <View style={styles.analiseLinha}>
-                      <Text style={styles.analiseLabel}>Custo dos itens</Text>
-                      <Text style={styles.analiseValor}>{formatCurrency(cmvUnitario)} <Text style={styles.analisePerc}>({formatPercent(cmvPerc)})</Text></Text>
-                    </View>
-                    {pc.despFixasPerc > 0 && (
-                      <View style={styles.analiseLinha}>
-                        <Text style={styles.analiseLabel}>Custos do mês</Text>
-                        <Text style={styles.analiseValor}>{formatCurrency(despFixasValor)} <Text style={styles.analisePerc}>({formatPercent(pc.despFixasPerc)})</Text></Text>
-                      </View>
-                    )}
-                    {pc.despVarPerc > 0 && (
-                      <View style={styles.analiseLinha}>
-                        <Text style={styles.analiseLabel}>Custos por venda</Text>
-                        <Text style={styles.analiseValor}>{formatCurrency(despVarValor)} <Text style={styles.analisePerc}>({formatPercent(pc.despVarPerc)})</Text></Text>
-                      </View>
-                    )}
-                    {perdasValor > 0 && (
-                      <View style={styles.analiseLinha}>
-                        <Text style={styles.analiseLabel}>Perdas</Text>
-                        <Text style={styles.analiseValor}>{formatCurrency(perdasValor)} <Text style={styles.analisePerc}>({formatPercent(pc.margemSeguranca)} do custo)</Text></Text>
-                      </View>
-                    )}
-                    <View style={[styles.analiseLinha, styles.analiseLinhaTotal]}>
-                      <Text style={[styles.analiseLabel, styles.analiseLabelTotal]}>Lucro Líquido</Text>
-                      <Text style={[styles.analiseValor, {
-                        color: lucroLiquido >= 0 ? colors.success : colors.error,
-                        fontWeight: '700',
-                      }]}>
-                        {formatCurrency(lucroLiquido)} <Text style={styles.analisePerc}>({formatPercent(lucroLiquidoPerc)})</Text>
-                      </Text>
-                    </View>
-                  </View>
                 )}
                 {/* Item B — aviso NÃO-bloqueante. Quando o "Sugerido" é a
                     estimativa sem despesas fixas (Financeiro ainda não
@@ -1531,7 +1470,7 @@ export default function EntityCreateModal({
                 <Text style={styles.resumoTitle}>Delivery</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
-                <Text style={{ fontSize: fonts.regular, color: colors.text, fontFamily: fontFamily.medium }}>Vende no delivery?</Text>
+                <Text style={{ fontSize: 14, color: colors.text, fontFamily: fontFamily.medium }}>Vende no delivery?</Text>
                 <Switch
                   value={deliveryOn}
                   onValueChange={setDeliveryOn}
@@ -1571,7 +1510,7 @@ export default function EntityCreateModal({
                       }}
                     >
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: fonts.regular, color: l.apagada ? colors.error : colors.text }} numberOfLines={1}>{l.nome}</Text>
+                        <Text style={{ fontSize: 14, color: l.apagada ? colors.error : colors.text }} numberOfLines={1}>{l.nome}</Text>
                         <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary }} numberOfLines={1}>
                           {l.apagada ? 'Não existe mais — remova da lista' : `${formatCurrency(l.preco)} cada • ${formatCurrency(l.custo)} no pedido`}
                         </Text>
@@ -1584,7 +1523,7 @@ export default function EntityCreateModal({
                         accessibilityLabel={`Quantidade de ${l.nome}`}
                         style={{
                           width: 56, textAlign: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-                          borderRadius: borderRadius.sm, paddingVertical: 6, paddingHorizontal: 4, fontSize: fonts.regular, color: colors.text,
+                          borderRadius: borderRadius.sm, paddingVertical: 6, paddingHorizontal: 4, fontSize: 14, color: colors.text,
                         }}
                         placeholder="1"
                         placeholderTextColor={colors.placeholder}
@@ -1611,7 +1550,7 @@ export default function EntityCreateModal({
                     accessibilityLabel="Adicionar embalagens do delivery"
                   >
                     <Icon name="plus" size={14} color={colors.primary} />
-                    <Text style={{ fontSize: fonts.regular, color: colors.primary, fontFamily: fontFamily.semiBold }}>
+                    <Text style={{ fontSize: 14, color: colors.primary, fontFamily: fontFamily.semiBold }}>
                       {linhasDelivery.length > 0 ? 'Adicionar mais embalagens' : 'Adicionar embalagens'}
                     </Text>
                   </TouchableOpacity>
@@ -1630,8 +1569,8 @@ export default function EntityCreateModal({
                       accessibilityRole="button"
                       accessibilityLabel="Cadastrar nova embalagem para o delivery"
                     >
-                      <Icon name="plus" size={11} color={colors.primary} />
-                      <Icon name="package" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} duotone={false} />
+                      <Icon name="package" size={11} color={colors.primary} duotone={false} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Cadastrar embalagem</Text>
                     </TouchableOpacity>
                   </View>
@@ -2118,7 +2057,6 @@ export default function EntityCreateModal({
   const filteredEmbalagens = (tipoOn('embalagem')) ? allEmbalagens.filter(e => !termo || _normalize(e.nome).includes(termo)) : [];
 
   function renderRow(item, key, tipo, custoFn) {
-    const badge = TIPO_BADGE[tipo];
     const custo = custoFn ? custoFn(item) : 0;
     return (
       <TouchableOpacity
@@ -2129,15 +2067,13 @@ export default function EntityCreateModal({
         accessibilityRole="button"
         accessibilityLabel={`Adicionar ${item.nome}`}
       >
-        <View style={[styles.addItemBadge, { backgroundColor: badge.color + '15' }]}>
-          <Text style={[styles.addItemBadgeText, { color: badge.color }]}>{badge.label}</Text>
-        </View>
+        {/* Rodada 5 (G04): sem selo de tipo; a lista já está agrupada por tipo. */}
         <Text style={styles.addItemName} numberOfLines={1}>{item.nome}</Text>
         {custo > 0 && (
           <Text style={styles.addItemCusto}>{formatCurrency(custo)}</Text>
         )}
         <View style={styles.addItemPlusBtn}>
-          <Icon name="plus" size={14} color={colors.primary} />
+          <Icon name="plus" size={12} color={colors.primary} duotone={false} />
         </View>
       </TouchableOpacity>
     );
@@ -2172,8 +2108,7 @@ export default function EntityCreateModal({
   const tituloModal = isEditing
     ? (nome ? nome : (isProduto ? 'Editar produto' : 'Editar receita base'))
     : (isProduto ? 'Novo produto' : 'Nova receita base');
-  const iconModal = isProduto ? 'tag' : 'pot-steam-outline';
-  const usaMaterialIcon = !isProduto;
+  const iconModal = isProduto ? 'tag' : 'pot';
 
   // Sessão 28.50 + Bug C fix — proteção contra perda de dados (dirty check
   // inteligente). ANTES: qualquer campo preenchido disparava o alerta, mesmo
@@ -2268,11 +2203,7 @@ export default function EntityCreateModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerIcon}>
-              {usaMaterialIcon ? (
-                <MaterialCommunityIcons name={iconModal} size={18} color={colors.primary} />
-              ) : (
-                <Icon name={iconModal} size={18} color={colors.primary} />
-              )}
+              <Icon name={iconModal} size={18} color={colors.primary} duotone={false} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title} numberOfLines={1}>{tituloModal}</Text>
@@ -2315,7 +2246,7 @@ export default function EntityCreateModal({
                 >
                   <View style={iaStyles.icone}><Icon name="zap" size={18} color={colors.primary} duotone /></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={iaStyles.titulo}>Montar com IA</Text>
+                    <Text style={iaStyles.titulo}>Montar com a nossa IA</Text>
                     <Text style={iaStyles.texto}>Escreva o nome e a nossa IA monta a receita e o preço. Ou preencha abaixo do seu jeito.</Text>
                   </View>
                   <Icon name="chevron-right" size={18} color={colors.primary} />
@@ -2453,8 +2384,8 @@ export default function EntityCreateModal({
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>Unidade</Text>
-                    <View style={styles.unidadeChipsRow}>
+                    <Text style={[styles.fieldLabel, { marginTop: 0, marginBottom: 6 }]}>Unidade</Text>
+                    <View style={[styles.unidadeChipsRow, { marginTop: 0 }]}>
                       {[{ k: 'g', l: 'g', label: 'Unidade gramas' }, { k: 'ml', l: 'ml', label: 'Unidade mililitros' }, { k: 'un', l: 'un', label: 'Unidade unidades' }].map(u => (
                         <TouchableOpacity
                           key={u.k}
@@ -2506,8 +2437,8 @@ export default function EntityCreateModal({
                       onPress={() => setNestedInsumoVisible(true)}
                       accessibilityLabel="Cadastrar novo ingrediente"
                     >
-                      <Icon name="plus" size={11} color={colors.primary} />
-                      <Icon name="shopping-bag" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} duotone={false} />
+                      <Icon name="shopping-bag" size={11} color={colors.primary} duotone={false} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Ingrediente</Text>
                     </TouchableOpacity>
                     {/* Sessão 28.37: "+ Preparo" também em mode='preparo' (cascade
@@ -2519,8 +2450,8 @@ export default function EntityCreateModal({
                       onPress={() => setNestedPreparoVisible(true)}
                       accessibilityLabel="Cadastrar nova receita base"
                     >
-                      <Icon name="plus" size={11} color={colors.primary} />
-                      <MaterialCommunityIcons name="pot-steam-outline" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} duotone={false} />
+                      <Icon name="pot" size={11} color={colors.primary} duotone={false} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Receita base</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -2531,8 +2462,8 @@ export default function EntityCreateModal({
                       onPress={() => abrirCadastroEmbalagem('itens')}
                       accessibilityLabel="Cadastrar nova embalagem"
                     >
-                      <Icon name="plus" size={11} color={colors.primary} />
-                      <Icon name="package" size={11} color={colors.primary} />
+                      <Icon name="plus" size={11} color={colors.primary} duotone={false} />
+                      <Icon name="package" size={11} color={colors.primary} duotone={false} />
                       <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.primary }}>Embalagem</Text>
                     </TouchableOpacity>
                   </View>
@@ -2549,7 +2480,7 @@ export default function EntityCreateModal({
                 <View style={styles.tipoFilterRow}>
                   {[
                     { key: 'todos', label: 'Tudo', icon: 'grid' },
-                    { key: 'preparo', label: 'Receitas base', icon: 'pot-steam-outline', material: true },
+                    { key: 'preparo', label: 'Receitas base', icon: 'pot' },
                     { key: 'materia_prima', label: 'Ingredientes', icon: 'shopping-bag' },
                     { key: 'embalagem', label: 'Embalagens', icon: 'package' },
                   ].map(opt => {
@@ -2563,11 +2494,7 @@ export default function EntityCreateModal({
                         accessibilityRole="button"
                         accessibilityState={{ selected: isActive }}
                       >
-                        {opt.material ? (
-                          <MaterialCommunityIcons name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
-                        ) : (
-                          <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} style={{ marginRight: 4 }} />
-                        )}
+                        <Icon name={opt.icon} size={12} color={isActive ? '#fff' : colors.textSecondary} duotone={false} style={{ marginRight: 4 }} />
                         <Text style={[styles.tipoFilterChipText, isActive && styles.tipoFilterChipTextActive]}>{opt.label}</Text>
                       </TouchableOpacity>
                     );
@@ -2821,7 +2748,7 @@ export default function EntityCreateModal({
         >
           <TouchableOpacity activeOpacity={1} style={styles.catModalContent} onPress={() => {}}>
             <Text style={styles.catModalTitle}>Excluir categoria</Text>
-            <Text style={{ color: colors.text, fontSize: fonts.regular, marginTop: spacing.sm, fontFamily: fontFamily.regular }}>
+            <Text style={{ color: colors.text, fontSize: 14, marginTop: spacing.sm, fontFamily: fontFamily.regular }}>
               Tem certeza que deseja excluir a categoria
               {confirmDeleteCat?.nome ? ` "${confirmDeleteCat.nome}"` : ''}?
             </Text>
@@ -2870,7 +2797,7 @@ export default function EntityCreateModal({
               placeholderTextColor={colors.placeholder}
               style={{
                 backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
-                borderRadius: borderRadius.sm, padding: spacing.sm + 2, fontSize: fonts.regular,
+                borderRadius: borderRadius.sm, padding: spacing.sm + 2, fontSize: 14,
                 color: colors.text, marginTop: spacing.sm, marginBottom: spacing.sm,
               }}
             />

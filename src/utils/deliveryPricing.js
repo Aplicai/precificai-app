@@ -613,3 +613,61 @@ export function isItemComboDelivery(item) {
 }
 
 export const compararDeliveryVsBalcao = _engCompara;
+
+/**
+ * Tudo o que a janela "Preço no <plataforma>" (SimulacaoProdutoContent, aberta
+ * pela Visão Geral do Delivery) mostra, numa conta só. Rodada 5 (H40): os
+ * números da janela saem daqui e os testes conferem com o Beijinho/Brigadeiro
+ * de referência (__tests__/deliverySimulacaoJanela.test.mjs).
+ *
+ * @param {object} p
+ * @param {number} p.cmv           - custo no balcão (ingredientes + embalagem do produto)
+ * @param {number} [p.cmvDelivery] - custo no delivery (cmv + embalagem de entrega); padrão = cmv
+ * @param {number} p.precoBalcao   - preço vendendo direto
+ * @param {object} p.plat          - row delivery_config
+ * @param {object} p.contexto      - buildContextoFinanceiro
+ * @param {number} [p.precoEscolhido] - preço digitado para a plataforma
+ * @returns {{
+ *   lucroBalcao:number, lucroPercBalcao:number,
+ *   sugerido:object, mesmoLucro:object|null,
+ *   resultado:object|null,
+ *   partes:Array<{chave:string, perc?:number, valor:number}>,
+ * }}
+ *   partes = o que sai do preço escolhido (valores positivos); preço − Σ partes = lucro.
+ */
+export function simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao, plat, contexto, precoEscolhido }) {
+  const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const custo = safe(cmv);
+  const custoDel = cmvDelivery == null || !Number.isFinite(Number(cmvDelivery)) ? custo : safe(cmvDelivery);
+  const balcao = safe(precoBalcao);
+  const lucroBalcao = calcLucroLiquidoBalcao({ precoBalcao: balcao, cmvBalcao: custo, contexto });
+  const lucroPercBalcao = balcao > 0 ? lucroBalcao / balcao : 0;
+  const sugerido = calcSugestaoDeliveryCompleta({ cmv: custoDel, plat, contexto, precoBalcao: balcao });
+  const mesmoLucro = balcao > 0 && lucroBalcao > 0
+    ? calcPrecoMesmoLucroReais({ cmv: custoDel, lucroAlvoReais: lucroBalcao, plat, contexto, precoBalcao: balcao })
+    : null;
+
+  const preco = safe(precoEscolhido);
+  const resultado = preco > 0
+    ? calcLucroDeliveryLiquido({ precoVenda: preco, cmv: custoDel, plat, contexto, precoBalcao: balcao })
+    : null;
+
+  const partes = [];
+  if (resultado) {
+    const comissao = safe(plat?.taxa_plataforma) / 100;
+    const online = safe(plat?.comissao_app) / 100;
+    const outros = safe(plat?.outros_perc) / 100;
+    const cupom = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
+    const frete = safe(plat?.taxa_entrega);
+    partes.push({ chave: 'custo', valor: custoDel });
+    if (resultado.valorPerdas > 0) partes.push({ chave: 'perdas', perc: resultado.perdasPerc, valor: resultado.valorPerdas });
+    partes.push({ chave: 'contas', valor: resultado.valorFixos });
+    if (resultado.valorImposto > 0) partes.push({ chave: 'imposto', perc: resultado.impostoPerc, valor: resultado.valorImposto });
+    partes.push({ chave: 'comissao', perc: comissao, valor: preco * comissao });
+    if (online > 0) partes.push({ chave: 'online', perc: online, valor: preco * online });
+    if (outros > 0) partes.push({ chave: 'outros', perc: outros, valor: preco * outros });
+    if (cupom > 0) partes.push({ chave: 'cupom', valor: cupom });
+    if (frete > 0) partes.push({ chave: 'frete', valor: frete });
+  }
+  return { lucroBalcao, lucroPercBalcao, sugerido, mesmoLucro, resultado, partes };
+}

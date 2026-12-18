@@ -13,9 +13,9 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
   const { width } = useWindowDimensions();
   const isMobile = width <= 480;
   const { isCompact, cardPadding } = useListDensity();
-  const selectorMinHeight = compact.inputHeight; // rodada 4: igual aos campos (44)
+  const selectorMinHeight = compact.inputHeight; // rodada 5: igual aos campos (40)
   const optionPadding = isCompact ? 8 : 14;
-  const optionMinHeight = 44;
+  const optionMinHeight = 44; // alvo de toque das opções da folha
   const labelMarginBottom = isCompact ? 4 : 6;
   // Sessão 28.6 — header do sheet usa cardPadding token.
   const modalHeaderPad = cardPadding;
@@ -102,12 +102,12 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
 
 const styles = StyleSheet.create({
   container: { marginBottom: spacing.md },
-  label: { fontSize: fonts.small, color: colors.textSecondary, marginBottom: spacing.xs, fontWeight: '600' },
+  label: { fontSize: 13, color: colors.textSecondary, marginBottom: spacing.xs, fontWeight: '600' },
   selector: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
-    borderRadius: borderRadius.sm, paddingHorizontal: spacing.sm + 4, paddingVertical: spacing.sm,
-    minHeight: 44, // Sessão 28 — WCAG touch target
+    borderRadius: borderRadius.sm, paddingHorizontal: spacing.sm + 4, paddingVertical: 6,
+    minHeight: compact.inputHeight,
   },
   selectorText: { flex: 1, fontSize: compact.inputFont, color: colors.text, marginRight: spacing.sm },
   placeholder: { color: colors.placeholder },
@@ -125,10 +125,10 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
     padding: spacing.md,
   },
-  modalTitle: { fontSize: 17, fontWeight: '700', color: colors.primary, marginBottom: spacing.md, textAlign: 'center' },
+  modalTitle: { fontSize: compact.sectionTitle, fontWeight: '700', color: colors.primary, marginBottom: spacing.md, textAlign: 'center' },
   searchInput: {
     backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
-    borderRadius: borderRadius.sm, padding: spacing.sm, fontSize: fonts.regular,
+    borderRadius: borderRadius.sm, padding: spacing.sm, fontSize: compact.inputFont,
     marginBottom: spacing.sm, color: colors.text,
   },
   option: { padding: spacing.md, minHeight: 44, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: colors.border },

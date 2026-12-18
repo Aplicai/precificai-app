@@ -6,7 +6,6 @@ import { getDatabase } from '../database/database';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
 import InfoTooltip from '../components/InfoTooltip';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { safeNum } from '../utils/calculations';
@@ -42,19 +41,19 @@ function getPlatformColor(index) {
 
 // Known platform styles with distinctive icons and brand colors
 const KNOWN_PLATFORMS = [
-  { match: 'ifood',        icon: 'food',          iconSet: 'material', color: '#EA1D2C' },
-  { match: 'rappi',        icon: 'zap',           iconSet: 'feather',  color: '#FF6B00' },
-  { match: '99food',       icon: 'numeric-99',    iconSet: 'material', color: '#FFCC00' },
-  { match: 'uber eats',    icon: 'car',           iconSet: 'material', color: '#06C167' },
-  { match: 'ubereats',     icon: 'car',           iconSet: 'material', color: '#06C167' },
-  { match: 'venda direta', icon: 'shopping-bag',  iconSet: 'feather',  color: colors.primary },
+  { match: 'ifood',        icon: 'shopping-bag', color: '#EA1D2C' },
+  { match: 'rappi',        icon: 'moped',        color: '#FF6B00' },
+  { match: '99food',       icon: 'moped',        color: '#FFCC00' },
+  { match: 'uber eats',    icon: 'moped',        color: '#06C167' },
+  { match: 'ubereats',     icon: 'moped',        color: '#06C167' },
+  { match: 'venda direta', icon: 'shopping-bag', color: colors.primary },
 ];
 
 function getPlatformStyle(name) {
   const normalized = (name || '').toLowerCase().trim();
   for (const p of KNOWN_PLATFORMS) {
     if (normalized.includes(p.match)) {
-      return { icon: p.icon, iconSet: p.iconSet, color: p.color };
+      return { icon: p.icon, color: p.color };
     }
   }
   return null;
@@ -363,11 +362,8 @@ export default function DeliveryPlataformasScreen() {
                     {/* Platform icon or colored initial avatar */}
                     <View style={[styles.avatar, { backgroundColor: avatarColor + '18' }]}>
                       {platformStyle ? (
-                        platformStyle.iconSet === 'material' ? (
-                          <MaterialCommunityIcons name={platformStyle.icon} size={20} color={avatarColor} />
-                        ) : (
-                          <Icon name={platformStyle.icon} size={18} color={avatarColor} />
-                        )
+                        // Rodada 5: só <Icon> (sem MaterialCommunityIcons); fundo tingido → sem duotone.
+                        <Icon name={platformStyle.icon} size={18} color={avatarColor} duotone={false} />
                       ) : (
                         <Text style={[styles.avatarText, { color: avatarColor }]}>{inicial}</Text>
                       )}

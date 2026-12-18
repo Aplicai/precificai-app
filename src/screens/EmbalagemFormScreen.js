@@ -55,9 +55,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const { isCompact, buttonHeight } = useListDensity();
   // Sessão Forms-Mobile — agrupamentos 2-col viram coluna no mobile p/ não
   // espremer os inputs e respeitar o padrão de 1-campo-por-linha.
-  const rowStyle = isMobile
-    ? { flexDirection: 'column', gap: 0 }
-    : { flexDirection: 'row', gap: spacing.sm };
+  // Rodada 5: quantidade e unidade na mesma linha também no celular.
+  const rowStyle = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm };
   const [form, setForm] = useState({
     nome: '', marca: '', categoria_id: null,
     quantidade: '', unidade_medida: 'Unidades', preco_embalagem: '',
@@ -550,7 +549,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           keyboardType="decimal-pad"
           placeholder="Ex: 25,00"
           error={errors.preco_embalagem}
-          style={styles.fieldCompact}
+          style={[styles.fieldCompact, { maxWidth: 160 }]}
         />
         <Text numberOfLines={1} style={styles.dica}>
           O valor do pacote inteiro, como está na nota.
@@ -558,7 +557,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
         {/* Quantidade + Unidade */}
         <View style={rowStyle}>
-          <View style={{ flex: 1 }}>
+          <View style={{ width: 150 }}>
             <InputField
               label="Quantas vêm no pacote"
               value={form.quantidade}
@@ -569,7 +568,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               style={styles.fieldCompact}
             />
           </View>
-          <View style={{ flex: isMobile ? 1 : 0.7 }}>
+          <View style={{ width: 140 }}>
             <PickerSelect
               label="Unidade"
               value={form.unidade_medida}
@@ -582,8 +581,10 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
         {/* Resultado: uma frase só (antes: 3 caixinhas repetindo o que foi digitado) */}
         {temDadosCalculo ? (
+          // Rodada 5 (G09): mesmo resumo do ingrediente, centralizado ("Sai a R$ 0,05 cada uma").
           <View style={[styles.resultChip, styles.resultChipHighlight, styles.resultadoUnico]}>
-            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.regular }]}>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular }}>Sai a</Text>
+            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: 18, textAlign: 'center' }]}>
               {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
             </Text>
           </View>
@@ -1007,7 +1008,7 @@ const styles = StyleSheet.create({
     fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular,
     marginTop: -spacing.xs, marginBottom: spacing.sm,
   },
-  resultadoUnico: { flex: 0, alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.xs },
+  resultadoUnico: { flex: 0, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, marginTop: spacing.xs },
   maisOpcoesHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 44, marginTop: spacing.md,

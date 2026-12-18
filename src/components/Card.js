@@ -24,25 +24,25 @@ export default function Card({ title, children, onPress, style, headerRight }) {
 
 const styles = StyleSheet.create({
   card: {
-    // Rodada 4 (regra 5): cartão branco delimitado por borda, raio 14,
-    // padding 16. Sem sombra forte (antes elevation 3 deixava o cartão
+    // Rodada 5: cartão branco delimitado por borda, raio 12, padding 12
+    // (compact). Sem sombra forte (antes elevation 3 deixava o cartão
     // "flutuando" e o conteúdo parecia solto na tela).
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     padding: compact.cardPadding,
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm + 4,
+    marginBottom: 8,
   },
   title: {
     flexShrink: 1,
-    fontSize: 14,
+    fontSize: compact.sectionTitle,
     lineHeight: 20,
     fontWeight: '600',
     fontFamily: fontFamily.semiBold,

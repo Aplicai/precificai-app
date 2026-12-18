@@ -97,6 +97,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   textMd: {
-    fontSize: fonts.small,
+    fontSize: 13,
   },
 });

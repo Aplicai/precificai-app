@@ -254,6 +254,15 @@ export function limparLinha(nome, q, u) {
  * biblioteca, ou null quando não serve. Linhas ruins são descartadas; nomes
  * repetidos ficam uma vez. Precisa de ao menos 2 ingredientes válidos.
  */
+/**
+ * Rodada 5 (C10): a IA disse que não sabe o que é o produto ("Tchó Tchó",
+ * nome inventado pela casa). O app pede para a pessoa descrever em vez de
+ * montar uma receita de outro ramo.
+ */
+export function iaNaoConhece(json) {
+  return !!json && typeof json === 'object' && json.conhecido === false;
+}
+
 export function validarRespostaIA(json, nomeProduto) {
   if (!json || typeof json !== 'object') return null;
   const ingredientes = [];

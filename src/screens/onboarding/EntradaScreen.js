@@ -54,7 +54,7 @@ import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
 import { formatCurrency, parseDecimalBR, parseMoneyBR, parseQuantidadeBR } from '../../utils/calculations';
 import { COMPORTAMENTO_TECLADO } from '../../components/TecladoNoModal';
-import { lerOutro, precoMedio, normTexto } from '../../utils/montarReceita';
+import { lerOutro, precoMedio, normTexto, nichoDoSegmento, nichoDoProduto } from '../../utils/montarReceita';
 import { mensagemErroSalvar } from '../../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../../utils/somenteLeitura';
 import { syncPlanFromServer } from '../../hooks/usePlan';
@@ -79,9 +79,10 @@ import {
 } from '../../services/jornada';
 import { salvarProdutosDoCardapio, lerProdutosSemReceita } from '../../services/produtosCardapioService';
 import { chamarFuncaoIA } from '../../services/arquivoIA';
-import { escolherCardapio } from '../../services/cardapioService';
+import { escolherCardapio, salvarBasesEIngredientesDoCardapio } from '../../services/cardapioService';
 import {
   normalizarItensCardapio, comparacaoDoCardapio, mensagemErroCardapio, reais, itemDoProduto, precoParaManter,
+  opcoesDaDuvida, perguntasPendentes, responderDuvida, separarPorTipo, resumoDoQueSalva,
 } from '../../utils/cardapio';
 import PilhaDoPreco, { TelaDaConta } from '../../components/onboarding/PilhaDoPreco';
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
@@ -89,7 +90,7 @@ import Comemoracao from '../../components/onboarding/Comemoracao';
 import { pedirComemoracaoProduto } from '../../components/ComemoracaoProduto';
 import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
-import { SEGMENTOS, exemplosDoSegmento, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
+import { SEGMENTOS, exemplosSemRepetir, segmentoPeloNicho, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
 import {
   FASES_ENTRADA, CONTA_ALUGUEL, linhaEntrou, fmtReais2, lucroCobrando, textoCobrando, CONTAS_DO_MES, PADROES, SALARIO_MINIMO,
   contasPreenchidas, contasParaGravar, totalDasContas, valorSugeridoConta, rendePeloTamanho,
@@ -99,7 +100,7 @@ import {
   fmtReais, fmtPerc, rotuloCompra, estadoInicial, retomada, textoDoAviso,
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
-  seloDoPasso, avisoPrecoAlto, avisosDoLucro, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
+  seloDoPasso, avisoPrecoAlto, avisosDoLucro, pagamentoPodeSeguir, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -162,8 +163,19 @@ function padroesSeguros(nicho) {
   };
 }
 
+/** Valor de uma conta do mês (R$ na mesma linha do nome); borda verde só em foco. */
+function CampoConta({ valor, onValor, titulo }) {
+  const [foco, setFoco] = useState(false);
+  return (
+    <View style={[s.contaCampo, foco && s.campoFoco]}>
+      <Text style={s.contaRS}>R$</Text>
+      <CampoNumero valor={Number(valor) > 0 ? valor : null} onValor={onValor} fmt={fmtDin} ler={lerDin} style={s.contaInput} placeholder="0,00" accessibilityLabel={`Quanto paga de ${titulo} por mês`} onFoco={setFoco} />
+    </View>
+  );
+}
+
 /** Campo numérico que não reescreve o texto enquanto a pessoa digita. */
-function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, ...props }) {
+function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco, ...props }) {
   const [texto, setTexto] = useState(() => fmt(valor));
   const foco = useRef(false);
   // Valor mudou por fora (botão "Não tenho", + e −): reescreve, mesmo com o campo em foco.
@@ -180,7 +192,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, ...pro
       keyboardType="decimal-pad"
       inputMode="decimal"
       placeholderTextColor={colors.placeholder}
-      onFocus={() => { foco.current = true; }}
+      onFocus={() => { foco.current = true; if (onFoco) onFoco(true); }}
       onChangeText={(t) => {
         setTexto(t);
         if (!t.trim()) { onValor(null); return; }
@@ -188,16 +200,18 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, ...pro
         const n = ler(t);
         if (Number.isFinite(n) && n >= 0) onValor(n);
       }}
-      onBlur={() => { foco.current = false; setTexto(fmt(valor)); }}
+      onBlur={() => { foco.current = false; setTexto(fmt(valor)); if (onFoco) onFoco(false); }}
     />
   );
 }
 
+// A30/A33: borda verde só no campo em foco (antes todo campo preenchido parecia "em edição").
 function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo }) {
+  const [foco, setFoco] = useState(false);
   return (
-    <View style={s.campoDin}>
+    <View style={[s.campoDin, foco && s.campoFoco]}>
       <Text style={s.campoDinRS}>R$</Text>
-      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} />
+      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} />
       {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
     </View>
   );
@@ -208,13 +222,16 @@ function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo }) {
  * R$ 3,00, nunca R$ 300,00 ("quanto você cobra hoje", rodada 4).
  */
 function CampoMoeda({ valor, onValor, label, sufixo }) {
+  const [foco, setFoco] = useState(false);
   const centavos = Number(valor) > 0 ? Math.round(Number(valor) * 100) : 0;
   const texto = centavos > 0 ? (centavos / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
   return (
-    <View style={s.campoDin}>
+    <View style={[s.campoDin, foco && s.campoFoco]}>
       <Text style={s.campoDinRS}>R$</Text>
       <TextInput
         style={s.campoDinInput}
+        onFocus={() => setFoco(true)}
+        onBlur={() => setFoco(false)}
         value={texto}
         placeholder="0,00"
         placeholderTextColor={colors.placeholder}
@@ -234,7 +251,7 @@ function CampoMoeda({ valor, onValor, label, sufixo }) {
 
 function Pergunta({ titulo, sub }) {
   return (
-    <View style={{ marginBottom: 20 }}>
+    <View style={{ marginBottom: 14 }}>
       <Text style={s.h1} accessibilityRole="header">{titulo}</Text>
       {sub ? <Text style={s.sub}>{sub}</Text> : null}
     </View>
@@ -292,7 +309,7 @@ function Pontos({ total, atual }) {
 function PassosAnimados() {
   const passos = [
     { t: '1. A receita', d: 'O que vai no produto e quanto você paga em cada ingrediente.', i: 'shopping-bag' },
-    { t: '2. Seus custos', d: 'O salário que você quer tirar e as contas que o negócio paga todo mês.', i: 'home' },
+    { t: '2. Seus custos', d: 'O salário que você quer receber e as contas que o negócio paga todo mês.', i: 'home' },
     { t: '3. Vendas e lucro', d: 'Quanto você vende e o que sobra para o negócio crescer.', i: 'trending-up' },
   ];
   const vs = useRef(passos.map(() => new Animated.Value(0))).current;
@@ -350,7 +367,7 @@ function Buscando({ produto }) {
   return (
     <View style={{ alignItems: 'center', paddingTop: 8 }} accessibilityLiveRegion="polite">
       <Animated.View style={[s.orbe, { transform: [{ scale: pulso.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] }]}>
-        <Icon name="zap" size={30} color="#fff" />
+        <Icon name="zap" size={24} color="#fff" duotone={false} />
       </Animated.View>
       <Text style={[s.h1, { textAlign: 'center' }]}>A IA está montando sua receita…</Text>
       <View style={{ marginTop: 22, gap: 14, alignSelf: 'stretch' }}>
@@ -388,7 +405,7 @@ function LendoCardapio() {
   return (
     <View style={{ alignItems: 'center', paddingTop: 8 }} accessibilityLiveRegion="polite">
       <Animated.View style={[s.orbe, { transform: [{ scale: pulso.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] }]}>
-        <Icon name="book-open" size={30} color="#fff" />
+        <Icon name="book-open" size={24} color="#fff" duotone={false} />
       </Animated.View>
       <Text style={[s.h1, { textAlign: 'center' }]}>Lendo seu cardápio…</Text>
       <View style={{ marginTop: 22, gap: 14, alignSelf: 'stretch' }}>
@@ -465,6 +482,8 @@ export default function EntradaScreen({ navigation, route }) {
   const [contasAntes, setContasAntes] = useState({});
   // Parece receita base ("massa de brigadeiro"): { pedido, item, e } enquanto a pessoa escolhe o caminho.
   const [base, setBase] = useState(null);
+  // Rodada 5 (C10): produto que a IA não conhece ("Tchó Tchó"): a pessoa descreve.
+  const [descricaoTxt, setDescricaoTxt] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
   const [resultado, setResultado] = useState(null);
@@ -486,6 +505,8 @@ export default function EntradaScreen({ navigation, route }) {
   const semProgressoRef = useRef(false);
   const dbRef = useRef(null);
   const segmentoRef = useRef('');
+  // B02: produtos que a conta já tem (os exemplos do próximo produto não repetem).
+  const [feitos, setFeitos] = useState([]);
   const buscaRef = useRef(0);
   const salvandoRef = useRef(false);
   const avancoRef = useRef(null);
@@ -545,6 +566,10 @@ export default function EntradaScreen({ navigation, route }) {
         const rows = db ? await db.getAllAsync('SELECT segmento FROM perfil LIMIT 1') : [];
         if (Array.isArray(rows) && !isErrorResult(rows)) segmentoRef.current = rows[0]?.segmento || '';
       } catch (_) { /* sem segmento */ }
+      try {
+        const ps = db ? await db.getAllAsync('SELECT nome FROM produtos') : [];
+        if (vivo && Array.isArray(ps) && !isErrorResult(ps)) setFeitos(ps.map((x) => x?.nome).filter(Boolean).slice(0, 50));
+      } catch (_) { /* sem a lista: exemplos de sempre */ }
       let jornada = null;
       try { jornada = await lerJornada(); } catch (_) { jornada = null; }
       // Financeiro da conta: completo = 2º produto (só a receita); com
@@ -770,7 +795,7 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   // ── Fase 1: receita ───────────────────────────────────────────────────
-  async function buscar(pedidoTexto, itemCardapio = null, { comoProduto = false } = {}) {
+  async function buscar(pedidoTexto, itemCardapio = null, { comoProduto = false, descricao = null } = {}) {
     const t = String(pedidoTexto || '').trim();
     if (t.length < 2) return;
     setTexto(t);
@@ -792,7 +817,7 @@ export default function EntradaScreen({ navigation, route }) {
     // Item do cardápio: o novo, ou o de antes se o texto continua o mesmo (voltou e seguiu).
     const anterior = ui.itemCardapio && normTexto(ui.itemCardapio.pedido) === normTexto(t) ? ui.itemCardapio : null;
     const item = itemCardapio && itemCardapio.pedido
-      ? { id: itemCardapio.id || null, produtoId: Number(itemCardapio.produtoId) > 0 ? Number(itemCardapio.produtoId) : null, pedido: itemCardapio.pedido, nome: itemCardapio.nome || null, tamanho: itemCardapio.tamanho || null, preco: Number(itemCardapio.preco) > 0 ? Number(itemCardapio.preco) : null, nicho: itemCardapio.nicho || null }
+      ? { id: itemCardapio.id || null, produtoId: Number(itemCardapio.produtoId) > 0 ? Number(itemCardapio.produtoId) : null, pedido: itemCardapio.pedido, nome: itemCardapio.nome || null, tamanho: itemCardapio.tamanho || null, preco: Number(itemCardapio.preco) > 0 ? Number(itemCardapio.preco) : null, nicho: itemCardapio.nicho || null, descricao: itemCardapio.descricao || null }
       : anterior;
     const e0 = { ...estado, pedido: t, produto, precoAtual: item?.preco || null, _ui: { ...ui, porcaoPedido: ent.porcao || null, itemCardapio: item } };
     setEstado(e0);
@@ -803,12 +828,23 @@ export default function EntradaScreen({ navigation, route }) {
     let sug = null;
     try {
       const invocar = (fn, opts) => supabase.functions.invoke(fn, opts);
-      sug = await buscarSugestao({ db: dbRef.current, nomeProduto: t.slice(0, 80), segmento: segmentoRef.current, invocar });
+      sug = await buscarSugestao({ db: dbRef.current, nomeProduto: t.slice(0, 80), segmento: segmentoRef.current, invocar, descricao: descricao || item?.descricao || null });
     } catch (_) { sug = null; }
     // A tela de "montando" fica pelo menos um instante (receita da biblioteca é instantânea).
     const falta = 1400 - (Date.now() - inicio);
     if (falta > 0) await new Promise((ok) => setTimeout(ok, falta));
     if (id !== buscaRef.current) return;
+    // C10: a IA não sabe o que é (ou só sobrou a lista genérica do ramo):
+    // nada de receita de outro ramo; a pessoa conta o que vai no produto.
+    const generica = !sug || sug.desconhecido || sug.fonte === 'nicho';
+    if (generica && !descricao) {
+      trackEvent('EntradaDescrever', { content_name: t.slice(0, 60) });
+      setEstado(e0);
+      setDescricaoTxt(item?.descricao || '');
+      setBase({ descrever: true, pedido: t, item });
+      setPasso('pedido');
+      return;
+    }
     const rec = receitaDaSugestao(sug);
     const semReceita = !rec.ingredientes.length;
     const e = {
@@ -835,6 +871,14 @@ export default function EntradaScreen({ navigation, route }) {
       setEstado(e);
       setBase({ pedido: t, e, semReceita });
       setPasso('pedido');
+      return;
+    }
+    if (generica) {
+      // Nem com a descrição a IA montou: a pessoa coloca os ingredientes
+      // (nada da lista genérica do ramo, que não tem a ver com o produto).
+      irPara('receita', { ...e, receita: { ...e.receita, rende: 1, ingredientes: [], embalagem: null }, _ui: { ...e._ui, fonte: 'manual', sugeridos: [] } }, 'pedido');
+      setEdit({ ajustar: true });
+      setMsg(`Não consegui montar a receita sozinho, então toque em Outro ingrediente e coloque o que vai no ${nomeMinusculo(produto)}.`);
       return;
     }
     irPara(semReceita ? 'custo' : 'receita', e, 'pedido');
@@ -976,9 +1020,13 @@ export default function EntradaScreen({ navigation, route }) {
     try {
       const db = dbRef.current || await getDatabase();
       dbRef.current = db;
-      const salvos = await salvarProdutosDoCardapio(db, sel);
+      // C09: cada item vai para o seu lugar (produto, receita base ou ingrediente).
+      const grupos = separarPorTipo(sel);
+      const salvos = grupos.produtos.length ? await salvarProdutosDoCardapio(db, grupos.produtos) : [];
+      const outros = await salvarBasesEIngredientesDoCardapio(db, { bases: grupos.bases, ingredientes: grupos.ingredientes });
+      const descricoes = new Map(grupos.produtos.map((it) => [it.id, it.descricao || null]));
       try { clearQueryCache(); } catch (_) {}
-      ['produtos', 'categorias_produtos'].forEach((t) => notifyDataChanged(t));
+      ['produtos', 'categorias_produtos', 'preparos', 'materias_primas'].forEach((t) => notifyDataChanged(t));
       // Quais ainda estão sem receita (um nome repetido pode ser produto que já tinha receita).
       let semReceita = null;
       try { semReceita = new Set((await lerProdutosSemReceita(db)).map((p) => Number(p.id))); } catch (_) { semReceita = null; }
@@ -987,10 +1035,16 @@ export default function EntradaScreen({ navigation, route }) {
       for (const sv of salvos) {
         if (vistos.has(sv.produtoId)) continue;
         vistos.add(sv.produtoId);
-        produtos.push({ ...sv, semReceita: semReceita ? semReceita.has(sv.produtoId) : !sv.existia });
+        produtos.push({ ...sv, descricao: descricoes.get(sv.itemId) || null, semReceita: semReceita ? semReceita.has(sv.produtoId) : !sv.existia });
       }
       trackEvent('CardapioSalvo', { value: salvos.filter((x) => !x.existia).length });
-      setCardapio({ etapa: 'salvos', produtos, novos: salvos.filter((x) => !x.existia).length });
+      setCardapio({
+        etapa: 'salvos',
+        produtos,
+        novos: salvos.filter((x) => !x.existia).length,
+        bases: outros.bases.filter((x) => !x.existia).length,
+        ingredientes: outros.ingredientes.filter((x) => !x.existia).length,
+      });
     } catch (err) {
       console.error('[Entrada.salvarCardapio]', err);
       setCardapio((c) => (c ? { ...c, salvando: false } : c));
@@ -1001,7 +1055,7 @@ export default function EntradaScreen({ navigation, route }) {
 
   /** "Calcular" num produto salvo do cardápio: monta a receita e completa ESSE produto. */
   function calcularDoCardapio(prod) {
-    const item = itemDoProduto({ id: prod.produtoId, nome: prod.nome, preco_venda: prod.preco });
+    const item = { ...itemDoProduto({ id: prod.produtoId, nome: prod.nome, preco_venda: prod.preco }), descricao: prod.descricao || null };
     trackEvent('CardapioPrimeiro', { value: 1 });
     setCardapio(null);
     buscar(item.pedido, item);
@@ -1201,6 +1255,9 @@ export default function EntradaScreen({ navigation, route }) {
         // "Quanto você cobra hoje?": a conta do lucro com o Financeiro como ficou gravado.
         conta: contaDaPilha(pFinal),
         avisoAlto: avisoPrecoAlto(pFinal),
+        // A65: na tela do lucro fica o aviso do preço alto; o da soma (salário,
+        // contas, taxas e lucro já levam X%) aparece aqui no resultado.
+        avisoConta: (pFinal.avisos || []).map(textoDoAviso).find((t) => /já (levam|somam) [\d.,]+\s?%/.test(t)) || null,
       });
       setPasso('resultado');
     } catch (err) {
@@ -1233,6 +1290,10 @@ export default function EntradaScreen({ navigation, route }) {
 
   function telaPedido() {
     const ok = texto.trim().length >= 2;
+    // B02: no "próximo produto" os exemplos seguem o ramo da conta e não repetem o que já foi feito.
+    const segEx = segmento || segmentoPeloNicho(nichoDoSegmento(segmentoRef.current) || nichoDoProduto(feitos[0] || '')) || null;
+    const exemplos = exemplosSemRepetir(segEx, feitos);
+    const ex1 = String(exemplos[0] || 'brigadeiro de 25 g').toLowerCase().replace(/ (\d+) (g|ml|kg|cm)\b/, ' $1\u00A0$2');
     return {
       corpo: (
         <>
@@ -1250,7 +1311,7 @@ export default function EntradaScreen({ navigation, route }) {
               style={s.textoGrande}
               value={texto}
               onChangeText={setTexto}
-              placeholder={`Ex.: ${exemplosDoSegmento(segmento)[0].toLowerCase()}`}
+              placeholder={`Ex.: ${String(exemplos[0] || '').toLowerCase()}`}
               placeholderTextColor="#9aa5ad"
               multiline
               maxLength={80}
@@ -1262,12 +1323,12 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
           <View style={s.privado}>
             <Icon name="zap" size={15} color={VERDE} duotone />
-            <Text style={s.privadoTexto}>{'Escreva do seu jeito, por exemplo brigadeiro de 25\u00A0g, que a IA monta a receita com as quantidades e os preços do mercado.'}</Text>
+            <Text style={s.privadoTexto}>{`Escreva do seu jeito, por exemplo ${ex1}, que a IA monta a receita com as quantidades e os preços do mercado.`}</Text>
           </View>
           {msg ? <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text> : null}
           <Text style={s.rotuloPeq}>Ou toque num exemplo</Text>
           <View style={s.chips}>
-            {exemplosDoSegmento(segmento).map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
+            {exemplos.map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
           </View>
           <View style={s.cardapioCartao}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
@@ -1288,14 +1349,54 @@ export default function EntradaScreen({ navigation, route }) {
     };
   }
 
+  /** C10: produto que a IA não conhece. A pessoa descreve e a IA monta pela descrição. */
+  function telaDescrever() {
+    const nome = String(estado.produto || base?.pedido || texto || '').trim();
+    const ok = descricaoTxt.trim().length >= 3;
+    const montar = () => ok && buscar(base?.pedido || texto, base?.item || null, { descricao: descricaoTxt.trim().slice(0, 160) });
+    const doZero = () => {
+      const e = { ...estado, receita: { rende: 1, ingredientes: [], embalagem: null }, _ui: { ...ui, fonte: 'manual', semReceita: false, sugeridos: [], receitaOk: false, precoIdx: 0, cartoes: null, rendeManual: false } };
+      setBase(null);
+      irPara('receita', e, 'pedido');
+      setEdit({ ajustar: true });
+    };
+    return {
+      corpo: (
+        <>
+          <Pergunta titulo={`O que vai no ${nome}?`} sub="Não conheço esse nome, então conte em poucas palavras o que vai nele e a IA monta a receita a partir disso." />
+          <View style={s.caixaTexto}>
+            <TextInput
+              style={s.textoGrande}
+              value={descricaoTxt}
+              onChangeText={setDescricaoTxt}
+              placeholder="Ex.: tábua com picanha, linguiça, mandioca e farofa"
+              placeholderTextColor="#9aa5ad"
+              multiline
+              maxLength={160}
+              autoCapitalize="none"
+              accessibilityLabel={`O que vai no ${nome}`}
+            />
+          </View>
+        </>
+      ),
+      rodape: (
+        <View style={{ gap: 4 }}>
+          <Botao texto="Montar a receita" icone="arrow-right" disabled={!ok} onPress={montar} />
+          <Link texto="Prefiro colocar os ingredientes" onPress={doZero} />
+        </View>
+      ),
+    };
+  }
+
   /** Parece receita base (rodada 3): explica em uma frase e oferece os dois caminhos. */
   function telaBase() {
+    if (base?.descrever) return telaDescrever();
     const nome = String(base?.pedido || texto || '').trim();
     return {
       corpo: (
         <>
           <View style={{ alignItems: 'center', marginBottom: 8 }}>
-            <View style={s.baseIcone}><Icon name="layers" size={26} color={VERDE} duotone /></View>
+            <View style={s.baseIcone}><Icon name="layers" size={32} color={VERDE} duotone /></View>
           </View>
           <Pergunta titulo={`"${nome}" é uma receita base?`} sub={`${FRASE_BASE} Ela fica na aba Receitas e você usa em quantos produtos quiser.`} />
           <View style={s.infoCartao}>
@@ -1350,30 +1451,45 @@ export default function EntradaScreen({ navigation, route }) {
       const prods = cardapio.produtos || [];
       const faltam = prods.filter((p) => p.semReceita);
       const novos = Number(cardapio.novos) || 0;
-      const titulo = novos === 0 ? 'Esses produtos já estavam no app' : novos === 1 ? '1 produto salvo no app' : `${novos} produtos salvos no app`;
+      const nBases = Number(cardapio.bases) || 0;
+      const nIngs = Number(cardapio.ingredientes) || 0;
+      const resumo = resumoDoQueSalva({ produtos: novos, bases: nBases, ingredientes: nIngs });
+      const titulo = !resumo ? 'Isso tudo já estava no app' : `Salvei ${resumo}`;
+      const onde = [
+        novos ? (novos === 1 ? 'o produto está em Produtos' : 'os produtos estão em Produtos') : null,
+        nBases ? (nBases === 1 ? 'a receita base está em Receitas, para montar quando quiser' : 'as receitas base estão em Receitas, para montar quando quiser') : null,
+        nIngs ? (nIngs === 1 ? 'o ingrediente está em Ingredientes, sem preço por enquanto' : 'os ingredientes estão em Ingredientes, sem preço por enquanto') : null,
+      ].filter(Boolean);
       const sub = faltam.length
-        ? 'Eles já estão em Produtos; toque em um para montar a receita e ver se o preço dá lucro, leva um minuto cada.'
-        : 'Eles já estão em Produtos, com o preço que você cobra hoje.';
+        ? `${faltam.length === 1 ? 'Toque no produto' : 'Toque em um produto'} para montar a receita e ver se o preço dá lucro, leva um minuto cada.`
+        : onde.length ? `${onde.join(', ').replace(/^./, (x) => x.toUpperCase())}.` : 'Está tudo em Produtos, com o preço que você cobra hoje.';
       return {
         corpo: (
           <>
-            <View style={{ alignItems: 'center', marginBottom: 6 }}>
-              <View style={s.trofeu}><Icon name="check" size={30} color={VERDE_ESC} /></View>
+            <View style={{ alignItems: 'center', marginBottom: 4 }}>
+              <View style={s.trofeu}><Icon name="check" size={22} color={VERDE_ESC} duotone={false} /></View>
             </View>
             <Pergunta titulo={titulo} sub={sub} />
+            {faltam.length && onde.length > 1 ? <Text style={[s.dica, { marginTop: 8 }]}>{`${onde.slice(1).join(', ').replace(/^./, (x) => x.toUpperCase())}.`}</Text> : null}
             {faltam.length ? (
               <>
-                <Text style={s.rotuloPeq}>{faltam.length === 1 ? 'Falta a receita de 1' : `Falta a receita de ${faltam.length}`}</Text>
-                <View style={s.grade}>
-                  {faltam.map((p) => (
-                    <CartaoEscolha
+                <Text style={s.rotuloPeq}>{faltam.length === 1 ? 'Falta a receita de 1 produto' : `Falta a receita de ${faltam.length} produtos`}</Text>
+                <View style={s.lista}>
+                  {faltam.map((p, i) => (
+                    <Pressable
                       key={p.produtoId}
-                      titulo={p.nome}
-                      subtitulo={p.preco ? `Você cobra ${reais(p.preco)}` : 'Sem preço no cardápio'}
-                      destaque="Calcular →"
                       onPress={() => calcularDoCardapio(p)}
+                      style={[s.item, i === 0 && { borderTopWidth: 0 }]}
+                      accessibilityRole="button"
                       accessibilityLabel={`Calcular ${p.nome}`}
-                    />
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={s.itemNome} numberOfLines={1}>{p.nome}</Text>
+                        <Text style={s.itemSub} numberOfLines={1}>{p.preco ? `Você cobra ${reais(p.preco)}` : 'Sem preço no cardápio'}</Text>
+                      </View>
+                      <Text style={s.listaAcaoTexto}>Calcular</Text>
+                      <Icon name="chevron-right" size={16} color={VERDE} />
+                    </Pressable>
                   ))}
                 </View>
               </>
@@ -1381,7 +1497,7 @@ export default function EntradaScreen({ navigation, route }) {
           </>
         ),
         rodape: modo === 'proximo' || !faltam.length
-          ? <Botao texto="Ver meus produtos" tipo={faltam.length ? 'sec' : 'pri'} icone="arrow-right" onPress={() => irParaApp([], 'Produtos')} />
+          ? <Botao texto={novos || !(nBases || nIngs) ? 'Ver meus produtos' : 'Ir para o app'} tipo={faltam.length ? 'sec' : 'pri'} icone="arrow-right" onPress={() => irParaApp([], novos || !(nBases || nIngs) ? 'Produtos' : 'Início')} />
           : <Link texto="Fazer depois" onPress={() => setSair(true)} />,
       };
     }
@@ -1391,53 +1507,94 @@ export default function EntradaScreen({ navigation, route }) {
     const todos = sel.length === n;
     const alternar = (id) => setCardapio((c) => ({ ...c, marcados: { ...c.marcados, [id]: !c.marcados[id] } }));
     const marcarTodos = () => setCardapio((c) => ({ ...c, marcados: todos ? {} : Object.fromEntries(c.itens.map((it) => [it.id, true])) }));
+    // C09: a pergunta respondida põe o item no grupo certo (e marcado).
+    const responder = (id, tipo) => setCardapio((c) => ({ ...c, itens: responderDuvida(c.itens, id, tipo), marcados: { ...c.marcados, [id]: true } }));
+    const perguntas = perguntasPendentes(itens);
+    const semPergunta = itens.filter((it) => !perguntas.includes(it));
+    const grupos = separarPorTipo(semPergunta);
+    const qtd = separarPorTipo(sel.filter((it) => !perguntas.includes(it)));
+    const linha = (it, i) => {
+      const on = !!cardapio.marcados[it.id];
+      const detalhe = [it.tamanho, it.tipo === 'produto' ? it.categoria : null].filter(Boolean).join(' · ');
+      return (
+        <Pressable
+          key={it.id}
+          onPress={() => alternar(it.id)}
+          style={[s.item, i === 0 && { borderTopWidth: 0 }]}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: on }}
+          accessibilityLabel={`${it.pedido}${it.tipo === 'produto' ? (it.preco ? `, ${reais(it.preco)}` : ', sem preço') : ''}`}
+        >
+          <View style={[s.marcar, on && s.marcarOn]}>{on ? <Icon name="check" size={14} color="#fff" /> : null}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.itemNome} numberOfLines={1}>{it.nome}</Text>
+            {detalhe ? <Text style={s.itemSub} numberOfLines={1}>{detalhe}</Text> : null}
+          </View>
+          {it.tipo === 'produto' ? <Text style={[s.itemPreco, !it.preco && s.itemSemPreco]}>{it.preco ? reais(it.preco) : 'sem preço'}</Text> : null}
+        </Pressable>
+      );
+    };
+    const secao = (titulo, sub, lista) => (lista.length ? (
+      <View style={{ marginTop: 16 }}>
+        <Text style={s.secaoT}>{titulo}</Text>
+        {sub ? <Text style={s.secaoD}>{sub}</Text> : null}
+        <View style={[s.lista, { marginTop: 8 }]}>{lista.map(linha)}</View>
+      </View>
+    ) : null);
+    const total = sel.length;
+    const textoBotao = perguntas.length
+      ? (perguntas.length === 1 ? 'Responda a pergunta acima' : `Responda as ${perguntas.length} perguntas acima`)
+      : !(qtd.bases.length || qtd.ingredientes.length)
+        ? (total === 1 ? 'Salvar 1 produto' : `Salvar ${total} produtos`)
+        : (total === 1 ? 'Salvar 1 item' : `Salvar ${total} itens`);
     return {
       corpo: (
         <>
-          <Pergunta titulo={n === 1 ? 'Encontrei 1 item no cardápio' : `Encontrei ${n} itens no cardápio`} sub="Marque os que você vende, e eles vão para Produtos com o preço de hoje." />
-          <View style={s.lista}>
-            <View style={s.listaTopo}>
-              <Text style={[s.listaTitulo, { flex: 1 }]}>{sel.length} DE {n} MARCADOS</Text>
-              <Pressable onPress={marcarTodos} style={s.listaAcao} accessibilityRole="button">
-                <Text style={s.listaAcaoTexto}>{todos ? 'Desmarcar todos' : 'Marcar todos'}</Text>
-              </Pressable>
-            </View>
-            {itens.map((it) => {
-              const on = !!cardapio.marcados[it.id];
-              const detalhe = [it.tamanho, it.categoria].filter(Boolean).join(' · ');
-              return (
-                <Pressable
-                  key={it.id}
-                  onPress={() => alternar(it.id)}
-                  style={s.item}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${it.pedido}${it.preco ? `, ${reais(it.preco)}` : ', sem preço'}`}
-                >
-                  <View style={[s.marcar, on && s.marcarOn]}>{on ? <Icon name="check" size={16} color="#fff" /> : null}</View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.itemNome} numberOfLines={2}>{it.nome}</Text>
-                    {detalhe ? <Text style={s.itemSub} numberOfLines={1}>{detalhe}</Text> : null}
+          <Pergunta
+            titulo={n === 1 ? 'Encontrei 1 item no cardápio' : `Encontrei ${n} itens no cardápio`}
+            sub={grupos.bases.length || grupos.ingredientes.length || perguntas.length
+              ? 'Separei o que você vende, o que você faz para usar nos produtos e o que compra pronto, e é só desmarcar o que não quiser salvar.'
+              : 'Marque os que você vende, e eles vão para Produtos com o preço de hoje.'}
+          />
+          {perguntas.length ? (
+            <View style={{ marginTop: 14, gap: 8 }}>
+              {perguntas.map((it) => (
+                <View key={it.id} style={s.duvida}>
+                  <Text style={s.duvidaNome} numberOfLines={1}>{it.nome}</Text>
+                  <Text style={s.duvidaT}>{it.duvida}</Text>
+                  <View style={[s.chips, { marginTop: 8 }]}>
+                    {opcoesDaDuvida(it).map((o) => <ChipToque key={o.tipo} texto={o.rotulo} onPress={() => responder(it.id, o.tipo)} />)}
                   </View>
-                  <Text style={[s.itemPreco, !it.preco && s.itemSemPreco]}>{it.preco ? reais(it.preco) : 'sem preço'}</Text>
-                </Pressable>
-              );
-            })}
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <View style={s.listaTopo}>
+            <Text style={[s.dica, { flex: 1 }]}>{total} de {n} marcados</Text>
+            <Pressable onPress={marcarTodos} style={s.listaAcao} accessibilityRole="button">
+              <Text style={s.listaAcaoTexto}>{todos ? 'Desmarcar todos' : 'Marcar todos'}</Text>
+            </Pressable>
           </View>
+          {secao('Produtos que você vende', 'Vão para Produtos com o preço de hoje.', grupos.produtos)}
+          {secao('Receitas que você faz', 'Vão para Receitas, para você montar depois e usar nos produtos.', grupos.bases)}
+          {secao('Ingredientes que você compra pronto', 'Vão para Ingredientes, e o preço você coloca depois.', grupos.ingredientes)}
           <Link texto="Prefiro escrever o produto" onPress={() => setCardapio(null)} />
         </>
       ),
-      rodape: <Botao texto={sel.length === 1 ? 'Salvar 1 produto' : `Salvar ${sel.length} produtos`} icone="check" disabled={!sel.length} carregando={!!cardapio.salvando} onPress={salvarCardapio} />,
+      rodape: <Botao texto={textoBotao} icone={perguntas.length ? null : 'check'} disabled={!!perguntas.length || !total} carregando={!!cardapio.salvando} onPress={salvarCardapio} />,
     };
   }
 
   function telaReceita() {
     const ings = estado.receita.ingredientes || [];
     const fonte = ui.fonte;
+    const manual = fonte === 'manual';
     const titulo = ui.parecida ? 'Não achei a receita exata. Esta parecida serve?'
+      : manual ? `Receita do ${estado.produto}`
       : fonte === 'nicho' || fonte === 'falhou' ? 'Comecei com o básico do seu ramo'
         : `Receita do ${estado.produto}`;
     const sub = ui.parecida ? `É a de ${String(ui.parecida).toLowerCase()}. Ajuste o que precisar.`
+      : manual ? 'Toque em Outro ingrediente e coloque o que vai na receita inteira, com as quantidades, por exemplo 500 g de picanha.'
       : fonte === 'nicho' || fonte === 'falhou' ? 'Ajuste a lista do jeito que você faz, mudando as quantidades ou tirando o que não usa.'
         : `Montamos uma receita de ${nomeMinusculo(estado.produto)} para você começar, e dá para mudar as quantidades ou tirar o que não usa.`;
     const ajustando = !!edit?.ajustar;
@@ -1486,7 +1643,7 @@ export default function EntradaScreen({ navigation, route }) {
             ) : null}
             {outroIng !== null ? (
               <View style={s.outro}>
-                <TextInput style={s.outroInput} value={outroIng} onChangeText={setOutroIng} onSubmitEditing={porOutroIngrediente} autoFocus placeholder="Ex.: 100 g de coco ralado" placeholderTextColor={colors.placeholder} accessibilityLabel="Outro ingrediente com a quantidade" />
+                <TextInput style={s.outroInput} value={outroIng} onChangeText={setOutroIng} onSubmitEditing={porOutroIngrediente} autoFocus autoCapitalize="none" placeholder="Ex.: 100 g de coco ralado" placeholderTextColor={colors.placeholder} accessibilityLabel="Outro ingrediente com a quantidade" />
                 <Pressable style={s.outroBtn} onPress={porOutroIngrediente} accessibilityRole="button"><Text style={s.outroBtnTexto} numberOfLines={1}>Adicionar</Text></Pressable>
                 <Pressable style={s.outroFechar} onPress={() => setOutroIng(null)} accessibilityRole="button" accessibilityLabel="Fechar sem adicionar"><Icon name="x" size={16} color="#8a929c" /></Pressable>
               </View>
@@ -1707,9 +1864,9 @@ export default function EntradaScreen({ navigation, route }) {
               </View>
             ) : (
               <View style={{ marginTop: 14, gap: 10 }}>
-                <Text style={[s.rotuloPeq, { marginTop: 0 }]}>{emb ? 'Quanto você paga no pacote?' : `Quanto você paga, e por quanto de ${String(item.nome || '').toLowerCase()}?`}</Text>
+                <Text style={s.rotuloCampo}>{emb ? 'Quanto você paga no pacote?' : `Quanto você paga e em que quantidade de ${String(item.nome || '').toLowerCase()}`}</Text>
                 <View style={s.porLinha}>
-                  <View style={{ flexBasis: 150, flexGrow: 1 }}>
+                  <View>
                     <CampoDinheiro valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
                   </View>
                   <Text style={s.porTexto}>{emb ? 'com' : 'por'}</Text>
@@ -1744,7 +1901,7 @@ export default function EntradaScreen({ navigation, route }) {
                 <View style={s.outraEmbForm}>
                   <TextInput style={s.outroInput} value={edit.outraEmb.nome || ''} onChangeText={(t) => setEdit({ outraEmb: { ...edit.outraEmb, nome: t } })} autoFocus placeholder="Ex.: caixinha, saquinho, etiqueta" placeholderTextColor={colors.placeholder} accessibilityLabel="Nome da outra embalagem" />
                   <View style={s.porLinha}>
-                    <View style={{ flexBasis: 150, flexGrow: 1 }}>
+                    <View>
                       <CampoDinheiro valor={edit.outraEmb.preco ?? null} onValor={(x) => setEdit({ outraEmb: { ...edit.outraEmb, preco: x } })} label="Preço do pacote" />
                     </View>
                     <Text style={s.porTexto}>com</Text>
@@ -1773,13 +1930,19 @@ export default function EntradaScreen({ navigation, route }) {
       // Sempre 2 botões do mesmo tamanho: mesma posição em todos os cartões.
       rodape: edit?.outraEmb || edit?.nomeEmb !== undefined ? null : !editando ? (
         <View style={{ gap: 8 }}>
-          <Botao texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} />
+          {/* A12: no ingrediente os dois ficam lado a lado (menos altura). */}
+          {emb ? <Botao texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} /> : (
+            <View style={s.botoesLado}>
+              <View style={{ flex: 1 }}><Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: 1, un: opcoesUn[0] })} /></View>
+              <View style={{ flex: 1 }}><Botao texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} /></View>
+            </View>
+          )}
           {emb ? (
             <View style={s.botoesLado}>
               <View style={{ flex: 1 }}><Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: qtdPacote, un: 'un' })} /></View>
               <View style={{ flex: 1 }}><Botao texto="Não uso" tipo="sec" onPress={() => confirmarCartao({ ...estado, receita: { ...estado.receita, embalagem: null }, _ui: { ...ui, embalagemTirada: item } })} /></View>
             </View>
-          ) : <Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: 1, un: opcoesUn[0] })} />}
+          ) : null}
         </View>
       ) : (
         <View style={s.botoesLado}>
@@ -1838,7 +2001,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <View style={{ alignItems: 'center', paddingTop: 16 }}>
-          <View style={s.festaIcone}><Icon name="check-circle" size={32} color="#fff" weight="fill" /></View>
+          <View style={s.festaIcone}><Icon name="check-circle" size={22} color="#fff" duotone={false} /></View>
           <Text style={[s.h1, { textAlign: 'center' }]}>Receita pronta</Text>
           <View style={s.festaCartao}>
             <Text style={s.festaRotulo}>Cada {un} custa</Text>
@@ -1855,7 +2018,7 @@ export default function EntradaScreen({ navigation, route }) {
   /** A39: antes da parte 2, por que vamos perguntar salário, contas, vendas e taxas. */
   function telaPorqueCustos() {
     const itens = [
-      { i: 'user', t: 'Seu salário', d: 'O que você quer tirar todo mês pelo seu trabalho.' },
+      { i: 'user', t: 'Seu salário', d: 'O que você quer receber todo mês pelo seu trabalho.' },
       { i: 'home', t: 'As contas do mês', d: 'Luz, gás, aluguel e o que mais o negócio paga, mesmo sem vender nada.' },
       { i: 'credit-card', t: 'Vendas e taxas', d: 'Quanto você vende e o que a maquininha e o imposto levam de cada venda.' },
     ];
@@ -1883,15 +2046,15 @@ export default function EntradaScreen({ navigation, route }) {
   function telaSalario() {
     if (modo === 'completo' && !ui.viuPorqueCustos && estado.salario == null) return telaPorqueCustos();
     return telaOpcoes({
-      titulo: 'Quanto você quer tirar de salário por mês com o negócio?',
-      sub: 'Pense no que você quer receber no fim do mês pelo seu trabalho, como se fosse um salário.',
+      titulo: 'Quanto você quer receber por mês com o negócio?',
+      sub: 'O valor que você quer ganhar no fim do mês pelo seu trabalho, além de pagar as contas.',
       opcoes: padroes.salarioOpcoes,
       atual: estado.salario,
       seu: Number(atual?.salario) > 0 ? atual.salario : null,
       rotulo: fmtReais,
       subRotulo: (v) => (v === SALARIO_MINIMO ? `Um salário mínimo (${SALARIO_MINIMO_ANO})` : null),
       onEscolher: (v, direto) => (direto ? avancar({ salario: v }) : escolherEAvancar({ salario: v })),
-      outro: { campo: (v, set) => <CampoDinheiro valor={v} onValor={set} label="Quanto quer tirar de salário por mês" autoFocus sufixo="por mês" />, valido: (v) => Number(v) > 0, converter: Number },
+      outro: { campo: (v, set) => <CampoDinheiro valor={v} onValor={set} label="Quanto quer receber por mês" autoFocus sufixo="por mês" />, valido: (v) => Number(v) > 0, converter: Number },
     });
   }
 
@@ -2004,10 +2167,7 @@ export default function EntradaScreen({ navigation, route }) {
             <Text style={s.contaNome} numberOfLines={2}>{titulo}</Text>
             {nota ? <Text style={s.contaNota} numberOfLines={2}>{nota}</Text> : null}
           </View>
-          <View style={[s.contaCampo, !(Number(valor) > 0) && s.contaCampoVazio]}>
-            <Text style={s.contaRS}>R$</Text>
-            <CampoNumero valor={Number(valor) > 0 ? valor : null} onValor={onValor} fmt={fmtDin} ler={lerDin} style={s.contaInput} placeholder="0,00" accessibilityLabel={`Quanto paga de ${titulo} por mês`} />
-          </View>
+          <CampoConta valor={valor} onValor={onValor} titulo={titulo} />
           {onTirar ? (
             <Pressable onPress={onTirar} style={s.contaTirar} accessibilityRole="button" accessibilityLabel={`Tirar ${titulo}`}><Icon name="x" size={14} color="#8a929c" /></Pressable>
           ) : null}
@@ -2048,7 +2208,7 @@ export default function EntradaScreen({ navigation, route }) {
               <View style={[s.conta, { gap: 8 }]}>
                 <TextInput style={s.outroInput} value={nova.nome || ''} onChangeText={(t) => setEdit({ novaConta: { ...nova, nome: t } })} autoFocus placeholder="Nome da conta, ex.: aluguel da máquina" placeholderTextColor={colors.placeholder} accessibilityLabel="Nome da outra conta" />
                 <View style={s.porLinha}>
-                  <View style={{ flexBasis: 150, flexGrow: 1 }}>
+                  <View>
                     <CampoDinheiro valor={nova.valor ?? null} onValor={(v) => setEdit({ novaConta: { ...nova, valor: v } })} label="Valor por mês da outra conta" sufixo="por mês" />
                   </View>
                 </View>
@@ -2071,7 +2231,10 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
         </>
       ),
-      rodape: nova ? null : <Botao texto="Continuar" icone="arrow-right" onPress={responderContas} />,
+      // Regra da rodada 5: sem nenhuma conta preenchida, o botão pede a resposta explícita.
+      rodape: nova ? null : total > 0
+        ? <Botao texto="Continuar" icone="arrow-right" onPress={responderContas} />
+        : <Botao texto="Não tenho nenhuma dessas contas" tipo="sec" onPress={responderContas} />,
     };
   }
 
@@ -2081,29 +2244,52 @@ export default function EntradaScreen({ navigation, route }) {
     const cnpj = edit?.cnpj || ui.cnpj || seuMei || null;
     const das = edit?.das !== undefined ? edit.das : (estado.das || (Number(atual?.das) > 0 ? atual.das : padroes.das));
     const seuPerc = Number(atual?.impostoPerc) > 0 ? Number(atual.impostoPerc) : null;
-    const percAtual = edit?.perc !== undefined ? edit.perc : (Number(estado.impostoPerc) > 0 ? estado.impostoPerc : seuPerc ?? padroes.impostoSimples);
+    // A37/A40: nada de % automático; só o que a pessoa escolheu (ou o que a conta já tinha).
+    const percAtual = edit?.perc !== undefined ? edit.perc : (Number(estado.impostoPerc) > 0 ? estado.impostoPerc : seuPerc ?? null);
     const emOutro = edit?.outroPerc !== undefined;
     const base = [0.04, 0.06, 0.08, 0.1];
     const opcoes = seuPerc != null && !base.some((x) => Math.abs(x - seuPerc) < 1e-9) ? [...base, seuPerc].sort((a, b) => a - b) : base;
-    const ehOpcao = opcoes.some((o) => Math.abs(o - percAtual) < 1e-9);
+    const ehOpcao = percAtual == null || opcoes.some((o) => Math.abs(o - percAtual) < 1e-9);
     const percOutro = emOutro ? (Number(edit.outroPerc) >= 0 && edit.outroPerc != null ? Number(edit.outroPerc) / 100 : null) : null;
-    const escolher = (k) => setEdit({ cnpj: k, das, perc: percAtual });
+    // "Tenho empresa" abre a tela própria da porcentagem (em vez de aparecer lá embaixo).
+    const escolher = (k) => setEdit({ cnpj: k, das, perc: percAtual, telaEmpresa: k === 'empresa' });
     const op = (k, titulo, subtitulo, icone) => (
       <CartaoEscolha titulo={titulo} subtitulo={subtitulo} destaque={seuMei === k ? 'Seu valor atual' : null} icone={icone} selecionado={cnpj === k} onPress={() => escolher(k)} />
     );
     let rodape = null;
-    if (cnpj === 'mei') rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!(Number(das) > 0)} onPress={() => avancar({ mei: true, das: Number(das), impostoPerc: atual?.mei ? null : 0 }, { cnpj: 'mei' })} />;
+    if (cnpj === 'mei') rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!impostoPodeSeguir('mei', { das })} onPress={() => avancar({ mei: true, das: Number(das), impostoPerc: atual?.mei ? null : 0 }, { cnpj: 'mei' })} />;
     else if (cnpj === 'empresa') {
       const perc = emOutro ? percOutro : percAtual;
-      rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!(perc >= 0 && perc < 0.5) || perc == null} onPress={() => avancar({ mei: false, das: null, impostoPerc: perc }, { cnpj: 'empresa' })} />;
+      rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!impostoPodeSeguir('empresa', { perc })} onPress={() => avancar({ mei: false, das: null, impostoPerc: perc }, { cnpj: 'empresa' })} />;
+      if (!edit?.telaEmpresa) rodape = <Botao texto="Continuar" icone="arrow-right" onPress={() => setEdit({ cnpj: 'empresa', das, perc: percAtual, telaEmpresa: true })} />;
     } else if (cnpj === 'nenhum') rodape = <Botao texto="Continuar" icone="arrow-right" onPress={() => avancar({ mei: false, das: null, impostoPerc: 0 }, { cnpj: 'nenhum' })} />;
+    if (cnpj === 'empresa' && edit?.telaEmpresa) {
+      return {
+        corpo: (
+          <>
+            <Pergunta titulo="Quanto de imposto você paga sobre as vendas?" sub="É a porcentagem que sai de cada venda. No Simples Nacional, alimentação costuma ficar perto de 6%, e o seu contador sabe o número certo." />
+            <View style={s.chips}>
+              {opcoes.map((o) => <ChipToque key={o} texto={fmtPerc(o)} ativo={!emOutro && percAtual != null && Math.abs(o - percAtual) < 1e-9} onPress={() => setEdit({ cnpj: 'empresa', telaEmpresa: true, das, perc: o })} />)}
+              <ChipToque texto="Outro" ativo={emOutro || !ehOpcao} onPress={() => setEdit({ cnpj: 'empresa', telaEmpresa: true, das, perc: percAtual, outroPerc: !ehOpcao ? Math.round(percAtual * 1000) / 10 : null })} />
+            </View>
+            {emOutro ? (
+              <View style={[s.campoDin, { marginTop: 12 }]}>
+                <CampoNumero valor={edit.outroPerc} onValor={(x) => setEdit({ ...edit, outroPerc: x })} style={[s.campoDinInput, { width: 64 }]} placeholder="6" accessibilityLabel="Imposto em porcentagem" autoFocus />
+                <Text style={s.campoDinRS}>%</Text>
+              </View>
+            ) : null}
+          </>
+        ),
+        rodape,
+      };
+    }
     return {
       corpo: (
         <>
-          <Pergunta titulo="Como você paga imposto?" sub="O MEI paga um valor fixo por mês, e quem tem empresa paga uma parte de cada venda." />
+          <Pergunta titulo="Como você paga imposto?" sub="Quem é MEI paga um valor fixo por mês, quem tem empresa paga uma parte de cada venda e quem ainda não tem CNPJ fica sem imposto por enquanto." />
           <View style={s.grade}>
-            {op('mei', 'Sim, sou MEI', 'Pago o DAS todo mês', 'briefcase')}
-            {op('empresa', 'Tenho empresa, mas não sou MEI', 'Pago imposto sobre as vendas', 'file-text')}
+            {op('mei', 'Sim, sou MEI', 'Pago o DAS, um valor fixo todo mês', 'briefcase')}
+            {op('empresa', 'Tenho empresa, mas não sou MEI', 'Pago uma porcentagem de cada venda', 'file-text')}
             {op('nenhum', 'Ainda não tenho CNPJ', 'Vendo como pessoa física', 'user')}
           </View>
           {cnpj === 'mei' ? (
@@ -2111,22 +2297,6 @@ export default function EntradaScreen({ navigation, route }) {
               <Text style={[s.rotuloPeq, { marginTop: 0 }]}>Seu DAS por mês</Text>
               <CampoDinheiro valor={das} onValor={(x) => setEdit({ cnpj: 'mei', das: x, perc: percAtual })} label="Valor do DAS por mês" sufixo="por mês" />
               <Text style={s.dica}>O valor de {SALARIO_MINIMO_ANO} já vem preenchido e entra no preço junto com as contas do mês.</Text>
-            </View>
-          ) : null}
-          {cnpj === 'empresa' ? (
-            <View style={{ marginTop: 18, gap: 10 }}>
-              <Text style={[s.rotuloPeq, { marginTop: 0 }]}>Quanto paga sobre as vendas?</Text>
-              <View style={s.chips}>
-                {opcoes.map((o) => <ChipToque key={o} texto={fmtPerc(o)} ativo={!emOutro && Math.abs(o - percAtual) < 1e-9} onPress={() => setEdit({ cnpj: 'empresa', das, perc: o })} />)}
-                <ChipToque texto="Outro" ativo={emOutro || !ehOpcao} onPress={() => setEdit({ cnpj: 'empresa', das, perc: percAtual, outroPerc: !ehOpcao ? Math.round(percAtual * 1000) / 10 : null })} />
-              </View>
-              {emOutro ? (
-                <View style={s.campoDin}>
-                  <CampoNumero valor={edit.outroPerc} onValor={(x) => setEdit({ ...edit, outroPerc: x })} style={s.campoDinInput} placeholder="6" accessibilityLabel="Imposto em porcentagem" autoFocus />
-                  <Text style={s.campoDinRS}>%</Text>
-                </View>
-              ) : null}
-              <Text style={s.dica}>No Simples Nacional, comércio começa em 4% e alimentação costuma ficar perto de 6%, e o seu contador sabe o número certo.</Text>
             </View>
           ) : null}
           {cnpj === 'nenhum' ? (
@@ -2202,6 +2372,9 @@ export default function EntradaScreen({ navigation, route }) {
     const mudar = (patch) => setEdit({ pag: { ...pag, ...patch } });
     const r3 = (x) => Math.round(x * 1000) / 1000;
     const pct = Math.round(pag.cartao * 100);
+    // A46: Continuar só depois de a pessoa escolher (ou já ter respondido antes);
+    // em "Tudo no Pix", também a pergunta da taxa do Pix.
+    const { escolheu, pixRespondido, podeSeguir } = pagamentoPodeSeguir(pag, { editado: !!edit?.pag, respondidoAntes: !!(estado.pagamento || seu) });
     const seguir = () => {
       const p = { cartao: pag.cartao, taxaCartao: pag.taxaCartao, taxaPix: pag.taxaPix };
       avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) });
@@ -2233,10 +2406,10 @@ export default function EntradaScreen({ navigation, route }) {
             <>
               <Text style={[s.rotuloPeq, { marginTop: 18 }]}>Sua conta cobra taxa no Pix?</Text>
               <View style={s.chips}>
-                <ChipToque texto="Não cobra" ativo={!(pag.taxaPix > 0)} onPress={() => mudar({ taxaPix: 0 })} />
-                <ChipToque texto="Cobra" ativo={pag.taxaPix > 0} onPress={() => mudar({ taxaPix: pag.taxaPix > 0 ? pag.taxaPix : 0.01 })} />
+                <ChipToque texto="Não cobra" ativo={pixRespondido && !(pag.taxaPix > 0)} onPress={() => mudar({ taxaPix: 0, pixOk: true })} />
+                <ChipToque texto="Cobra" ativo={pixRespondido && pag.taxaPix > 0} onPress={() => mudar({ taxaPix: pag.taxaPix > 0 ? pag.taxaPix : 0.01, pixOk: true })} />
               </View>
-              {pag.taxaPix > 0 ? (
+              {pixRespondido && pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
                   <Ajuste rotulo="Taxa no Pix" valor={fmtPerc(pag.taxaPix)} onMenos={() => mudar({ taxaPix: Math.max(0, r3(pag.taxaPix - 0.005)) })} onMais={() => mudar({ taxaPix: Math.min(0.05, r3(pag.taxaPix + 0.005)) })} />
                 </View>
@@ -2244,8 +2417,9 @@ export default function EntradaScreen({ navigation, route }) {
             </>
           ) : null}
           <Text style={[s.dica, { marginTop: 14 }]}>
-            {pag.cartao === 0
-              ? (pag.taxaPix > 0 ? 'Essa taxa entra no preço de cada venda.' : 'Sem cartão e sem taxa no Pix, não entra taxa nenhuma no preço.')
+            {!escolheu ? 'Toque numa opção ou ajuste no − e no +.'
+              : pag.cartao === 0
+              ? (!pixRespondido ? 'Responda se a sua conta cobra taxa no Pix.' : pag.taxaPix > 0 ? 'Essa taxa entra no preço de cada venda.' : 'Sem cartão e sem taxa no Pix, não entra taxa nenhuma no preço.')
               // A49: a taxa do Pix marcada em "Tudo no Pix" continua valendo; a próxima tela mostra e deixa mudar.
               : pag.taxaPix > 0
                 ? `Na próxima tela você diz quanto a maquininha cobra e confere a taxa de ${fmtPerc(pag.taxaPix)} no Pix que você marcou.`
@@ -2254,7 +2428,7 @@ export default function EntradaScreen({ navigation, route }) {
           </Text>
         </>
       ),
-      rodape: <Botao texto="Continuar" icone="arrow-right" onPress={seguir} />,
+      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!podeSeguir} onPress={seguir} />,
     };
   }
 
@@ -2338,8 +2512,8 @@ export default function EntradaScreen({ navigation, route }) {
             <Pressable onPress={() => set(campo, valor, true)} style={[s.perdaOp, emOutro && s.perdaOpOn]} accessibilityRole="radio" accessibilityState={{ checked: emOutro }}>
               <Text style={s.perdaOpT}>Outro valor</Text>
               {emOutro ? (
-                <View style={[s.campoDin, { minHeight: 36, width: 96, marginLeft: 8 }]}>
-                  <CampoNumero valor={valor != null ? Math.round(valor * 1000) / 10 : null} onValor={(x) => set(campo, x == null ? null : Math.min(90, x) / 100, true)} style={[s.campoDinInput, { fontSize: 16 }]} placeholder="0" accessibilityLabel={`${titulo}, em porcentagem`} />
+                <View style={[s.campoDin, { minHeight: 32, marginLeft: 8 }]}>
+                  <CampoNumero valor={valor != null ? Math.round(valor * 1000) / 10 : null} onValor={(x) => set(campo, x == null ? null : Math.min(90, x) / 100, true)} style={[s.campoDinInput, { width: 48 }]} placeholder="0" accessibilityLabel={`${titulo}, em porcentagem`} />
                   <Text style={s.campoDinRS}>%</Text>
                 </View>
               ) : null}
@@ -2371,22 +2545,21 @@ export default function EntradaScreen({ navigation, route }) {
   function telaLucro() {
     const fat = Number(estado.faturamento) > 0 ? Number(estado.faturamento) : null;
     const lucroEx = estado.lucro != null ? Number(estado.lucro) : Number(atual?.lucro) > 0 ? Number(atual.lucro) : 0.15;
-    // Preço de cada opção (a pessoa vê antes de escolher) e o aviso de preço alto (#1).
-    const precoComLucro = (l) => { const px = pilhaSegura({ ...estado, lucro: l }); return px.bloqueado ? null : Number(px.preco) || null; };
+    // A54: opções sem o preço do produto ("R$ 10 a cada R$ 100"); aviso de preço alto (#1).
     const avisoAltoLucro = avisoPrecoAlto(pilhaSegura({ ...estado, lucro: lucroEx }));
     // A65: um aviso amarelo só (o de preço alto já diz o mesmo e traz o link).
     const avisos = avisosDoLucro(pilha.avisos, avisoAltoLucro);
     return {
       corpo: (
         <>
-          <Pergunta titulo="Quanto o negócio deve lucrar, além do seu salário?" sub="Seu salário já está no preço, e esse lucro fica para o negócio guardar uma reserva, trocar a batedeira ou crescer." />
+          <Pergunta titulo="Quanto o negócio deve lucrar, além do seu salário?" sub="Seu salário já está no preço, e esse lucro fica para o negócio guardar uma reserva, trocar equipamentos ou crescer." />
           <View style={[s.grade, s.gradeDupla]}>
             {(Number(atual?.lucro) > 0 ? opcoesComAtual(padroes.lucroOpcoes, atual.lucro) : padroes.lucroOpcoes).map((o) => (
               <CartaoEscolha
                 key={String(o.valor)}
                 metade
-                titulo={o.rotulo || fmtReais(o.valor * 100)}
-                subtitulo={`de cada R$ 100${precoComLucro(o.valor) ? ` · preço ${formatCurrency(precoComLucro(o.valor))}` : ''}`}
+                titulo={`${fmtReais(o.valor * 100)} a cada R$ 100`}
+                subtitulo={`${fmtPerc(o.valor)} das vendas`}
                 destaque={Number(atual?.lucro) > 0 && Math.abs(o.valor - atual.lucro) < 1e-9 ? 'Seu valor atual' : null}
                 selecionado={estado.lucro != null && Math.abs(estado.lucro - o.valor) < 1e-9}
                 disabled={salvando}
@@ -2394,10 +2567,11 @@ export default function EntradaScreen({ navigation, route }) {
               />
             ))}
           </View>
-          {fat ? (
+          {/* A54: só fala do lucro escolhido (nada de 15% sem nenhuma opção marcada). */}
+          {fat && estado.lucro != null ? (
             <View style={[s.infoCartao, { marginTop: 16 }]}>
               <Icon name="trending-up" size={16} color={VERDE} />
-              <Text style={s.infoCartaoTexto}>Com {fmtReais(fat)} de vendas, {fmtPerc(lucroEx)} são <Text style={{ fontFamily: fontFamily.bold }}>{fmtReais(Math.round(fat * lucroEx * 100) / 100)} por mês</Text> sobrando no caixa, depois de pagar tudo e você.</Text>
+              <Text style={s.infoCartaoTexto}>Com {fmtReais(fat)} de vendas, {fmtPerc(lucroEx)} são <Text style={{ fontFamily: fontFamily.bold }}>{fmtReais(Math.round(fat * lucroEx * 100) / 100)} por mês</Text> que ficam no caixa, depois de pagar as contas e o seu salário.</Text>
             </View>
           ) : null}
           {avisos.map((a) => <Aviso key={a} texto={a} />)}
@@ -2467,7 +2641,7 @@ export default function EntradaScreen({ navigation, route }) {
       corpo: (
         <>
           <View style={{ alignItems: 'center', paddingTop: 8 }}>
-            <View style={s.festaIcone}><Icon name="award" size={32} color="#fff" weight="fill" /></View>
+            <View style={s.festaIcone}><Icon name="award" size={22} color="#fff" duotone={false} /></View>
             <Text style={[s.h1, { textAlign: 'center' }]} accessibilityRole="header">{titulo}</Text>
             {r.nome && r.nome !== estado.produto ? <Text style={[s.sub, { textAlign: 'center' }]}>{r.nome}</Text> : null}
           </View>
@@ -2479,9 +2653,9 @@ export default function EntradaScreen({ navigation, route }) {
             ) : null}
             {!temEscolha ? <View style={s.salvo}><Icon name="check-circle" size={14} color={VERDE} /><Text style={s.salvoTexto}>Já está salvo no app</Text></View> : null}
           </View>
-          {r.avisoAlto && modo === 'completo' ? (
+          {(r.avisoConta || (r.avisoAlto && modo !== 'completo')) ? (
             <View>
-              <Aviso texto={r.avisoAlto} />
+              <Aviso texto={r.avisoConta || r.avisoAlto} />
               <Link texto="Ajustar quanto vendo por mês" onPress={ajustarVendas} />
             </View>
           ) : null}
@@ -2644,7 +2818,7 @@ export default function EntradaScreen({ navigation, route }) {
             {passo === 'inicio'
               ? <View style={{ flex: 1, alignItems: 'center' }}><Image source={LOGO_P} style={s.logoP} resizeMode="contain" accessibilityLabel="Precificaí" /></View>
               : telaDoCardapio || telaDaBase
-              ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>{telaDaBase ? 'Receita base' : 'Seu cardápio'}</Text></View>
+              ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>{telaDaBase ? (base?.descrever ? 'Montar a receita' : 'Receita base') : 'Seu cardápio'}</Text></View>
               : modo === 'proximo'
                 ? <View style={{ flex: 1 }}><Text style={s.topoTexto}>Próximo produto · só a receita</Text></View>
                 : <BarraFases atual={numFase} titulo={tituloFase} />}
@@ -2689,7 +2863,8 @@ export default function EntradaScreen({ navigation, route }) {
         </View>
       ) : null}
 
-      {tela.rodape ? (
+      {/* A09: digitando outro ingrediente, a pergunta "Parece com a sua receita?" sai e sobra espaço para a lista. */}
+      {tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null) ? (
         <View style={[s.rodape, { paddingBottom: tecladoCobreTela ? 10 : Math.max(16, insets.bottom + 8) }]}>
           <View style={s.coluna}>{tela.rodape}</View>
         </View>
@@ -2764,35 +2939,36 @@ const s = StyleSheet.create({
   depois: { minHeight: 48, minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   depoisTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE },
   // paddingBottom maior que o fade (56): o último campo nunca fica por baixo do aviso.
-  conteudo: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 80 },
+  conteudo: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 80 },
   rodape: { paddingHorizontal: 24, paddingTop: 12, backgroundColor: '#f4f6f5', borderTopWidth: 1, borderTopColor: '#e2e8e6' },
-  h1: { fontSize: 22, lineHeight: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, letterSpacing: -0.2 },
-  sub: { fontSize: 14, lineHeight: 21, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 12 },
-  rotuloPeq: { fontSize: 12, fontFamily: fontFamily.bold, color: '#8a929c', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 16, marginBottom: 8 },
+  h1: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, letterSpacing: -0.2 },
+  sub: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 8 },
+  rotuloPeq: { fontSize: 12, fontFamily: fontFamily.bold, color: '#8a929c', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 14, marginBottom: 8 },
+  rotuloCampo: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, color: '#3d4650' },
   dica: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673' },
-  caixaTexto: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1.5, borderColor: '#00c9a7', paddingHorizontal: 14, paddingVertical: 10, minHeight: 76 },
-  textoGrande: { fontSize: 16, lineHeight: 23, fontFamily: fontFamily.semiBold, color: colors.text, minHeight: 52, textAlignVertical: 'top', ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  caixaTexto: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1.5, borderColor: '#00c9a7', paddingHorizontal: 12, paddingVertical: 6, minHeight: 52 },
+  textoGrande: { fontSize: 15, lineHeight: 21, fontFamily: fontFamily.semiBold, color: colors.text, minHeight: 40, textAlignVertical: 'top', ...Platform.select({ web: { outlineStyle: 'none' } }) },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   privado: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12 },
   privadoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673' },
-  btn: { minHeight: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
+  btn: { minHeight: 40, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
   btn_pri: { backgroundColor: VERDE },
   btn_sec: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#cfdcd8' },
-  btn_link: { minHeight: 48 },
+  btn_link: { minHeight: 40 },
   btnOff: { opacity: 0.4 },
-  btnTexto: { fontSize: 15, fontFamily: fontFamily.semiBold },
+  btnTexto: { fontSize: 14, fontFamily: fontFamily.semiBold },
   btnTexto_pri: { color: '#fff' },
-  btnTexto_sec: { color: VERDE, fontSize: 14 },
+  btnTexto_sec: { color: VERDE, fontSize: 13 },
   btnTexto_link: { color: VERDE, textDecorationLine: 'underline' },
-  link: { minHeight: 40, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 8, marginTop: 4 },
+  link: { minHeight: 36, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 8, marginTop: 4 },
   linkIcone: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  linkTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: VERDE, textDecorationLine: 'underline' },
-  aviso: { flexDirection: 'row', gap: 8, backgroundColor: AMARELO_CL, borderRadius: 12, padding: 12, marginTop: 12 },
+  linkTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, color: VERDE, textDecorationLine: 'underline' },
+  aviso: { flexDirection: 'row', gap: 8, backgroundColor: AMARELO_CL, borderRadius: 10, padding: 12, marginTop: 10 },
   avisoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: '#6b5208' },
   erro: { marginTop: 14, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold, color: colors.error, textAlign: 'center' },
   msg: { marginTop: 10, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: VERDE, backgroundColor: MENTA_CL, borderRadius: 12, padding: 10 },
   // Buscando
-  orbe: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#00a98d', alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 20, borderWidth: 5, borderColor: '#bff3e9' },
+  orbe: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#00a98d', alignItems: 'center', justifyContent: 'center', marginTop: 8, marginBottom: 16, borderWidth: 4, borderColor: '#bff3e9' },
   etapa: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   etapaBola: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#d3dbd8', alignItems: 'center', justifyContent: 'center' },
   etapaOk: { backgroundColor: '#00c9a7', borderColor: '#00c9a7' },
@@ -2803,34 +2979,39 @@ const s = StyleSheet.create({
   seloTexto: { fontSize: 12, fontFamily: fontFamily.bold, color: VERDE },
   lista: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', overflow: 'hidden' },
   listaTitulo: { fontSize: 11.5, fontFamily: fontFamily.bold, color: '#8a929c', letterSpacing: 0.6, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#eef2f0', minHeight: 52 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 4, paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#eef2f0', minHeight: 48 },
   itemNome: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
-  itemSub: { fontSize: 12.5, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
-  stepper: { flexDirection: 'row', alignItems: 'center', height: 40, borderRadius: 10, backgroundColor: '#f4f6f5' },
-  stepBtn: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
-  stepSinal: { fontSize: 18, color: VERDE, fontFamily: fontFamily.bold },
-  stepInput: { width: 48, height: 38, textAlign: 'right', fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, ...Platform.select({ web: { outlineStyle: 'none' } }) },
-  stepUn: { fontSize: 13, color: '#5d6673', marginLeft: 3, minWidth: 18 },
-  tirar: { width: 36, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  mais: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: '#eef2f0' },
+  itemSub: { fontSize: 12, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 1 },
+  stepper: { flexDirection: 'row', alignItems: 'center', height: 34, borderRadius: 10, backgroundColor: '#f4f6f5' },
+  stepBtn: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
+  stepSinal: { fontSize: 16, lineHeight: 20, color: VERDE, fontFamily: fontFamily.bold, includeFontPadding: false },
+  stepInput: { width: 44, height: 34, paddingVertical: 0, paddingHorizontal: 0, textAlign: 'right', textAlignVertical: 'center', includeFontPadding: false, fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  stepUn: { fontSize: 13, lineHeight: 34, height: 34, textAlignVertical: 'center', includeFontPadding: false, color: '#5d6673', marginLeft: 3, minWidth: 18 },
+  tirar: { width: 32, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  mais: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#eef2f0' },
   maisTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE, flexShrink: 1 },
   maisSub: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673', flexShrink: 1 },
-  outro: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#eef2f0' },
-  outroInput: { flex: 1, minHeight: 40, borderWidth: 1.5, borderColor: '#e2e8e6', borderRadius: 10, paddingHorizontal: 10, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
-  outroBtn: { backgroundColor: VERDE, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center', minHeight: 40 },
-  outroBtnTexto: { color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 14 },
+  outro: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#eef2f0' },
+  outroInput: { flex: 1, minHeight: 36, borderWidth: 1.5, borderColor: '#e2e8e6', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text },
+  outroBtn: { backgroundColor: VERDE, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center', minHeight: 36 },
+  outroBtnTexto: { color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 13 },
   // Cardápio
-  listaTopo: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
-  listaAcao: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  listaAcaoTexto: { fontSize: 13.5, fontFamily: fontFamily.bold, color: VERDE, textDecorationLine: 'underline' },
-  marcar: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: '#cfdcd8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  listaTopo: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
+  listaAcao: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4 },
+  listaAcaoTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE },
+  marcar: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#cfdcd8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   marcarOn: { backgroundColor: VERDE, borderColor: VERDE },
-  itemPreco: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, paddingRight: 10, fontVariant: ['tabular-nums'] },
-  itemSemPreco: { fontSize: 13, fontFamily: fontFamily.regular, color: '#8a929c' },
-  cobraHoje: { marginTop: 18, gap: 8 },
+  secaoT: { fontSize: 15, lineHeight: 20, fontFamily: fontFamily.bold, color: VERDE_ESC },
+  secaoD: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
+  duvida: { backgroundColor: AMARELO_CL, borderRadius: 12, borderWidth: 1, borderColor: '#f1e2b5', padding: 12 },
+  duvidaNome: { fontSize: 12, fontFamily: fontFamily.bold, color: '#7a5d07' },
+  duvidaT: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold, color: colors.text, marginTop: 2 },
+  itemPreco: { fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, paddingRight: 8, fontVariant: ['tabular-nums'] },
+  itemSemPreco: { fontSize: 12, fontFamily: fontFamily.regular, color: '#8a929c' },
+  cobraHoje: { marginTop: 14, gap: 8 },
   cobraHojeT: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold, color: colors.text },
   cobraHojeOp: { fontSize: 14, fontFamily: fontFamily.regular, color: '#8a929c' },
-  cobraRes: { borderRadius: 12, padding: 12, marginTop: 4, borderWidth: 1 },
+  cobraRes: { borderRadius: 10, padding: 12, marginTop: 4, borderWidth: 1 },
   cobraResGanha: { backgroundColor: '#e7f6ec', borderColor: '#b7e2c4' },
   cobraResPerde: { backgroundColor: '#fdecec', borderColor: '#f3c2c2' },
   cobraResT: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.bold },
@@ -2838,55 +3019,55 @@ const s = StyleSheet.create({
   perdaMes: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#6b520826', gap: 8 },
   perdaMesT: { fontSize: 14, fontFamily: fontFamily.regular, color: '#6b5208' },
   perdaMesV: { fontSize: 15, fontFamily: fontFamily.bold, color: '#6b5208' },
-  comparacao: { borderRadius: 18, padding: 14, marginTop: 14 },
+  comparacao: { borderRadius: 12, padding: 12, marginTop: 12 },
   comparacaoPerde: { backgroundColor: AMARELO_CL },
   comparacaoGanha: { backgroundColor: MENTA_CL },
   comparacaoTexto: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold },
   // Rende
-  contador: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, borderWidth: 1, borderColor: '#e2e8e6' },
-  contadorBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e8f1f0', alignItems: 'center', justifyContent: 'center' },
-  contadorSinal: { fontSize: 22, color: VERDE, fontFamily: fontFamily.bold },
-  contadorNum: { fontSize: 34, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, textAlign: 'center', minWidth: 96, ...Platform.select({ web: { outlineStyle: 'none' } }) },
-  contadorUn: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#5d6673' },
+  contador: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 10, borderWidth: 1, borderColor: '#e2e8e6' },
+  contadorBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#e8f1f0', alignItems: 'center', justifyContent: 'center' },
+  contadorSinal: { fontSize: 18, color: VERDE, fontFamily: fontFamily.bold },
+  contadorNum: { fontSize: 24, lineHeight: 30, paddingVertical: 0, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, textAlign: 'center', minWidth: 80, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  contadorUn: { fontSize: 12, fontFamily: fontFamily.semiBold, color: '#5d6673' },
   contadorPeq: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 18, padding: 6, borderWidth: 1, borderColor: '#e2e8e6' },
-  contadorBtnPeq: { width: 52, height: 52, borderRadius: 14, backgroundColor: '#e8f1f0', alignItems: 'center', justifyContent: 'center' },
-  contadorNumPeq: { fontSize: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, minWidth: 80, textAlign: 'center' },
-  peso: { textAlign: 'center', marginTop: 12, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold, color: colors.text },
+  contadorBtnPeq: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#e8f1f0', alignItems: 'center', justifyContent: 'center' },
+  contadorNumPeq: { fontSize: 20, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, minWidth: 64, textAlign: 'center' },
+  peso: { marginTop: 10, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#3d4650' },
   // Cartões de preço / conta
-  pontos: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 14 },
+  pontos: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
   pontosItem: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#d6dedb' },
   pontosAtual: { width: 20, backgroundColor: VERDE },
-  cartao: { marginTop: 12, backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e2e8e6' },
-  cartaoIcone: { width: 40, height: 40, borderRadius: 12, backgroundColor: AMARELO_CL, alignItems: 'center', justifyContent: 'center' },
-  cartaoNome: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, marginTop: 10 },
+  cartao: { marginTop: 12, backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e2e8e6' },
+  cartaoIcone: { width: 32, height: 32, borderRadius: 10, backgroundColor: AMARELO_CL, alignItems: 'center', justifyContent: 'center' },
+  cartaoNome: { fontSize: 16, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, marginTop: 8 },
   cartaoUso: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
   pesoBarra: { height: 8, borderRadius: 4, backgroundColor: '#eef2f0', overflow: 'hidden', marginTop: 12 },
   pesoBarraDentro: { height: 8, borderRadius: 4, backgroundColor: AMARELO },
   pesoTexto: { fontSize: 12.5, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 6 },
-  precoGrande: { marginTop: 16 },
-  precoGrandeValor: { fontSize: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
-  precoGrandeQ: { fontSize: 14.5, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
-  seloAm: { alignSelf: 'flex-start', backgroundColor: AMARELO_CL, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, marginTop: 10 },
+  precoGrande: { marginTop: 12 },
+  precoGrandeValor: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
+  precoGrandeQ: { fontSize: 13, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
+  seloAm: { alignSelf: 'flex-start', backgroundColor: AMARELO_CL, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6 },
   seloAmTexto: { fontSize: 12, fontFamily: fontFamily.bold, color: '#7a5d07' },
-  campoDin: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#00c9a7', borderRadius: 12, paddingHorizontal: 12, minHeight: 44 },
-  campoDinRS: { fontSize: 15, fontFamily: fontFamily.bold, color: '#8a929c' },
-  campoDinInput: { flex: 1, minWidth: 0, fontSize: 18, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 6, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  campoDin: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 10, paddingHorizontal: 10, minHeight: 40 },
+  campoDinRS: { fontSize: 14, fontFamily: fontFamily.bold, color: '#8a929c' },
+  campoDinInput: { width: 96, fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, paddingVertical: 4, ...Platform.select({ web: { outlineStyle: 'none' } }) },
   campoDinSufixo: { fontSize: 13, fontFamily: fontFamily.semiBold, color: '#5d6673' },
   porLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   porTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#5d6673' },
-  porInput: { width: 72, minHeight: 44, borderWidth: 1.5, borderColor: '#e2e8e6', borderRadius: 10, textAlign: 'center', fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, backgroundColor: '#fff' },
-  unChip: { minHeight: 38, minWidth: 44, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1.5, borderColor: '#cfdcd8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  porInput: { width: 64, minHeight: 40, paddingVertical: 4, borderWidth: 1.5, borderColor: '#e2e8e6', borderRadius: 10, textAlign: 'center', fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, backgroundColor: '#fff' },
+  unChip: { minHeight: 34, minWidth: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1.5, borderColor: '#cfdcd8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   unChipOn: { backgroundColor: VERDE, borderColor: VERDE },
-  unChipTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE },
+  unChipTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE },
   // Contas do mês (tela única)
-  conta: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#eef2f0' },
+  conta: { paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#eef2f0' },
   contaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   contaIcone: { width: 40, height: 40, borderRadius: 12, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
   contaNome: { fontSize: 14, fontFamily: fontFamily.bold, color: colors.text },
-  contaCampo: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 116, minHeight: 40, borderWidth: 1.5, borderColor: '#00c9a7', borderRadius: 10, paddingHorizontal: 8, backgroundColor: '#fff' },
+  contaCampo: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 108, minHeight: 36, borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 10, paddingHorizontal: 8, backgroundColor: '#fff' },
   contaCampoOff: { borderColor: '#e2e8e6', opacity: 0.6 },
-  contaRS: { fontSize: 15, fontFamily: fontFamily.bold, color: '#8a929c' },
-  contaInput: { flex: 1, minWidth: 0, fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'right', paddingVertical: 4, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  contaRS: { fontSize: 13, fontFamily: fontFamily.bold, color: '#8a929c' },
+  contaInput: { flex: 1, minWidth: 0, fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'right', paddingVertical: 2, ...Platform.select({ web: { outlineStyle: 'none' } }) },
   contaRodape: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 50 },
   contaNota: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
   contaNao: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#cfdcd8', backgroundColor: '#fff' },
@@ -2896,102 +3077,103 @@ const s = StyleSheet.create({
   contaTotalT: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#5d6673' },
   contaTotalV: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'] },
   // Opções
-  grade: { gap: 10 },
+  grade: { gap: 8 },
   gradeDupla: { flexDirection: 'row', flexWrap: 'wrap' },
   salvandoFundo: { ...StyleSheet.absoluteFillObject, backgroundColor: '#f4f6f5cc', alignItems: 'center', justifyContent: 'center' },
-  salvando: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 20, paddingVertical: 16, borderWidth: 1, borderColor: '#e2e8e6' },
-  salvandoTexto: { fontSize: 15, fontFamily: fontFamily.semiBold, color: VERDE },
+  salvando: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: '#e2e8e6' },
+  salvandoTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: VERDE },
   // Resultado
-  baseIcone: { width: 56, height: 56, borderRadius: 16, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 12 },
-  trofeu: { width: 64, height: 64, borderRadius: 20, backgroundColor: AMARELO, alignItems: 'center', justifyContent: 'center', marginTop: 8, marginBottom: 14 },
-  resPrecoL: { fontSize: 15, fontFamily: fontFamily.regular, color: '#5d6673' },
-  resPreco: { fontSize: 40, lineHeight: 48, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'], marginTop: 2 },
-  resPrecoU: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: '#5d6673', textAlign: 'center', marginTop: 4 },
+  baseIcone: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 8 },
+  trofeu: { width: 44, height: 44, borderRadius: 14, backgroundColor: AMARELO, alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 10 },
+  resPrecoL: { fontSize: 13, fontFamily: fontFamily.regular, color: '#5d6673' },
+  resPreco: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'], marginTop: 2 },
+  resPrecoU: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', textAlign: 'center', marginTop: 4 },
   salvo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  salvoTexto: { fontSize: 14, fontFamily: fontFamily.regular, color: VERDE },
-  extras: { marginTop: 18, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', overflow: 'hidden' },
-  extraLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 },
+  salvoTexto: { fontSize: 13, fontFamily: fontFamily.regular, color: VERDE },
+  extras: { marginTop: 14, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', overflow: 'hidden' },
+  extraLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12 },
   extraLinhaBorda: { borderTopWidth: 1, borderTopColor: '#eef2f0' },
-  extraTexto: { flex: 1, fontSize: 15, fontFamily: fontFamily.semiBold, color: VERDE },
-  explica: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 4 },
+  extraTexto: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: VERDE },
+  explica: { paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
   explicaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 14, paddingTop: 12 },
   explicaTotalT: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
   explicaTotalV: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'] },
   linksRodape: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16 },
   // Rodada de UX 17/12/2026
-  passoInicio: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', paddingHorizontal: 16, paddingVertical: 12 },
-  passoInicioIcone: { width: 36, height: 36, borderRadius: 10, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
-  passoInicioT: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE_ESC },
+  passoInicio: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', paddingHorizontal: 12, paddingVertical: 10 },
+  passoInicioIcone: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  passoInicioT: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE_ESC },
   passoInicioD: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
   inicioTempo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
   inicioTempoTexto: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.medium, color: '#5d6673' },
-  cardapioCartao: { marginTop: 20, backgroundColor: AMARELO_CL, borderRadius: 14, borderWidth: 1, borderColor: '#f1e2b5', padding: 16, gap: 12 },
-  cardapioIcone: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  cardapioT: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.text },
-  cardapioD: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 4 },
-  cardapioBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 40, borderRadius: 12, borderWidth: 1.5, borderColor: '#cfdcd8', backgroundColor: '#fff', paddingHorizontal: 12 },
-  cardapioBtnTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE, flexShrink: 1 },
+  cardapioCartao: { marginTop: 16, backgroundColor: AMARELO_CL, borderRadius: 12, borderWidth: 1, borderColor: '#f1e2b5', padding: 12, gap: 10 },
+  cardapioIcone: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  cardapioT: { fontSize: 14, fontFamily: fontFamily.bold, color: colors.text },
+  cardapioD: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
+  cardapioBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 36, borderRadius: 10, borderWidth: 1.5, borderColor: '#cfdcd8', backgroundColor: '#fff', paddingHorizontal: 12 },
+  cardapioBtnTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE, flexShrink: 1 },
   perguntaRodape: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.bold, color: VERDE_ESC, textAlign: 'center' },
   botoesLado: { flexDirection: 'row', gap: 8 },
-  cartaoPeq: { marginTop: 4, backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e2e8e6' },
-  cartaoTopo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cartaoIconePeq: { width: 36, height: 36, borderRadius: 10, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
-  cartaoNomePeq: { fontSize: 16, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC },
-  nomeEmbInput: { minHeight: 44, borderWidth: 1.5, borderColor: '#00c9a7', borderRadius: 12, paddingHorizontal: 10, fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text, ...Platform.select({ web: { outlineStyle: 'none' } }) },
-  trocar: { minHeight: 40, paddingHorizontal: 6, justifyContent: 'center' },
+  cartaoPeq: { marginTop: 4, backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e2e8e6' },
+  cartaoTopo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cartaoIconePeq: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  cartaoNomePeq: { fontSize: 15, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC },
+  nomeEmbInput: { minHeight: 40, borderWidth: 1.5, borderColor: '#00c9a7', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  trocar: { minHeight: 36, paddingHorizontal: 6, justifyContent: 'center' },
   trocarTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE, textDecorationLine: 'underline' },
   setas: { flexDirection: 'row', gap: 6 },
-  seta: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#e8f1f0', alignItems: 'center', justifyContent: 'center' },
-  cartaoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14 },
+  seta: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#e8f1f0', alignItems: 'center', justifyContent: 'center' },
+  cartaoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10 },
   cartaoLinhaT: { fontSize: 14, fontFamily: fontFamily.medium, color: '#3d4650' },
-  stepValor: { minWidth: 40, textAlign: 'center', fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
-  precoMedio: { fontSize: 22, fontFamily: fontFamily.extraBold || fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
-  precoMedioQ: { fontSize: 13, fontFamily: fontFamily.semiBold, color: '#5d6673' },
-  outraEmb: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', paddingLeft: 16, paddingVertical: 4 },
-  outraEmbForm: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', padding: 16, gap: 10 },
-  maisSolto: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  festaIcone: { width: 64, height: 64, borderRadius: 32, backgroundColor: VERDE, alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 4, borderColor: '#bff3e9' },
-  festaCartao: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', paddingVertical: 18, paddingHorizontal: 16, marginTop: 20 },
-  festaRotulo: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: '#5d6673', textAlign: 'center' },
-  festaValor: { fontSize: 36, lineHeight: 44, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'], marginVertical: 2 },
-  festaSelo: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: AMARELO_CL, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 6, marginTop: 18 },
-  festaSeloTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: '#7a5d07' },
-  infoCartao: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: MENTA_CL, borderRadius: 12, padding: 12 },
+  stepValor: { minWidth: 36, textAlign: 'center', fontSize: 14, fontFamily: fontFamily.bold, color: colors.text },
+  precoMedio: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.extraBold || fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
+  precoMedioQ: { fontSize: 13, lineHeight: 24, fontFamily: fontFamily.semiBold, color: '#5d6673' },
+  outraEmb: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', paddingLeft: 12, paddingVertical: 4 },
+  outraEmbForm: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', padding: 12, gap: 8 },
+  maisSolto: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  festaIcone: { width: 48, height: 48, borderRadius: 24, backgroundColor: VERDE, alignItems: 'center', justifyContent: 'center', marginBottom: 10, borderWidth: 3, borderColor: '#bff3e9' },
+  festaCartao: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', paddingVertical: 12, paddingHorizontal: 12, marginTop: 14 },
+  festaRotulo: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', textAlign: 'center' },
+  festaValor: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, fontVariant: ['tabular-nums'], marginVertical: 2 },
+  festaSelo: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: AMARELO_CL, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4, marginTop: 12 },
+  festaSeloTexto: { fontSize: 12, fontFamily: fontFamily.bold, color: '#7a5d07' },
+  infoCartao: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: MENTA_CL, borderRadius: 10, padding: 12 },
   infoCartaoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: VERDE_ESC },
-  porque: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, alignSelf: 'flex-start' },
-  porqueTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE, textDecorationLine: 'underline' },
-  porqueCaixa: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', padding: 14, marginTop: 4 },
+  porque: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, alignSelf: 'flex-start' },
+  porqueTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE, textDecorationLine: 'underline' },
+  porqueCaixa: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', padding: 12, marginTop: 4 },
   porqueCorpo: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#3d4650' },
   pagTopo: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   pagLado: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pagLadoT: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE_ESC },
-  pagBarra: { flexDirection: 'row', height: 10, borderRadius: 5, backgroundColor: '#d9efe9', overflow: 'hidden', marginTop: 12 },
+  pagLadoT: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE_ESC },
+  pagBarra: { flexDirection: 'row', height: 8, borderRadius: 4, backgroundColor: '#d9efe9', overflow: 'hidden', marginTop: 10 },
   pagBarraCartao: { backgroundColor: VERDE },
-  ajuste: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 10 },
+  ajuste: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 10 },
   ajusteRotulo: { flex: 1, fontSize: 14, fontFamily: fontFamily.medium, color: '#3d4650' },
   ajusteCaixa: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6' },
-  ajusteBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e8f1f0', borderRadius: 10 },
-  ajusteSinal: { fontSize: 18, color: VERDE, fontFamily: fontFamily.bold },
-  ajusteValor: { minWidth: 60, textAlign: 'center', fontSize: 15, fontFamily: fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
-  perdaBloco: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', padding: 16, marginBottom: 12 },
-  perdaT: { fontSize: 15, fontFamily: fontFamily.bold, color: VERDE_ESC },
-  perdaD: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
-  perdaOp: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#e2e8e6' },
+  ajusteBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e8f1f0', borderRadius: 10 },
+  ajusteSinal: { fontSize: 16, color: VERDE, fontFamily: fontFamily.bold },
+  ajusteValor: { minWidth: 56, textAlign: 'center', fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, fontVariant: ['tabular-nums'] },
+  perdaBloco: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', padding: 12, marginBottom: 10 },
+  perdaT: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE_ESC },
+  perdaD: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
+  perdaOp: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#e2e8e6' },
   perdaOpOn: { borderColor: VERDE, backgroundColor: '#e8f1f0' },
-  perdaOpT: { fontSize: 14, fontFamily: fontFamily.bold, color: colors.text },
-  perdaOpD: { fontSize: 13, fontFamily: fontFamily.regular, color: '#5d6673' },
-  resCartao: { alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', paddingVertical: 18, paddingHorizontal: 16, marginTop: 18 },
-  resLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, rowGap: 0, marginTop: 14 },
-  resLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 },
-  resLinkTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: VERDE },
+  perdaOpT: { fontSize: 13, fontFamily: fontFamily.bold, color: colors.text },
+  perdaOpD: { fontSize: 12, fontFamily: fontFamily.regular, color: '#5d6673' },
+  resCartao: { alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', paddingVertical: 12, paddingHorizontal: 12, marginTop: 14 },
+  resLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, rowGap: 0, marginTop: 10 },
+  resLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  resLinkTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE },
   dicaRolagem: { height: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#f4f6f5' },
   fadeTexto: { fontSize: 12, fontFamily: fontFamily.regular, color: '#8a929c' },
   // Modal
   modalFundo: { flex: 1, backgroundColor: '#00000066', alignItems: 'center', justifyContent: 'flex-end', padding: 16 },
-  modalCaixa: { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: 18, padding: 20, marginBottom: 12 },
-  modalTitulo: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC },
+  modalCaixa: { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: 14, padding: 16, marginBottom: 12 },
+  modalTitulo: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC },
   modalTexto: { fontSize: 14, lineHeight: 21, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 8 },
-  btnSec: { minHeight: 40 },
+  btnSec: { minHeight: 36 },
+  campoFoco: { borderColor: '#00c9a7' },
   outroFechar: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
   contaCampoVazio: { borderColor: '#dbe3e0' },
   contaTirar: { width: 28, height: 40, alignItems: 'center', justifyContent: 'center' },

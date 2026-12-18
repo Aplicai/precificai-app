@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm,
     borderBottomWidth: 1, borderBottomColor: colors.border,
   },
-  title: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },
+  title: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
   subtitle: { fontSize: fonts.small, color: colors.textSecondary, marginTop: 2 },
   closeBtn: { padding: 6 },
   alertBox: {
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   rowLabelSub: { color: colors.textSecondary, fontSize: fonts.tiny },
   rowValue: { fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.semiBold },
   rowValueBold: { fontFamily: fontFamily.bold },
-  rowValueBig: { fontSize: fonts.large, color: colors.primary },
+  rowValueBig: { fontSize: 16, color: colors.primary },
   rowPct: { fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 1 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 8 },
   explainBox: {
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingVertical: 10, paddingHorizontal: spacing.lg,
     margin: spacing.md, borderRadius: borderRadius.md,
-    alignItems: 'center', justifyContent: 'center', minHeight: 44,
+    alignItems: 'center', justifyContent: 'center', minHeight: 40,
   },
   bottomBtnText: { color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.body },
 });

@@ -22,7 +22,7 @@ export default function TermosScreen() {
       <BackToSettings navigation={navigation} />
       <View style={styles.header}>
         <View style={styles.iconCircle}>
-          <Icon name="file-text" size={22} color={colors.primary} />
+          <Icon name="file-text" size={16} color={colors.primary} duotone={false} />
         </View>
         <Text style={styles.title} accessibilityRole="header">Termos de Uso</Text>
       </View>
@@ -41,12 +41,11 @@ export default function TermosScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  header: { alignItems: 'center', paddingVertical: spacing.md, marginBottom: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: spacing.sm, marginBottom: spacing.xs },
   iconCircle: {
-    width: 56, height: 56, borderRadius: 28,
+    width: 32, height: 32, borderRadius: 16,
     backgroundColor: colors.primary + '12',
     alignItems: 'center', justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
-  title: { fontSize: fonts.title, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  title: { flexShrink: 1, fontSize: 20, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
 });

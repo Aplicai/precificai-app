@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   title: {
-    fontSize: fonts.large,
+    fontSize: 16,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.text,
@@ -222,15 +222,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   prefix: {
-    fontSize: fonts.medium,
+    fontSize: 15,
     fontFamily: fontFamily.semiBold,
     color: colors.textSecondary,
     marginRight: 8,
   },
   input: {
     flex: 1,
-    paddingVertical: 12,
-    fontSize: fonts.medium,
+    paddingVertical: 9,
+    fontSize: 15,
     color: colors.text,
     fontFamily: fontFamily.regular,
   },

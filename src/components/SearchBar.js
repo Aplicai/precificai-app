@@ -51,8 +51,8 @@ export default function SearchBar({
   const isWeb = Platform.OS === 'web';
   const { isCompact } = useListDensity();
   // Compact mantém hitSlop suficiente via área visual total + ícones; height 40 / 48.
-  const containerHeight = isCompact ? 40 : 48;
-  const inputInnerHeight = isCompact ? 38 : 46;
+  const containerHeight = 40; // rodada 5: 40 em qualquer densidade
+  const inputInnerHeight = 38;
 
   // P3-F: Atalho Cmd+K / Ctrl+K para focar a busca (apenas Web)
   useEffect(() => {
@@ -72,7 +72,7 @@ export default function SearchBar({
 
   return (
     <View style={[styles.container, { height: containerHeight }, isModal && styles.containerModal, style]}>
-      <Icon name="search" size={16} color={colors.disabled} style={styles.icon} />
+      <Icon name="search" size={16} color={colors.textSecondary} duotone={false} style={styles.icon} />
       <TextInput
         ref={inputRef}
         style={[styles.input, { height: inputInnerHeight }]}
@@ -102,12 +102,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: 10,
     paddingHorizontal: spacing.sm + 2,
     marginHorizontal: layout.screenX,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
-    height: 44, // Sessão 28 — WCAG touch target 44pt
+    height: 40,
   },
   containerModal: {
     marginHorizontal: 0,
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     fontSize: fonts.small,
     color: colors.text,
     paddingVertical: 0,
-    height: 42, // Sessão 28 — alinhar com container 44pt
+    height: 38,
     // Audit A4 (WCAG 2.4.7): sem `outlineStyle: 'none'` — o container já
     // desenha o foco; o input mantém o outline padrão do navegador (visível).
   },

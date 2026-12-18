@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15, shadowRadius: 24, elevation: 12,
   },
   title: {
-    fontSize: fonts.regular, fontWeight: '700', fontFamily: fontFamily.bold,
+    fontSize: 14, fontWeight: '700', fontFamily: fontFamily.bold,
     color: colors.text, marginBottom: spacing.md, textAlign: 'center',
   },
   inputRow: {
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   prefixText: {
-    fontSize: fonts.regular, fontWeight: '700', color: colors.primary,
+    fontSize: 14, fontWeight: '700', color: colors.primary,
   },
   suffixBox: {
     backgroundColor: colors.primary + '12',
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   suffixText: {
-    fontSize: fonts.regular, fontWeight: '700', color: colors.primary,
+    fontSize: 14, fontWeight: '700', color: colors.primary,
   },
   input: {
     flex: 1,
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: colors.primary + '40',
     borderRadius: borderRadius.sm,
     paddingHorizontal: spacing.md,
-    fontSize: fonts.large || 18,
+    fontSize: 17,
     fontWeight: '600',
     color: colors.text,
     textAlign: 'center',
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   cancelText: {
-    fontSize: fonts.regular, fontWeight: '600', color: colors.textSecondary,
+    fontSize: 14, fontWeight: '600', color: colors.textSecondary,
   },
   confirmBtn: {
     flex: 1, flexDirection: 'row',
@@ -175,6 +175,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: 4,
   },
   confirmText: {
-    fontSize: fonts.regular, fontWeight: '700', color: '#fff',
+    fontSize: 14, fontWeight: '700', color: '#fff',
   },
 });

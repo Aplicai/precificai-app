@@ -3,7 +3,7 @@
 //
 // ENV vars necessárias (configurar no Supabase Dashboard → Functions → Secrets):
 //   RESEND_API_KEY     — chave da API Resend (https://resend.com)
-//   FEEDBACK_TO_EMAIL  — email destino (ex: suporte@precificaiapp.com)
+//   FEEDBACK_TO_EMAIL  — email destino (ex: contato@precificaiapp.com, que o ImprovMX repassa para o Gmail)
 //   FEEDBACK_FROM_EMAIL — remetente verificado no Resend
 //
 // Se RESEND_API_KEY não estiver setada, a function APENAS confirma que recebeu
@@ -118,7 +118,7 @@ serve(async (req: Request) => {
     payload.user_email = user.email ?? undefined;
 
     const apiKey = Deno.env.get('RESEND_API_KEY');
-    const toEmail = Deno.env.get('FEEDBACK_TO_EMAIL') || 'suporte@precificaiapp.com';
+    const toEmail = Deno.env.get('FEEDBACK_TO_EMAIL') || 'contato@precificaiapp.com';
     const fromEmail = Deno.env.get('FEEDBACK_FROM_EMAIL') || 'Precificaí <noreply@precificaiapp.com>';
 
     if (!apiKey) {

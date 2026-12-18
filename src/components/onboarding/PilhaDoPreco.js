@@ -136,7 +136,7 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto }) {
           <Text style={styles.contaSub}>
             {produto ? `${produto}: cada` : 'Cada'} cor da barra é uma parte do preço de {formatCurrency(num(preco))}.
           </Text>
-          <View style={{ marginTop: 22 }}><BarraDoPreco camadas={lista} altura={18} /></View>
+          <View style={{ marginTop: 16 }}><BarraDoPreco camadas={lista} altura={14} /></View>
           <View style={styles.contaLista}>
             <ListaCamadas camadas={lista} explicar />
             <View style={styles.contaTotal}>
@@ -187,24 +187,32 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
   const nome = String(produto || '').trim();
   return (
     <View style={styles.caixa} accessibilityLiveRegion="polite">
+      {/* A02/A05: antes da receita, uma linha só (rótulo e R$ 0,00 lado a lado). */}
+      {!algo ? (
+        <View style={styles.linhaVazia}>
+          <Text style={[styles.rotulo, { flex: 1 }]} numberOfLines={1}>Seu preço vai se montar aqui</Text>
+          <Text style={styles.precoVazio}>R$ 0,00</Text>
+        </View>
+      ) : null}
+      {algo ? (
       <Text style={styles.rotulo} numberOfLines={1}>
-        {algo ? (nome ? `Preço do ${nome} até agora` : 'Seu preço até agora') : 'Seu preço vai se montar aqui'}
+        {nome ? `Preço do ${nome} até agora` : 'Seu preço até agora'}
       </Text>
+      ) : null}
+      {algo ? (
       <View style={styles.linhaPreco}>
-        {algo ? <PrecoContando valor={preco} style={styles.preco} /> : <Text style={[styles.preco, { color: '#c4ccca' }]}>R$ 0,00</Text>}
-        {algo ? (
-          <Pressable onPress={() => setConta(true)} style={styles.verConta} accessibilityRole="button" accessibilityLabel="Ver a conta do preço" hitSlop={8}>
-            <Text style={styles.verContaTexto}>Ver a conta</Text>
-            <Icon name="chevron-right" size={16} color="#004d47" />
-          </Pressable>
-        ) : null}
+        <PrecoContando valor={preco} style={styles.preco} />
+        <Pressable onPress={() => setConta(true)} style={styles.verConta} accessibilityRole="button" accessibilityLabel="Ver a conta do preço" hitSlop={8}>
+          <Text style={styles.verContaTexto}>Ver a conta</Text>
+          <Icon name="chevron-right" size={16} color="#004d47" />
+        </Pressable>
       </View>
-      {texto ? (
+      ) : null}
+      {algo && texto ? (
         <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
           <Icon name={entrou?.sinal < 0 ? 'minus-circle' : entrou?.sinal === 0 ? 'check-circle' : 'plus-circle'} size={16} color="#00a98d" weight="fill" />
           <View style={{ flex: 1 }}>
             <Text style={styles.entrouTexto}>{texto}</Text>
-            {entrou?.nota ? <Text style={styles.entrouNota}>{entrou.nota}</Text> : null}
           </View>
         </Animated.View>
       ) : null}
@@ -215,32 +223,34 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou }) 
 
 const styles = StyleSheet.create({
   // Fundo claro: o verde-escuro sólido fica só no botão principal da tela.
-  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 14, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, overflow: 'hidden' },
-  rotulo: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#5d6673' },
-  linhaPreco: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 6 },
-  preco: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
-  verConta: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 36, paddingLeft: 8 },
-  verContaTexto: { fontSize: 14, fontFamily: fontFamily.bold, color: '#004d47' },
-  entrou: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10, backgroundColor: '#e3f8f4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  entrouTexto: { color: '#003833', fontSize: 13, lineHeight: 19, fontFamily: fontFamily.semiBold },
+  caixa: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8e6', borderRadius: 12, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8, overflow: 'hidden' },
+  rotulo: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673' },
+  linhaPreco: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
+  preco: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
+  verConta: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32, paddingLeft: 8 },
+  verContaTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: '#004d47' },
+  entrou: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#e3f8f4', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  entrouTexto: { color: '#003833', fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold },
+  linhaVazia: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
+  precoVazio: { fontSize: 15, fontFamily: fontFamily.bold, color: '#c4ccca', fontVariant: ['tabular-nums'] },
   entrouNota: { color: '#3d5a56', fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, marginTop: 2 },
   barra: { flexDirection: 'row', borderRadius: 8, overflow: 'hidden' },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 26 },
-  ponto: { width: 14, height: 14, borderRadius: 4 },
-  linhaRotulo: { fontSize: 15, fontFamily: fontFamily.semiBold },
-  linhaExplica: { fontSize: 13, fontFamily: fontFamily.regular, marginTop: 2, lineHeight: 18 },
-  linhaValor: { fontSize: 15, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'] },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },
+  ponto: { width: 12, height: 12, borderRadius: 3 },
+  linhaRotulo: { fontSize: 14, fontFamily: fontFamily.semiBold },
+  linhaExplica: { fontSize: 12, fontFamily: fontFamily.regular, marginTop: 2, lineHeight: 17 },
+  linhaValor: { fontSize: 14, fontFamily: fontFamily.bold, fontVariant: ['tabular-nums'] },
   contaTela: { flex: 1, backgroundColor: '#f4f6f5' },
   contaTopo: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12 },
   contaFechar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   contaConteudo: { paddingHorizontal: 24, paddingBottom: 24, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  contaTitulo: { fontSize: 22, lineHeight: 28, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833' },
-  contaSub: { fontSize: 14, lineHeight: 21, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 10 },
-  contaLista: { marginTop: 20, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', padding: 16 },
-  contaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 16, paddingTop: 14 },
-  contaTotalT: { fontSize: 16, fontFamily: fontFamily.bold, color: '#1B2A27' },
+  contaTitulo: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833' },
+  contaSub: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 8 },
+  contaLista: { marginTop: 16, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', padding: 12 },
+  contaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#eef2f0', marginTop: 12, paddingTop: 10 },
+  contaTotalT: { fontSize: 15, fontFamily: fontFamily.bold, color: '#1B2A27' },
   contaTotalV: { fontSize: 18, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
-  contaNota: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 14 },
-  contaBotao: { marginHorizontal: 24, minHeight: 44, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
-  contaBotaoTexto: { color: '#fff', fontSize: 15, fontFamily: fontFamily.semiBold },
+  contaNota: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 12 },
+  contaBotao: { marginHorizontal: 24, minHeight: 40, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
+  contaBotaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.semiBold },
 });

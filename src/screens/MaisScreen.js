@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import useFeatureFlag from '../hooks/useFeatureFlag';
@@ -101,8 +100,7 @@ const MENU_GROUPS = [
         key: 'delivery',
         title: 'Delivery',
         hint: 'Preço com as taxas do iFood e outros',
-        icon: 'moped-outline',
-        set: 'material',
+        icon: 'moped',
         screen: 'DeliveryHub',
         feature: 'delivery', // Planos: Pro+ (módulo inteiro)
       },
@@ -228,7 +226,7 @@ export default function MaisScreen({ navigation }) {
         // Sprint 4 S9 — 1 cor por grupo.
         const c = group.groupColor || colors.primary;
         return (
-          <View key={group.key} style={gIdx > 0 && { marginTop: spacing.lg }}>
+          <View key={group.key} style={gIdx > 0 && { marginTop: 16 }}>
             <Text style={styles.sectionTitle} accessibilityRole="header">{group.title}</Text>
             <View style={styles.groupBox}>
               {group.items.map((item, idx) => {
@@ -240,7 +238,7 @@ export default function MaisScreen({ navigation }) {
                 return (
                   <TouchableOpacity
                     key={item.key}
-                    style={[styles.row, { paddingVertical: isCompact ? 10 : 12 }, idx > 0 && styles.rowDivider]}
+                    style={[styles.row, { paddingVertical: 8 }, idx > 0 && styles.rowDivider]}
                     activeOpacity={0.6}
                     onPress={() => {
                       // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
@@ -255,11 +253,7 @@ export default function MaisScreen({ navigation }) {
                     accessibilityRole="button"
                     accessibilityLabel={a11y}
                   >
-                    {item.set === 'material' ? (
-                      <MaterialCommunityIcons name={item.icon} size={22} color={c} style={styles.rowIcon} />
-                    ) : (
-                      <Icon name={item.icon} size={20} color={c} style={styles.rowIcon} />
-                    )}
+                    <Icon name={item.icon} size={20} color={c} style={styles.rowIcon} />
                     <View style={styles.rowBody}>
                       <View style={styles.rowTitleLine}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
@@ -279,7 +273,7 @@ export default function MaisScreen({ navigation }) {
                         <Text style={styles.rowHint} numberOfLines={1}>{item.hint}</Text>
                       ) : null}
                     </View>
-                    <Icon name="chevron-right" size={18} color={colors.textSecondary} />
+                    <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                   </TouchableOpacity>
                 );
               })}
@@ -297,40 +291,40 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: {
     // Sessão 28 — paddingBottom 40→100 (BottomTab clearance mobile)
-    padding: spacing.md, paddingHorizontal: layout.screenX, paddingTop: spacing.lg, paddingBottom: 100,
+    padding: spacing.md, paddingHorizontal: layout.screenX, paddingTop: 16, paddingBottom: 100,
     maxWidth: 720, alignSelf: 'center', width: '100%',
   },
   // Nome do grupo: legenda discreta acima da caixa (padrão Ajustes do iPhone).
   sectionTitle: {
-    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    fontSize: 12, fontFamily: fontFamily.semiBold, fontWeight: '600',
     color: colors.textSecondary,
-    marginBottom: spacing.sm, marginLeft: spacing.xs,
+    marginBottom: 6, marginLeft: spacing.xs,
   },
   // Uma caixa por grupo; as linhas não têm caixa própria.
   groupBox: {
-    backgroundColor: colors.surface, borderRadius: borderRadius.md,
+    backgroundColor: colors.surface, borderRadius: 12,
     borderWidth: 1, borderColor: colors.border,
     overflow: 'hidden',
   },
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: spacing.md, minHeight: 48,
+    paddingHorizontal: 12, minHeight: 48,
   },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  rowIcon: { width: 24, textAlign: 'center', marginRight: spacing.md },
+  rowIcon: { width: 22, textAlign: 'center', marginRight: 12 },
   rowBody: { flex: 1, marginRight: spacing.sm },
   rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowTitle: {
     flexShrink: 1,
-    fontSize: 15, lineHeight: 21, fontFamily: fontFamily.regular,
+    fontSize: 14, lineHeight: 19, fontFamily: fontFamily.regular,
     color: colors.text,
   },
   pendenteTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.error + '12', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2 },
   pendentePonto: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.error },
   pendenteTexto: { fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error },
   rowHint: {
-    fontSize: 13, fontFamily: fontFamily.regular,
-    color: colors.textSecondary, marginTop: 2,
+    fontSize: 12, fontFamily: fontFamily.regular,
+    color: colors.textSecondary, marginTop: 1,
   },
   // Tag "PRO" nos itens pagos — a tela abre, só a ação final pede assinatura.
   proTag: {

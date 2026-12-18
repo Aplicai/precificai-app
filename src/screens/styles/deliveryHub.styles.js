@@ -54,10 +54,9 @@ export const deliveryHubStyles = StyleSheet.create({
 
   // Info card
   infoCard: {
-    flexDirection: 'row', gap: 10, alignItems: 'flex-start',
-    backgroundColor: colors.primary + '08', borderRadius: borderRadius.md,
-    padding: spacing.md, marginBottom: spacing.md,
-    borderLeftWidth: 3, borderLeftColor: colors.primary,
+    flexDirection: 'row', gap: 8, alignItems: 'flex-start',
+    backgroundColor: colors.primary + '0F', borderRadius: 10,
+    padding: 12, marginBottom: 12,
   },
   infoText: { flex: 1, fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, lineHeight: 18 },
 
@@ -72,28 +71,30 @@ export const deliveryHubStyles = StyleSheet.create({
   },
   platHeader: {
     flexDirection: 'row', alignItems: 'center',
-    padding: spacing.md,
+    paddingHorizontal: 12, paddingVertical: 8, minHeight: 48,
   },
   // Área 9 — dot um pouco maior (10→14) pra equilibrar com texto, ainda discreto
-  platDot: { width: 14, height: 14, borderRadius: 7, marginRight: spacing.sm },
+  platDot: { width: 10, height: 10, borderRadius: 5, marginRight: spacing.sm },
   platName: { flex: 1, fontSize: fonts.body, fontFamily: fontFamily.semiBold, color: colors.text },
   // Área 9 — status 11→12 (fonts.tiny) pra equilibrar peso visual
   platStatus: { fontSize: fonts.tiny, fontFamily: fontFamily.medium },
   platBody: {
-    paddingHorizontal: spacing.md, paddingBottom: spacing.md,
+    paddingHorizontal: 12, paddingBottom: 12,
     borderTopWidth: 1, borderTopColor: colors.border,
     paddingTop: spacing.sm,
   },
-  platFieldsRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  platField: { flex: 1, minWidth: 120 },
+  // Rodada 5 (H37): rótulo à esquerda e campo pequeno à direita, na mesma linha.
+  platFieldsRow: { flexDirection: 'column', gap: 6 },
+  platField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  platFieldInput: { width: 96 },
   // Área 9 — labels 11→13 pra leitura confortável no mobile, balanceando o input maior
-  platFieldLabel: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.medium, marginBottom: 4 },
+  platFieldLabel: { flex: 1, fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
   platInput: {
     backgroundColor: colors.inputBg, borderRadius: borderRadius.sm,
     // Área 9 — fontSize fonts.body (15) mantido; iOS Safari zoom é coberto pelo
     // CSS global em mobileWebFixes.js (16px mínimo). Altura 40→44 pra toque maior.
     padding: 10, fontSize: fonts.body, fontFamily: fontFamily.regular, color: colors.text,
-    borderWidth: 1, borderColor: colors.border, height: 44,
+    borderWidth: 1, borderColor: colors.border, height: 40,
   },
   deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md, alignSelf: 'flex-start' },
   deleteBtnText: { fontSize: 12, color: colors.error, fontFamily: fontFamily.medium },

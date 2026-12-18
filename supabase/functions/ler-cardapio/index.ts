@@ -15,7 +15,11 @@
 //     telefone, e-mail, CEP, sites e @perfis; converte preço; corta em 80.
 //
 // Corpo: { arquivo: '<base64 sem data:>', mime: 'image/jpeg'|'image/png'|'image/webp'|'application/pdf' }
-// Respostas: { ok: true, itens: [{ nome, tamanho, preco, categoria }], nicho }
+// Respostas: { ok: true, itens: [{ nome, tamanho, preco, categoria, descricao, tipo, duvida }], nicho }
+//   tipo (rodada 5, 18/12/2026): 'produto' (vendido) | 'base' (receita que a
+//   casa faz: pão, massa de pizza, molho) | 'ingrediente' (comprado pronto).
+//   duvida: pergunta curta quando a IA não sabe se a casa faz ou compra
+//   ("Você faz o pão ou compra pronto?"); o app pergunta na revisão.
 //          | { ok: false, error: 'unauthorized' | 'arquivo' | 'limite' | 'ia' | 'erro' }
 //
 // Secrets: GEMINI_API_KEY (obrigatório); GEMINI_MODEL_LEITURA ou GEMINI_MODEL
@@ -74,8 +78,11 @@ const SCHEMA = {
           tamanho: { type: 'STRING', nullable: true },
           preco: { type: 'NUMBER', nullable: true },
           categoria: { type: 'STRING', nullable: true },
+          descricao: { type: 'STRING', nullable: true },
+          tipo: { type: 'STRING', enum: ['produto', 'base', 'ingrediente'] },
+          duvida: { type: 'STRING', nullable: true },
         },
-        required: ['nome'],
+        required: ['nome', 'tipo'],
       },
     },
     nicho: { type: 'STRING', enum: NICHOS, nullable: true },
@@ -89,7 +96,13 @@ const PEDIDO = [
   '"nome": o nome do produto como está no cardápio, sem o preço;',
   '"tamanho": tamanho, peso, volume ou porção, se houver (ex.: "fatia", "500 ml", "cento", "P", "G", "broto", "8 pedaços"), senão null;',
   '"preco": o preço em reais como número (ex.: 12.5), ou null se não tiver preço;',
-  '"categoria": a seção do cardápio (ex.: "Bolos", "Bebidas"), ou null.',
+  '"categoria": a seção do cardápio (ex.: "Bolos", "Bebidas"), ou null;',
+  '"descricao": o que o cardápio diz que vai no produto (ex.: "picanha, linguiça, mandioca e farofa"), curto, ou null;',
+  '"tipo": "produto" para o que é vendido ao cliente;',
+  '"base" para uma receita que a casa faz e usa dentro dos produtos (pão da casa, massa de pizza, molho artesanal, massa de pastel, recheio, calda);',
+  '"ingrediente" para algo que se compra pronto e vai dentro dos produtos (pão de forma, queijo, refrigerante para drinks, bacon).',
+  'Além dos produtos, liste também como itens separados as receitas e os ingredientes principais que aparecem nas descrições e que a casa provavelmente faz ou compra (ex.: "Pão australiano", "Molho especial", "Massa de pizza"), sem preço.',
+  '"duvida": quando não der para saber se a casa faz ou compra pronto, escreva uma pergunta curta e simples para a dona do negócio (ex.: "Você faz o pão ou compra pronto?"), e em "tipo" diga o mais provável. Se tiver certeza, null.',
   'Se o mesmo produto tem vários tamanhos com preços diferentes, faça um item para cada tamanho.',
   'Ignore taxa de entrega, formas de pagamento, horários, endereço, telefone, WhatsApp, redes sociais, site,',
   'CPF, CNPJ e nomes de pessoas. Não invente itens nem preços. No máximo 80 itens.',

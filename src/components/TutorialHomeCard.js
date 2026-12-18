@@ -81,11 +81,11 @@ const styles = StyleSheet.create({
   },
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   play: {
-    width: 48, height: 48, borderRadius: 24,
+    width: 40, height: 40, borderRadius: 20,
     backgroundColor: colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
-  title: { fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, marginBottom: 2 },
+  title: { fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, marginBottom: 2 },
   desc: { fontSize: fonts.small, color: colors.textSecondary, lineHeight: 18 },
   cta: { fontSize: fonts.small, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, marginTop: 6 },
   close: { padding: 4, marginLeft: spacing.sm },

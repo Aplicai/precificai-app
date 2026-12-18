@@ -54,7 +54,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   title: {
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -79,9 +79,12 @@ export const entityCreateModalStyles = StyleSheet.create({
   colLeft: { flex: 1, minWidth: 0 },
   colRight: { flex: 1, minWidth: 0 },
 
+  // Rodada 5: mesmo rótulo do InputField (13/600) para alinhar campos lado a lado.
   fieldLabel: {
-    fontSize: fonts.tiny,
-    fontFamily: fontFamily.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.textSecondary,
     marginBottom: 4,
     marginTop: spacing.xs,
@@ -96,12 +99,13 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 10,
+    paddingVertical: 8,
+    minHeight: 40,
     backgroundColor: colors.surface,
     marginBottom: spacing.sm,
   },
   catSelectText: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     color: colors.text,
     fontFamily: fontFamily.regular,
   },
@@ -142,7 +146,7 @@ export const entityCreateModalStyles = StyleSheet.create({
   },
   unidadeChip: {
     flex: 1,
-    minHeight: 44, // rodada 4: mesma altura do campo ao lado
+    minHeight: 40, // rodada 5: mesma altura do campo ao lado
     justifyContent: 'center',
     borderRadius: 8,
     borderWidth: 1,
@@ -155,7 +159,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderColor: colors.primary,
   },
   unidadeChipText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     color: colors.textSecondary,
   },
@@ -196,13 +200,13 @@ export const entityCreateModalStyles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   resumoDestaqueValue: {
-    fontSize: fonts.large,
+    fontSize: 18,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     marginTop: 2,
   },
   resumoDestaquePerc: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     color: colors.textSecondary,
     fontFamily: fontFamily.regular,
   },
@@ -217,7 +221,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontFamily: fontFamily.medium,
   },
   resumoValue: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     color: colors.text,
@@ -334,17 +338,25 @@ export const entityCreateModalStyles = StyleSheet.create({
   },
 
   // Item já adicionado
+  // Rodada 5: linha única (~52 px), quantidade à direita do nome.
   itemRow: {
     backgroundColor: colors.background,
-    borderRadius: borderRadius.md,
-    padding: spacing.sm,
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingLeft: 10,
+    paddingRight: 4,
     marginBottom: 6,
   },
   itemRowHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
+  },
+  itemSubLinha: {
+    fontSize: 11,
+    lineHeight: 15,
+    color: colors.textSecondary,
+    marginTop: 1,
   },
   itemTipoBadge: {
     paddingHorizontal: 6,
@@ -357,8 +369,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontWeight: '700',
   },
   itemNome: {
-    flex: 1,
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.medium,
     color: colors.text,
   },
@@ -381,31 +392,31 @@ export const entityCreateModalStyles = StyleSheet.create({
   // texto era cortado e a quantidade aparecia como um pontinho. Zera o padding
   // vertical e sobe a altura para 36 (alvo de toque melhor nos botões também).
   stepperBtn: {
-    width: 36, height: 36,
+    width: 28, height: 32,
     alignItems: 'center', justifyContent: 'center',
   },
   stepperInput: {
-    minWidth: 48,
+    minWidth: 40,
     paddingHorizontal: 4,
     paddingVertical: 0,
     includeFontPadding: false,
     textAlignVertical: 'center',
     textAlign: 'center',
-    fontSize: fonts.small,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     color: colors.text,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderColor: colors.border,
-    height: 36,
+    height: 32,
   },
   // Sessão 28.9 — Badge da unidade, separada do stepper para legibilidade
   unidadeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 4,
+    height: 32,
     borderRadius: 6,
     backgroundColor: colors.primary + '12',
-    minWidth: 32,
+    minWidth: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -416,7 +427,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontWeight: '700',
   },
   itemCustoTotal: {
-    fontSize: fonts.small,
+    fontSize: 11,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     color: colors.primary,
@@ -488,7 +499,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 8,
+    paddingVertical: 6,
     paddingHorizontal: 6,
     borderRadius: 6,
     minHeight: 40,
@@ -505,7 +516,7 @@ export const entityCreateModalStyles = StyleSheet.create({
   },
   addItemName: {
     flex: 1,
-    fontSize: fonts.small,
+    fontSize: 13,
     color: colors.text,
     fontFamily: fontFamily.medium,
   },
@@ -515,7 +526,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontFamily: fontFamily.semiBold,
   },
   addItemPlusBtn: {
-    width: 26, height: 26, borderRadius: 13,
+    width: 22, height: 22, borderRadius: 11,
     backgroundColor: colors.primary + '15',
     alignItems: 'center', justifyContent: 'center',
   },
@@ -547,7 +558,8 @@ export const entityCreateModalStyles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     gap: spacing.sm,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.surface,
@@ -557,7 +569,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    minHeight: 40, // rodada 4: secundário 40
+    minHeight: 36, // rodada 5: secundário 36
     paddingVertical: 8,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md,
@@ -577,7 +589,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minHeight: 44, // rodada 4: primário 44
+    minHeight: 40, // rodada 5: primário 40
     paddingVertical: 8,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md,
@@ -585,7 +597,7 @@ export const entityCreateModalStyles = StyleSheet.create({
   },
   btnPrimaryText: {
     flexShrink: 1,
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     color: '#fff',
@@ -610,7 +622,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     }),
   },
   catModalTitle: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.text,
@@ -628,7 +640,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     backgroundColor: colors.primary + '15',
   },
   catRowText: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     color: colors.text,
     fontFamily: fontFamily.medium,
   },
@@ -655,7 +667,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.sm,
     paddingVertical: 10,
-    fontSize: fonts.regular,
+    fontSize: 14,
     color: colors.text,
   },
 });

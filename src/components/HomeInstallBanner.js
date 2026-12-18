@@ -320,7 +320,7 @@ const styles = {
     marginBottom: 2,
   },
   title: {
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     color: colors.text,
@@ -379,7 +379,7 @@ const styles = {
   },
   modalTitle: {
     flex: 1,
-    fontSize: fonts.regular,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     color: colors.text,
