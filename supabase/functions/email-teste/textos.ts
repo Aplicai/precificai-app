@@ -67,7 +67,7 @@ export function montarEmailTeste(etapa: Etapa, fim: string, linkSair: string): {
   ].join('');
   const html = moldura({
     formato: 'passo', assunto: c.assunto, previa: c.linhas[0], selo: cab.selo, titulo: cab.titulo,
-    corpo, link, cta: c.botao, linkSair,
+    corpo, link, cta: c.botao, linkSair, icone: etapa === 'aviso-teste-2026-12' ? 'gift' : 'time-hourglass-triangle',
   });
   const texto = ['Olá!', '', ...c.linhas, '', `${c.botao}: ${link}`, '', 'Ficou com dúvida? É só responder este e-mail que a gente ajuda.', '', `Não quero mais receber e-mails: ${linkSair}`].join('\n');
   return { assunto: c.assunto, html, texto };

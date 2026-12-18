@@ -129,6 +129,10 @@ Pendente na V1: prints de tela (formato `tela`, pasta `assets/email/telas/`) ain
 
 Teste no Gmail (erickkfa): o layout da marca cai em **Promoções**. Metade das pessoas (último caractere do user_id ímpar, `versaoAB` em `simples.ts`) recebe o d1/d3 numa versão quase só texto, sem imagens, 1 link, assinada "Erick, do Precificaí <contato@precificaiapp.com>". A outra metade segue com o layout. `email_envios.formato` = `simples` | `design`; a página de resultados separa as duas linhas. Avaliar em ~26/10 por clique e "voltou ao app em 7 dias". Amostra: `{"teste":{...,"simples":true}}`.
 
+## Ícones do app nos e-mails (18/12/2026)
+
+Os e-mails usam os ícones do app (Streamline Freehand duotone + desenhos próprios, ver `src/components/icons/streamlineData.js` no branch `fix/cardapio-ux`) convertidos em PNG 96 px, servidos em `https://precificaiapp.com/assets/email/icones/<nome>.png` (repo precificai-site). Onde: selo no cabeçalho (`seloIcone`, por tema em `ICONE_TEMA` da régua, por passo no d1/d3, ampulheta/presente no teste grátis), passos da jornada (`ICONE_PASSO`), dica (estrela), "Você escreve" (lápis), vídeo (play), mito/verdade, checklist e listas. Crédito CC BY 4.0 no rodapé (`CREDITO_ICONES`). Ícone novo: gerar o PNG (traço #004d47 1.5, preenchimento #e3b842 a 35%, camadas `a` em amarelo opaco), subir no site e só então usar.
+
 ## Logo do remetente (BIMI)
 
 Logo vetorizado (SVG Tiny PS) em https://precificaiapp.com/assets/email/bimi-logo.svg (repo precificai-site). DNS na Hostinger (Erick faz; o Claude é bloqueado em DNS):

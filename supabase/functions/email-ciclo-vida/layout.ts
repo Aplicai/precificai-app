@@ -22,6 +22,20 @@ export type Capitulo = (typeof CAP)[keyof typeof CAP];
 // Jornada até o primeiro preço. `passo` = quantos já foram feitos.
 export const JORNADA = ['Seu negócio', 'Ingredientes', 'Produto', 'Preço'];
 
+// Ícones do app (Streamline Freehand duotone + desenhos próprios no mesmo traço),
+// em PNG 96 px (o Gmail não mostra SVG). Ficam em precificai-site/assets/email/icones/.
+// Licença CC BY 4.0: crédito no rodapé (CREDITO_ICONES).
+export const ICONES = `${IMG}/icones`;
+export const ICONE_PASSO = ['shop', 'apple', 'cake', 'tags-double'];
+export const CREDITO_ICONES = 'Ícones: Streamline (CC BY 4.0)';
+export function icone(nome: string, px: number, extra = ''): string {
+  return `<img src="${ICONES}/${nome}.png" width="${px}" height="${px}" alt="" style="display:block;width:${px}px;height:${px}px;border:0;${extra}">`;
+}
+/** Selo redondo branco com o ícone, para o canto do cabeçalho. */
+export function seloIcone(nome: string): string {
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="72" height="72" align="center" valign="middle" bgcolor="#ffffff" style="width:72px;height:72px;border-radius:36px;background-color:#ffffff;">${icone(nome, 48, 'margin:0 auto;')}</td></tr></table>`;
+}
+
 export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -51,8 +65,10 @@ export const par = (t: string, extra = '') =>
 export function htmlLista(itens: string[], numerada: boolean): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 20px 0;">${itens
     .map((item, i) => `<tr>
-      <td width="36" valign="top" style="padding:0 0 12px 0;">
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="26" height="26" align="center" valign="middle" style="width:26px;height:26px;border-radius:13px;background-color:${numerada ? COR.verde : COR.verdeClaro};font-family:${FONTE};font-size:13px;font-weight:700;line-height:26px;color:${numerada ? '#ffffff' : COR.verde};">${numerada ? i + 1 : '&#10003;'}</td></tr></table>
+      <td width="38" valign="top" style="padding:0 0 12px 0;">
+        ${numerada
+          ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="26" height="26" align="center" valign="middle" style="width:26px;height:26px;border-radius:13px;background-color:${COR.verde};font-family:${FONTE};font-size:13px;font-weight:700;line-height:26px;color:#ffffff;">${i + 1}</td></tr></table>`
+          : icone('check-circle', 26)}
       </td>
       <td valign="top" style="padding:1px 0 12px 0;font-family:${FONTE};font-size:16px;line-height:24px;color:${COR.corpo};">${item}</td>
     </tr>`).join('')}</table>`;
@@ -62,14 +78,15 @@ export function htmlJornada(passo: number): string {
   const celulas = JORNADA.map((nome, i) => {
     const feito = i < passo;
     const atual = i === passo;
+    // Feito: bola verde com ✓ branco. Atual: ícone do passo em amarelo-claro. Depois: ícone em cinza-claro.
     const bola = feito
-      ? `background-color:${COR.verde};color:#ffffff;`
+      ? `background-color:${COR.verde};`
       : atual
-        ? `background-color:${COR.amareloClaro};color:${COR.verdeEscuro};border:2px solid ${COR.amarelo};`
-        : `background-color:${COR.fundo};color:${COR.suave};border:2px solid ${COR.borda};`;
-    const tam = feito ? 28 : 24; // com borda de 2px, todas ficam com 28px
+        ? `background-color:${COR.amareloClaro};border:2px solid ${COR.amarelo};`
+        : `background-color:#ffffff;border:2px solid ${COR.borda};`;
+    const tam = feito ? 48 : 44; // com borda de 2px, todas ficam com 48px
     return `<td width="25%" align="center" valign="top" style="padding:0 2px;">
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="${tam}" height="${tam}" align="center" valign="middle" style="width:${tam}px;height:${tam}px;border-radius:14px;${bola}font-family:${FONTE};font-size:13px;font-weight:700;line-height:${tam}px;">${feito ? '&#10003;' : i + 1}</td></tr></table>
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="${tam}" height="${tam}" align="center" valign="middle" style="width:${tam}px;height:${tam}px;border-radius:24px;${bola}">${icone(feito ? 'check-branco' : ICONE_PASSO[i], feito ? 24 : 28, 'margin:0 auto;')}</td></tr></table>
       <div style="margin-top:6px;font-family:${FONTE};font-size:12px;line-height:16px;font-weight:${atual ? 700 : 500};color:${feito || atual ? COR.verdeEscuro : COR.suave};">${nome}</div>
     </td>`;
   }).join('');
@@ -80,7 +97,7 @@ export function htmlJornada(passo: number): string {
 
 export function htmlExemplo(e: { frase: string; resultado: string }): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0;border:1px solid ${COR.borda};border-radius:12px;"><tr><td style="padding:18px 20px;">
-    <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${COR.suave};margin-bottom:8px;">Você escreve</div>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:8px;"><tr><td valign="middle" style="padding-right:8px;">${icone('edit-pencil', 22)}</td><td valign="middle" style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${COR.suave};">Você escreve</td></tr></table>
     <div style="font-family:${FONTE};font-size:20px;line-height:28px;color:${COR.texto};">${e.frase}</div>
     <div style="height:1px;line-height:1px;font-size:1px;background-color:${COR.borda};margin:14px 0;">&nbsp;</div>
     <div style="font-family:${FONTE};font-size:15px;line-height:22px;color:${COR.verde};font-weight:600;">${e.resultado}</div>
@@ -89,8 +106,8 @@ export function htmlExemplo(e: { frase: string; resultado: string }): string {
 
 export function htmlDica(t: string): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;"><tr>
-    <td width="4" style="width:4px;background-color:${COR.amarelo};border-radius:2px;">&nbsp;</td>
-    <td style="padding:14px 18px;background-color:${COR.amareloClaro};border-radius:0 10px 10px 0;font-family:${FONTE};font-size:15px;line-height:23px;color:${COR.verdeEscuro};">${t}</td>
+    <td width="56" valign="top" style="width:56px;padding:14px 0 14px 16px;background-color:${COR.amareloClaro};border-radius:12px 0 0 12px;">${icone('star', 28)}</td>
+    <td style="padding:14px 18px 14px 4px;background-color:${COR.amareloClaro};border-radius:0 12px 12px 0;font-family:${FONTE};font-size:15px;line-height:23px;color:${COR.verdeEscuro};">${t}</td>
   </tr></table>`;
 }
 
@@ -128,7 +145,7 @@ export function htmlNumeros(itens: { valor: string; rotulo: string; destaque?: b
 /** Mito x verdade (formato mito). Textos nossos, podem ter <b>. */
 export function htmlMito(mito: string, verdade: string): string {
   const caixa = (rotulo: string, cor: string, fundo: string, t: string, riscado: boolean) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px 0;background-color:${fundo};border-radius:12px;"><tr><td style="padding:18px 20px;">
-      <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${cor};margin-bottom:8px;">${rotulo}</div>
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:8px;"><tr><td valign="middle" style="padding-right:8px;">${icone(riscado ? 'x-circle' : 'check-circle', 24)}</td><td valign="middle" style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${cor};">${rotulo}</td></tr></table>
       <div style="font-family:${FONTE};font-size:18px;line-height:27px;color:${COR.texto};${riscado ? 'text-decoration:line-through;text-decoration-color:#c0392b;' : ''}">${t}</div>
     </td></tr></table>`;
   return caixa('Mito', '#c0392b', '#fdeeee', mito, true) + caixa('Verdade', COR.verde, COR.verdeClaro, verdade, false) + '<div style="height:10px;line-height:10px;font-size:1px;">&nbsp;</div>';
@@ -139,7 +156,7 @@ export function htmlChecklist(itens: { feito: boolean; texto: string }[]): strin
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;border:1px solid ${COR.borda};border-radius:12px;">${itens
     .map((it, i) => `<tr><td style="padding:14px 18px;${i ? `border-top:1px solid ${COR.borda};` : ''}">
       <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
-        <td width="34" valign="middle"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="24" height="24" align="center" valign="middle" style="width:24px;height:24px;border-radius:6px;${it.feito ? `background-color:${COR.verde};color:#ffffff;` : `border:2px solid ${COR.amarelo};width:20px;height:20px;`}font-family:${FONTE};font-size:14px;font-weight:700;line-height:20px;">${it.feito ? '&#10003;' : '&nbsp;'}</td></tr></table></td>
+        <td width="40" valign="middle">${icone(it.feito ? 'check-circle' : 'circle', 28)}</td>
         <td valign="middle" style="font-family:${FONTE};font-size:16px;line-height:23px;color:${it.feito ? COR.suave : COR.texto};font-weight:${it.feito ? 400 : 600};">${it.texto}</td>
       </tr></table>
     </td></tr>`).join('')}</table>`;
@@ -155,7 +172,7 @@ export function htmlTela(arquivo: string, alt: string, link: string, legenda?: s
 /** Cartão de vídeo do YouTube (capa genérica + título do tutorial). */
 export function htmlVideo(url: string, titulo: string, duracao: string): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;border:1px solid ${COR.borda};border-radius:12px;"><tr>
-    <td width="64" valign="middle" style="padding:14px 0 14px 16px;"><a href="${url}" style="text-decoration:none;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="48" height="48" align="center" valign="middle" bgcolor="${COR.verde}" style="width:48px;height:48px;border-radius:24px;background-color:${COR.verde};font-family:${FONTE};font-size:18px;line-height:48px;color:#ffffff;">&#9654;</td></tr></table></a></td>
+    <td width="64" valign="middle" style="padding:14px 0 14px 16px;"><a href="${url}" style="text-decoration:none;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td>${icone('play-circle', 48)}</td></tr></table></a></td>
     <td valign="middle" style="padding:14px 16px;">
       <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${COR.suave};">Vídeo · ${esc(duracao)}</div>
       <a href="${url}" style="font-family:${FONTE};font-size:16px;line-height:23px;font-weight:700;color:${COR.verde};text-decoration:none;">${esc(titulo)}</a>
@@ -173,7 +190,14 @@ export interface Moldura {
   link: string;           // destino do botão / link
   cta: string;
   linkSair: string;
+  /** Ícone do selo no cabeçalho (nome do PNG em ICONES). Sem ele, usa o do formato. */
+  icone?: string;
 }
+
+const ICONE_FORMATO: Record<Formato, string> = {
+  passo: 'chef-hat', painel: 'presentation-board-graph', tela: 'mobile-phone-smartphone',
+  carta: 'envelope-letter-front', mito: 'help-question-circle', checklist: 'form-validation-check-square-1',
+};
 
 /**
  * Moldura fixa da marca (logo, paleta, fonte, rodapé) com o miolo de cada formato:
@@ -196,14 +220,22 @@ export function moldura(m: Moldura): string {
     ? `<tr><td style="background-color:${cab.fundo};border-radius:20px 20px 0 0;" bgcolor="${cab.fundo}">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="px" style="padding:32px 40px 36px 40px;">
         <a href="${m.link}" style="text-decoration:none;"><img src="${IMG}/${cab.logo}" width="132" height="23" alt="Precificaí" style="display:block;width:132px;height:auto;border:0;color:${cab.titulo};font-family:${FONTE};font-size:20px;font-weight:700;"></a>
-        <div style="height:32px;line-height:32px;font-size:1px;">&nbsp;</div>
-        <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${cab.selo};margin-bottom:10px;">${esc(m.selo)}</div>
-        <h1 class="titulo" style="margin:0;font-family:${FONTE};font-size:30px;line-height:38px;font-weight:700;color:${cab.titulo};">${esc(m.titulo)}</h1>
+        <div style="height:28px;line-height:28px;font-size:1px;">&nbsp;</div>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+          <td valign="middle">
+            <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${cab.selo};margin-bottom:10px;">${esc(m.selo)}</div>
+            <h1 class="titulo" style="margin:0;font-family:${FONTE};font-size:30px;line-height:38px;font-weight:700;color:${cab.titulo};">${esc(m.titulo)}</h1>
+          </td>
+          <td width="88" align="right" valign="middle" style="padding-left:16px;">${seloIcone(m.icone || ICONE_FORMATO[m.formato])}</td>
+        </tr></table>
       </td></tr></table>
     </td></tr>`
     : `<tr><td style="background-color:#ffffff;border-radius:20px 20px 0 0;border-bottom:1px solid ${COR.borda};" bgcolor="#ffffff">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="px" style="padding:28px 40px 24px 40px;">
-        <a href="${m.link}" style="text-decoration:none;"><img src="${IMG}/logo-email-verde.png" width="110" height="19" alt="Precificaí" style="display:block;width:110px;height:auto;border:0;color:${COR.verde};font-family:${FONTE};font-size:18px;font-weight:700;"></a>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+          <td valign="middle"><a href="${m.link}" style="text-decoration:none;"><img src="${IMG}/logo-email-verde.png" width="110" height="19" alt="Precificaí" style="display:block;width:110px;height:auto;border:0;color:${COR.verde};font-family:${FONTE};font-size:18px;font-weight:700;"></a></td>
+          <td width="40" align="right" valign="middle">${icone(m.icone || ICONE_FORMATO.carta, 36)}</td>
+        </tr></table>
       </td></tr></table>
     </td></tr>`;
 
@@ -260,8 +292,9 @@ export function moldura(m: Moldura): string {
     <tr><td height="6" style="height:6px;line-height:6px;font-size:1px;background-color:${COR.menta};border-radius:0 0 20px 20px;" bgcolor="${COR.menta}">&nbsp;</td></tr>
     <tr><td align="center" class="px" style="padding:28px 40px 0 40px;">
       <img src="${IMG}/logo-email-verde.png" width="96" height="17" alt="Precificaí" style="display:block;width:96px;height:auto;border:0;margin:0 auto 14px auto;">
+      <p style="margin:0 0 8px 0;font-family:${FONTE};font-size:13px;line-height:19px;color:${COR.suave};">Dicas de preço todo dia no Instagram: <a href="https://www.instagram.com/precificai.app/" style="color:${COR.verde};font-weight:700;text-decoration:none;">@precificai.app</a></p>
       <p style="margin:0 0 8px 0;font-family:${FONTE};font-size:12px;line-height:19px;color:${COR.suave};">Você recebe este e-mail porque criou uma conta no Precificaí.<br><a href="${m.linkSair}" style="color:${COR.suave};text-decoration:underline;">Não quero mais receber dicas</a></p>
-      <p style="margin:0;font-family:${FONTE};font-size:11px;line-height:17px;color:#9aa8a6;">APLICAI CONSULTORIA E TREINAMENTO LTDA &middot; CNPJ 53.054.196/0001-63<br>Juiz de Fora, MG</p>
+      <p style="margin:0;font-family:${FONTE};font-size:11px;line-height:17px;color:#9aa8a6;">APLICAI CONSULTORIA E TREINAMENTO LTDA &middot; CNPJ 53.054.196/0001-63<br>Juiz de Fora, MG<br>${CREDITO_ICONES}</p>
     </td></tr>
   </table>
 </td></tr>
