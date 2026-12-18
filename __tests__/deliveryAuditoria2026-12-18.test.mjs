@@ -5,7 +5,9 @@
  * Cenário MEI: contas do mês 61,05% (R$ 2.442,05 de R$ 4.000), maquininha
  * 2,1% só no balcão, perdas 5%, lucro 15%, imposto 0.
  *   Brigadeiro: custo R$ 0,6796, balcão R$ 3,27, lucro no balcão R$ 0,49.
- *   Beijinho:   custo R$ 0,55,   balcão R$ 2,65, lucro no balcão R$ 0,40.
+ *   Beijinho:   custo R$ 0,55,   balcão R$ 2,66, lucro no balcão R$ 0,40.
+ *   (Beijinho era R$ 2,65 com o centavo mais próximo; o preço sugerido agora é
+ *   o teto no centavo, arredondarPrecoSugerido: exato 2,6508 → 2,66.)
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -35,25 +37,25 @@ const mesmo = (custo, balcao, p) => calcPrecoMesmoLucroDoBalcao({ precoBalcao: b
 // ── Balcão não muda ────────────────────────────────────────────────────
 test('Brigadeiro de balcão continua R$ 3,27 com lucro de R$ 0,49', () => {
   assert.equal(r2(calcLucroLiquidoBalcao({ precoBalcao: 3.27, cmvBalcao: BRIG, contexto: CTX })), 0.49);
-  assert.equal(r2(calcLucroLiquidoBalcao({ precoBalcao: 2.65, cmvBalcao: BEIJ, contexto: CTX })), 0.40);
+  assert.equal(r2(calcLucroLiquidoBalcao({ precoBalcao: 2.66, cmvBalcao: BEIJ, contexto: CTX })), 0.40);
 });
 
 // ── 1. Taxas de referência ─────────────────────────────────────────────
-test('iFood Entrega (23% + 3,2%) → mesmo lucro: Brigadeiro R$ 4,34, Beijinho R$ 3,52', () => {
+test('iFood Entrega (23% + 3,2%) → mesmo lucro: Brigadeiro R$ 4,34, Beijinho R$ 3,53', () => {
   const ifood = plat('iFood Entrega');
   assert.equal(ifood.taxa_plataforma, 23);
   assert.equal(ifood.comissao_app, 3.2);
   assert.equal(r2(mesmo(BRIG, 3.27, ifood)), 4.34);
-  assert.equal(r2(mesmo(BEIJ, 2.65, ifood)), 3.52);
+  assert.equal(r2(mesmo(BEIJ, 2.66, ifood)), 3.53); // 3,52 com o balcão antigo 2,65
   // "iFood" puro é o Plano Entrega
   assert.equal(r2(mesmo(BRIG, 3.27, plat('iFood'))), 4.34);
 });
 
-test('iFood Básico (12% + 3,2%) → mesmo lucro: Brigadeiro R$ 3,78, Beijinho R$ 3,06', () => {
+test('iFood Básico (12% + 3,2%) → mesmo lucro: Brigadeiro R$ 3,78, Beijinho R$ 3,07', () => {
   const basico = plat('iFood Básico — você entrega');
   assert.equal(basico.taxa_plataforma, 12);
   assert.equal(r2(mesmo(BRIG, 3.27, basico)), 3.78);
-  assert.equal(r2(mesmo(BEIJ, 2.65, basico)), 3.06);
+  assert.equal(r2(mesmo(BEIJ, 2.66, basico)), 3.07); // 3,06 com o balcão antigo 2,65
   // casar pelo nome completo: "iFood Básico" não cai mais no iFood de 27%
   assert.equal(r2(mesmo(BRIG, 3.27, plat('iFood Básico'))), 3.78);
 });

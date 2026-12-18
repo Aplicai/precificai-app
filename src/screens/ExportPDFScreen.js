@@ -8,7 +8,7 @@ import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade } from '../utils/calculations';
-import { calcLucroVendaConfig } from '../utils/breakeven';
+import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { margemDoProduto } from '../utils/margemMeta';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -496,7 +496,7 @@ export default function ExportPDFScreen({ navigation }) {
         const margemVal = venda.margem;
         const perdasPercPreco = precoVenda > 0 ? (cmv * perdasPerc) / precoVenda : 0;
         const markup = calcMarkup(despFixasPerc, despVarPerc, lucroDesejado);
-        const precoSugerido = calcPrecoSugerido(cmv, markup, config.margem_seguranca || 0);
+        const precoSugerido = arredondarPrecoSugerido(calcPrecoSugerido(cmv, markup, config.margem_seguranca || 0));
         const cmvPerc = calcCMVPercentual(cmv, precoVenda);
 
         fichas.push({
@@ -1488,7 +1488,7 @@ function exportarPDF(htmlContent, preOpenedWindow) {
         showToast('PDF gerado · use Compartilhar para Imprimir/Salvar', 'printer', 4000);
       } else {
         // QA fix: agora abre direto o diálogo de impressão (iframe oculto, sem popup).
-        showToast('Abrindo a impressão · escolha "Salvar como PDF"', 'printer', 3500);
+        showToast('Abrindo a impressão · escolha “Salvar como PDF”', 'printer', 3500);
       }
     } catch (_) {}
   } catch (e) {

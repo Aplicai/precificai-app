@@ -485,7 +485,7 @@ export const RECEITAS_SUGERIDAS = [
     rende: 25,
     ingredientes: [
       ['Leite condensado', 395, 'g'], ['Coco ralado', 100, 'g'], ['Manteiga sem sal', 15, 'g'],
-      ['Cravo da índia', 2, 'g'],
+      ['Cravo-da-índia', 2, 'g'],
     ],
     embalagem: FORMINHA_5,
   },
@@ -498,7 +498,7 @@ export const RECEITAS_SUGERIDAS = [
     rende: 1,
     ingredientes: [
       ['Leite condensado', 1580, 'g'], ['Coco ralado', 400, 'g'], ['Manteiga sem sal', 60, 'g'],
-      ['Cravo da índia', 8, 'g'],
+      ['Cravo-da-índia', 8, 'g'],
     ],
     embalagem: FORMINHAS_CENTO,
   },
@@ -806,7 +806,7 @@ export const RECEITAS_SUGERIDAS = [
     ingredientes: [
       ['Farinha de trigo', 300, 'g'], ['Açúcar mascavo', 150, 'g'], ['Mel', 150, 'g'],
       ['Leite integral', 240, 'ml'], ['Chocolate em pó 50%', 50, 'g'], ['Canela em pó', 5, 'g'],
-      ['Cravo da índia', 2, 'g'], ['Bicarbonato de sódio', 5, 'g'], ['Fermento químico', 10, 'g'],
+      ['Cravo-da-índia', 2, 'g'], ['Bicarbonato de sódio', 5, 'g'], ['Fermento químico', 10, 'g'],
       ['Doce de leite', 400, 'g'], ['Chocolate ao leite', 800, 'g'],
     ],
     embalagem: ['Papel chumbo para pão de mel', 0.15],

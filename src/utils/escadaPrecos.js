@@ -48,15 +48,19 @@ export function mostrarEscadaNoPainel({ dadosOk, prodsComPreco, escolheuPainel }
 }
 
 /**
- * Texto pronto para o WhatsApp. `produtos`: [{ nome, preco }] (só os com preço).
+ * Texto pronto para o WhatsApp. `produtos` e `combos`: [{ nome, preco }] (só os com preço).
  */
-export function textoTabelaPrecos(nomeNegocio, produtos) {
+export function textoTabelaPrecos(nomeNegocio, produtos, combos = []) {
   const nome = String(nomeNegocio || '').trim();
-  const linhas = (Array.isArray(produtos) ? produtos : [])
+  const paraLinhas = (lista) => (Array.isArray(lista) ? lista : [])
     .filter((p) => p && String(p.nome || '').trim() && Number(p.preco) > 0)
     .map((p) => `${String(p.nome).trim()}: ${formatCurrency(Number(p.preco))}`);
+  const linhas = paraLinhas(produtos);
+  // Tour 10 (H24): combos com preço entram numa seção própria.
+  const linhasCombos = paraLinhas(combos);
   const titulo = nome ? `*${nome}*\nTabela de preços` : '*Tabela de preços*';
-  return `${titulo}\n\n${linhas.join('\n')}`;
+  const secaoCombos = linhasCombos.length ? `\n\n*Combos*\n${linhasCombos.join('\n')}` : '';
+  return `${titulo}\n\n${linhas.join('\n')}${secaoCombos}`;
 }
 
 /** Número → texto do campo ("2.000", "8.500,50"), lido de volta por parseValorBR. */

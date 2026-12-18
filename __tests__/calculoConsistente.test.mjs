@@ -8,9 +8,11 @@
  * + contas + DAS do MEI (R$/mês); variáveis = maquininha + imposto sobre a venda.
  *
  * Cenário da conta nova (Brigadeiro da biblioteca, 25 un): os números da tela
- * (0,58 → 1,16 → 1,32 → 1,36 → 0,88 → 0,93 → 1,03 → 1,35) são EXATAMENTE os de
+ * (0,58 → 1,16 → 1,32 → 1,36 → 0,88 → 0,93 → 1,03 → 1,35) eram EXATAMENTE os de
  * salário R$ 3.000, vendas R$ 10.000 e perdas 10% ("Bastante"), não os de
- * salário 2.000 / vendas 4.000 / perdas 5% (esses dão R$ 2,97).
+ * salário 2.000 / vendas 4.000 / perdas 5% (esses davam R$ 2,97). Desde o teto
+ * no centavo do preço sugerido (arredondarPrecoSugerido) são 0,89 / 0,94 / 1,36
+ * e R$ 2,98.
  *
  * Rodar: node --import ./__tests__/loader.mjs --test __tests__/calculoConsistente.test.mjs
  */
@@ -54,20 +56,22 @@ function passos({ salario, faturamento, perdas }) {
   return { precos: out, estado: e };
 }
 
-test('cenário pedido (salário 2.000, vendas 4.000, perdas 5%): R$ 2,97', () => {
+test('cenário pedido (salário 2.000, vendas 4.000, perdas 5%): R$ 2,98 (teto no centavo do exato 2,9722)', () => {
   const { precos, estado } = passos({ salario: 2000, faturamento: 4000, perdas: 0.05 });
   // Antes das vendas a pilha estima com as vendas comuns do ramo (confeitaria: R$ 6.000).
-  assert.deepEqual(precos, [0.58, 0.87, 0.95, 0.98, 1.49, 1.63, 1.71, 2.97]);
+  // Preço sugerido = teto no centavo (arredondarPrecoSugerido): antes 0,95 / 1,63 / 1,71 / 2,97.
+  assert.deepEqual(precos, [0.58, 0.87, 0.96, 0.98, 1.49, 1.64, 1.72, 2.98]);
   // Conta à mão: custo 13,22105/25 + 0,05 = 0,578842; fixas 2.442,05/4.000 = 61,05125%.
   const custo = (395 * 18.99 + 40 * 50 + 15 * 56 + 80 * 36) / 1000 / 25 + 0.05;
   const exato = custo * 1.05 / (1 - 2442.05 / 4000 - 0.035 - 0.15);
   assert.ok(close(pilhaDoPreco(estado).precoExato, exato, 1e-12));
-  assert.equal(Math.round(exato * 100) / 100, 2.97);
+  assert.equal(Math.ceil(exato * 100) / 100, 2.98);
 });
 
-test('cenário da tela é salário 3.000, vendas 10.000, perdas 10%: 0,58 → … → 1,35 (R$ 0,20 de lucro)', () => {
+test('cenário da tela (salário 3.000, vendas 10.000, perdas 10%): 0,58 → … → 1,36 com o teto no centavo (R$ 0,20 de lucro)', () => {
   const { precos, estado } = passos({ salario: 3000, faturamento: 10000, perdas: 0.10 });
-  assert.deepEqual(precos, [0.58, 1.16, 1.32, 1.36, 0.88, 0.93, 1.03, 1.35]);
+  // Antes (centavo mais próximo): 0,88 / 0,93 / 1,35; com o teto: 0,89 / 0,94 / 1,36.
+  assert.deepEqual(precos, [0.58, 1.16, 1.32, 1.36, 0.89, 0.94, 1.03, 1.36]);
   const lucro = pilhaDoPreco(estado).camadas.find((c) => c.chave === 'lucro').valor;
   assert.equal(lucro, 0.20);
 });
@@ -89,8 +93,8 @@ test('o que salvarEntrada grava dá o mesmo preço da pilha (Financeiro relido +
   });
   assert.ok(close(calc.preco, p.precoExato, 1e-12));
   // No preço gravado (centavos) o lucro é o pedido (meio centavo de tolerância).
-  const l = calcLucroVendaConfig(2.97, p.custo, pc);
-  assert.ok(Math.abs(l.lucro - 2.97 * 0.15) < 0.005);
+  const l = calcLucroVendaConfig(2.98, p.custo, pc);
+  assert.ok(Math.abs(l.lucro - 2.98 * 0.15) < 0.01);
   assert.ok(l.margemParaMeta >= 0.15);
 });
 

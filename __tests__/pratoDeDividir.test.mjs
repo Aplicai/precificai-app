@@ -110,3 +110,14 @@ test('pessoasQueServe', () => {
   assert.equal(H.pessoasQueServe('serve bem'), null);
   assert.equal(H.pessoasQueServe(null), null);
 });
+
+test('Tour 10 (C14/C16): por porção com o número respondido usa as porções', () => {
+  const e0 = { ...estadoTabua(), receita: { rende: 1, ingredientes: [], embalagem: null } };
+  assert.equal(H.porcoesConhecidas(e0, 'o prato de dividir'), null, 'sem número: pergunta');
+  assert.equal(H.porcoesConhecidas(e0, 'serve 4 pessoas'), 4);
+  assert.equal(H.porcoesConhecidas({ ...e0, receita: { rende: 8 } }), 8);
+  const e = H.aplicarComoVende(e0, 'porcao', { porcoes: 6 });
+  assert.equal(e.receita.rende, 6);
+  assert.deepEqual(e._ui.porcao, ['porção', 'porções']);
+  assert.equal(H.aplicarComoVende(e0, 'inteiro', { porcoes: 6 }).receita.rende, 1, 'inteiro ignora as porções');
+});

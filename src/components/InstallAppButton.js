@@ -191,8 +191,8 @@ function InstallInstructions({ platform }) {
     return (
       <Section title="iPhone / iPad (Safari)">
         <Step n="1" text="Toque no botão Compartilhar do Safari." hint="Quadrado com seta pra cima, no rodapé do navegador." />
-        <Step n="2" text='Role para baixo e toque em "Adicionar à Tela de Início".' />
-        <Step n="3" text='Confirme o nome "Precificaí" e toque em Adicionar.' />
+        <Step n="2" text='Role para baixo e toque em “Adicionar à Tela de Início”.' />
+        <Step n="3" text='Confirme o nome “Precificaí” e toque em Adicionar.' />
         <View style={styles.tip}>
           <Icon name="alert-circle" size={12} color={colors.warning} style={{ marginRight: 6 }} />
           <Text style={styles.tipText}>
@@ -207,7 +207,7 @@ function InstallInstructions({ platform }) {
     return (
       <Section title="Android (Chrome)">
         <Step n="1" text="Toque no menu (⋮) no canto superior direito do Chrome." />
-        <Step n="2" text='Toque em "Instalar app" ou "Adicionar à tela inicial".' />
+        <Step n="2" text='Toque em “Instalar app” ou “Adicionar à tela inicial”.' />
         <Step n="3" text="Confirme. O ícone aparece na tela inicial do celular." />
       </Section>
     );
@@ -216,8 +216,8 @@ function InstallInstructions({ platform }) {
   if (platform === 'edge') {
     return (
       <Section title="Edge (Windows / Mac)">
-        <Step n="1" text="Procure o ícone de instalação (+ ou monitor) à direita da barra de endereço." hint='Ou abra o menu (...) → "Apps" → "Instalar este site como app".' />
-        <Step n="2" text='Clique em "Instalar".' />
+        <Step n="1" text="Procure o ícone de instalação (+ ou monitor) à direita da barra de endereço." hint='Ou abra o menu (...) → “Apps” → “Instalar este site como app”.' />
+        <Step n="2" text='Clique em “Instalar”.' />
         <Step n="3" text="O Precificaí abre em uma janela própria e ganha atalho no menu Iniciar." />
       </Section>
     );
@@ -242,16 +242,16 @@ function InstallInstructions({ platform }) {
   return (
     <>
       <Section title="Chrome (Windows / Mac / Linux)">
-        <Step n="1" text="Procure o ícone de instalação na barra de endereço (geralmente um monitor com seta para baixo)." hint='Se não aparecer: menu (⋮) → "Instalar Precificaí…" ou "Salvar e compartilhar" → "Instalar página como app".' />
-        <Step n="2" text='Clique em "Instalar".' />
+        <Step n="1" text="Procure o ícone de instalação na barra de endereço (geralmente um monitor com seta para baixo)." hint='Se não aparecer: menu (⋮) → “Instalar Precificaí…” ou “Salvar e compartilhar” → “Instalar página como app”.' />
+        <Step n="2" text='Clique em “Instalar”.' />
         <Step n="3" text="O Precificaí abre em uma janela própria e ganha atalho na área de trabalho." />
       </Section>
       <Section title="Edge">
-        <Step n="1" text='Menu (...) → "Apps" → "Instalar este site como app".' />
-        <Step n="2" text='Clique em "Instalar".' />
+        <Step n="1" text='Menu (...) → “Apps” → “Instalar este site como app”.' />
+        <Step n="2" text='Clique em “Instalar”.' />
       </Section>
       <Section title="Safari (Mac)">
-        <Step n="1" text='Menu "Arquivo" → "Adicionar ao Dock…" (Safari 17+).' hint="Em versões mais antigas do Safari a instalação não está disponível." />
+        <Step n="1" text='Menu “Arquivo” → “Adicionar ao Dock…” (Safari 17+).' hint="Em versões mais antigas do Safari a instalação não está disponível." />
       </Section>
       <View style={styles.tip}>
         <Icon name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} />
@@ -268,7 +268,7 @@ function UninstallInstructions({ platform }) {
     return (
       <Section title="iPhone / iPad">
         <Step n="1" text="Toque e segure no ícone do Precificaí na tela inicial." />
-        <Step n="2" text='Toque em "Remover app" → "Excluir da Tela Inicial".' />
+        <Step n="2" text='Toque em “Remover app” → “Excluir da Tela Inicial”.' />
       </Section>
     );
   }
@@ -276,7 +276,7 @@ function UninstallInstructions({ platform }) {
     return (
       <Section title="Android">
         <Step n="1" text="Toque e segure no ícone do Precificaí." />
-        <Step n="2" text='Arraste para "Desinstalar" ou toque em "Remover".' />
+        <Step n="2" text='Arraste para “Desinstalar” ou toque em “Remover”.' />
       </Section>
     );
   }
@@ -284,13 +284,13 @@ function UninstallInstructions({ platform }) {
     <>
       <Section title="Chrome / Edge (desktop)">
         <Step n="1" text="Abra o Precificaí (já instalado)." />
-        <Step n="2" text='Clique no menu (⋮ ou ...) da janela do app → "Desinstalar Precificaí".' hint='Ou acesse chrome://apps (Chrome) ou edge://apps (Edge), clique direito no ícone → "Remover".' />
+        <Step n="2" text='Clique no menu (⋮ ou ...) da janela do app → “Desinstalar Precificaí”.' hint='Ou acesse chrome://apps (Chrome) ou edge://apps (Edge), clique direito no ícone → “Remover”.' />
       </Section>
       <View style={styles.tip}>
         <Icon name="info" size={12} color={colors.warning} style={{ marginRight: 6 }} />
         <Text style={styles.tipText}>
           Depois de desinstalar, o navegador pode não oferecer a instalação automática de novo.
-          Volte aqui e use <Text style={{ fontWeight: '700' }}>"Como instalar"</Text> se precisar reinstalar.
+          Volte aqui e use <Text style={{ fontWeight: '700' }}>“Como instalar”</Text> se precisar reinstalar.
         </Text>
       </View>
     </>

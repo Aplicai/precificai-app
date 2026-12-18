@@ -35,6 +35,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions } from '@react-navigation/native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, buildPricingConfig } from '../utils/calculations';
+import { arredondarPrecoSugerido } from '../utils/breakeven';
 import { calcularPrecoRapido, parseValorBR, LUCRO_PADRAO, camposDoPrecoPreenchidos, TEXTO_RESULTADO_VAZIO } from '../utils/precoRapido';
 import { numerosDoMes, valorParaCampo, META_ESCADA } from '../utils/escadaPrecos';
 import { mensagemErroSalvar } from '../utils/planGate';
@@ -133,7 +134,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
             trackEvent('MontarReceitaAbriu', { content_name: 'de_volta' });
             navigation.navigate('MontarReceita', { nome: produto, segmento: seg, gastoMes: '', vendaMes: '', contaCfg: { lucro: LUCRO_PADRAO, taxasPerc: 0, margemSeguranca: 0 }, montada: null });
           } else {
-            setAvisoMontar('Escreva o nome do produto no passo 1 e toque em "Não sei. Montar a receita".');
+            setAvisoMontar('Escreva o nome do produto no passo 1 e toque em “Não sei. Montar a receita”.');
           }
         }
       } catch (_) { /* fica sem sugestão do segmento */ }
@@ -262,7 +263,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
     if (!nome.trim()) { setErro('Diga o nome do produto lá em cima.'); return; }
     if (!r.ok) {
       const semCusto = montada && r.erros.custoReceita;
-      setErro(semCusto ? 'Ponha o preço de pelo menos 1 ingrediente em "Ver ou mudar a receita".' : (Object.values(r.erros)[0] || 'Complete os números.'));
+      setErro(semCusto ? 'Ponha o preço de pelo menos 1 ingrediente em “Ver ou mudar a receita”.' : (Object.values(r.erros)[0] || 'Complete os números.'));
       return;
     }
     salvandoRef.current = true;
@@ -418,7 +419,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
           {r.ok ? (
             <View style={[styles.cartao, styles.resultado]}>
               <Text style={styles.resultadoLabel}>Preço certo: {nomeProduto}</Text>
-              <Text style={styles.resultadoValor}>{formatCurrency(r.preco)} <Text style={styles.resultadoUnidade}>por unidade</Text></Text>
+              <Text style={styles.resultadoValor}>{formatCurrency(arredondarPrecoSugerido(r.preco))} <Text style={styles.resultadoUnidade}>por unidade</Text></Text>
               <LinhaParte cor="#ffffff" texto="Custo de fazer" valor={r.partes.custo} />
               {r.partes.seguranca > 0.005 ? <LinhaParte cor="#ffffff" texto="Margem de segurança" valor={r.partes.seguranca} /> : null}
               <LinhaParte cor={colors.yellow} texto="Gastos do mês" valor={r.partes.gastos} />
@@ -427,7 +428,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
               {r.comparacao ? (
                 <Text style={styles.comparacao}>
                   {r.comparacao.situacao === 'abaixo'
-                    ? `Hoje você cobra ${formatCurrency(r.comparacao.hoje)}. Para pagar o custo, os gastos do mês e ainda ter ${lucroPct}% de lucro, cobre ${formatCurrency(r.preco)}.`
+                    ? `Hoje você cobra ${formatCurrency(r.comparacao.hoje)}. Para pagar o custo, os gastos do mês e ainda ter ${lucroPct}% de lucro, cobre ${formatCurrency(arredondarPrecoSugerido(r.preco))}.`
                     : `Hoje você cobra ${formatCurrency(r.comparacao.hoje)}: já paga o custo, os gastos do mês e deixa pelo menos ${lucroPct}% de lucro.`}
                 </Text>
               ) : null}

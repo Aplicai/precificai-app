@@ -113,8 +113,8 @@ export default function HomeScreen({ navigation }) {
   // abertura do onboarding, uma vez por sessão (rodada 3, 17/12/2026).
   useEffect(() => {
     let vivo = true;
-    deveAbrirEntradaNaHome().then((abrir) => {
-      if (vivo && abrir) { try { navigation.navigate('Entrada'); } catch (_) { /* rota indisponível */ } }
+    deveAbrirEntradaNaHome().then((rota) => {
+      if (vivo && rota) { try { navigation.navigate(rota === 'ProfileSetup' ? 'ProfileSetup' : 'Entrada'); } catch (_) { /* rota indisponível */ } }
     }).catch(() => {});
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -541,7 +541,7 @@ export default function HomeScreen({ navigation }) {
       if (seq !== loadSeqRef.current) return;
       // Auditoria Play 12/2026: a faixa mostrava a mensagem técnica crua
       // (ex.: "TypeError: …"). O detalhe vai para o console; a pessoa lê isto:
-      setLoadError('Confira a internet e toque em "Tentar de novo". Seus dados continuam salvos.');
+      setLoadError('Confira a internet e toque em “Tentar de novo”. Seus dados continuam salvos.');
       if (typeof console !== 'undefined' && console.error) console.error('[HomeScreen.loadAll]', e);
     }
     if (seq === loadSeqRef.current || seq === aplicadoSeqRef.current) setLoading(false);
@@ -766,9 +766,11 @@ export default function HomeScreen({ navigation }) {
   // a cada R$ 100" de R$ 4.000 = R$ 600. Agora é a mesma conta do número ao
   // lado: vendas do mês × lucro a cada R$ 100. Sem produto com preço, segue
   // vendas − contas.
-  const lucroMes = !d.sobraSoFixas && Number(d.fatMedio) > 0
-    ? (Number(d.fatMedio) * de100) / 100
-    : (d.resultadoFinanceiro || 0);
+  // Tour 10 (D13/L09): "No mês R$ 600" (vendas × R$ 15 arredondado) brigava
+  // com "Lucro no mês R$ 593" dos Relatórios. O certo é o lucro dos preços de
+  // hoje (margem real 14,8%, não os 15 inteiros do "De cada R$ 100"): as duas
+  // telas usam calcSobraMes, a mesma conta.
+  const lucroMes = d.resultadoFinanceiro || 0;
   const resumoNumeros = [
     {
       k: 'lucro', icon: 'trending-up', fundo: colors.primary + '14',

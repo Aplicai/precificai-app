@@ -57,6 +57,23 @@ async function limparDadosLocaisDaConta() {
   await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache });
 }
 
+/**
+ * Tour 10 (C01b): `onboarding_done`/`entrada_adiada` são do aparelho, não da
+ * conta. Outra conta entrando sem "Sair" (link mágico, inclusive abrindo o app
+ * a frio pelo link) herdava as flags e ia direto para as abas, pulando "Seu
+ * negócio". Guarda de quem são as flags e limpa quando a conta muda. Sem dono
+ * gravado (versão anterior), as flags ficam com a conta atual.
+ */
+async function flagsDaConta(userId) {
+  try {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const dono = await AsyncStorage.getItem('flags_conta');
+    if (dono === userId) return;
+    if (dono) await AsyncStorage.multiRemove(['onboarding_done', 'entrada_adiada']);
+    await AsyncStorage.setItem('flags_conta', userId);
+  } catch { /* segue */ }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [session, setSession] = useState(null);
@@ -214,7 +231,8 @@ export function AuthProvider({ children }) {
     authLinkReady()
       .catch(() => null)
       .then(() => supabase.auth.getSession())
-      .then(({ data: { session: s } }) => {
+      .then(async ({ data: { session: s } }) => {
+        if (s?.user?.id) await flagsDaConta(s.user.id);
         setSession(s);
         setUser(s?.user ?? null);
         reportSetUser(s?.user ?? null);
@@ -240,6 +258,8 @@ export function AuthProvider({ children }) {
           const m = await import('../database/supabaseDb');
           if (m.clearQueryCache) m.clearQueryCache();
         }
+        // Tour 10 (C01b): flags de onboarding de outra conta no aparelho.
+        if (s?.user?.id) await flagsDaConta(s.user.id);
       } catch {}
       if (__DEV__ && typeof console !== 'undefined' && console.log) {
         console.log('[AuthContext] event:', _event, 'hasSession:', !!s);

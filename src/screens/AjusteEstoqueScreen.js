@@ -143,8 +143,8 @@ export default function AjusteEstoqueScreen({ navigation, route }) {
       ? `\n\nATENÇÃO: o saldo final ficará NEGATIVO (${fmt(saldoNovo)} ${unidade}). Continuar mesmo assim?`
       : '';
     const resumo = modo === 'saldo'
-      ? `Vamos ajustar o saldo de "${itemSelecionado?.nome}" para ${fmt(saldoNovo)} ${unidade} (${verbo} ${fmt(deltaAbs)} ${unidade}).`
-      : `Vamos ${verbo} ${fmt(deltaAbs)} ${unidade} de "${itemSelecionado?.nome}".`;
+      ? `Vamos ajustar o saldo de “${itemSelecionado?.nome}” para ${fmt(saldoNovo)} ${unidade} (${verbo} ${fmt(deltaAbs)} ${unidade}).`
+      : `Vamos ${verbo} ${fmt(deltaAbs)} ${unidade} de “${itemSelecionado?.nome}”.`;
     confirmar(
       `${resumo}\n\nSaldo atual: ${fmt(saldoAtual)} ${unidade}\nSaldo novo:  ${fmt(saldoNovo)} ${unidade}${aviso}`,
       salvar,

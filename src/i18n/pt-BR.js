@@ -25,7 +25,7 @@ export const t = {
   // Validação de formulário (uso comum)
   // ─────────────────────────────────────────────────────────
   validation: {
-    required: (campo) => `Preencha o campo "${campo}" para continuar.`,
+    required: (campo) => `Preencha o campo “${campo}” para continuar.`,
     requiredName: 'Dê um nome para identificar este item.',
     requiredCategoryName: 'Dê um nome para a nova categoria.',
     requiredSubcategoryName: 'Dê um nome para a nova subcategoria.',
@@ -47,8 +47,8 @@ export const t = {
     saved: 'Alterações salvas',
     savedItem: (nome) => `${nome} salvo!`,
     deleted: 'Item excluído',
-    deletedNamed: (nome) => `"${nome}" excluído`,
-    undoHint: 'Toque em "Desfazer" para reverter.',
+    deletedNamed: (nome) => `“${nome}” excluído`,
+    undoHint: 'Toque em “Desfazer” para reverter.',
     networkError: 'Sem conexão. Confira sua internet e tente de novo.',
     genericError: 'Não conseguimos concluir agora. Tente novamente em instantes.',
   },
@@ -59,10 +59,10 @@ export const t = {
   confirm: {
     deleteTitle: 'Excluir este item?',
     deleteMessage: (nome) =>
-      `Você está prestes a excluir "${nome}". Essa ação não pode ser desfeita imediatamente.`,
+      `Você está prestes a excluir “${nome}”. Essa ação não pode ser desfeita imediatamente.`,
     deleteCategoryTitle: 'Remover categoria?',
     deleteCategoryMessage:
-      'Os itens desta categoria continuarão existindo, mas ficarão como "Sem categoria".',
+      'Os itens desta categoria continuarão existindo, mas ficarão como “Sem categoria”.',
     accountDelete:
       'Tem certeza? Sua conta e todos os dados serão removidos permanentemente.',
   },
@@ -75,7 +75,7 @@ export const t = {
     preparos: 'Crie receitas base (massas, recheios, molhos) para reaproveitar.',
     embalagens: 'Inclua caixas, potes e sacos para o custo final do produto.',
     produtos: 'Monte fichas técnicas combinando ingredientes, receitas base e embalagens.',
-    busca: (termo) => `Não encontramos nada para "${termo}".`,
+    busca: (termo) => `Não encontramos nada para “${termo}”.`,
   },
 
   // ─────────────────────────────────────────────────────────

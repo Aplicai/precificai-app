@@ -156,7 +156,7 @@ test('comparacaoDoCardapio: peso diferente da porção não compara', () => {
 
 test('mensagemErroCardapio: textos do contrato', () => {
   assert.equal(C.mensagemErroCardapio('limite'), 'Você já leu 5 cardápios hoje. Tente amanhã ou escreva o produto.');
-  assert.equal(C.mensagemErroCardapio('ia'), 'A leitura não terminou agora: o serviço de leitura está cheio ou a internet está lenta. Espere 1 minuto e toque em "Tentar de novo".');
+  assert.equal(C.mensagemErroCardapio('ia'), 'A leitura não terminou agora: o serviço de leitura está cheio ou a internet está lenta. Espere 1 minuto e toque em “Tentar de novo”.');
   assert.equal(C.mensagemErroCardapio('erro'), 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.');
   assert.equal(C.mensagemErroCardapio('rede'), C.mensagemErroCardapio('ia'));
   assert.equal(C.mensagemErroCardapio('arquivo'), 'Arquivo muito grande ou formato não aceito.');
@@ -403,4 +403,41 @@ test('resumoDoQueSalva: frase natural com o que tem', () => {
   assert.equal(C.resumoDoQueSalva({ produtos: 1, bases: 1 }), '1 produto e 1 receita base');
   assert.equal(C.resumoDoQueSalva({ produtos: 2, bases: 2, ingredientes: 1 }), '2 produtos, 2 receitas base e 1 ingrediente');
   assert.equal(C.resumoDoQueSalva({}), '');
+});
+
+// ── Tour 10 (C05/C07): pergunta combina com os botões; capitalização ──
+test('tour 10: pergunta de item não vendido vira "Você faz X aqui ou compra pronto?"', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Catupiry', tipo: 'ingrediente', duvida: 'Você compra o Catupiry original ou requeijão cremoso?' },
+    { nome: 'Massa de pizza', tipo: 'base', duvida: 'Qual massa você usa?' },
+    { nome: 'Pão australiano', tipo: 'base', duvida: 'Você faz o pão ou compra pronto?' },
+    { nome: 'Tábua da casa', tipo: 'produto', preco: 80, duvida: 'Você vende a tábua ou é só para servir?' },
+  ]);
+  assert.deepEqual(r.map((i) => i.duvida), [
+    'Você faz Catupiry aqui ou compra pronto?',
+    'Você faz massa de pizza aqui ou compra pronto?',
+    'Você faz o pão ou compra pronto?',
+    'Você vende a tábua ou é só para servir?',
+  ]);
+});
+
+test('tour 10: tamanho "G" vira "Tamanho G"; tamanho e categoria com maiúscula', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Filé com Fritas', tamanho: 'G', categoria: 'Porções de Mesa' },
+    { nome: 'Suco', tamanho: 'jarra', categoria: 'bebidas e Drinks' },
+    { nome: 'Coxinha', categoria: 'G · Porções de Mesa' },
+  ]);
+  assert.deepEqual(r.map((i) => [i.tamanho, i.categoria]), [
+    ['Tamanho G', 'Porções de Mesa'],
+    ['Jarra', 'Bebidas e Drinks'],
+    [null, 'Porções de Mesa'],
+  ]);
+  assert.equal(C.normalizarTamanho('25g'), '25 g');
+  assert.equal(C.normalizarTamanho('Grande'), 'Grande');
+});
+
+test('tour 10 (B06): Cravo-da-índia com hífen acha o preço de mercado', async () => {
+  const { getMarketPrice } = await import('../src/data/marketPrices.js');
+  assert.ok(getMarketPrice('Cravo-da-índia', 2, 'g') > 0);
+  assert.ok(getMarketPrice('Batata-doce', 1000, 'g') > 0);
 });

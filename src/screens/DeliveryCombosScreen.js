@@ -84,6 +84,14 @@ function getTipoBadgeInfo(tipo) {
   return { label: tipo, color: colors.disabled };
 }
 
+// Tour 10 (H17): "R$ 1,37 · R$ 0,68 × 2" não fechava (0,684 × 2 = 1,37). Quando
+// o unitário em centavos vezes a quantidade não dá a linha, mostra 3 casas.
+function rotuloCustoUnitCombo(custoUnit, qtd, totalLinha) {
+  const centavos = Math.round(custoUnit * 100) / 100;
+  if (Math.abs(centavos * qtd - totalLinha) < 0.005) return formatCurrency(custoUnit);
+  return `R$\u00a0${formatNumberBR(custoUnit, 3)}`;
+}
+
 export default function DeliveryCombosScreen() {
   const isFocused = useIsFocused();
   const { isDesktop } = useResponsiveLayout();
@@ -649,7 +657,14 @@ export default function DeliveryCombosScreen() {
       setCombos(prev => [{ id: comboId, nome: novoCombo.nome.trim(), preco_venda: parsePrecoInput(novoCombo.preco_venda), itens: novoCombo.itens, custo: calcSomaItens() }, ...prev]);
       setShowComboModal(false);
       setEditingCombo(null);
-      setNovoCombo({ nome: '', preco_venda: '', itens: [] });
+      setNovoCombo({ nome: '', preco_venda: '', itens: [], precoAuto: true });
+      // Tour 10 (H19): o rascunho do combo novo ficava no AsyncStorage depois
+      // de salvar, e o "+" seguinte restaurava o combo recém-criado já
+      // preenchido (risco de duplicar). Salvou → o rascunho acabou.
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        await AsyncStorage.removeItem('deliveryComboDraft');
+      } catch (_) {}
       setSaveStatus('saved');
       // Toast de sucesso visível
       try { showSaveSuccess && showSaveSuccess('Combo criado com sucesso'); } catch (_) {}
@@ -787,7 +802,7 @@ export default function DeliveryCombosScreen() {
       }
       loadData();
       // Sessão 28.53 — feedback visual após duplicar
-      showSaveSuccess(`Combo "${combo.nome}" duplicado`);
+      showSaveSuccess(`Combo “${combo.nome}” duplicado`);
     } catch (e) {
       console.error('[DeliveryCombosScreen.duplicarCombo]', e);
       showSaveError(mensagemErroSalvar(e, 'Falha ao duplicar combo. Tente novamente.'));
@@ -801,7 +816,7 @@ export default function DeliveryCombosScreen() {
         setConfirmRemove(null);
         await undoDelete.requestDelete({
           id,
-          message: `Combo "${nome}" excluído`,
+          message: `Combo “${nome}” excluído`,
           commit: async () => {
             const db = await getDatabase();
             await excluirComboDoBanco(db, id);
@@ -990,7 +1005,9 @@ export default function DeliveryCombosScreen() {
     const margem = calcMargemLiquidaCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100;
     // Preço com centavos arredondados pode ficar meio centavo abaixo da meta
     // (mesma folga de calcLucroPorVenda.margemParaMeta).
-    const margemColor = corMargemCombo(precoV > 0 ? ((lucro + 0.005) / precoV) * 100 : margem, contextoFin.lucroPerc);
+    const margemColor = corMargemCombo(precoV > 0
+      ? calcMargemLiquidaCombo(precoV + 0.005, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100
+      : margem, contextoFin.lucroPerc);
     const comboColor = getComboColor(index);
     const itens = combo.itens || [];
     const itemCount = itens.length;
@@ -1065,7 +1082,9 @@ export default function DeliveryCombosScreen() {
     const margem = calcMargemLiquidaCombo(precoV, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100;
     // Preço com centavos arredondados pode ficar meio centavo abaixo da meta
     // (mesma folga de calcLucroPorVenda.margemParaMeta).
-    const margemColor = corMargemCombo(precoV > 0 ? ((lucro + 0.005) / precoV) * 100 : margem, contextoFin.lucroPerc);
+    const margemColor = corMargemCombo(precoV > 0
+      ? calcMargemLiquidaCombo(precoV + 0.005, custoC, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100
+      : margem, contextoFin.lucroPerc);
     const comboColor = getComboColor(index);
     const itens = combo.itens || [];
     const itemCount = itens.length;
@@ -1200,7 +1219,7 @@ export default function DeliveryCombosScreen() {
               icon={busca.trim() ? 'search' : 'layers'}
               title={busca.trim() ? 'Nenhum combo encontrado' : 'Nenhum combo criado'}
               description={busca.trim()
-                ? `Não encontramos resultados para "${busca}".`
+                ? `Não encontramos resultados para “${busca}”.`
                 : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
               ctaLabel={!busca.trim() ? 'Criar primeiro combo' : undefined}
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
@@ -1227,7 +1246,7 @@ export default function DeliveryCombosScreen() {
               icon={busca.trim() ? 'search' : 'layers'}
               title={busca.trim() ? 'Nenhum combo encontrado' : 'Nenhum combo criado'}
               description={busca.trim()
-                ? `Não encontramos resultados para "${busca}".`
+                ? `Não encontramos resultados para “${busca}”.`
                 : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
               ctaLabel={!busca.trim() ? 'Criar primeiro combo' : undefined}
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
@@ -1396,6 +1415,14 @@ export default function DeliveryCombosScreen() {
                         ? `Já descontados ingredientes, contas do mês e taxas.`
                         : `Nesse preço você perde ${formatCurrency(Math.abs(lucroCombo))} em cada combo, depois de pagar ingredientes, contas e taxas.`}
                   </Text>
+                  {/* Tour 10 (H17): sugerido 9,28 × soma dos preços 9,19 sem
+                      explicação. O sugerido sai do custo de hoje com a meta de
+                      lucro; a soma usa os preços gravados de cada produto. */}
+                  {somaPrecoAvulso > 0 && precoSugerido > 0 && Math.abs(precoSugerido - somaPrecoAvulso) >= 0.01 && (
+                    <Text style={styles.comboResumoFrase}>
+                      {`O preço sugerido (${formatCurrency(precoSugerido)}) sai do custo de hoje com a sua meta de lucro; os produtos separados somam ${formatCurrency(somaPrecoAvulso)} pelos preços que você cobra hoje.`}
+                    </Text>
+                  )}
                   {mostrarEconomia && (
                     <Text style={styles.comboEconomiaText}>
                       O cliente economiza {formatCurrency(economiaCombo.valor)} ({(economiaCombo.percentual * 100).toFixed(0)}%) em vez de comprar separado.
@@ -1484,7 +1511,7 @@ export default function DeliveryCombosScreen() {
                       <View style={{ flex: 1, alignItems: 'flex-end' }}>
                         <Text style={styles.modalItemV2CustoTotal}>{formatCurrency(totalItem)}</Text>
                         {qtd > 1 && (
-                          <Text style={styles.modalItemV2CustoUnit}>{formatCurrency(custoUnit)} × {qtd}</Text>
+                          <Text style={styles.modalItemV2CustoUnit}>{rotuloCustoUnitCombo(custoUnit, qtd, totalItem)} × {qtd}</Text>
                         )}
                       </View>
                     </View>
@@ -1764,7 +1791,7 @@ export default function DeliveryCombosScreen() {
                 if (total === 0) {
                   return (
                     <Text style={styles.modalEmptyResults}>
-                      {termo ? `Nenhum resultado para "${buscaItem}"` : 'Nenhum item disponível para adicionar'}
+                      {termo ? `Nenhum resultado para “${buscaItem}”` : 'Nenhum item disponível para adicionar'}
                     </Text>
                   );
                 }
@@ -1989,7 +2016,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fef2f2',
     borderLeftWidth: 3, borderLeftColor: '#dc2626',
     paddingVertical: spacing.xs, paddingHorizontal: spacing.sm,
-    marginHorizontal: spacing.md, marginTop: spacing.xs,
+    // Tour 10 (H18): mesma margem lateral dos cartões (layout.screenX).
+    marginHorizontal: layout.screenX, marginTop: spacing.xs,
     borderRadius: 4,
   },
   errorBannerText: {

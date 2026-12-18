@@ -105,3 +105,9 @@ test('valor do campo volta ao mesmo número no Preço rápido', () => {
   const b = calcularPrecoRapido({ custoReceita: '40', rendimento: '20', gastoMes: '2000', vendaMes: '8000' });
   assert.equal(a.preco, b.preco);
 });
+
+test('tour 10 (H24): combos com preço entram numa seção "Combos"', () => {
+  const t = textoTabelaPrecos('Doces da Ana', [{ nome: 'Brigadeiro', preco: 3.27 }], [{ nome: 'Kit Festa', preco: 9.28 }, { nome: 'Sem preço', preco: 0 }]);
+  assert.equal(t, '*Doces da Ana*\nTabela de preços\n\nBrigadeiro: R$ 3,27\n\n*Combos*\nKit Festa: R$ 9,28');
+  assert.ok(!textoTabelaPrecos('X', [{ nome: 'A', preco: 1 }], []).includes('Combos'));
+});

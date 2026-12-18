@@ -460,6 +460,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const temDadosCalculo = qtBruta > 0 && qtLiquida > 0 && valorPago > 0;
   // Tour 7: sobra maior que o comprado é erro (o preço usa o comprado).
   const sobraInvalida = temPerda && form.unidade_medida !== 'un' && sobraMaiorQueCompra(form.quantidade_bruta, form.quantidade_liquida);
+  // Algum campo da compra impede gravar (o "Salvar" da janela de saída vira "Corrigir").
+  const compraComErro = sobraInvalida || !(qtBruta > 0) || !(valorPago > 0);
   // Tour 7 (F02): "Valor pago por 2 kg" acompanha o "Comprei".
   const rotuloValorPago = rotuloDoPreco({ aba: 'insumos', quantidade_bruta: qtBruta, unidade_medida: form.unidade_medida });
   const formTitle = editId ? 'Editar ingrediente' : 'Novo ingrediente';
@@ -506,7 +508,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     filaSaveRef.current = atual.catch(() => {});
     return atual;
   }
-  async function autoSaveImpl({ soNome = false, lancarErro = false } = {}) {
+  async function autoSaveImpl({ soNome = false, lancarErro = false, segundoPlano = false } = {}) {
     if (estaSomenteLeitura()) return []; // só leitura: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return []; // não salva sem nome
@@ -649,6 +651,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         notifyDataChanged('materias_primas');
       } catch (e) { /* defensivo */ }
 
+      // Tour 10 (F07): "Salvar e voltar" fechava só depois da cascata (receitas
+      // base, histórico, conta da margem): ~4 s de "Salvando…". Gravado o
+      // ingrediente, o resto roda em segundo plano e a tela fecha; a margem
+      // em risco chega num aviso. O autosave comum (sem sair) segue igual.
+      const posGravacao = async () => {
+      let avisos = [];
       // Sessão 28.9 — APP-08/09/10: cascade automático (SÓ quando o custo muda).
       // Quando preço/unidade do insumo muda, recalcula custo_total e custo_por_kg
       // de TODOS os preparos que usam esse insumo. Sem isso, os preparos ficavam
@@ -692,7 +700,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       //      uma entrada por keystroke)
       //   3. última entrada tem >= 3min de idade OU preço difere significativamente
       //      (evita N entradas em sequência conforme user digita)
-      if (vp > 0) {
+      // Saindo pelo "Salvar e voltar": o histórico é gravado por
+      // concluirSalvarEVoltar (duas gravações em paralelo duplicariam a linha).
+      if (vp > 0 && !segundoPlano) {
         try {
           const lastHist = await db.getAllAsync(
             'SELECT valor_pago, preco_por_kg, data FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1',
@@ -791,6 +801,25 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.marginCheck]', e);
         }
       }
+      return avisos;
+      };
+      if (segundoPlano) {
+        // A fila de saves espera o segundo plano (o próximo save não lê a
+        // unidade antiga no meio da conversão).
+        const resto = posGravacao().then((av) => {
+          if (av && av.length) {
+            // Aviso curto (o toast tem 3 linhas): só os nomes; os números
+            // ficam no sino e em Relatórios.
+            const nomes = av.map((x) => String(x).split(':')[0]);
+            const lista = nomes.length > 2 ? `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}` : nomes.join(' e ');
+            try { showToast(`Margem abaixo da meta: ${lista}. Confira o preço.`, 'alert-triangle', 9000); } catch (_) {}
+          }
+        }).catch((err) => console.warn('[MateriaPrimaForm.posGravacao]', err));
+        filaSaveRef.current = filaSaveRef.current.then(() => resto);
+        setSaveStatus('saved');
+        return [];
+      }
+      avisos = await posGravacao();
       setSaveStatus('saved');
     } catch (e) {
       // P1: feedback explícito de erro (SaveStatus já suporta 'error')
@@ -806,10 +835,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   async function concluirSalvarEVoltar() {
     // F2-J2-03 / CR-1: parseNum c/ Number.isFinite + `?? 0` (preserva fallback ql=qb)
     const vp = parseMoney(formRef.current.valor_pago) ?? 0;
-    if (vp > 0) {
+    // Tour 10 (F07): o histórico do preço grava em segundo plano (a tela não
+    // espera mais 2 idas ao servidor para fechar).
+    const f = { ...formRef.current };
+    if (vp > 0) (async () => {
       try {
         const db = await getDatabase();
-        const f = formRef.current;
         // Tour 7: mesma conta do autoSave (sobra limitada ao comprado, unidade certa).
         const ql = liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0;
         const pb = calcPrecoBase(vp, ql, f.unidade_medida);
@@ -824,9 +855,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       } catch (e) {
         // F2-J2-03: catch antes era silencioso — log + status de erro
         if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn]', e);
-        setSaveStatus('error');
       }
-    }
+    })();
     allowExit.current = true;
     // Cascata de edição — se viemos de "editar" um insumo dentro do
     // EntityCreateModal (produto/preparo), o modal salvou a flag
@@ -1100,7 +1130,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     // Tour 7: sobra maior que o comprado não grava (o campo mostra o erro).
     if (sobraInvalida) { try { showToast('A sobra não pode passar do que você comprou.', 'alert-circle', 3500); } catch (_) {} return; }
     let avisos = [];
-    try { avisos = (await autoSave({ lancarErro: true })) || []; } catch (e) {
+    try { avisos = (await autoSave({ lancarErro: true, segundoPlano: true })) || []; } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn.autoSave]', e);
       setSaveStatus('error');
       try { showToast('Não foi possível salvar. Tente novamente.', 'alert-circle', 4000); } catch (_) {}
@@ -1852,20 +1882,33 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               <Icon name="save" size={28} color={colors.primary} />
             </View>
             <Text style={styles.incompleteTitle}>Salvar as mudanças?</Text>
+            {/* Tour 10 (F19c): texto genérico (mexer só na perda dizia "você
+                mudou o preço"); com campo em erro, o botão leva ao campo. */}
             <Text style={styles.incompleteDesc}>
-              Você mudou o preço deste ingrediente e ainda não salvou.
+              {compraComErro
+                ? 'Você mudou dados da compra, mas um campo está com erro. Corrija para salvar, ou descarte as mudanças.'
+                : 'Você mudou dados da compra deste ingrediente e ainda não salvou.'}
             </Text>
-            <Pressable style={styles.incompleteBtnEdit} onPress={salvarSairPreco} accessibilityRole="button" accessibilityLabel="Salvar">
-              <Icon name="check" size={15} color="#fff" style={{ marginRight: 6 }} />
-              <Text style={styles.incompleteBtnEditText}>Salvar</Text>
-            </Pressable>
+            {compraComErro ? (
+              <Pressable style={styles.incompleteBtnEdit} onPress={continuarEditandoPreco} accessibilityRole="button" accessibilityLabel="Corrigir o campo com erro">
+                <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+                <Text style={styles.incompleteBtnEditText}>Corrigir</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.incompleteBtnEdit} onPress={salvarSairPreco} accessibilityRole="button" accessibilityLabel="Salvar">
+                <Icon name="check" size={15} color="#fff" style={{ marginRight: 6 }} />
+                <Text style={styles.incompleteBtnEditText}>Salvar</Text>
+              </Pressable>
+            )}
             <Pressable style={styles.incompleteBtnDelete} onPress={descartarSairPreco} accessibilityRole="button" accessibilityLabel="Descartar">
               <Icon name="x" size={15} color={colors.error} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnDeleteText}>Descartar</Text>
             </Pressable>
-            <Pressable style={sairPrecoStyles.btn} onPress={continuarEditandoPreco} accessibilityRole="button" accessibilityLabel="Continuar editando">
-              <Text style={sairPrecoStyles.texto}>Continuar editando</Text>
-            </Pressable>
+            {!compraComErro && (
+              <Pressable style={sairPrecoStyles.btn} onPress={continuarEditandoPreco} accessibilityRole="button" accessibilityLabel="Continuar editando">
+                <Text style={sairPrecoStyles.texto}>Continuar editando</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </Modal>

@@ -13,6 +13,7 @@
  * Puro, sem React/RN (testado em __tests__/precoRapido.test.mjs).
  */
 import { parseMoneyBR, calcDespesasFixasPercentual, calcMarkup, calcPrecoSugerido } from './calculations';
+import { arredondarPrecoSugerido } from './breakeven';
 
 export const LUCRO_PADRAO = 0.15;
 
@@ -77,7 +78,8 @@ export function calcularPrecoRapido({ custoReceita, rendimento, gastoMes, vendaM
   }
   const preco = calcPrecoSugerido(custoUnit, markup, seguranca);
   const comparacao = hoje > 0
-    ? { situacao: hoje + 0.005 < preco ? 'abaixo' : 'cobre', hoje, diferenca: preco - hoje }
+    // 'abaixo' = menos que o sugerido no centavo (teto, arredondarPrecoSugerido).
+    ? { situacao: hoje + 1e-9 < arredondarPrecoSugerido(preco) ? 'abaixo' : 'cobre', hoje, diferenca: preco - hoje }
     : null;
 
   return {

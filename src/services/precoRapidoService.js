@@ -15,6 +15,7 @@
  * ingrediente criado. O Financeiro gravado fica (é dado válido da pessoa).
  */
 import { calcularPrecoRapido, parseValorBR, LUCRO_PADRAO } from '../utils/precoRapido';
+import { arredondarPrecoSugerido } from '../utils/breakeven';
 
 export const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -81,7 +82,7 @@ export async function salvarPrecoRapido(db, entrada) {
   const rendimento = parseValorBR(entrada.rendimento);
   const vendaMes = parseValorBR(entrada.vendaMes);
   const gastoMes = parseValorBR(entrada.gastoMes);
-  const preco = Math.round(calc.preco * 100) / 100;
+  const preco = arredondarPrecoSugerido(calc.preco); // teto no centavo, como a Entrada e a ficha
 
   // 1. Financeiro onde estiver vazio
   await garantirFinanceiro(db, { vendaMes, gastoMes });

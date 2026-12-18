@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { pilhaDoPreco, montarFinanceiro, itensDaReceita, rendeDaReceita } from '../src/utils/onboardingV2.js';
 import { buildPricingConfig, calcCustoIngrediente, calcCMVPercentual, calcDespesasFixasPercentual } from '../src/utils/calculations.js';
-import { calcLucroPorVenda, calcSobraMes, calcPontoEquilibrio } from '../src/utils/breakeven.js';
+import { calcLucroPorVenda, calcSobraMes, calcPontoEquilibrio, arredondarPrecoSugerido } from '../src/utils/breakeven.js';
 import { calcularPrecoRapido } from '../src/utils/precoRapido.js';
 import { isMargemBaixa, resolverMargemMeta } from '../src/utils/margemMeta.js';
 import { acharReceita } from '../src/utils/montarReceita.js';
@@ -59,7 +59,8 @@ function gravar(estado) {
     custoReceita, rendimento: rende, gastoMes: fixas.reduce((a, f) => a + f.valor, 0), vendaMes: fin.faturamentoMensal,
     lucro: cfg.lucroDesejado, taxasPerc: cfg.despVarPerc, margemSeguranca: cfg.margemSeguranca,
   });
-  return { fin, fixas, vars, fat, cfgs, itens, rende, preco: centavos(calc.preco) };
+  // Como salvarPrecoMontado grava: teto no centavo (arredondarPrecoSugerido).
+  return { fin, fixas, vars, fat, cfgs, itens, rende, preco: arredondarPrecoSugerido(calc.preco) };
 }
 
 /** A conta da Home (HomeScreen.loadAll) a partir das linhas gravadas. */
@@ -86,7 +87,7 @@ test('cenário: resultado da Entrada e Home dão o MESMO lucro por venda (com pe
   const pilha = pilhaDoPreco(estado);
   const g = gravar(estado);
   assert.equal(g.preco, pilha.preco, 'preço gravado = preço da tela do resultado');
-  assert.equal(pilha.preco, 2.97);
+  assert.equal(pilha.preco, 2.98); // exato 2,9722 → teto no centavo (antes 2,97)
 
   const lucroResultado = pilha.camadas.find((c) => c.chave === 'lucro').valor;
   assert.equal(lucroResultado, 0.45, '"R$ 0,45 de lucro em cada venda" no resultado');
@@ -96,9 +97,11 @@ test('cenário: resultado da Entrada e Home dão o MESMO lucro por venda (com pe
   assert.equal(h.de100, 15, 'Home "Lucro de cada R$ 100 vendidos: R$ 15" = lucro de 15%');
   // Lucro do mês = vendas × lucro% (todo produto no preço do app).
   assert.ok(Math.abs(h.sobraMes - 4000 * h.margem) < 0.01);
-  assert.equal(centavos(h.sobraMes), 599.44, "R$ 599,44 de lucro no mês (15% de 4.000, com o centavo do preço)");
+  // Teto no centavo: o preço gravado fica um pouco ACIMA do exato, então o mês
+  // sobra um pouco mais que 15% (antes R$ 599,44, um pouco abaixo da meta).
+  assert.equal(centavos(h.sobraMes), 602.19, "R$ 602,19 de lucro no mês (15% de 4.000 e o centavo a mais do preço)");
   // Antes: sobra = lucro + reserva de perdas (custo × 5%) → R$ 0,47, R$ 16.
-  assert.equal(centavos(h.lucroAntigo), 0.47);
+  assert.equal(centavos(h.lucroAntigo), 0.48); // no preço 2,98 (era 0,47 em 2,97)
   assert.ok(h.lucroAntigo - h.lucro > 0.028 && h.lucroAntigo - h.lucro < 0.03, 'diferença = custo × perdas');
 });
 

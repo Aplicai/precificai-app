@@ -372,7 +372,7 @@ const APELIDOS = {
   'confeito de acucar colorido': 'Confeitos coloridos', 'chocolate amargo': 'Chocolate meio amargo', 'chocolate em barra': 'Chocolate meio amargo',
   'chocolate gotas': 'Gotas de chocolate', 'banana nanica': 'Banana', 'banana prata': 'Banana', 'corante em gel vermelho': 'Corante gel vermelho',
   'corante em gel': 'Corante gel vermelho', 'corante vermelho': 'Corante gel vermelho', 'amendoim torrado sem sal': 'Amendoim torrado',
-  'cravo em po': 'Cravo da índia', cravo: 'Cravo da índia', 'po para sabor morango': 'Gelatina de morango', gema: 'Ovos', gemas: 'Ovos',
+  'cravo em po': 'Cravo-da-índia', cravo: 'Cravo-da-índia', 'po para sabor morango': 'Gelatina de morango', gema: 'Ovos', gemas: 'Ovos',
   'gema de ovo': 'Ovos', 'gemas de ovo': 'Ovos', clara: 'Ovos', claras: 'Ovos', 'clara de ovo': 'Ovos', 'claras de ovo': 'Ovos',
   'leite de vaca': 'Leite integral', 'fuba de milho': 'Fubá', 'pao para hamburguer': 'Pão de hambúrguer', 'camarao fresco': 'Camarão',
   oregao: 'Orégano', 'pao frances': 'Pão francês', 'paes franceses': 'Pão francês',

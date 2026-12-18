@@ -89,10 +89,12 @@ test('preço sugerido respeita a margem própria do produto e a margem de segura
     cfgs: [{ lucro_desejado: 0.15, margem_seguranca: 0.1 }],
     fixas: [{ valor: 1000 }], vars: [], fat: [{ valor: 10000 }],
   });
-  perto(precoSugeridoProduto(2, { margem_lucro_produto: 0.3 }, pc), 2 * 1.1 * calcMarkup(0.1, 0, 0.3));
-  perto(precoSugeridoProduto(2, {}, pc), 2 * 1.1 * pc.markup);
+  // Teto no centavo (o mesmo sugerido da ficha e da Entrada).
+  const teto = (v) => Math.ceil(Math.round(v * 1e6) / 1e4) / 100;
+  perto(precoSugeridoProduto(2, { margem_lucro_produto: 0.3 }, pc), teto(2 * 1.1 * calcMarkup(0.1, 0, 0.3)));
+  perto(precoSugeridoProduto(2, {}, pc), teto(2 * 1.1 * pc.markup));
   // 0 gravado pelo Kit/Preço rápido = margem da conta, não "lucro zero"
-  perto(precoSugeridoProduto(2, { margem_lucro_produto: 0 }, pc), 2 * 1.1 * pc.markup);
+  perto(precoSugeridoProduto(2, { margem_lucro_produto: 0 }, pc), teto(2 * 1.1 * pc.markup));
 });
 
 test('preço sugerido: markup inviável (custos + lucro ≥ 100%) → 0', () => {

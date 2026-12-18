@@ -467,7 +467,7 @@ function UpgradeModalVenda({
               <Text style={styles.message}>
                 {aguardando.aberto
                   ? 'Finalize o pagamento na aba que abriu. Esta tela percebe sozinha quando ele entrar; se preferir, confira pelo botão.'
-                  : 'Toque em "Abrir pagamento" para abrir a página do Asaas. Depois de pagar, volte aqui.'}
+                  : 'Toque em “Abrir pagamento” para abrir a página do Asaas. Depois de pagar, volte aqui.'}
               </Text>
               {!!recado && <Text style={styles.recado}>{recado}</Text>}
               {!aguardando.aberto && (

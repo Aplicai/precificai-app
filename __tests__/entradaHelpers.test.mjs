@@ -199,7 +199,8 @@ const { buildPricingConfig, calcPrecoSugerido } = await import('../src/utils/cal
 function precoDoBanco(e, rows) {
   const cfg = buildPricingConfig({ cfgs: rows.configuracao, fixas: rows.despesasFixas, vars: rows.despesasVariaveis, fat: rows.faturamentoMensal });
   const cu = V2.custoUnitario(e);
-  return Math.round(calcPrecoSugerido(cu.ingredientes + cu.embalagem, cfg.markup, cfg.margemSeguranca) * 100) / 100;
+  // Teto no centavo: o mesmo sugerido da ficha (arredondarPrecoSugerido).
+  return Math.ceil(Math.round(calcPrecoSugerido(cu.ingredientes + cu.embalagem, cfg.markup, cfg.margemSeguranca) * 1e6) / 1e4) / 100;
 }
 const meses = (v) => Array.from({ length: 12 }, (_, i) => ({ id: i + 1, mes: V2.MESES ? V2.MESES[i] : String(i + 1), valor: v }));
 

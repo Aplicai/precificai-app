@@ -745,7 +745,14 @@ export default function MatrizBCGScreen({ navigation }) {
 
             {/* Sort selector — mobile vê dropdown-style; desktop usa table header */}
             {isMobile ? (
-              <View style={styles.mobileSortRow}>
+              // Tour 10 (H36b): com fonte grande o chip "Nome" caía sozinho na
+              // 2ª linha; agora a fileira rola para o lado.
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.mobileSortScroll}
+                contentContainerStyle={styles.mobileSortRow}
+              >
                 <Text style={styles.mobileSortLabel}>Ordenar:</Text>
                 {[
                   { key: 'classificacao', label: 'Grupo' },
@@ -777,7 +784,7 @@ export default function MatrizBCGScreen({ navigation }) {
                     </TouchableOpacity>
                   );
                 })}
-              </View>
+              </ScrollView>
             ) : (
               <View style={styles.tableHeaderRow}>
                 <TouchableOpacity style={[styles.tableHeaderCell, { flex: 2 }]} onPress={() => handleSort('nome')} activeOpacity={0.7}>
@@ -1374,13 +1381,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
-  mobileSortRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    alignItems: 'center',
+  mobileSortScroll: {
+    flexGrow: 0,
     marginBottom: spacing.sm,
     marginTop: spacing.sm,
+  },
+  mobileSortRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    paddingRight: spacing.sm,
   },
   mobileSortLabel: {
     fontSize: 12,

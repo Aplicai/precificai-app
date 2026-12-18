@@ -20,7 +20,7 @@ import Botao from '../components/Botao';
 import { formatCurrency } from '../utils/calculations';
 import { textoTabelaPrecos, etapaEscada, LINK_APP } from '../utils/escadaPrecos';
 import { getDatabase } from '../database/database';
-import { rowsOrThrow } from '../database/dbResult';
+import { rowsOrThrow, isErrorResult } from '../database/dbResult';
 import { supabase } from '../config/supabase';
 import { trackEvent } from '../utils/marketing';
 import { showToast } from '../utils/toastBus';
@@ -82,6 +82,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
   const { isMobile } = useResponsiveLayout();
   const celular = ehCelular(isMobile);
   const [produtos, setProdutos] = useState([]);
+  const [combos, setCombos] = useState([]);
   const [nomeNegocio, setNomeNegocio] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState(false);
@@ -108,6 +109,12 @@ export default function TabelaPrecosScreen({ navigation, route }) {
       ]);
       setProdutos(rowsOrThrow(prods).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco_venda) || 0 })));
       setNomeNegocio((Array.isArray(perfil) && perfil[0]?.nome_negocio ? String(perfil[0].nome_negocio) : '').trim());
+      // Tour 10 (H24): combos com preço numa seção "Combos". Falha aqui não
+      // derruba a tabela (combo é extra).
+      try {
+        const cs = await db.getAllAsync('SELECT id, nome, preco_venda FROM delivery_combos WHERE preco_venda > 0 ORDER BY nome');
+        setCombos(isErrorResult(cs) || !Array.isArray(cs) ? [] : cs.map((c) => ({ id: c.id, nome: c.nome, preco: Number(c.preco_venda) || 0 })).filter((c) => c.preco > 0));
+      } catch (_) { setCombos([]); }
     } catch (e) {
       console.error('[TabelaPrecos.carregar]', e);
       setErroCarga(true);
@@ -118,7 +125,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
 
   useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
 
-  const texto = textoTabelaPrecos(nomeNegocio, produtos);
+  const texto = textoTabelaPrecos(nomeNegocio, produtos, combos);
   const escada = etapaEscada(produtos.length);
 
   function irParaPainel() {
@@ -179,7 +186,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
       return;
     }
     if (deveOferecerSafari(ua)) {
-      setInstalarAjuda('Toque em ⋯ no canto de cima e em "Abrir no navegador externo". No Safari, toque em Compartilhar e em "Adicionar à Tela de Início".');
+      setInstalarAjuda('Toque em ⋯ no canto de cima e em “Abrir no navegador externo”. No Safari, toque em Compartilhar e em “Adicionar à Tela de Início”.');
       return;
     }
     if (canInstall()) {
@@ -192,8 +199,8 @@ export default function TabelaPrecosScreen({ navigation, route }) {
       if (r === 'dismissed') return;
     }
     setInstalarAjuda(ehIPhone(userAgent())
-      ? 'No Safari, toque em Compartilhar e em "Adicionar à Tela de Início".'
-      : 'Toque no menu ⋮ do navegador e em "Instalar app" ou "Adicionar à tela inicial".');
+      ? 'No Safari, toque em Compartilhar e em “Adicionar à Tela de Início”.'
+      : 'Toque no menu ⋮ do navegador e em “Instalar app” ou “Adicionar à tela inicial”.');
   }
 
   return (
@@ -233,6 +240,17 @@ export default function TabelaPrecosScreen({ navigation, route }) {
                   <Text style={styles.linhaPreco}>{formatCurrency(p.preco)}</Text>
                 </View>
               ))}
+              {combos.length ? (
+                <>
+                  <Text style={styles.secaoCombos}>Combos</Text>
+                  {combos.map((c, i) => (
+                    <View key={`combo-${c.id}`} style={[styles.linha, i > 0 && styles.linhaBorda]}>
+                      <Text style={styles.linhaNome} numberOfLines={2}>{c.nome}</Text>
+                      <Text style={styles.linhaPreco}>{formatCurrency(c.preco)}</Text>
+                    </View>
+                  ))}
+                </>
+              ) : null}
             </View>
 
             <Botao texto="Mandar a tabela no WhatsApp" icone="send" onPress={enviarWhatsApp} style={styles.botaoWhats} />
@@ -294,6 +312,7 @@ const styles = StyleSheet.create({
   negocio: { fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.xs },
   linha: { flexDirection: 'row', alignItems: 'center', paddingVertical: compact.listItemPaddingV },
   linhaBorda: { borderTopWidth: 1, borderTopColor: colors.border },
+  secaoCombos: { fontSize: fonts.small, fontFamily: fontFamily.bold, color: colors.textSecondary, marginTop: spacing.md, marginBottom: spacing.xs },
   linhaNome: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.medium, color: colors.text, marginRight: spacing.sm },
   linhaPreco: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, marginBottom: spacing.sm },

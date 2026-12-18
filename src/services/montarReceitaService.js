@@ -25,6 +25,7 @@ import { RECEITAS_SUGERIDAS, INGREDIENTES_POR_NICHO, EMBALAGEM_POR_NICHO, EMBALA
 import { garantirFinanceiro } from './precoRapidoService';
 import { rowsOrThrow } from '../database/dbResult';
 import { converterParaBase, converterDeBase } from '../utils/calculations';
+import { arredondarPrecoSugerido } from '../utils/breakeven';
 import { emParalelo } from '../utils/emParalelo';
 import { categoriaPorNome, categoriaExistente } from '../utils/categoriaAutomatica';
 
@@ -353,7 +354,7 @@ export async function salvarPrecoMontado(db, entrada) {
   if (!itens.length) throw new Error('Receita sem ingredientes');
   const calc = calcularPrecoRapido({ ...entrada, rendimento: rende });
   if (!calc.ok) throw new Error('Preço incompleto');
-  const preco = Math.round(calc.preco * 100) / 100;
+  const preco = arredondarPrecoSugerido(calc.preco); // mesmo teto da Entrada e da ficha
   const precoGravado = Number(entrada?.precoVenda) > 0 ? Math.round(Number(entrada.precoVenda) * 100) / 100 : preco;
   const produtoExistente = Number(entrada?.produtoId) > 0 ? Number(entrada.produtoId) : null;
 

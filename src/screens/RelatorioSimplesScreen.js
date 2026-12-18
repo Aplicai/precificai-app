@@ -11,7 +11,7 @@ import {
 } from '../utils/relatorios';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
-import { calcPontoEquilibrio, calcLucroVendaConfig, calcMinimoPorDia } from '../utils/breakeven';
+import { calcPontoEquilibrio, calcLucroVendaConfig, calcMinimoPorDia, calcSobraMes } from '../utils/breakeven';
 import { piorProdutoNoDelivery } from '../utils/deliveryPricing';
 import { custoDelivery, embalagemDeliveryDoProduto, extrairImpostoPercentual } from '../utils/deliveryAdapter';
 import EmptyState from '../components/EmptyState';
@@ -285,6 +285,13 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           percIng, percFixas, percVar, percLucro,
           fatMedio,
           totalFixas,
+          // Tour 10 (D13/L09): o lucro do mês é a MESMA conta da Home
+          // (calcSobraMes: vendas − contas − taxas − ingredientes com perdas).
+          lucroMes: calcSobraMes({
+            faturamento: fatMedio, fixas: totalFixas, variaveisPerc: totalVar,
+            cmvPerc: totalReceita > 0 ? produtosComPreco.reduce((a, p) => a + p.custoUn, 0) / totalReceita : 0,
+            perdasPerc, temProdutos: true,
+          }).sobra,
         };
       }
 
@@ -693,7 +700,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       showToastSafe(
         isIOSSafari
           ? 'Relatório gerado · use Compartilhar para Imprimir/Salvar'
-          : 'Abrindo a impressão · escolha "Salvar como PDF"',
+          : 'Abrindo a impressão · escolha “Salvar como PDF”',
         'printer'
       );
     } else {
@@ -712,7 +719,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         <EmptyState
           icon="file-text"
           title={categoriaAtivaNome
-            ? `Nenhum produto na categoria "${categoriaAtivaNome}"`
+            ? `Nenhum produto na categoria “${categoriaAtivaNome}”`
             : 'Nenhum produto cadastrado'}
           description={categoriaAtivaNome
             ? 'Limpe o filtro para ver o relatório completo, ou cadastre produtos nessa categoria.'
@@ -850,9 +857,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             )}
             {data.resumo && data.resumo.fatMedio > 0 && (
               <View style={[styles.miniBox, { backgroundColor: data.resumo.percLucro < 0 ? colors.coral + '1A' : colors.success + '14' }]}>
-                <Text style={styles.miniLabel}>{data.resumo.percLucro >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
-                <Text style={[styles.miniValue, data.resumo.percLucro < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {formatCurrency(Math.round(Math.abs(data.resumo.fatMedio * data.resumo.percLucro))).replace(/,00$/, '')}
+                <Text style={styles.miniLabel}>{data.resumo.lucroMes >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
+                <Text style={[styles.miniValue, data.resumo.lucroMes < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {formatCurrency(Math.round(Math.abs(data.resumo.lucroMes))).replace(/,00$/, '')}
                 </Text>
               </View>
             )}

@@ -20,6 +20,7 @@ import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import {
   formatPercentBR, buildPricingConfig, calcMarkup, calcPrecoSugerido, lucroOuPadrao,
 } from '../utils/calculations';
+import { arredondarPrecoSugerido } from '../utils/breakeven';
 
 // Mesmo padrão de buildPricingConfig (lucro_desejado vazio → 15%).
 const LUCRO_PADRAO = 0.15;
@@ -168,8 +169,8 @@ export async function suggestPrice(input) {
   const cmvProtegido = cmv * (1 + margemSeg);
   let precoSugerido = calcPrecoSugerido(cmv, markup, margemSeg);
 
-  // Arredondamento — preço comercial em centavos
-  precoSugerido = Math.round(precoSugerido * 100) / 100;
+  // Arredondamento — teto no centavo (o mesmo sugerido da ficha e da Entrada)
+  precoSugerido = arredondarPrecoSugerido(precoSugerido);
 
   // Preço psicológico — vai pro ,90 ou ,99 mais próximo
   const precoPsicologico = psyco(precoSugerido);

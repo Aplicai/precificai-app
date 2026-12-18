@@ -35,7 +35,7 @@ const STEPS = [
     icon: 'shopping-bag',
     color: colors.success,
     title: 'Ingredientes',
-    desc: 'Cadastre o que você compra, do jeito que compra: "Comprei 5 kg por R$ 25".',
+    desc: 'Cadastre o que você compra, do jeito que compra: “Comprei 5 kg por R$ 25”.',
   },
   {
     n: 2,

@@ -13,7 +13,7 @@ import { colors, spacing, fonts, fontFamily, layout } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import ResumoLegal from '../components/ResumoLegal';
-import { RESUMO_TERMOS, abrirTermosCompletos } from '../config/textosLegais';
+import { RESUMO_TERMOS, VERSAO_TERMOS, abrirTermosCompletos } from '../config/textosLegais';
 
 export default function TermosScreen() {
   const navigation = useNavigation();
@@ -24,7 +24,10 @@ export default function TermosScreen() {
         <View style={styles.iconCircle}>
           <Icon name="file-text" size={16} color={colors.primary} duotone={false} />
         </View>
-        <Text style={styles.title} accessibilityRole="header">Termos de uso</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} accessibilityRole="header">Termos de uso</Text>
+          <Text style={styles.subtitle}>{VERSAO_TERMOS}</Text>
+        </View>
       </View>
 
       <ResumoLegal
@@ -48,4 +51,5 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   title: { flexShrink: 1, fontSize: 20, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 12, color: colors.textSecondary },
 });

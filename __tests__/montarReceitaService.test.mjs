@@ -55,7 +55,7 @@ test('grava ingredientes reais, reaproveita os da conta e liga ao produto', asyn
   assert.equal(prod.params[3], 'por_unidade');
   assert.equal(prod.params[4], 12);
   const esperado = calcularPrecoRapido({ custoReceita: c.custoReceita, rendimento: 12, gastoMes: '2.000', vendaMes: '8.000' });
-  assert.equal(prod.params[6], Math.round(esperado.preco * 100) / 100);
+  assert.equal(prod.params[6], Math.ceil(esperado.preco * 100) / 100); // teto no centavo (arredondarPrecoSugerido)
   const ligs = db.chamadas.filter((x) => x.sql.startsWith('INSERT INTO produto_ingredientes'));
   assert.equal(ligs.length, 4);
   assert.ok(ligs.some((l) => l.params[1] === 42 && l.params[2] === 4), 'ovos da conta com a quantidade da receita');

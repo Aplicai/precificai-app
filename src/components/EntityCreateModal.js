@@ -45,7 +45,7 @@ import {
   safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero,
   calcCustoPorKgPreparo, calcCustoListaPreparo,
 } from '../utils/calculations';
-import { calcLucroVendaConfig } from '../utils/breakeven';
+import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 // Área 4 (Preparos) — toast de confirmação ao salvar preparo via modal
 import { showToast } from '../utils/toastBus';
@@ -356,6 +356,10 @@ export default function EntityCreateModal({
     if (itens.length > 0) setErro((e) => (e && /sem ingredientes|pelo menos um item/i.test(e) ? null : e));
   }, [itens.length]);
   const [loading, setLoading] = useState(false);
+  // Tour 10 (B04b): "Criar como receita base" abre com os ingredientes da IA,
+  // que chegam depois de uma leitura; até lá a folha mostrava rende 0 e
+  // "Sem ingredientes" como se tivesse vindo vazia.
+  const [preenchendo, setPreenchendo] = useState(false);
 
   // Sessão 28.38: cascata de popups — produto pode abrir modal de preparo
   // empilhado em cima sem fechar nem perder estado.
@@ -437,6 +441,7 @@ export default function EntityCreateModal({
       initialSnapshotRef.current = null;
       // Um loadForEdit em voo vira stale (loadSeqRef) e não chega a setLoading(false).
       setLoading(false);
+      setPreenchendo(false);
       return;
     }
     // Invalida snapshot antigo no início de cada nova abertura.
@@ -477,7 +482,10 @@ export default function EntityCreateModal({
       if (nomeInicial) setNome(String(nomeInicial).slice(0, 80));
       setLoading(false);
       // Tour 6 (B05): abre com os ingredientes e o rendimento da IA.
+      setPreenchendo(false);
       if (!isProduto && Array.isArray(itensIniciais) && itensIniciais.length) {
+        const seq = loadSeqRef.current;
+        setPreenchendo(true);
         (async () => {
           try {
             const db = await getDatabase();
@@ -492,6 +500,7 @@ export default function EntityCreateModal({
               setUnidadeMedidaPrep('g');
             }
           } catch (_) { /* abre só com o nome */ }
+          if (seq === loadSeqRef.current) setPreenchendo(false);
         })();
       }
 
@@ -1673,7 +1682,7 @@ export default function EntityCreateModal({
   const somaPercInviavel = isProduto && pricingPronto && !(markupConta > 0);
   const markupParaSugerido = isProduto && !somaPercInviavel ? markupConta : 0;
   const precoSugerido = isProduto && pricingPronto && markupParaSugerido > 0
-    ? calcPrecoSugerido(cmvUnitario, markupParaSugerido, pc.margemSeguranca || 0)
+    ? arredondarPrecoSugerido(calcPrecoSugerido(cmvUnitario, markupParaSugerido, pc.margemSeguranca || 0))
     : 0;
   // true quando o "Sugerido" exibido é a estimativa sem despesas fixas.
   const sugeridoSemFixos = isProduto && precoSugerido > 0 && !temFinanceiro;
@@ -2279,6 +2288,12 @@ export default function EntityCreateModal({
               isDesktop && styles.bodyTwoCol,
             ]}
           >
+            {preenchendo ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={[styles.itensHint, { marginLeft: 8 }]}>Colocando os ingredientes da receita...</Text>
+              </View>
+            ) : (<>
             {/* Coluna esquerda — Form */}
             <View style={isDesktop ? styles.colLeft : null}>
               <SomenteLeituraFaixa />
@@ -2560,7 +2575,7 @@ export default function EntityCreateModal({
                 if (total === 0) {
                   return (
                     <Text style={styles.emptyResults}>
-                      {termo ? `Nenhum resultado para "${busca}"` : 'Nenhum item disponível'}
+                      {termo ? `Nenhum resultado para “${busca}”` : 'Nenhum item disponível'}
                     </Text>
                   );
                 }
@@ -2577,6 +2592,7 @@ export default function EntityCreateModal({
             {/* Área 4 (mobile): lista de itens + resumo vai aqui no fim pra
                 seguir ordem: form → adicionar → lista. */}
             {isMobile && renderItensEResumoBlock()}
+            </>)}
           </ScrollView>
 
           {isEditing && editId && navigation && (
@@ -2800,7 +2816,7 @@ export default function EntityCreateModal({
             <Text style={styles.catModalTitle}>Excluir categoria</Text>
             <Text style={{ color: colors.text, fontSize: 14, marginTop: spacing.sm, fontFamily: fontFamily.regular }}>
               Tem certeza que deseja excluir a categoria
-              {confirmDeleteCat?.nome ? ` "${confirmDeleteCat.nome}"` : ''}?
+              {confirmDeleteCat?.nome ? ` “${confirmDeleteCat.nome}”` : ''}?
             </Text>
             {confirmDeleteCat && confirmDeleteCat.count > 0 && (
               <Text style={{ color: colors.textSecondary, fontSize: fonts.small, marginTop: spacing.sm, fontFamily: fontFamily.regular }}>

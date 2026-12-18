@@ -23,7 +23,7 @@ import {
 } from '../services/jornada';
 import { pendentesDaFila, itemDoProduto } from '../utils/cardapio';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
-import { notifyDataChanged } from '../utils/dataSync';
+import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
 import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -363,6 +363,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   }, []);
 
   useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
+  // Tour 10 (F12): a missão da Entrada pode terminar depois que a Home abriu.
+  useEffect(() => subscribeDataChanged((t) => { if (t === 'jornada_missoes') carregar(); }), [carregar]);
 
   if (!estado) return null;
   const { feitas, total, proxima } = progressoJornada(estado.concluidas);

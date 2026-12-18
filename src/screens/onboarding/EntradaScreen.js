@@ -103,7 +103,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
-  perguntarComoVende, aplicarComoVende, podeSairDoResultado,
+  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -917,6 +917,14 @@ export default function EntradaScreen({ navigation, route }) {
     const t = setTimeout(() => { try { scrollRef.current?.scrollToEnd?.({ animated: true }); } catch (_) {} }, 120);
     return () => clearTimeout(t);
   }, [novaContaAberta, tecladoCobreTela]);
+  // Tour 10 (A15b): "Outro valor" (salário, vendas...) com o teclado aberto: o
+  // campo ficava meio coberto pelo rodapé do Continuar. Rola até o campo.
+  const outroValorAberto = !!edit && edit.outro !== undefined;
+  useEffect(() => {
+    if (!outroValorAberto || !tecladoCobreTela) return undefined;
+    const t = setTimeout(() => { try { scrollRef.current?.scrollToEnd?.({ animated: true }); } catch (_) {} }, 120);
+    return () => clearTimeout(t);
+  }, [outroValorAberto, tecladoCobreTela]);
   const fimMissaoRef = useRef(null);
   const indoParaAppRef = useRef(false);
   function irParaApp(extra = [], aba = 'Início') {
@@ -931,7 +939,11 @@ export default function EntradaScreen({ navigation, route }) {
     let foi = false;
     const uma = () => { if (!foi) { foi = true; ir(); } };
     pendente.then(uma, uma);
-    setTimeout(uma, 3000);
+    // Tour 10 (F12): "Entrar no app" esperava a missão até 3 s (~4,3 s até a
+    // Home). Agora espera no máximo 1,2 s; se a missão terminar depois, a
+    // Jornada da Home recarrega sozinha (aviso 'jornada_missoes').
+    pendente.then(() => notifyDataChanged('jornada_missoes'), () => {});
+    setTimeout(uma, 1200);
   }
 
   // ── Fase 1: receita ───────────────────────────────────────────────────
@@ -1060,7 +1072,7 @@ export default function EntradaScreen({ navigation, route }) {
     if (!b?.e) return;
     trackEvent('EntradaComoVende', { content_name: escolha });
     setBase(null);
-    irPara(b.semReceita ? 'custo' : 'receita', aplicarComoVende(b.e, escolha, { descricao: b.descricao || b.item?.descricao || null }), 'pedido');
+    irPara(b.semReceita ? 'custo' : 'receita', aplicarComoVende(b.e, escolha, { descricao: b.descricao || b.item?.descricao || null, porcoes: escolha === 'porcao' ? b.porcoes : null }), 'pedido');
   }
 
   /** Parece receita base: abre (ou cria) a receita base na aba Receitas. */
@@ -1636,22 +1648,46 @@ export default function EntradaScreen({ navigation, route }) {
   /** Prato de dividir: a pessoa vende o prato inteiro ou por porção? */
   function telaComoVende() {
     const nome = String(base?.e?.produto || base?.pedido || '').trim();
-    const rende = Math.max(1, Math.round(Number(base?.e?.receita?.rende) || 1));
     const escolha = base?.escolha || null;
+    // Tour 10 (C14/C16): "(a receita rende 1)" no "Por porção" confundia e a
+    // porção ficava com o prato inteiro (1 porção de 1.600 g). Sem o número
+    // (IA rende 1 e a descrição não diz "serve N"), pergunta quantas saem.
+    const conhecidas = porcoesConhecidas(base?.e, base?.descricao || base?.item?.descricao || null);
+    const perguntar = escolha === 'porcao' && !conhecidas;
+    const porcoes = Math.round(Number(base?.porcoes)) || null;
     const op = (k, titulo, subtitulo, icone) => (
       <CartaoEscolha titulo={titulo} subtitulo={subtitulo} icone={icone} selecionado={escolha === k} onPress={() => setBase((b) => ({ ...b, escolha: k }))} />
     );
+    const CHIPS_PORCOES = [2, 4, 6];
+    const emOutro = !!base?.porcoesOutro || (porcoes && !CHIPS_PORCOES.includes(porcoes));
     return {
       corpo: (
         <>
           <Pergunta titulo="Você vende esse prato inteiro ou por pedaço/porção?" sub={nome ? `${nome} parece um prato para dividir, então o preço depende de como ele sai para o cliente.` : 'O preço depende de como ele sai para o cliente.'} />
           <View style={s.grade}>
             {op('inteiro', 'Inteiro', 'O cliente pede o prato todo e o preço é do prato inteiro', 'tag')}
-            {op('porcao', 'Por porção', `Vendo em pedaços ou porções (a receita rende ${rende})`, 'pie-chart')}
+            {op('porcao', 'Por porção', conhecidas ? `Vendo em pedaços ou porções (rende ${conhecidas} porções)` : 'Vendo em pedaços ou porções', 'pie-chart')}
           </View>
+          {perguntar ? (
+            <View style={{ marginTop: 16 }}>
+              <Text style={s.dica}>Quantas porções saem?</Text>
+              <View style={[s.chips, { marginTop: 8 }]} accessibilityRole="radiogroup" accessibilityLabel="Quantas porções saem">
+                {CHIPS_PORCOES.map((n) => (
+                  <ChipToque key={n} texto={String(n)} ativo={!emOutro && porcoes === n} onPress={() => setBase((b) => ({ ...b, porcoes: n, porcoesOutro: false }))} />
+                ))}
+                <ChipToque texto="Outro" ativo={emOutro} onPress={() => setBase((b) => ({ ...b, porcoesOutro: true, porcoes: null }))} />
+              </View>
+              {emOutro ? (
+                <View style={{ alignItems: 'center', marginTop: 12 }}>
+                  <CampoNumero style={s.contadorNum} valor={porcoes} fmt={(v) => String(v || '')} onValor={(x) => { const r = Math.round(x); setBase((b) => ({ ...b, porcoes: r >= 1 ? Math.min(r, 1000) : null })); }} keyboardType="number-pad" inputMode="numeric" accessibilityLabel="Quantas porções saem" />
+                  <Text style={s.contadorUn}>porções</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </>
       ),
-      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!escolha} onPress={() => responderComoVende(escolha)} />,
+      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!escolha || (perguntar && !(porcoes >= 2))} onPress={() => responderComoVende(escolha)} />,
     };
   }
 
@@ -1665,7 +1701,7 @@ export default function EntradaScreen({ navigation, route }) {
           <View style={{ alignItems: 'center', marginBottom: 8 }}>
             <View style={s.baseIcone}><Icon name="layers" size={32} color={VERDE} duotone /></View>
           </View>
-          <Pergunta titulo={`"${nome}" é uma receita base?`} sub={`${FRASE_BASE} Ela fica na aba Receitas e você usa em quantos produtos quiser.`} />
+          <Pergunta titulo={`“${nome}” é uma receita base?`} sub={`${FRASE_BASE} Ela fica na aba Receitas e você usa em quantos produtos quiser.`} />
           <View style={s.infoCartao}>
             <Icon name="info" size={16} color={VERDE} duotone={false} />
             <Text style={s.infoCartaoTexto}>Receita base é o que entra em outros produtos, como massa de brigadeiro, ganache ou molho de tomate, e produto é o que vai para o cliente, como brigadeiro de 25{'\u00A0'}g, bolo de pote ou marmita.</Text>

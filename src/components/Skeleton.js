@@ -77,6 +77,24 @@ Skeleton.List = function SkeletonList({ count = 5 }) {
   );
 };
 
+// Formulário de edição carregando (ficha do produto, receita base): blocos no
+// lugar dos campos. Tour 10 (L02/B04b): o formulário vazio com "preço 0,00",
+// "rende 1" e "Sem ingredientes" aparecia por segundos e parecia dado perdido.
+Skeleton.Form = function SkeletonForm({ blocos = 3 }) {
+  return (
+    <View style={styles.list} accessibilityLabel="Carregando" accessibilityRole="progressbar">
+      {Array.from({ length: blocos }).map((_, i) => (
+        <View key={i} style={styles.formCard}>
+          <Skeleton width="35%" height={11} style={{ marginBottom: 8 }} />
+          <Skeleton width="100%" height={40} radius={borderRadius.md} style={{ marginBottom: 14 }} />
+          <Skeleton width="45%" height={11} style={{ marginBottom: 8 }} />
+          <Skeleton width="60%" height={40} radius={borderRadius.md} />
+        </View>
+      ))}
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   base: {
     backgroundColor: colors.border,
@@ -91,6 +109,12 @@ const styles = StyleSheet.create({
   },
   list: {
     padding: spacing.md,
+  },
+  formCard: {
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderRadius: borderRadius.md,
   },
 });
 

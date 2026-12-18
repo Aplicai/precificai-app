@@ -246,7 +246,7 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
                   <Text style={styles.dicaTitle}>Defina manualmente o preço delivery</Text>
                   <Text style={styles.dicaText}>
                     {precoMin !== null
-                      ? `Digite um valor acima de ${formatCurrency(precoMin)} no campo "Preço Delivery".`
+                      ? `Digite um valor acima de ${formatCurrency(precoMin)} no campo “Preço Delivery”.`
                       : 'Digite um valor que cubra custo + taxa + comissão.'}
                   </Text>
                 </View>

@@ -12,6 +12,8 @@ import { vendePeloSite } from '../utils/vendaNoApp';
 export const TERMOS_URL = 'https://app.precificaiapp.com/terms';
 export const POLITICA_URL = 'https://app.precificaiapp.com/privacy';
 export const VERSAO_POLITICA = 'Versão 2.4 · 18 de dezembro de 2026';
+// Tour 10 (H43): os Termos também mostram versão e data (iguais a public/terms).
+export const VERSAO_TERMOS = 'Versão 2.3 · Última atualização: 18 de dezembro de 2026';
 
 export const RESUMO_TERMOS = [
   { icon: 'briefcase', texto: `O Precificaí é oferecido pela ${EMPRESA_IDENTIFICACAO}.` },

@@ -28,6 +28,7 @@
  * ─────────────────────────────────────────────────────────────────────────
  */
 import { parseDecimalBR, formatNumberBR, formatPercentBR } from './calculations';
+import { arredondarPrecoSugerido } from './breakeven';
 
 /** Soma defensiva: ignora NaN/null/undefined. */
 function safe(n) {
@@ -151,6 +152,29 @@ export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, 
  */
 export function calcularPrecoBalcao({ cmv, lucroPerc, fixoPerc, variavelPerc, margemSegurancaPerc = 0 }) {
   return calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, custosAbsolutos: 0, margemSegurancaPerc });
+}
+
+/**
+ * O resultado de calcularPrecoBalcao no preço que a ficha mostra e grava: o
+ * teto no centavo (arredondarPrecoSugerido, o mesmo da Entrada). Fixas% e
+ * variáveis% saem desse preço e o lucro fica com o resto (os centavos do
+ * arredondamento são lucro), então a composição continua fechando no preço.
+ * Só para exibir ("Como calculamos"); o motor do delivery usa o exato.
+ */
+export function precoBalcaoNoCentavo(resultado) {
+  const r = resultado || {};
+  if (!(safe(r.preco) > 0) || !r.composicao) return r;
+  const preco = arredondarPrecoSugerido(r.preco);
+  const c = r.composicao;
+  const fixoR = r.fixoPerc * preco;
+  const variavelR = r.variavelPerc * preco;
+  const lucroR = preco - c.cmv - c.perdasR - c.custosAbsolutos - fixoR - variavelR;
+  return {
+    ...r,
+    preco,
+    fixoReais: fixoR,
+    composicao: { ...c, lucroR, fixoR, variavelR, cmvPercDoPreco: c.cmv / preco },
+  };
 }
 
 /**

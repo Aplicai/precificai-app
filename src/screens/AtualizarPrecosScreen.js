@@ -469,7 +469,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                     icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
                     title={busca.trim() ? 'Nenhum item encontrado' : (activeTab === 'combos' ? 'Nenhum combo cadastrado' : 'Nenhum item cadastrado')}
                     description={busca.trim()
-                      ? `Nenhum resultado para "${busca}".`
+                      ? `Nenhum resultado para “${busca}”.`
                       : (activeTab === 'combos'
                         ? 'Combos são pacotes de produtos vendidos juntos (combo executivo, kit lanche, café da manhã).'
                         : `Cadastre itens na aba de ${activeTab} para atualizar preços aqui.`)}
@@ -507,7 +507,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
                 title={busca.trim() ? 'Nenhum item encontrado' : (activeTab === 'combos' ? 'Nenhum combo cadastrado' : 'Nenhum item cadastrado')}
                 description={busca.trim()
-                  ? `Nenhum resultado para "${busca}".`
+                  ? `Nenhum resultado para “${busca}”.`
                   : (activeTab === 'combos'
                     ? 'Combos são pacotes de produtos vendidos juntos (combo executivo, kit lanche, café da manhã).'
                     : `Cadastre itens na aba de ${activeTab} para atualizar preços aqui.`)}

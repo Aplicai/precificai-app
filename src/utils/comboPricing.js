@@ -221,20 +221,21 @@ export function calcCustoComboDosItens({ itens, custoProdutoPorId = {}, materias
   for (const item of itens || []) {
     const qtd = safeNum(item.quantidade) || 1;
     if (item.tipo === 'produto') {
-      custo += safeNum(custoProdutoPorId[item.item_id]) * qtd;
+      custo += arredondarCentavos(safeNum(custoProdutoPorId[item.item_id]) * qtd);
     } else if (item.tipo === 'materia_prima') {
       const mp = achar(materias, item.item_id);
-      if (mp) custo += resolveCustoUnitarioItemCombo('materia_prima', mp).custo * qtd;
+      if (mp) custo += arredondarCentavos(resolveCustoUnitarioItemCombo('materia_prima', mp).custo * qtd);
     } else if (item.tipo === 'preparo') {
       const pr = achar(preparos, item.item_id);
-      if (pr) custo += resolveCustoUnitarioItemCombo('preparo', pr).custo * qtd;
+      if (pr) custo += arredondarCentavos(resolveCustoUnitarioItemCombo('preparo', pr).custo * qtd);
     } else if (item.tipo === 'embalagem') {
       const em = achar(embalagens, item.item_id);
-      if (em) custo += safeNum(em.preco_unitario) * qtd;
+      if (em) custo += arredondarCentavos(safeNum(em.preco_unitario) * qtd);
     } else if (item.tipo === 'adicional') {
       const ad = achar(adicionais, item.item_id);
-      if (ad) custo += safeNum(ad.custo) * qtd;
+      if (ad) custo += arredondarCentavos(safeNum(ad.custo) * qtd);
     }
   }
-  return custo;
+  // Tour 10 (H28): linhas em centavos, como a tela de Combos (calcCustoTotalCombo).
+  return arredondarCentavos(custo);
 }

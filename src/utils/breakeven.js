@@ -68,6 +68,51 @@ export function calcSobraMes({ faturamento, fixas, variaveisPerc, cmvPerc, perda
 }
 
 /**
+ * Preço sugerido em centavos, SEMPRE para cima (fonte única do arredondamento).
+ *
+ * Tour 10 (consistência onboarding × ficha): a Entrada arredondava o preço
+ * para o centavo mais próximo e a régua da meta dava meio centavo de folga.
+ * Um preço gravado até meio centavo ABAIXO do exato passava, então a ficha
+ * podia sugerir 1 centavo a mais sem acusar "abaixo da meta" (ou o contrário).
+ * Agora: sugerido = teto do exato no centavo ⇒ margem no sugerido ≥ meta, e
+ * 1 centavo abaixo dele já é < meta. O ruído de ponto flutuante sai antes do
+ * teto (3,2700000001 → 3,27, não 3,28).
+ * @param {number} exato preço exato (calcPrecoSugerido / calcPrecoParaMargem)
+ * @returns {number} reais com 2 casas; 0 quando não há preço
+ */
+export function arredondarPrecoSugerido(exato) {
+  const v = safe(exato);
+  if (!(v > 0)) return 0;
+  return Math.ceil(Math.round(v * 1e6) / 1e4) / 100;
+}
+
+/** Ruído de ponto flutuante (R$ 0,000001): a mesma tolerância do teto acima. */
+const FOLGA_RUIDO = 1e-6;
+
+/**
+ * Tolerância dos AVISOS (decisão do dono, 18/12/2026): o sugerido continua o
+ * teto no centavo, mas um preço até R$ 0,02 abaixo dele NÃO entra em "Margem
+ * em risco", sino, "Revise estes preços", aviso de margem do ingrediente, nem
+ * fica marcado como abaixo da meta nas listas e relatórios.
+ */
+export const TOLERANCIA_AVISO = 0.02;
+
+/**
+ * A regra única dos avisos: true só quando o preço está MAIS de R$ 0,02 abaixo
+ * do sugerido (arredondarPrecoSugerido). Sem sugerido (0/null) → false.
+ * Equivale a isMargemBaixa(calcLucroPorVenda(...).margemParaMeta, meta), que
+ * as telas usam quando não têm o sugerido em mãos.
+ */
+export function abaixoDaMetaParaAviso(preco, sugerido) {
+  const s = safe(sugerido);
+  if (!(s > 0)) return false;
+  return safe(preco) + TOLERANCIA_AVISO + FOLGA_RUIDO < s;
+}
+
+/** Folga antiga (meio centavo): fica só no delivery, cujo sugerido não passa pelo teto. */
+const MEIO_CENTAVO = 0.005;
+
+/**
  * Lucro de UMA venda (Home "Seus produtos", "Lucro de cada R$ 100").
  *
  * Mesma conta do preço (calcPrecoSugerido): tira TUDO o que o preço paga.
@@ -79,9 +124,11 @@ export function calcSobraMes({ faturamento, fixas, variaveisPerc, cmvPerc, perda
  * Antes a Home não tirava as perdas: o "Sobra R$ 0,47" passava do
  * "R$ 0,45 de lucro" da tela do resultado da Entrada.
  *
- * `margemParaMeta`: o preço gravado é arredondado para o centavo e pode ficar
- * meio centavo abaixo do exato. Para comparar com a meta, devolve esse meio
- * centavo (senão o preço calculado pelo próprio app viraria "margem baixa").
+ * `margemParaMeta`: a margem que a régua de "abaixo da meta" usa (é a ÚNICA
+ * régua dos avisos: isMargemBaixa). O preço sugerido é o teto no centavo
+ * (arredondarPrecoSugerido); a régua tolera R$ 0,02 abaixo dele
+ * (TOLERANCIA_AVISO, abaixoDaMetaParaAviso): no sugerido, ou até 2 centavos
+ * abaixo, não avisa; 3 centavos abaixo, avisa.
  *
  * @returns {{ lucro:number, margem:number, margemParaMeta:number }}
  */
@@ -89,9 +136,15 @@ export function calcLucroPorVenda({ preco, custo, fixasPerc, variaveisPerc, perd
   const p = safe(preco);
   if (!(p > 0)) return { lucro: 0, margem: 0, margemParaMeta: 0 };
   const custoComPerdas = safe(custo) * (1 + Math.max(0, safe(perdasPerc)));
-  const lucro = p - custoComPerdas - p * (safe(fixasPerc) + safe(variaveisPerc));
-  return { lucro, margem: lucro / p, margemParaMeta: (lucro + 0.005) / p };
+  const percs = safe(fixasPerc) + safe(variaveisPerc);
+  const lucro = p - custoComPerdas - p * percs;
+  // Margem no preço + R$ 0,02 (TOLERANCIA_AVISO): ≥ meta ⇔ preço ≥ sugerido − 0,02
+  // (o sugerido é o teto do exato), a mesma regra de abaixoDaMetaParaAviso.
+  const pM = p + TOLERANCIA_AVISO + FOLGA_RUIDO;
+  const margemParaMeta = (pM - custoComPerdas - pM * percs) / pM;
+  return { lucro, margem: lucro / p, margemParaMeta };
 }
+
 
 /**
  * Lucro de uma venda com a config do Financeiro (buildPricingConfig):
@@ -160,7 +213,13 @@ export function calcLucroVendaDelivery({ preco, custo, fixasPerc, variaveisPerc,
   if (!(p > 0)) return { lucro: 0, margem: 0, margemParaMeta: 0, valorPerdas };
   const base = calcLucroPorVenda({ preco: p, custo, fixasPerc, variaveisPerc, perdasPerc });
   const lucro = base.lucro - safe(custosAbsolutos);
-  return { lucro, margem: lucro / p, margemParaMeta: (lucro + 0.005) / p, valorPerdas };
+  // Delivery: o sugerido da plataforma não passa pelo teto no centavo
+  // (arredondarPrecoSugerido), então aqui fica a folga de meio centavo no preço.
+  const pM = p + MEIO_CENTAVO;
+  const custoComPerdas = safe(custo) * (1 + Math.max(0, safe(perdasPerc)));
+  const percs = safe(fixasPerc) + safe(variaveisPerc);
+  const margemParaMeta = (pM - custoComPerdas - pM * percs - safe(custosAbsolutos)) / pM;
+  return { lucro, margem: lucro / p, margemParaMeta, valorPerdas };
 }
 
 /**

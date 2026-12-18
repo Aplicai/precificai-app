@@ -6,6 +6,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
 import { serializarSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao } from '../utils/gravacaoSegura';
+import Skeleton from '../components/Skeleton';
 import CargaErroBanner from '../components/CargaErroBanner';
 import InputField from '../components/InputField';
 import Card from '../components/Card';
@@ -27,11 +28,11 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
-import { calcLucroVendaConfig } from '../utils/breakeven';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido } from '../utils/calculations';
+import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
-import { calcularPrecoBalcao } from '../utils/precificacao';
+import { calcularPrecoBalcao, precoBalcaoNoCentavo } from '../utils/precificacao';
 import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
 
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
@@ -373,6 +374,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved'
   const [loaded, setLoaded] = useState(false);
+  // 1ª leitura das listas (ingredientes, receitas base, embalagens) e do
+  // Financeiro terminou: antes disso o custo/lucro sai de valores padrão.
+  const [auxPronto, setAuxPronto] = useState(false);
   const saveTimerRef = useRef(null);
   const scrollRef = useRef(null);
   const formRef = useRef(form);
@@ -517,6 +521,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
   }
 
   async function loadAuxData() {
+    try {
+      await loadAuxDataImpl();
+    } finally {
+      setAuxPronto(true);
+    }
+  }
+
+  async function loadAuxDataImpl() {
     let db;
     try {
       db = await getDatabase();
@@ -749,7 +761,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
     ? calcMarkup(config.despFixasPerc, config.despVarPerc, margemProduto)
     : config.markup;
 
-  const precoSugerido = configStatus === 'ok' && markupEfetivo > 0 ? custoUnitario * (1 + (config.margemSeguranca || 0)) * markupEfetivo : 0;
+  // Teto no centavo (arredondarPrecoSugerido): o mesmo preço da Entrada, e no
+  // sugerido a régua da meta nunca acusa "abaixo da meta".
+  const precoSugerido = configStatus === 'ok' && markupEfetivo > 0 ? arredondarPrecoSugerido(calcPrecoSugerido(custoUnitario, markupEfetivo, config.margemSeguranca || 0)) : 0;
   const precoVenda = parseMoney(form.preco_venda) || precoSugerido;
   // Sem preço digitado, lucro e margem saem do sugerido: o rótulo diz isso.
   const noSugerido = !(parseMoney(form.preco_venda) > 0) && precoSugerido > 0 ? ' no sugerido' : '';
@@ -1306,6 +1320,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
   }
 
   const temCustos = custoTotalReceita > 0;
+
+  // Tour 10 (L02/L03): produto aberto para edição mostra esqueleto até ter a
+  // ficha, as listas e o Financeiro — nunca o formulário vazio (preço 0,00,
+  // rende 1) nem um lucro calculado sem as contas do mês (0,45 → 0,39).
+  if (editId && !(loaded && auxPronto)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <Skeleton.Form blocos={3} />
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -2520,13 +2545,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
         onClose={() => setComoCalculadoVisible(false)}
         modo="balcao"
         titulo={form.nome || 'Produto'}
-        resultado={calcularPrecoBalcao({
+        resultado={precoBalcaoNoCentavo(calcularPrecoBalcao({
           cmv: custoUnitario,
           lucroPerc: lucroEfetivo,
           fixoPerc: config.despFixasPerc,
           variavelPerc: config.despVarPerc,
           margemSegurancaPerc: config.margemSeguranca || 0,
-        })}
+        }))}
       />
 
       {/* D-17/D-18: modal pra editar preço do insumo OU custo do preparo direto no form do produto (cascade automático) */}

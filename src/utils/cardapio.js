@@ -52,6 +52,8 @@ const RE_MEDIDA = /(\d+(?:[.,]\d+)?)\s*(kg|quilos?|gr?s?|gramas?|ml|mls|mililitr
 export function normalizarTamanho(t) {
   const s = limpar(t).replace(/^[(\[]+|[)\]]+$/g, '').trim();
   if (!s) return null;
+  // Tour 10 (C07): "G" solto não diz nada → "Tamanho G".
+  if (/^(pp|p|m|g|gg|xg)$/i.test(s)) return `Tamanho ${s.toUpperCase()}`;
   const m = s.match(RE_MEDIDA);
   if (m && m[0].length >= s.replace(/\s+/g, '').length - 1) {
     const u = m[2].toLowerCase();
@@ -61,7 +63,13 @@ export function normalizarTamanho(t) {
           : 'g';
     return `${m[1]} ${un}`;
   }
-  return s.slice(0, 30);
+  return primeiraMaiuscula(s).slice(0, 30);
+}
+
+/** "jarra" → "Jarra"; o resto fica como veio ("Porções de Mesa"). */
+export function primeiraMaiuscula(t) {
+  const s = String(t ?? '');
+  return s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1);
 }
 
 /** Tira o tamanho de dentro do nome: "Brigadeiro 25g" → ["Brigadeiro", "25 g"]. */
@@ -143,6 +151,21 @@ function perguntaValida(d) {
 }
 
 /**
+ * Tour 10 (C05): pergunta de item que não é vendido tem as respostas
+ * "Faço aqui / Compro pronto". Se a IA perguntou outra coisa ("Você compra o
+ * Catupiry original ou requeijão cremoso?"), troca pelo texto que combina com
+ * os botões. Pergunta que já fala em fazer e comprar fica como veio.
+ */
+export function perguntaFazerOuComprar(nome, duvida) {
+  const n = norm(duvida);
+  if (/\b(faz|faco|fazem|produz)\b/.test(n) && /\bcompr/.test(n)) return duvida;
+  const t = limpar(nome);
+  // "Massa de pizza" → "massa de pizza"; nome de uma palavra (marca) fica.
+  const nomeFrase = t.includes(' ') && /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) ? t.charAt(0).toLocaleLowerCase('pt-BR') + t.slice(1) : t;
+  return perguntaValida(`Você faz ${nomeFrase} aqui ou compra pronto?`) || duvida;
+}
+
+/**
  * Respostas possíveis para a pergunta de um item.
  * Dúvida entre fazer e comprar (base × ingrediente): 2 opções. Dúvida num item
  * que a IA acha que é vendido: também "Vendo assim".
@@ -214,7 +237,10 @@ export function normalizarItensCardapio(itens) {
     if (!tamanho) [nome, tamanho] = separarTamanho(nome);
     nome = nome.replace(/^./, (c) => c.toUpperCase()).slice(0, 60);
     const preco = lerPreco(bruto.preco);
-    const categoria = limpar(bruto.categoria).slice(0, 40) || null;
+    // Tour 10 (C07): "jarra · bebidas" → primeira letra maiúscula; tira
+    // marcador solto no começo ("G · Porções", "• Bebidas").
+    const categoria = primeiraMaiuscula(limpar(bruto.categoria)
+      .replace(/^([A-Za-z]{1,2}\s*[·•|:-]\s+|[-*•·]+\s*)/, '')).slice(0, 40) || null;
     const chave = `${norm(nome)}|${norm(tamanho)}`;
     const ja = porChave.get(chave);
     if (ja) {
@@ -227,7 +253,8 @@ export function normalizarItensCardapio(itens) {
     const perguntaBase = tipo === 'produto' && preco == null && pareceBase(nome)
       ? perguntaValida(`Você vende ${nome.toLowerCase()} ou usa dentro de outros produtos?`)
       : null;
-    const duvida = perguntaValida(bruto.duvida) || perguntaBase;
+    const duvidaIA = perguntaValida(bruto.duvida);
+    const duvida = (duvidaIA && tipo !== 'produto' ? perguntaFazerOuComprar(nome, duvidaIA) : duvidaIA) || perguntaBase;
     const item = {
       id: slug(`${nome} ${tamanho || ''}`),
       nome,
@@ -379,7 +406,7 @@ export function mensagemErroCardapio(codigo, motivo) {
     case 'vazio': return 'Não achei produtos nesse arquivo. Tente uma foto mais nítida ou escreva o produto.';
     // Rodada 5 (C04): rede/prazo ou IA fora do ar não é culpa do arquivo.
     case 'rede':
-    case 'ia': return 'A leitura não terminou agora: o serviço de leitura está cheio ou a internet está lenta. Espere 1 minuto e toque em "Tentar de novo".';
+    case 'ia': return 'A leitura não terminou agora: o serviço de leitura está cheio ou a internet está lenta. Espere 1 minuto e toque em “Tentar de novo”.';
     default: return 'Não consegui ler este arquivo. Tente uma foto mais nítida ou escreva o produto.';
   }
 }

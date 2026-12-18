@@ -193,7 +193,7 @@ export default function ImportarNotaScreen({ navigation }) {
   // Na web o seletor só abre num gesto: escolherArquivo é chamado direto, sem await antes.
   function escolher(fonte) {
     if (!exigirEscrita() || base.carregando) return;
-    if (!base.ok) { setErro('Não deu para carregar seus ingredientes. Toque em "Tentar de novo".'); return; }
+    if (!base.ok) { setErro('Não deu para carregar seus ingredientes. Toque em “Tentar de novo”.'); return; }
     setErro(null);
     let pedido;
     try {
@@ -556,7 +556,8 @@ export default function ImportarNotaScreen({ navigation }) {
                     style={styles.confirmar}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.linkTexto}>A quantidade está certa, atualizar {l.alvoSugerido.nome}</Text>
+                    <Icon name="check" size={14} color={colors.primary} />
+                    <Text style={styles.confirmarTexto}>A quantidade está certa, atualizar {l.alvoSugerido.nome}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -765,7 +766,13 @@ const styles = StyleSheet.create({
   sairCancelar: { alignSelf: 'stretch', minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   sairSemSalvarTexto: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.error },
   chipAlerta: { borderColor: colors.warning, backgroundColor: colors.yellow + '26', borderStyle: 'solid' },
-  confirmar: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
+  // Tour 10 (F24): parecia título; agora tem cara de botão (contorno).
+  confirmar: {
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+    marginTop: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2,
+    borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, maxWidth: '100%',
+  },
+  confirmarTexto: { flexShrink: 1, color: colors.primary, fontSize: fonts.small, fontFamily: fontFamily.semiBold || fontFamily.bold },
   criarTodos: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: compact.buttonSecondaryHeight, marginTop: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: compact.radius, backgroundColor: colors.surface },
   criarTodosTexto: { fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, color: colors.primary },
   qtdLinha: { flexShrink: 0, maxWidth: '55%' },

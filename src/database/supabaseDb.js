@@ -60,6 +60,7 @@ const queryCache = new Map();
 // Audit A7-perf: dedupe de requests EM VOO — a mesma query disparada 2-3× no
 // mount (focus listener + useFocusEffect + banners) virava 2-3 HTTP idênticos.
 const inflight = new Map();
+const inflightFirst = new Map();
 const CACHE_TTL = 2000;
 
 // Marcação de resultado-por-erro: ver ./dbResult.js (puro, testado).
@@ -175,16 +176,27 @@ export function createSupabaseDb(userId) {
       inflight.set(key, promise);
       return promise;
     },
-    getFirstAsync: (sql, params = []) => executeQuery(sql, params, 'first').then(result => {
-      // Erro: não cacheia, mas não lança (evita tela branca). Devolve null.
-      if (isErrorResult(result)) {
-        reportDbError('getFirstAsync', sql, params, new Error('query falhou: ' + (getErrorInfo(result) || '')));
-      }
-      return unwrapErrorResult(result);
-    }).catch(err => {
-      reportDbError('getFirstAsync', sql, params, err);
-      return null;
-    }),
+    getFirstAsync: (sql, params = []) => {
+      // Tour 10 (F12): a mesma leitura de 1 linha disparada por 2-3 telas na
+      // abertura (COUNT de custos, configuração) virava 2-3 idas ao servidor.
+      // Junta só com a que está EM VOO e começou depois da última gravação
+      // (sem cache: quem grava logo em seguida continua lendo o valor novo).
+      const key = 'first|' + getCacheKey(sql, params);
+      const emVoo = inflightFirst.get(key);
+      if (emVoo && emVoo.version === writeVersion) return emVoo.promise;
+      const promise = executeQuery(sql, params, 'first').then(result => {
+        // Erro: não cacheia, mas não lança (evita tela branca). Devolve null.
+        if (isErrorResult(result)) {
+          reportDbError('getFirstAsync', sql, params, new Error('query falhou: ' + (getErrorInfo(result) || '')));
+        }
+        return unwrapErrorResult(result);
+      }).catch(err => {
+        reportDbError('getFirstAsync', sql, params, err);
+        return null;
+      }).finally(() => { if (inflightFirst.get(key)?.promise === promise) inflightFirst.delete(key); });
+      inflightFirst.set(key, { promise, version: writeVersion });
+      return promise;
+    },
     // Igual ao getFirstAsync, mas o erro volta MARCADO (markErrorResult) em vez
     // de virar null — use via firstOrThrow (dbResult.js) em caminhos de gravação.
     getFirstRawAsync: (sql, params = []) => executeQuery(sql, params, 'first').then(result => {

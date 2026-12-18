@@ -193,9 +193,10 @@ export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
   // vender aumenta o preço. Até aqui o salário e as contas eram divididos por
   // uma venda estimada do ramo; a resposta troca a estimativa pela venda de
   // verdade, e o selo diz o que mudou: a parte das contas em cada unidade.
+  // Tour 10 (A21): "+R$ 0,59: com essas vendas" soava robótico.
   if (passo === 'faturamento') {
     const parte = sinal > 0 ? 'cada unidade paga uma parte maior do salário e das contas' : 'cada unidade paga uma parte menor do salário e das contas';
-    return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))}: com essas vendas, ${parte})`, sinal, delta };
+    return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))} porque, com essas vendas, ${parte})`, sinal, delta };
   }
   return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))} com ${com})`, sinal, delta };
 }
@@ -415,9 +416,19 @@ export function pessoasQueServe(texto) {
  * prato inteiro; o rendimento fica marcado como da pessoa para o tamanho não
  * o recalcular); 'porcao' → mantém o rendimento da IA. Não altera `estado`.
  */
-export function aplicarComoVende(estado, escolha, { descricao = null } = {}) {
+export function aplicarComoVende(estado, escolha, { descricao = null, porcoes = null } = {}) {
   const e = estado || {};
   const ui = e._ui || {};
+  // Tour 10 (C14/C16): por porção, o número que a pessoa respondeu em
+  // "Quantas porções saem?" vale por cima do rendimento da IA.
+  const nPorcoes = Math.round(Number(porcoes));
+  if (escolha === 'porcao' && nPorcoes >= 2) {
+    return {
+      ...e,
+      receita: { ...(e.receita || {}), rende: Math.min(nPorcoes, 1000) },
+      _ui: { ...ui, porcao: ['porção', 'porções'], rendeManual: true, vendeInteiro: false },
+    };
+  }
   // Por porção com a IA rendendo 1 (prato inteiro): usa o "serve N" da descrição.
   if (escolha !== 'inteiro' && !(Number(e?.receita?.rende) > 1)) {
     const n = pessoasQueServe(`${descricao || ''} ${e?.pedido || ''} ${e?.produto || ''}`);
@@ -438,6 +449,18 @@ export function aplicarComoVende(estado, escolha, { descricao = null } = {}) {
     };
   }
   return { ...e, _ui: { ...ui, vendeInteiro: false } };
+}
+
+/**
+ * Tour 10 (C14/C16): quantas porções o "Por porção" já sabe sem perguntar —
+ * o rendimento da IA (> 1) ou o "serve N" da descrição. null = perguntar
+ * "Quantas porções saem?".
+ */
+export function porcoesConhecidas(estado, descricao = null) {
+  const e = estado || {};
+  const r = Math.round(Number(e?.receita?.rende));
+  if (r > 1) return r;
+  return pessoasQueServe(`${descricao || ''} ${e?.pedido || ''} ${e?.produto || ''}`);
 }
 
 /** Ingrediente único "custo da receita" (a pessoa digitou quanto gasta). */
@@ -576,7 +599,7 @@ export const PADROES = {
 
 /** Contas da Fase 3 (aluguel numa tela; as outras 4 juntas na tela seguinte). */
 export const CONTAS = [
-  { chave: 'aluguel', titulo: 'Aluguel do espaço', pergunta: 'Você paga aluguel do espaço?', dica: 'Se trabalha em casa e não paga aluguel à parte, toque em "Não pago aluguel".', icone: 'home' },
+  { chave: 'aluguel', titulo: 'Aluguel do espaço', pergunta: 'Você paga aluguel do espaço?', dica: 'Se trabalha em casa e não paga aluguel à parte, toque em “Não pago aluguel”.', icone: 'home' },
   { chave: 'energia', titulo: 'Energia', pergunta: 'Quanto da conta de luz é do negócio?', dica: 'Forno, geladeira e freezer gastam. Uma parte da conta já serve.', icone: 'zap' },
   { chave: 'agua', titulo: 'Água', pergunta: 'E da conta de água?', dica: 'Só a parte que vai para a produção e a limpeza.', icone: 'droplet' },
   { chave: 'gas', titulo: 'Gás', pergunta: 'Quanto gasta de gás por mês?', dica: 'Botijão ou encanado, só o que usa para produzir.', icone: 'thermometer' },

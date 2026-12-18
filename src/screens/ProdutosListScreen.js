@@ -513,7 +513,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         setConfirmDelete(null);
         await undoDelete.requestDelete({
           id,
-          message: `Produto "${nome}" excluído`,
+          message: `Produto “${nome}” excluído`,
           commit: async () => {
             const db = await getDatabase();
             // Pai primeiro (junctions têm ON DELETE CASCADE): o commit roda no
@@ -951,7 +951,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de
   // busca/filtro quando a lista está vazia só por causa de busca ou faixa de lucro.
   const emptyProps = busca.trim()
-    ? { icon: 'search', title: `Nenhum resultado para "${busca.trim()}"`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
     : totalProdutos === 0
       ? {
           icon: 'box',

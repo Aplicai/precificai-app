@@ -72,15 +72,15 @@ const FAQ_ITEMS = [
   {
     question: 'Como coloco os outros produtos sem digitar tudo?',
     answer: [
-      'Em Produtos, toque em "Montar com a nossa IA" e escreva o produto do seu jeito, por exemplo "brigadeiro de 25 g"; a IA monta a receita e você confere.',
-      'Se você já tem cardápio, use "Importar cardápio" com uma foto ou um PDF; a IA lista os produtos e você escolhe quais entram.',
+      'Em Produtos, toque em “Montar com a nossa IA” e escreva o produto do seu jeito, por exemplo “brigadeiro de 25 g”; a IA monta a receita e você confere.',
+      'Se você já tem cardápio, use “Importar cardápio” com uma foto ou um PDF; a IA lista os produtos e você escolhe quais entram.',
     ],
   },
   {
     question: 'Como atualizo o preço dos ingredientes?',
     answer: [
       'Em Ingredientes, toque no ingrediente e mude quanto você pagou na última compra.',
-      'Se comprou muita coisa de uma vez, em Ingredientes > Filtrar use "Importar nota fiscal" com a foto ou o arquivo da nota.',
+      'Se comprou muita coisa de uma vez, em Ingredientes > Filtrar use “Importar nota fiscal” com a foto ou o arquivo da nota.',
       'O app recalcula o custo de todos os produtos que usam aquele ingrediente.',
     ],
   },
@@ -157,7 +157,7 @@ const textoResposta = (a) => (Array.isArray(a) ? a.join(' ') : String(a || ''));
 
 const GUIDE_STEPS = [
   'Faça o primeiro produto com o passo a passo do começo, que já pergunta as contas do mês.',
-  'Coloque os outros produtos com "Montar com a nossa IA" ou importando o seu cardápio.',
+  'Coloque os outros produtos com “Montar com a nossa IA” ou importando o seu cardápio.',
   'Quando comprar ingredientes, atualize o preço ou importe a nota fiscal.',
   'Confira em Relatórios quanto sobra de cada R$ 100 que você vende.',
   'Se vende no iFood, cadastre a plataforma em Delivery para ver o preço certo lá.',

@@ -477,7 +477,7 @@ function _toBase(qty, unidade) {
 export function getMarketPrice(nome, qtdBruta, unidade) {
   if (!nome) return null;
   const key = _norm(nome);
-  let entry = PRICES[key];
+  let entry = PRICES[key] || PRICES[key.replace(/-/g, ' ')]; // "cravo-da-índia"
   if (!entry) {
     // Tenta sem parênteses: "Açúcar refinado (cristal)" → "acucar refinado"
     const stripped = key.replace(/\s*\([^)]*\)\s*/g, '').trim();
@@ -508,7 +508,7 @@ export function getMarketPrice(nome, qtdBruta, unidade) {
 export function getMarketPriceInfo(nome) {
   if (!nome) return null;
   const key = _norm(nome);
-  const entry = PRICES[key] || PRICES[key.replace(/\s*\([^)]*\)\s*/g, '').trim()];
+  const entry = PRICES[key] || PRICES[key.replace(/-/g, ' ')] || PRICES[key.replace(/\s*\([^)]*\)\s*/g, '').trim()];
   if (!entry) return null;
   return { valor: Number(entry.valor) || 0, qty: Number(entry.qty) || 0, unit: _toBase(1, entry.unidade).unit };
 }

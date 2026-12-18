@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, TextInput, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { COMPORTAMENTO_TECLADO, TOQUES_COM_TECLADO } from './TecladoNoModal';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
@@ -19,6 +20,8 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
   const labelMarginBottom = isCompact ? 4 : 6;
   // Sessão 28.6 — header do sheet usa cardPadding token.
   const modalHeaderPad = cardPadding;
+  // Tour 10 (F12): a última opção ficava colada na barrinha de gestos.
+  const insets = useSafeAreaInsets();
   // Bug fix (P0-04): Antes, quando `value` estava setado mas as `options` ainda não
   // tinham carregado (timing/async) ou quando havia mismatch de tipo (string vs number),
   // o componente caía no fallback "Selecione..." mesmo com valor preenchido — o que
@@ -56,7 +59,7 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
           behavior={COMPORTAMENTO_TECLADO}
         >
         <TouchableOpacity style={[styles.overlay, isMobile && styles.overlayMobile]} onPress={closeModal} activeOpacity={1}>
-          <TouchableOpacity activeOpacity={1} style={[styles.modal, isMobile && styles.modalMobile, { padding: modalHeaderPad }]} onPress={() => {}}>
+          <TouchableOpacity activeOpacity={1} style={[styles.modal, isMobile && styles.modalMobile, { padding: modalHeaderPad }, isMobile && { paddingBottom: modalHeaderPad + (insets?.bottom || 0) }]} onPress={() => {}}>
             <Text style={[styles.modalTitle, { marginBottom: modalHeaderPad }]}>{label || 'Selecione'}</Text>
             {options.length > 6 && (
               <TextInput

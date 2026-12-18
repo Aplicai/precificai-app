@@ -5,6 +5,7 @@
  */
 import { calcMarkup, calcPrecoSugerido, formatCurrency, formatNumberBR, calcCustoIngrediente } from './calculations';
 import { isMarcaEstimada } from './insumoDisplay';
+import { arredondarPrecoSugerido } from './breakeven';
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESES_NOMES = [
@@ -92,7 +93,8 @@ export function precoSugeridoProduto(custoUnitario, produto, pricingConfig) {
     ? calcMarkup(pc.despFixasPerc, pc.despVarPerc, margemProduto)
     : num(pc.markup);
   if (!(markup > 0)) return 0;
-  return calcPrecoSugerido(custoUnitario, markup, pc.margemSeguranca || 0);
+  // Teto no centavo: o mesmo sugerido da ficha e da Entrada (arredondarPrecoSugerido).
+  return arredondarPrecoSugerido(calcPrecoSugerido(custoUnitario, markup, pc.margemSeguranca || 0));
 }
 
 /**
@@ -171,8 +173,8 @@ export function statsPorCategoria(insumos) {
  * quem dá prejuízo aparece no topo.
  */
 export function selecionarAtencao(produtos, limite = 0.10) {
-  // margemParaMeta (breakeven.calcLucroPorVenda): o preço em centavos pode
-  // ficar meio centavo abaixo do exato; o preço do próprio app não entra aqui.
+  // margemParaMeta (breakeven.calcLucroPorVenda): a régua única da meta; o
+  // preço sugerido do app (teto no centavo) não entra aqui.
   const paraMeta = (p) => Number(p?.margemParaMeta ?? p?.margem);
   return (produtos || [])
     .filter((p) => Number.isFinite(Number(p?.margem)) && paraMeta(p) < limite)

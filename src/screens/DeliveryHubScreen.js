@@ -140,6 +140,8 @@ export default function DeliveryHubScreen({ navigation }) {
   const precosEmCards = width < 768;
   const [activeTab, setActiveTab] = useState('plataformas');
   const [loading, setLoading] = useState(true);
+  const carregouRef = useRef(false);
+  const recarregarRef = useRef(false);
   const [loadError, setLoadError] = useState(null);
   const [saveError, setSaveError] = useState(null);
   const isLoadingRef = useRef(false);
@@ -258,9 +260,13 @@ export default function DeliveryHubScreen({ navigation }) {
   }
 
   async function loadData() {
-    if (isLoadingRef.current) return;
+    // Pedido no meio de outra carga: roda de novo no fim (senão a plataforma
+    // recém-adicionada ficava sem margem até a próxima abertura).
+    if (isLoadingRef.current) { recarregarRef.current = true; return; }
     isLoadingRef.current = true;
-    setLoading(true);
+    // Tour 10 (H30): recarga depois de adicionar/editar plataforma recalcula
+    // por baixo, sem trocar a tela por "Calculando margens…" (perdia a rolagem).
+    if (!carregouRef.current) setLoading(true);
     setLoadError(null);
     try {
     const db = await getDatabase();
@@ -314,12 +320,14 @@ export default function DeliveryHubScreen({ navigation }) {
       return { ...p, custoUnit, custoDelivery: custoDeliveryUnit, embDeliveryCusto: embDelivery.custo };
     });
     setProdutos(prodData);
+    carregouRef.current = true;
     } catch (e) {
       console.error('[DeliveryHubScreen.loadData]', e);
       setLoadError('Não foi possível carregar dados do delivery. Toque para tentar novamente.');
     } finally {
       setLoading(false);
       isLoadingRef.current = false;
+      if (recarregarRef.current) { recarregarRef.current = false; loadData(); }
     }
   }
 
@@ -387,15 +395,27 @@ export default function DeliveryHubScreen({ navigation }) {
     const t = taxasPadraoDaPlataforma(nome, { maquininhaPerc: contextoFin?.maquininhaPerc });
     try {
       const db = await getDatabase();
-      await db.runAsync(
+      const res = await db.runAsync(
         'INSERT INTO delivery_config (plataforma, taxa_plataforma, taxa_entrega, comissao_app, desconto_promocao, ativo) VALUES (?,?,?,?,?,?)',
         [nome, t.taxa_plataforma, t.taxa_entrega, t.comissao_app, t.desconto_promocao, 1]
       );
       setNewPlatNome('');
-      await loadData();
-      if (!plataformaPadraoPorNome(nome) || comissaoPendente(t)) {
-        const rows = await db.getAllAsync('SELECT id FROM delivery_config WHERE plataforma = ?', [nome]);
-        if (rows?.[0]?.id != null) setEditingPlat(rows[0].id);
+      // Tour 10 (H30): a plataforma nova aparece na hora (e abre para digitar
+      // a comissão, se faltar); as margens recalculam em segundo plano.
+      const novoId = res?.lastInsertRowId;
+      if (novoId != null) {
+        setPlataformas((prev) => (prev.some((p) => p.id === novoId) ? prev : [...prev, {
+          id: novoId, plataforma: nome, taxa_plataforma: t.taxa_plataforma, taxa_entrega: t.taxa_entrega,
+          comissao_app: t.comissao_app, desconto_promocao: t.desconto_promocao, ativo: 1,
+        }]));
+        if (!plataformaPadraoPorNome(nome) || comissaoPendente(t)) setEditingPlat(novoId);
+        loadData();
+      } else {
+        await loadData();
+        if (!plataformaPadraoPorNome(nome) || comissaoPendente(t)) {
+          const rows = await db.getAllAsync('SELECT id FROM delivery_config WHERE plataforma = ?', [nome]);
+          if (rows?.[0]?.id != null) setEditingPlat(rows[0].id);
+        }
       }
     } catch (e) {
       console.error('[DeliveryHubScreen.addPlataforma]', e);
@@ -667,9 +687,11 @@ export default function DeliveryHubScreen({ navigation }) {
                 </TouchableOpacity>
               </View>
               {/* Quick add suggestions */}
-              {plataformas.length < 3 && (
+              {/* Tour 10 (L06): as sugestões sumiam com 3+ plataformas (parecia
+                  bug ao reabrir). Mostra sempre as que ainda faltam. */}
+              {KNOWN_PLATFORMS.some(kp => !plataformas.some(p => p.plataforma.toLowerCase() === kp.nome.toLowerCase())) && (
                 <View style={styles.suggestRow}>
-                  {KNOWN_PLATFORMS.filter(kp => !plataformas.some(p => p.plataforma.toLowerCase() === kp.nome.toLowerCase())).slice(0, 4).map(kp => (
+                  {KNOWN_PLATFORMS.filter(kp => !plataformas.some(p => p.plataforma.toLowerCase() === kp.nome.toLowerCase())).map(kp => (
                     <TouchableOpacity
                       key={kp.nome}
                       style={styles.suggestChip}

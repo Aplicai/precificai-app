@@ -450,7 +450,7 @@ export default function FluxoCaixaDREScreen() {
     setConfirmDelete(null);
     await undoDelete.requestDelete({
       id,
-      message: `"${rotulo}" excluído`,
+      message: `“${rotulo}” excluído`,
       commit: async () => {
         const db = await getDatabase();
         await db.runAsync('DELETE FROM fluxo_caixa_movimentos WHERE id = ?', [id]);

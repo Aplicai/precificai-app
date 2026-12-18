@@ -111,9 +111,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Tour 10 (F02): título à esquerda, junto da seta, como nas outras telas.
   mobileTitle: {
     flex: 1,
-    textAlign: 'center',
+    textAlign: 'left',
+    marginLeft: spacing.sm,
     color: colors.textLight,
     fontSize: 17,
     fontFamily: fontFamily.semiBold || fontFamily.bold,

@@ -48,12 +48,12 @@ const QUADRANTES = {
       'Vendem muito E dão margem alta. São seus campeões: o cliente já gosta e cada venda gera bom lucro.',
     dicas: [
       'Mantenha a qualidade e o padrão: nunca quebre a expectativa do cliente.',
-      'Não baixe o preço para "vender mais": o item já vende, foque em proteger a margem.',
+      'Não baixe o preço para “vender mais”: o item já vende, foque em proteger a margem.',
       'Destaque no cardápio (foto, posição, descrição) e treine a equipe para sugerir.',
       'Acompanhe a concorrência para garantir que continua competitivo.',
     ],
     exemplo:
-      'Ex.: o X-Bacon que sempre sai e tem boa margem, o "carro-chefe" da casa.',
+      'Ex.: o X-Bacon que sempre sai e tem boa margem, o “carro-chefe” da casa.',
   },
   vaca: {
     titulo: 'Apostas',
@@ -66,7 +66,7 @@ const QUADRANTES = {
       'Lucram bem por unidade, mas vendem pouco. Tem potencial não explorado: o cliente ainda não descobriu.',
     dicas: [
       'Crie combos juntando esses itens com produtos populares.',
-      'Reposicione no cardápio (topo da seção, foto destacada, "sugestão do chef").',
+      'Reposicione no cardápio (topo da seção, foto destacada, “sugestão do chef”).',
       'Treine a equipe para sugerir ativamente no balcão e no delivery.',
       'Teste promoções pontuais para gerar experimentação.',
     ],

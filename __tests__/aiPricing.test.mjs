@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 
 const { suggestPrice, gatherFinancialContext, MSG_SOMA_INVIAVEL } = await import('../src/services/aiPricing.js');
 const { buildPricingConfig, calcPrecoSugerido } = await import('../src/utils/calculations.js');
+const { arredondarPrecoSugerido } = await import('../src/utils/breakeven.js');
 
 function fakeDb({ config = null, fixas = [], vars = [], fat = [] } = {}) {
   return {
@@ -57,14 +58,15 @@ test('suggestPrice: mesmo preço de calcPrecoSugerido, com margem de segurança'
   const ctx = await gatherFinancialContext(fakeDb(dados));
   const r = await suggestPrice({ produto_nome: 'Brigadeiro', cmv: 0.68, ...ctx });
   const cfg = buildPricingConfig({ cfgs: [dados.config], fixas: dados.fixas, vars: dados.vars, fat: dados.fat });
-  const esperado = Math.round(calcPrecoSugerido(0.68, cfg.markup, cfg.margemSeguranca) * 100) / 100;
+  // Teto no centavo, o mesmo sugerido da ficha e da Entrada.
+  const esperado = arredondarPrecoSugerido(calcPrecoSugerido(0.68, cfg.markup, cfg.margemSeguranca));
   assert.equal(r.preco_sugerido, esperado);
   assert.match(r.racional, /perdas/);
 });
 
 test('suggestPrice: margem_alvo vazio cai em 15%', async () => {
   const r = await suggestPrice({ produto_nome: 'X', cmv: 10 });
-  assert.equal(r.preco_sugerido, Math.round((10 / 0.85) * 100) / 100);
+  assert.equal(r.preco_sugerido, 11.77); // 11,7647 → teto no centavo
 });
 
 test('suggestPrice: gastos + taxas + lucro ≥ 100% dá erro claro, sem preço enganoso', async () => {

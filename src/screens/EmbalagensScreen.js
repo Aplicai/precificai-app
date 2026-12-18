@@ -353,7 +353,7 @@ export default function EmbalagensScreen({ navigation }) {
         setConfirmDelete(null);
         await undoDelete.requestDelete({
           id,
-          message: `Embalagem "${nome}" excluída`,
+          message: `Embalagem “${nome}” excluída`,
           commit: async () => {
             const db = await getDatabase();
             await db.runAsync('DELETE FROM embalagens WHERE id = ?', [id]);
@@ -599,7 +599,7 @@ export default function EmbalagensScreen({ navigation }) {
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de busca
   // quando a lista está vazia só por causa da busca.
   const emptyProps = busca.trim()
-    ? { icon: 'search', title: `Nenhum resultado para "${busca.trim()}"`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
     : {
         icon: 'package',
         title: 'Nenhuma embalagem ainda',

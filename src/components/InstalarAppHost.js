@@ -138,14 +138,14 @@ export default function InstalarAppHost() {
   if (modo === 'chrome') {
     acao = abrirNoChrome;
   } else if (modo === 'safari') {
-    if (safariNaoAbriu) texto = 'Toque em ⋯ no canto de cima e em "Abrir no navegador externo". No Safari, a gente mostra o resto.';
+    if (safariNaoAbriu) texto = 'Toque em ⋯ no canto de cima e em “Abrir no navegador externo”. No Safari, a gente mostra o resto.';
     else acao = abrirNoSafari;
   } else if (modo === 'iphone') {
-    texto = 'Toque em Compartilhar (no Safari novo, fica no ⋯) e em "Adicionar à Tela de Início".';
+    texto = 'Toque em Compartilhar (no Safari novo, fica no ⋯) e em “Adicionar à Tela de Início”.';
   } else if (podeInstalar) {
     acao = instalar;
   } else if (semPedido) {
-    texto = 'Toque no menu ⋮ do Chrome e em "Instalar app" ou "Adicionar à tela inicial".';
+    texto = 'Toque no menu ⋮ do Chrome e em “Instalar app” ou “Adicionar à tela inicial”.';
   }
 
   return (

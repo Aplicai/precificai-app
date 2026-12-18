@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Pressable, Alert, TextInput, Modal, Platform, RefreshControl } from 'react-native';
+import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Pressable, Alert, TextInput, Modal, Platform, RefreshControl, BackHandler } from 'react-native';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -188,6 +188,13 @@ export default function MateriasPrimasScreen({ navigation }) {
   // Simplificação 12/2026: ordenar, categorias, nota fiscal e resumo ficam
   // atrás do botão "Filtrar" (lista primeiro, como Nubank/Shopify).
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  // Tour 10 (F21): com o filtro aberto, o voltar do Android fecha o filtro
+  // (antes saía da aba Ingredientes para o Início).
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android' || !filtrosAbertos) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setFiltrosAbertos(false); return true; });
+    return () => sub.remove();
+  }, [filtrosAbertos]));
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -413,7 +420,7 @@ export default function MateriasPrimasScreen({ navigation }) {
         // Soft-delete: esconde imediatamente, oferece desfazer por 5s (P1-11)
         await undoDelete.requestDelete({
           id,
-          message: `Ingrediente "${nome}" excluído`,
+          message: `Ingrediente “${nome}” excluído`,
           commit: async () => {
             const db = await getDatabase();
             await db.runAsync('DELETE FROM materias_primas WHERE id = ?', [id]);
@@ -653,7 +660,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   // busca/filtro quando a lista está vazia só por causa de busca ou "Só estimados".
   const buscaAtiva = !!busca.trim();
   const emptyProps = buscaAtiva
-    ? { icon: 'search', title: `Nenhum resultado para "${busca.trim()}"`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
     : totalInsumos === 0
       ? {
           icon: 'shopping-bag',

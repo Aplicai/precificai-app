@@ -109,6 +109,10 @@ function NegocioSetup({ navigation }) {
     if (!pode) return;
     setSalvando(true);
     setErro(null);
+    // Tour 10 (F12): a rota seguinte não depende do nome que está sendo
+    // gravado (sem nome também vai para a Entrada), então é lida em paralelo
+    // com a gravação em vez de depois dela.
+    const rotaP = rotaDepoisDoNegocio().catch(() => 'Entrada');
     try {
       const db = await getDatabase();
       const nomeNeg = nome.trim();
@@ -125,16 +129,17 @@ function NegocioSetup({ navigation }) {
       setSalvando(false);
       return;
     }
-    // Seu nome e cidade: sem coluna em `perfil`, ficam no cadastro (best-effort).
+    // Seu nome e cidade: sem coluna em `perfil`, ficam no cadastro (best-effort,
+    // em segundo plano: não segura a pessoa nesta tela).
     try {
       const m = user?.user_metadata || {};
       const dados = {};
       if (dono.trim() && dono.trim() !== m.full_name) dados.full_name = dono.trim();
       if (cidade.trim() !== (m.cidade || '')) dados.cidade = cidade.trim();
-      if (Object.keys(dados).length) await supabase.auth.updateUser({ data: dados });
+      if (Object.keys(dados).length) supabase.auth.updateUser({ data: dados }).catch(() => {});
     } catch (_) { /* não segura a pessoa aqui */ }
     try { await AsyncStorage.setItem(CHAVE_PERFIL_SETUP, 'true'); } catch (_) {}
-    const rota = await rotaDepoisDoNegocio();
+    const rota = await rotaP;
     navigation.replace(rota);
   }
 

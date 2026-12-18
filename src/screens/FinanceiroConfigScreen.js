@@ -513,7 +513,7 @@ export default function FinanceiroConfigScreen() {
     // "Taxa maquininha") acumula e sai preço errado. Bloqueia igual ao quick-add.
     const desc = novaVariavel.descricao.trim();
     if (despesasVariaveis.some(d => (d.descricao || '').trim().toLowerCase() === desc.toLowerCase())) {
-      return Alert.alert('Já está na lista', `"${desc}" já está na lista; mude o valor dela, porque duas iguais somam as taxas e o preço sai errado.`);
+      return Alert.alert('Já está na lista', `“${desc}” já está na lista; mude o valor dela, porque duas iguais somam as taxas e o preço sai errado.`);
     }
     // Trava: SÓ UMA taxa de cartão. Crédito + débito separados (ou "maquininha" +
     // "cartão") somariam no markup e o preço sairia errado. Detecta por nome.
@@ -859,7 +859,7 @@ export default function FinanceiroConfigScreen() {
                 </View>
                 <InfoTooltip
                   title="Custos do mês: quanto é bom?"
-                  text={'Soma as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários) e o seu salário. É o mesmo número da barra "de cada R$ 100".\n\nAté 45%: saudável.\n45% a 65%: atenção, o preço fica bem acima do custo dos ingredientes.\nAcima de 65%: crítico, fica pouco para ingredientes e lucro.\n\nSe só as contas (sem o salário) passarem de 25% das vendas, também vale revisar.'}
+                  text={'Soma as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários) e o seu salário. É o mesmo número da barra “de cada R$ 100”.\n\nAté 45%: saudável.\n45% a 65%: atenção, o preço fica bem acima do custo dos ingredientes.\nAcima de 65%: crítico, fica pouco para ingredientes e lucro.\n\nSe só as contas (sem o salário) passarem de 25% das vendas, também vale revisar.'}
                 />
               </View>
               <View style={s.miniRow}>
@@ -1254,7 +1254,7 @@ export default function FinanceiroConfigScreen() {
               <View style={[s.contaRowToque, { flexDirection: 'row' }]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.contaNome} numberOfLines={1}>Imposto do MEI (DAS)</Text>
-                  <Text style={s.contaNomeSub} numberOfLines={1}>Muda em "Como você paga imposto"</Text>
+                  <Text style={s.contaNomeSub} numberOfLines={1}>Muda em “Como você paga imposto”</Text>
                 </View>
                 <Text style={[s.contaValor, s.contaValorPreenchido]}>{formatCurrency(das)}</Text>
                 <Icon name="chevron-right" size={14} color={colors.textSecondary} />
@@ -1760,8 +1760,8 @@ export default function FinanceiroConfigScreen() {
         ) : null}
         <View style={[s.suggestionsRow, { marginTop: 8 }]}>
           {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-            <TouchableOpacity key={v} style={[s.suggestionChip, Math.abs(p.cartao - v) < 1e-9 && s.chipOn]} onPress={() => mudar({ cartao: v })} accessibilityRole="button">
-              <Text style={s.suggestionChipText}>{v === 0 ? 'Tudo no Pix' : v === 1 ? 'Tudo no cartão' : `${Math.round(v * 100)}%`}</Text>
+            <TouchableOpacity key={v} style={[s.suggestionChip, s.chipPagamento, Math.abs(p.cartao - v) < 1e-9 && s.chipOn]} onPress={() => mudar({ cartao: v })} accessibilityRole="button" hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}>
+              <Text style={[s.suggestionChipText, s.chipPagamentoTexto]}>{v === 0 ? 'Tudo no Pix' : v === 1 ? 'Tudo no cartão' : `${Math.round(v * 100)}%`}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -2206,7 +2206,10 @@ export default function FinanceiroConfigScreen() {
             {SummaryPanel()}
             {FormContent()}
             {/* Sessão 28.15: botão "Salvar e voltar" agora INLINE no fim do conteúdo
-                (antes era position: absolute e cobria a página o tempo todo). */}
+                (antes era position: absolute e cobria a página o tempo todo).
+                Tour 10 (C21a): escondido durante o esqueleto (aparecia no meio
+                da tela e pulava para baixo quando os dados chegavam). */}
+            {(finStatus || loadError) ? (
             <View style={s.inlineFooter}>
               <TouchableOpacity
                 style={s.stickyFooterBtn}
@@ -2243,6 +2246,7 @@ export default function FinanceiroConfigScreen() {
                 <Text style={s.stickyFooterBtnText}>Pronto, voltar ao painel</Text>
               </TouchableOpacity>
             </View>
+            ) : null}
           </View>
         )}
         </>)}
@@ -3070,6 +3074,10 @@ const s = StyleSheet.create({
   suggestionChipText: {
     fontSize: fonts.tiny, color: colors.primary, fontFamily: fontFamily.medium,
   },
+  // Tour 10 (H07): chips de "Quanto vem no cartão" na altura padrão (34) e
+  // letra legível; hitSlop leva o toque a 44.
+  chipPagamento: { minHeight: 34, paddingHorizontal: spacing.sm + 4, borderRadius: 17 },
+  chipPagamentoTexto: { fontSize: fonts.small },
   inlineSuggestions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

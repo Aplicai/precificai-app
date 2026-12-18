@@ -460,7 +460,7 @@ export default function PreparosScreen({ navigation }) {
         setConfirmDelete(null);
         await undoDelete.requestDelete({
           id,
-          message: `Receita base "${nome}" excluída`,
+          message: `Receita base “${nome}” excluída`,
           commit: async () => {
             const db = await getDatabase();
             await db.runAsync('DELETE FROM preparos WHERE id = ?', [id]);
@@ -790,7 +790,7 @@ export default function PreparosScreen({ navigation }) {
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de busca
   // quando a lista está vazia só por causa da busca.
   const emptyProps = busca.trim()
-    ? { icon: 'search', title: `Nenhum resultado para "${busca.trim()}"`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
     : {
         icon: 'layers',
         title: 'Nenhuma receita base ainda',

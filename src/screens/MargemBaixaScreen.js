@@ -4,8 +4,8 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig, roundMoney } from '../utils/calculations';
-import { calcLucroVendaConfig, calcPrecoParaMargem } from '../utils/breakeven';
+import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig } from '../utils/calculations';
+import { calcLucroVendaConfig, calcPrecoParaMargem, arredondarPrecoSugerido } from '../utils/breakeven';
 import { getFinanceiroStatus } from '../utils/financeiroStatus';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 
@@ -96,8 +96,8 @@ export default function MargemBaixaScreen({ navigation }) {
         const preco = safeNum(p.preco_venda);
         if (preco > 0) {
           // Lucro com TUDO tirado, perdas inclusive (a conta da Home e do preço).
-          // margemParaMeta: o preço gravado é arredondado ao centavo; o preço
-          // calculado pelo próprio app não vira "margem baixa" por meio centavo.
+          // margemParaMeta: a régua única; o preço sugerido (teto no centavo,
+          // arredondarPrecoSugerido) nunca vira "margem baixa".
           const { margem, margemParaMeta } = calcLucroVendaConfig(preco, custoUnit, pc);
 
           if (isMargemBaixa(margemParaMeta, meta)) {
@@ -128,8 +128,9 @@ export default function MargemBaixaScreen({ navigation }) {
     .map(p => {
       const exato = calcPrecoMetaMargem(p.cmv, margemMeta, coefs.dfPerc, coefs.varPerc, coefs.perdasPerc);
       if (exato === null) return { ...p, precoNovo: null, inviavel: true };
-      // Em centavos, como todo preço gravado no app (o que a tela mostra é o que grava).
-      const novo = roundMoney(exato);
+      // Em centavos, para CIMA (o mesmo sugerido da ficha e da Entrada): o que a
+      // tela mostra é o que grava, e o preço novo nunca fica abaixo da meta.
+      const novo = arredondarPrecoSugerido(exato);
       return { ...p, precoNovo: novo, delta: novo - p.preco, deltaPerc: p.preco > 0 ? (novo - p.preco) / p.preco : 0, inviavel: false };
     });
   const previewViaveis = previewItems.filter(i => !i.inviavel);

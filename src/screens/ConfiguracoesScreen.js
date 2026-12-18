@@ -401,7 +401,7 @@ export default function ConfiguracoesScreen({ navigation }) {
               setTimeout(() => URL.revokeObjectURL(url), 1000);
               Alert.alert(
                 'Exportado!',
-                `Arquivo "precificai-completo-${dataStr}.csv" baixado com ${secoesNaoVazias} seção(ões):\n\n` +
+                `Arquivo “precificai-completo-${dataStr}.csv” baixado com ${secoesNaoVazias} seção(ões):\n\n` +
                 sections.map(s => `• ${s.titulo}`).join('\n') +
                 `\n\nAbra no Excel ou Google Sheets. As seções estão separadas por linhas "=== TITULO ===" pra fácil identificação.`,
               );

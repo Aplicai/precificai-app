@@ -111,12 +111,29 @@ export function RodapeSeguro({ style, children, ...rest }) {
 export function TelaComTeclado({ children }) {
   const ref = useRef(null);
   const [topo, setTopo] = useState(0);
+  const alturaTeclado = useAlturaTeclado();
+  const insets = useSafeAreaInsets();
   const medir = useCallback(() => {
     try {
       ref.current?.measureInWindow?.((_x, y) => { if (Number.isFinite(y)) setTopo(Math.max(0, y)); });
     } catch (_) {}
   }, []);
   if (Platform.OS === 'web') return children;
+  // Tour 10 (A03b): no Android edge-to-edge o KeyboardAvoidingView com offset
+  // deixava o rodapé (botão Continuar do "Seu negócio") meio atrás do teclado,
+  // porque a altura do evento não inclui a barra de navegação. Aqui é o mesmo
+  // recuo do TecladoNoModal (validado no aparelho): teclado + barra de baixo.
+  // Errar para mais só deixa uma folga; errar para menos esconde o botão.
+  if (Platform.OS === 'android') {
+    const recuo = alturaTeclado > 0 ? alturaTeclado + (insets?.bottom || 0) : 0;
+    return (
+      <TecladoAbertoContext.Provider value={alturaTeclado > 0}>
+        <View style={{ flex: 1, paddingBottom: recuo }}>
+          {children}
+        </View>
+      </TecladoAbertoContext.Provider>
+    );
+  }
   return (
     <View ref={ref} style={{ flex: 1 }} collapsable={false} onLayout={medir}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={topo}>

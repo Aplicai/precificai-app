@@ -270,7 +270,7 @@ export default function MaisScreen({ navigation }) {
                         )}
                       </View>
                       {item.hint ? (
-                        <Text style={styles.rowHint} numberOfLines={1}>{item.hint}</Text>
+                        <Text style={styles.rowHint} numberOfLines={2}>{item.hint}</Text>
                       ) : null}
                     </View>
                     <Icon name="chevron-right" size={16} color={colors.textSecondary} />

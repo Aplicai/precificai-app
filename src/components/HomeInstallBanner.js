@@ -218,11 +218,11 @@ function Instructions({ platform }) {
         />
         <Step
           n="2"
-          text='Role para baixo e toque em "Adicionar à Tela de Início".'
+          text='Role para baixo e toque em “Adicionar à Tela de Início”.'
         />
         <Step
           n="3"
-          text='Confirme o nome "Precificaí" e toque em Adicionar.'
+          text='Confirme o nome “Precificaí” e toque em Adicionar.'
           hint="Pronto! O ícone aparece na tela inicial."
         />
         <View style={styles.tip}>
@@ -245,7 +245,7 @@ function Instructions({ platform }) {
         />
         <Step
           n="2"
-          text='Toque em "Instalar app" ou "Adicionar à tela inicial".'
+          text='Toque em “Instalar app” ou “Adicionar à tela inicial”.'
         />
         <Step
           n="3"
@@ -265,7 +265,7 @@ function Instructions({ platform }) {
       />
       <Step
         n="2"
-        text='Procure a opção "Instalar app" ou "Adicionar à tela inicial".'
+        text='Procure a opção “Instalar app” ou “Adicionar à tela inicial”.'
       />
       <Step
         n="3"

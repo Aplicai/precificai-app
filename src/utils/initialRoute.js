@@ -17,27 +17,36 @@ export const CHAVE_PRECO_RAPIDO = 'preco_rapido_visto';
  * Devolve null quando a leitura falhou (quem chama decide: MainTabs).
  */
 async function rotaPeloPerfil(db) {
-  const insumos = await db.getAllAsync('SELECT id FROM materias_primas LIMIT 1');
-  if (isDbErrorResult(insumos)) return null;
-  const temIngredientes = Array.isArray(insumos) && insumos.length > 0;
-  if (temIngredientes) {
-    await AsyncStorage.setItem('onboarding_done', 'true');
-    return 'MainTabs';
-  }
-  const [fixas, vars, fat, comPreco, perfil] = await Promise.all([
+  // Tour 10 (F12): todas as leituras numa leva só (antes: ingredientes, depois
+  // 5 em paralelo, depois a jornada — 3 idas ao servidor em fila, ~2,6 s
+  // medidos na abertura a frio).
+  const lerJornadaP = (async () => {
+    try {
+      const { lerJornada } = require('../services/jornada');
+      return await lerJornada();
+    } catch (_) { return { erro: true }; }
+  })();
+  const adiadaP = AsyncStorage.getItem(CHAVE_ENTRADA_ADIADA).catch(() => null);
+  const [insumos, fixas, vars, fat, comPreco, perfil] = await Promise.all([
+    db.getAllAsync('SELECT id FROM materias_primas LIMIT 1'),
     db.getAllAsync('SELECT id FROM despesas_fixas LIMIT 1'),
     db.getAllAsync('SELECT id FROM despesas_variaveis LIMIT 1'),
     db.getAllAsync('SELECT valor FROM faturamento_mensal'),
     db.getAllAsync('SELECT id FROM produtos WHERE preco_venda > 0 LIMIT 1'),
     db.getAllAsync('SELECT nome_negocio FROM perfil LIMIT 1'),
   ]);
+  if (isDbErrorResult(insumos)) return null;
+  const temIngredientes = Array.isArray(insumos) && insumos.length > 0;
+  if (temIngredientes) {
+    await AsyncStorage.setItem('onboarding_done', 'true');
+    return 'MainTabs';
+  }
   if ([fixas, vars, fat, comPreco].some((r) => isDbErrorResult(r))) return null;
   let adiada = false;
-  try { adiada = !!(await AsyncStorage.getItem(CHAVE_ENTRADA_ADIADA)); } catch (_) { /* segue */ }
+  try { adiada = !!(await adiadaP); } catch (_) { /* segue */ }
   let entradaConcluida = false;
   try {
-    const { lerJornada } = require('../services/jornada');
-    const j = await lerJornada();
+    const j = await lerJornadaP;
     // j.erro = leitura falhou: desconhecido. Decide pelo resto: a entrada
     // concluída grava ingrediente e Financeiro, que já mandam para MainTabs.
     if (!j?.erro) {
@@ -102,16 +111,19 @@ export function reiniciarEntradaConferida() {
   entradaConferida = false;
 }
 
+/** @returns {Promise<'Entrada'|'ProfileSetup'|false>} rota a abrir por cima da Home, ou false. */
 export async function deveAbrirEntradaNaHome() {
   if (entradaConferida) return false;
   entradaConferida = true;
   try {
     const { getDatabase } = require('../database/database');
     const db = await getDatabase();
-    // Sem nome do negócio a rota seria a tela "Seu negócio", que só existe na
-    // abertura do app; aqui (Home) segue para a Entrada como antes.
+    // Tour 10 (C01b): sem nome do negócio vai para "Seu negócio" (registrada
+    // sempre no RootStack), que segue sozinha para a Entrada. Antes a Home ia
+    // direto à Entrada e a conta nova que abria pelas abas (prazo de 5 s da
+    // rota inicial no cold start / troca de conta) pulava essa tela.
     const r = await rotaPeloPerfil(db);
-    return r === 'Entrada' || r === 'ProfileSetup';
+    return r === 'Entrada' || r === 'ProfileSetup' ? r : false;
   } catch (_) {
     return false;
   }

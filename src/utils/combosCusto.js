@@ -11,7 +11,7 @@
  * O custo de 1 unidade nativa de cada tipo sai de resolveCustoUnitarioItemCombo
  * (comboPricing.js), igual às telas de Combos e Delivery. Quantidade vazia = 1.
  */
-import { resolveCustoUnitarioItemCombo } from './comboPricing';
+import { resolveCustoUnitarioItemCombo, arredondarCentavos } from './comboPricing';
 import { calcLucroVendaConfig } from './breakeven';
 
 function num(v) {
@@ -76,7 +76,9 @@ export function custosDosCombos({
 
   return (combos || []).map((combo) => {
     const itens = itensPorCombo[combo.id] || [];
-    const custoUnitario = itens.reduce((a, it) => a + custoItem(it, dpMap), 0);
+    // Tour 10 (H17/H28/L09c): cada linha em centavos, a MESMA conta da tela de
+    // Combos (calcCustoTotalCombo) — antes o lucro saía R$ 1,40 aqui e R$ 1,39 lá.
+    const custoUnitario = arredondarCentavos(itens.reduce((a, it) => a + arredondarCentavos(custoItem(it, dpMap)), 0));
     return { combo, itens, custoUnitario, precoVenda: num(combo.preco_venda) };
   });
 }

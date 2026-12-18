@@ -62,10 +62,10 @@ test('#6 selo (A63): cada passo com o seu nome; vender mais baixa o preço com "
   assert.match(H.seloDoPasso('pagamento', e, V2.pilhaDoPreco, agora - 0.1).texto, /com a forma de pagamento\)$/);
   const mais = H.seloDoPasso('faturamento', e, V2.pilhaDoPreco, agora + 0.3);
   assert.equal(mais.sinal, -1);
-  assert.match(mais.texto, /\(−R\$\s0,30: com essas vendas, cada unidade paga uma parte menor do salário e das contas\)$/);
+  assert.match(mais.texto, /\(−R\$\s0,30 porque, com essas vendas, cada unidade paga uma parte menor do salário e das contas\)$/);
   // Tour 8 (A33): vender menos que a estimativa sobe o preço e o selo diz por quê.
   const menos = H.seloDoPasso('faturamento', e, V2.pilhaDoPreco, agora - 0.59);
-  assert.match(menos.texto, /\(\+R\$\s0,59: com essas vendas, cada unidade paga uma parte maior do salário e das contas\)$/);
+  assert.match(menos.texto, /\(\+R\$\s0,59 porque, com essas vendas, cada unidade paga uma parte maior do salário e das contas\)$/);
   assert.doesNotMatch(menos.texto, /com as vendas do mês/);
   assert.equal(H.seloDoPasso('passo_que_nao_existe', e, V2.pilhaDoPreco, 0), null);
 });

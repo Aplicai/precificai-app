@@ -42,7 +42,7 @@ function userAgent() {
   try { return (typeof navigator !== 'undefined' && navigator.userAgent) || ''; } catch { return ''; }
 }
 
-const AJUDA_IPHONE = 'Se não abriu, toque em ⋯ no canto de cima e em "Abrir no navegador externo". Lá, entre com o mesmo Google ou e-mail.';
+const AJUDA_IPHONE = 'Se não abriu, toque em ⋯ no canto de cima e em “Abrir no navegador externo”. Lá, entre com o mesmo Google ou e-mail.';
 
 /** Link de acesso de uso único para abrir o app já logado fora do Instagram. */
 async function pedirLinkAcesso() {

@@ -265,7 +265,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           setDeleteConfirmText('');
           Alert.alert(
             'Entre de novo para confirmar',
-            'Por segurança, para excluir a conta você precisa ter entrado há poucos minutos. Toque em "Sair agora", entre de novo com o Google e volte aqui em Configurações > Senha, plano e excluir conta.',
+            'Por segurança, para excluir a conta você precisa ter entrado há poucos minutos. Toque em “Sair agora”, entre de novo com o Google e volte aqui em Configurações > Senha, plano e excluir conta.',
             [
               { text: 'Agora não', style: 'cancel' },
               { text: 'Sair agora', onPress: () => { Promise.resolve(signOut && signOut()).catch(() => {}); } },

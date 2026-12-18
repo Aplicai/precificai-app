@@ -22,6 +22,7 @@ import {
   calcPrecoBase, calcCustoIngrediente, calcPrecoUnitarioEmbalagem, getTipoUnidade,
   calcDespesasFixasPercentual, calcMarkup, calcPrecoSugerido, parseDecimalBR, parseMoneyBR, roundMoney,
 } from './calculations';
+import { arredondarPrecoSugerido } from './breakeven';
 import { normTexto, capitalizar, acharReceita, nichoDoProduto, nichoDoSegmento } from './montarReceita';
 import { RECEITAS_SUGERIDAS } from '../data/receitasSugeridas';
 import {
@@ -832,7 +833,9 @@ export function pilhaDoPreco(estado) {
 
   const custo = cu.ingredientes + cu.embalagem;
   const precoExato = bloqueado ? 0 : calcPrecoSugerido(custo, markup, perdas);
-  const preco = Math.round(precoExato * 100) / 100; // como salvarPrecoMontado grava
+  // Teto no centavo (arredondarPrecoSugerido): o mesmo sugerido da ficha do
+  // produto e o que salvarPrecoMontado grava; nunca abaixo da meta.
+  const preco = arredondarPrecoSugerido(precoExato);
 
   const valores = {
     ingredientes: cu.ingredientes,

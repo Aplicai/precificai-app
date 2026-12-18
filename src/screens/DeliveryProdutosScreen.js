@@ -307,7 +307,7 @@ export default function DeliveryProdutosScreen() {
         setConfirmRemove(null);
         await undoDelete.requestDelete({
           id,
-          message: `Produto "${nome}" excluído`,
+          message: `Produto “${nome}” excluído`,
           commit: async () => {
             const db = await getDatabase();
             // Pai primeiro (itens têm ON DELETE CASCADE): o commit roda no

@@ -493,7 +493,7 @@ export default function ListaComprasScreen({ navigation }) {
       setToast({
         message: isIOSSafari()
           ? 'PDF gerado · use Compartilhar para Imprimir/Salvar'
-          : 'Abrindo a impressão · escolha "Salvar como PDF"',
+          : 'Abrindo a impressão · escolha “Salvar como PDF”',
         icon: 'printer',
       });
     } else {
