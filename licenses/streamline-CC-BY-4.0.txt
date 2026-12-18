@@ -1,0 +1,16 @@
+Ícones: Streamline (streamlinehq.com), CC BY 4.0
+Icons: Streamline (https://streamlinehq.com), licensed under CC BY 4.0
+
+Set used: Streamline Freehand (duotone), free edition.
+Source: https://github.com/webalys-hq/streamline-vectors (folder freehand/duotone)
+License: Creative Commons Attribution 4.0 International
+         https://creativecommons.org/licenses/by/4.0/
+
+Changes made: path coordinates re-rounded to 0.1 units; colors replaced at runtime
+(main color = the `color` prop, second color = brand yellow #e3b842 or a tint of `color`);
+icons renamed to the Feather-style names used in the app.
+Used in: src/components/IconStreamline.js, src/components/icons/streamlineData.js
+(entries whose key starts with "fh:").
+
+Entries whose key starts with "c:" in streamlineData.js were drawn in-house for
+Precificaí in a similar hand-drawn style and are not part of Streamline.

@@ -46,7 +46,6 @@ const FEATURES_ESSENCIAIS = [
   { icon: 'zap', label: 'Simulador de Impacto', desc: 'Disponível direto na Ficha Técnica do produto' },
   { icon: 'copy', label: 'Duplicar receitas e produtos', desc: 'Clone e adapte rapidamente' },
   { icon: 'download', label: 'Exportar listas em CSV', desc: 'Baixe seus cadastros em planilha' },
-  { icon: 'package', label: 'Kit de Início por segmento', desc: 'Modelos prontos para seu tipo de negócio' },
   { icon: 'cpu', label: 'Insights automáticos no Painel', desc: 'Dicas inteligentes baseadas nos seus dados' },
 ];
 
@@ -194,6 +193,9 @@ export default function SobreScreen() {
           <Text style={styles.linkText}>Política de Privacidade</Text>
           <Icon name="chevron-right" size={16} color={colors.disabled} />
         </TouchableOpacity>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 10 }}>
+          Ícones: Streamline (streamlinehq.com), licença CC BY 4.0, e desenhos próprios do Precificaí.
+        </Text>
       </View>
 
       {/* Legal */}
