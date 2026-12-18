@@ -2,7 +2,7 @@ import React, { createContext, useState, useEffect, useContext, useRef, useCallb
 import { AppState, Platform } from 'react-native';
 import { supabase } from '../config/supabase';
 import { isRecoveryIntent, clearRecoveryIntent } from '../utils/recoveryFlag';
-import { resetDatabase, getDatabase } from '../database/database';
+import { resetDatabase, getDatabase, resetDatabaseSeOutroUsuario } from '../database/database';
 import { captureException, addBreadcrumb, setUser as reportSetUser } from '../utils/errorReporter';
 import { getAttribution, trackRegistrationOnce, syncMarketingForUser, checkActivation, checkPrimeiroPreco, trackEvent, aoResponderCookies } from '../utils/marketing';
 import { subscribeDataChanged } from '../utils/dataSync';
@@ -233,6 +233,14 @@ export function AuthProvider({ children }) {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, s) => {
       addBreadcrumb({ category: 'auth', message: `auth event: ${_event}` });
+      // Outra conta entrou sem sair da anterior: o banco em cache gravaria com o
+      // user_id velho (RLS recusa). Zera o banco e o cache de consultas.
+      try {
+        if (s?.user?.id && resetDatabaseSeOutroUsuario(s.user.id)) {
+          const m = await import('../database/supabaseDb');
+          if (m.clearQueryCache) m.clearQueryCache();
+        }
+      } catch {}
       if (__DEV__ && typeof console !== 'undefined' && console.log) {
         console.log('[AuthContext] event:', _event, 'hasSession:', !!s);
       }

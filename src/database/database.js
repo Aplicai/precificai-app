@@ -34,3 +34,15 @@ export function resetDatabase() {
   db = null;
   cachedUserId = null;
 }
+
+// Rodada 4 (18/12/2026): trocar de conta sem sair (link mágico/Google com outra
+// sessão já aberta) deixava o banco em cache com o user_id da conta anterior;
+// as gravações iam com o user_id velho e o token novo, e o RLS recusava (42501,
+// que o app lia como "conta só leitura"). Chamado a cada evento de auth.
+export function resetDatabaseSeOutroUsuario(userId) {
+  if (db && cachedUserId && userId && cachedUserId !== userId) {
+    resetDatabase();
+    return true;
+  }
+  return false;
+}

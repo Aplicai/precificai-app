@@ -24,3 +24,12 @@ export function resetDatabase() {
   db = null;
   cachedUserId = null;
 }
+
+// Mesma API do nativo (a web já confere a sessão a cada getDatabase).
+export function resetDatabaseSeOutroUsuario(userId) {
+  if (db && cachedUserId && userId && cachedUserId !== userId) {
+    resetDatabase();
+    return true;
+  }
+  return false;
+}
