@@ -1119,6 +1119,7 @@ export default function EntradaScreen({ navigation, route }) {
         financeiroJaFeito: modo === 'proximo',
         sobrescrever: modo === 'completo',
         produtoId: itemC?.produtoId || null,
+        substituirReceita: !!itemC?.refazer,
         precoVenda: manter.precoManter,
         nome: itemC?.produtoId ? manter.nome || itemC.nome : null,
       });
@@ -2421,7 +2422,7 @@ export default function EntradaScreen({ navigation, route }) {
     const ajustarVendas = () => {
       semProgressoRef.current = true;
       const e2 = r.produtoId
-        ? { ...estado, _ui: { ...ui, itemCardapio: { id: null, produtoId: r.produtoId, pedido: estado.pedido || estado.produto, nome: r.nome || estado.produto, tamanho: null, preco: null, nicho: estado.nicho || null } } }
+        ? { ...estado, _ui: { ...ui, itemCardapio: { id: null, produtoId: r.produtoId, refazer: true, pedido: estado.pedido || estado.produto, nome: r.nome || estado.produto, tamanho: null, preco: null, nicho: estado.nicho || null } } }
         : estado;
       setResultado(null);
       setPrecoHoje(null);

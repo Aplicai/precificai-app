@@ -174,7 +174,7 @@ export async function lerEstadoFinanceiro(db) {
  * sem ele, o calculado. nome: nome final do produto (padrão: estado.produto).
  * @returns {Promise<{ produtoId, preco, precoGravado, ingredientesNovos }>} preco = o calculado
  */
-export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sobrescrever = false, produtoId = null, precoVenda = null, nome: nomeFinal = null } = {}) {
+export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sobrescrever = false, produtoId = null, substituirReceita = false, precoVenda = null, nome: nomeFinal = null } = {}) {
   const e = estado || {};
   const nome = String(nomeFinal || e.produto || '').trim();
   if (!nome) throw new Error('Diga o nome do produto');
@@ -203,6 +203,7 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     taxasPerc: cfg.despVarPerc,
     margemSeguranca: cfg.margemSeguranca,
     produtoId,
+    substituirReceita,
     precoVenda,
   }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
   return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos };

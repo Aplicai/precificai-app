@@ -283,7 +283,14 @@ export async function salvarPrecoMontado(db, entrada) {
     [linhas, ings, preps, embs].forEach(rowsOrThrow);
     anterior = linhas[0] || null;
     if (!anterior) throw new Error('Esse produto não existe mais. Volte para Produtos.');
-    if (ings.length || preps.length || embs.length) throw new Error('Esse produto já tem receita. Abra o produto para editar.');
+    if (ings.length || preps.length || embs.length) {
+      // Rodada 4: "Ajustar quanto vendo por mês" no resultado recalcula o MESMO
+      // produto que esta entrada acabou de gravar: troca a receita dele.
+      if (!entrada?.substituirReceita) throw new Error('Esse produto já tem receita. Abra o produto para editar.');
+      await db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]);
+      await db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]);
+      await db.runAsync('DELETE FROM produto_preparos WHERE produto_id = ?', [produtoExistente]);
+    }
   }
 
   await garantirFinanceiro(db, { vendaMes: parseValorBR(entrada.vendaMes), gastoMes: parseValorBR(entrada.gastoMes) });
