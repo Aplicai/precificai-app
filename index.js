@@ -220,7 +220,10 @@ try {
         } catch (_) { /* mantém o estilo da tela */ }
         return React.createElement(Original, {
           textBreakStrategy: 'simple',
-          maxFontSizeMultiplier: 1.3,
+          // Letra grande do sistema: acompanha até 1,5× (cobre "Grande" e
+          // "Muito grande" do Android). Acima disso a tela quebraria; botões
+          // já encolhem o rótulo sozinhos (adjustsFontSizeToFit).
+          maxFontSizeMultiplier: 1.5,
           ...props,
           style,
         });
