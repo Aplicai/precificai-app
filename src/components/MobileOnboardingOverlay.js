@@ -153,7 +153,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Ver passos do onboarding"
         >
-          <Text style={styles.bannerCtaText}>Ver</Text>
+          <Text style={styles.bannerCtaText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Ver</Text>
           <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
         </TouchableOpacity>
         <TouchableOpacity
@@ -217,7 +217,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             accessibilityRole="button"
           >
             <Icon name="arrow-left" size={14} color={colors.primary} />
-            <Text style={styles.secondaryBtnText}>Voltar</Text>
+            <Text style={styles.secondaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Voltar</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -226,7 +226,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             activeOpacity={0.7}
             accessibilityRole="button"
           >
-            <Text style={styles.secondaryBtnText}>Não mostrar mais</Text>
+            <Text style={styles.secondaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Não mostrar mais</Text>
           </TouchableOpacity>
         )}
 
@@ -237,7 +237,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             activeOpacity={0.85}
             accessibilityRole="button"
           >
-            <Text style={styles.primaryBtnText}>Próximo</Text>
+            <Text style={styles.primaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Próximo</Text>
             <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
           </TouchableOpacity>
         ) : (
@@ -248,7 +248,7 @@ export default function MobileOnboardingOverlay({ navigation }) {
             accessibilityRole="button"
             accessibilityLabel="Montar meu primeiro produto"
           >
-            <Text style={styles.primaryBtnText}>Montar meu primeiro produto</Text>
+            <Text style={styles.primaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Montar meu primeiro produto</Text>
             <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
           </TouchableOpacity>
         )}

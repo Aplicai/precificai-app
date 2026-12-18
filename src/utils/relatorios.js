@@ -3,7 +3,7 @@
  * Relatório de ingredientes e o PDF do relatório). Sem React, sem banco:
  * testado em __tests__/relatorios.test.mjs.
  */
-import { calcMarkup, calcPrecoSugerido, formatCurrency, formatNumberBR } from './calculations';
+import { calcMarkup, calcPrecoSugerido, formatCurrency, formatNumberBR, calcCustoIngrediente } from './calculations';
 import { isMarcaEstimada } from './insumoDisplay';
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -125,7 +125,14 @@ export function classificarIdadePrecos(insumos, historico, now = Date.now(), lim
   const desatualizados = [];
   const semHistorico = [];
   for (const i of insumos || []) {
-    const t = ultima[i.id];
+    // #9: sem linha em historico_precos, vale a data do próprio cadastro
+    // (updated_at/created_at). Antes quem acabou de cadastrar no onboarding via
+    // "6 ingredientes sem data de atualização", um falso alarme.
+    let t = ultima[i.id];
+    if (!t) {
+      const proprio = new Date(i?.updated_at || i?.created_at || '').getTime();
+      if (Number.isFinite(proprio)) t = proprio;
+    }
     if (!t) { semHistorico.push(i); continue; }
     const idadeDias = (now - t) / dia;
     if (idadeDias > limiteDias) desatualizados.push({ ...i, idadeDias });
@@ -215,4 +222,58 @@ export function aplicarCustoAtualPreparos(linhas, custos) {
     const c = custos.get(l.preparo_id);
     return c ? { ...l, custo_por_kg: c.custo_por_kg } : l;
   });
+}
+
+/**
+ * "De cada R$ 100 que você vende": reparte R$ 100 entre ingredientes, contas
+ * do mês, custos por venda e lucro a partir das frações (0..1). Arredonda em
+ * centavos pelo maior resto, então as quatro partes SEMPRE somam R$ 100,00
+ * (antes o bloco mostrava "de cada R$ 10" e o topo "de cada R$ 100").
+ * Lucro negativo (prejuízo) vira `lucro` negativo e as outras partes passam de
+ * R$ 100 na mesma medida.
+ */
+export function partesDeCem({ ingredientes = 0, fixas = 0, variaveis = 0 } = {}) {
+  const fr = [ingredientes, fixas, variaveis].map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0));
+  const custos = fr.map((f) => f * 10000);
+  const base = custos.map((c) => Math.floor(c));
+  const lucroExato = 10000 - custos.reduce((a, b) => a + b, 0);
+  let lucroCent = Math.floor(lucroExato);
+  // Centavos que faltam para fechar 10000 vão para as maiores frações.
+  let falta = 10000 - base.reduce((a, b) => a + b, 0) - lucroCent;
+  const restos = [...custos.map((c, i) => ({ i, r: c - base[i] })), { i: 3, r: lucroExato - lucroCent }]
+    .sort((a, b) => b.r - a.r);
+  for (let k = 0; falta > 0 && k < restos.length; k += 1, falta -= 1) {
+    if (restos[k].i === 3) lucroCent += 1; else base[restos[k].i] += 1;
+  }
+  return {
+    ingredientes: base[0] / 100,
+    fixas: base[1] / 100,
+    variaveis: base[2] / 100,
+    lucro: lucroCent / 100,
+  };
+}
+
+/**
+ * #9: "Ingredientes que mais pesam" pelo CUSTO dentro das receitas, não pelo
+ * R$/kg (o cravo a R$ 150/kg usado em 2 g aparecia na frente do leite
+ * condensado, que é mais da metade do custo do brigadeiro).
+ * `usos` = linhas de produto_ingredientes + preparo_ingredientes
+ * ({ materia_prima_id, quantidade_utilizada }). Devolve só quem é usado, com
+ * `custoNasReceitas` (R$) e `parte` (0..1 do total), do maior para o menor.
+ */
+export function rankingCustoNasReceitas(insumos, usos) {
+  const porId = {};
+  for (const i of insumos || []) porId[i.id] = i;
+  const soma = {};
+  for (const u of usos || []) {
+    const mp = porId[u?.materia_prima_id];
+    if (!mp) continue;
+    const c = calcCustoIngrediente(mp.preco_por_kg, u.quantidade_utilizada, mp.unidade_medida, mp.unidade_medida);
+    if (!(c > 0)) continue;
+    soma[mp.id] = (soma[mp.id] || 0) + c;
+  }
+  const total = Object.values(soma).reduce((a, b) => a + b, 0);
+  return Object.keys(soma)
+    .map((id) => ({ ...porId[id], custoNasReceitas: soma[id], parte: total > 0 ? soma[id] / total : 0 }))
+    .sort((a, b) => b.custoNasReceitas - a.custoNasReceitas);
 }

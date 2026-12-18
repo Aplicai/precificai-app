@@ -633,7 +633,7 @@ export default function DeliveryHubScreen({ navigation }) {
                     {precosPopupPlat?.nome}
                   </Text>
                   <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 }}>
-                    Cadastre quanto você cobra de cada produto nesta plataforma
+                    Coloque quanto você cobra de cada produto aqui
                   </Text>
                 </View>
                 <TouchableOpacity onPress={fecharPrecosPopup} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ padding: 6 }}>
@@ -662,11 +662,11 @@ export default function DeliveryHubScreen({ navigation }) {
                 {!precosEmCards && (
                   <View style={{ flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 6 }}>
                     <Text style={{ flex: 2, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5 }}>PRODUTO</Text>
-                    <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>BALCÃO</Text>
+                    <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>DIRETO</Text>
                     {/* "Mesmo lucro" (só leitura): preço nesta plataforma que rende o MESMO
                         lucro líquido R$ do balcão — mesma conta da Visão Geral e de
                         Preços do Delivery (calcPrecoMesmoLucroDoBalcao). */}
-                    <Text style={{ width: 90, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>MESMO LUCRO</Text>
+                    <Text style={{ width: 90, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>LUCRAR O MESMO</Text>
                     <Text style={{ width: 110, fontSize: 11, color: colors.primary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>QUANTO COBRO</Text>
                   </View>
                 )}
@@ -716,16 +716,16 @@ export default function DeliveryHubScreen({ navigation }) {
                         <Text style={{ fontSize: fonts.small, color: colors.text, fontFamily: fontFamily.semiBold }} numberOfLines={2}>{p.nome}</Text>
                         {custoNoDelivery != null && (
                           <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                            Custo no delivery {formatCurrency(custoNoDelivery)}
+                            Ingredientes e embalagem de entrega: {formatCurrency(custoNoDelivery)}
                           </Text>
                         )}
                         <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 8, gap: 8 }}>
                           <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Balcão</Text>
+                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Vendendo direto</Text>
                             <Text style={{ fontSize: fonts.small, color: colors.text }}>{formatCurrency(balcao)}</Text>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Mesmo lucro</Text>
+                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Para lucrar o mesmo</Text>
                             <Text style={{ fontSize: fonts.small, color: colors.text }}>{mesmoLucro != null ? formatCurrency(mesmoLucro) : '—'}</Text>
                           </View>
                           <View style={{ alignItems: 'flex-end' }}>
@@ -742,7 +742,7 @@ export default function DeliveryHubScreen({ navigation }) {
                         <Text style={{ fontSize: fonts.small, color: colors.text }} numberOfLines={2}>{p.nome}</Text>
                         {custoNoDelivery != null && (
                           <Text style={{ fontSize: 11, color: colors.textSecondary }} numberOfLines={1}>
-                            Custo no delivery {formatCurrency(custoNoDelivery)}
+                            Ingredientes e embalagem: {formatCurrency(custoNoDelivery)}
                           </Text>
                         )}
                       </View>
@@ -761,19 +761,19 @@ export default function DeliveryHubScreen({ navigation }) {
             {/* Footer com SALVAR + FECHAR */}
             <View style={{ flexDirection: 'row', padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, backgroundColor: colors.background }}>
               <TouchableOpacity
-                style={{ flex: 1, backgroundColor: '#fff', paddingVertical: 12, borderRadius: 8, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}
+                style={{ flex: 1, backgroundColor: '#fff', minHeight: 40, justifyContent: 'center', borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}
                 onPress={fecharPrecosPopup}
                 activeOpacity={0.7}
               >
-                <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.medium, fontSize: fonts.regular }}>Fechar</Text>
+                <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.medium, fontSize: 14 }} numberOfLines={1}>Fechar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={{ flex: 2, backgroundColor: colors.primary, paddingVertical: 12, borderRadius: 8, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
+                style={{ flex: 2, backgroundColor: colors.primary, minHeight: 44, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
                 onPress={fecharPrecosPopup}
                 activeOpacity={0.85}
               >
                 <Icon name="check" size={16} color="#fff" />
-                <Text style={{ color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.regular }}>Salvar todos e fechar</Text>
+                <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 15 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Salvar e fechar</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -174,4 +174,32 @@ if (typeof document !== 'undefined') {
   } catch (_) {}
 }
 
+// === TEXTO NO ANDROID (rodada 4, 18/12/2026) =====================
+// O Erick viu rótulos quebrando no meio da palavra ("Salvar alt/erações").
+// No Android: quebra de linha "simple" (a "highQuality" padrão reparte
+// palavras para equilibrar as linhas) e teto de 1,3× para a fonte do sistema
+// (com a fonte do celular no máximo, rótulos de botão não cabiam nem numa
+// palavra por linha). Ainda aumenta a letra para quem precisa. Props passadas
+// pela tela sempre ganham. React 19 ignora defaultProps em componente de
+// função, por isso o Text é embrulhado. Se o módulo não deixar trocar, segue
+// o padrão (nada quebra). Web e iOS não mudam.
+try {
+  const { Platform } = require('react-native');
+  if (Platform.OS === 'android') {
+    const React = require('react');
+    const mod = require('react-native/Libraries/Text/Text');
+    const Original = mod && mod.default;
+    if (typeof Original === 'function' && !Original.__padraoPrecificai) {
+      const TextoPadrao = (props) => React.createElement(Original, {
+        textBreakStrategy: 'simple',
+        maxFontSizeMultiplier: 1.3,
+        ...props,
+      });
+      TextoPadrao.displayName = 'Text';
+      TextoPadrao.__padraoPrecificai = true;
+      try { mod.default = TextoPadrao; } catch (_) { /* export somente leitura */ }
+    }
+  }
+} catch (_) { /* mantém o Text padrão */ }
+
 registerRootComponent(App);

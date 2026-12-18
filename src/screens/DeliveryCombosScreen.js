@@ -15,7 +15,7 @@ import EmptyState from '../components/EmptyState';
 import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
 import { buildContextoFinanceiro, embalagemDeliveryDoProduto, parseEmbalagensDelivery, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
@@ -1216,14 +1216,14 @@ export default function DeliveryCombosScreen() {
 
       {/* Combo list */}
       {isDesktop ? (
-        <ScrollView contentContainerStyle={[styles.list, { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}>
+        <ScrollView contentContainerStyle={[styles.list, { maxWidth: 1200, alignSelf: 'center', width: '100%', paddingHorizontal: spacing.md }]}>
           {loadError ? null : combosFiltrados.length === 0 ? (
             <EmptyState
               icon={busca.trim() ? 'search' : 'layers'}
               title={busca.trim() ? 'Nenhum combo encontrado' : 'Nenhum combo criado'}
               description={busca.trim()
                 ? `Não encontramos resultados para "${busca}".`
-                : 'Monte combos agrupando seus produtos com preço especial.'}
+                : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
               ctaLabel={!busca.trim() ? 'Criar primeiro combo' : undefined}
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
             />
@@ -1250,7 +1250,7 @@ export default function DeliveryCombosScreen() {
               title={busca.trim() ? 'Nenhum combo encontrado' : 'Nenhum combo criado'}
               description={busca.trim()
                 ? `Não encontramos resultados para "${busca}".`
-                : 'Monte combos agrupando seus produtos com preço especial.'}
+                : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
               ctaLabel={!busca.trim() ? 'Criar primeiro combo' : undefined}
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
             />
@@ -1259,8 +1259,8 @@ export default function DeliveryCombosScreen() {
         />
       )}
 
-      {/* FAB */}
-      <FAB onPress={abrirCriarCombo} label={isDesktop ? 'Novo Combo' : undefined} />
+      {/* FAB (rodada 4: some com a lista vazia; o "Criar primeiro combo" já está na tela) */}
+      {combos.length > 0 && <FAB onPress={abrirCriarCombo} label={isDesktop ? 'Novo combo' : undefined} />}
 
       {/* Delete confirmation */}
       <ConfirmDeleteModal
@@ -2045,7 +2045,7 @@ const styles = StyleSheet.create({
   },
 
   // List
-  list: { padding: spacing.md, paddingBottom: 80 },
+  list: { paddingTop: spacing.md, paddingBottom: 80 },
 
   // Combo row (MateriasPrimas pattern)
   // Sessão 28.8 — Cards de combo V2 (informativos com 4 métricas)
@@ -2053,7 +2053,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
     padding: spacing.md,
-    marginHorizontal: spacing.md,
+    marginHorizontal: layout.screenX,
     marginBottom: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
@@ -2462,8 +2462,12 @@ const styles = StyleSheet.create({
   },
   // Sessão 28.8 — body com 2 colunas desktop / vertical mobile
   // Sessão 28.53 — paddings alinhados ao EntityCreateModal
+  // #4 (Android): a folha só tem maxHeight (sem altura), então um ScrollView
+  // com flex: 1 colapsava para 0 no Yoga nativo e o "Novo combo" abria vazio.
+  // Sem flexGrow ele mede o conteúdo e só encolhe quando passa do maxHeight.
   modalBody: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
   },

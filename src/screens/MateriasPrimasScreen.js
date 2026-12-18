@@ -671,18 +671,11 @@ export default function MateriasPrimasScreen({ navigation }) {
           onPress: () => { setSoEstimados(false); setFiltroCategoria(null); },
         };
 
-  // P3-B Stats summary
+  // Rodada 4 (B30): saiu a faixa "Ingredientes / Médio por kg / Total compras".
+  // "Total compras" somava preços por kg de coisas diferentes e o "médio por
+  // kg" misturava kg, litro e unidade; nenhum dos dois dizia nada.
+  const statsList = [];
   const visibleItems = visibleSections.flatMap((s) => s.data);
-  const visCount = visibleItems.length;
-  const avgKg = visCount
-    ? visibleItems.reduce((acc, it) => acc + (Number(it.preco_por_kg) || 0), 0) / visCount
-    : 0;
-  const totalPago = visibleItems.reduce((acc, it) => acc + (Number(it.valor_pago) || 0), 0);
-  const statsList = visCount > 0 ? [
-    { icon: 'box', label: 'Ingredientes', value: String(visCount), color: colors.primary },
-    { icon: 'tag', label: 'Médio/kg', value: formatCurrency(avgKg), color: colors.accent || '#FFD37A' },
-    { icon: 'shopping-cart', label: 'Total compras', value: formatCurrency(totalPago), color: colors.success || '#1a8a4f' },
-  ] : [];
 
   const filtrosCategoria = (
     <ScrollView
@@ -1341,7 +1334,7 @@ const styles = StyleSheet.create({
   },
   filtrarBtnAtivo: { borderColor: colors.primary, backgroundColor: colors.primary + '0E' },
   filtrarTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.primary },
-  painelFiltros: { paddingTop: spacing.xs, gap: spacing.xs },
+  painelFiltros: { paddingTop: spacing.sm, paddingBottom: spacing.sm, gap: spacing.sm },
   painelLinha: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: layout.screenX },
   painelLink: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4,
@@ -1355,7 +1348,7 @@ const styles = StyleSheet.create({
     borderRadius: 16, backgroundColor: colors.primary + '14',
   },
   filtroAtivoTexto: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary, maxWidth: 200 },
-  rowPrecoUn: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
+  rowPrecoUn: { fontSize: 14, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
   // Filtros
   filtrosList: { paddingHorizontal: layout.screenX, gap: 2 },
   searchSortRow: {
@@ -1486,9 +1479,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary, marginTop: 1,
   },
 
+  // Rodada 4 (A101): preço em peso normal e "/kg" do mesmo tamanho, em cinza.
   rowPreco: {
-    fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700',
-    color: colors.primary,
+    fontSize: 14, fontFamily: fontFamily.medium, fontWeight: '500',
+    color: colors.text,
   },
 
 

@@ -55,7 +55,7 @@ export default function PlanoVencendoBanner() {
         accessibilityRole="button"
         accessibilityLabel="Renovar plano"
       >
-        <Text style={styles.btnText}>Renovar plano</Text>
+        <Text style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Renovar plano</Text>
       </TouchableOpacity>
       )}
       {/* App instalado: caminho neutro (sem preço nem link de pagamento). */}
@@ -67,7 +67,7 @@ export default function PlanoVencendoBanner() {
         accessibilityRole="button"
         accessibilityLabel={ROTULO_SUPORTE}
       >
-        <Text style={styles.btnNeutroText}>{ROTULO_SUPORTE}</Text>
+        <Text style={styles.btnNeutroText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ROTULO_SUPORTE}</Text>
       </TouchableOpacity>
       )}
 

@@ -1259,7 +1259,7 @@ const styles = StyleSheet.create({
     borderRadius: 16, backgroundColor: colors.primary + '14',
   },
   filtroAtivoTexto: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.primary, maxWidth: 200 },
-  rowPrecoUn: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
+  rowPrecoUn: { fontSize: 14, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
   // Filtros
   filtrosList: { paddingHorizontal: layout.screenX, gap: 2 },
   searchSortRow: {
@@ -1363,9 +1363,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary, marginTop: 1,
   },
 
+  // Rodada 4 (A101): preço em peso normal e "/kg" do mesmo tamanho, em cinza.
   rowPreco: {
-    fontSize: 14, fontFamily: fontFamily.bold, fontWeight: '700',
-    color: colors.primary,
+    fontSize: 14, fontFamily: fontFamily.medium, fontWeight: '500',
+    color: colors.text,
   },
 
 

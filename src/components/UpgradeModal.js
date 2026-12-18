@@ -127,7 +127,7 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
               accessibilityRole="button"
               accessibilityLabel="Entendi"
             >
-              <Text style={styles.btnPrimaryText}>Entendi</Text>
+              <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Entendi</Text>
             </Pressable>
           </ScrollView>
         </Pressable>
@@ -236,7 +236,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
             {!!message && <Text style={styles.message}>{message}</Text>}
 
             <View style={styles.benefitsCard}>
-              <Text style={styles.benefitsTitle}>O que você desbloqueia com o {planLabel}</Text>
+              <Text style={styles.benefitsTitle}>Depois dos 7 dias grátis, a assinatura mantém tudo liberado</Text>
               {benefits.map((b, i) => (
                 <View key={i} style={styles.benefitRow}>
                   <View style={styles.benefitCheck}>
@@ -305,7 +305,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
                 accessibilityRole="button"
               >
                 <Icon name="refresh-cw" size={16} color="#fff" />
-                <Text style={styles.btnPrimaryText}>Tentar de novo</Text>
+                <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tentar de novo</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -320,7 +320,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
                 ) : (
                   <>
                     <Icon name="zap" size={16} color="#fff" />
-                    <Text style={styles.btnPrimaryText}>{ctaLabel || `Assinar ${planLabel}`}</Text>
+                    <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel || `Assinar ${planLabel}`}</Text>
                   </>
                 )}
               </Pressable>
@@ -348,7 +348,7 @@ function UpgradeModalLoja({ visible, onClose, requiredPlan = 'pro', title, messa
             </View>
 
             <Pressable style={styles.btnSecondary} onPress={onClose} disabled={ocupado} accessibilityRole="button">
-              <Text style={styles.btnSecondaryText}>Agora não</Text>
+              <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Agora não</Text>
             </Pressable>
           </ScrollView>
         </Pressable>
@@ -458,7 +458,7 @@ function UpgradeModalVenda({
                   accessibilityLabel="Abrir pagamento"
                 >
                   <Icon name="external-link" size={16} color="#fff" />
-                  <Text style={styles.btnPrimaryText}>Abrir pagamento</Text>
+                  <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Abrir pagamento</Text>
                 </Pressable>
               )}
               <Pressable
@@ -479,11 +479,11 @@ function UpgradeModalVenda({
               </Pressable>
               {aguardando.aberto && (
                 <Pressable style={styles.btnSecondary} onPress={() => abrirNovaAba(aguardando.url)} accessibilityRole="button">
-                  <Text style={styles.btnSecondaryText}>Abrir o pagamento de novo</Text>
+                  <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Abrir o pagamento de novo</Text>
                 </Pressable>
               )}
               <Pressable style={styles.btnSecondary} onPress={onClose} accessibilityRole="button">
-                <Text style={styles.btnSecondaryText}>Fechar</Text>
+                <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Fechar</Text>
               </Pressable>
             </View>
           ) : (
@@ -504,7 +504,7 @@ function UpgradeModalVenda({
 
             {/* Vantagens */}
             <View style={styles.benefitsCard}>
-              <Text style={styles.benefitsTitle}>O que você desbloqueia com o {planLabel}</Text>
+              <Text style={styles.benefitsTitle}>Depois dos 7 dias grátis, a assinatura mantém tudo liberado</Text>
               {benefits.map((b, i) => (
                 <View key={i} style={styles.benefitRow}>
                   <View style={styles.benefitCheck}>
@@ -568,13 +568,13 @@ function UpgradeModalVenda({
               ) : (
                 <>
                   <Icon name="zap" size={16} color="#fff" />
-                  <Text style={styles.btnPrimaryText}>{ctaLabel || `Assinar ${planLabel}`}</Text>
+                  <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel || `Assinar ${planLabel}`}</Text>
                 </>
               )}
             </Pressable>
 
             <Pressable style={styles.btnSecondary} onPress={onClose} disabled={loading} accessibilityRole="button">
-              <Text style={styles.btnSecondaryText}>Agora não</Text>
+              <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Agora não</Text>
             </Pressable>
           </ScrollView>
           )}
@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
   },
   iconCircle: {
     width: 48,
-    height: 48,
+    height: 44,
     borderRadius: 24,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -803,8 +803,8 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: colors.primary,
     borderRadius: borderRadius.md,
-    paddingVertical: 15,
-    minHeight: 50,
+    paddingVertical: 11,
+    minHeight: 44,
     marginTop: spacing.md,
   },
   btnPrimaryText: {

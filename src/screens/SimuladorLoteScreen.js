@@ -18,7 +18,7 @@ import { SimulacaoProdutoContent } from './SimulacaoProdutoScreen';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import {
   formatCurrency, calcCustoIngrediente, calcCustoPreparo,
   getDivisorRendimento, safeNum, formatPercentBR,
@@ -226,7 +226,8 @@ export default function SimuladorLoteScreen() {
         // V1: usando o lucroPerc do FINANCEIRO (configuração)
         // Delivery usa o CUSTO NO DELIVERY (cmv + embalagem de delivery); o lucro
         // alvo (lucroLiqBalcaoReais) continua calculado com o cmv do balcão.
-        const sugFinanceiro = calcSugestaoDeliveryCompleta({ cmv: prod.cmvDelivery, plat, contexto });
+        // Bug 12/2026: contas do mês em R$ do balcão (precoBalcao), não % do preço do delivery.
+        const sugFinanceiro = calcSugestaoDeliveryCompleta({ cmv: prod.cmvDelivery, plat, contexto, precoBalcao: prod.precoVendaBalcao });
         // V2: preço delivery que rende o MESMO R$ de lucro líquido por venda que o balcão
         const sugMantemMargem = (prod.precoVendaBalcao > 0 && lucroLiqBalcaoReais > 0)
           ? calcPrecoMesmoLucroReais({
@@ -234,6 +235,7 @@ export default function SimuladorLoteScreen() {
               lucroAlvoReais: lucroLiqBalcaoReais,
               plat,
               contexto,
+              precoBalcao: prod.precoVendaBalcao,
             })
           : null;
         return { plat, sugFinanceiro, sugMantemMargem };
@@ -257,7 +259,7 @@ export default function SimuladorLoteScreen() {
         <Icon name="package" size={48} color={colors.disabled} />
         <Text style={styles.emptyTitle}>Nenhum produto cadastrado</Text>
         <Text style={styles.emptyDesc}>
-          Cadastre produtos primeiro para usar o simulador em lote. Você pode aplicar um Kit de Início pra começar mais rápido.
+          Cadastre um produto primeiro para ver quanto cobrar no delivery.
         </Text>
       </View>
     );
@@ -269,7 +271,7 @@ export default function SimuladorLoteScreen() {
         <Icon name="smartphone" size={48} color={colors.disabled} />
         <Text style={styles.emptyTitle}>Nenhuma plataforma ativa</Text>
         <Text style={styles.emptyDesc}>
-          Ative pelo menos uma plataforma de delivery para usar o simulador em lote.
+          Adicione o iFood ou outra plataforma na aba Plataformas para ver os preços aqui.
         </Text>
         <TouchableOpacity
           style={styles.btnPrimary}
@@ -311,129 +313,59 @@ export default function SimuladorLoteScreen() {
           style={styles.legendToggle}
         >
           <Icon name={legendaAberta ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
-          <Text style={styles.legendToggleText}>Como ler esta tabela</Text>
+          <Text style={styles.legendToggleText}>Como funciona</Text>
         </TouchableOpacity>
 
         {legendaAberta && (
           <View style={styles.legend}>
-            <View style={styles.legendGrid}>
-              <View style={styles.legendRow}>
-                <Icon name="info" size={11} color="#92400E" style={{ marginTop: 3 }} />
-                <Text style={styles.legendText}>
-                  <Text style={{ fontFamily: fontFamily.bold }}>Estratégia: </Text>
-                  nem todo produto precisa ter lucro alto no delivery. Itens com alta visibilidade (fotos atrativas, posição de destaque) podem ter margem menor pra atrair pedidos. Avalie a precificação como estratégia do negócio como um todo.
-                </Text>
-              </View>
-              <View style={styles.legendRow}>
-                <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-                <Text style={styles.legendText}>
-                  <Text style={{ fontFamily: fontFamily.bold }}>MEU PREÇO: </Text>
-                  quanto VOCÊ está cobrando hoje nesta plataforma. Se está vazio, toque pra cadastrar.
-                </Text>
-              </View>
-              <View style={styles.legendRow}>
-                <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
-                <Text style={styles.legendText}>
-                  <Text style={{ fontFamily: fontFamily.bold }}>MESMO LUCRO: </Text>
-                  preço delivery onde sobra exatamente o mesmo R$ de lucro líquido por venda que você tira hoje no balcão (depois de descontar custos fixos, impostos e a comissão da plataforma). Use quando o preço de balcão já está bem precificado.
-                </Text>
-              </View>
-              <View style={styles.legendRow}>
-                <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
-                <Text style={styles.legendText}>
-                  <Text style={{ fontFamily: fontFamily.bold }}>MÍNIMO: </Text>
-                  menor preço que ainda entrega a margem do Financeiro. Se ficar abaixo do balcão, use MESMO LUCRO como referência.
-                </Text>
-              </View>
-              <View style={styles.legendRow}>
-                <Icon name="package" size={11} color={colors.textSecondary} />
-                <Text style={styles.legendText}>
-                  Custo no delivery = ingredientes + embalagem de delivery do produto. É esse custo que entra em MESMO LUCRO e MÍNIMO.
-                </Text>
-              </View>
-              <View style={styles.legendRow}>
-                <Icon name="info" size={11} color={colors.textSecondary} />
-                <Text style={styles.legendText}>
-                  Toque em qualquer célula pra abrir simulação completa e cadastrar seu preço.
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.legendText}>
+              O preço "para lucrar o mesmo" é quanto cobrar na plataforma para sobrar o mesmo lucro em reais que você tem vendendo direto, já pagando a comissão dela e a embalagem de entrega.
+            </Text>
+            <Text style={[styles.legendText, { marginTop: 6 }]}>
+              Toque no produto para colocar o preço que você cobra lá e ver a conta inteira.
+            </Text>
           </View>
         )}
 
         {/* Sessão 28.23: layout MOBILE-FIRST — cards verticais por produto */}
         {isMobile ? (
           <View style={{ gap: 12 }}>
+            {/* Rodada 4 (B79): uma linha por produto e plataforma, com o preço
+                no balcão e o preço lá. Saíram custo, % e a "margem atual"
+                (era a sobra depois dos ingredientes, não o lucro). Tocar abre
+                a simulação daquele produto, por isso o chevron. */}
             {linhasCalculadas.map(linha => (
-              <View key={linha.prod.id} style={{ backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <Text style={{ flex: 1, fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>{linha.prod.nome}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-                  <View>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Custo dos ingredientes</Text>
-                    <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.medium }}>{formatCurrency(linha.prod.cmv)}</Text>
-                  </View>
-                  <View>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Custo no delivery</Text>
-                    <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.medium }}>{formatCurrency(linha.prod.cmvDelivery)}</Text>
-                  </View>
-                  <View>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>% do preço em ingredientes</Text>
-                    <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.medium }}>
-                      {linha.prod.precoVendaBalcao > 0
-                        ? formatPercentBR((linha.prod.cmv / linha.prod.precoVendaBalcao) * 100, 1)
-                        : '—'}
-                    </Text>
-                  </View>
-                  <View>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Preço balcão</Text>
-                    <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.medium }}>
-                      {linha.prod.precoVendaBalcao > 0 ? formatCurrency(linha.prod.precoVendaBalcao) : '—'}
-                    </Text>
-                  </View>
-                  <View>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Margem atual</Text>
-                    <Text style={{ fontSize: 13, color: colors.text, fontFamily: fontFamily.medium }}>{formatPercentBR(linha.margemBrutaBalcao * 100, 1)}</Text>
-                  </View>
-                </View>
-                {/* Cada plataforma: 1 linha com 3 colunas */}
-                {linha.plataformaCells.map(({ plat, sugFinanceiro, sugMantemMargem }) => {
+              <View key={linha.prod.id} style={styles.cardMobile}>
+                <Text style={styles.cardMobileNome} numberOfLines={2}>{linha.prod.nome}</Text>
+                <Text style={styles.cardMobileBalcao}>
+                  Vendendo direto: {linha.prod.precoVendaBalcao > 0 ? formatCurrency(linha.prod.precoVendaBalcao) : 'sem preço'}
+                </Text>
+                {linha.plataformaCells.map(({ plat, sugMantemMargem }) => {
                   const okMantem = sugMantemMargem?.validacao?.ok && Number.isFinite(sugMantemMargem?.preco) && sugMantemMargem.preco > 0;
-                  const okFin = sugFinanceiro?.validacao?.ok && Number.isFinite(sugFinanceiro?.preco) && sugFinanceiro.preco > 0;
                   const meuPreco = precosCadastrados[`${linha.prod.id}-${plat.id}`] || 0;
                   return (
                     <TouchableOpacity
                       key={plat.id}
                       onPress={() => abrirSimulacao(linha.prod.id, plat.id)}
                       activeOpacity={0.7}
-                      style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, marginTop: 8, alignItems: 'center', gap: 6 }}
+                      style={styles.cardMobileLinha}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${linha.prod.nome} no ${plat.plataforma}: abrir e mudar o preço`}
                     >
-                      <Text style={{ flex: 1, fontSize: 12, fontFamily: fontFamily.bold, color: colors.text }}>{plat.plataforma}</Text>
-                      <View style={{ alignItems: 'center', minWidth: 70 }}>
-                        <Text style={{ fontSize: 10, color: '#92400E', fontFamily: fontFamily.bold }}>MEU PREÇO</Text>
-                        <Text style={{ fontSize: 12, color: meuPreco > 0 ? '#92400E' : colors.disabled, fontFamily: fontFamily.medium }}>
-                          {meuPreco > 0 ? formatCurrency(meuPreco) : 'cadastrar'}
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.cardMobilePlat}>No {plat.plataforma}</Text>
+                        <Text style={styles.cardMobileSub}>
+                          {meuPreco > 0 ? `Você cobra ${formatCurrency(meuPreco)}` : 'Toque para colocar o seu preço'}
                         </Text>
                       </View>
-                      <View style={{ alignItems: 'center', minWidth: 70 }}>
-                        <Text style={{ fontSize: 10, color: colors.primary, fontFamily: fontFamily.bold }}>MESMO LUCRO</Text>
-                        <Text style={{ fontSize: 12, color: okMantem ? colors.primary : colors.disabled, fontFamily: fontFamily.medium }}>
-                          {okMantem ? formatCurrency(sugMantemMargem.preco) : '—'}
-                        </Text>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={styles.cardMobilePreco}>{okMantem ? formatCurrency(sugMantemMargem.preco) : '—'}</Text>
+                        <Text style={styles.cardMobileSub}>para lucrar o mesmo</Text>
                       </View>
-                      <View style={{ alignItems: 'center', minWidth: 70 }}>
-                        <Text style={{ fontSize: 10, color: colors.success, fontFamily: fontFamily.bold }}>MÍNIMO</Text>
-                        <Text style={{ fontSize: 12, color: corMinimo(okFin, sugFinanceiro, linha.prod.precoVendaBalcao), fontFamily: fontFamily.medium }}>
-                          {okFin ? `≥ ${formatCurrency(sugFinanceiro.preco)}` : '—'}
-                        </Text>
-                      </View>
+                      <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                     </TouchableOpacity>
                   );
                 })}
-                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 8, fontStyle: 'italic', textAlign: 'center' }}>
-                  Toque numa plataforma pra simular preço
-                </Text>
               </View>
             ))}
           </View>
@@ -673,8 +605,22 @@ export default function SimuladorLoteScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Rodada 4 (B79): cartão do celular, uma linha por plataforma.
+  cardMobile: {
+    backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: 16, paddingVertical: 12,
+  },
+  cardMobileNome: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  cardMobileBalcao: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
+  cardMobileLinha: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10, minHeight: 44,
+  },
+  cardMobilePlat: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  cardMobileSub: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  cardMobilePreco: { fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100 },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100 },
   header: { marginBottom: spacing.md },
   title: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 4 },
   subtitle: { fontSize: fonts.small, color: colors.textSecondary, lineHeight: 18 },

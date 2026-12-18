@@ -188,7 +188,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
               accessibilityRole="button"
               accessibilityLabel="Entendi, fechar"
             >
-              <Text style={styles.closeBtnText}>Entendi</Text>
+              <Text style={styles.closeBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Entendi</Text>
             </TouchableOpacity>
           </ScrollView>
         </Pressable>

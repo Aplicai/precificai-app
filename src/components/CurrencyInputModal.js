@@ -81,7 +81,7 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
           </View>
           <View style={styles.actions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={onCancel} activeOpacity={0.7}>
-              <Text style={styles.cancelText}>Cancelar</Text>
+              <Text style={styles.cancelText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.confirmBtn, saving && { opacity: 0.6 }]} onPress={handleConfirm} activeOpacity={0.7} disabled={saving}>
               {saving ? (
@@ -89,7 +89,7 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
               ) : (
                 <>
                   <Icon name="check" size={18} color="#fff" />
-                  <Text style={styles.confirmText}>OK</Text>
+                  <Text style={styles.confirmText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>OK</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: colors.primary + '40',
     borderTopLeftRadius: borderRadius.sm, borderBottomLeftRadius: borderRadius.sm,
     borderRightWidth: 0,
-    height: 48, paddingHorizontal: spacing.sm + 2,
+    height: 44, paddingHorizontal: spacing.sm + 2,
     justifyContent: 'center', alignItems: 'center',
   },
   prefixText: {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: colors.primary + '40',
     borderTopRightRadius: borderRadius.sm, borderBottomRightRadius: borderRadius.sm,
     borderLeftWidth: 0,
-    height: 48, paddingHorizontal: spacing.sm + 2,
+    height: 44, paddingHorizontal: spacing.sm + 2,
     justifyContent: 'center', alignItems: 'center',
   },
   suffixText: {
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 48,
+    height: 44,
     backgroundColor: colors.inputBg,
     borderWidth: 1.5, borderColor: colors.primary + '40',
     borderRadius: borderRadius.sm,

@@ -157,7 +157,7 @@ export default function InstalarAppHost() {
       </View>
       {acao ? (
         <TouchableOpacity style={styles.botao} onPress={acao} accessibilityRole="button" accessibilityLabel="Instalar o app">
-          <Text style={styles.botaoTexto}>Instalar</Text>
+          <Text style={styles.botaoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Instalar</Text>
         </TouchableOpacity>
       ) : null}
       <TouchableOpacity onPress={fechar} style={styles.fechar} accessibilityRole="button" accessibilityLabel="Fechar aviso" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>

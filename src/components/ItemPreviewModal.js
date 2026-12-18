@@ -106,12 +106,12 @@ export default function ItemPreviewModal({
           {/* Actions */}
           <View style={styles.actions}>
             <TouchableOpacity style={styles.btnSecondary} onPress={onClose}>
-              <Text style={styles.btnSecondaryText}>Fechar</Text>
+              <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Fechar</Text>
             </TouchableOpacity>
             {onEdit ? (
               <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: iconColor }]} onPress={onEdit}>
                 <Icon name="edit-2" size={14} color="#fff" style={{ marginRight: 6 }} />
-                <Text style={styles.btnPrimaryText}>Editar</Text>
+                <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Editar</Text>
               </TouchableOpacity>
             ) : null}
           </View>

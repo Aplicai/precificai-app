@@ -17,10 +17,10 @@ import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, formatPercentBR } from '../utils/calculations';
 import { isMarcaEstimada, formatInsumoNome } from '../utils/insumoDisplay';
-import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria } from '../utils/relatorios';
+import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCustoNasReceitas } from '../utils/relatorios';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
@@ -99,6 +99,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
   const [insumos, setInsumos] = useState([]);
   const [categoriaStats, setCategoriaStats] = useState([]);
   const [historico, setHistorico] = useState([]);
+  const [usos, setUsos] = useState([]);
 
   // Sessão 28.42: dedup — guarda timestamp do último carregar() pra evitar
   // re-fetch redundante. Antes useFocusEffect + addListener('focus') +
@@ -161,6 +162,17 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
         db.getAllAsync('SELECT * FROM categorias_insumos ORDER BY nome'),
       ]);
       setInsumos(mps || []);
+
+      // #9: quanto cada ingrediente pesa nas receitas (produtos + receitas base).
+      try {
+        const [pi, pri] = await Promise.all([
+          db.getAllAsync('SELECT materia_prima_id, quantidade_utilizada FROM produto_ingredientes'),
+          db.getAllAsync('SELECT materia_prima_id, quantidade_utilizada FROM preparo_ingredientes'),
+        ]);
+        setUsos([...(Array.isArray(pi) ? pi : []), ...(Array.isArray(pri) ? pri : [])]);
+      } catch (e) {
+        setUsos([]);
+      }
 
       // Stats por categoria (sem itens do kit; categoria sem nenhum item com
       // preço não aparece, antes listava "0 insumos" com R$ 0,00).
@@ -244,10 +256,8 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
     });
     variacoes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 
-    // Top 5 mais caros (por preço/kg pra comparação justa) e mais baratos
-    const top5Caros = [...comPreco]
-      .sort((a, b) => safe(b.preco_por_kg) - safe(a.preco_por_kg))
-      .slice(0, 5);
+    // #9: os que mais pesam no custo das receitas (não o maior R$/kg).
+    const top5Caros = rankingCustoNasReceitas(insumos, usos).slice(0, 5);
     const top5Baratos = [...comPreco]
       .sort((a, b) => safe(a.preco_por_kg) - safe(b.preco_por_kg))
       .slice(0, 5);
@@ -280,7 +290,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
       kitOnlyCount: aindaEstimadoKit.length,
       kitOnly: aindaEstimadoKit.slice(0, 10),
     };
-  }, [insumos, historico, categoriaStats]);
+  }, [insumos, historico, categoriaStats, usos]);
 
   // Resumo do topo: soma das pendências da seção "Precisa de atenção".
   const pendencias = (insights.semPrecoCount || 0) + (insights.desatualizadosCount || 0)
@@ -369,44 +379,24 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
               title="Números do cadastro"
               recolhivel
             >
+              {/* Rodada 4 (B49): três números que a pessoa entende de cara.
+                  Saíram "custo médio por kg/un" (misturava kg com unidade) e
+                  "categoria mais cara". */}
               <View style={styles.kpiGrid}>
                 <View style={styles.kpiTile}>
                   <Text style={styles.kpiTileLabel}>Cadastrados</Text>
                   <Text style={styles.kpiTileValue}>{insights.totalCadastrados}</Text>
-                  <Text style={styles.kpiTileSub}>{insights.comSeuPrecoCount} com o seu preço</Text>
+                  <Text style={styles.kpiTileSub}>{insights.comSeuPrecoCount} com preço</Text>
                 </View>
                 <View style={[styles.kpiTile, insights.semSeuPrecoCount > 0 && styles.kpiTileError]}>
-                  <Text style={styles.kpiTileLabel}>Sem o seu preço</Text>
+                  <Text style={styles.kpiTileLabel}>Sem preço</Text>
                   <Text style={[styles.kpiTileValue, insights.semSeuPrecoCount > 0 && { color: colors.error }]}>{insights.semSeuPrecoCount}</Text>
-                  <Text style={styles.kpiTileSub}>de {insights.totalCadastrados} cadastrados</Text>
+                  <Text style={styles.kpiTileSub}>ficam fora da conta</Text>
                 </View>
                 <View style={[styles.kpiTile, insights.desatualizadosCount > 0 && styles.kpiTileWarn]}>
-                  <Text style={styles.kpiTileLabel}>Desatualizados</Text>
+                  <Text style={styles.kpiTileLabel}>Preço antigo</Text>
                   <Text style={[styles.kpiTileValue, insights.desatualizadosCount > 0 && { color: colors.warning }]}>{insights.desatualizadosCount}</Text>
-                  <Text style={styles.kpiTileSub}>
-                    {insights.semHistoricoCount > 0
-                      ? `mais de 60 dias (+${insights.semHistoricoCount} sem data)`
-                      : 'mais de 60 dias'}
-                  </Text>
-                </View>
-                <View style={styles.kpiTile}>
-                  <Text style={styles.kpiTileLabel}>Custo médio</Text>
-                  <Text style={styles.kpiTileValue}>{formatCurrency(insights.custoMedio)}</Text>
-                  <Text style={styles.kpiTileSub}>por kg/un</Text>
-                </View>
-                <View style={styles.kpiTile}>
-                  <Text style={styles.kpiTileLabel}>Categoria mais cara</Text>
-                  <Text style={[styles.kpiTileValue, { fontSize: fonts.regular }]} numberOfLines={1}>
-                    {insights.catMaisCara?.nome || '-'}
-                  </Text>
-                  <Text style={styles.kpiTileSub}>
-                    {insights.catMaisCara ? formatCurrency(insights.catMaisCara.media) : '-'}
-                  </Text>
-                </View>
-                <View style={[styles.kpiTile, insights.variacoesCount > 0 && styles.kpiTileInfo]}>
-                  <Text style={styles.kpiTileLabel}>Preço mudou 5% ou mais</Text>
-                  <Text style={[styles.kpiTileValue, insights.variacoesCount > 0 && { color: colors.info }]}>{insights.variacoesCount}</Text>
-                  <Text style={styles.kpiTileSub}>preço alterado</Text>
+                  <Text style={styles.kpiTileSub}>mais de 60 dias</Text>
                 </View>
               </View>
             </SectionBlock>
@@ -423,10 +413,10 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                     <View style={styles.alertPanelHead}>
                       <Icon name="info" size={16} color={colors.warning} />
                       <Text style={[styles.alertPanelTitle, { color: colors.warning }]}>
-                        Preços ainda do Kit de Início ({insights.kitOnlyCount})
+                        Preço estimado, troque pelo seu ({insights.kitOnlyCount})
                       </Text>
                     </View>
-                    <Text style={styles.alertPanelDesc}>Troque pelo preço que você paga.</Text>
+                    <Text style={styles.alertPanelDesc}>Coloque o preço que você paga de verdade.</Text>
                     {insights.kitOnly.map((i, idx) => (
                       <TouchableOpacity
                         key={i.id || idx}
@@ -559,11 +549,12 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             )}
 
             {/* ─────────── OPORTUNIDADES DE CUSTO ─────────── */}
+            {/* #9: ordem pelo quanto o ingrediente pesa no custo das receitas. */}
             {insights.top5Caros.length > 0 && (
               <SectionBlock
                 icon="dollar-sign"
                 color={colors.success}
-                title="Ingredientes mais caros"
+                title="Os que mais pesam no custo"
                 subtitle="Vale pesquisar outro fornecedor"
                 recolhivel
               >
@@ -573,12 +564,12 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
                     style={styles.listRow}
                     onPress={() => abrirInsumo(i.id)}
                   >
-                    <View style={[styles.rankBadge, { backgroundColor: colors.error + '18' }]}>
-                      <Text style={[styles.rankBadgeText, { color: colors.error }]}>{idx + 1}</Text>
+                    <View style={[styles.rankBadge, { backgroundColor: colors.primary + '14' }]}>
+                      <Text style={[styles.rankBadgeText, { color: colors.primary }]}>{idx + 1}</Text>
                     </View>
                     <Text style={[styles.listRowNome, { flex: 1 }]} numberOfLines={1}>{i.nome}</Text>
-                    <Text style={[styles.listRowValor, { color: colors.error, fontFamily: fontFamily.bold }]}>
-                      {formatCurrency(safe(i.preco_por_kg))}/kg
+                    <Text style={[styles.listRowValor, { color: colors.text }]}>
+                      {formatPercentBR(i.parte * 100, 0)} do custo
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -586,7 +577,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             )}
 
             {/* ─────────── ANÁLISE POR CATEGORIA ─────────── */}
-            {categoriaStats.length > 0 && (
+            {categoriaStats.filter(c => c.nome !== 'Sem categoria').length > 0 && (
               <SectionBlock
                 icon="pie-chart"
                 color={colors.primary}
@@ -671,7 +662,7 @@ const sectionBlockStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, maxWidth: 960, alignSelf: 'center', width: '100%' },
+  content: { paddingHorizontal: layout.screenX, paddingVertical: spacing.md, maxWidth: 960, alignSelf: 'center', width: '100%' },
   header: { marginBottom: spacing.md },
   title: { fontSize: fonts.title, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: 4 },
   resumo: {
@@ -715,7 +706,7 @@ const styles = StyleSheet.create({
   },
   kpiTile: {
     // 3 colunas em linhas: width = (100% - 2*gap) / 3 ≈ 32%; flexBasis garante quebra
-    flexGrow: 1, flexShrink: 1, flexBasis: '30%', minWidth: 100,
+    flexGrow: 1, flexShrink: 1, flexBasis: '30%', minWidth: 72,
     // UX 16/12/2026: número solto, sem caixa dentro da caixa; a cor do valor já sinaliza.
     paddingVertical: spacing.sm,
     alignItems: 'flex-start',

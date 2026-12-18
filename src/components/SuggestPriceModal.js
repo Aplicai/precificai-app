@@ -83,7 +83,7 @@ export default function SuggestPriceModal({
               <Text style={styles.errorText}>{error}</Text>
               <TouchableOpacity style={styles.retryBtn} onPress={onRetry} activeOpacity={0.8}>
                 <Icon name="refresh-cw" size={16} color="#fff" />
-                <Text style={styles.retryText}>Tentar de novo</Text>
+                <Text style={styles.retryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tentar de novo</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -97,7 +97,7 @@ export default function SuggestPriceModal({
               </Text>
               <TouchableOpacity style={styles.retryBtn} onPress={onClose} activeOpacity={0.8}>
                 <Icon name="settings" size={16} color="#fff" />
-                <Text style={styles.retryText}>Revisar configuração</Text>
+                <Text style={styles.retryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Revisar configuração</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   actionsRow: { gap: spacing.sm, marginTop: spacing.sm },
   applyBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: colors.primary, paddingVertical: 14,
+    backgroundColor: colors.primary, paddingVertical: 11,
     borderRadius: borderRadius.md,
   },
   applyText: { color: '#fff', fontFamily: fontFamily.bold, fontWeight: '700', fontSize: fonts.regular },

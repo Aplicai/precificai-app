@@ -24,14 +24,14 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Icon name={icon} size={40} color={colors.primary} />
+        <Icon name={icon} size={28} color={colors.primary} />
       </View>
       <Text style={styles.title}>{title || 'Nenhum item'}</Text>
       {description && <Text style={styles.description}>{description}</Text>}
       {ctaLabel && onPress && (
         <TouchableOpacity style={styles.cta} activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={ctaLabel}>
           {ctaIcon ? <Icon name={ctaIcon} size={16} color="#fff" style={{ marginRight: 6 }} /> : null}
-          <Text style={styles.ctaText}>{ctaLabel}</Text>
+          <Text style={styles.ctaText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -42,13 +42,14 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xl * 2,
+    paddingVertical: spacing.xl + spacing.md,
     paddingHorizontal: spacing.lg,
   },
+  // Rodada 4: ícone ilustrativo menor (círculo 72 → 56, ícone 40 → 28).
   iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.surfaceTint,
     alignItems: 'center',
     justifyContent: 'center',
@@ -77,12 +78,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
+    borderRadius: 12,
     minHeight: 44,
-    paddingVertical: spacing.sm + 2,
+    maxWidth: '100%',
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
   ctaText: {
+    flexShrink: 1,
     color: '#fff',
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',

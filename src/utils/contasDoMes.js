@@ -1,0 +1,64 @@
+/**
+ * contasDoMes — lista do Financeiro > "Custos do mês" (rodada 4, B53).
+ *
+ * Em vez de ~45 chips de sugestão, a tela já mostra as contas que um negócio
+ * de alimentação costuma ter, cada uma com R$ 0,00; a pessoa preenche só as
+ * que tem e usa "Adicionar outra conta" para o resto. Puro, testado em
+ * __tests__/contasDoMes.test.mjs.
+ *
+ * Cada conta comum casa com uma linha já gravada em `despesas_fixas` pelo
+ * nome (o onboarding grava "Seu salário", "Energia", "Gás"...). O que não casa
+ * com nenhuma aparece embaixo, como "outras contas".
+ */
+import { normTexto } from './montarReceita';
+
+export const CONTAS_COMUNS = [
+  { chave: 'salario', rotulo: 'Seu salário', re: /^salario$|seu salario|meu salario|salario (da|do) (dona|dono|propriet)|pro ?labore|retirada/ },
+  { chave: 'aluguel', rotulo: 'Aluguel', re: /aluguel|condominio/ },
+  { chave: 'energia', rotulo: 'Energia', re: /energia|\bluz\b/ },
+  { chave: 'agua', rotulo: 'Água', re: /\bagua\b/ },
+  { chave: 'gas', rotulo: 'Gás', re: /\bgas\b|botijao/ },
+  { chave: 'internet', rotulo: 'Internet e telefone', re: /internet|telefone|celular|wi ?fi/ },
+  { chave: 'ajudante', rotulo: 'Funcionário ou ajudante', re: /funcionari|ajudante|auxiliar|salarios|clt|freelancer|diarista/ },
+  { chave: 'contador', rotulo: 'Contador', re: /contador|contabil/ },
+  { chave: 'sistema', rotulo: 'Sistema ou aplicativo', re: /sistema|software|aplicativo|\bapp\b|assinatura/ },
+  { chave: 'marketing', rotulo: 'Marketing e Instagram', re: /marketing|instagram|anuncio|publicidade|propaganda/ },
+  { chave: 'manutencao', rotulo: 'Manutenção dos equipamentos', re: /manutencao|conserto/ },
+  { chave: 'transporte', rotulo: 'Transporte e combustível', re: /transporte|combustivel|gasolina|uber|frete/ },
+  { chave: 'limpeza', rotulo: 'Limpeza', re: /limpeza|dedetiza/ },
+];
+
+/**
+ * Junta as contas comuns com o que está gravado.
+ * Devolve { comuns: [{ chave, rotulo, despesa|null, valor }], outras: [despesa] }.
+ * Cada despesa casa com a primeira conta comum livre que bate com o nome.
+ */
+export function montarContasDoMes(despesas) {
+  const usadas = new Set();
+  const comuns = CONTAS_COMUNS.map((c) => {
+    const d = (despesas || []).find((x) => !usadas.has(x) && c.re.test(normTexto(x?.descricao)));
+    if (d) usadas.add(d);
+    const v = Number(d?.valor);
+    return { chave: c.chave, rotulo: c.rotulo, despesa: d || null, valor: Number.isFinite(v) ? v : 0 };
+  });
+  const outras = (despesas || []).filter((d) => !usadas.has(d));
+  return { comuns, outras };
+}
+
+export const OUTROS_CUSTOS_POR_VENDA = [
+  { chave: 'comissao', rotulo: 'Comissão de vendedor', re: /comissao|vendedor|revendedor/ },
+  { chave: 'marketplace', rotulo: 'Taxa de aplicativo de entrega', re: /marketplace|ifood|i food|rappi|aiqfome|99 ?food|plataforma|delivery/ },
+  { chave: 'antecipacao', rotulo: 'Antecipação do cartão', re: /antecipa/ },
+];
+
+/** Mesma ideia para "Outros custos por venda" (percentuais). */
+export function montarOutrosCustosPorVenda(despesas) {
+  const usadas = new Set();
+  const comuns = OUTROS_CUSTOS_POR_VENDA.map((c) => {
+    const d = (despesas || []).find((x) => !usadas.has(x) && c.re.test(normTexto(x?.descricao)));
+    if (d) usadas.add(d);
+    const v = Number(d?.percentual);
+    return { chave: c.chave, rotulo: c.rotulo, despesa: d || null, percentual: Number.isFinite(v) ? v : 0 };
+  });
+  return { comuns, outras: (despesas || []).filter((d) => !usadas.has(d)) };
+}

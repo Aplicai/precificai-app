@@ -63,7 +63,7 @@ export const authStyles = StyleSheet.create({
     backgroundColor: '#fff', borderRadius: borderRadius.xl,
     paddingHorizontal: spacing.lg, paddingTop: 28, paddingBottom: spacing.lg,
   },
-  titulo: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  titulo: { fontSize: 22, lineHeight: 28, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, textAlign: 'center' },
   subtitulo: { fontSize: 15, lineHeight: 22, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: 6 },
   label: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginBottom: 8, marginTop: 18 },
   // Termos dentro do quadro, sempre legíveis (antes cinza-claro #B0BEC5).

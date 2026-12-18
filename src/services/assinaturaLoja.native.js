@@ -17,7 +17,7 @@
 import { Linking, Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { supabase } from '../config/supabase';
-import { planosDaOferta, lerErroDaLoja, urlAssinaturasPlay } from '../utils/lojaRegras';
+import { planosDaOferta, lerErroDaLoja, urlAssinaturasPlay, erroAoCarregarPlanos } from '../utils/lojaRegras';
 
 export const ENTITLEMENT_PRO = 'pro';
 
@@ -34,7 +34,7 @@ export function lojaConfigurada() {
 
 /** Configura (1x) e garante que o RevenueCat está no usuário logado. */
 async function prepararLoja() {
-  if (!lojaConfigurada()) return { ok: false, erro: 'A assinatura pela Google Play ainda não está disponível.' };
+  if (!lojaConfigurada()) return { ok: false, erro: 'A assinatura funciona no app baixado da Play Store.' };
   const { data: { session } } = await supabase.auth.getSession();
   const uid = session?.user?.id || null;
   if (!uid) return { ok: false, erro: 'Entre na sua conta para assinar.' };
@@ -49,7 +49,7 @@ async function prepararLoja() {
     }
     return { ok: true, uid };
   } catch (e) {
-    return { ok: false, erro: 'Não foi possível falar com a Google Play agora. Tente de novo.' };
+    return { ok: false, erro: erroAoCarregarPlanos(e) };
   }
 }
 
@@ -61,11 +61,11 @@ export async function buscarPlanosDaLoja() {
     const ofertas = await Purchases.getOfferings();
     const planos = planosDaOferta(ofertas?.current?.availablePackages);
     if (!planos.mensal && !planos.anual) {
-      return { ok: false, erro: 'Os planos não carregaram. Confira a internet e tente de novo.' };
+      return { ok: false, erro: erroAoCarregarPlanos(null) };
     }
     return { ok: true, ...planos };
   } catch (e) {
-    return { ok: false, erro: lerErroDaLoja(e).mensagem };
+    return { ok: false, erro: erroAoCarregarPlanos(e) };
   }
 }
 

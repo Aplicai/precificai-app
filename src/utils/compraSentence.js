@@ -49,13 +49,16 @@ export function sufixoPrecoBase(unidade) {
 }
 
 /**
- * Frase de resultado pra leigo: "Isso dá R$ 5,00 por kg".
+ * Frase de resultado pra leigo: "R$ 5,00 o kg".
  * precoBase inválido/<= 0 → '' (quem chama decide o que mostrar).
  */
 export function fraseCustoResultado(precoBase, unidade) {
   const n = Number(precoBase);
   if (!Number.isFinite(n) || n <= 0) return '';
-  return `Isso dá ${formatCurrency(n)} ${sufixoPrecoBase(unidade)}`;
+  // Rodada 4: "R$ 18,99 o kg" (o Erick achou o "Isso dá ... por kg" estranho).
+  const tipo = getTipoUnidade(unidade);
+  const fim = tipo === 'peso' ? 'o kg' : tipo === 'volume' ? 'o litro' : 'cada unidade';
+  return `${formatCurrency(n)} ${fim}`;
 }
 
 /**

@@ -25,7 +25,7 @@ export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirComp
         accessibilityLabel={a11yBotao || rotuloBotao}
       >
         <Icon name="external-link" size={16} color="#fff" />
-        <Text style={styles.btnText}>{rotuloBotao}</Text>
+        <Text style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{rotuloBotao}</Text>
       </TouchableOpacity>
       {!!rodape && <Text style={styles.footer}>{rodape}</Text>}
     </View>
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, fontSize: fonts.regular, color: colors.text, lineHeight: 21 },
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: colors.primary, borderRadius: borderRadius.md, paddingVertical: 14, marginTop: spacing.md,
+    backgroundColor: colors.primary, borderRadius: borderRadius.md, paddingVertical: 11, minHeight: 44, justifyContent: 'center', marginTop: spacing.md,
   },
   btnText: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700' },
   footer: { fontSize: fonts.small, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.md },

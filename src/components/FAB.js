@@ -19,7 +19,7 @@ export default function FAB({ onPress, iconName = 'plus', size, label, accessibi
   const fabSize = size != null ? size : (isCompact ? 48 : 56);
   const iconSize = isCompact ? 20 : 24;
   const expandedPadH = isCompact ? 16 : 20;
-  const expandedPadV = isCompact ? 10 : 14;
+  const expandedPadV = 10; // rodada 4: botão com rótulo fica com ~44 de altura
   if (label) {
     return (
       <TouchableOpacity
@@ -30,7 +30,7 @@ export default function FAB({ onPress, iconName = 'plus', size, label, accessibi
         accessibilityLabel={a11yLabel}
       >
         <Icon name={iconName} size={isCompact ? 18 : 20} color={colors.textLight} />
-        <Text style={styles.fabLabel}>{label}</Text>
+        <Text style={styles.fabLabel} numberOfLines={1}>{label}</Text>
       </TouchableOpacity>
     );
   }
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   },
   fabLabel: {
     color: colors.textLight,
-    fontSize: fonts.regular,
+    fontSize: 15,
     fontWeight: '600',
     fontFamily: fontFamily.semiBold,
   },

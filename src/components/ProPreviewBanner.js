@@ -56,7 +56,7 @@ export default function ProPreviewBanner({ feature, tela, acao, style }) {
         accessibilityRole="button"
         accessibilityLabel={`Assinar o plano ${planLabel}`}
       >
-        <Text style={styles.btnText}>Assinar</Text>
+        <Text style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Assinar</Text>
       </TouchableOpacity>
 
       <UpgradeModal

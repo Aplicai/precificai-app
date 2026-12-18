@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { colors, spacing, fonts, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 
 /**
@@ -43,14 +43,16 @@ export default function InputField({
   onFocus,
   testID,
 }) {
-  const { isCompact, inputHeight } = useListDensity();
-  const labelMarginBottom = isCompact ? 4 : 6;
-  const inputPaddingVertical = isCompact ? 8 : 12;
+  const { isCompact } = useListDensity();
+  const labelMarginBottom = isCompact ? 6 : 8;
+  // Rodada 4 (18/12): campo com 44 de altura e fonte 15 em qualquer densidade.
+  const inputHeight = compact.inputHeight;
+  const inputPaddingVertical = 8;
   return (
     <View style={[styles.container, style]}>
       {label && (
         <View style={[styles.labelRow, { marginBottom: labelMarginBottom }]}>
-          <Text style={[styles.label, error && { color: colors.error }]}>{label}</Text>
+          <Text style={[styles.label, error && { color: colors.error }]} numberOfLines={2}>{label}</Text>
           {rightLabel}
         </View>
       )}
@@ -88,7 +90,7 @@ export default function InputField({
           onFocus={onFocus}
           testID={testID}
         />
-        {suffix && <Text style={styles.suffix}>{suffix}</Text>}
+        {suffix && <Text style={styles.suffix} numberOfLines={1}>{suffix}</Text>}
       </View>
       {error && errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
     </View>
@@ -105,7 +107,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   label: {
+    flexShrink: 1,
     fontSize: fonts.small,
+    lineHeight: 20,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -122,9 +126,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: borderRadius.sm,
-    paddingHorizontal: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.sm, // mantém vertical mais compacto, minHeight garante 44pt
-    fontSize: fonts.regular,
+    fontSize: compact.inputFont,
     color: colors.text,
   },
   inputDisabled: {
@@ -138,9 +142,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: borderRadius.sm,
     borderBottomLeftRadius: borderRadius.sm,
     borderRightWidth: 0,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.xs + 2,
-    fontSize: fonts.tiny,
+    minHeight: compact.inputHeight,
+    lineHeight: compact.inputHeight - 2,
+    paddingHorizontal: spacing.sm,
+    fontSize: 14,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -148,7 +153,7 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
     fontSize: fonts.small,
     color: colors.textSecondary,
-    minWidth: 50,
+    flexShrink: 0,
   },
   errorText: {
     fontSize: fonts.tiny || 11,

@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade } from '../utils/calculations';
 import { calcLucroVendaConfig } from '../utils/breakeven';
@@ -1483,7 +1483,8 @@ const styles = StyleSheet.create({
   },
   errorBannerText: { color: '#dc2626', fontSize: fonts.small, flex: 1, fontFamily: fontFamily.regular },
   content: {
-    padding: spacing.md,
+    paddingHorizontal: layout.screenX,
+    paddingTop: spacing.md,
     paddingBottom: 220,
     maxWidth: 1200,
     width: '100%',
@@ -1493,7 +1494,7 @@ const styles = StyleSheet.create({
   // a BottomTab (offset via prop `bottom` configurado no componente).
   stickyFooter: {
     position: 'absolute', left: 0, right: 0,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingHorizontal: layout.screenX, paddingVertical: spacing.sm + 4,
     backgroundColor: colors.surface,
     borderTopWidth: 1, borderTopColor: colors.border,
     shadowColor: colors.shadow, shadowOffset: { width: 0, height: -2 },
@@ -1548,7 +1549,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: compact.listItemPaddingV,
     marginBottom: spacing.sm,
     ...Platform.select({
       web: { boxShadow: '0 2px 8px rgba(0,77,71,0.06)' },
@@ -1587,7 +1589,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: compact.listItemPaddingV,
     marginBottom: spacing.xs,
     borderWidth: 1,
     borderColor: colors.border,
@@ -1650,8 +1653,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
-    borderRadius: borderRadius.md,
-    paddingVertical: 14,
+    borderRadius: compact.radius,
+    minHeight: compact.buttonHeight,
     paddingHorizontal: spacing.lg,
     minHeight: 48,
     gap: 8,
@@ -1668,9 +1671,9 @@ const styles = StyleSheet.create({
   optionLabel: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
   optionDesc: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   exportBtnText: {
-    fontSize: fonts.regular,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontSize: compact.buttonFont,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: '#fff',
   },
   emptyCard: {

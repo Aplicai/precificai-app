@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calculations';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
@@ -25,6 +25,7 @@ import {
   interpretarItemNota, sugerirCorrespondencia, textoVariacao, planoAtualizacaoInsumo,
   planoAtualizacaoEmbalagem, novoInsumoDoItem, novaEmbalagemDoItem, sugerirCategoria, unidadeDoApp,
   agruparLinhasNota, decidirAcaoInicial, aplicarCriarTodos, contarNovosParaCriar, LIMITE_VARIACAO,
+  montarLinhasRevisao,
 } from '../utils/notaFiscal';
 import { escolherArquivo, chamarFuncaoIA, formatosDisponiveis } from '../services/arquivoIA';
 import { getDatabase } from '../database/database';
@@ -83,23 +84,9 @@ function planoPara(it, alvo, mapas) {
   return planoAtualizacaoEmbalagem(it, mapas.emb.get(alvo.id));
 }
 
-/** Monta as linhas da revisão a partir da resposta da função. */
-function montarLinhas(itens, materias, embalagens) {
-  const mapas = { mp: new Map(materias.map((r) => [r.id, r])), emb: new Map(embalagens.map((r) => [r.id, r])) };
-  return (itens || []).slice(0, MAX_ITENS).map((bruto, i) => {
-    const it = interpretarItemNota(bruto.descricao, bruto.quantidade, bruto.unidade, bruto.valor_total);
-    if (!(it.valorPago > 0) && Number(bruto.valor_unitario) > 0) {
-      it.valorPago = Math.round(Number(bruto.valor_unitario) * (Number(bruto.quantidade) || 1) * 100) / 100;
-    }
-    const sug = sugerirCorrespondencia(it, materias, embalagens);
-    const row = sug.alvo ? (sug.alvo.tabela === 'materias_primas' ? mapas.mp.get(sug.alvo.id) : mapas.emb.get(sug.alvo.id)) : null;
-    const d = decidirAcaoInicial(it, sug, row);
-    return {
-      key: `${i}-${bruto.descricao}`, descricao: String(bruto.descricao || ''), it,
-      acao: d.acao, plano: d.plano, motivo: d.motivo, alvoSugerido: d.alvo, confianca: sug.confianca,
-    };
-  });
-}
+// Rodada 4: a montagem das linhas da revisão foi para utils/notaFiscal.js
+// (montarLinhasRevisao), testada com uma NF-e sintética.
+const montarLinhas = (itens, materias, embalagens) => montarLinhasRevisao(itens, materias, embalagens, MAX_ITENS);
 
 export default function ImportarNotaScreen({ navigation }) {
   const [passo, setPasso] = useState('escolher'); // escolher | lendo | revisar | pronto
@@ -717,14 +704,14 @@ const styles = StyleSheet.create({
   topo: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   voltar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   topoTitulo: { flex: 1, fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text },
-  conteudo: { padding: spacing.md, paddingBottom: spacing.xl * 2 },
+  conteudo: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl * 2 },
   coluna: { maxWidth: 560, width: '100%', alignSelf: 'center' },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
   h1: { fontSize: fonts.title, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.xs },
   h2: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },
   texto: { fontSize: fonts.small + 1, lineHeight: 21, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: spacing.sm },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, backgroundColor: colors.error + '14', borderRadius: borderRadius.sm, padding: 10, marginBottom: spacing.sm },
-  opcao: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, minHeight: 64, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.md, paddingHorizontal: spacing.md, paddingVertical: 12, marginBottom: spacing.sm },
+  opcao: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, minHeight: 56, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: spacing.md, paddingVertical: 12, marginBottom: spacing.sm + 4 },
   opcaoIcone: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   opcaoTitulo: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
   privacidade: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
@@ -753,8 +740,8 @@ const styles = StyleSheet.create({
   chipAtualizar: { borderColor: colors.primary, backgroundColor: colors.surfaceTint },
   chipIgnorar: { borderStyle: 'dashed' },
   chipTexto: { flexShrink: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text },
-  rodape: { padding: spacing.md, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
-  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 50, paddingHorizontal: spacing.md, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  rodape: { paddingHorizontal: layout.screenX, paddingVertical: spacing.sm + 4, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: compact.radius, minHeight: compact.buttonHeight, paddingHorizontal: spacing.md, maxWidth: 560, width: '100%', alignSelf: 'center' },
   botaoApagado: { opacity: 0.5 },
   botaoTexto: { color: '#fff', fontSize: fonts.regular, fontFamily: fontFamily.bold },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },

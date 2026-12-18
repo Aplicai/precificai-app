@@ -19,7 +19,7 @@ import SuggestPriceModal from '../components/SuggestPriceModal';
 import { suggestPrice, gatherFinancialContext, getCategoriaMedia, getHistoricoVendas } from '../services/aiPricing';
 import { Feather } from '@expo/vector-icons';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
 import { showToast } from '../utils/toastBus';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -68,6 +68,13 @@ const CONSERVACAO_OPCOES = [
   { key: 'refrigerado', label: 'Refrigerado', icon: 'thermometer', tempDefault: '0 a 5°C' },
   { key: 'ambiente', label: 'Ambiente', icon: 'sun', tempDefault: '20 a 25°C' },
 ];
+
+// Valor de conservação que a pessoa realmente preencheu ("0", 0 e vazio não contam).
+function conservPreenchido(v) {
+  if (v == null) return false;
+  const t = String(v).trim();
+  return t !== '' && !/^0+([.,]0+)?$/.test(t);
+}
 
 // Mesmas cores da janela do produto (EntityCreateModal): meta = margem do
 // produto quando ela existe, senão a da conta.
@@ -608,12 +615,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
         margem_lucro_produto: p.margem_lucro_produto > 0 ? formatNumberBR(p.margem_lucro_produto * 100, 1) : '',
         validade_dias: String(p.validade_dias || ''), modo_preparo: p.modo_preparo || '',
         observacoes: p.observacoes || '',
-        conserv_congelado: !!(p.temp_congelado || p.tempo_congelado),
-        temp_congelado: p.temp_congelado || '', tempo_congelado: p.tempo_congelado || '',
-        conserv_refrigerado: !!(p.temp_refrigerado || p.tempo_refrigerado),
-        temp_refrigerado: p.temp_refrigerado || '', tempo_refrigerado: p.tempo_refrigerado || '',
-        conserv_ambiente: !!(p.temp_ambiente || p.tempo_ambiente),
-        temp_ambiente: p.temp_ambiente || '', tempo_ambiente: p.tempo_ambiente || '',
+        // Rodada 4 (B17): produto do onboarding/IA vinha com 0 gravado e os três
+        // modos apareciam marcados com "0". Zero conta como vazio.
+        conserv_congelado: !!(conservPreenchido(p.temp_congelado) || conservPreenchido(p.tempo_congelado)),
+        temp_congelado: conservPreenchido(p.temp_congelado) ? String(p.temp_congelado) : '', tempo_congelado: conservPreenchido(p.tempo_congelado) ? String(p.tempo_congelado) : '',
+        conserv_refrigerado: !!(conservPreenchido(p.temp_refrigerado) || conservPreenchido(p.tempo_refrigerado)),
+        temp_refrigerado: conservPreenchido(p.temp_refrigerado) ? String(p.temp_refrigerado) : '', tempo_refrigerado: conservPreenchido(p.tempo_refrigerado) ? String(p.tempo_refrigerado) : '',
+        conserv_ambiente: !!(conservPreenchido(p.temp_ambiente) || conservPreenchido(p.tempo_ambiente)),
+        temp_ambiente: conservPreenchido(p.temp_ambiente) ? String(p.temp_ambiente) : '', tempo_ambiente: conservPreenchido(p.tempo_ambiente) ? String(p.tempo_ambiente) : '',
       });
       // Design embalagem-delivery-no-produto (2026-09-09)
       // Lista nova (embalagens_delivery) ou, em produto salvo antes dela, o par legado.
@@ -1324,6 +1333,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
             error={errors.preco_venda}
             errorText="Informe o preço de venda"
+            style={{ maxWidth: 220 }}
           />
           {configStatus === 'erro' && (
             <Text style={styles.precoHint} accessibilityRole="alert">
@@ -1480,7 +1490,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
         {/* Bloco 2: como vende, rendimento e categoria */}
         <Card title="Como você vende">
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: spacing.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.md }}>
             {[
               { label: 'Por unidade', value: 'unidade', icon: 'box' },
               { label: 'Por kg', value: 'kg', icon: 'package' },
@@ -1501,11 +1511,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
           {tipoVenda === 'unidade' ? (
             <InputField
-              label="Quantas unidades a receita rende"
+              label="A receita rende (unidades)"
               value={form.rendimento_unidades}
               onChangeText={(v) => setForm(p => ({ ...p, rendimento_unidades: v }))}
               keyboardType="decimal-pad"
               placeholder="Ex: 10"
+              style={{ maxWidth: 200 }}
             />
           ) : (
             <InputField
@@ -1514,6 +1525,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               onChangeText={(v) => setForm(p => ({ ...p, rendimento_total: v }))}
               keyboardType="decimal-pad"
               placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
+              style={{ maxWidth: 200 }}
             />
           )}
 
@@ -2064,7 +2076,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <View style={{ flex: 1 }}>
                       <InputField
                         style={{ marginBottom: 0 }}
-                        label="Duração"
+                        label="Validade (quantos dias dura)"
                         value={form[`tempo_${opt.key}`]}
                         onChangeText={(v) => setForm(p => ({ ...p, [`tempo_${opt.key}`]: v }))}
                         placeholder="Ex: 5 dias"
@@ -2363,7 +2375,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             salvar();
           }}>
             <Icon name="check" size={16} color="#fff" />
-            <Text style={styles.saveBackBtnText}>Salvar e Voltar</Text>
+            <Text style={styles.saveBackBtnText} numberOfLines={1}>Salvar e voltar</Text>
           </Pressable>
         </View>
       ) : (
@@ -2621,10 +2633,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100 },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100 },
+  // Rodada 4: chip de escolha 38 de altura, ícone ao lado do texto.
   vendaChip: {
-    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
-    backgroundColor: colors.background, borderWidth: 1.5, borderColor: colors.border,
+    flexDirection: 'row', alignItems: 'center',
+    minHeight: compact.choiceHeight, paddingHorizontal: 12, borderRadius: 19,
+    backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
   },
   vendaChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   vendaChipText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
@@ -2900,7 +2914,7 @@ const styles = StyleSheet.create({
   stickyFooter: {
     backgroundColor: '#fff',
     borderTopWidth: 1, borderTopColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2,
+    paddingHorizontal: layout.screenX, paddingVertical: spacing.sm + 2,
     paddingBottom: spacing.md,
   },
   btnSave: {
@@ -2950,10 +2964,10 @@ const styles = StyleSheet.create({
   },
   saveBackBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.primary, paddingVertical: 8, paddingHorizontal: 16,
-    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary, minHeight: compact.buttonHeight, paddingHorizontal: 20,
+    borderRadius: compact.radius, justifyContent: 'center',
   },
-  saveBackBtnText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
+  saveBackBtnText: { fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
 
   searchInput: {
     flex: 1, fontSize: fonts.regular, color: colors.text,

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, TextInput, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { COMPORTAMENTO_TECLADO, TOQUES_COM_TECLADO } from './TecladoNoModal';
 import Icon from './Icon';
-import { colors, spacing, fonts, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 
 export default function PickerSelect({ label, value, options, onValueChange, placeholder, style, displayValue, onCreateNew, createLabel }) {
@@ -13,9 +13,9 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
   const { width } = useWindowDimensions();
   const isMobile = width <= 480;
   const { isCompact, cardPadding } = useListDensity();
-  const selectorMinHeight = isCompact ? 40 : 48;
+  const selectorMinHeight = compact.inputHeight; // rodada 4: igual aos campos (44)
   const optionPadding = isCompact ? 8 : 14;
-  const optionMinHeight = isCompact ? 40 : 48;
+  const optionMinHeight = 44;
   const labelMarginBottom = isCompact ? 4 : 6;
   // Sessão 28.6 — header do sheet usa cardPadding token.
   const modalHeaderPad = cardPadding;
@@ -47,7 +47,7 @@ export default function PickerSelect({ label, value, options, onValueChange, pla
     <View style={[styles.container, style]}>
       {label && <Text style={[styles.label, { marginBottom: labelMarginBottom }]}>{label}</Text>}
       <TouchableOpacity style={[styles.selector, { minHeight: selectorMinHeight }]} onPress={() => setVisible(true)}>
-        <Text style={[styles.selectorText, !isFilled && styles.placeholder]}>{selectedLabel}</Text>
+        <Text style={[styles.selectorText, !isFilled && styles.placeholder]} numberOfLines={1}>{selectedLabel}</Text>
         <Text style={styles.arrow}>▼</Text>
       </TouchableOpacity>
       <Modal visible={visible} transparent animationType={isMobile ? 'slide' : 'fade'} onRequestClose={closeModal}>
@@ -106,12 +106,12 @@ const styles = StyleSheet.create({
   selector: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
-    borderRadius: borderRadius.sm, padding: spacing.sm + 2,
+    borderRadius: borderRadius.sm, paddingHorizontal: spacing.sm + 4, paddingVertical: spacing.sm,
     minHeight: 44, // Sessão 28 — WCAG touch target
   },
-  selectorText: { fontSize: fonts.regular, color: colors.text },
-  placeholder: { color: colors.disabled },
-  arrow: { fontSize: 12, color: colors.textSecondary },
+  selectorText: { flex: 1, fontSize: compact.inputFont, color: colors.text, marginRight: spacing.sm },
+  placeholder: { color: colors.placeholder },
+  arrow: { fontSize: 11, color: colors.textSecondary },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
   overlayMobile: { padding: 0, justifyContent: 'flex-end', alignItems: 'stretch' },
   modal: { backgroundColor: colors.surface, borderRadius: borderRadius.md, maxHeight: '60%', padding: spacing.md, width: '100%', maxWidth: 400 },
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
     padding: spacing.md,
   },
-  modalTitle: { fontSize: fonts.large, fontWeight: '700', color: colors.primary, marginBottom: spacing.md, textAlign: 'center' },
+  modalTitle: { fontSize: 17, fontWeight: '700', color: colors.primary, marginBottom: spacing.md, textAlign: 'center' },
   searchInput: {
     backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border,
     borderRadius: borderRadius.sm, padding: spacing.sm, fontSize: fonts.regular,
@@ -133,12 +133,12 @@ const styles = StyleSheet.create({
   },
   option: { padding: spacing.md, minHeight: 44, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: colors.border },
   optionSelected: { backgroundColor: colors.primaryLight + '20' },
-  optionText: { fontSize: fonts.regular, color: colors.text },
+  optionText: { fontSize: compact.inputFont, color: colors.text },
   optionTextSelected: { color: colors.primary, fontWeight: '600' },
   createNewBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingVertical: spacing.sm + 4, marginTop: spacing.sm,
     borderTopWidth: 1, borderTopColor: colors.border,
   },
-  createNewText: { fontSize: fonts.regular, fontWeight: '600', color: colors.primary },
+  createNewText: { fontSize: compact.buttonSecondaryFont, fontWeight: '600', color: colors.primary },
 });

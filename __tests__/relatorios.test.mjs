@@ -175,3 +175,49 @@ test('custo das receitas base: usa o custo atual sincronizado; sem Map mantém o
   assert.deepEqual(aplicarCustoAtualPreparos(linhas, custos).map(l => l.custo_por_kg), [7.5, 8]);
   assert.equal(aplicarCustoAtualPreparos(linhas, null), linhas);
 });
+
+// #5 (rodada 4): o bloco "Para onde vai o dinheiro" tem que somar R$ 100.
+import { partesDeCem } from '../src/utils/relatorios.js';
+test('partesDeCem: as quatro partes somam exatamente R$ 100', () => {
+  const casos = [
+    { ingredientes: 0.218, fixas: 0.611, variaveis: 0.021 },
+    { ingredientes: 1 / 3, fixas: 1 / 3, variaveis: 0.1 },
+    { ingredientes: 0.2079, fixas: 0.6105, variaveis: 0.021 },
+    { ingredientes: 0.5, fixas: 0.6, variaveis: 0.05 }, // prejuízo
+  ];
+  for (const c of casos) {
+    const p = partesDeCem(c);
+    const soma = Math.round((p.ingredientes + p.fixas + p.variaveis + p.lucro) * 100);
+    assert.equal(soma, 10000, JSON.stringify({ c, p }));
+  }
+  const pre = partesDeCem({ ingredientes: 0.5, fixas: 0.6, variaveis: 0.05 });
+  assert.ok(pre.lucro < 0);
+  assert.equal(pre.lucro, -15);
+});
+
+// #9 (rodada 4): sem histórico, a data do cadastro conta; ranking pelo custo nas receitas.
+import { rankingCustoNasReceitas } from '../src/utils/relatorios.js';
+test('classificarIdadePrecos: ingrediente recém-cadastrado não é "sem data"', () => {
+  const now = new Date('2026-12-18T12:00:00Z').getTime();
+  const { semHistorico, desatualizados } = classificarIdadePrecos(
+    [{ id: 1, created_at: '2026-12-18T10:00:00Z' }, { id: 2, updated_at: '2026-08-01T10:00:00Z' }],
+    [], now, 60,
+  );
+  assert.deepEqual(semHistorico, []);
+  assert.deepEqual(desatualizados.map(i => i.id), [2]);
+});
+
+test('rankingCustoNasReceitas: leite condensado na frente do cravo caro', () => {
+  const insumos = [
+    { id: 1, nome: 'Leite condensado', preco_por_kg: 18.99, unidade_medida: 'g' },
+    { id: 2, nome: 'Cravo', preco_por_kg: 150, unidade_medida: 'g' },
+    { id: 3, nome: 'Sem uso', preco_por_kg: 999, unidade_medida: 'g' },
+  ];
+  const r = rankingCustoNasReceitas(insumos, [
+    { materia_prima_id: 1, quantidade_utilizada: 395 },
+    { materia_prima_id: 2, quantidade_utilizada: 2 },
+  ]);
+  assert.deepEqual(r.map(i => i.id), [1, 2]);
+  perto(r[0].custoNasReceitas, 0.395 * 18.99);
+  perto(r[0].parte + r[1].parte, 1);
+});

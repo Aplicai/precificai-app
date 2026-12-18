@@ -125,7 +125,10 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
       });
 
       // Sugestão pela margem do financeiro
-      const sugFinanceiro = calcSugestaoDeliveryCompleta({ cmv: cmvDelivery, plat, contexto });
+      const precoBalcao = safe(prod.preco_venda);
+      // Bug 12/2026: as contas do mês entram no R$ que a unidade carrega no
+      // balcão (precoBalcao), não como % do preço do delivery.
+      const sugFinanceiro = calcSugestaoDeliveryCompleta({ cmv: cmvDelivery, plat, contexto, precoBalcao });
 
       // Sessão 28.34 BUG FIX — "MESMO LUCRO" agora casa o R$ de lucro (não a margem %).
       // Antes (28.26) passávamos o lucro % líquido do balcão como `lucroPerc` alvo do
@@ -133,7 +136,6 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
       // diferentes (entra comissão, sai maquininha), o R$ resultante divergia do balcão.
       // Agora calculamos o lucro líquido em R$ do balcão e invertemos a fórmula pra
       // achar o preço delivery que rende EXATAMENTE esse mesmo R$ por venda.
-      const precoBalcao = safe(prod.preco_venda);
       const margemBrutaBalcao = precoBalcao > 0
         ? Math.max(0, (precoBalcao - cmv) / precoBalcao)
         : 0;
@@ -143,7 +145,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
       // Lucro líquido % do balcão (só pra exibição informativa)
       const lucroPercBalcaoReal = precoBalcao > 0 ? lucroLiqBalcaoReais / precoBalcao : 0;
       const sugMantemMargem = (precoBalcao > 0 && lucroLiqBalcaoReais > 0)
-        ? calcPrecoMesmoLucroReais({ cmv: cmvDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto })
+        ? calcPrecoMesmoLucroReais({ cmv: cmvDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto, precoBalcao })
         : null;
 
       setData({
@@ -244,14 +246,17 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   // perdas (auditoria 12/2026: antes a composição não as tirava).
   const perdasPerc = Math.max(0, contexto.margemSegurancaPerc || 0);
   const valPerdas = precoValido ? cmvDelivery * perdasPerc : 0;
-  const valFixos = precoValido ? numEscolhido * (contexto.fixoPerc || 0) : 0;
   const valImposto = precoValido ? numEscolhido * (contexto.impostoPerc || 0) : 0;
   const valComissao = precoValido ? numEscolhido * comissaoPct : 0;
   const valTaxaOnline = precoValido ? numEscolhido * taxaOnlinePct : 0;
   const valOutros = precoValido ? numEscolhido * outrosPct : 0;
+  // Bug 12/2026: contas do mês = o R$ que a unidade carrega no balcão
+  // (fixo% × preço do balcão), não fixo% do preço escolhido no delivery.
   const resLiquido = precoValido
-    ? calcLucroDeliveryLiquido({ precoVenda: numEscolhido, cmv: cmvDelivery, plat, contexto })
+    ? calcLucroDeliveryLiquido({ precoVenda: numEscolhido, cmv: cmvDelivery, plat, contexto, precoBalcao: precoBalcaoNum })
     : null;
+  const valFixos = resLiquido ? resLiquido.valorFixos : 0;
+  const fixoNoBalcao = precoBalcaoNum > 0;
   const lucroLiquido = resLiquido ? resLiquido.lucro : 0;
   const margemLiquida = resLiquido ? resLiquido.margem : 0;
   // Preço com centavos arredondados pode ficar meio centavo abaixo da meta.
@@ -362,7 +367,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
               { label: 'Preço cobrado', val: numEscolhido, color: colors.text, bold: true },
               { label: embDeliveryCusto > 0 ? 'Custo no delivery (ingredientes + embalagem de delivery)' : 'Custo dos ingredientes e embalagem', val: -cmvDelivery, color: colors.error },
               ...(valPerdas > 0 ? [{ label: `Perdas (${formatPercentBR(perdasPerc * 100, 1)} do custo)`, val: -valPerdas, color: colors.error }] : []),
-              { label: `Custos fixos (${formatPercentBR((contexto.fixoPerc || 0) * 100, 1)})`, val: -valFixos, color: colors.error },
+              { label: fixoNoBalcao ? 'Custos fixos (o mesmo R$ da unidade no balcão)' : `Custos fixos (${formatPercentBR((contexto.fixoPerc || 0) * 100, 1)})`, val: -valFixos, color: colors.error },
               { label: `Imposto (${formatPercentBR((contexto.impostoPerc || 0) * 100, 1)})`, val: -valImposto, color: colors.error },
               { label: `Comissão plataforma (${formatPercentBR(comissaoPct * 100, 1)})`, val: -valComissao, color: colors.error },
               ...(taxaOnlinePct > 0 ? [{ label: `Taxa pagamento online (${formatPercentBR(taxaOnlinePct * 100, 1)})`, val: -valTaxaOnline, color: colors.error }] : []),

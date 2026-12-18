@@ -31,7 +31,7 @@ export default function SomenteLeituraFaixa() {
         accessibilityRole="button"
         accessibilityLabel="Assinar o Pro"
       >
-        <Text style={styles.btnText}>Assinar</Text>
+        <Text style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Assinar</Text>
       </TouchableOpacity>
       )}
     </View>

@@ -69,6 +69,18 @@ export function lerErroDaLoja(e) {
   };
 }
 
+/**
+ * Texto para quando os planos não carregam. Fora do app baixado da Play Store
+ * (APK de teste, emulador sem conta Google) a Google Play não devolve oferta e o
+ * erro vinha como "Não foi possível concluir a assinatura", sem a pessoa ter
+ * tentado assinar.
+ */
+export function erroAoCarregarPlanos(e) {
+  const code = e && e.code != null ? String(e.code) : '';
+  if (code === ERRO.REDE) return 'Sem conexão com a Google Play. Confira a internet e tente de novo.';
+  return 'A assinatura funciona no app baixado da Play Store. Se você instalou por lá, confira a internet e tente de novo.';
+}
+
 /** Link da Play Store para a pessoa ver ou cancelar a assinatura. */
 export function urlAssinaturasPlay(pacoteApp, produto = 'pro') {
   const base = 'https://play.google.com/store/account/subscriptions';

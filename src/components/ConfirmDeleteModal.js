@@ -40,7 +40,7 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
           {isMobile ? (
             <View style={styles.actionsStacked}>
               <TouchableOpacity style={[styles.confirmBtnFull, { height: buttonHeight, minHeight: buttonHeight }]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={shown.confirmLabel}>
-                <Text style={styles.confirmText}>{shown.confirmLabel}</Text>
+                <Text style={styles.confirmText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{shown.confirmLabel}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.cancelLink, { height: buttonHeight, minHeight: buttonHeight }]} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancelar">
                 <Text style={styles.cancelLinkText}>Cancelar</Text>
@@ -49,10 +49,10 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
           ) : (
             <View style={styles.actions}>
               <TouchableOpacity style={[styles.cancelBtn, { height: buttonHeight }]} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancelar">
-                <Text style={styles.cancelText}>Cancelar</Text>
+                <Text style={styles.cancelText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.confirmBtn, { height: buttonHeight }]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={shown.confirmLabel}>
-                <Text style={styles.confirmText}>{shown.confirmLabel}</Text>
+                <Text style={styles.confirmText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{shown.confirmLabel}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   confirmBtnFull: {
     width: '100%',
     paddingVertical: spacing.sm + 4,
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: borderRadius.sm,
     backgroundColor: colors.error,
     alignItems: 'center',

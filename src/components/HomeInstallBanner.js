@@ -148,7 +148,7 @@ export default function HomeInstallBanner() {
           accessibilityLabel={ctaLabel}
         >
           <Icon name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
-          <Text style={styles.installBtnText}>{ctaLabel}</Text>
+          <Text style={styles.installBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel}</Text>
         </TouchableOpacity>
       </View>
 

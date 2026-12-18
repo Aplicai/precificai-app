@@ -46,6 +46,9 @@ import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
 import TecladoNoModal from '../components/TecladoNoModal';
 import { itemDoProduto } from '../utils/cardapio';
+import { showToast } from '../utils/toastBus';
+import { planoOrganizarCategorias } from '../utils/categoriaAutomatica';
+import { categoriaAutomaticaId } from '../services/montarReceitaService';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -139,6 +142,8 @@ export default function ProdutosListScreen({ navigation, route }) {
   // Persiste entre navegações pela mesma chave usada pra sortBy/viewMode.
   const [filtroLucro, setFiltroLucro] = usePersistedState('produtos.filtroLucro', null);
   const [totalSemReceita, setTotalSemReceita] = useState(0);
+  const [planoCategorias, setPlanoCategorias] = useState([]);
+  const [organizando, setOrganizando] = useState(false);
   // Celular: categorias e faixas de lucro ficam numa janela "Filtrar" (antes
   // eram 2 faixas de chips + "Importar cardápio" + números acima da lista).
   const [filtroSheetVisible, setFiltroSheetVisible] = useState(false);
@@ -433,6 +438,7 @@ export default function ProdutosListScreen({ navigation, route }) {
 
     setTotalProdutos(result.length);
     setTotalSemReceita(result.filter((x) => x.semReceita).length);
+    setPlanoCategorias(planoOrganizarCategorias(result));
     checkPrimeiroPreco(supabase);
     checkActivation(supabase);
 
@@ -1146,6 +1152,42 @@ export default function ProdutosListScreen({ navigation, route }) {
   );
 
   // Antes da lista no celular: no máximo o filtro ativo OU o atalho "Falta a receita".
+  // Rodada 4 (B10): com 2+ produtos sem categoria que dá para adivinhar pelo
+  // nome, oferece organizar tudo de uma vez (Doces, Bolos, Salgados...).
+  async function organizarEmCategorias() {
+    if (!exigirEscrita()) return;
+    setOrganizando(true);
+    try {
+      const db = await getDatabase();
+      for (const item of planoCategorias) {
+        const nome = sections.flatMap((sec) => sec.data).find((p) => p.id === item.produtoId)?.nome || item.categoria;
+        const catId = await categoriaAutomaticaId(db, nome);
+        if (catId) await db.runAsync('UPDATE produtos SET categoria_id = ? WHERE id = ?', [catId, item.produtoId]);
+      }
+      try { showToast('Produtos organizados em categorias', 'check-circle'); } catch (_) {}
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[ProdutosListScreen.organizarEmCategorias]', e);
+      try { showToast('Não deu para organizar agora. Tente de novo.', 'alert-circle', 3500); } catch (_) {}
+    } finally {
+      setOrganizando(false);
+      loadData();
+    }
+  }
+  const botaoOrganizar = planoCategorias.length >= 2 ? (
+    <TouchableOpacity
+      style={styles.organizarBtn}
+      onPress={organizarEmCategorias}
+      disabled={organizando}
+      accessibilityRole="button"
+      accessibilityLabel={`Organizar ${planoCategorias.length} produtos em categorias`}
+    >
+      <Icon name="folder" size={14} color={colors.primary} />
+      <Text style={styles.organizarTexto} numberOfLines={1}>
+        {organizando ? 'Organizando…' : `Organizar em categorias (${planoCategorias.length})`}
+      </Text>
+    </TouchableOpacity>
+  ) : null;
+
   const linhaFiltroMobile = filtrosAtivos.length > 0 ? (
     <View style={styles.filtroAtivoLinha}>
       {filtrosAtivos.map((f) => (
@@ -1246,7 +1288,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={linhaFiltroMobile}
+          ListHeaderComponent={<>{linhaFiltroMobile}{botaoOrganizar}</>}
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1657,6 +1699,12 @@ const styles = StyleSheet.create({
   },
   filtrarBtnAtivo: { borderColor: colors.primary, backgroundColor: colors.primary + '10' },
   filtroAtivoLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: -spacing.xs, marginBottom: spacing.xs },
+  organizarBtn: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6,
+    minHeight: 36, paddingHorizontal: 12, marginBottom: spacing.sm,
+    borderRadius: 18, backgroundColor: colors.primary + '0F',
+  },
+  organizarTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
   filtroAtivoChip: {
     flexDirection: 'row', alignItems: 'center', maxWidth: '100%',
     paddingHorizontal: spacing.sm + 2, minHeight: 32,

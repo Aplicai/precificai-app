@@ -660,3 +660,29 @@ export function aplicarCriarTodos(linhas) {
 export function contarNovosParaCriar(linhas) {
   return (linhas || []).filter((l) => l.motivo === 'novo' && l.acao.tipo === 'ignorar' && l.it && !l.it.naoAlimento && l.it.valorPago > 0).length;
 }
+
+/**
+ * Linhas da tela de revisão (ImportarNotaScreen) a partir dos itens que a
+ * função ler-nota devolve: interpreta cada item, acha o ingrediente/embalagem
+ * da conta e decide a ação inicial. Testado com NF-e sintética em
+ * __tests__/notaFiscalXml.test.mjs.
+ */
+export function montarLinhasRevisao(itens, materias, embalagens, maxItens = 150) {
+  const mats = materias || [];
+  const embs = embalagens || [];
+  const mp = new Map(mats.map((r) => [r.id, r]));
+  const emb = new Map(embs.map((r) => [r.id, r]));
+  return (itens || []).slice(0, maxItens).map((bruto, i) => {
+    const it = interpretarItemNota(bruto.descricao, bruto.quantidade, bruto.unidade, bruto.valor_total);
+    if (!(it.valorPago > 0) && Number(bruto.valor_unitario) > 0) {
+      it.valorPago = Math.round(Number(bruto.valor_unitario) * (Number(bruto.quantidade) || 1) * 100) / 100;
+    }
+    const sug = sugerirCorrespondencia(it, mats, embs);
+    const row = sug.alvo ? (sug.alvo.tabela === 'materias_primas' ? mp.get(sug.alvo.id) : emb.get(sug.alvo.id)) : null;
+    const d = decidirAcaoInicial(it, sug, row);
+    return {
+      key: `${i}-${bruto.descricao}`, descricao: String(bruto.descricao || ''), it,
+      acao: d.acao, plano: d.plano, motivo: d.motivo, alvoSugerido: d.alvo, confianca: sug.confianca,
+    };
+  });
+}

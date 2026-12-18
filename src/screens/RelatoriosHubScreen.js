@@ -18,7 +18,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import usePlan from '../hooks/usePlan';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 
@@ -126,7 +126,7 @@ const styles = {
   },
   pageHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border,
+    paddingHorizontal: layout.screenX, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border,
   },
   pageHeaderIcon: {
     width: 40, height: 40, borderRadius: 20,
@@ -138,16 +138,17 @@ const styles = {
   tabsRow: {
     flexDirection: 'row',
     borderBottomWidth: 1, borderBottomColor: colors.border,
-    marginTop: spacing.md, marginBottom: spacing.sm,
+    marginTop: spacing.xs, marginBottom: spacing.sm,
+    marginHorizontal: layout.screenX,
   },
   tab: {
-    flex: 1, paddingVertical: spacing.md,
+    flex: 1, paddingVertical: 10,
     alignItems: 'center', flexDirection: 'row', gap: 6,
     borderBottomWidth: 2, borderBottomColor: 'transparent',
     justifyContent: 'center',
   },
   tabActive: { borderBottomColor: colors.primary },
-  tabText: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
+  tabText: { fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.textSecondary },
   tabTextActive: { color: colors.primary },
   // Tag "PRO" na aba paga — abre pra todo mundo, a tela trava só a ação.
   proTag: {

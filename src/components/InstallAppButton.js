@@ -84,7 +84,7 @@ export default function InstallAppButton() {
               accessibilityLabel="Como desinstalar o app"
             >
               <Icon name="help-circle" size={14} color={colors.primary} style={{ marginRight: 6 }} />
-              <Text style={styles.secondaryBtnText}>Como desinstalar</Text>
+              <Text style={styles.secondaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Como desinstalar</Text>
             </TouchableOpacity>
           </>
         ) : installable ? (
@@ -96,7 +96,7 @@ export default function InstallAppButton() {
             accessibilityLabel="Instalar app"
           >
             <Icon name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
-            <Text style={styles.primaryBtnText}>Instalar app</Text>
+            <Text style={styles.primaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Instalar app</Text>
           </TouchableOpacity>
         ) : (
           <>
@@ -112,7 +112,7 @@ export default function InstallAppButton() {
               accessibilityLabel="Ver como instalar manualmente"
             >
               <Icon name="info" size={16} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.primaryBtnText}>Como instalar</Text>
+              <Text style={styles.primaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Como instalar</Text>
             </TouchableOpacity>
           </>
         )}

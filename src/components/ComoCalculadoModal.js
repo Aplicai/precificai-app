@@ -112,7 +112,7 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
           </ScrollView>
 
           <TouchableOpacity style={styles.bottomBtn} onPress={onClose} activeOpacity={0.8}>
-            <Text style={styles.bottomBtnText}>Entendi</Text>
+            <Text style={styles.bottomBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Entendi</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -196,9 +196,9 @@ const styles = StyleSheet.create({
   },
   bottomBtn: {
     backgroundColor: colors.primary,
-    paddingVertical: 14, paddingHorizontal: spacing.lg,
+    paddingVertical: 10, paddingHorizontal: spacing.lg,
     margin: spacing.md, borderRadius: borderRadius.md,
-    alignItems: 'center', justifyContent: 'center', minHeight: 48,
+    alignItems: 'center', justifyContent: 'center', minHeight: 44,
   },
   bottomBtnText: { color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.body },
 });

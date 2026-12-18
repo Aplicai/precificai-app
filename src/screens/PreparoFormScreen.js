@@ -19,7 +19,7 @@ import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 // Área 4 (Preparos) — toast de confirmação ao salvar
 import { showToast } from '../utils/toastBus';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
@@ -799,10 +799,11 @@ export default function PreparoFormScreen({ route, navigation }) {
             error={errors.nome}
           />
 
-          <View style={rowStyle}>
-            <View style={{ flex: 1 }}>
+          {/* Rodada 4: campo de rendimento do tamanho do número, unidade ao lado. */}
+          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end' }}>
+            <View style={{ width: compact.numberInputWidth + 24 }}>
               <InputField
-                label="Rendimento total"
+                label="Rende"
                 value={form.rendimento_total}
                 onChangeText={(v) => { setForm(p => ({ ...p, rendimento_total: v })); setErrors(p => ({ ...p, rendimento_total: undefined })); }}
                 keyboardType="decimal-pad"
@@ -811,7 +812,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                 rightLabel={
                   <InfoTooltip
                     title="Rendimento Total"
-                    text="Quantidade final que a receita base rende depois de pronta. É a quantidade líquida que será usada nas receitas."
+                    text="Quanto a receita base dá depois de pronta, que é o que você usa nos produtos; uma massa de brigadeiro que rende 450 g, por exemplo."
                     examples={[
                       'Calda de chocolate: 500g após pronta',
                       'Massa de bolo: 1200g de massa crua',
@@ -821,7 +822,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                 }
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ width: 120 }}>
               <PickerSelect
                 label="Unidade"
                 value={form.unidade_medida}
@@ -1007,7 +1008,7 @@ export default function PreparoFormScreen({ route, navigation }) {
         {temCustos && rendimento > 0 ? (
           <View style={[styles.resultChip, styles.resultChipHighlight, styles.resultadoUnico]}>
             <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.large }]}>
-              Isso dá {formatCurrency(custoKg)} {form.unidade_medida === 'L' || form.unidade_medida === 'mL' ? 'por litro' : form.unidade_medida === 'un' ? 'por unidade' : 'por kg'}
+              {formatCurrency(custoKg)} {form.unidade_medida === 'L' || form.unidade_medida === 'mL' ? 'o litro' : form.unidade_medida === 'un' ? 'cada unidade' : 'o kg'}
             </Text>
             <Text numberOfLines={1} style={styles.resultadoDetalhe}>
               Custo total da receita: {formatCurrency(custoTotal)}
@@ -1472,7 +1473,7 @@ export default function PreparoFormScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1 },
-  content: { padding: spacing.md },
+  content: { paddingHorizontal: layout.screenX, paddingVertical: spacing.md },
   row: { flexDirection: 'row', gap: spacing.sm },
 
   // Adicionar ingrediente

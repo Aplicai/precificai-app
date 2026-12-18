@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NF-e SINTÉTICA para testes (dados inventados; CNPJ/CPF fictícios). -->
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe31261200000000000191550010000000011000000010" versao="4.00">
+      <ide>
+        <cUF>31</cUF>
+        <natOp>VENDA DE MERCADORIA</natOp>
+        <dhEmi>2026-12-15T09:12:00-03:00</dhEmi>
+      </ide>
+      <emit>
+        <CNPJ>00000000000191</CNPJ>
+        <xNome>DISTRIBUIDORA EXEMPLO DE CONFEITARIA LTDA</xNome>
+        <xFant>Doce Exemplo Atacado</xFant>
+        <enderEmit><xLgr>RUA FICTICIA</xLgr><nro>1</nro><xMun>CIDADE TESTE</xMun><CEP>00000000</CEP></enderEmit>
+      </emit>
+      <dest>
+        <CPF>11111111111</CPF>
+        <xNome>CLIENTE DE TESTE</xNome>
+        <enderDest><xLgr>RUA DO CLIENTE</xLgr><nro>2</nro></enderDest>
+      </dest>
+      <det nItem="1">
+        <prod>
+          <cProd>101</cProd>
+          <xProd>LEITE CONDENSADO MOCOCA LATA 395G</xProd>
+          <uCom>UN</uCom>
+          <qCom>12.0000</qCom>
+          <vUnCom>6.4900000000</vUnCom>
+          <vProd>77.88</vProd>
+        </prod>
+      </det>
+      <det nItem="2">
+        <prod>
+          <cProd>102</cProd>
+          <xProd>ACUCAR REFINADO UNIAO 1KG</xProd>
+          <uCom>PCT</uCom>
+          <qCom>5.0000</qCom>
+          <vUnCom>4.9900000000</vUnCom>
+          <vProd>24.95</vProd>
+        </prod>
+      </det>
+      <det nItem="3">
+        <prod>
+          <cProd>103</cProd>
+          <xProd>CHOCOLATE EM PO 50% CACAU 1KG</xProd>
+          <uCom>UN</uCom>
+          <qCom>2.0000</qCom>
+          <vUnCom>45.9000000000</vUnCom>
+          <vProd>91.80</vProd>
+        </prod>
+      </det>
+      <det nItem="4">
+        <prod>
+          <cProd>104</cProd>
+          <xProd>FORMINHA N5 MARROM C/100</xProd>
+          <uCom>PCT</uCom>
+          <qCom>3.0000</qCom>
+          <vUnCom>5.5000000000</vUnCom>
+          <vProd>16.50</vProd>
+        </prod>
+      </det>
+      <total><ICMSTot><vNF>211.13</vNF></ICMSTot></total>
+    </infNFe>
+  </NFe>
+</nfeProc>

@@ -36,7 +36,7 @@ import { rowsOrThrow } from '../database/dbResult';
 import InputField from './InputField';
 import SearchBar from './SearchBar';
 import EmptyState from './EmptyState';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   formatCurrency, formatPercent, formatPercentBR,
@@ -2430,10 +2430,11 @@ export default function EntityCreateModal({
                   )}
                 </>
               ) : (
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <View style={{ flex: 2 }}>
+                <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>
+                  {/* Rodada 4: campo só de número na largura do conteúdo, unidade ao lado. */}
+                  <View style={{ width: compact.numberInputWidth + 12 }}>
                     <InputField
-                      label="Rendimento total"
+                      label="Rende"
                       value={rendimentoTotalPrep}
                       onChangeText={setRendimentoTotalPrep}
                       keyboardType="decimal-pad"
@@ -2593,15 +2594,19 @@ export default function EntityCreateModal({
               disabled={saving}
               accessibilityRole="link"
               accessibilityLabel="Editar informações da ficha técnica"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}
             >
               <Icon name="file-text" size={14} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small }}>
-                Editar informações da ficha técnica
-              </Text>
-              <Text style={{ color: colors.textSecondary, fontSize: fonts.tiny || 11 }} numberOfLines={1}>
-                (preparo, validade, conservação)
-              </Text>
+              {/* Rodada 4: duas linhas em vez de uma cortada na direita. */}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small, lineHeight: 20 }}>
+                  Editar a ficha técnica
+                </Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17 }}>
+                  Modo de preparo, validade e como guardar
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           )}
 
@@ -2620,7 +2625,7 @@ export default function EntityCreateModal({
               <TouchableOpacity
                 style={{
                   paddingHorizontal: spacing.sm + 2,
-                  paddingVertical: spacing.sm + 2,
+                  minHeight: compact.buttonSecondaryHeight,
                   borderRadius: borderRadius.sm,
                   borderWidth: 1,
                   borderColor: (colors.error || '#dc2626') + '55',
@@ -2642,8 +2647,8 @@ export default function EntityCreateModal({
                 disabled={saving}
               >
                 <Icon name="trash-2" size={14} color={colors.error || '#dc2626'} />
-                <Text style={{ color: colors.error || '#dc2626', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small }}>
-                  {isProduto ? 'Excluir produto' : 'Excluir receita base'}
+                <Text style={{ color: colors.error || '#dc2626', fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.small }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                  Excluir
                 </Text>
               </TouchableOpacity>
             )}
@@ -2654,7 +2659,7 @@ export default function EntityCreateModal({
               accessibilityLabel="Cancelar"
               disabled={saving}
             >
-              <Text style={styles.btnSecondaryText}>Cancelar</Text>
+              <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.btnPrimary}
@@ -2664,8 +2669,8 @@ export default function EntityCreateModal({
               disabled={saving || loading}
             >
               <Icon name="check" size={14} color="#fff" />
-              <Text style={styles.btnPrimaryText}>
-                {saving ? 'Salvando...' : (isEditing ? 'Salvar alterações' : 'Salvar')}
+              <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {saving ? 'Salvando...' : 'Salvar'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -2767,7 +2772,7 @@ export default function EntityCreateModal({
                 </ScrollView>
                 <TouchableOpacity style={styles.catNovaBtn} onPress={() => setNovaCatMode(true)}>
                   <Icon name="plus" size={14} color={colors.primary} />
-                  <Text style={styles.catNovaBtnText}>Nova categoria</Text>
+                  <Text style={styles.catNovaBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Nova categoria</Text>
                 </TouchableOpacity>
               </>
             ) : (
@@ -2782,10 +2787,10 @@ export default function EntityCreateModal({
                 />
                 <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
                   <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => { setNovaCatMode(false); setNovaCatNome(''); }}>
-                    <Text style={styles.btnSecondaryText}>Cancelar</Text>
+                    <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.btnPrimary, { flex: 1 }]} onPress={criarCategoria}>
-                    <Text style={styles.btnPrimaryText}>Criar</Text>
+                    <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Criar</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -2816,14 +2821,14 @@ export default function EntityCreateModal({
             )}
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
               <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => setConfirmDeleteCat(null)}>
-                <Text style={styles.btnSecondaryText}>Cancelar</Text>
+                <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.btnPrimary, { flex: 1, backgroundColor: colors.error || '#dc2626' }]}
                 onPress={confirmarExclusaoCategoria}
               >
                 <Icon name="trash-2" size={14} color="#fff" />
-                <Text style={styles.btnPrimaryText}>Excluir</Text>
+                <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Excluir</Text>
               </TouchableOpacity>
             </View>
           </TouchableOpacity>

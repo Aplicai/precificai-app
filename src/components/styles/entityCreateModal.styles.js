@@ -137,13 +137,14 @@ export const entityCreateModalStyles = StyleSheet.create({
   // Unidade preparo
   unidadeChipsRow: {
     flexDirection: 'row',
-    gap: 4,
-    marginTop: 2,
+    gap: 6,
+    marginTop: 6,
   },
   unidadeChip: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: 6,
+    minHeight: 44, // rodada 4: mesma altura do campo ao lado
+    justifyContent: 'center',
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
@@ -154,7 +155,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderColor: colors.primary,
   },
   unidadeChipText: {
-    fontSize: fonts.tiny,
+    fontSize: 14,
     fontFamily: fontFamily.semiBold,
     color: colors.textSecondary,
   },
@@ -553,7 +554,8 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingVertical: 10,
+    minHeight: 40, // rodada 4: secundário 40
+    paddingVertical: 8,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md,
     borderWidth: 1,
@@ -561,6 +563,7 @@ export const entityCreateModalStyles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   btnSecondaryText: {
+    flexShrink: 1,
     fontSize: fonts.small,
     fontFamily: fontFamily.semiBold,
     color: colors.textSecondary,
@@ -571,13 +574,15 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    minHeight: 44, // rodada 4: primário 44
+    paddingVertical: 8,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md,
     backgroundColor: colors.primary,
   },
   btnPrimaryText: {
-    fontSize: fonts.small,
+    flexShrink: 1,
+    fontSize: 15,
     fontFamily: fontFamily.semiBold,
     fontWeight: '700',
     color: '#fff',

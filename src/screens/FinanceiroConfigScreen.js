@@ -10,7 +10,7 @@ import { isDbErrorResult } from '../database/supabaseDb';
 import InfoTooltip from '../components/InfoTooltip';
 import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
-import { colors, spacing, fonts, fontFamily, borderRadius, radius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact } from '../utils/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { encontrarValoresSuspeitos, textoValorSuspeito, CHAVE_SUSPEITOS_DISPENSADOS } from '../utils/valoresSuspeitos';
@@ -36,6 +36,7 @@ import { gravarRespostasFinanceiro } from '../services/onboardingV2Service';
 import { saudeCustosDoMes } from '../utils/saudeCustos';
 import { DAS_MEI, TAXA_CARTAO_PADRAO } from '../data/contasPadrao';
 import { normTexto } from '../utils/montarReceita';
+import { montarContasDoMes, montarOutrosCustosPorVenda } from '../utils/contasDoMes';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { validarValorCusto } from '../utils/validarCusto';
 
@@ -103,6 +104,8 @@ export default function FinanceiroConfigScreen() {
   const [despesasVariaveis, setDespesasVariaveis] = useState([]);
   const [faturamento, setFaturamento] = useState([]);
   const [novaFixa, setNovaFixa] = useState({ descricao: '', valor: '' });
+  const [mostrarNovaFixa, setMostrarNovaFixa] = useState(false);
+  const [mostrarNovaVariavel, setMostrarNovaVariavel] = useState(false);
   const [novaVariavel, setNovaVariavel] = useState({ descricao: '', percentual: '' });
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [editModal, setEditModal] = useState(null);
@@ -514,7 +517,7 @@ export default function FinanceiroConfigScreen() {
     // "Taxa maquininha") acumula e sai preço errado. Bloqueia igual ao quick-add.
     const desc = novaVariavel.descricao.trim();
     if (despesasVariaveis.some(d => (d.descricao || '').trim().toLowerCase() === desc.toLowerCase())) {
-      return Alert.alert('Já está na lista', `"${desc}" já foi adicionada. Edite o valor existente — colocar de novo faz as taxas somarem e o preço sair errado.`);
+      return Alert.alert('Já está na lista', `"${desc}" já está na lista; mude o valor dela, porque duas iguais somam as taxas e o preço sai errado.`);
     }
     // Trava: SÓ UMA taxa de cartão. Crédito + débito separados (ou "maquininha" +
     // "cartão") somariam no markup e o preço sairia errado. Detecta por nome.
@@ -658,7 +661,7 @@ export default function FinanceiroConfigScreen() {
               if (v === 0) {
                 Alert.alert(
                   'Pró-labore zerado',
-                  'Você não está se pagando? Seu trabalho tem custo. Coloque ao menos um valor simbólico — depois você pode ajustar.',
+                  'Seu trabalho também tem custo; coloque pelo menos um valor simbólico, que depois você ajusta.',
                   [
                     { text: 'Voltar e ajustar', style: 'cancel' },
                     { text: 'Salvar zerado mesmo assim', onPress: async () => {
@@ -1156,140 +1159,253 @@ export default function FinanceiroConfigScreen() {
   // lógica de sugestão, tabela, adição inline e total vive UMA vez aqui.
   // Invocar como função ({renderFixasBody()}), nunca como <Componente /> — ver
   // nota da Sessão 28.50 sobre perda de foco do TextInput.
+  // Rodada 4 (B53/B54): as contas comuns já aparecem com R$ 0,00; a pessoa
+  // toca na que tem e digita o valor. Saíram os ~45 chips de sugestão.
+  function editarContaComum(conta) {
+    setCurrencyModal({
+      title: conta.rotulo,
+      value: conta.valor > 0 ? String(conta.valor).replace('.', ',') : '',
+      prefix: 'R$',
+      placeholder: conta.chave === 'salario' ? String(SALARIO_MINIMO_VIGENTE).replace('.', ',') : '0,00',
+      onConfirm: async (val) => {
+        try {
+          const parsed = parseMoney(val);
+          const v = Number.isFinite(parsed) ? parsed : 0;
+          const db = await getDatabase();
+          if (conta.despesa) {
+            await db.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?', [v, conta.despesa.id]);
+          } else if (v > 0) {
+            await db.runAsync('INSERT INTO despesas_fixas (descricao, valor) VALUES (?, ?)', [conta.rotulo, v]);
+          }
+          setCurrencyModal(null);
+          showSaved('Salvo');
+          loadData();
+        } catch (e) {
+          if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.editarContaComum]', e);
+          showError('Não foi possível salvar. Tente de novo.');
+        }
+      },
+    });
+  }
+
+  function linhaConta({ key, rotulo, valorTexto, preenchido, onEditar, onExcluir }) {
+    return (
+      <View key={key} style={s.contaRow}>
+        <TouchableOpacity
+          style={s.contaRowToque}
+          onPress={onEditar}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`${rotulo}: ${valorTexto}. Tocar para mudar`}
+        >
+          <Text style={s.contaNome} numberOfLines={2}>{rotulo}</Text>
+          <Text style={[s.contaValor, preenchido && s.contaValorPreenchido]}>{valorTexto}</Text>
+          <Icon name="edit-2" size={13} color={colors.textSecondary} />
+        </TouchableOpacity>
+        {onExcluir ? (
+          <TouchableOpacity
+            style={s.despDeleteBtn}
+            onPress={onExcluir}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Excluir ${rotulo}`}
+          >
+            <Icon name="trash-2" size={14} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  }
+
   function renderFixasBody() {
+    const { comuns, outras } = montarContasDoMes(despesasFixas);
     return (
       <View>
-        {/* Sugestões como lista selecionável */}
-        {(() => {
-          // UX 17/12/2026: não oferece o que já está cadastrado, nem com outro
-          // nome da mesma conta ("Energia elétrica" com "Energia" na lista).
-          const existentes = despesasFixas.map(d => normTexto(d.descricao));
-          const catsExistentes = new Set(despesasFixas.map(d => categoriaFixa(d.descricao)).filter(Boolean));
-          const disponiveis = SUGESTOES_FIXAS.filter(sug => !existentes.includes(normTexto(sug)) && !catsExistentes.has(categoriaFixa(sug)));
-          if (disponiveis.length === 0) return null;
-          return (
-            <View style={s.suggestionsList}>
-              <Text style={s.suggestionsLabel}>Selecione para adicionar:</Text>
-              <View style={s.suggestionsRow}>
-                {disponiveis.map(sug => (
-                  // D-13: tooltip de pró-labore movido pro modal que abre ao clicar
-                  // (estava esquisito ao lado do chip). Aqui só o chip clean.
-                  <TouchableOpacity
-                    key={sug}
-                    style={s.suggestionChip}
-                    onPress={() => adicionarSugestaoFixa(sug)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Adicionar custo mensal: ${sug}`}
-                  >
-                    <Icon name="plus" size={12} color={colors.primary} />
-                    <Text style={s.suggestionChipText}>{sug}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          );
-        })()}
-
-        {/* Clean table */}
-        {despesasFixas.length > 0 && (
-          <View style={s.despTable}>
-            {/* Header */}
-            <View style={s.despTableHeader}>
-              <Text style={[s.despTableHeaderText, { flex: 1 }]}>Descrição</Text>
-              <Text style={[s.despTableHeaderText, { width: 100, textAlign: 'right' }]}>Valor (R$)</Text>
-              <View style={{ width: 32 }} />
-            </View>
-            {/* Rows */}
-            {despesasFixas.map((d, index) => (
-              <View key={d.id} style={[s.despTableRow, index % 2 === 0 && s.despTableRowAlt]}>
-                <TouchableOpacity
-                  style={{ flex: 1 }}
-                  onPress={() => editarDespesaFixa(d)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Editar ${d.descricao}`}
-                >
-                  <Text style={s.despTableName} numberOfLines={1}>{d.descricao}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={s.despTableValueBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Editar valor de ${d.descricao}`}
-                  onPress={() => setCurrencyModal({
-                    title: d.descricao,
-                    value: d.valor > 0 ? String(d.valor).replace('.', ',') : '',
-                    prefix: 'R$',
-                    placeholder: '0,00',
-                    onConfirm: async (val) => {
-                      const db = await getDatabase();
-                      const parsed = parseMoney(val);
-                      const novoValor = Number.isFinite(parsed) ? parsed : 0;
-                      await db.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?',
-                        [novoValor, d.id]);
-                      setCurrencyModal(null);
-                      showSaved('Salvo');
-                      loadData();
-                    },
-                  })}
-                >
-                  <Text style={[s.despTableValue, d.valor > 0 && s.despTableValueFilled]}>
-                    {d.valor > 0 ? formatCurrency(d.valor) : 'R$ 0,00'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={s.despDeleteBtn}
-                  onPress={() => removerDespesaFixa(d.id, d.descricao)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Excluir ${d.descricao}`}
-                >
-                  <Icon name="trash-2" size={14} color={colors.disabled} />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* Add inline */}
-        <View style={s.addRow}>
-          <TextInput
-            style={[s.addInput, { flex: 1 }]}
-            value={novaFixa.descricao}
-            onChangeText={(v) => setNovaFixa(prev => ({ ...prev, descricao: v }))}
-            placeholder="Descrição (ex: Aluguel)"
-            placeholderTextColor={colors.placeholder}
-          />
-          <TouchableOpacity
-            style={s.addValueBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Informar valor do novo custo mensal"
-            onPress={() => setCurrencyModal({
-              title: 'Valor do custo mensal',
-              value: novaFixa.valor,
-              prefix: 'R$',
-              placeholder: '0,00',
-              onConfirm: (val) => {
-                setNovaFixa(prev => ({ ...prev, valor: val }));
-                setCurrencyModal(null);
-              },
-            })}
-          >
-            <Text style={[s.addValueText, novaFixa.valor ? s.addValueTextFilled : null]}>
-              {novaFixa.valor ? `R$ ${novaFixa.valor}` : 'R$ 0,00'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.addCircleBtn} onPress={adicionarDespesaFixa} accessibilityRole="button" accessibilityLabel="Adicionar custo mensal">
-            <Icon name="plus" size={18} color="#fff" />
-          </TouchableOpacity>
+        <Text style={s.contaDica}>
+          Quem produz em casa coloca só a parte da conta que vai para a produção, por exemplo um terço do gás.
+        </Text>
+        <View style={s.contaLista}>
+          {comuns.map((c) => linhaConta({
+            key: c.chave,
+            rotulo: c.rotulo,
+            valorTexto: formatCurrency(c.valor),
+            preenchido: c.valor > 0,
+            onEditar: () => editarContaComum(c),
+          }))}
+          {outras.map((d) => linhaConta({
+            key: `d${d.id}`,
+            rotulo: d.descricao,
+            valorTexto: formatCurrency(Number.isFinite(d.valor) ? d.valor : 0),
+            preenchido: d.valor > 0,
+            onEditar: () => editarContaComum({ chave: `d${d.id}`, rotulo: d.descricao, despesa: d, valor: Number.isFinite(d.valor) ? d.valor : 0 }),
+            onExcluir: () => removerDespesaFixa(d.id, d.descricao),
+          }))}
         </View>
 
-        {/* Total */}
+        {mostrarNovaFixa ? (
+          <View style={s.addRow}>
+            <TextInput
+              style={[s.addInput, { flex: 1 }]}
+              value={novaFixa.descricao}
+              onChangeText={(v) => setNovaFixa(prev => ({ ...prev, descricao: v }))}
+              placeholder="Nome da conta"
+              placeholderTextColor={colors.placeholder}
+              autoFocus
+            />
+            <TouchableOpacity
+              style={s.addValueBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Valor da nova conta"
+              onPress={() => setCurrencyModal({
+                title: novaFixa.descricao || 'Valor da conta',
+                value: novaFixa.valor,
+                prefix: 'R$',
+                placeholder: '0,00',
+                onConfirm: (val) => {
+                  setNovaFixa(prev => ({ ...prev, valor: val }));
+                  setCurrencyModal(null);
+                },
+              })}
+            >
+              <Text style={[s.addValueText, novaFixa.valor ? s.addValueTextFilled : null]}>
+                {novaFixa.valor ? `R$ ${novaFixa.valor}` : 'R$ 0,00'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={s.addCircleBtn}
+              onPress={async () => { const ok = !!novaFixa.descricao.trim(); await adicionarDespesaFixa(); if (ok) setMostrarNovaFixa(false); }}
+              accessibilityRole="button"
+              accessibilityLabel="Salvar a nova conta"
+            >
+              <Icon name="check" size={18} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={s.addOutraBtn}
+            onPress={() => setMostrarNovaFixa(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Adicionar outra conta"
+          >
+            <Icon name="plus" size={14} color={colors.primary} />
+            <Text style={s.addOutraTexto}>Adicionar outra conta</Text>
+          </TouchableOpacity>
+        )}
+
         <View style={s.totalRow}>
-          <Text style={s.totalLabel}>Total mensal</Text>
+          <Text style={s.totalLabel}>Total por mês</Text>
           <Text style={s.totalValue}>{formatCurrency(totalFixas)}</Text>
         </View>
         {faturamentoMedio > 0 && (
-          <Text style={s.totalSub}>Representa {formatPercent(despFixasPerc)} do faturamento</Text>
+          <Text style={s.totalSub}>São {formatPercent(despFixasPerc)} do que o negócio vende por mês</Text>
         )}
+      </View>
+    );
+  }
+
+  // Rodada 4 (B58): "Outros custos por venda" no mesmo jeito das contas do
+  // mês: os mais comuns já listados com 0%, mais "Adicionar outro custo".
+  function editarCustoPorVenda(c) {
+    setCurrencyModal({
+      title: c.rotulo,
+      value: c.percentual > 0 ? String(Math.round(c.percentual * 10000) / 100).replace('.', ',') : '',
+      suffix: '%',
+      placeholder: '0',
+      onConfirm: async (val) => {
+        try {
+          const p = parseNum(val);
+          const v = Number.isFinite(p) ? p / 100 : 0;
+          const db = await getDatabase();
+          if (c.despesa) {
+            await db.runAsync('UPDATE despesas_variaveis SET percentual = ? WHERE id = ?', [v, c.despesa.id]);
+          } else if (v > 0) {
+            await db.runAsync('INSERT INTO despesas_variaveis (descricao, percentual) VALUES (?, ?)', [c.rotulo, v]);
+          }
+          setCurrencyModal(null);
+          showSaved('Salvo');
+          loadData();
+        } catch (e) {
+          if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.editarCustoPorVenda]', e);
+          showError('Não foi possível salvar. Tente de novo.');
+        }
+      },
+    });
+  }
+
+  function renderOutrosBody() {
+    const { comuns, outras } = montarOutrosCustosPorVenda(outrosVariaveis);
+    return (
+      <View>
+        <View style={s.contaLista}>
+          {comuns.map((c) => linhaConta({
+            key: c.chave,
+            rotulo: c.rotulo,
+            valorTexto: formatPercent(c.percentual),
+            preenchido: c.percentual > 0,
+            onEditar: () => editarCustoPorVenda(c),
+          }))}
+          {outras.map((d) => linhaConta({
+            key: `v${d.id}`,
+            rotulo: d.descricao,
+            valorTexto: formatPercent(Number.isFinite(d.percentual) ? d.percentual : 0),
+            preenchido: d.percentual > 0,
+            onEditar: () => editarCustoPorVenda({ rotulo: d.descricao, despesa: d, percentual: Number.isFinite(d.percentual) ? d.percentual : 0 }),
+            onExcluir: () => removerDespesaVariavel(d.id, d.descricao),
+          }))}
+        </View>
+        {mostrarNovaVariavel ? (
+          <View style={s.addRow}>
+            <TextInput
+              style={[s.addInput, { flex: 1 }]}
+              value={novaVariavel.descricao}
+              onChangeText={(v) => setNovaVariavel(prev => ({ ...prev, descricao: v }))}
+              placeholder="Nome do custo"
+              placeholderTextColor={colors.placeholder}
+              autoFocus
+            />
+            <TouchableOpacity
+              style={s.addValueBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Percentual do novo custo"
+              onPress={() => setCurrencyModal({
+                title: novaVariavel.descricao || 'Quanto sai de cada venda',
+                value: novaVariavel.percentual,
+                suffix: '%',
+                placeholder: '0',
+                onConfirm: (val) => {
+                  setNovaVariavel(prev => ({ ...prev, percentual: val }));
+                  setCurrencyModal(null);
+                },
+              })}
+            >
+              <Text style={[s.addValueText, novaVariavel.percentual ? s.addValueTextFilled : null]}>
+                {novaVariavel.percentual ? `${novaVariavel.percentual}%` : '0%'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={s.addCircleBtn}
+              onPress={async () => { const ok = !!novaVariavel.descricao.trim(); await adicionarDespesaVariavel(); if (ok) setMostrarNovaVariavel(false); }}
+              accessibilityRole="button"
+              accessibilityLabel="Salvar o novo custo"
+            >
+              <Icon name="check" size={18} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={s.addOutraBtn}
+            onPress={() => setMostrarNovaVariavel(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Adicionar outro custo"
+          >
+            <Icon name="plus" size={14} color={colors.primary} />
+            <Text style={s.addOutraTexto}>Adicionar outro custo</Text>
+          </TouchableOpacity>
+        )}
+        <View style={s.totalRow}>
+          <Text style={s.totalLabel}>Sai de cada venda</Text>
+          <Text style={s.totalValue}>{formatPercent(totalOutrosVar)}</Text>
+        </View>
       </View>
     );
   }
@@ -1430,29 +1546,64 @@ export default function FinanceiroConfigScreen() {
 
   // ===== SEÇÕES EM ACORDEÃO (UX 17/12/2026) =====
   // Chamar como função (secao(...)), nunca <Secao />: ver nota da Sessão 28.50.
+  // Rodada 4 (B50-B60): lista de seções no estilo dos apps de banco. Cada
+  // linha mostra o valor e abre a SUA folha para editar; nada mais abre e
+  // fecha no meio da tela (antes a tela pulava ao trocar de caixa).
+  const corposSecao = {};
   function secao(chave, { icone, cor, titulo, resumo, pendente }, corpo) {
-    const aberto = aberta === chave;
+    corposSecao[chave] = { titulo, corpo };
     return (
-      <View key={chave} style={[s.stepCard, s.secaoCard, aberto && s.secaoCardAberta]}>
-        <TouchableOpacity
-          style={s.secaoHeader}
-          onPress={() => setAberta(aberto ? null : chave)}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: aberto }}
-          accessibilityLabel={`${titulo}${resumo ? `: ${resumo}` : ''}`}
-        >
-          <View style={[s.secaoIcone, { backgroundColor: cor + '18' }]}>
-            <Icon name={icone} size={20} color={cor} duotone />
+      <TouchableOpacity
+        key={chave}
+        style={s.secaoLinha}
+        onPress={() => setAberta(chave)}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${titulo}${resumo ? `: ${resumo}` : ''}`}
+      >
+        <View style={[s.secaoIcone, { backgroundColor: cor + '18' }]}>
+          <Icon name={icone} size={18} color={cor} duotone />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.secaoTitulo} numberOfLines={2}>{titulo}</Text>
+          {resumo ? <Text style={[s.secaoResumo, pendente && s.secaoResumoPendente]} numberOfLines={2}>{resumo}</Text> : null}
+        </View>
+        <Icon name="chevron-right" size={18} color={colors.textSecondary} />
+      </TouchableOpacity>
+    );
+  }
+
+  function renderFolhaSecao() {
+    const atual = aberta ? corposSecao[aberta] : null;
+    const fechar = () => { setAberta(null); setEdPag(null); setEdPerdas(null); };
+    return (
+      <Modal visible={!!atual} transparent animationType="slide" onRequestClose={fechar}>
+        <TecladoNoModal>
+          <View style={s.folhaOverlay}>
+            <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={fechar} accessibilityLabel="Fechar" />
+            <View style={[s.folha, { paddingBottom: Math.max(insets?.bottom || 0, spacing.md) }]}>
+              <View style={s.folhaHeader}>
+                <Text style={s.folhaTitulo} numberOfLines={2}>{atual?.titulo}</Text>
+                <TouchableOpacity
+                  style={s.folhaFechar}
+                  onPress={fechar}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar"
+                >
+                  <Icon name="x" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={s.folhaCorpo} contentContainerStyle={{ paddingBottom: spacing.md }} keyboardShouldPersistTaps="handled">
+                {atual ? atual.corpo() : null}
+              </ScrollView>
+              <TouchableOpacity style={s.folhaPronto} onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar e voltar para a lista">
+                <Text style={s.folhaProntoTexto} numberOfLines={1}>Fechar</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.secaoTitulo}>{titulo}</Text>
-            {resumo ? <Text style={[s.secaoResumo, pendente && s.secaoResumoPendente]} numberOfLines={2}>{resumo}</Text> : null}
-          </View>
-          <Icon name={aberto ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
-        </TouchableOpacity>
-        {aberto ? <View style={s.secaoCorpo}>{corpo()}</View> : null}
-      </View>
+        </TecladoNoModal>
+      </Modal>
     );
   }
 
@@ -1590,7 +1741,7 @@ export default function FinanceiroConfigScreen() {
         {mudou ? (
           <TouchableOpacity
             style={s.salvarSecaoBtn}
-            onPress={async () => { const ok = await salvarRespostas({ pagamento: p, taxaCartao: taxaEfetiva(p) }, 'Pagamento salvo'); if (ok) setEdPag(null); }}
+            onPress={async () => { const ok = await salvarRespostas({ pagamento: p, taxaCartao: taxaEfetiva(p) }, 'Pagamento salvo'); if (ok) { setEdPag(null); setAberta(null); } }}
             accessibilityRole="button"
           >
             <Text style={s.salvarSecaoBtnText}>Salvar</Text>
@@ -1635,16 +1786,16 @@ export default function FinanceiroConfigScreen() {
     const total = combinarPerdas(v.producao, v.depois);
     return (
       <View>
-        <Text style={s.stepSubtitle}>Quanto se perde do que você produz? Conte as duas coisas.</Text>
-        {bloco('producao', 'Na produção', 'Massa que gruda, doce que sai feio')}
-        {bloco('depois', 'Depois de pronto', 'Quebra, sobra e estraga sem vender')}
+        <Text style={s.stepSubtitle}>Toda produção perde um pouco, e esse pouco precisa entrar no preço; conte as duas partes.</Text>
+        {bloco('producao', 'Na produção', 'O que fica na panela e na colher, a massa que gruda e o doce que sai feio e você não vende. Funciona como uma margem de segurança no custo dos ingredientes.')}
+        {bloco('depois', 'Depois de pronto', 'O que já estava pronto e se perdeu, como bolo que quebra na entrega, brigadeiro que sobra da festa ou salgado que passa da validade.')}
         <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>
-          {total > 0 ? `Juntas, as perdas põem ${formatPercentBR(total * 100, 1)} a mais no custo dos ingredientes.` : 'Sem perdas: o custo fica como está.'}
+          {total > 0 ? `Juntas, as perdas somam ${formatPercentBR(total * 100, 1)} ao custo dos ingredientes.` : 'Sem perdas, o custo dos ingredientes fica como está.'}
         </Text>
         {mudou ? (
           <TouchableOpacity
             style={s.salvarSecaoBtn}
-            onPress={async () => { const ok = await salvarRespostas({ perdasProducao: v.producao, perdasDepois: v.depois, perdas: total }, 'Perdas salvas'); if (ok) setEdPerdas(null); }}
+            onPress={async () => { const ok = await salvarRespostas({ perdasProducao: v.producao, perdasDepois: v.depois, perdas: total }, 'Perdas salvas'); if (ok) { setEdPerdas(null); setAberta(null); } }}
             accessibilityRole="button"
           >
             <Text style={s.salvarSecaoBtnText}>Salvar</Text>
@@ -1709,8 +1860,9 @@ export default function FinanceiroConfigScreen() {
           </View>
         )}
 
-        {/* UX 17/12/2026: seções em acordeão (cada caixa abre para preencher),
-            na ordem do onboarding. */}
+        {/* Rodada 4: lista de seções (uma linha cada) na ordem do onboarding;
+            tocar abre a folha daquela seção. */}
+        <View style={s.secaoGrupo}>
         {secao('vendas', {
           icone: 'trending-up', cor: colors.accent,
           titulo: 'Quanto o negócio vende por mês',
@@ -1856,7 +2008,7 @@ export default function FinanceiroConfigScreen() {
           pendente: !(totalFixas > 0),
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>O que você paga todo mês, mesmo sem vender: seu salário, aluguel, luz, funcionários.</Text>
+            <Text style={s.stepSubtitle}>Toque na conta que você tem e coloque quanto paga por mês; as outras podem ficar em R$ 0,00.</Text>
             {renderFixasBody()}
           </View>
         ))}
@@ -1871,8 +2023,8 @@ export default function FinanceiroConfigScreen() {
           resumo: outrosVariaveis.length ? `${formatPercentBR(totalOutrosVar * 100, 1)} de cada venda` : 'Comissão, marketplace...',
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>O que sai de cada venda além das taxas do cartão/Pix e do imposto (essas ficam nas caixas acima): comissão, taxa de marketplace...</Text>
-            {renderVariaveisBody({ soOutros: true })}
+            <Text style={s.stepSubtitle}>O que mais sai de cada venda além da maquininha e do imposto, como a comissão de quem vende para você ou a taxa do iFood.</Text>
+            {renderOutrosBody()}
           </View>
         ))}
 
@@ -1885,7 +2037,7 @@ export default function FinanceiroConfigScreen() {
           pendente: !(lucroPerc > 0),
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>De cada R$ 100 que o negócio vende, quanto deve sobrar para a empresa depois de pagar tudo, até o seu salário?</Text>
+            <Text style={s.stepSubtitle}>De cada R$ 100 que você vende, quanto fica de lucro para o negócio depois de pagar tudo, inclusive o seu salário.</Text>
             <TouchableOpacity
               style={s.bigValueBtn}
               activeOpacity={0.7}
@@ -1909,7 +2061,7 @@ export default function FinanceiroConfigScreen() {
               <Icon name="edit-2" size={14} color={colors.primary} style={{ marginLeft: 8 }} />
             </TouchableOpacity>
 
-            <Text style={s.fieldMicroCopy}>O mais comum é 15%. Seu salário já está nos custos do mês.</Text>
+            <Text style={[s.fieldMicroCopy, { marginBottom: spacing.md }]}>A maioria usa 15%, e o seu salário já entra nas contas do mês.</Text>
 
             {/* Real-time markup preview */}
             {renderMarkupPreview()}
@@ -1917,6 +2069,9 @@ export default function FinanceiroConfigScreen() {
 
           </View>
         ))}
+
+        </View>
+        {renderFolhaSecao()}
 
         <View style={{ height: 20 }} />
       </View>
@@ -1953,7 +2108,7 @@ export default function FinanceiroConfigScreen() {
             <Icon name="settings" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.pageTitle}>Configuração Financeira</Text>
+            <Text style={s.pageTitle}>Os números do seu negócio</Text>
           </View>
           {finStatus && !finStatus.completo && (
             <View style={[s.statusBadge, s.statusBadgePending]}>
@@ -2154,7 +2309,7 @@ const s = StyleSheet.create({
   // os botões "+" inline (adicionar custo mensal / custo por venda) e o
   // botão "Salvar e voltar" ficavam encobertos pelo BottomTab (~66pt)
   // + safe-area do home indicator no iOS. Padrão do projeto = 100.
-  content: { padding: spacing.md, width: '100%', paddingBottom: 120, maxWidth: 960, alignSelf: 'center' },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, width: '100%', paddingBottom: 120, maxWidth: 960, alignSelf: 'center' },
 
   // APP-30 — microcopy + warning inline
   fieldMicroCopy: {
@@ -2537,7 +2692,7 @@ const s = StyleSheet.create({
     fontSize: fonts.regular, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text,
   },
   stepSubtitle: {
-    fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 1,
+    fontSize: 14, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 1, marginBottom: spacing.md,
   },
   // Visual original preservado: radius 12 (não-pílula) + padding um pouco maior.
   // Cor (bg + fg) e tipografia (fonts.tiny + fontFamily.bold) ficam por conta do Chip.
@@ -2559,13 +2714,15 @@ const s = StyleSheet.create({
     backgroundColor: colors.primary + '08',
     borderWidth: 1.5,
     borderColor: colors.primary + '25',
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
+    borderRadius: compact.radius,
+    minHeight: compact.inputHeight,
+    paddingHorizontal: spacing.md,
+    alignSelf: 'flex-start',
+    minWidth: 140,
+    marginBottom: spacing.md,
   },
   bigValueText: {
-    fontSize: fonts.title, fontFamily: fontFamily.bold, fontWeight: '800', color: colors.primary,
+    fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary,
   },
 
   // Markup preview
@@ -2930,9 +3087,50 @@ const s = StyleSheet.create({
   secaoCard: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
   secaoCardAberta: { borderColor: colors.primary + '55' },
   secaoHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
-  secaoIcone: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  secaoTitulo: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
-  secaoResumo: { fontSize: 13.5, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  // Rodada 4: lista agrupada (um cartão, linhas com divisória) + folha por seção.
+  secaoGrupo: {
+    backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border,
+    overflow: 'hidden', marginBottom: spacing.md,
+  },
+  secaoLinha: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 16, paddingVertical: compact.listItemPaddingV, minHeight: 56,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
+  folhaOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  folha: {
+    backgroundColor: colors.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18,
+    maxHeight: '92%', width: '100%', maxWidth: 720, alignSelf: 'center',
+  },
+  folhaHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: layout.screenX, paddingTop: 18, paddingBottom: 12,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
+  folhaTitulo: { flex: 1, fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  folhaFechar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  // Sem flex: 1 (o mesmo bug do "Novo combo" no Android): mede o conteúdo e
+  // encolhe só quando passa do maxHeight da folha.
+  folhaCorpo: { flexGrow: 0, flexShrink: 1, paddingHorizontal: layout.screenX, paddingTop: spacing.md },
+  folhaPronto: {
+    marginHorizontal: layout.screenX, marginTop: spacing.sm, minHeight: compact.buttonSecondaryHeight,
+    borderRadius: compact.radius, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  folhaProntoTexto: { fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  // Contas do mês / custos por venda: linhas com valor à direita.
+  contaDica: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: spacing.sm },
+  contaLista: { borderTopWidth: 1, borderTopColor: colors.border },
+  contaRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border },
+  contaRowToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 8 },
+  contaNome: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text, fontFamily: fontFamily.regular },
+  contaValor: { fontSize: 14, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  contaValorPreenchido: { color: colors.primary, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  addOutraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, marginTop: spacing.xs },
+  addOutraTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
+  secaoIcone: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  secaoTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  secaoResumo: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   secaoResumoPendente: { color: '#B54708', fontFamily: fontFamily.semiBold },
   secaoCorpo: { paddingHorizontal: 16, paddingBottom: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
   opcaoCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: '#fff' },
@@ -2945,6 +3143,6 @@ const s = StyleSheet.create({
   ajusteBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '12', alignItems: 'center', justifyContent: 'center' },
   ajusteSinal: { fontSize: 22, fontFamily: fontFamily.bold, color: colors.primary },
   ajusteValor: { minWidth: 60, textAlign: 'center', fontSize: 15.5, fontFamily: fontFamily.bold, color: colors.text },
-  salvarSecaoBtn: { marginTop: 14, minHeight: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  salvarSecaoBtnText: { color: '#fff', fontSize: 15.5, fontFamily: fontFamily.bold },
+  salvarSecaoBtn: { marginTop: 14, minHeight: compact.buttonHeight, borderRadius: compact.radius, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  salvarSecaoBtnText: { color: '#fff', fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold },
 });

@@ -4,7 +4,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR } from '../utils/calculations';
 import { firstOrThrow } from '../database/dbResult';
 import { formatInsumoNome } from '../utils/insumoDisplay';
@@ -390,7 +390,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       style={{ marginRight: 6 }}
                     />
                   )}
-                  <Text style={[
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[
                     styles.tabText,
                     isDesktop && styles.tabTextDesktop,
                     isActive && styles.tabTextActive,
@@ -437,8 +437,8 @@ export default function AtualizarPrecosScreen({ navigation }) {
           <Text style={styles.countText}>
             {items.length} {items.length === 1 ? 'item' : 'itens'}
             {activeTab === 'insumos' || activeTab === 'embalagens'
-              ? ' · valores = o que você pagou no pacote'
-              : ' · valores = preço de venda'}
+              ? ' · preço que você pagou no pacote'
+              : ' · preço de venda'}
           </Text>
         </View>
       )}
@@ -659,12 +659,13 @@ const styles = StyleSheet.create({
   },
 
   // ── Tabs ──
+  // Rodada 4 (B61-B65): abas dividem a largura (nada cortado na direita).
   tabsRow: {
     flexDirection: 'row',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: layout.screenX,
+    paddingTop: spacing.sm,
     gap: 6,
     marginBottom: 0,
-    flexWrap: 'wrap',
   },
   tabsRowDesktop: {
     gap: 0,
@@ -674,9 +675,11 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
   },
   tab: {
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: borderRadius.sm,
+    flex: 1,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderRadius: 18,
     backgroundColor: colors.inputBg,
     alignItems: 'center',
     borderWidth: 1,
@@ -684,6 +687,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   tabDesktop: {
+    flex: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'transparent',
@@ -705,7 +709,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.primary,
   },
   tabText: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',
     color: colors.textSecondary,
@@ -736,7 +740,7 @@ const styles = StyleSheet.create({
 
   // ── Count bar ──
   countBar: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: layout.screenX,
     paddingVertical: spacing.xs + 2,
   },
   countBarDesktop: {
@@ -770,7 +774,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   list: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: layout.screenX,
     paddingTop: spacing.xs,
     paddingBottom: 80,
   },

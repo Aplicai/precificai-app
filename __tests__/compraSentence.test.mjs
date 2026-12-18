@@ -51,11 +51,11 @@ test('sufixoPrecoBase — peso/volume/unidade', () => {
   assert.equal(sufixoPrecoBase('un'), 'por unidade');
 });
 
-test('fraseCustoResultado — "Isso dá R$ 5,00 por kg"', () => {
-  assert.equal(fraseCustoResultado(5, 'kg'), 'Isso dá R$ 5,00 por kg');
-  assert.equal(fraseCustoResultado(1234.5, 'g'), 'Isso dá R$ 1.234,50 por kg');
-  assert.equal(fraseCustoResultado(0.75, 'mL'), 'Isso dá R$ 0,75 por litro');
-  assert.equal(fraseCustoResultado(1.5, 'un'), 'Isso dá R$ 1,50 por unidade');
+test('fraseCustoResultado — "R$ 5,00 o kg"', () => {
+  assert.equal(fraseCustoResultado(5, 'kg'), 'R$ 5,00 o kg');
+  assert.equal(fraseCustoResultado(1234.5, 'g'), 'R$ 1.234,50 o kg');
+  assert.equal(fraseCustoResultado(0.75, 'mL'), 'R$ 0,75 o litro');
+  assert.equal(fraseCustoResultado(1.5, 'un'), 'R$ 1,50 cada unidade');
 });
 
 test('fraseCustoResultado — vazio pra preço inválido ou zero', () => {

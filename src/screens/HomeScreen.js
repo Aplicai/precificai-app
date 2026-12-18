@@ -7,7 +7,7 @@ import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from '../database/database';
 import { useAuth } from '../contexts/AuthContext';
-import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda } from '../utils/breakeven';
 import { categoriaFixa } from '../utils/onboardingV2';
@@ -555,6 +555,9 @@ export default function HomeScreen({ navigation }) {
     // Novo onboarding: rota raiz da 1ª entrada (src/screens/onboarding/EntradaScreen.js).
     if (tab === 'Entrada') { navigation.navigate('Entrada'); return; }
     if (tab === 'NovoIngrediente') { navigation.getParent()?.navigate('Insumos', { screen: 'MateriaPrimaForm' }); return; }
+    // Rodada 4 (#7): no celular, Atualizar preços abre na pilha do Início
+    // (seta volta para cá). No computador continua no Mais (menu lateral).
+    if (tab === 'AtualizarPrecos' && !isDesktop) { navigation.navigate('AtualizarPrecos'); return; }
     const ferramentasScreens = ['Financeiro', 'BCG', 'Delivery', 'AtualizarPrecos', 'ListaCompras'];
     const screenMap = { 'Financeiro': 'FinanceiroMain', 'BCG': 'MatrizBCG', 'Delivery': 'DeliveryHub', 'AtualizarPrecos': 'AtualizarPrecos', 'ListaCompras': 'ListaCompras' };
     if (ferramentasScreens.includes(tab)) {
@@ -565,11 +568,9 @@ export default function HomeScreen({ navigation }) {
   }
 
   function navToProduto(produtoId) {
-    // 17/12/2026: abre na aba Produtos (a barra acendia "Início" editando um
-    // produto). `initial: false` deixa a lista por baixo para o voltar.
-    const pai = navigation.getParent();
-    if (pai) pai.navigate('Produtos', { screen: 'ProdutoForm', params: { id: produtoId }, initial: false });
-    else navigation.navigate('ProdutoFormHome', { id: produtoId });
+    // Rodada 4 (#7): abre na pilha do Início, então o voltar traz de volta
+    // para a Home (antes abria na aba Produtos e voltava para a lista).
+    navigation.navigate('ProdutoFormHome', { id: produtoId });
   }
 
   function navToMargemBaixa() {
@@ -735,17 +736,23 @@ export default function HomeScreen({ navigation }) {
   const alertIcon = (tipo) => {
     if (tipo === 'error') return { name: 'alert-circle', color: colors.error };
     if (tipo === 'warning') return { name: 'alert-triangle', color: colors.coral };
-    return { name: 'info', color: colors.accent };
+    return { name: 'info', color: colors.primary };
   };
 
   // Número principal (Nubank): "sobra de cada R$ 100 vendidos" em reais.
   const mostrarResumo = dadosOk && !pendente && d.prodsComPreco > 0 && !modoComeco;
   const de100 = Math.round((d.margemMedia || 0) * 100);
+  // Rodada 4: o destaque do lucro é o único cartão verde-escuro da Home
+  // (texto branco). Prejuízo fica no cartão branco com o número em vermelho.
+  const resumoPositivo = de100 >= 0;
   const resumo = mostrarResumo ? (
-    <TouchableOpacity style={simplesStyles.resumo} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
-      <Text style={simplesStyles.resumoRotulo}>{de100 >= 0 ? 'Lucro de cada R$ 100 vendidos' : 'Prejuízo em cada R$ 100 vendidos'}</Text>
-      <Text style={[simplesStyles.resumoValor, numeric]}>{ocultarValores ? 'R$ ••' : `R$ ${Math.abs(de100)}`}</Text>
-      <Text style={simplesStyles.resumoSub}>
+    <TouchableOpacity style={[simplesStyles.resumo, resumoPositivo && simplesStyles.resumoDestaque]} activeOpacity={0.8} onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Relatorios' })} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Resumo com valores escondidos. Ver relatório' : `${de100 >= 0 ? 'Lucro de cada 100 reais vendidos' : 'Prejuízo em cada 100 reais vendidos'}: ${Math.abs(de100)} reais. Ver relatório`}>
+      <View style={simplesStyles.resumoTopo}>
+        <Text style={[simplesStyles.resumoRotulo, resumoPositivo && simplesStyles.resumoRotuloDestaque]}>{de100 >= 0 ? 'Lucro de cada R$ 100 vendidos' : 'Prejuízo em cada R$ 100 vendidos'}</Text>
+        <Icon name="chevron-right" size={18} color={resumoPositivo ? 'rgba(255,255,255,0.8)' : colors.textSecondary} />
+      </View>
+      <Text style={[simplesStyles.resumoValor, numeric, resumoPositivo ? { color: '#fff' } : { color: colors.error }]}>{ocultarValores ? 'R$ ••' : `R$ ${Math.abs(de100)}`}</Text>
+      <Text style={[simplesStyles.resumoSub, resumoPositivo && simplesStyles.resumoSubDestaque]}>
         {ocultarValores ? '••••' : d.resultadoFinanceiro >= 0
           ? `${formatCurrency(d.resultadoFinanceiro)} de lucro no mês, ${d.temSalario ? 'com salário e contas pagos' : 'com as contas pagas'}`
           : `${formatCurrency(Math.abs(d.resultadoFinanceiro))} faltando no mês`}
@@ -810,16 +817,20 @@ export default function HomeScreen({ navigation }) {
           )}
         </TouchableOpacity>
         {!loading && (mostrarResumo || (modoComeco && seusProdutos)) ? (
-          <TouchableOpacity onPress={alternarValores} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
-            <Icon name={ocultarValores ? 'eye-off' : 'eye'} size={22} color={colors.text} />
+          <TouchableOpacity onPress={alternarValores} style={[styles.headerIconBtn, styles.headerIconCirculo]} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
+            <Icon name={ocultarValores ? 'eye-off' : 'eye'} size={20} color={colors.primary} />
           </TouchableOpacity>
         ) : null}
-        {alertas.length > 0 ? (
-          <TouchableOpacity onPress={() => setShowNotif(true)} style={styles.headerIconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Avisos: ${alertas.length}`}>
-            <Icon name="bell" size={22} color={colors.text} />
-            <View style={[styles.bellBadge, { borderColor: colors.background }]}>
-              <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
-            </View>
+        {/* Rodada 4: o sino fica sempre no mesmo lugar, num círculo; o número
+            só aparece quando há pendência. */}
+        {!loading ? (
+          <TouchableOpacity onPress={() => setShowNotif(true)} style={[styles.headerIconBtn, styles.headerIconCirculo]} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={alertas.length > 0 ? `Pendências: ${alertas.length}` : 'Pendências: nenhuma'}>
+            <Icon name="bell" size={20} color={colors.primary} />
+            {alertas.length > 0 ? (
+              <View style={[styles.bellBadge, { borderColor: colors.background }]}>
+                <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         ) : null}
       </View>
@@ -840,7 +851,7 @@ export default function HomeScreen({ navigation }) {
           <View style={simplesStyles.atalhos}>
             {[0, 1, 2].map((k) => (
               <View key={k} style={[simplesStyles.atalho, { gap: 10 }]}>
-                <Skeleton width={56} height={56} radius={18} />
+                <Skeleton width={48} height={48} radius={16} />
                 <Skeleton width={64} height={12} />
               </View>
             ))}
@@ -877,9 +888,13 @@ export default function HomeScreen({ navigation }) {
           {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
           <Jornada compacto onEstado={atualizarJornada} />
           {seusProdutos}
-          <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
-            <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
-          </TouchableOpacity>
+          {/* Sem produto com preço o painel não tem o que mostrar (C04: o link
+              parecia quebrado). Aparece a partir do 1º preço. */}
+          {d.prodsComPreco > 0 ? (
+            <TouchableOpacity style={inicioStyles.video} onPress={escolherPainel} accessibilityRole="button">
+              <Text style={inicioStyles.manualTexto}>Ver painel completo</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       ) : (<>
 
@@ -953,12 +968,13 @@ export default function HomeScreen({ navigation }) {
       {dadosOk && d.prodsComPreco > 0 && (
         <View style={simplesStyles.atalhos}>
           {[
-            { label: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
-            { label: 'Atualizar compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
-            { label: 'Tabela no WhatsApp', icon: 'whatsapp', onPress: () => navigation.navigate('TabelaPrecos') },
+            // Rodada 4: cada atalho com um fundo claro da marca (verde, amarelo, coral).
+            { label: 'Novo produto', icon: 'plus-circle', fundo: colors.primary + '14', cor: colors.primary, onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+            { label: 'Atualizar compras', icon: 'refresh-cw', fundo: colors.yellowPale + '99', cor: colors.warningDark, onPress: () => nav('AtualizarPrecos') },
+            { label: 'Tabela no WhatsApp', icon: 'whatsapp', fundo: colors.coral + '1A', cor: colors.coral, onPress: () => navigation.navigate('TabelaPrecos') },
           ].map((a) => (
             <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.label}>
-              <View style={simplesStyles.atalhoCirculo}><Icon name={a.icon} size={26} color={colors.primary} duotone /></View>
+              <View style={[simplesStyles.atalhoCirculo, { backgroundColor: a.fundo }]}><Icon name={a.icon} size={22} color={a.cor} duotone /></View>
               <Text style={simplesStyles.atalhoTexto} numberOfLines={2}>{a.label}</Text>
             </TouchableOpacity>
           ))}
@@ -1047,7 +1063,7 @@ export default function HomeScreen({ navigation }) {
             {alertas.length === 0 && (
               <View style={styles.notifEmpty}>
                 <Icon name="check-circle" size={32} color={colors.success} />
-                <Text style={styles.notifEmptyText}>Nenhuma pendência</Text>
+                <Text style={styles.notifEmptyText}>Nada pendente por aqui</Text>
               </View>
             )}
           </ScrollView>
@@ -1172,35 +1188,40 @@ export default function HomeScreen({ navigation }) {
 const topoStyles = StyleSheet.create({
   topo: { backgroundColor: colors.background, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   // Logo discreto: pequeno, em cima, longe do avatar (não parece a foto dela).
-  logo: { width: 76, height: 18, opacity: 0.9, marginBottom: spacing.md },
+  logo: { width: 88, height: 21, marginBottom: spacing.md },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   avatarLetra: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary },
   ola: { fontSize: 14, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  nome: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  nome: { fontSize: 19, lineHeight: 25, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
 });
 
 const simplesStyles = StyleSheet.create({
   // Cartão branco do lucro (menor que a antiga faixa verde com R$ 34 px).
   resumo: {
     backgroundColor: colors.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md + 4, paddingVertical: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm,
   },
-  resumoRotulo: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular },
-  resumoValor: { color: colors.primary, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 2 },
-  resumoSub: { color: colors.textSecondary, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, marginTop: 2 },
-  atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md + 4 },
-  atalho: { flex: 1, alignItems: 'center', gap: 10 },
-  atalhoCirculo: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
-  atalhoTexto: { fontSize: 13, lineHeight: 17, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 4 },
+  // Rodada 4: lucro positivo em cartão verde-escuro da marca, texto branco.
+  resumoDestaque: { backgroundColor: colors.primary, borderColor: colors.primary },
+  resumoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  resumoRotulo: { flexShrink: 1, color: colors.textSecondary, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular },
+  resumoRotuloDestaque: { color: 'rgba(255,255,255,0.85)' },
+  resumoValor: { color: colors.primary, fontSize: 26, lineHeight: 32, fontFamily: fontFamily.bold, fontWeight: '700', marginTop: 4 },
+  resumoSub: { color: colors.textSecondary, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, marginTop: 4 },
+  resumoSubDestaque: { color: 'rgba(255,255,255,0.85)' },
+  atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md },
+  atalho: { flex: 1, alignItems: 'center', gap: 8 },
+  atalhoCirculo: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  atalhoTexto: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 4 },
   secao: { marginBottom: spacing.md },
   secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md, paddingBottom: spacing.sm },
   secaoTitulo: { fontSize: 17, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
   secaoLink: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary },
   produtosCartao: { backgroundColor: colors.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md },
-  produto: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 64 },
+  produto: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: compact.listItemPaddingV, minHeight: 60 },
   produtoDivisor: { borderTopWidth: 1, borderTopColor: colors.border },
-  produtoInicial: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  produtoInicial: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center' },
   produtoInicialRuim: { backgroundColor: colors.error + '14' },
   produtoInicialTexto: { fontSize: 15, fontFamily: fontFamily.bold, color: colors.primary },
   produtoNome: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
@@ -1290,6 +1311,8 @@ const styles = StyleSheet.create({
     width: 44, height: 44, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',
   },
+  // Rodada 4: sino e olho dentro de um círculo claro (40 visíveis, toque 44 com hitSlop).
+  headerIconCirculo: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceTint, marginLeft: 4 },
   bellBadge: {
     position: 'absolute', top: 0, right: -2,
     backgroundColor: colors.error, borderRadius: 8,
@@ -1512,18 +1535,18 @@ const styles = StyleSheet.create({
   },
   notifHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 4,
     borderBottomWidth: 1, borderBottomColor: colors.border,
   },
   notifHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  notifTitle: { fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  notifTitle: { fontSize: 17, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
   notifBadge: {
     backgroundColor: colors.error, borderRadius: 10,
     minWidth: 20, height: 20, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 6,
   },
   notifBadgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
-  notifList: { paddingHorizontal: spacing.md },
+  notifList: { paddingHorizontal: spacing.lg },
   notifItem: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: spacing.sm + 4,
@@ -1534,8 +1557,8 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginRight: spacing.sm,
   },
   notifBody: { flex: 1, marginRight: spacing.xs },
-  notifItemTitle: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
-  notifItemDesc: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, lineHeight: 15 },
+  notifItemTitle: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, lineHeight: 20 },
+  notifItemDesc: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
   notifEmpty: { alignItems: 'center', paddingVertical: 40 },
   notifEmptyText: { fontSize: fonts.body, fontFamily: fontFamily.medium, color: colors.textSecondary, marginTop: spacing.sm },
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
@@ -10,6 +10,8 @@ import useListDensity from '../hooks/useListDensity';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePlan from '../hooks/usePlan';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../config/plans';
+import { assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import { NOTIFICACOES_PUSH_PRONTAS } from './NotificacoesScreen';
 
 /**
  * Menu "Mais" no padrão "Ajustes do iPhone" / "menu de ajustes" do Nubank
@@ -147,6 +149,8 @@ const MENU_GROUPS = [
         icon: 'bell',
         set: 'feather',
         screen: 'Notificacoes',
+        // Rodada 4: enquanto todos os avisos da tela estão "Em breve", o item some.
+        oculto: !NOTIFICACOES_PUSH_PRONTAS,
       },
       {
         key: 'suporte',
@@ -173,6 +177,9 @@ export default function MaisScreen({ navigation }) {
   const showDre = !!featureFlags.dreFluxoCaixa && !!dreActive;
   // Sessão 28.6 — densidade aplicada em cards e títulos
   const { isCompact } = useListDensity();
+  // Rodada 4 (C05): o ponto vermelho da aba Mais aponta para o Financeiro.
+  const [finPendente, setFinPendente] = useState(false);
+  useEffect(() => assinarStatusFinanceiro((st) => setFinPendente(!st.completo)), []);
   // Área 9 — esconder itens marcados como desktopOnly quando em mobile
   const { isDesktop } = useResponsiveLayout();
   // Planos: itens pagos levam a tag "PRO" mas ABREM normalmente — a tela mostra
@@ -194,7 +201,7 @@ export default function MaisScreen({ navigation }) {
   const visibleGroups = MENU_GROUPS
     .filter((g) => flagOn(g.flag))
     .map((g) => {
-      let items = g.items.filter((it) => flagOn(it.flag) && (!it.desktopOnly || isDesktop));
+      let items = g.items.filter((it) => !it.oculto && flagOn(it.flag) && (!it.desktopOnly || isDesktop));
       // Feature beta: injeta "Fluxo de Caixa + DRE" no grupo Análise quando o
       // usuário tem o flag (whitelist por email) E ativou o toggle no Config.
       if (g.key === 'analise' && showDre) {
@@ -231,7 +238,7 @@ export default function MaisScreen({ navigation }) {
                 return (
                   <TouchableOpacity
                     key={item.key}
-                    style={[styles.row, { paddingVertical: isCompact ? 10 : 14 }, idx > 0 && styles.rowDivider]}
+                    style={[styles.row, { paddingVertical: isCompact ? 10 : 12 }, idx > 0 && styles.rowDivider]}
                     activeOpacity={0.6}
                     onPress={() => {
                       // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
@@ -252,6 +259,12 @@ export default function MaisScreen({ navigation }) {
                     <View style={styles.rowBody}>
                       <View style={styles.rowTitleLine}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
+                        {item.key === 'financeiro' && finPendente ? (
+                          <View style={styles.pendenteTag} accessibilityLabel="Falta completar">
+                            <View style={styles.pendentePonto} />
+                            <Text style={styles.pendenteTexto}>Falta completar</Text>
+                          </View>
+                        ) : null}
                         {isPro && (
                           <View style={styles.proTag}>
                             <Text style={styles.proTagText}>{proLabel.toUpperCase()}</Text>
@@ -297,7 +310,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: spacing.md, minHeight: 52,
+    paddingHorizontal: spacing.md, minHeight: 48,
   },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   rowIcon: { width: 24, textAlign: 'center', marginRight: spacing.md },
@@ -305,9 +318,12 @@ const styles = StyleSheet.create({
   rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowTitle: {
     flexShrink: 1,
-    fontSize: fonts.regular, fontFamily: fontFamily.regular,
+    fontSize: 15, lineHeight: 21, fontFamily: fontFamily.regular,
     color: colors.text,
   },
+  pendenteTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.error + '12', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2 },
+  pendentePonto: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.error },
+  pendenteTexto: { fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error },
   rowHint: {
     fontSize: 13, fontFamily: fontFamily.regular,
     color: colors.textSecondary, marginTop: 2,

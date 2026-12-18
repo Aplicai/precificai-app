@@ -87,7 +87,6 @@ function ScreenFallback() {
 
 const RelatoriosHubScreen = lazyScreen(() => import('../screens/RelatoriosHubScreen'));
 const RegisterScreen = lazyScreen(() => import('../screens/RegisterScreen'));
-const KitInicioScreen = lazyScreen(() => import('../screens/KitInicioScreen'));
 const ComoFuncionaScreen = lazyScreen(() => import('../screens/ComoFuncionaScreen'));
 const PrecoRapidoScreen = lazyScreen(() => import('../screens/PrecoRapidoScreen'));
 const TabelaPrecosScreen = lazyScreen(() => import('../screens/TabelaPrecosScreen'));
@@ -261,6 +260,10 @@ function HomeStack() {
         <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo Ingrediente', presentation: 'transparentModal', headerShown: false }} />
         <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova Receita base', presentation: 'transparentModal', headerShown: false }} />
         <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova Embalagem', presentation: 'transparentModal', headerShown: false }} />
+        {/* Rodada 4 (#7): atalho "Atualizar compras" da Home abre aqui, com seta
+            de voltar para o Início (antes abria solto na aba Mais, sem seta). */}
+        <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar preços' }} />
+        <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
       </Stack.Navigator>
     </StackWithBanner>
   );
@@ -394,7 +397,6 @@ const RESTORABLE_MAIS_SCREENS = new Set([
   'PrecosPlataforma',
   'SimulacaoProduto',
   'ListaCompras',
-  'KitInicio',
   'Sobre',
   'ContaSeguranca',
   'ExportPDF',
@@ -484,6 +486,10 @@ function MaisStack() {
       <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} options={{ title: 'Configurações' }} />
       <Stack.Screen name="Perfil" component={PerfilScreen} options={{ title: 'Meu Perfil' }} />
       <Stack.Screen name="AtualizarPrecos" component={AtualizarPrecosScreen} options={{ title: 'Atualizar Preços' }} />
+      {/* Rodada 4 (#7): Combos também na pilha do Mais. Sem isto, "Combos e kits"
+          (Mais) e o atalho de Atualizar preços caíam na pilha de Produtos e a
+          seta voltava para a lista de Produtos em vez de Ferramentas. */}
+      <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
       <Stack.Screen name="Simulador" component={SimuladorScreen} options={{ title: 'Simulador E se?' }} />
       {/* Sessão 28.40: Relatórios unificados em uma única página com tabs internas (Geral / Insumos).
           Rotas legadas (RelatorioSimples / RelatorioInsumos) removidas — usar `Relatorios` com param `aba`. */}
@@ -492,7 +498,6 @@ function MaisStack() {
       <Stack.Screen name="PrecosPlataforma" component={PrecosPlataformaScreen} options={{ title: 'Preços por Plataforma' }} />
       <Stack.Screen name="SimulacaoProduto" component={SimulacaoProdutoScreen} options={{ title: 'Simulação de Preço' }} />
       <Stack.Screen name="ListaCompras" component={ListaComprasScreen} options={{ title: 'Lista de Compras' }} />
-      <Stack.Screen name="KitInicio" component={KitInicioScreen} options={{ title: 'Kit de Início' }} />
       <Stack.Screen name="Sobre" component={SobreScreen} options={{ title: 'Sobre o App' }} />
       <Stack.Screen name="ContaSeguranca" component={ContaSegurancaScreen} options={{ title: 'Conta e Segurança' }} />
       <Stack.Screen name="ExportPDF" component={ExportPDFScreen} options={{ title: 'Fichas Técnicas' }} />
@@ -784,9 +789,6 @@ function AppContent() {
       )}
       {initialRoute === 'ProfileSetup' && (
         <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={comCabecalhoDaMarca({ title: 'Seu negócio' })} />
-      )}
-      {(initialRoute === 'WelcomeTour' || initialRoute === 'Onboarding' || initialRoute === 'ProfileSetup') && (
-        <RootStack.Screen name="KitInicio" component={KitInicioScreen} options={comCabecalhoDaMarca({ title: 'Kit de Início' })} />
       )}
       {/* Auditoria Play 12/2026: "Configuração do app" (Início) navega para
           'Onboarding' — a rota agora existe sempre (antes faltava quando a rota

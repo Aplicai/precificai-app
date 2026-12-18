@@ -11,7 +11,7 @@ import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum } from '../utils/calculations';
 import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, SEM_VENDAS } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
@@ -552,13 +552,13 @@ export default function MatrizBCGScreen({ navigation }) {
           <Text style={styles.title}>Ranking de Produtos</Text>
           <InfoTooltip
             title="Como funciona?"
-            text={'Classifica cada produto pela margem de contribuição × popularidade (vendas do MÊS ANTERIOR, mais estável que o mês corrente, que ainda não fechou). A mediana divide os produtos em 4 quadrantes (também conhecido como Engenharia do Cardápio). Margem "alta" ou "baixa" é sempre comparada com a típica dos seus produtos.\n\nA margem mostrada aqui é a BRUTA = (preço − custo do produto) ÷ preço, ou seja, só o que sobra depois dos ingredientes/embalagem, SEM descontar suas despesas fixas (aluguel, contas) nem taxas. Por isso ela costuma ser maior do que a margem líquida do Painel.'}
+            text={'Separa seus produtos em grupos olhando duas coisas: quanto cada um vendeu no mês passado e quanto sobra dele depois de pagar os ingredientes e a embalagem, comparado com os outros produtos seus.\n\nEstrelas vendem muito e sobram bem; Mina de ouro vende muito mas sobra pouco; Apostas sobram bem mas vendem pouco; Repensar vende pouco e sobra pouco.'}
           />
         </View>
         {/* Área 9 — texto compactado pra caber em 1 linha no mobile. Detalhe completo
             fica no InfoTooltip acima ("Como funciona?"). */}
-        <Text style={styles.subtitle} numberOfLines={1}>
-          Com base nas vendas do mês passado.
+        <Text style={styles.subtitle}>
+          Com base nas vendas do mês passado, que já fechou.
         </Text>
       </View>
 
@@ -682,25 +682,25 @@ export default function MatrizBCGScreen({ navigation }) {
         </View>
       ) : (
         <>
-          {/* Step 3: Summary badges */}
-          <View style={styles.summaryRow}>
-            {[...CLASSIFICATION_ORDER, ...(counts[SEM_VENDAS] > 0 ? [SEM_VENDAS] : [])].map(key => {
+          {/* Rodada 4 (B81): os 5 contadores coloridos lado a lado viraram uma
+              lista simples, com nome do grupo e quantidade. Tocar filtra. */}
+          <View style={styles.summaryList}>
+            {[...CLASSIFICATION_ORDER, ...(counts[SEM_VENDAS] > 0 ? [SEM_VENDAS] : [])].map((key, i) => {
               const cfg = CLASSIFICATIONS[key];
               const isActive = filterClass === key;
               return (
                 <TouchableOpacity
                   key={key}
-                  style={[styles.summaryBadge, { backgroundColor: cfg.bg, borderColor: colors.border, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: cfg.border, opacity: isActive ? 1 : 0.92 }]}
+                  style={[styles.summaryItem, i > 0 && styles.summaryItemBorda, isActive && { backgroundColor: cfg.bg }]}
                   activeOpacity={0.7}
                   onPress={() => setFilterClass(isActive ? null : key)}
                   accessibilityRole="button"
                   accessibilityLabel={`${cfg.label}: ${counts[key]} produtos. ${isActive ? 'Filtro ativo, toque para limpar' : 'Toque para filtrar'}`}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Icon name={cfg.icon} size={12} color={cfg.color} />
-                  </View>
-                  <Text style={[styles.summaryCount, { color: cfg.color }]}>{counts[key]}</Text>
-                  <Text style={[styles.summaryLabel, { color: cfg.color }]}>{cfg.label}</Text>
+                  <Icon name={cfg.icon} size={16} color={cfg.color} />
+                  <Text style={styles.summaryItemLabel} numberOfLines={1}>{cfg.label}</Text>
+                  <Text style={[styles.summaryItemCount, { color: counts[key] > 0 ? cfg.color : colors.textSecondary }]}>{counts[key]}</Text>
+                  {isActive ? <Icon name="x" size={14} color={colors.textSecondary} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -828,11 +828,7 @@ export default function MatrizBCGScreen({ navigation }) {
                             {cfg.label}
                           </Text>
                         </View>
-                        <View style={[styles.marginBadge, { backgroundColor: marginColor + '18' }]}>
-                          <Text style={[styles.marginText, { color: marginColor, fontSize: 14 }]}>
-                            {p.margemPerc.toFixed(0)}% sobra após ingredientes
-                          </Text>
-                        </View>
+{/* Rodada 4: saiu o "% sobra após ingredientes" (confundia com o lucro do resto do app). */}
                       </View>
 
                       <View style={styles.cardRow}>
@@ -1026,16 +1022,18 @@ export default function MatrizBCGScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100 },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100 },
 
   // Header
+  // Rodada 4 (B81): título e subtítulo um embaixo do outro (o subtítulo era
+  // cortado na direita quando ficava ao lado do título).
   header: {
-    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
+    flexDirection: 'column', alignItems: 'flex-start',
     marginBottom: spacing.md,
   },
   headerLeft: { flex: 1, marginRight: spacing.sm },
-  title: { fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 4, lineHeight: 20 },
+  title: { fontSize: 18, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 14, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 4, lineHeight: 21 },
 
   // Update banner
   updateBanner: {
@@ -1137,10 +1135,10 @@ const styles = StyleSheet.create({
   },
   updateBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: colors.primary, borderRadius: borderRadius.md,
-    paddingVertical: 12, marginTop: spacing.md,
+    backgroundColor: colors.primary, borderRadius: compact.radius,
+    minHeight: compact.buttonHeight, marginTop: spacing.md,
   },
-  updateBtnText: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
+  updateBtnText: { fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
 
   // Edit vendas link
   editVendasBtn: {
@@ -1158,6 +1156,14 @@ const styles = StyleSheet.create({
   summaryRow: {
     flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm,
   },
+  summaryList: {
+    backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border,
+    overflow: 'hidden', marginBottom: spacing.md,
+  },
+  summaryItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16, paddingVertical: 10 },
+  summaryItemBorda: { borderTopWidth: 1, borderTopColor: colors.border },
+  summaryItemLabel: { flex: 1, fontSize: 14, fontFamily: fontFamily.medium, color: colors.text },
+  summaryItemCount: { fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700' },
   summaryBadge: {
     flex: 1, alignItems: 'center', borderRadius: borderRadius.md, borderWidth: 1.5,
     paddingVertical: spacing.sm, paddingHorizontal: 4,

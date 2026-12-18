@@ -965,6 +965,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View>
         <SomenteLeituraFaixa />
+        {/* Rodada 4 (regra 5): os campos ficam num cartão com borda, não
+            soltos no meio da tela. */}
+        <View style={styles.formCard}>
 
         {/* Nome do insumo */}
         <InputField
@@ -1134,7 +1137,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             colunas salvas (quantidade_bruta, unidade_medida, valor_pago) — só a
             apresentação mudou. flexWrap: no mobile quebra em duas linhas
             ("Comprei [5] [kg]" / "por R$ [25,00]"), no desktop fica numa só. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs + 2, marginBottom: spacing.xs }}>
+        {/* Rodada 4: duas linhas fixas, "Comprei [1000] [g]" e "por R$ [18,99]",
+            para o R$ nunca ficar numa linha e o campo na outra. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
           <Text style={sentenceWordStyle}>Comprei</Text>
           <InputField
             value={form.quantidade_bruta}
@@ -1166,6 +1171,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             options={UNIDADES_MEDIDA.map(u => ({ label: u.label, value: u.value }))}
             style={{ marginBottom: 0, width: 92 }}
           />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs }}>
           <Text style={sentenceWordStyle}>por R$</Text>
           <InputField
             value={form.valor_pago}
@@ -1179,7 +1186,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           />
           <InfoTooltip
             title="Como preencher"
-            text="Diga quanto você comprou e quanto pagou no total, como está na nota. Não é o valor por kg nem por unidade — o app calcula isso pra você."
+            text="Escreva quanto veio no pacote e quanto você pagou nele, como está na nota; o preço do kg ou da unidade o app calcula."
             examples={['Comprei 1 kg de cebola por R$ 5,00', 'Comprei 500 g de camarão por R$ 35,00', 'Comprei 12 un de ovos por R$ 18,00']}
           />
         </View>
@@ -1266,7 +1273,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {temDadosCalculo ? (
           <>
             <View style={[styles.resultChip, styles.resultChipHighlight, { alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.xs }]}>
-              <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.large }]}>
+              <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.regular }]}>
                 {fraseCustoResultado(precoBase, form.unidade_medida)}
               </Text>
               {/* Simplificação 12/2026: antes eram mais 2 caixinhas (Aproveitamento /
@@ -1282,7 +1289,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <View style={styles.resultEmpty}>
             <Icon name="bar-chart-2" size={14} color={colors.disabled} />
             <Text style={styles.resultEmptyText}>
-              Complete a frase acima pra ver quanto custa por kg, litro ou unidade.
+              Preencha a compra acima para ver o preço do kg, do litro ou da unidade.
             </Text>
           </View>
         )}
@@ -1413,6 +1420,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         </View>
         )}
 
+        </View>
+
         {/* Salvar (edição) */}
         {editId && (
           <TouchableOpacity style={styles.btnSaveEdit} onPress={async () => {
@@ -1515,7 +1524,6 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <TouchableOpacity
             style={[
               styles.btnSave,
-              { minHeight: buttonHeight, paddingVertical: isCompact ? spacing.sm : spacing.md },
               isDesktop && { maxWidth: 360, alignSelf: 'center', width: '100%' },
             ]}
             onPress={salvarNovo}
@@ -1524,7 +1532,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             accessibilityLabel="Salvar Ingrediente"
             accessibilityState={{ disabled: saving, busy: saving }}
           >
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar Ingrediente'}</Text>
+            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar ingrediente'}</Text>
           </TouchableOpacity>
         )}
 

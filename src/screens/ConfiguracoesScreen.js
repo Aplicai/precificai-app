@@ -27,7 +27,7 @@ const APP_VERSION = Constants?.expoConfig?.version || Constants?.manifest?.versi
 const OPCOES = [
   { key: 'perfil', icon: 'user', label: 'Perfil do negócio', desc: 'Nome, segmento e telefone', screen: 'Perfil', color: colors.primary },
   { key: 'conta', icon: 'lock', label: 'Conta e segurança', desc: 'Senha, plano e excluir conta', screen: 'ContaSeguranca', color: colors.primary },
-  { key: 'kitinicio', icon: 'gift', label: 'Kit de início', desc: 'Exemplos prontos do seu segmento', screen: 'KitInicio', color: colors.primary },
+  // Rodada 4 (B89): "Kit de início" saiu; o onboarding novo já monta o primeiro produto.
   { key: 'sobre', icon: 'info', label: 'Sobre o app', screen: 'Sobre', color: colors.primary },
   { key: 'termos', icon: 'file-text', label: 'Termos de uso', screen: 'Termos', color: colors.primary },
   { key: 'privacidade', icon: 'shield', label: 'Privacidade', screen: 'Privacidade', color: colors.primary },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { colors, spacing, borderRadius, fontFamily } from '../utils/theme';
+import { colors, spacing, fontFamily, compact } from '../utils/theme';
 
 export default function Card({ title, children, onPress, style, headerRight }) {
   const Container = onPress ? TouchableOpacity : View;
@@ -13,7 +13,7 @@ export default function Card({ title, children, onPress, style, headerRight }) {
     >
       {title && (
         <View style={styles.header}>
-          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.title} numberOfLines={2}>{title}</Text>
           {headerRight}
         </View>
       )}
@@ -24,24 +24,26 @@ export default function Card({ title, children, onPress, style, headerRight }) {
 
 const styles = StyleSheet.create({
   card: {
+    // Rodada 4 (regra 5): cartão branco delimitado por borda, raio 14,
+    // padding 16. Sem sombra forte (antes elevation 3 deixava o cartão
+    // "flutuando" e o conteúdo parecia solto na tela).
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: compact.cardPadding,
     marginBottom: spacing.md,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.sm + 4,
   },
   title: {
+    flexShrink: 1,
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '600',
     fontFamily: fontFamily.semiBold,
     color: colors.text,

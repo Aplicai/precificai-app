@@ -251,7 +251,7 @@ test('2º produto (financeiroJaFeito): não mexe no Financeiro e usa o que está
   const r = await salvarEntrada(db, segundo, { financeiroJaFeito: true });
   assert.equal(JSON.stringify(db.t.despesas_fixas), fixasAntes);
   const novas = db.escritas.slice(antes).map((w) => w.sql.split(' ').slice(0, 3).join(' '));
-  assert.ok(novas.every((s) => /INSERT INTO (materias_primas|embalagens|produtos|produto_)/.test(s) || /UPDATE (materias_primas|embalagens)/.test(s)), novas.join(' | '));
+  assert.ok(novas.every((s) => /INSERT INTO (materias_primas|embalagens|produtos|produto_|categorias_produtos)/.test(s) || /UPDATE (materias_primas|embalagens)/.test(s)), novas.join(' | '));
   assert.equal(db.t.materias_primas.filter((m) => m.nome === 'Leite condensado').length, 1, 'reaproveita o ingrediente da conta');
   const tela = precoDoBanco(db, r.produtoId);
   assert.equal(tela.gravado, r.preco);

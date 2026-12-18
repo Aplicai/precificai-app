@@ -15,7 +15,8 @@ import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import Icon from '../components/Icon';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
+import Botao from '../components/Botao';
 import { formatCurrency } from '../utils/calculations';
 import { textoTabelaPrecos, etapaEscada, LINK_APP } from '../utils/escadaPrecos';
 import { getDatabase } from '../database/database';
@@ -192,23 +193,19 @@ export default function TabelaPrecosScreen({ navigation, route }) {
 
         {pronta ? <View style={styles.selo}><Icon name="award" size={14} color={colors.primary} style={{ marginRight: 6 }} /><Text style={styles.seloTexto}>{escada.meta} de {escada.meta} preços</Text></View> : null}
         <Text style={styles.titulo}>{pronta ? 'Sua tabela de preços está pronta' : 'Sua tabela de preços'}</Text>
-        <Text style={styles.subtitulo}>Mande para seus clientes no WhatsApp ou copie e cole onde quiser.</Text>
+        <Text style={styles.subtitulo}>É a lista com o nome e o preço de cada produto para você mandar aos seus clientes no WhatsApp. Custos e lucro não aparecem.</Text>
 
         {carregando ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.xl }} />
         ) : erroCarga ? (
           <View style={styles.cartao}>
             <Text style={styles.erro}>Não conseguimos carregar seus produtos. Verifique a internet.</Text>
-            <TouchableOpacity style={styles.botaoSecundario} onPress={() => { setCarregando(true); carregar(); }} accessibilityRole="button">
-              <Text style={styles.botaoSecundarioTexto}>Tentar de novo</Text>
-            </TouchableOpacity>
+            <Botao texto="Tentar de novo" tipo="secundario" onPress={() => { setCarregando(true); carregar(); }} />
           </View>
         ) : produtos.length === 0 ? (
           <View style={styles.cartao}>
             <Text style={styles.cartaoTexto}>Nenhum produto tem preço ainda. Calcule o primeiro e ele entra na tabela.</Text>
-            <TouchableOpacity style={styles.botao} onPress={() => navigation.navigate('PrecoRapido', { proximo: true })} accessibilityRole="button">
-              <Text style={styles.botaoTexto}>Calcular um preço</Text>
-            </TouchableOpacity>
+            <Botao texto="Calcular um preço" onPress={() => navigation.navigate('PrecoRapido', { proximo: true })} />
           </View>
         ) : (
           <>
@@ -222,14 +219,8 @@ export default function TabelaPrecosScreen({ navigation, route }) {
               ))}
             </View>
 
-            <TouchableOpacity style={[styles.botao, styles.botaoWhats]} onPress={enviarWhatsApp} accessibilityRole="button">
-              <Icon name="send" size={18} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.botaoTexto}>Enviar no WhatsApp</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.botaoSecundario} onPress={copiarTabela} accessibilityRole="button">
-              <Icon name="copy" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-              <Text style={styles.botaoSecundarioTexto}>Copiar</Text>
-            </TouchableOpacity>
+            <Botao texto="Mandar a tabela no WhatsApp" icone="send" onPress={enviarWhatsApp} style={styles.botaoWhats} />
+            <Botao texto="Copiar a tabela" tipo="secundario" icone="copy" onPress={copiarTabela} style={{ marginTop: spacing.sm }} />
           </>
         )}
 
@@ -250,19 +241,13 @@ export default function TabelaPrecosScreen({ navigation, route }) {
         {celular ? (
           <View style={styles.computador}>
             <View style={styles.computadorTopo}>
-              <Icon name="monitor" size={18} color={colors.primary} style={{ marginRight: spacing.sm }} />
+              <View style={styles.computadorIcone}><Icon name="monitor" size={18} color={colors.primary} /></View>
               <Text style={styles.computadorTitulo}>No computador você vê tudo</Text>
             </View>
-            <Text style={styles.cartaoTexto}>Painel completo, relatórios e a receita com cada ingrediente, numa tela maior. Entre com o mesmo e-mail em {LINK_APP.replace('https://', '')}.</Text>
+            <Text style={styles.cartaoTexto}>Na tela grande aparecem o painel completo, os relatórios e a receita de cada produto, ingrediente por ingrediente. É só entrar com o mesmo e-mail em {LINK_APP.replace('https://', '')}.</Text>
             <View style={styles.computadorBotoes}>
-              <TouchableOpacity style={[styles.botaoSecundario, styles.botaoMetade]} onPress={copiarLink} accessibilityRole="button">
-                <Text style={styles.botaoSecundarioTexto}>Copiar link</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.botaoSecundario, styles.botaoMetade]} onPress={mandarLinkEmail} disabled={email.estado === 'enviando' || email.estado === 'feito'} accessibilityRole="button">
-                {email.estado === 'enviando'
-                  ? <ActivityIndicator color={colors.primary} />
-                  : <Text style={styles.botaoSecundarioTexto}>Me mandar o link por e-mail</Text>}
-              </TouchableOpacity>
+              <Botao texto="Copiar link" tipo="secundario" icone="link" onPress={copiarLink} style={styles.botaoMetade} />
+              <Botao texto="Link por e-mail" tipo="secundario" icone="mail" onPress={mandarLinkEmail} carregando={email.estado === 'enviando'} disabled={email.estado === 'feito'} accessibilityLabel="Me mandar o link por e-mail" style={styles.botaoMetade} />
             </View>
             {email.texto ? (
               <Text style={[styles.emailRetorno, email.estado === 'erro' && { color: colors.error }]} accessibilityLiveRegion="polite">{email.texto}</Text>
@@ -271,7 +256,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
         ) : null}
 
         <TouchableOpacity style={styles.painel} onPress={irParaPainel} accessibilityRole="button">
-          <Text style={styles.painelTexto}>Ir para o painel</Text>
+          <Text style={styles.painelTexto}>Ir para o início</Text>
           <Icon name="arrow-right" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
         </TouchableOpacity>
       </View>
@@ -281,33 +266,35 @@ export default function TabelaPrecosScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background },
-  conteudo: { padding: spacing.md, paddingBottom: spacing.xl * 2 },
+  conteudo: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl * 2 },
   coluna: { maxWidth: 520, width: '100%', alignSelf: 'center' },
   voltar: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: spacing.sm },
   selo: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: colors.primary + '14', borderRadius: borderRadius.full, paddingHorizontal: 10, paddingVertical: 4, marginTop: spacing.md },
   seloTexto: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.semiBold, color: colors.primary },
-  titulo: { fontSize: 24, lineHeight: 30, fontFamily: fontFamily.bold, color: colors.text, marginTop: spacing.sm },
-  subtitulo: { fontSize: fonts.regular, lineHeight: 22, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: spacing.xs, marginBottom: spacing.md },
+  titulo: { fontSize: compact.screenTitle, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text, marginTop: spacing.sm },
+  subtitulo: { fontSize: 14, lineHeight: compact.bodyLineHeight, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: layout.titleGap, marginBottom: spacing.md + 4 },
   cartao: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: spacing.md, marginBottom: spacing.sm + 4 },
   cartaoTexto: { fontSize: fonts.small + 1, lineHeight: 21, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: spacing.sm },
   negocio: { fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.xs },
-  linha: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', paddingVertical: compact.listItemPaddingV },
   linhaBorda: { borderTopWidth: 1, borderTopColor: colors.border },
   linhaNome: { flex: 1, fontSize: fonts.regular, fontFamily: fontFamily.medium, color: colors.text, marginRight: spacing.sm },
   linhaPreco: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, marginBottom: spacing.sm },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 52, paddingHorizontal: spacing.md },
-  botaoWhats: { backgroundColor: '#1f8f4e' },
+  botaoWhats: { backgroundColor: '#1f8f4e', borderColor: '#1f8f4e' },
   botaoTexto: { color: '#fff', fontSize: fonts.medium, fontFamily: fontFamily.bold },
   botaoSecundario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, minHeight: 46, paddingHorizontal: spacing.sm, marginTop: spacing.sm },
   botaoSecundarioTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, textAlign: 'center' },
-  botaoMetade: { flex: 1, minWidth: 140 },
+  botaoMetade: { flex: 1, minWidth: 130 },
   aviso: { flexDirection: 'row', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: spacing.md, marginTop: spacing.md },
   avisoTexto: { fontSize: fonts.small + 1, lineHeight: 21, fontFamily: fontFamily.medium, color: colors.text },
   avisoAjuda: { fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 6 },
-  computador: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: spacing.md, marginTop: spacing.md },
-  computadorTopo: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
-  computadorTitulo: { fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text },
+  // Rodada 4: o Erick gostou deste bloco; ganha fundo verde suave da marca.
+  computador: { backgroundColor: colors.primary + '0F', borderWidth: 1, borderColor: colors.primary + '33', borderRadius: 14, padding: spacing.md, marginTop: spacing.lg },
+  computadorTopo: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, gap: spacing.sm },
+  computadorIcone: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  computadorTitulo: { flexShrink: 1, fontSize: 16, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text },
   computadorBotoes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   emailRetorno: { fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.medium, color: colors.primary, marginTop: spacing.sm },
   painel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md, marginTop: spacing.md },

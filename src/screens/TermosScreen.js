@@ -9,7 +9,7 @@
 import React from 'react';
 import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, layout } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import ResumoLegal from '../components/ResumoLegal';
@@ -40,7 +40,7 @@ export default function TermosScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 100, maxWidth: 720, width: '100%', alignSelf: 'center' },
   header: { alignItems: 'center', paddingVertical: spacing.md, marginBottom: spacing.sm },
   iconCircle: {
     width: 56, height: 56, borderRadius: 28,

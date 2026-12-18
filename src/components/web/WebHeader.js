@@ -64,7 +64,6 @@ export const ROUTE_TITLES = {
   'SimulacaoProduto': 'Simulação de Preço',
   'ListaCompras': 'Lista de Compras',
   'ExportPDF': 'Fichas Técnicas',
-  'KitInicio': 'Kit de Início',
   'Sobre': 'Sobre o App',
   'Suporte': 'Suporte',
   'EntradaEstoque': 'Entrada de Estoque',
@@ -163,7 +162,6 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
     // Ferramentas sub-screens
     'ContaSeguranca': { tab: 'Mais', screen: 'Configuracoes' },
     'Perfil': { tab: 'Mais', screen: 'Configuracoes' },
-    'KitInicio': { tab: 'Mais', screen: 'Configuracoes' },
     'Sobre': { tab: 'Mais', screen: 'Configuracoes' },
     'BCGProdutoForm': { tab: 'Mais', screen: 'MatrizBCG' },
     'DeliveryPlataformas': { tab: 'Mais', screen: 'DeliveryHub' },

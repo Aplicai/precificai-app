@@ -406,7 +406,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.planTitle}>Teste grátis</Text>
-                  <Text style={styles.planSubtitle}>{ate ? `Tudo liberado até ${ate}` : 'Tudo liberado'}</Text>
+                  <Text style={styles.planSubtitle}>{ate ? `Tudo liberado até ${ate}; depois, é só assinar para continuar` : 'Tudo liberado durante o teste'}</Text>
                 </View>
               </View>
 {vende && (
@@ -683,6 +683,15 @@ export default function ContaSegurancaScreen({ navigation }) {
         visible={showUpgrade}
         onClose={() => setShowUpgrade(false)}
         requiredPlan="pro"
+        title="Assinatura do Precificaí"
+        message={modoAcesso === 'teste'
+          ? 'Nos 7 dias de teste tudo fica liberado de graça. Depois disso, a assinatura mantém o app do jeito que você já está usando.'
+          : 'Com a assinatura você volta a editar produtos, ingredientes e preços, com tudo o que já cadastrou.'}
+        highlights={[
+          'Produtos, receitas e combos sem limite',
+          'Delivery, lista de compras e fichas em PDF',
+          'Relatórios e ranking dos produtos',
+        ]}
       />
 
       {/* Delete Confirmation Modal */}

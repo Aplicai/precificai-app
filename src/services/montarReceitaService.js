@@ -25,6 +25,26 @@ import { garantirFinanceiro } from './precoRapidoService';
 import { rowsOrThrow } from '../database/dbResult';
 import { converterParaBase, converterDeBase } from '../utils/calculations';
 import { emParalelo } from '../utils/emParalelo';
+import { categoriaPorNome, categoriaExistente } from '../utils/categoriaAutomatica';
+
+/**
+ * Rodada 4 (B10): categoria do produto novo pelo nome (Doces, Bolos...),
+ * reaproveitando a que já existe. Melhor esforço: erro aqui só deixa o produto
+ * sem categoria, como era antes.
+ */
+export async function categoriaAutomaticaId(db, nomeProduto) {
+  const nomeCat = categoriaPorNome(nomeProduto);
+  if (!nomeCat) return null;
+  try {
+    const cats = await db.getAllAsync('SELECT id, nome FROM categorias_produtos');
+    const ja = Array.isArray(cats) ? categoriaExistente(cats, nomeCat) : null;
+    if (ja) return ja.id;
+    const r = await db.runAsync('INSERT INTO categorias_produtos (nome, icone) VALUES (?, ?)', [nomeCat, 'tag']);
+    return r?.lastInsertRowId || null;
+  } catch (_) {
+    return null;
+  }
+}
 
 const PRAZO_IA_MS = 13000; // a edge function desiste em 11 s
 
@@ -354,12 +374,13 @@ export async function salvarPrecoMontado(db, entrada) {
         criados.produtoAtualizado = produtoExistente;
         return produtoExistente;
       }
+      const categoriaId = await categoriaAutomaticaId(db, nome);
       const pr = await db.runAsync(
         `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
          tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado,
          temp_refrigerado, tempo_refrigerado, temp_ambiente, tempo_ambiente,
          modo_preparo, observacoes, embalagem_delivery_id, embalagem_delivery_quantidade, embalagens_delivery) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [nome, null, 1, 'por_unidade', rende, 0, precoGravado, 0, 0, 0, 0, 0, 0, 0, 0, '', '', null, null, null]
+        [nome, categoriaId, 1, 'por_unidade', rende, 0, precoGravado, 0, 0, '', '', '', '', '', '', '', '', null, null, null]
       );
       criados.produto = pr?.lastInsertRowId || null;
       if (!criados.produto) throw new Error('Produto não foi salvo');

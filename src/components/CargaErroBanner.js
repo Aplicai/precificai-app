@@ -14,7 +14,7 @@ export default function CargaErroBanner({ mensagem, onRetry }) {
       <Text style={styles.texto}>{mensagem}</Text>
       {onRetry ? (
         <TouchableOpacity onPress={onRetry} style={styles.botao} accessibilityRole="button" accessibilityLabel="Tentar carregar novamente">
-          <Text style={styles.botaoTexto}>Tentar novamente</Text>
+          <Text style={styles.botaoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tentar novamente</Text>
         </TouchableOpacity>
       ) : null}
     </View>

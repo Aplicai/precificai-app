@@ -7,11 +7,16 @@
  * Sem mudança de comportamento — apenas reorganização.
  */
 import { StyleSheet } from 'react-native';
-import { colors, spacing, fonts, fontFamily, borderRadius, radius } from '../../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact } from '../../utils/theme';
 
 export const materiaPrimaFormStyles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingTop: spacing.sm, paddingBottom: 20 },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: 20 },
+  // Rodada 4 (regra 5): cartão branco com borda em volta dos campos.
+  formCard: {
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 14, padding: compact.cardPadding,
+  },
   row: { flexDirection: 'row', gap: spacing.sm },
   catDot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
   fieldCompact: { marginBottom: spacing.sm },
@@ -254,9 +259,9 @@ export const materiaPrimaFormStyles = StyleSheet.create({
   btnSaveEdit: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     alignSelf: 'center',
-    backgroundColor: colors.primary + '10', borderRadius: borderRadius.sm,
+    backgroundColor: colors.primary + '10', borderRadius: compact.radius,
     borderWidth: 1, borderColor: colors.primary + '30',
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, marginTop: spacing.sm,
+    minHeight: compact.buttonSecondaryHeight, paddingHorizontal: spacing.lg, marginTop: spacing.md,
   },
   btnSaveEditText: { color: colors.primary, fontWeight: '600', fontSize: fonts.small },
   autoSaveInline: {

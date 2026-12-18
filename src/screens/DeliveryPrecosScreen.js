@@ -53,7 +53,10 @@ function getCategoryColor(index) {
 function buildResultadoMesmoLucro(r, { cmv, lucroAlvo, plat, contexto }) {
   const preco = safeNum(r?.preco);
   const perdasR = safeNum(cmv) * Math.max(0, safeNum(contexto?.margemSegurancaPerc));
-  const fixoPerc = safeNum(contexto?.fixoPerc);
+  // Bug 12/2026: contas do mês = o R$ que a unidade carrega no balcão
+  // (r.fixoReais), não fixo% do preço do delivery. fixoPerc = fatia no preço.
+  const fixoR = Number.isFinite(Number(r?.fixoReais)) ? Number(r.fixoReais) : preco * safeNum(contexto?.fixoPerc);
+  const fixoPerc = preco > 0 ? fixoR / preco : 0;
   const impostoPerc = safeNum(contexto?.impostoPerc);
   // Mesma partição de calcPrecoMesmoLucroReais: comissão = taxa_plataforma + comissao_app; outros separado.
   const comissaoPerc = (safeNum(plat?.taxa_plataforma) + safeNum(plat?.comissao_app)) / 100;
@@ -71,7 +74,7 @@ function buildResultadoMesmoLucro(r, { cmv, lucroAlvo, plat, contexto }) {
       perdasR,
       custosAbsolutos,
       lucroR: lucroAlvo,
-      fixoR: preco * fixoPerc,
+      fixoR,
       variavelR: preco * variavelPerc,
       delivery: {
         impostoR: preco * impostoPerc,
@@ -349,7 +352,7 @@ export default function DeliveryPrecosScreen() {
         resultado: buildResultadoMesmoLucro(m.resultado, { cmv, lucroAlvo: m.lucroAlvo, plat, contexto: contextoFinanceiro }),
       };
     }
-    const r = calcSugestaoDeliveryCompleta({ cmv, plat, contexto: contextoFinanceiro });
+    const r = calcSugestaoDeliveryCompleta({ cmv, plat, contexto: contextoFinanceiro, precoBalcao });
     return { preco: r?.preco > 0 ? r.preco : null, modo: 'margem', lucroAlvo: 0, resultado: r };
   }
 
@@ -470,7 +473,7 @@ export default function DeliveryPrecosScreen() {
         }
         // Bug 2026-11-11: lucro LÍQUIDO (desconta custos do mês e imposto),
         // igual à Simulação no iFood. Antes: calcResultadoDelivery, sem fixos/imposto.
-        const r = calcLucroDeliveryLiquido({ precoVenda: price, cmv: custoUn, plat, contexto: contextoFinanceiro });
+        const r = calcLucroDeliveryLiquido({ precoVenda: price, cmv: custoUn, plat, contexto: contextoFinanceiro, precoBalcao: precoVenda });
         if (Number.isFinite(r.lucro)) {
           totalLucro += r.lucro;
           if (r.lucro < 0) negativos++;
@@ -519,7 +522,8 @@ export default function DeliveryPrecosScreen() {
     // comissão/taxas − cupom − frete. Mesma conta da Simulação no iFood e inversa
     // exata do sugerido "mesmo lucro do balcão". Antes: calcResultadoDelivery,
     // que não descontava fixos nem imposto (R$ 30 no iFood: +5,85 em vez de −3,45).
-    const r = calcLucroDeliveryLiquido({ precoVenda: precoDelivery, cmv: custoUn, plat, contexto: contextoFinanceiro });
+    // Bug 12/2026: contas do mês em R$ do balcão (precoBalcao), não % do preço do delivery.
+    const r = calcLucroDeliveryLiquido({ precoVenda: precoDelivery, cmv: custoUn, plat, contexto: contextoFinanceiro, precoBalcao: precoVenda });
     const taxaPct = safeNum(plat.taxa_plataforma);  // mantido para o badge "X%"
     const taxaPlatValor = r.valorComissao;
     const comissaoApp = 0; // legacy — já incluso em valorComissao
@@ -612,12 +616,12 @@ export default function DeliveryPrecosScreen() {
               // Bug 2026-11-11: dicas com a conta completa (fixos + imposto), senão o
               // "preço mínimo" ficava abaixo de um preço que já dá prejuízo.
               precoMinimo: (() => {
-                const m = calcPrecoMesmoLucroReais({ cmv: custoUn, lucroAlvoReais: 0, plat, contexto: contextoFinanceiro });
+                const m = calcPrecoMesmoLucroReais({ cmv: custoUn, lucroAlvoReais: 0, plat, contexto: contextoFinanceiro, precoBalcao: precoVenda });
                 return m.inviavel ? null : m.preco;
               })(),
               taxaMaxima: calcTaxaMaximaPlataforma({
                 precoVenda: precoDelivery > 0 ? precoDelivery : precoVenda,
-                cmv: custoUn, plat, contexto: contextoFinanceiro,
+                cmv: custoUn, plat, contexto: contextoFinanceiro, precoBalcao: precoVenda,
               }),
             })}
             activeOpacity={0.7}

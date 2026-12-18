@@ -3,11 +3,11 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform, Share }
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, formatPercent, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
 import {
   calcTendenciaFaturamento, indiceDoMes, precoSugeridoProduto,
-  selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos,
+  selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos, partesDeCem,
 } from '../utils/relatorios';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
@@ -237,12 +237,14 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         const percVar = totalVar;
         const percLucro = 1 - percIng - percFixas - percVar;
 
+        // #5: de cada R$ 100 (mesma régua do topo e da Home), somando R$ 100.
+        const cem = partesDeCem({ ingredientes: percIng, fixas: percFixas, variaveis: percVar });
         resumo = {
-          ingredientes: formatNumberBR(percIng * 10, 2),
-          fixas: formatNumberBR(percFixas * 10, 2),
-          variaveis: formatNumberBR(percVar * 10, 2),
-          lucro: formatNumberBR(Math.abs(percLucro) * 10, 2),
-          lucroPositivo: percLucro > 0,
+          ingredientes: formatNumberBR(cem.ingredientes, 2),
+          fixas: formatNumberBR(cem.fixas, 2),
+          variaveis: formatNumberBR(cem.variaveis, 2),
+          lucro: formatNumberBR(Math.abs(cem.lucro), 2),
+          lucroPositivo: cem.lucro > 0,
           percIng, percFixas, percVar, percLucro,
           fatMedio,
           totalFixas,
@@ -299,6 +301,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
               id: p.id,
               nome: p.nome,
               lucro: p.lucro,
+              // Contas do mês no delivery = o R$ da unidade no balcão (bug 12/2026).
+              precoBalcao: p.precoVenda,
               custoDelivery: custoDelivery({ cmv: p.custoUn, embalagemDeliveryPreco: emb.preco, embalagemDeliveryQtd: emb.qtd }),
             };
           }),
@@ -471,7 +475,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     if (data.resumo) {
       sections.push({
         title: 'Resumo Geral',
-        text: `De cada R$ 10,00 que entra no caixa: R$ ${data.resumo.ingredientes} vai pra ingredientes, R$ ${data.resumo.fixas} vai pra custos do mês, R$ ${data.resumo.variaveis} vai pra custos por venda, e ${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${data.resumo.lucro} ${data.resumo.lucroPositivo ? 'de lucro' : '(prejuízo)'}.`,
+        text: `De cada R$ 100 que você vende (média de todos os produtos), R$ ${data.resumo.ingredientes} vão para ingredientes e embalagens, R$ ${data.resumo.fixas} para as contas do mês, R$ ${data.resumo.variaveis} para as taxas de cada venda e ${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${data.resumo.lucro} ${data.resumo.lucroPositivo ? 'de lucro' : '(prejuízo)'}.`,
       });
     }
 
@@ -794,7 +798,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           {/* Mesma régua da Home: "de cada R$ 100". */}
           <Text style={styles.heroLabel}>De cada R$ 100 que você vende</Text>
           <Text style={[styles.heroValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]}>
-            {`${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${Math.round(Math.abs(data.resumo.percLucro) * 100)}`}
+            {`${data.resumo.lucroPositivo ? 'sobram' : 'faltam'} R$ ${data.resumo.lucro}`}
           </Text>
           {data.pontoEquilibrio && (
             <Text style={styles.heroHint}>
@@ -925,23 +929,24 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
       {data.resumo && (
         <SecaoRecolhivel titulo="Para onde vai o dinheiro" icone="pie-chart">
+          <Text style={styles.mutedText}>Média de todos os seus produtos, a cada R$ 100 vendidos.</Text>
           <View style={styles.breakdownList}>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: colors.coral }]} />
               <Text style={styles.breakdownText}>
-                <Text style={styles.strong}>R$ {data.resumo.ingredientes}</Text> vai pra ingredientes
+                <Text style={styles.strong}>R$ {data.resumo.ingredientes}</Text> em ingredientes e embalagens
               </Text>
             </View>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: colors.accent }]} />
               <Text style={styles.breakdownText}>
-                <Text style={styles.strong}>R$ {data.resumo.fixas}</Text> vai pra custos do mês
+                <Text style={styles.strong}>R$ {data.resumo.fixas}</Text> nas contas do mês e no seu salário
               </Text>
             </View>
             <View style={styles.breakdownItem}>
               <View style={[styles.breakdownDot, { backgroundColor: colors.purple }]} />
               <Text style={styles.breakdownText}>
-                <Text style={styles.strong}>R$ {data.resumo.variaveis}</Text> vai pra custos por venda
+                <Text style={styles.strong}>R$ {data.resumo.variaveis}</Text> em taxas de cada venda
               </Text>
             </View>
             <View style={styles.breakdownItem}>
@@ -1010,7 +1015,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           {Platform.OS === 'web' && (
             <View style={styles.precHeader}>
               <Text style={[styles.precHeaderText, { flex: 2 }]}>Produto</Text>
-              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Ingredientes</Text>
+              <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Ingredientes e embalagem</Text>
               <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Preço</Text>
               <Text style={[styles.precHeaderText, { flex: 1, textAlign: 'right' }]}>Lucro</Text>
               <Text style={[styles.precHeaderText, { flex: 0.8, textAlign: 'right' }]}>Lucro %</Text>
@@ -1058,14 +1063,16 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 accessibilityRole="button"
                 accessibilityLabel={`Editar ${p.nome}`}
               >
+                {/* Rodada 4 (B42): um destaque por linha (o lucro em R$); o
+                    resto numa frase curta. Saíram o % e o "4,80× o custo". */}
                 <View style={styles.precCardHeader}>
                   <Text style={styles.precCardTitle} numberOfLines={2}>{p.nome}</Text>
-                  <Text style={[styles.precCardItemValue, { color: corMargem }]}>{formatPercent(p.margem)} de lucro</Text>
+                  <Text style={[styles.precCardItemValue, { color: p.lucro >= 0 ? corMargem : colors.error }]}>
+                    {p.lucro >= 0 ? `lucro ${formatCurrency(p.lucro)}` : `perde ${formatCurrency(Math.abs(p.lucro))}`}
+                  </Text>
                 </View>
                 <Text style={styles.mutedText}>
-                  Vende por {formatCurrency(p.precoVenda)} · ingredientes {formatCurrency(p.cmv)} · lucro{' '}
-                  <Text style={{ color: p.lucro >= 0 ? colors.success : colors.error }}>{formatCurrency(p.lucro)}</Text>
-                  {p.markup ? ` · ${formatNumberBR(p.markup, 2)}× o custo` : ''}
+                  Vende por {formatCurrency(p.precoVenda)}; ingredientes e embalagem custam {formatCurrency(p.cmv)}
                 </Text>
               </TouchableOpacity>
             );
@@ -1073,30 +1080,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         </SecaoRecolhivel>
       )}
 
-      {/* Top 5 Produtos por Lucro */}
-      {data.topProdutos && data.topProdutos.length > 0 && (() => {
-        const maxL = Math.max(...data.topProdutos.map(p => p.lucro)) || 1;
-        return (
-          <SecaoRecolhivel titulo="Os que mais dão lucro" icone="trending-up">
-            {data.topProdutos.map((p, i) => {
-              const pct = (p.lucro / maxL) * 100;
-              return (
-                <View key={i} style={styles.hbarRow}>
-                  <Text
-                    style={styles.hbarName}
-                    numberOfLines={1}
-                    {...(Platform.OS === 'web' ? { title: p.nome } : {})}
-                  >{p.nome}</Text>
-                  <View style={styles.hbarTrack}>
-                    <View style={[styles.hbarFill, { width: `${pct}%`, backgroundColor: colors.success }]} />
-                  </View>
-                  <Text style={styles.hbarValue}>{formatCurrency(p.lucro)}</Text>
-                </View>
-              );
-            })}
-          </SecaoRecolhivel>
-        );
-      })()}
+      {/* Rodada 4: "Os que mais dão lucro" saiu; repetia "Seus melhores produtos". */}
 
       {/* Margem média por categoria */}
       {data.margemPorCategoria && data.margemPorCategoria.length > 0 && (() => {
@@ -1159,7 +1143,8 @@ const styles = StyleSheet.create({
     maxWidth: 960,
     alignSelf: 'center',
     width: '100%',
-    padding: spacing.md,
+    paddingHorizontal: layout.screenX,
+    paddingVertical: spacing.md,
   },
 
   // Bar chart vertical (histórico)

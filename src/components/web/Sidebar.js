@@ -99,7 +99,6 @@ const SCREEN_TO_KEY = {
   RelatorioInsumos: 'relatorio',
   Fornecedores: 'fornecedores',
   ListaCompras: 'listacompras',
-  KitInicio: 'kitinicio',
   ExportPDF: 'exportpdf',
   Configuracoes: 'config',
   Perfil: 'config',

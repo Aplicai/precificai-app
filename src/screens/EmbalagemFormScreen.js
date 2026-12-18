@@ -10,7 +10,7 @@ import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import usePlan from '../hooks/usePlan';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -33,9 +33,9 @@ const UNIDADES_EMBALAGEM = [
 
 // "por unidade" / "por metro" / "por rolo" na frase do resultado.
 function sufixoUnidadeEmbalagem(unidade) {
-  if (unidade === 'Metros') return 'por metro';
-  if (unidade === 'Rolos') return 'por rolo';
-  return 'por unidade';
+  if (unidade === 'Metros') return 'o metro';
+  if (unidade === 'Rolos') return 'o rolo';
+  return 'cada uma';
 }
 
 export default function EmbalagemFormScreen({ route, navigation }) {
@@ -510,6 +510,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     <ModalFormWrapper title={formTitle} onClose={goBack}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SomenteLeituraFaixa />
+        {/* Rodada 4 (regra 5): campos num cartão com borda. */}
+        <View style={styles.formCard}>
 
         {/* Nome da embalagem */}
         <InputField
@@ -565,8 +567,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         {/* Resultado: uma frase só (antes: 3 caixinhas repetindo o que foi digitado) */}
         {temDadosCalculo ? (
           <View style={[styles.resultChip, styles.resultChipHighlight, styles.resultadoUnico]}>
-            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.large }]}>
-              Isso dá {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
+            <Text style={[styles.resultChipValue, { color: colors.primary, fontSize: fonts.regular }]}>
+              {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
             </Text>
           </View>
         ) : (
@@ -766,6 +768,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
         </View>
         )}
+        </View>
 
         {/* Duplicar + Excluir */}
         {editId && (
@@ -848,7 +851,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         </View>
       ) : (
         <View style={styles.stickyFooter}>
-          <TouchableOpacity style={[styles.btnSave, { minHeight: buttonHeight, paddingVertical: isCompact ? spacing.sm : spacing.md }, saving && { opacity: 0.6 }]} onPress={salvarNovo} disabled={saving}>
+          <TouchableOpacity style={[styles.btnSave, saving && { opacity: 0.6 }]} onPress={salvarNovo} disabled={saving}>
             <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar Embalagem'}</Text>
           </TouchableOpacity>
         </View>
@@ -971,7 +974,11 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  content: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.md },
+  formCard: {
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 14, padding: compact.cardPadding,
+  },
   row: { flexDirection: 'row', gap: spacing.sm },
   fieldCompact: { marginBottom: spacing.sm },
   // Simplificação 12/2026 — mesmo padrão nos 3 formulários (ingrediente,
@@ -1034,8 +1041,8 @@ const styles = StyleSheet.create({
   },
   saveBackBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.primary, paddingVertical: 8, paddingHorizontal: 16,
-    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary, minHeight: compact.buttonHeight, paddingHorizontal: 20,
+    borderRadius: compact.radius, justifyContent: 'center',
   },
   saveBackBtnText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
   autoSaveBar: {
@@ -1051,14 +1058,14 @@ const styles = StyleSheet.create({
   stickyFooter: {
     backgroundColor: '#fff',
     borderTopWidth: 1, borderTopColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2,
+    paddingHorizontal: layout.screenX, paddingVertical: spacing.sm + 2,
     paddingBottom: spacing.md,
   },
   btnSave: {
-    backgroundColor: colors.primary, padding: spacing.md,
-    borderRadius: borderRadius.sm, alignItems: 'center',
+    backgroundColor: colors.primary, minHeight: compact.buttonHeight, justifyContent: 'center',
+    borderRadius: compact.radius, alignItems: 'center',
   },
-  btnSaveText: { color: colors.textLight, fontWeight: '700', fontSize: fonts.regular },
+  btnSaveText: { color: colors.textLight, fontWeight: '600', fontSize: compact.buttonFont },
 
   // Excluir
   btnDelete: {

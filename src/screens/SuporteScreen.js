@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, TextInpu
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import Constants from 'expo-constants';
 import Icon from '../components/Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { abrirTutorial } from '../utils/tutorialBus';
 import { CAPITULOS, ORDEM_CAPITULOS, TUTORIAL_TITULO, TUTORIAL_DURACAO, formatarTempo } from '../config/tutorial';
 import usePersistedState from '../hooks/usePersistedState';
@@ -54,77 +54,113 @@ const CATEGORY_ICONS = {
   'Recursos': 'tool',
 };
 
+// Rodada 4 (B96/B97): FAQ do fluxo novo (onboarding em 3 partes, Montar com
+// IA, cardápio, nota fiscal), sem jargão e com a resposta em tópicos curtos.
 const FAQ_ITEMS = [
   // — Primeiros Passos —
   {
     category: 'Primeiros Passos',
     question: 'Como começar a usar o Precificaí?',
-    answer: 'Siga 5 passos simples: 1) Configure o Financeiro (margem, faturamento, despesas), 2) Cadastre seus ingredientes com preços, 3) Crie receitas base (receitas intermediárias), 4) Monte seus produtos finais, 5) Analise resultados no Painel.',
+    answer: [
+      'Na primeira vez, o app pergunta o que você vende e monta o primeiro produto com você, em três partes.',
+      'Na primeira parte entra a receita, com os ingredientes e a embalagem.',
+      'Na segunda, o seu salário, as contas do mês, quanto você vende e as taxas.',
+      'Na terceira aparece o preço de venda, com o lucro de cada unidade.',
+      'Depois é só repetir para os outros produtos, pela aba Produtos.',
+    ],
   },
   {
-    question: 'Preciso cadastrar todos os ingredientes?',
-    answer: 'Sim, quanto mais completo o cadastro, mais preciso será o cálculo do custo. Comece pelos itens de maior impacto no custo e vá adicionando aos poucos. Use o Kit de Início para agilizar.',
+    question: 'Como coloco os outros produtos sem digitar tudo?',
+    answer: [
+      'Em Produtos, toque em "Montar com IA" e escreva o produto do seu jeito, por exemplo "brigadeiro de 25 g"; a IA monta a receita e você confere.',
+      'Se você já tem cardápio, use "Importar cardápio" com uma foto ou um PDF; a IA lista os produtos e você escolhe quais entram.',
+    ],
   },
   {
-    question: 'O que é o Kit de Início e como funciona?',
-    answer: 'São modelos pré-configurados para diferentes tipos de negócio (confeitaria, hamburgueria, pizzaria, etc) com categorias e ingredientes mais comuns já cadastrados. Acesse em Configurações.',
+    question: 'Como atualizo o preço dos ingredientes?',
+    answer: [
+      'Em Ingredientes, toque no ingrediente e mude quanto você pagou na última compra.',
+      'Se comprou muita coisa de uma vez, em Ingredientes > Filtrar use "Importar nota fiscal" com a foto ou o arquivo da nota.',
+      'O app recalcula o custo de todos os produtos que usam aquele ingrediente.',
+    ],
   },
   // — Precificação —
   {
     category: 'Precificação',
-    question: 'Como definir o preço de venda ideal?',
-    answer: 'O Precificaí calcula automaticamente usando a fórmula: Preço = Custo / (1 - Margem% - Desp.Fixas% - Desp.Variáveis%). Configure sua margem desejada no Financeiro e o preço sugerido aparece em cada produto.',
+    question: 'Como o app chega no preço de venda?',
+    answer: [
+      'Soma o custo dos ingredientes e da embalagem de uma unidade.',
+      'Acrescenta a parte do seu salário e das contas do mês que cabe em cada venda.',
+      'Acrescenta as taxas da maquininha, o imposto e as perdas.',
+      'Por fim, coloca o lucro do negócio que você escolheu no Financeiro (a maioria usa 15%).',
+    ],
   },
   {
-    question: 'Quanto do preço pode ir para ingredientes? (o tal do CMV)',
-    answer: 'É quanto você gasta em ingredientes por produto (nos livros de gestão, CMV: Custo de Mercadoria Vendida). O ideal para alimentação é entre 28% e 35% do preço de venda. Acima de 35% indica que seus preços estão baixos ou seus custos altos.',
+    question: 'Por que o preço ficou bem mais alto que o custo dos ingredientes?',
+    answer: [
+      'Porque o preço precisa pagar o seu salário e as contas do mês, não só os ingredientes.',
+      'Quanto mais unidades você vende por mês, menor fica a parte das contas em cada uma, e o preço baixa.',
+      'Confira em Financeiro se o quanto você vende por mês está certo.',
+    ],
   },
   {
-    question: 'Qual a diferença entre margem e markup?',
-    answer: 'Margem é o percentual de lucro sobre o preço de venda (ex: vende a R$100 com custo de R$60 = margem de 40%). Markup é o multiplicador sobre o custo (ex: custo R$60 × markup 1.67 = R$100). O app calcula ambos automaticamente.',
-  },
-  {
-    question: 'Como precificar para delivery sem ter prejuízo?',
-    answer: 'No módulo Delivery, cadastre as taxas da plataforma (comissão, frete, cupons). O Simulador de Preço calcula quanto cobrar para manter sua margem. Lembre: o preço no delivery geralmente precisa ser 20-30% maior que no balcão.',
+    question: 'Como cobro no iFood sem perder dinheiro?',
+    answer: [
+      'Em Delivery, adicione a plataforma com a comissão e a taxa que ela cobra.',
+      'O app mostra, para cada produto, quanto cobrar lá para ganhar o mesmo lucro que você tem vendendo direto.',
+    ],
   },
   // — Gestão —
   {
     category: 'Gestão',
-    question: 'O que são custos do mês e custos por venda?',
-    answer: 'Custos do mês são contas que você paga TODO mês, mesmo sem vender nada: aluguel, energia, funcionários, internet. Custos por venda mudam conforme o volume de vendas: impostos (Simples), taxas de cartão/PIX, comissões. Cadastre ambos no Financeiro para um cálculo preciso.',
+    question: 'O que entra nas contas do mês e nos custos por venda?',
+    answer: [
+      'Contas do mês são o que você paga mesmo sem vender, como seu salário, aluguel, energia, gás e internet.',
+      'Quem produz em casa coloca só a parte da conta que vai para a produção, por exemplo um terço do gás.',
+      'Custos por venda saem de cada venda, como a taxa da maquininha, o imposto e a comissão.',
+    ],
   },
   {
-    question: 'Como usar a Engenharia do Cardápio?',
-    answer: 'Informe a quantidade vendida por mês de cada produto. O app classifica em 4 grupos: Estrelas (manter e promover), Mina de Ouro (otimizar custos), Apostas (divulgar mais), Repensar (reformular ou retirar). Atualize mensalmente.',
-  },
-  {
-    question: 'Como interpretar o Ponto de Equilíbrio?',
-    answer: 'É o faturamento mínimo mensal para cobrir todos os custos. Se seu ponto de equilíbrio é R$15.000/mês, faturar abaixo disso significa prejuízo. O Painel mostra se você está acima ou abaixo.',
+    question: 'Quanto preciso vender para não ter prejuízo?',
+    answer: [
+      'Em Relatórios, logo no topo, aparece quanto você precisa vender por dia para pagar tudo.',
+      'Abaixo disso o mês fecha no prejuízo; acima, sobra lucro.',
+    ],
   },
   // — Recursos —
   {
     category: 'Recursos',
     question: 'Como gerar a lista de compras?',
-    answer: 'Em Lista de Compras, informe quantas unidades pretende produzir de cada produto. O app consolida todos os ingredientes necessários (incluindo das receitas base) com quantidades e custos estimados. Pode exportar em PDF.',
+    answer: [
+      'Em Lista de compras, diga quantas unidades vai fazer de cada produto.',
+      'O app junta os ingredientes de todos, inclusive os das receitas base, com a quantidade e o custo.',
+      'Dá para salvar em PDF ou mandar pelo WhatsApp.',
+    ],
   },
   {
-    question: 'Posso exportar fichas técnicas?',
-    answer: 'Sim! Em Exportar PDF, selecione os produtos ou receitas base desejados. O PDF inclui: ingredientes com quantidades, custos, composição do preço e informações adicionais. Ideal para padronização e treinamento.',
+    question: 'Posso imprimir as fichas técnicas?',
+    answer: [
+      'Sim, em Fichas técnicas escolha os produtos ou as receitas base e toque em Exportar PDF.',
+      'A ficha traz os ingredientes com as quantidades, o custo e o preço de cada produto.',
+    ],
   },
   {
     question: 'Meus dados estão seguros?',
-    answer: 'Seus dados são armazenados em servidores seguros (Supabase/AWS). Cada usuário só acessa seus próprios dados. Você pode baixar um CSV com tudo em Configurações > Exportar Dados.',
+    answer: [
+      'Ficam guardados em servidores protegidos, e só você vê os seus dados.',
+      'Você pode baixar tudo em Configurações > Exportar dados.',
+    ],
   },
 ];
 
+const textoResposta = (a) => (Array.isArray(a) ? a.join(' ') : String(a || ''));
+
 const GUIDE_STEPS = [
-  'Configure o Financeiro com sua margem, faturamento e despesas.',
-  'Cadastre ingredientes com preços de compra.',
-  'Crie receitas base (receitas intermediárias como massas e recheios).',
-  'Monte produtos finais com ingredientes, receitas base e embalagens.',
-  'Analise margens no Painel e ajuste preços se necessário.',
-  'Use a Engenharia de Cardápio para otimizar seu mix de produtos.',
-  'Configure o Delivery para precificar corretamente nas plataformas.',
+  'Faça o primeiro produto com o passo a passo do começo, que já pergunta as contas do mês.',
+  'Coloque os outros produtos com "Montar com IA" ou importando o seu cardápio.',
+  'Quando comprar ingredientes, atualize o preço ou importe a nota fiscal.',
+  'Confira em Relatórios quanto sobra de cada R$ 100 que você vende.',
+  'Se vende no iFood, cadastre a plataforma em Delivery para ver o preço certo lá.',
 ];
 
 export default function SuporteScreen({ navigation, route }) {
@@ -263,7 +299,7 @@ export default function SuporteScreen({ navigation, route }) {
     if (!searchText.trim()) return FAQ_ITEMS;
     const term = searchText.toLowerCase().trim();
     return FAQ_ITEMS.filter(
-      item => item.question.toLowerCase().includes(term) || item.answer.toLowerCase().includes(term)
+      item => item.question.toLowerCase().includes(term) || textoResposta(item.answer).toLowerCase().includes(term)
     );
   }, [searchText]);
 
@@ -291,8 +327,8 @@ export default function SuporteScreen({ navigation, route }) {
           accessibilityRole="button"
           accessibilityLabel="Assistir o vídeo de primeiros passos"
         >
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="play" size={24} color="#fff" />
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="play" size={18} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 2 }}>
@@ -381,7 +417,7 @@ export default function SuporteScreen({ navigation, route }) {
       </View>
 
       {/* Section 1: FAQ */}
-      <Text style={styles.sectionTitle}>Perguntas Frequentes</Text>
+      <Text style={styles.sectionTitle}>Perguntas frequentes</Text>
       <View style={styles.card}>
         {filteredFaqItems.length === 0 ? (
           <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
@@ -421,7 +457,14 @@ export default function SuporteScreen({ navigation, route }) {
                   />
                 </View>
                 {expandedFaq === index && (
-                  <Text style={styles.faqAnswer}>{item.answer}</Text>
+                  <View style={styles.faqAnswerList}>
+                    {(Array.isArray(item.answer) ? item.answer : [item.answer]).map((linha, i) => (
+                      <View key={i} style={styles.faqBulletRow}>
+                        <Text style={styles.faqBullet}>{'\u2022'}</Text>
+                        <Text style={styles.faqAnswer}>{linha}</Text>
+                      </View>
+                    ))}
+                  </View>
                 )}
               </TouchableOpacity>
             </View>
@@ -563,7 +606,8 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular, lineHeight: 18,
   },
   content: {
-    padding: spacing.md,
+    paddingHorizontal: layout.screenX,
+    paddingTop: spacing.md,
     paddingBottom: 100,
     maxWidth: 900,
     alignSelf: 'center',
@@ -634,12 +678,15 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginRight: spacing.sm,
   },
+  faqAnswerList: { marginTop: spacing.sm, gap: 6 },
+  faqBulletRow: { flexDirection: 'row', gap: 8 },
+  faqBullet: { fontSize: 13, lineHeight: 19, color: colors.primary },
   faqAnswer: {
-    fontSize: fonts.small,
+    flex: 1,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
-    lineHeight: 20,
-    marginTop: spacing.sm,
+    lineHeight: 19,
   },
   faqCategoryRow: {
     flexDirection: 'row',
