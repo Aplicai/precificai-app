@@ -102,21 +102,27 @@ export const layout = {
 // ("ocupando muito espaço") e as linhas apertadas. Use estes tamanhos em botões,
 // campos e cartões. Mais respiro entre linhas, menos tamanho.
 export const compact = {
-  buttonHeight: 44,       // botão primário
-  buttonFont: 15,
-  buttonSecondaryHeight: 40,
-  buttonSecondaryFont: 14,
-  choiceHeight: 38,       // pares de escolha ("Pago isso mesmo / Pago outro valor"), chips
-  choiceFont: 14,
-  inputHeight: 44,
-  inputFont: 15,
-  numberInputWidth: 108,  // campo só de número (rendimento, %, quantidade)
-  cardPadding: 16,
-  listItemPaddingV: 12,
-  radius: 12,
-  illustrationIcon: 36,   // ícone ilustrativo em cartão/opção (era 48-56)
-  bodyLineHeight: 21,     // texto 14-15
-  screenTitle: 22,
+  // Rodada 5 (18/12 tarde): o Erick ainda achou tudo "grande verticalmente".
+  buttonHeight: 40,       // botão primário
+  buttonFont: 14,
+  buttonSecondaryHeight: 36,
+  buttonSecondaryFont: 13,
+  choiceHeight: 34,       // pares de escolha, chips
+  choiceFont: 13,
+  inputHeight: 40,
+  inputFont: 14,
+  numberInputWidth: 96,
+  cardPadding: 12,
+  listItemPaddingV: 10,
+  radius: 10,
+  illustrationIcon: 28,
+  bodyLineHeight: 19,     // texto 13-14
+  screenTitle: 20,
+  sectionTitle: 15,
+  body: 14,
+  small: 12,
+  value: 18,              // número em destaque dentro de cartão
+  valueHero: 24,          // o único número grande da tela (preço final)
 };
 
 export const fonts = {
