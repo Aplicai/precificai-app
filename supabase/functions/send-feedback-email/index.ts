@@ -52,6 +52,22 @@ function corsHeaders(req?: Request): Record<string, string> {
   };
 }
 
+// Domínio verificado no Resend. Remetente/destino fora dele = configuração
+// errada (ex.: onboarding@resend.dev, que só entrega ao dono da conta Resend).
+export const REMETENTE_PADRAO = 'Precificaí <noreply@precificaiapp.com>';
+export const DESTINO_PADRAO = 'contato@precificaiapp.com';
+function enderecoDe(v: string): string {
+  const m = String(v || '').match(/<([^>]+)>/);
+  return (m ? m[1] : String(v || '')).trim().toLowerCase();
+}
+export function remetenteSeguro(v?: string | null): string {
+  return /@precificaiapp\.com$/.test(enderecoDe(v || '')) ? String(v).trim() : REMETENTE_PADRAO;
+}
+export function destinoSeguro(v?: string | null): string {
+  const e = enderecoDe(v || '');
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && !/resend\.dev$/.test(e) ? e : DESTINO_PADRAO;
+}
+
 interface FeedbackPayload {
   mensagem: string;
   user_email?: string;
@@ -118,8 +134,13 @@ serve(async (req: Request) => {
     payload.user_email = user.email ?? undefined;
 
     const apiKey = Deno.env.get('RESEND_API_KEY');
-    const toEmail = Deno.env.get('FEEDBACK_TO_EMAIL') || 'contato@precificaiapp.com';
-    const fromEmail = Deno.env.get('FEEDBACK_FROM_EMAIL') || 'Precificaí <noreply@precificaiapp.com>';
+    // 18/12/2026: o secret FEEDBACK_FROM_EMAIL estava com o remetente de TESTE
+    // do Resend (onboarding@resend.dev), que só entrega para o dono da conta:
+    // todo e-mail de suporte era recusado (403) sem ninguém saber. Agora o
+    // remetente e o destino só valem se forem do domínio verificado; qualquer
+    // outra coisa cai no padrão. Ver remetenteSeguro/destinoSeguro.
+    const toEmail = destinoSeguro(Deno.env.get('FEEDBACK_TO_EMAIL'));
+    const fromEmail = remetenteSeguro(Deno.env.get('FEEDBACK_FROM_EMAIL'));
 
     if (!apiKey) {
       // Sem API key — feedback só ficou na tabela. Retorna sucesso "soft".
@@ -157,7 +178,7 @@ serve(async (req: Request) => {
       </div>
     `;
 
-    const text = `Nova sugestão recebida
+    const text = `${ehSuporte ? 'Novo pedido de suporte' : 'Nova sugestão recebida'}
 
 De: ${userEmail}
 Negócio: ${nomeNegocio}
@@ -167,33 +188,57 @@ ${payload.mensagem}
 ---
 Enviado pela Central de Suporte do app Precificaí.`;
 
-    const resendRes = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [toEmail],
-        reply_to: payload.user_email || undefined,
-        subject,
-        html,
-        text,
-      }),
-    });
+    // Até 3 tentativas (a 3ª sempre com o remetente/destino padrão), com pausa
+    // curta entre elas. Erro de configuração (4xx) ou instabilidade (5xx/rede)
+    // não pode fazer o pedido de suporte sumir.
+    const tentativas: Array<{ from: string; to: string }> = [
+      { from: fromEmail, to: toEmail },
+      { from: fromEmail, to: toEmail },
+      { from: REMETENTE_PADRAO, to: DESTINO_PADRAO },
+    ];
+    let data: { id?: string } | null = null;
+    let ultimoStatus = 0;
+    let ultimoErro = '';
+    for (let i = 0; i < tentativas.length && !data; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 600 * i));
+      try {
+        const resendRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: tentativas[i].from,
+            to: [tentativas[i].to],
+            reply_to: payload.user_email || undefined,
+            subject,
+            html,
+            text,
+          }),
+        });
+        if (resendRes.ok) {
+          data = await resendRes.json();
+        } else {
+          ultimoStatus = resendRes.status;
+          ultimoErro = await resendRes.text();
+          console.error('[send-feedback-email] Resend error (tentativa ' + (i + 1) + '):', ultimoStatus, ultimoErro);
+        }
+      } catch (e) {
+        ultimoErro = String(e);
+        console.error('[send-feedback-email] Resend fetch error (tentativa ' + (i + 1) + '):', e);
+      }
+    }
 
-    if (!resendRes.ok) {
-      const errBody = await resendRes.text();
-      console.error('[send-feedback-email] Resend error:', resendRes.status, errBody);
-      // Não falha o user — feedback já foi salvo na tabela.
-      return new Response(JSON.stringify({ ok: true, emailSent: false, resendStatus: resendRes.status }), {
-        status: 200,
+    if (!data) {
+      // O app avisa a pessoa (mensagem guardada + e-mail de contato); a linha
+      // continua na tabela `feedback`.
+      return new Response(JSON.stringify({ ok: false, emailSent: false, resendStatus: ultimoStatus }), {
+        status: 502,
         headers: { ...corsHeaders(req), 'Content-Type': 'application/json' },
       });
     }
 
-    const data = await resendRes.json();
     return new Response(JSON.stringify({ ok: true, emailSent: true, id: data.id }), {
       status: 200,
       headers: { ...corsHeaders(req), 'Content-Type': 'application/json' },

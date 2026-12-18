@@ -39,7 +39,7 @@ const MAX_PROJETO = 800;
 const PROJETO_ID = '00000000-0000-0000-0000-000000000000';
 // Prazo total e por tentativa. Se o 1º modelo travar ou estiver ocupado
 // (503 "high demand" é comum no plano grátis), tenta o modelo reserva.
-const PRAZO_TOTAL_MS = 11000;
+const PRAZO_TOTAL_MS = 25000;
 const PRAZO_TENTATIVA_MS = 6000;
 const NICHOS = new Set(['confeitaria', 'salgados', 'marmitas', 'hamburgueria', 'pizzaria', 'padaria', 'acai_sorvete', 'bebidas', 'petiscos']);
 const NOME_NICHO: Record<string, string> = {

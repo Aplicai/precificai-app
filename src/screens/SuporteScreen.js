@@ -267,7 +267,7 @@ export default function SuporteScreen({ navigation, route }) {
           emailErrMsg = fnError.message || String(fnError);
           console.warn('[Suporte.feedback] edge function error:', fnError);
         } else {
-          emailOk = !!(data?.ok);
+          emailOk = data?.emailSent === true;
         }
       } catch (e) {
         emailErrMsg = (e && e.message) || String(e);
@@ -275,7 +275,12 @@ export default function SuporteScreen({ navigation, route }) {
       }
 
       // Sucesso parcial: se ALGUM dos dois deu certo, considera enviado.
-      if (insertOk || emailOk) {
+      if (insertOk && !emailOk) {
+        // Guardada no banco, mas o e-mail não saiu: a pessoa precisa saber.
+        setSuggestion('');
+        setSuggestionError('Sua mensagem ficou guardada, mas o aviso por e-mail não saiu agora. Se for urgente, escreva para contato@precificaiapp.com.');
+        setTimeout(() => setSuggestionError(null), 12000);
+      } else if (insertOk || emailOk) {
         setSuggestionSent(true);
         setSuggestion('');
         setTimeout(() => setSuggestionSent(false), 5000);
