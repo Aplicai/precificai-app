@@ -14,7 +14,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } fro
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
-import { calcPrecoUnitarioEmbalagem, formatCurrency, formatPercentBR, parseDecimalBR, parseMoneyBR } from '../utils/calculations';
+import { calcPrecoUnitarioEmbalagem, formatCurrency, formatCurrencyUnit, formatPercentBR, parseDecimalBR, parseMoneyBR } from '../utils/calculations';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Walkthrough 2026-09: mesmo bug do MateriaPrimaForm ("5.9" em vez de "5,90"
 // ao editar) — helper compartilhado (ver docstring de insumoFormHelpers.js).
@@ -590,7 +590,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
             <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {'Sai a '}
               <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fontFamily.bold, fontWeight: '700' }}>
-                {formatCurrency(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
+                {formatCurrencyUnit(precoUn)} {sufixoUnidadeEmbalagem(form.unidade_medida)}
               </Text>
             </Text>
           </View>

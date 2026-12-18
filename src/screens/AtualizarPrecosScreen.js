@@ -671,7 +671,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: layout.screenX,
     paddingTop: spacing.sm,
-    gap: 6,
+    // Tour 8 (D06): com 6 de vão e 10 de recuo a 4ª aba ("Combos") encostava
+    // na borda num celular de 411 dp; 4 + 8 cabe com folga.
+    gap: 4,
     marginBottom: 0,
   },
   tabsRowDesktop: {
@@ -686,7 +688,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     minHeight: 34,
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: 18,
     backgroundColor: colors.inputBg,
     alignItems: 'center',

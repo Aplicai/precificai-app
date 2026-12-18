@@ -279,7 +279,8 @@ const styles = StyleSheet.create({
     paddingVertical: 0, paddingHorizontal: 4, includeFontPadding: false, textAlignVertical: 'center',
     textAlign: 'center', fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text, backgroundColor: colors.inputBg,
   },
-  un: { fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  // Tour 8 (H33): "un" colado no campo e afastado da borda direita.
+  un: { fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginLeft: -4, marginRight: 8 },
   busca: {
     height: compact.inputHeight, borderWidth: 1, borderColor: colors.border, borderRadius: compact.radius,
     paddingHorizontal: 12, fontSize: compact.inputFont, color: colors.text, backgroundColor: colors.inputBg, marginBottom: 6,

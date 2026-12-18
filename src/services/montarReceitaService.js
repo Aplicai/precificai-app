@@ -19,7 +19,8 @@
  * (ingredientes e embalagens), cada uma na ordem da receita.
  */
 import { calcularPrecoRapido, parseValorBR } from '../utils/precoRapido';
-import { normTexto, acharReceita, validarRespostaIA, iaNaoConhece, montarSugestao, nichoDoSegmento, nichoDoProduto, canonizarReceita, receitaCobreNome, precoMedio, garantirOleoFritura } from '../utils/montarReceita';
+import { normTexto, acharReceita, validarRespostaIA, iaNaoConhece, montarSugestao, nichoDoSegmento, nichoDoProduto, canonizarReceita, receitaCobreNome, precoMedio, garantirOleoFritura, itensParaReceitaBase } from '../utils/montarReceita';
+import { classificarPedido } from '../utils/tipoPedido';
 import { RECEITAS_SUGERIDAS, INGREDIENTES_POR_NICHO, EMBALAGEM_POR_NICHO, EMBALAGENS as E, PORCAO_POR_NICHO } from '../data/receitasSugeridas';
 import { garantirFinanceiro } from './precoRapidoService';
 import { rowsOrThrow } from '../database/dbResult';
@@ -244,10 +245,14 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
   let receita = acharReceita(nomeProduto, RECEITAS_SUGERIDAS, nichoDoProduto(nomeProduto));
   let parecida = false;
   let tipoIA = null; // 'base' | 'produto' | null (o que a IA disse; src/utils/tipoPedido.js)
+  // Tour 8 (B06): "massa de brigadeiro" casava com a receita do Brigadeiro da
+  // biblioteca (com granulado e forminha) e nem chamava a IA. Receita base de
+  // certeza alta pede a receita à IA (que devolve tipo 'base', sem embalagem).
+  const ehBase = classificarPedido(nomeProduto).tipo === 'base';
   // Nome mais específico que a receita da biblioteca ("de carne seca" x
   // carne moída): a IA monta a certa; se falhar, fica a da biblioteca.
   // C10 (r6): com a descrição do que vai no produto, a IA monta a partir dela (nem olha a biblioteca).
-  if ((String(descricao || '').trim() || !receita || !receitaCobreNome(nomeProduto, receita)) && normTexto(nomeProduto).replace(/[^a-z]/g, '').length >= 2) {
+  if ((ehBase || String(descricao || '').trim() || !receita || !receitaCobreNome(nomeProduto, receita)) && normTexto(nomeProduto).replace(/[^a-z]/g, '').length >= 2) {
     const chave = `${normTexto(nomeProduto)}|${ramo || ''}|${normTexto(descricao)}`;
     let ia = cacheIA.get(chave) || null;
     if (!ia) {
@@ -260,7 +265,10 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
     }
     if (ia) {
       tipoIA = ia.tipo === 'base' || ia.tipo === 'produto' ? ia.tipo : null;
-      receita = embalagemDoNicho(garantirOleoFritura(ia, nomeProduto), ramo, nomeProduto, receita);
+      // Receita base não ganha embalagem do ramo (forminha de docinho etc.).
+      receita = tipoIA === 'base' || (ehBase && !tipoIA)
+        ? { ...garantirOleoFritura(ia, nomeProduto), embalagem: null }
+        : embalagemDoNicho(garantirOleoFritura(ia, nomeProduto), ramo, nomeProduto, receita);
     }
     // A IA falhou: a receita parecida da biblioteca só serve se for do mesmo
     // ramo ("Paleta suína" não pode virar picolé); senão, a lista do ramo.
@@ -283,8 +291,10 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
  * → { itens: [{ materiaPrimaId, quantidade }], rende } — quantidade na unidade
  *   do ingrediente da conta (kg, g, L...); rende = soma de g/ml da receita.
  */
-export async function ingredientesParaReceitaBase(db, itens) {
-  const lista = (Array.isArray(itens) ? itens : []).filter((i) => i && !i.emb && String(i.nome || '').trim() && Number(i.q) > 0);
+export async function ingredientesParaReceitaBase(db, itens, nomeBase = '') {
+  // Tour 8 (B06): receita base não leva embalagem (forminha) nem decoração por
+  // fora (granulado), mesmo que a receita de origem tenha.
+  const lista = itensParaReceitaBase(itens, nomeBase).filter((i) => String(i.nome || '').trim() && Number(i.q) > 0);
   if (!lista.length) return { itens: [], rende: 0 };
   const conta = await carregarPrecosConta(db, { estrito: true });
   const porId = new Map([...conta.values()].filter((c) => c.tabela === 'materias_primas').map((c) => [Number(c.id), c]));

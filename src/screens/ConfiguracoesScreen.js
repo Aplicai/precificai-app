@@ -431,7 +431,12 @@ export default function ConfiguracoesScreen({ navigation }) {
         <Text style={styles.logoutBtnText}>{signingOut ? 'Saindo...' : 'Sair da conta'}</Text>
       </TouchableOpacity>
       {user?.email ? (
-        <Text style={styles.loggedAs}>Conectado como {user.email}</Text>
+        // Tour 8 (H53): e-mail longo quebrava no meio do domínio. Rótulo numa
+        // linha e o e-mail inteiro na outra (se não couber, "…" no meio).
+        <View>
+          <Text style={[styles.loggedAs, { marginBottom: 0 }]}>Conectado como</Text>
+          <Text style={styles.loggedAs} numberOfLines={1} ellipsizeMode="middle">{user.email}</Text>
+        </View>
       ) : null}
 
       <Text style={styles.version}>Precificaí{APP_VERSION ? ` v${APP_VERSION}` : ''}</Text>

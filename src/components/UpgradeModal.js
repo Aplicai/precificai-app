@@ -97,7 +97,7 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
     <Modal visible={!!visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
+          <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             <View style={styles.topoAmigavel}>
               <View style={styles.iconeAmigavel}>
                 <Icon name="star" size={20} color={colors.primary} duotone={false} />
@@ -235,7 +235,7 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
     <Modal visible={!!visible} transparent animationType="fade" onRequestClose={ocupado ? undefined : onClose}>
       <Pressable style={styles.overlay} onPress={ocupado ? undefined : onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
+          <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             {/* Rodada 5 (H45): tela de assinatura amigável. Um plano só, o que a
                 pessoa ganha, preço por mês claro, 7 dias grátis, sem vermelho. */}
             <View style={styles.topoAmigavel}>
@@ -507,7 +507,7 @@ function UpgradeModalVenda({
               </Pressable>
             </View>
           ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
+          <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             {/* Rodada 5 (H45): mesmo topo amigável da versão da loja. */}
             <View style={styles.topoAmigavel}>
               <View style={styles.iconeAmigavel}>
@@ -675,6 +675,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   lojaLinkSep: { fontSize: 12, color: colors.textSecondary },
+  // Tour 8 (H43): sem encolher, o ScrollView ficava da altura do conteúdo e o
+  // quadro (maxHeight 92%) cortava o rodapé legal sem deixar rolar até ele.
+  rolagem: { flexGrow: 0, flexShrink: 1 },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.55)',

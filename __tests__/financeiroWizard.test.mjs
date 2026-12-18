@@ -171,3 +171,12 @@ test('mensagemPendenteWizard: texto inline só depois de tentar continuar e enqu
   assert.equal(mensagemPendenteWizard(null, 'lucro', 'lucro'), WIZARD_STEPS[0].pendente);
   assert.equal(mensagemPendenteWizard(vazio, 'inexistente', 'inexistente'), '');
 });
+
+test('Tour 8 (I07): com passo já feito, o rótulo diz quanto falta (não "Passo 2 de 4")', () => {
+  const st = (done) => ({ etapas: ['lucro', 'faturamento', 'fixas', 'variaveis'].map((key) => ({ key, done: done.includes(key) })) });
+  assert.equal(wizardProgressLabel(1, 4, st(['lucro'])), 'Faltam 3 de 4');
+  assert.equal(wizardProgressLabel(3, 4, st(['lucro', 'faturamento', 'fixas'])), 'Falta 1 de 4');
+  assert.equal(wizardProgressLabel(0, 4, st([])), 'Passo 1 de 4');
+  assert.equal(wizardProgressLabel(2, 4, st(['lucro', 'faturamento', 'fixas', 'variaveis'])), 'Passo 3 de 4');
+  assert.equal(wizardProgressLabel(1, 4, null), 'Passo 2 de 4');
+});

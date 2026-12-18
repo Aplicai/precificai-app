@@ -34,7 +34,7 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import { normalize as normalizeStr, getAllInsumos } from '../data/dicionario';
 // Walkthrough 2026-09: helpers puros (format PT-BR, líquida=bruta se vazio,
 // aproveitamento %, filtro de histórico no aviso de exclusão, matcher de sugestão).
-import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao } from '../utils/insumoFormHelpers';
+import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao, avisoValorSemVirgula } from '../utils/insumoFormHelpers';
 
 // Quantidade comprada: "1.000" g é mil gramas (parseDecimalBR leria 1 → preço
 // 1000× maior). Lê com parseQuantidadeBR e passa o número já lido ao helper
@@ -623,6 +623,15 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       }
       formSalvoRef.current = snapshotSalvo;
       precoPendenteRef.current = false;
+
+      // Tour 8 (F14): a lista de ingredientes mostrava o preço velho por ~3 s
+      // (só era avisada DEPOIS da cascata de receitas e combos). Avisa já.
+      try {
+        const { clearQueryCache } = await import('../database/supabaseDb');
+        clearQueryCache();
+        const { notifyDataChanged } = await import('../utils/dataSync');
+        notifyDataChanged('materias_primas');
+      } catch (e) { /* defensivo */ }
 
       // Sessão 28.9 — APP-08/09/10: cascade automático (SÓ quando o custo muda).
       // Quando preço/unidade do insumo muda, recalcula custo_total e custo_por_kg
@@ -1347,6 +1356,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               <Text key={m} style={{ fontSize: fonts.tiny || 11, color: colors.error, fontFamily: fontFamily.medium, fontWeight: '500' }}>{m}</Text>
             ))}
           </View>
+        ) : avisoValorSemVirgula(form.valor_pago) ? (
+          // Tour 8 (F12): "2500" sem vírgula é R$ 2.500,00; diz o que entendeu.
+          <Text style={{ fontSize: fonts.tiny || 11, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: '500', marginBottom: spacing.sm }} accessibilityLiveRegion="polite">
+            {avisoValorSemVirgula(form.valor_pago)}
+          </Text>
         ) : (
           <View style={{ height: spacing.xs }} />
         )}

@@ -416,3 +416,15 @@ test('formatNumberBR / formatPercentBR / roundMoney (walkthrough 2026-10: "20.0%
   assert.equal(formatCurrency(-1.495), 'R$\u00A0-1,50');
   assert.equal(roundMoney(-0.001), 0);
 });
+
+test('tour 8 (G15): formatCurrencyUnit mostra 3 casas abaixo de R$ 0,10', async () => {
+  const { formatCurrencyUnit } = await import('../src/utils/calculations.js');
+  const N = ' ';
+  assert.equal(formatCurrencyUnit(0.055), `R$${N}0,055`);
+  assert.equal(formatCurrencyUnit(16.5 / 300), `R$${N}0,055`);
+  assert.equal(formatCurrencyUnit(0.0999), `R$${N}0,10`);
+  assert.equal(formatCurrencyUnit(0.5), `R$${N}0,50`);
+  assert.equal(formatCurrencyUnit(0.05), `R$${N}0,05`);
+  assert.equal(formatCurrencyUnit(0), `R$${N}0,00`);
+  assert.equal(formatCurrencyUnit(1234.5), `R$${N}1.234,50`);
+});

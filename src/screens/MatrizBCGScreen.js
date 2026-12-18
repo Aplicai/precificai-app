@@ -13,7 +13,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum } from '../utils/calculations';
-import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, suavizarRankingBCG, SEM_VENDAS } from '../utils/bcgClassify';
+import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
 import { custosDosCombos } from '../utils/combosCusto';
@@ -75,7 +75,10 @@ const CFG_ACOMPANHAR = {
   acao: 'Acompanhar as vendas',
   short: 'Acompanhar',
 };
-const cfgDe = (p) => (p && p.suavizado ? CFG_ACOMPANHAR : (CLASSIFICATIONS[classeExibidaBCG(p)] || CLASSIFICATIONS['Abacaxi']));
+// Tour 8 (H35): entra no resumo/filtro como classe própria (antes o resumo
+// contava "Repensar 1" e a lista mostrava "Acompanhar").
+CLASSIFICATIONS[ACOMPANHAR] = CFG_ACOMPANHAR;
+const cfgDe = (p) => (CLASSIFICATIONS[classeExibidaBCG(p)] || CLASSIFICATIONS['Abacaxi']);
 
 // Mapeia a chave interna de classificação (PT gastronômico) para a chave aceita
 // pelo BCGQuadranteModal (semântica BCG). Isso desacopla o domínio (nomes
@@ -430,13 +433,13 @@ export default function MatrizBCGScreen({ navigation }) {
       const term = searchText.toLowerCase().trim();
       filtered = filtered.filter(p => p.nome.toLowerCase().includes(term));
     }
-    const classOrder = { 'Estrela': 0, 'Cavalo de Batalha': 1, 'Quebra-Cabeça': 2, 'Abacaxi': 3 };
+    const classOrder = { 'Estrela': 0, 'Cavalo de Batalha': 1, 'Quebra-Cabeça': 2, 'Abacaxi': 3, [ACOMPANHAR]: 4, [SEM_VENDAS]: 5 };
     filtered.sort((a, b) => {
       let cmp = 0;
       if (sortBy === 'nome') cmp = (a.nome || '').localeCompare(b.nome || '');
       else if (sortBy === 'margem') cmp = a.margemPerc - b.margemPerc;
       else if (sortBy === 'vendas') cmp = a.qtdVendida - b.qtdVendida;
-      else if (sortBy === 'classificacao') cmp = (classOrder[classeExibidaBCG(a)] ?? 4) - (classOrder[classeExibidaBCG(b)] ?? 4);
+      else if (sortBy === 'classificacao') cmp = (classOrder[classeExibidaBCG(a)] ?? 6) - (classOrder[classeExibidaBCG(b)] ?? 6);
       return sortDir === 'desc' ? -cmp : cmp;
     });
     return filtered;
@@ -696,7 +699,7 @@ export default function MatrizBCGScreen({ navigation }) {
           {/* Rodada 4 (B81): os 5 contadores coloridos lado a lado viraram uma
               lista simples, com nome do grupo e quantidade. Tocar filtra. */}
           <View style={styles.summaryList}>
-            {[...CLASSIFICATION_ORDER, ...(counts[SEM_VENDAS] > 0 ? [SEM_VENDAS] : [])].map((key, i) => {
+            {[...CLASSIFICATION_ORDER, ...(counts[ACOMPANHAR] > 0 ? [ACOMPANHAR] : []), ...(counts[SEM_VENDAS] > 0 ? [SEM_VENDAS] : [])].map((key, i) => {
               const cfg = CLASSIFICATIONS[key];
               const isActive = filterClass === key;
               return (

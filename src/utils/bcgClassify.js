@@ -81,17 +81,21 @@ export function nivelMargemBCG(margemPerc, medianaMargem) {
 // ─────────────────────────────────────────────────────────────────────
 
 export const SEM_VENDAS = 'Sem vendas';
+// Tour 8 (H35): "Repensar" suavizado (ver suavizarRankingBCG) é uma classe
+// exibida própria — o resumo, o filtro e a lista contam igual.
+export const ACOMPANHAR = 'Acompanhar';
 
 /** Classe mostrada na tela: produto com preço e sem venda anotada fica fora dos 4 grupos. */
 export function classeExibidaBCG(item) {
   if (!item) return SEM_VENDAS;
   if (item.precoVenda > 0 && !(Number(item.qtdVendida) > 0)) return SEM_VENDAS;
+  if (item.suavizado) return ACOMPANHAR;
   return item.classificacao;
 }
 
 /** Contagem por classe exibida (só itens com preço). */
 export function contarClassesBCG(items) {
-  const c = { 'Estrela': 0, 'Cavalo de Batalha': 0, 'Quebra-Cabeça': 0, 'Abacaxi': 0, [SEM_VENDAS]: 0 };
+  const c = { 'Estrela': 0, 'Cavalo de Batalha': 0, 'Quebra-Cabeça': 0, 'Abacaxi': 0, [ACOMPANHAR]: 0, [SEM_VENDAS]: 0 };
   (items || []).filter((p) => p.precoVenda > 0).forEach((p) => {
     const k = classeExibidaBCG(p);
     if (c[k] !== undefined) c[k]++;
@@ -150,7 +154,7 @@ export function suavizarRankingBCG(items) {
   const poucos = validos.length < MIN_PRODUTOS_RANKING;
   const t = Math.round(medianaMargemBCG(list));
   return list.map((p) => {
-    const ehRepensar = p.classificacao === 'Abacaxi' && classeExibidaBCG(p) === 'Abacaxi';
+    const ehRepensar = p.classificacao === 'Abacaxi' && classeExibidaBCG({ ...p, suavizado: false }) === 'Abacaxi';
     const margemIgual = Math.round(Number(p.margemPerc) || 0) === t;
     return ehRepensar && (poucos || margemIgual) ? { ...p, suavizado: true } : p;
   });

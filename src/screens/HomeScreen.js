@@ -798,8 +798,8 @@ export default function HomeScreen({ navigation }) {
         {resumoNumeros.map((n) => (
           <View key={n.k} style={[simplesStyles.resumoNumero, { backgroundColor: n.fundo }]}>
             <View style={simplesStyles.resumoNumeroTopo}>
-              <Icon name={n.icon} size={13} color={colors.textSecondary} duotone={false} />
-              <Text style={simplesStyles.resumoNumeroRotulo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{n.rotulo}</Text>
+              <Icon name={n.icon} size={13} color={colors.textSecondary} duotone={false} style={{ marginTop: 1 }} />
+              <Text style={simplesStyles.resumoNumeroRotulo} numberOfLines={2}>{n.rotulo}</Text>
             </View>
             <Text style={[simplesStyles.resumoValor, numeric, { color: n.cor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{n.valor}</Text>
           </View>
@@ -1275,8 +1275,11 @@ const simplesStyles = StyleSheet.create({
   resumoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   resumoRotulo: { flexShrink: 1, color: colors.text, fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   resumoNumeros: { flexDirection: 'row', gap: 8 },
-  resumoNumero: { flex: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, gap: 4 },
-  resumoNumeroTopo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // Tour 8 (D01): rótulos no mesmo tamanho (antes "Lucro a cada R$ 100"
+  // encolhia para caber numa linha); o que não cabe vai para 2 linhas e o
+  // valor fica no pé da caixa, alinhado com os vizinhos.
+  resumoNumero: { flex: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, gap: 4, justifyContent: 'space-between' },
+  resumoNumeroTopo: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   resumoValor: { fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold },
   resumoNumeroRotulo: { flexShrink: 1, fontSize: 12, lineHeight: 15, fontFamily: fontFamily.regular, color: colors.textSecondary },
   atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10 },

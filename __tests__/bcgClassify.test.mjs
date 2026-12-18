@@ -139,3 +139,22 @@ test('texto de cada grupo com vendas', () => {
   assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 40, qtdVendida: 50, classificacao: 'Cavalo de Batalha' }, 60), /mais que a média/);
   assert.match(explicarItemBCG({ precoVenda: 10, margemPerc: 70, qtdVendida: 1, classificacao: 'Quebra-Cabeça' }, 60), /Divulgue mais/);
 });
+
+import { suavizarRankingBCG, ACOMPANHAR } from '../src/utils/bcgClassify.js';
+
+test('Tour 8 (H35): resumo conta "Acompanhar" igual à lista (não "Repensar")', () => {
+  const items = suavizarRankingBCG(classificarMatrizBCG([
+    { nome: 'Brigadeiro', precoVenda: 3.27, margemPerc: 79.2, qtdVendida: 120 },
+    { nome: 'Beijinho', precoVenda: 2.65, margemPerc: 79.1, qtdVendida: 80 },
+    { nome: 'Bolo', precoVenda: 30, margemPerc: 90, qtdVendida: 0 },
+  ]));
+  const beij = items.find((p) => p.nome === 'Beijinho');
+  assert.equal(beij.suavizado, true);
+  assert.equal(classeExibidaBCG(beij), ACOMPANHAR);
+  const c = contarClassesBCG(items);
+  assert.equal(c['Abacaxi'], 0);
+  assert.equal(c[ACOMPANHAR], 1);
+  assert.equal(c[SEM_VENDAS], 1);
+  // soma do resumo = itens com preço
+  assert.equal(Object.values(c).reduce((a, n) => a + n, 0), 3);
+});

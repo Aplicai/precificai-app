@@ -427,7 +427,15 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
                             <Text style={styles.cardMobilePrecoInline}>{formatCurrency(sugMantemMargem.preco)}</Text>
                             {` para ganhar o mesmo ${formatCurrency(linha.lucroLiqBalcaoReais)}`}
                           </Text>
-                        ) : null}
+                        ) : (
+                          // Tour 8 (H29): sem preço sugerido a linha não dizia de
+                          // qual plataforma era (ex.: Keeta sem comissão).
+                          <Text>
+                            {comissaoPendente(plat)
+                              ? ` · No ${plat.plataforma}: falta a comissão`
+                              : ` · No ${plat.plataforma}`}
+                          </Text>
+                        )}
                         {linha.prod.tipo === 'combo'
                           ? '\nToque para ajustar o preço do combo em Combos'
                           : meuPreco > 0 ? `\nHoje você cobra ${formatCurrency(meuPreco)} lá` : `\nToque para colocar o seu preço lá`}

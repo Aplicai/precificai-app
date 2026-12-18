@@ -1213,6 +1213,13 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
     .ficha { box-shadow: none; }
     .ficha-header, .resumo-grid, .resumo-item, tr { page-break-inside: avoid; break-inside: avoid; }
     .section-title { page-break-after: avoid; break-after: avoid; }
+    /* Tour 8 (H19): a ficha passava da página 1 por uma linha e a 2ª saía só
+       com "Margem". Impressão mais justa (cabeçalho, títulos e barras) e a
+       composição do preço não se parte: vai inteira junto. */
+    .page-header { margin: 0 0 4mm 0; }
+    .section-title { margin: 10px 0 6px; }
+    .comp-item { margin-bottom: 4px; }
+    .composicao-grid, .comp-item { page-break-inside: avoid; break-inside: avoid; }
     .page-footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 9px; color: #999; padding: 4px; background: #fff; border-top: 1px solid #eee; }
   }
 </style>

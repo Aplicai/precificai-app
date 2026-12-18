@@ -103,7 +103,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
-  perguntarComoVende, aplicarComoVende,
+  perguntarComoVende, aplicarComoVende, podeSairDoResultado,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -449,6 +449,17 @@ export default function EntradaScreen({ navigation, route }) {
   const [estado, setEstado] = useState(estadoInicial);
   const [passo, setPasso] = useState('pedido');
   const [texto, setTexto] = useState('');
+  // Tour 8 (D05): "Novo produto" (modo 'proximo', sem cardápio nem pedido
+  // pronto) desenha o "Por qual produto vamos começar?" na hora, sem esperar
+  // assinatura, perfil, produtos, jornada e Financeiro (1–2 s de carregando).
+  // Esses dados chegam por trás; o que depende deles (montar a receita, ler o
+  // cardápio) fica guardado em `intencao` e roda quando estiverem prontos.
+  const desenhaCedo = pedidoProximo && !itemParam && !abrirCardapioParam && !listaCardapioParam && !pedidoParam;
+  const prontoRef = useRef(false);
+  const textoRef = useRef('');
+  textoRef.current = texto;
+  const [intencao, setIntencao] = useState(null);
+  const mexeuCedoRef = useRef(false);
   // "O que você vende?" (Headspace/Canva): troca os exemplos; fica lembrado.
   // Tour 6 (C02): a chave era do aparelho e a conta nova herdava o segmento da
   // anterior. Agora fica por conta (user_id); sem sessão, não lembra nada.
@@ -481,6 +492,14 @@ export default function EntradaScreen({ navigation, route }) {
   const [qtdMes, setQtdMes] = useState(100);
   // "Ver a conta" do resultado (tela cheia).
   const [verConta, setVerConta] = useState(false);
+  // A49: quando a "Ver a conta" fechou e se o resultado já está indo para outra pergunta.
+  const contaFechadaEmRef = useRef(0);
+  const mudandoRef = useRef(false);
+  const verContaRef = useRef(false);
+  verContaRef.current = verConta;
+  // A49: o teclado do "quanto você cobra hoje" fecha antes (o foco não volta ao fechar a conta).
+  const abrirConta = () => { Keyboard.dismiss(); setVerConta(true); };
+  const fecharConta = () => { Keyboard.dismiss(); contaFechadaEmRef.current = Date.now(); setVerConta(false); };
   // "Seu salário: + R$ 0,34 em cada unidade": o que a última resposta mudou no preço.
   const [entrou, setEntrou] = useState(null);
   const precoTelaRef = useRef(0);
@@ -607,7 +626,7 @@ export default function EntradaScreen({ navigation, route }) {
       // Conta só para leitura: nem começa as 5 fases (exigirEscrita abre a assinatura).
       if (!exigirEscrita()) {
         terminouRef.current = true;
-        if (vivo) { setLeitura(true); setPronto(true); }
+        if (vivo) { setLeitura(true); prontoRef.current = true; setPronto(true); }
         return;
       }
       let db = null;
@@ -655,7 +674,10 @@ export default function EntradaScreen({ navigation, route }) {
         const extra = temFin ? outrosDoFinanceiro(fin) : {};
         // Veio do cardápio: começa nele, sem retomar (nem sobrescrever) a entrada parada.
         semProgressoRef.current = !!(itemParam || abrirCardapioParam || pedidoParam);
-        const r = semProgressoRef.current ? null : retomada(jornada?.entrada);
+        // D05: desenhada cedo e a pessoa já mexeu (digitou, tocou num exemplo):
+        // fica no "pedido" com o que ela fez, sem pular para a retomada/abertura.
+        const ficaNoPedido = desenhaCedo && (mexeuCedoRef.current || !!String(textoRef.current || '').trim());
+        const r = semProgressoRef.current || ficaNoPedido ? null : retomada(jornada?.entrada);
         if (r) {
           setEstado({ ...r.estado, ...extra, contasExtras: r.estado.contasExtras || extra.contasExtras || null, _ui: { ...r.estado._ui, atual: temFin ? fin : null } });
           setPasso(r.passo);
@@ -665,14 +687,25 @@ export default function EntradaScreen({ navigation, route }) {
           const e0 = estadoInicial();
           setEstado({ ...e0, ...extra, _ui: { ...e0._ui, atual: temFin ? fin : null } });
           // Do cardápio já começa no produto; senão, a abertura (o que vamos fazer).
-          if (!semProgressoRef.current) setPasso('inicio');
+          if (!semProgressoRef.current && !ficaNoPedido) setPasso('inicio');
         }
         trackEvent('EntradaVista', { content_name: r ? `retomou_${r.passo}` : temFin ? 'com_financeiro' : 'nova' });
       }
+      prontoRef.current = true;
       setPronto(true);
     })();
     return () => { vivo = false; clearTimeout(avancoRef.current); };
   }, [pedidoProximo]);
+
+  // D05: o toque feito antes dos dados chegarem roda agora (com o estado novo).
+  useEffect(() => {
+    if (!pronto || !intencao) return;
+    const i = intencao;
+    setIntencao(null);
+    if (leitura) return;
+    if (i.tipo === 'buscar') buscar(...i.args);
+    else if (i.tipo === 'cardapio') abrirCardapio();
+  }, [pronto, intencao, leitura]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Params do cardápio: depois de pronto, começa no item ou abre a escolha do arquivo.
   useEffect(() => {
@@ -874,15 +907,39 @@ export default function EntradaScreen({ navigation, route }) {
     });
   }, [navigation]);
 
+  // A44: missão "entrada" + onboarding_done gravando por trás depois do 1º preço.
+  // Tour 8 (A26): "Adicionar outra conta" é o fim da tela das contas (só o
+  // total embaixo). Com o teclado aberto o campo do valor e os botões ficavam
+  // atrás dele: rola até o fim quando o teclado sobe com o formulário aberto.
+  const novaContaAberta = passo === 'contas' && !!edit?.novaConta;
+  useEffect(() => {
+    if (!novaContaAberta || !tecladoCobreTela) return undefined;
+    const t = setTimeout(() => { try { scrollRef.current?.scrollToEnd?.({ animated: true }); } catch (_) {} }, 120);
+    return () => clearTimeout(t);
+  }, [novaContaAberta, tecladoCobreTela]);
+  const fimMissaoRef = useRef(null);
+  const indoParaAppRef = useRef(false);
   function irParaApp(extra = [], aba = 'Início') {
     const routes = [{ name: 'MainTabs', params: { initialTab: aba } }, ...extra];
-    navigation.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
+    const ir = () => navigation.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
+    // Esperando a missão: um 2º toque não faz um 2º reset.
+    if (indoParaAppRef.current) return;
+    const pendente = fimMissaoRef.current;
+    if (!pendente) { ir(); return; }
+    indoParaAppRef.current = true;
+    fimMissaoRef.current = null;
+    let foi = false;
+    const uma = () => { if (!foi) { foi = true; ir(); } };
+    pendente.then(uma, uma);
+    setTimeout(uma, 3000);
   }
 
   // ── Fase 1: receita ───────────────────────────────────────────────────
   async function buscar(pedidoTexto, itemCardapio = null, { comoProduto = false, descricao = null } = {}) {
     const t = String(pedidoTexto || '').trim();
     if (t.length < 2) return;
+    // D05: dados ainda chegando: guarda o toque e mostra o botão carregando.
+    if (!prontoRef.current) { mexeuCedoRef.current = true; setTexto(t); setIntencao({ tipo: 'buscar', args: [t, itemCardapio, { comoProduto, descricao }] }); return; }
     setTexto(t);
     setBase(null);
     // Receita base ("massa de brigadeiro", "ganache") × produto vendido: a
@@ -1037,7 +1094,7 @@ export default function EntradaScreen({ navigation, route }) {
           if (!generica) e = { receita: { ingredientes: receitaDaSugestao(sug).ingredientes, embalagem: null } };
         }
         if (e) {
-          const r = await ingredientesParaReceitaBase(db, itensDaReceita(e));
+          const r = await ingredientesParaReceitaBase(db, itensDaReceita(e), limpo);
           if (r.itens.length) prefill = r;
           // Ingredientes novos acabaram de ser criados: o formulário relê a lista.
           try { const { clearQueryCache } = await import('../../database/supabaseDb'); clearQueryCache(); } catch (_) {}
@@ -1109,6 +1166,7 @@ export default function EntradaScreen({ navigation, route }) {
   /** Botão "Tenho cardápio (foto ou PDF)". Na web abre a janela de arquivo no mesmo toque. */
   function abrirCardapio() {
     setErro(null);
+    if (!prontoRef.current) { mexeuCedoRef.current = true; setIntencao({ tipo: 'cardapio' }); return; }
     if (!exigirEscrita()) { setLeitura(true); return; }
     if (NATIVO) { setFonteCardapio(true); return; }
     lerCardapio('arquivo');
@@ -1374,16 +1432,21 @@ export default function EntradaScreen({ navigation, route }) {
       // Depois do produto salvo, tudo que falta é independente: vai junto
       // (antes era uma ida ao servidor atrás da outra).
       const preco = Number(res?.preco) > 0 ? Number(res.preco) : Number(p.preco);
+      // Tour 8 (A44): a missão espera a fila do progresso parcial (idas ao
+      // servidor uma atrás da outra) e segurava o "Montando seu preço…" por
+      // ~4 s. Agora corre por trás; sair do resultado espera por ela (até 3 s),
+      // então a Home nunca abre com a missão ainda pendente.
+      if (modo === 'completo') {
+        fimMissaoRef.current = Promise.all([
+          // Depois do progresso parcial que ainda estiver na fila.
+          filaRef.current.then(() => concluirMissao('entrada')).catch(() => { /* a Home vê o produto mesmo assim */ }),
+          AsyncStorage.setItem('onboarding_done', 'true').catch(() => {}),
+          // Partes (Pix × cartão, 2 perdas, onde produz, imposto) para o Financeiro reabrir.
+          salvarAjustes(partesParaGuardar(e)).catch(() => false),
+        ]).catch(() => {});
+      }
       const [, comPreco, pFinal, proximo] = await Promise.all([
-        modo === 'completo'
-          ? Promise.all([
-            // Depois do progresso parcial que ainda estiver na fila.
-            filaRef.current.then(() => concluirMissao('entrada')).catch(() => { /* a Home vê o produto mesmo assim */ }),
-            AsyncStorage.setItem('onboarding_done', 'true').catch(() => {}),
-            // Partes (Pix × cartão, 2 perdas, onde produz, imposto) para o Financeiro reabrir.
-            salvarAjustes(partesParaGuardar(e)).catch(() => false),
-          ])
-          : null,
+        null,
         countOrThrow(db, 'SELECT COUNT(*) as n FROM produtos WHERE preco_venda > 0').catch(() => 0),
         // Camadas do resultado a partir do Financeiro como ficou gravado (o
         // preço do produto sai dele): somam exatamente o preço salvo.
@@ -1407,12 +1470,20 @@ export default function EntradaScreen({ navigation, route }) {
       // pessoa ainda escolhe qual preço fica) ou fila do cardápio: resultado.
       if (modo === 'proximo' && (comPreco === 2 || comPreco === 3) && !manter.precoManter && !proximoCardapio) {
         const lucroVenda = camadasFinais.find((c) => c.chave === 'lucro')?.valor || null;
-        if (pedirComemoracaoProduto({ numero: comPreco, produto: { nome: itemC?.produtoId ? (manter.nome || itemC.nome) : e.produto, preco: precoGravado, lucro: lucroVenda } })) {
-          irParaApp();
-          return;
-        }
+        const pedidoFesta = { numero: comPreco, produto: { nome: itemC?.produtoId ? (manter.nome || itemC.nome) : e.produto, preco: precoGravado, lucro: lucroVenda } };
+        // Tour 8 (B13): antes a comemoração era pedida ANTES do reset: o host
+        // velho (MainTabs de baixo) abria a festa enquanto a Entrada saía com o
+        // "Montando seu preço…" ainda na tela — três camadas por ~1 s. Agora:
+        // tira o "Montando", faz o reset e só então pede a festa (o host do
+        // MainTabs novo pega o pedido, mesmo se montar depois).
+        salvandoRef.current = false;
+        setSalvando(false);
+        irParaApp();
+        setTimeout(() => { pedirComemoracaoProduto(pedidoFesta); }, 350);
+        return;
       }
       setFestaFechada(false);
+      mudandoRef.current = false;
       setResultado({
         preco, precoGravado, precoManter: manter.precoManter, produtoId: res?.produtoId || null, comPreco,
         nome: itemC?.produtoId ? (manter.nome || itemC.nome) : null,
@@ -1511,7 +1582,7 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
         </>
       ),
-      rodape: <Botao texto="Montar a receita" icone="arrow-right" disabled={!ok} onPress={() => buscar(texto)} />,
+      rodape: <Botao texto="Montar a receita" icone="arrow-right" disabled={!ok} carregando={!!intencao} onPress={() => buscar(texto)} />,
     };
   }
 
@@ -1854,7 +1925,8 @@ export default function EntradaScreen({ navigation, route }) {
           <Pergunta titulo={titulo} sub={sub} />
           {fonte === 'ia' ? <View style={s.selo}><Icon name="zap" size={12} color={VERDE} /><Text style={s.seloTexto}>Montada pela IA</Text></View> : null}
           <View style={s.lista}>
-            <Text style={s.listaTitulo}>RECEITA INTEIRA ({ings.length})</Text>
+            {/* Tour 8 (A07): a contagem diz o que é (a embalagem é uma linha à parte). */}
+            <Text style={s.listaTitulo}>{`RECEITA INTEIRA · ${ings.length} ${ings.length === 1 ? 'INGREDIENTE' : 'INGREDIENTES'}${estado.receita.embalagem ? ' E A EMBALAGEM' : ''}`}</Text>
             {ings.map((it, i) => (
               <View key={`${it.nome}-${i}`} style={s.item}>
                 <Text style={s.itemNome} numberOfLines={2}>{it.nome}</Text>
@@ -2603,7 +2675,7 @@ export default function EntradaScreen({ navigation, route }) {
         </Pressable>
         {edit?.porque ? (
           <View style={s.porqueCaixa}>
-            <Text style={s.porqueCorpo}>Seu salário e as contas são divididos pelas vendas. Vendendo mais, cada produto carrega menos.</Text>
+            <Text style={s.porqueCorpo}>Seu salário e as contas são divididos pelas vendas: cada unidade paga uma parte. Até aqui usamos uma venda estimada. Se você vende menos que ela, essa parte sobe; se vende mais, ela desce.</Text>
             {exemplo ? <Text style={[s.porqueCorpo, { fontFamily: fontFamily.semiBold, color: VERDE_ESC, marginTop: 8 }]}>{exemplo}</Text> : null}
           </View>
         ) : null}
@@ -2905,7 +2977,10 @@ export default function EntradaScreen({ navigation, route }) {
     const cobrando = pedeCobra && Number(precoHoje) > 0 ? lucroCobrando(precoHoje, contaR) : null;
     const textoCobra = cobrando ? textoCobrando(precoHoje, cobrando, { porcao, produto: r.nome || estado.produto, faturamento: contaR.faturamento }) : null;
     const podeEntrar = !pedeCobra || Number(precoHoje) > 0;
+    // A49: só sai para o app com o resultado de verdade na tela (ver podeSairDoResultado).
+    const podeSair = () => podeSairDoResultado({ passo: passoRef.current, contaAberta: verContaRef.current, fechouContaEm: contaFechadaEmRef.current, mudando: mudandoRef.current });
     const entrar = (acao) => {
+      if (!podeSair()) return;
       if (Number(precoHoje) > 0 && cobrando) trackEvent('EntradaCobraHoje', { content_name: cobrando.ganha ? 'ganha' : cobrando.empata ? 'empata' : 'perde', value: precoHoje, currency: 'BRL' });
       acao();
     };
@@ -2922,6 +2997,9 @@ export default function EntradaScreen({ navigation, route }) {
     const avisoRes = r.avisoConta || (r.avisoAlto && modo !== 'completo' ? r.avisoAlto : null);
     // #1: volta para "quanto vende por mês" e recalcula o MESMO produto (nada de produto repetido).
     const refazerEm = (tela) => {
+      if (mudandoRef.current) return;
+      Keyboard.dismiss();
+      mudandoRef.current = true;
       semProgressoRef.current = true;
       const e2 = r.produtoId
         ? { ...estado, _ui: { ...ui, itemCardapio: { id: null, produtoId: r.produtoId, refazer: true, pedido: estado.pedido || estado.produto, nome: r.nome || estado.produto, tamanho: null, preco: null, nicho: estado.nicho || null } } }
@@ -3004,7 +3082,7 @@ export default function EntradaScreen({ navigation, route }) {
           ) : null}
           {/* Extras: dois links lado a lado. */}
           <View style={s.resLinks}>
-            <Pressable onPress={() => setVerConta(true)} style={s.resLink} accessibilityRole="button">
+            <Pressable onPress={abrirConta} style={s.resLink} accessibilityRole="button">
               <Icon name={avisoRes ? 'alert-triangle' : 'layers'} size={16} color={avisoRes ? '#a17d12' : VERDE} duotone={false} />
               <Text style={s.resLinkTexto}>{avisoRes ? 'Ver a conta e o aviso' : 'Ver a conta'}</Text>
             </Pressable>
@@ -3027,7 +3105,7 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
           {tabela ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>Com 3 preços, sua tabela para mandar aos clientes no WhatsApp está pronta.</Text> : null}
           {faltam > 0 && !doCardapio ? <Text style={[s.dica, { textAlign: 'center', marginTop: 14 }]}>{faltam === 1 ? 'Falta a receita de 1 produto.' : `Falta a receita de ${faltam} produtos.`}</Text> : null}
-          <TelaDaConta visivel={verConta} onFechar={() => setVerConta(false)} camadas={camadas} preco={r.preco} produto={r.nome || estado.produto} somou={linhasQuantoSomou(ui.somas, r.preco)} aviso={avisoRes} acaoAviso={avisoRes ? { texto: 'Ajustar quanto vendo por mês', onPress: ajustarVendas } : null} />
+          <TelaDaConta visivel={verConta} onFechar={fecharConta} camadas={camadas} preco={r.preco} produto={r.nome || estado.produto} somou={linhasQuantoSomou(ui.somas, r.preco)} aviso={avisoRes} acaoAviso={avisoRes ? { texto: 'Ajustar quanto vendo por mês', onPress: ajustarVendas } : null} />
         </>
       ),
       // Uma ação principal; o resto vira link.
@@ -3047,7 +3125,7 @@ export default function EntradaScreen({ navigation, route }) {
             : <Botao texto="Entrar no app" icone="arrow-right" disabled={!podeEntrar} onPress={() => entrar(() => irParaApp())} />}
           <View style={s.linksRodape}>
             {/* Sem o valor: link discreto para quem ainda não vende esse produto. */}
-            {!podeEntrar ? <Link texto="Ainda não vendo esse produto" onPress={() => { trackEvent('EntradaCobraHoje', { content_name: 'ainda_nao_vende' }); irParaApp(); }} /> : null}
+            {!podeEntrar ? <Link texto="Ainda não vendo esse produto" onPress={() => { if (!podeSair()) return; trackEvent('EntradaCobraHoje', { content_name: 'ainda_nao_vende' }); irParaApp(); }} /> : null}
             <Link texto={proximoTexto} onPress={() => entrar(fazerProximo)} />
             {tabela && podeEntrar ? <Link texto="Entrar no app" onPress={() => entrar(() => irParaApp())} /> : null}
           </View>
@@ -3078,7 +3156,7 @@ export default function EntradaScreen({ navigation, route }) {
     resultado: telaResultado,
   };
 
-  if (!pronto) {
+  if (!pronto && !desenhaCedo) {
     // I03: fundo claro no carregamento: hora e bateria escuras.
     return <View style={[s.tela, { alignItems: 'center', justifyContent: 'center' }]}><StatusBar style="dark" /><ActivityIndicator color={VERDE} /></View>;
   }

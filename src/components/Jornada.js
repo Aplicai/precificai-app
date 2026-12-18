@@ -312,10 +312,12 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     }
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
     setEstado({ concluidas, precos: contagem.precos != null ? contagem.precos : null });
-    // Produtos sem receita: só depois do 1º preço (antes, a missão 1 leva à Entrada).
+    // Produtos sem receita (ex.: salvos do cardápio): aparecem mesmo antes do
+    // 1º preço (tour 8 C17: quem salvou o cardápio e saiu não via o produto em
+    // lugar nenhum da Home). "Calcular" num deles também faz o 1º preço.
     // A fila antiga do cardápio (itens que ainda não eram produtos) vira produto, uma vez.
     let semReceita = [];
-    if (!jornada.erro && concluidas.has('entrada')) {
+    if (!jornada.erro) {
       try {
         const db = await getDatabase();
         if (pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)).length) {

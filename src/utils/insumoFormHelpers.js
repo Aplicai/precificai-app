@@ -124,3 +124,20 @@ export function escolherSugestao(nomeDigitado, entries) {
   }
   return exato || prefixoDoCanonico || canonicoPrefixoDoTyped || null;
 }
+
+/**
+ * Tour 8 (F12): os campos de dinheiro do app são de entrada livre com vírgula
+ * ("25,00" ou "25"), não máscara de centavos (só "quanto cobra hoje" usa
+ * máscara). Quem digita "2500" querendo R$ 25,00 grava R$ 2.500,00 sem ver.
+ * Valor sem vírgula de 4+ dígitos: devolve o aviso com o que foi entendido e
+ * como escrever centavos. Senão null.
+ *   avisoValorSemVirgula('2500') → 'Entendi R$ 2.500,00. Se foi R$ 25,00, escreva 25,00.'
+ */
+export function avisoValorSemVirgula(texto) {
+  const t = String(texto ?? '').trim();
+  if (!/^\d{4,}$/.test(t)) return null;
+  const n = Number(t);
+  if (!(n >= 1000)) return null;
+  const br = (v) => { const [i, d] = v.toFixed(2).split('.'); return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${d}`; };
+  return `Entendi R$ ${br(n)}. Se foi R$ ${br(n / 100)}, escreva ${br(n / 100)}.`;
+}

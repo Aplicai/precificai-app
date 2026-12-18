@@ -115,6 +115,18 @@ function slug(s) {
 
 export const TIPOS_ITEM = ['produto', 'base', 'ingrediente'];
 
+// Tour 8 (C06): numa leitura a IA mandou tudo como 'produto' (sem grupos e
+// sem perguntas). Item SEM preço com nome de receita base ("Molho especial",
+// "Massa de pizza") ganha a pergunta (Vendo assim / Faço aqui / Compro
+// pronto) em vez de cair calado em Produtos. Não muda o tipo sozinho:
+// "Massa à bolonhesa" pode ser prato vendido.
+const NOME_BASE = /^(massa|massas|molho|molhos|calda|caldas|recheio|recheios|ganache|cobertura|coberturas|creme de confeiteiro|maionese (caseira|da casa|artesanal|temperada)|pao (da casa|artesanal|caseiro)|blend|chimichurri|vinagrete|pesto|geleia (caseira|da casa))\b/;
+
+/** Nome com cara de receita base (massa, molho, calda, recheio...). */
+export function pareceBase(nome) {
+  return NOME_BASE.test(norm(nome));
+}
+
 function tipoDoItem(bruto, nome, preco) {
   const t = String(bruto?.tipo || '').toLowerCase();
   if (TIPOS_ITEM.includes(t)) {
@@ -211,7 +223,11 @@ export function normalizarItensCardapio(itens) {
     }
     if (out.length >= MAX_ITENS_CARDAPIO) break;
     const tipo = tipoDoItem(bruto, nome, preco);
-    const duvida = perguntaValida(bruto.duvida);
+    // C06: 'produto' sem preço com nome de base → pergunta se vende ou usa.
+    const perguntaBase = tipo === 'produto' && preco == null && pareceBase(nome)
+      ? perguntaValida(`Você vende ${nome.toLowerCase()} ou usa dentro de outros produtos?`)
+      : null;
+    const duvida = perguntaValida(bruto.duvida) || perguntaBase;
     const item = {
       id: slug(`${nome} ${tamanho || ''}`),
       nome,

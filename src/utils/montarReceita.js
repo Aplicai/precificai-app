@@ -291,7 +291,8 @@ export function validarRespostaIA(json, nomeProduto) {
     porcao: [porcao, pluralSimples(porcao)],
     rende: Number.isFinite(r) ? Math.min(MAX_RENDE, Math.max(1, r)) : 1,
     ingredientes,
-    embalagem: embalagemValida(json.embalagem),
+    // Receita base (vai dentro de outros produtos) não tem embalagem.
+    embalagem: json.tipo === 'base' ? null : embalagemValida(json.embalagem),
   };
 }
 
@@ -306,12 +307,42 @@ function singularPorcao(p) {
   return w;
 }
 
-/** Embalagem de verdade ou null ("N/A", "-", "nada", número, objeto). */
+/**
+ * Tour 8 (C14): utensílio que volta para a cozinha (tábua de servir, travessa,
+ * prato, panela, réchaud, cesta de palha) não é embalagem: embalagem é só o
+ * descartável que vai com o cliente.
+ */
+export const UTENSILIO_REUTILIZAVEL = /\b(tabua|tabuas|travessa|travessas|prato|pratos|panela|panelas|rechaud|frigideira|chapa|cumbuca de (barro|ceramica|vidro|inox)|tigela de (barro|ceramica|vidro|inox)|bandeja de (inox|madeira|ardosia|vidro)|cesta de (palha|vime)|cesto|ardosia|caneca|taca de vidro|copo de vidro|xicara|talher|talheres|garfo|faca|colher de inox|guardanapo de pano|toalha)\b/;
+
+/** Tour 8 (B06/C14): embalagem ou decoração que não entra numa receita base. */
+const EMBALAGEM_NOME = /\b(forminhas?|embalage(m|ns)|caixa|caixinha|pote|potinho|saquinho|saco|sacola|celofane|fitilho|fita|etiqueta|tag|adesivo|palito|papel chumbo|acetato|marmitex|copo descartavel|bandeja descartavel|tampa)\b/;
+const COBERTURA_NOME = /\b(granulado|granulados|confeito|confeitos|sprinkles?|chocolate granulado|perolas? de acucar|glitter)\b/;
+
+/**
+ * Itens (formato itensDaReceita: { nome, emb, ... }) que vão para uma receita
+ * base: sem embalagem e sem decoração por fora ("massa de brigadeiro" não leva
+ * forminha nem granulado). A decoração fica se o próprio nome da base pede
+ * ("cobertura de granulado").
+ */
+export function itensParaReceitaBase(itens, nomeBase = '') {
+  const nb = normTexto(nomeBase);
+  const decoracaoNoNome = COBERTURA_NOME.test(nb);
+  return (Array.isArray(itens) ? itens : []).filter((i) => {
+    if (!i || i.emb) return false;
+    const n = normTexto(i.nome);
+    if (EMBALAGEM_NOME.test(n)) return false;
+    if (!decoracaoNoNome && COBERTURA_NOME.test(n)) return false;
+    return true;
+  });
+}
+
+/** Embalagem de verdade ou null ("N/A", "-", "nada", número, objeto, utensílio reutilizável). */
 function embalagemValida(e) {
   if (typeof e !== 'string') return null;
   const t = e.trim();
   const n = normTexto(t);
   if (n.length < 3 || t.length > 60 || /^(nenhum|nenhuma|sem|nao|nada|n a|na)( |$)/.test(n)) return null;
+  if (UTENSILIO_REUTILIZAVEL.test(n) && !/descartave/.test(n)) return null;
   return [capitalizar(t), null];
 }
 

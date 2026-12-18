@@ -21,6 +21,7 @@ import Icon from './Icon';
 import { COMPORTAMENTO_TECLADO } from './TecladoNoModal';
 import { useTopoSeguro } from './TelaSemCabecalho';
 import useKeyboardInset from '../hooks/useKeyboardInset';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, fontFamily } from '../utils/theme';
 
 export const FRASE_MARCA = 'Precificação inteligente\npara o seu negócio de alimentação';
@@ -128,10 +129,15 @@ export function LinkAbaixo({ texto, link, onPress }) {
 
 export function AuthTela({ children, rodape }) {
   const topo = useTopoSeguro();
+  // Tour 8 (H54): no app o rodapé ("Criar conta grátis") ficava atrás da
+  // barrinha de gestos do Android — soma o recuo de baixo da área segura.
+  const insetsSeguros = useSafeAreaInsets();
+  const baixo = Platform.OS === 'web' ? 0 : (insetsSeguros?.bottom || 0);
   const { height } = useWindowDimensions();
   const teclado = useTecladoAberto();
   // Mesmo recuo nas telas: depende só da altura da janela, nunca do conteúdo.
-  const recuo = teclado ? 8 : Math.round(Math.max(24, Math.min(88, (height - 720) / 2 + 24)));
+  // O recuo de cima cede o espaço da barrinha de gestos para o rodapé caber.
+  const recuo = teclado ? 8 : Math.round(Math.max(24, Math.min(88 - baixo, (height - 720) / 2 + 24)));
   const alturaMarca = teclado ? ALTURA_MARCA_TECLADO : ALTURA_MARCA;
   const alturaVerde = topo + recuo + alturaMarca + (teclado ? 40 : VERDE_ATRAS_DO_QUADRO);
   const alturaOnda = teclado ? ALTURA_ONDA_TECLADO : ALTURA_ONDA;
@@ -146,7 +152,7 @@ export function AuthTela({ children, rodape }) {
         >
           <Path d={ONDA} fill={colors.primary} />
         </Svg>
-        <View style={[styles.inner, { paddingTop: topo + recuo }, teclado && { paddingBottom: 16 }]}>
+        <View style={[styles.inner, { paddingTop: topo + recuo, paddingBottom: (teclado ? 16 : 40) + baixo }]}>
           <AuthMarca compacta={teclado} />
           {children}
           {teclado ? null : rodape}

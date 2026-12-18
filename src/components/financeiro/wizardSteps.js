@@ -55,8 +55,16 @@ export function exemploMargemEmReais(str) {
 
 export const SUGESTOES_LUCRO = [10, 20, 30];
 
-export function wizardProgressLabel(index, total = WIZARD_STEPS.length) {
+// Tour 8 (I07): o assistente abre no primeiro passo PENDENTE. Numa conta com a
+// margem já salva (onboarding) isso dava "Passo 2 de 4" logo de cara — parecia
+// que pulou algo. Com `status` e algum passo já feito, mostra quanto falta.
+export function wizardProgressLabel(index, total = WIZARD_STEPS.length, status = null) {
   const i = Math.min(Math.max(Number(index) || 0, 0), total - 1);
+  if (status?.etapas) {
+    const feitos = WIZARD_STEPS.filter(step => passoConcluido(status, step.key)).length;
+    const faltam = total - feitos;
+    if (feitos > 0 && faltam > 0) return faltam === 1 ? `Falta 1 de ${total}` : `Faltam ${faltam} de ${total}`;
+  }
   return `Passo ${i + 1} de ${total}`;
 }
 

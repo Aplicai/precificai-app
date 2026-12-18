@@ -1477,9 +1477,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador', initial: false })}
                 activeOpacity={0.7}
               >
-                <Icon name="zap" size={14} color={colors.coral} style={{ marginRight: 6 }} />
+                <Icon name="zap" size={14} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.simuladorBtnText}>Simular impacto de preços</Text>
-                <Icon name="arrow-right" size={14} color={colors.coral} style={{ marginLeft: 4 }} />
+                <Icon name="arrow-right" size={14} color={colors.primary} style={{ marginLeft: 4 }} />
               </TouchableOpacity>
             </View>
           )}
@@ -1554,16 +1554,16 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {ingredientes.length > 0 && (
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, { flex: 2 }]}>Ingrediente</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: 'center' }]}>Qtd</Text>
-                <Text style={[styles.tableHeaderText, { flex: 0.8, textAlign: 'center' }]}>Un</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: 'right' }]}>Custo</Text>
+                <Text style={[styles.tableHeaderText, styles.colNome]}>Ingrediente</Text>
+                <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]}>Qtd</Text>
+                <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]}>Un</Text>
+                <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]}>Custo</Text>
                 <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
               </View>
               {ingredientes.map((ing, idx) => (
                 <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
                   {/* D-16: nome em cima, marca em destaque embaixo (quando houver), pra distinguir produtos parecidos */}
-                  <View style={{ flex: 2 }}>
+                  <View style={styles.colNome}>
                     <Text style={styles.tableCell} numberOfLines={2}>{ing.mp_nome}</Text>
                     {ing.mp_marca ? (
                       <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: 'italic' }} numberOfLines={1}>
@@ -1573,17 +1573,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   </View>
                   <CampoNumero
                     ref={(el) => { qtyInputRefs.current[`ingrediente-${ing.materia_prima_id}`] = el; }}
-                    style={[styles.inlineQtyInput, { flex: 1 }]}
+                    style={[styles.inlineQtyInput, styles.colQtd]}
                     valor={ing.quantidade_utilizada}
                     tipo="quantidade"
                     onChange={(n) => updateQuantidade('ingrediente', idx, n)}
                     accessibilityLabel="Quantidade"
                   />
-                  <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{ing.unidade}</Text>
+                  <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]}>{ing.unidade}</Text>
                   {/* D-17: tap no custo abre prompt rápido pra atualizar preço do insumo */}
                   {/* Rodada 5 (E05): lápis centralizado com o preço, com respiro até o ✕. */}
                   <TouchableOpacity
-                    style={styles.custoCelula}
+                    style={[styles.custoCelula, styles.colCusto]}
                     onPress={() => setEditPrecoModal({ tipo: 'insumo', ing, idx })}
                     activeOpacity={0.6}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -1670,10 +1670,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {produtoPreparos.length > 0 && (
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, { flex: 2 }]}>Receita base</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: 'center' }]}>Qtd</Text>
-                <Text style={[styles.tableHeaderText, { flex: 0.8, textAlign: 'center' }]}>Un</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: 'right' }]}>Custo</Text>
+                <Text style={[styles.tableHeaderText, styles.colNome]}>Receita base</Text>
+                <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]}>Qtd</Text>
+                <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]}>Un</Text>
+                <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]}>Custo</Text>
                 <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
               </View>
               {produtoPreparos.map((pp, idx) => {
@@ -1681,19 +1681,19 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const unidade = pp.unidade || pr?.unidade_medida || 'g';
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, { flex: 2 }]} numberOfLines={2}>{pp.pr_nome || pr?.nome}</Text>
+                    <Text style={[styles.tableCell, styles.colNome]} numberOfLines={2}>{pp.pr_nome || pr?.nome}</Text>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
-                      style={[styles.inlineQtyInput, { flex: 1 }]}
+                      style={[styles.inlineQtyInput, styles.colQtd]}
                       valor={pp.quantidade_utilizada}
                       tipo="quantidade"
                       onChange={(n) => updateQuantidade('preparo', idx, n)}
                       accessibilityLabel="Quantidade"
                     />
-                    <Text style={[styles.tableCell, { flex: 0.8, textAlign: 'center' }]}>{unidade}</Text>
+                    <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]}>{unidade}</Text>
                     {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
                     <TouchableOpacity
-                      style={styles.custoCelula}
+                      style={[styles.custoCelula, styles.colCusto]}
                       onPress={() => setEditPrecoModal({ tipo: 'preparo', pp, idx })}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       accessibilityRole="button"
@@ -2676,6 +2676,12 @@ const styles = StyleSheet.create({
   tableRowEven: { backgroundColor: colors.inputBg },
   tableCell: { fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
   tableCellCusto: { fontSize: 13, fontWeight: '600', color: colors.primary },
+  // Tour 8 (E05): Qtd/Un/Custo com largura fixa e o nome com o resto — com
+  // flex 2/1/0,8/1,2 o nome ficava estreito e quebrava ("Leite / condensado").
+  colNome: { flex: 1, minWidth: 0, paddingRight: 4 },
+  colQtd: { width: 46, flex: 0 },
+  colUn: { width: 22, flex: 0 },
+  colCusto: { width: 78, flex: 0 },
   custoCelula: { flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   tableFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -2979,11 +2985,12 @@ const styles = StyleSheet.create({
   simuladorBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     marginTop: spacing.sm, paddingVertical: 8,
-    backgroundColor: colors.coral + '10', borderRadius: borderRadius.sm,
-    borderWidth: 1, borderColor: colors.coral + '30',
+    // Tour 8 (E04): era coral (parecia aviso de erro); botão neutro do app.
+    backgroundColor: colors.surface, borderRadius: borderRadius.sm,
+    borderWidth: 1, borderColor: colors.border,
   },
   simuladorBtnText: {
-    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.coral,
+    fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary,
   },
 
   // Edit footer with save+back

@@ -1008,7 +1008,7 @@ export default function FinanceiroConfigScreen() {
     return (
       <View style={s.wizardWrap}>
         <View style={s.wizardTop}>
-          <Text style={s.wizardProgress}>{isResumo ? 'Pronto' : wizardProgressLabel(wizardStep, total)}</Text>
+          <Text style={s.wizardProgress}>{isResumo ? 'Pronto' : wizardProgressLabel(wizardStep, total, finStatus)}</Text>
           <TouchableOpacity
             onPress={fecharWizard}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -1847,6 +1847,28 @@ export default function FinanceiroConfigScreen() {
 
   // ===== FORM CONTENT (Steps) =====
   function FormContent() {
+    // Tour 8 (H01/C19): até o 1º carregamento terminar, as linhas mostravam
+    // "Falta preencher" / "Toque para escolher" em laranja (estado vazio) por
+    // ~3 s numa conta preenchida, e o cartão de Progresso entrava depois,
+    // empurrando a lista. Agora: esqueleto neutro até `finStatus` chegar
+    // (é o último set do loadData), e tudo aparece de uma vez.
+    if (!finStatus && !loadError) {
+      return (
+        <View style={[s.formColumn, isDesktop && s.formColumnDesktop]} accessibilityLabel="Carregando os números do negócio">
+          <View style={s.secaoGrupo}>
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <View key={i} style={s.secaoLinha}>
+                <View style={s.secaoIcone} />
+                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                  <View style={[s.esqueletoBarra, { width: i % 2 ? '55%' : '70%' }]} />
+                  <View style={[s.esqueletoBarra, { width: '40%', height: 10 }]} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      );
+    }
     return (
       <View style={[s.formColumn, isDesktop && s.formColumnDesktop]}>
         {/* Progress bar */}
@@ -3187,6 +3209,7 @@ const s = StyleSheet.create({
   secaoTitulo: { fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
   secaoResumo: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   secaoResumoPendente: { color: '#B54708', fontFamily: fontFamily.semiBold },
+  esqueletoBarra: { height: 13, borderRadius: 6, backgroundColor: colors.surfaceTint },
   secaoCorpo: { paddingHorizontal: 16, paddingBottom: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
   opcaoCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: '#fff' },
   opcaoCardOn: { borderColor: colors.primary, backgroundColor: colors.primary + '0D' },

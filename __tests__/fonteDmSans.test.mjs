@@ -48,3 +48,25 @@ test('index.js importa o wrapper antes de qualquer tela (imports sobem para o to
   assert.equal(imports[0], "import './src/utils/textoAndroid';");
   assert.ok(imports.indexOf("import App from './App';") > 0);
 });
+
+test('tour 8: troca o Text pelo getter do índice mesmo com export default só-getter (Metro)', async () => {
+  const { trocarNoIndice } = await import('../src/utils/fonteDmSans.js');
+  const Original = () => null;
+  // Como o Metro compila `export default TextImpl` do Text.js:
+  const modText = {};
+  Object.defineProperty(modText, 'default', { enumerable: true, get: () => Original });
+  try { modText.default = 'x'; } catch (_) { /* modo estrito lança */ }
+  assert.equal(modText.default, Original, 'mod.default não troca: era a causa do Roboto');
+  // Como o index do react-native expõe o Text (objeto literal com getter):
+  const RN = { get Text() { return modText.default; } };
+  const Novo = () => null;
+  assert.equal(trocarNoIndice(RN, 'Text', Novo), true);
+  assert.equal(RN.Text, Novo);
+  assert.equal(trocarNoIndice(null, 'Text', Novo), false);
+});
+
+test('textoAndroid usa trocarNoIndice para Text, TextInput e Animated.Text', () => {
+  const src = readFileSync(new URL('../src/utils/textoAndroid.js', import.meta.url), 'utf8');
+  assert.match(src, /trocarNoIndice\(require\('react-native'\), nome, Embrulhado\)/);
+  assert.match(src, /trocarNoIndice\(Animado, 'Text'/);
+});

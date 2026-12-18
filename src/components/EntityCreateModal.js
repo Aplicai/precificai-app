@@ -350,6 +350,11 @@ export default function EntityCreateModal({
     return () => { a.remove(); b.remove(); };
   }, [visible]);
   useEffect(() => { confirmouSemItensRef.current = false; }, [visible, itens.length]);
+  // Tour 8 (G09): o aviso "está sem ingredientes" ficava na tela depois de
+  // adicionar o ingrediente. Com itens, o aviso de lista vazia some.
+  useEffect(() => {
+    if (itens.length > 0) setErro((e) => (e && /sem ingredientes|pelo menos um item/i.test(e) ? null : e));
+  }, [itens.length]);
   const [loading, setLoading] = useState(false);
 
   // Sessão 28.38: cascata de popups — produto pode abrir modal de preparo

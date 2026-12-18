@@ -648,6 +648,20 @@ export function formatCurrency(value) {
   return `R$${NBSP}` + (Number.isFinite(n) ? roundMoney(n) : n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/**
+ * Preço por unidade: abaixo de R$ 0,10 mostra 3 casas (forminha de R$ 0,055
+ * não vira "R$ 0,06"). Tour 8 (G15). Do resto é igual ao formatCurrency.
+ */
+export function formatCurrencyUnit(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0 || Math.abs(n) >= 0.1) return formatCurrency(value);
+  const milesimos = Math.round(n * 1000);
+  const tres = milesimos / 1000;
+  // R$ 0,050 → "R$ 0,05": a 3ª casa só aparece quando muda o valor.
+  if (Math.abs(tres) >= 0.1 || milesimos % 10 === 0) return formatCurrency(tres);
+  return `R$${NBSP}` + tres.toFixed(3).replace('.', ',');
+}
+
 // Formata percentual
 export function formatPercent(value) {
   if (value === null || value === undefined || isNaN(value)) return '0,00%';

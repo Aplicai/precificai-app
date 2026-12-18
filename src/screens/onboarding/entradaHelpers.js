@@ -181,6 +181,18 @@ export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
     return { texto: `Preço agora ${fmtReais2(agora)}, igual ao de antes`, sinal: 0, delta: 0 };
   }
   const sinal = delta > 0 ? 1 : -1;
+  // Tour 8 (A07): 1º selo (nada antes): "+R$ 0,68" repetia o próprio preço.
+  if (!(antes >= 0.01) && sinal > 0) {
+    return { texto: `Preço agora ${fmtReais2(agora)}, só com ${com}`, sinal, delta };
+  }
+  // Tour 8 (A33/A48b): "+R$ 0,59 com as vendas do mês" parecia dizer que
+  // vender aumenta o preço. Até aqui o salário e as contas eram divididos por
+  // uma venda estimada do ramo; a resposta troca a estimativa pela venda de
+  // verdade, e o selo diz o que mudou: a parte das contas em cada unidade.
+  if (passo === 'faturamento') {
+    const parte = sinal > 0 ? 'cada unidade paga uma parte maior do salário e das contas' : 'cada unidade paga uma parte menor do salário e das contas';
+    return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))}: com essas vendas, ${parte})`, sinal, delta };
+  }
   return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))} com ${com})`, sinal, delta };
 }
 
@@ -201,7 +213,8 @@ const ROTULO_SOMA = {
   salario: 'Seu salário',
   contas: 'Contas do mês',
   mei: 'Imposto',
-  faturamento: 'Vendas do mês',
+  // A48b: é o ajuste da estimativa de vendas para a venda real, não "vender soma".
+  faturamento: 'Salário e contas pelas suas vendas',
   pagamento: 'Cartão e Pix',
   perdas: 'Perdas',
   lucro: 'Lucro',
@@ -892,8 +905,12 @@ export function deveMostrarDicaRolagem({ alto, conteudo, y = 0, jaRolou = false,
   const a = Number(alto) || 0;
   const c = Number(conteudo) || 0;
   if (!(a > 0) || !(c > 0)) return false;
-  return c - a - (Number(y) || 0) > 40;
+  // Tour 8 (A03): com pouco abaixo da dobra (o fim do cartão "Já tem
+  // cardápio pronto?") a dica cobria o próprio texto do cartão. O cartão
+  // cortado já mostra que tem mais; a dica fica para quando falta bastante.
+  return c - a - (Number(y) || 0) > DICA_ROLAGEM_MIN_PX;
 }
+export const DICA_ROLAGEM_MIN_PX = 140;
 
 /**
  * Avisos da tela do lucro (A65): o aviso de preço alto (#1, com o link
@@ -1073,4 +1090,21 @@ export function impostoPodeSeguir(cnpj, { das, perc } = {}) {
   if (cnpj === 'mei') return Number(das) > 0;
   if (cnpj === 'empresa') return perc != null && Number(perc) > 0 && Number(perc) < 0.5;
   return cnpj === 'nenhum';
+}
+
+/**
+ * Tour 8 (A49): toque que tira a pessoa do resultado ("Entrar no app",
+ * "Ainda não vendo esse produto") só vale com o resultado de verdade na tela.
+ * Fechar a "Ver a conta" no voltar do Android devolvia o foco ao campo
+ * "quanto você cobra hoje", o teclado subia de novo e o botão "Entrar no app"
+ * subia junto, para onde estava o "Mudar o lucro": o toque seguinte levava
+ * para a Home. Fica bloqueado: com a conta aberta, logo depois de fechá-la
+ * (o teclado ainda está subindo), e depois do "Mudar o lucro"/"Ajustar as
+ * vendas" (a tela já está indo para outra pergunta).
+ */
+export const ESPERA_DEPOIS_DA_CONTA_MS = 700;
+export function podeSairDoResultado({ passo, contaAberta = false, fechouContaEm = 0, agora = Date.now(), mudando = false } = {}) {
+  if (passo !== 'resultado' || contaAberta || mudando) return false;
+  const fechou = Number(fechouContaEm) || 0;
+  return !(fechou > 0 && agora - fechou >= 0 && agora - fechou < ESPERA_DEPOIS_DA_CONTA_MS);
 }

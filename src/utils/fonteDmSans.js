@@ -61,3 +61,20 @@ export function aplicarDmSans(style, plano, opcoes) {
   if (ajuste.depois) partes.push(ajuste.depois);
   return partes;
 }
+
+/**
+ * Põe `valor` em `alvo[nome]` mesmo quando a propriedade é um getter (o index
+ * do react-native expõe `get Text()`). Tour 8: no bundle do Metro o
+ * `export default` do Text.js é getter não configurável, então trocar
+ * `mod.default` falhava calado; o getter do index é configurável e é por ele
+ * que as telas leem `Text` na hora de renderizar. Devolve true se trocou.
+ */
+export function trocarNoIndice(alvo, nome, valor) {
+  if (!alvo) return false;
+  try {
+    Object.defineProperty(alvo, nome, { configurable: true, enumerable: true, get: () => valor });
+  } catch (_) {
+    return false;
+  }
+  return alvo[nome] === valor;
+}

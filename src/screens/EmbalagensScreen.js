@@ -9,7 +9,7 @@ import FAB from '../components/FAB';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
-import { formatCurrency, normalizeSearch } from '../utils/calculations';
+import { formatCurrency, formatCurrencyUnit, normalizeSearch } from '../utils/calculations';
 import { subscribeDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
@@ -818,7 +818,7 @@ export default function EmbalagensScreen({ navigation }) {
                                 desktop, como em Preparos/Produtos — antes não havia como excluir
                                 uma embalagem direto da tela no desktop. */}
                             <View style={styles.gridCardBottom}>
-                              <Text style={styles.gridCardPrice}>{formatCurrency(item.preco_unitario)}</Text>
+                              <Text style={styles.gridCardPrice}>{formatCurrencyUnit(item.preco_unitario)}</Text>
                               {!bulk.active && (
                                 <View style={[{ flexDirection: 'row', alignItems: 'center', marginLeft: 6, gap: 2 }, !showActions && { opacity: 0 }]}>
                                   <TouchableOpacity
@@ -949,7 +949,7 @@ export default function EmbalagensScreen({ navigation }) {
                 </View>
 
                 <Text style={styles.rowPreco} numberOfLines={1}>
-                  {formatCurrency(item.preco_unitario)}
+                  {formatCurrencyUnit(item.preco_unitario)}
                   <Text style={styles.rowPrecoUn}>/{unidadeInfo.label}</Text>
                 </Text>
               </TouchableOpacity>
@@ -1027,7 +1027,7 @@ export default function EmbalagensScreen({ navigation }) {
           { label: 'Unidade', value: previewItem.unidade_medida },
           { label: 'Quantidade', value: previewItem.quantidade },
           { label: 'Preço da embalagem', value: formatCurrency(previewItem.preco_embalagem) },
-          { label: 'Preço unitário', value: formatCurrency(previewItem.preco_unitario), accent: true },
+          { label: 'Preço unitário', value: formatCurrencyUnit(previewItem.preco_unitario), accent: true },
         ] : []}
         onEdit={() => {
           const id = previewItem?.id;

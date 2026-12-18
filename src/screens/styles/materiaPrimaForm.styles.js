@@ -177,7 +177,8 @@ export const materiaPrimaFormStyles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    maxWidth: 64,
+    // Tour 8 (F20): com 64 "R$ 2.500,00" quebrava ("R$ 2.500,0" / "0").
+    maxWidth: 88,
   },
   historicoBar: {
     width: '70%',

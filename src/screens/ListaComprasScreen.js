@@ -160,13 +160,14 @@ export default function ListaComprasScreen({ navigation }) {
       const db = await getDatabase();
 
       // Load simple queries without JOINs (Supabase wrapper handles simple SELECTs better)
-      const [allProdIngs, allProdPreps, allPreparos, allPrepIngs, allMPs, allCats] = await Promise.all([
+      const [allProdIngs, allProdPreps, allPreparos, allPrepIngs, allMPs, allCats, allProdEmbs] = await Promise.all([
         db.getAllAsync('SELECT * FROM produto_ingredientes'),
         db.getAllAsync('SELECT * FROM produto_preparos'),
         db.getAllAsync('SELECT * FROM preparos'),
         db.getAllAsync('SELECT * FROM preparo_ingredientes'),
         db.getAllAsync('SELECT * FROM materias_primas'),
         db.getAllAsync('SELECT * FROM categorias_insumos'),
+        db.getAllAsync('SELECT * FROM produto_embalagens'),
       ]);
 
       // Build preparo lookup for rendimento
@@ -186,6 +187,9 @@ export default function ListaComprasScreen({ navigation }) {
 
       const prodPrepsByProd = {};
       allProdPreps.forEach(p => { (prodPrepsByProd[p.produto_id] = prodPrepsByProd[p.produto_id] || []).push(p); });
+
+      const prodEmbsByProd = {};
+      (Array.isArray(allProdEmbs) ? allProdEmbs : []).forEach(e => { (prodEmbsByProd[e.produto_id] = prodEmbsByProd[e.produto_id] || []).push(e); });
 
       const prepIngsByPrep = {};
       allPrepIngs.forEach(i => { (prepIngsByPrep[i.preparo_id] = prepIngsByPrep[i.preparo_id] || []).push(i); });
@@ -211,6 +215,26 @@ export default function ListaComprasScreen({ navigation }) {
         consolidado[mpId].totalGramas += safeNum(qtGramas);
       }
 
+      // Tour 8 (H39): embalagens (forminha, caixa, fita) também vão para a
+      // lista de compras, num grupo próprio. Quantidade na unidade da
+      // embalagem (un/metro/rolo); custo = quantidade × preço de cada uma.
+      const embalagensLista = {}; // keyed by embalagem_id
+      function addEmbalagem(embId, qtd) {
+        const emb = embMap[embId];
+        if (!emb || !(safeNum(qtd) > 0)) return;
+        if (!embalagensLista[embId]) {
+          embalagensLista[embId] = {
+            mp_id: `emb-${embId}`,
+            nome: emb.nome,
+            categoria: 'Embalagens',
+            unidade_embalagem: emb.unidade_medida || 'Unidades',
+            preco_unitario: safeNum(emb.preco_unitario),
+            total: 0,
+          };
+        }
+        embalagensLista[embId].total += safeNum(qtd);
+      }
+
       // Helper to add a product's ingredients to consolidado
       function addProdutoIngredientes(prodId, multiplicador) {
         const prodRow = allProdsRaw.find(p => p.id === prodId);
@@ -226,6 +250,11 @@ export default function ListaComprasScreen({ navigation }) {
           const qtTotal = qtPorUnidade * multiplicador;
           const qtGramas = converterParaBase(qtTotal, mp.unidade_medida || 'g');
           addToConsolidado(ing.materia_prima_id, qtGramas);
+        }
+
+        // Embalagens do produto (quantidade da receita inteira → por unidade)
+        for (const pe of (prodEmbsByProd[prodId] || [])) {
+          addEmbalagem(pe.embalagem_id, (safeNum(pe.quantidade_utilizada) / rendUnidades) * multiplicador);
         }
 
         // Preparos do produto → ingredientes do preparo
@@ -288,8 +317,9 @@ export default function ListaComprasScreen({ navigation }) {
                 const qtGramas = converterParaBase(qtIngPrep, mp.unidade_medida || 'g');
                 addToConsolidado(pi.materia_prima_id, qtGramas);
               }
+            } else if (item.tipo === 'embalagem') {
+              addEmbalagem(item.item_id, qty);
             }
-            // Note: tipo === 'embalagem' items are packaging, not raw ingredients for shopping list
           }
         } else {
           addProdutoIngredientes(prod.id, unidades);
@@ -325,6 +355,11 @@ export default function ListaComprasScreen({ navigation }) {
 
         return { ...item, displayQty, displayUnit, custoEstimado };
       });
+      Object.values(embalagensLista).forEach((e) => {
+        const displayUnit = e.unidade_embalagem === 'Metros' ? 'm' : e.unidade_embalagem === 'Rolos' ? 'rolo' : 'un';
+        const displayQty = displayUnit === 'm' ? Math.ceil(e.total * 100) / 100 : Math.ceil(e.total - 1e-9);
+        items.push({ ...e, displayQty, displayUnit, custoEstimado: safeNum(e.total * e.preco_unitario) });
+      });
 
       // Group by category
       const grouped = {};
@@ -336,7 +371,11 @@ export default function ListaComprasScreen({ navigation }) {
 
       const custoTotal = items.reduce((a, i) => a + safeNum(i.custoEstimado), 0);
       const categorias = Object.keys(grouped).sort((a, b) => {
+        // Embalagens por último; "Sem categoria" logo antes delas.
+        if (a === 'Embalagens') return 1;
+        if (b === 'Embalagens') return -1;
         if (a === 'Sem categoria') return 1;
+        if (b === 'Sem categoria') return -1;
         return a.localeCompare(b);
       });
 
@@ -504,7 +543,7 @@ export default function ListaComprasScreen({ navigation }) {
           <Icon name="shopping-cart" size={16} color={colors.primary} />
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.infoDesc}>
-              Diga quanto vai produzir e gere a lista de ingredientes (receitas base incluídas).
+              Diga quanto vai produzir e gere a lista de ingredientes e embalagens (receitas base incluídas).
             </Text>
           </View>
         </View>

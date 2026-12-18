@@ -132,7 +132,9 @@ function pedido(produto: string, nicho: string | null, porcao: string | null, de
     '(a panelada, ex.: 1 lata de 395 g de leite condensado) e "rende" é quantas unidades daquele peso ela faz; nunca a receita de uma unidade só.',
     'Diga em "porcao" a unidade de venda no singular (fatia, pote, unidade, cento, marmita, lanche, pizza, copo, pacote, kg, porção)',
     'e em "rende" quantas porções a receita inteira faz. Se o nome trouxer tamanho ou quantidade (2kg, 500 ml, pacote com 20, mini), respeite.',
-    'Em "embalagem", a embalagem de UMA porção (ou "nenhuma").',
+    'Em "embalagem", a embalagem DESCARTÁVEL de UMA porção, que vai embora com o cliente (pote, caixa, forminha, saquinho, marmitex, copo, bandeja descartável), ou "nenhuma".',
+    'Utensílio que volta para a cozinha NÃO é embalagem: tábua, travessa, prato, panela, réchaud, cesta, caneca, talheres. Se o produto é servido numa tábua ou travessa, a embalagem é "nenhuma" (ou a descartável de viagem, se houver).',
+    'Se "tipo" for "base", a embalagem é "nenhuma" e a receita leva só o que vai DENTRO da base: sem decoração por fora (granulado, confeitos) e sem forminha.',
     'Se o produto for frito, inclua o óleo de fritura em ml. Não liste água nem gelo.',
     'Nomes simples de supermercado, em português do Brasil com acentos, sem marcas. No máximo 15 ingredientes. Não informe preços.',
   ].filter(Boolean).join(' ');
