@@ -88,7 +88,8 @@ function mesmoLucroVisaoGeral({ precoBalcao, cmvBalcao, cmvDelivery }, plat, con
     ? Math.max(0, precoBalcao - cmvBalcao - precoBalcao * (contexto.fixoPerc + contexto.variavelPerc))
     : 0;
   if (!(lucroLiqBalcaoReais > 0)) return null;
-  return calcPrecoMesmoLucroReais({ cmv: cmvDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto }).preco;
+  // Bug 12/2026: contas do mês em R$ do balcão (precoBalcao), não % do preço do delivery.
+  return calcPrecoMesmoLucroReais({ cmv: cmvDelivery, lucroAlvoReais: lucroLiqBalcaoReais, plat, contexto, precoBalcao }).preco;
 }
 
 test('mesmo lucro: Visão Geral, janela "Quanto cobro" e Preços do Delivery dão o MESMO preço (produto com embalagem de delivery)', () => {
@@ -98,17 +99,21 @@ test('mesmo lucro: Visão Geral, janela "Quanto cobro" e Preços do Delivery dã
   // lucro do balcão = 25 − 8 − 25 × 29% = 9,75 (custo do BALCÃO, sem a caixa)
   close(unico.lucroAlvo, 9.75);
   close(calcLucroLiquidoBalcao({ precoBalcao: 25, cmvBalcao: 8, contexto: CTX }), 9.75);
+  // (9,20 + 25 × 20% + 9,75 + cupom 2 + frete 1) ÷ (1 − 6% − 16,2%) = R$ 34,64
+  // (antes R$ 37,98: os 20% do mês eram % do preço do delivery)
+  close(unico.preco, (9.2 + 5 + 9.75 + 3) / 0.778);
   // Antes Preços do Delivery usava o custo no delivery (9,20) no lucro do balcão → 8,55
-  const antigo = calcPrecoMesmoLucroReais({ cmv: 9.2, lucroAlvoReais: 25 - 9.2 - 25 * 0.29, plat: PLAT, contexto: CTX }).preco;
+  const antigo = calcPrecoMesmoLucroReais({ cmv: 9.2, lucroAlvoReais: 25 - 9.2 - 25 * 0.29, plat: PLAT, contexto: CTX, precoBalcao: 25 }).preco;
   assert.ok(unico.preco - antigo > 1.5, `antes ${antigo}, agora ${unico.preco}`);
 });
 
 test('mesmo lucro: o preço sugerido rende exatamente o lucro do balcão na coluna "Lucro" de Preços do Delivery (conta completa)', () => {
   const { preco, lucroAlvo } = calcPrecoMesmoLucroDoBalcao({ ...PROD, plat: PLAT, contexto: CTX });
-  const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: PROD.cmvDelivery, plat: PLAT, contexto: CTX });
+  const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: PROD.cmvDelivery, plat: PLAT, contexto: CTX, precoBalcao: PROD.precoBalcao });
   close(r.lucro, lucroAlvo);
   // nada de fora: custos do mês, imposto, comissão + online + outras, cupom e frete
-  close(r.valorFixos, preco * 0.20);
+  // custos do mês = o R$ que a unidade carrega no balcão (25 × 20% = 5), não 20% do preço do delivery
+  close(r.valorFixos, 25 * 0.20);
   close(r.valorImposto, preco * 0.06);
   close(r.comissaoPerc, 0.162);
   close(r.cupomR, 2);

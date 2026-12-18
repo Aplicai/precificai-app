@@ -81,14 +81,18 @@ export function validarSomaPercentual(somaPerc) {
  * @param {number} [params.custosAbsolutos] - Custos em R$ que somam ao numerador (cupons, frete subsidiado)
  * @returns {object} resultado com preco, composicao e diagnostico
  */
-export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, custosAbsolutos = 0, margemSegurancaPerc = 0 }) {
+export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, custosAbsolutos = 0, margemSegurancaPerc = 0, fixoReais = null }) {
   const cmvR = safe(cmv);
   // Margem de segurança (decimal): protege o CMV contra alta de fornecedor —
   // infla o custo usado no PREÇO, mas a composição mostra o CMV real. Default 0.
   const cmvProtegido = cmvR * (1 + safe(margemSegurancaPerc));
   const cAbs = safe(custosAbsolutos);
   const lucro = safe(lucroPerc);
-  const fixo = safe(fixoPerc);
+  // Delivery (bug 12/2026): as contas do mês entram em R$ por unidade — o mesmo
+  // R$ que a unidade carrega no balcão — e não como % do preço do delivery.
+  // Com `fixoReais` informado, o fixo sai do divisor e vai para o numerador.
+  const fixoAbs = fixoReais != null && Number.isFinite(Number(fixoReais)) && Number(fixoReais) >= 0 ? Number(fixoReais) : null;
+  const fixo = fixoAbs === null ? safe(fixoPerc) : 0;
   const variavel = safe(variavelPerc);
   const somaPerc = lucro + fixo + variavel;
 
@@ -107,7 +111,7 @@ export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, 
     };
   }
 
-  const preco = (cmvProtegido + cAbs) / (1 - somaPerc);
+  const preco = (cmvProtegido + cAbs + (fixoAbs ?? 0)) / (1 - somaPerc);
 
   // Composição em R$ pra tela de transparência (APP-19, 25)
   const composicao = {
@@ -116,7 +120,7 @@ export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, 
     perdasR: cmvProtegido - cmvR,
     custosAbsolutos: cAbs,
     lucroR: preco * lucro,
-    fixoR: preco * fixo,
+    fixoR: fixoAbs === null ? preco * fixo : fixoAbs,
     variavelR: preco * variavel,
     cmvPercDoPreco: preco > 0 ? cmvR / preco : 0,
   };
@@ -126,7 +130,9 @@ export function calcularPrecoSugerido({ cmv, lucroPerc, fixoPerc, variavelPerc, 
     cmv: cmvR,
     custosAbsolutos: cAbs,
     lucroPerc: lucro,
-    fixoPerc: fixo,
+    // Fixo em R$: devolve a fatia efetiva no preço (a composição continua fechando).
+    fixoPerc: fixoAbs === null ? fixo : (preco > 0 ? fixoAbs / preco : 0),
+    fixoReais: fixoAbs === null ? preco * fixo : fixoAbs,
     variavelPerc: variavel,
     somaPerc,
     composicao,
@@ -167,6 +173,8 @@ export function calcularPrecoBalcao({ cmv, lucroPerc, fixoPerc, variavelPerc, ma
  * @param {number} params.taxaPagamentoOnlinePerc - Taxa pagamento online % (decimal)
  * @param {number} [params.cupomR]             - Cupom recorrente em R$ (opcional, default 0)
  * @param {number} [params.freteSubsidiadoR]   - Frete subsidiado em R$ (opcional, default 0)
+ * @param {number} [params.fixoReais]          - Contas do mês em R$ por unidade (fixo% × preço do balcão).
+ *   Quando informado, substitui `fixoPerc`: o custo fixo não cresce porque a venda foi pela plataforma.
  */
 export function calcularPrecoDelivery({
   cmv,
@@ -178,6 +186,7 @@ export function calcularPrecoDelivery({
   cupomR = 0,
   freteSubsidiadoR = 0,
   margemSegurancaPerc = 0,
+  fixoReais = null,
 }) {
   const variavelPerc = safe(impostoPerc) + safe(comissaoPerc) + safe(taxaPagamentoOnlinePerc);
   const custosAbsolutos = safe(cupomR) + safe(freteSubsidiadoR);
@@ -188,6 +197,7 @@ export function calcularPrecoDelivery({
     variavelPerc,
     custosAbsolutos,
     margemSegurancaPerc,
+    fixoReais,
   });
   // Adiciona breakdown específico de delivery na composição
   if (resultado.composicao) {

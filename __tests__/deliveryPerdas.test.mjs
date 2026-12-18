@@ -75,17 +75,19 @@ test('lucro no delivery tira cupom e frete em R$ além das perdas', () => {
 });
 
 test('"mesmo lucro" no iFood: o preço rende exatamente o lucro do balcão, perdas incluídas', () => {
-  // custo igual nos dois canais: o preço não muda (12% a menos de lucro alvo, 5% a mais de custo)
+  // Bug 12/2026: as contas do mês entram no R$ que a unidade carrega no balcão
+  // (3,49 × 61,05% = 2,1306), não como 61,05% do preço do delivery.
+  // (0,714 + 2,1306 + 0,5232) ÷ (1 − 0,27) = R$ 4,61 (antes R$ 10,35)
   const igual = calcPrecoMesmoLucroDoBalcao({ precoBalcao: 3.49, cmvBalcao: CUSTO, plat: IFOOD, contexto: CTX });
   close(igual.lucroAlvo, 0.523205);
-  close(igual.preco, (0.523205 + 0.714) / 0.1195);
-  assert.equal(r2(igual.preco), 10.35);
+  close(igual.preco, (0.523205 + 0.714 + 3.49 * 0.6105) / 0.73);
+  assert.equal(r2(igual.preco), 4.61);
 
   // com embalagem de delivery de R$ 0,30 (custo no delivery 0,98) o preço sobe: as perdas pesam sobre ela também
   const comEmb = calcPrecoMesmoLucroDoBalcao({ precoBalcao: 3.49, cmvBalcao: CUSTO, cmvDelivery: 0.98, plat: IFOOD, contexto: CTX });
-  close(comEmb.preco, (0.523205 + 0.98 * 1.05) / 0.1195);
-  assert.equal(r2(comEmb.preco), 12.99); // antes R$ 12,86
-  const volta = calcLucroDeliveryLiquido({ precoVenda: comEmb.preco, cmv: 0.98, plat: IFOOD, contexto: CTX });
+  close(comEmb.preco, (0.523205 + 0.98 * 1.05 + 3.49 * 0.6105) / 0.73);
+  assert.equal(r2(comEmb.preco), 5.05); // antes R$ 12,99 (fixo % do preço do delivery)
+  const volta = calcLucroDeliveryLiquido({ precoVenda: comEmb.preco, cmv: 0.98, plat: IFOOD, contexto: CTX, precoBalcao: 3.49 });
   close(volta.lucro, comEmb.lucroAlvo);
 });
 
@@ -121,9 +123,11 @@ test('comparativo de canais: balcão com a conta da Home; iFood tira as perdas',
   });
   close(canais[0].lucro, 0.523205);
   const ifood = canais[1];
-  const esperado = calcLucroDeliveryLiquido({ precoVenda: ifood.preco, cmv: CUSTO, plat: IFOOD, contexto: CTX }).lucro;
+  const esperado = calcLucroDeliveryLiquido({ precoVenda: ifood.preco, cmv: CUSTO, plat: IFOOD, contexto: CTX, precoBalcao: 3.49 }).lucro;
   close(ifood.lucro, esperado);
-  close(ifood.lucro, ifood.preco - 0.714 - ifood.preco * 0.8805);
+  // Bug 12/2026: contas do mês = R$ do balcão (3,49 × 61,05%), comissão % do preço do iFood.
+  // A R$ 5,00: 5 − 0,714 − 2,1306 − 5 × 27% = R$ 0,8054 (antes −R$ 0,1165)
+  close(ifood.lucro, ifood.preco - 0.714 - 3.49 * 0.6105 - ifood.preco * 0.27);
 });
 
 test('combo (2 brigadeiros, custo 1,36) a R$ 6,98: 6,98 − 1,428 − 6,98 × 0,6455 = R$ 1,0464 (antes 1,1144)', () => {

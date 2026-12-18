@@ -206,15 +206,35 @@ function perdasDoContexto(contexto) {
 }
 
 /**
+ * Contas do mês (salário + contas fixas) em R$ que UMA unidade carrega no
+ * balcão: fixo% × preço do balcão. É esse mesmo R$ que a unidade carrega no
+ * delivery — o custo fixo do mês não aumenta porque a venda foi pelo iFood.
+ *
+ * Bug 12/2026: o delivery cobrava o fixo como % do PRÓPRIO preço. Com 61% de
+ * contas do mês + 30,2% do iFood o divisor ficava em 8,75% e o "mesmo lucro"
+ * de um Beijinho de R$ 2,65 saía R$ 11,16 (correto: R$ 3,72).
+ *
+ * null quando não há preço de balcão (quem chama cai no fixo % legado).
+ */
+export function fixoReaisPorUnidade({ precoBalcao, contexto }) {
+  const p = Number(precoBalcao);
+  if (!(Number.isFinite(p) && p > 0)) return null;
+  const f = Number(contexto?.fixoPerc);
+  return p * (Number.isFinite(f) && f > 0 ? f : 0);
+}
+
+/**
  * Preço sugerido delivery completo (APP-25).
  *
  * @param {object} params
  * @param {number} params.cmv          - CMV em R$ (insumos + embalagem)
  * @param {object} params.plat         - row delivery_config
  * @param {object} params.contexto     - financeiro: { lucroPerc, fixoPerc, impostoPerc } em decimal
+ * @param {number} [params.precoBalcao] - preço do produto no balcão. Com ele, as contas
+ *   do mês entram em R$ (fixoReaisPorUnidade) e não como % do preço do delivery.
  * @returns {object} resultado completo do engine
  */
-export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto }) {
+export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto, precoBalcao }) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   // Sessão 28.14 + 28.23 — BUG FIX dupla:
   // 1. cupomR (28.14): de desconto_promocao % pra embalagem_extra R$ (alinhar com normalizePlatform)
@@ -244,6 +264,7 @@ export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto }) {
     cupomR: safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra),
     freteSubsidiadoR: safe(plat?.taxa_entrega),
     margemSegurancaPerc: safe(contexto?.margemSegurancaPerc),
+    fixoReais: fixoReaisPorUnidade({ precoBalcao, contexto }),
   });
 }
 
@@ -258,9 +279,15 @@ export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto }) {
  * balcão — o usuário via "Pra ter R$ 1,83 de lucro" mas o preço só rendia R$ 1,39.
  *
  * Aqui invertemos a fórmula para fixar o LUCRO EM R$ (não a margem %):
- *   lucro = preco − cmv×(1 + perdas) − custosAbsolutos − preco×(fixo% + variavel%)
- *   ⟹ preco = (lucroAlvoR$ + cmv×(1 + perdas) + custosAbsolutos) / (1 − fixo% − variavel%)
+ *   lucro = preco − cmv×(1 + perdas) − fixoR$ − custosAbsolutos − preco×variavel%
+ *   ⟹ preco = (lucroAlvoR$ + cmv×(1 + perdas) + fixoR$ + custosAbsolutos) / (1 − variavel%)
  * (perdas = contexto.margemSegurancaPerc — calcPrecoParaLucroReais em breakeven.js)
+ *
+ * fixoR$ = fixo% × preço do BALCÃO (fixoReaisPorUnidade): a unidade carrega no
+ * delivery o mesmo R$ de contas do mês que carrega no balcão. Bug 12/2026:
+ * antes o fixo era % do preço do delivery (divisor 1 − fixo% − variavel%) e,
+ * com 61% de contas do mês + iFood, o preço explodia (Beijinho R$ 2,65 → R$ 11,16).
+ * Sem `precoBalcao` cai no fixo % legado.
  *
  * onde variavel% = imposto(+desconto) + comissão + outros (mesma base que o
  * delivery usa em calcSugestaoDeliveryCompleta), garantindo que o preço gerado
@@ -271,19 +298,22 @@ export function calcSugestaoDeliveryCompleta({ cmv, plat, contexto }) {
  * @param {number} params.lucroAlvoReais - Lucro líquido em R$ que se quer igualar (o do balcão)
  * @param {object} params.plat           - row delivery_config
  * @param {object} params.contexto       - { fixoPerc, impostoPerc, margemSegurancaPerc } em decimal
- * @returns {{ preco:number, lucroReais:number, divisor:number, inviavel:boolean, validacao:{ok:boolean, nivel:string, mensagem:string} }}
+ * @param {number} [params.precoBalcao]  - preço no balcão (contas do mês em R$ por unidade)
+ * @returns {{ preco:number, lucroReais:number, fixoReais:number, divisor:number, inviavel:boolean, validacao:{ok:boolean, nivel:string, mensagem:string} }}
  */
-export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }) {
+export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto, precoBalcao }) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const impostoPerc = safe(contexto?.impostoPerc);
   const comissaoPerc = (safe(plat?.taxa_plataforma) + safe(plat?.comissao_app)) / 100;
   const outrosPerc = safe(plat?.outros_perc) / 100;
-  const fixoPerc = safe(contexto?.fixoPerc);
+  const fixoR = fixoReaisPorUnidade({ precoBalcao, contexto });
+  // Fixo em R$ do balcão (numerador); sem preço de balcão, o % legado (divisor).
+  const fixoPerc = fixoR === null ? safe(contexto?.fixoPerc) : 0;
   const cupomR = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
   const freteR = safe(plat?.taxa_entrega);
 
   const variavelPerc = impostoPerc + comissaoPerc + outrosPerc;
-  const custosAbsolutos = cupomR + freteR;
+  const custosAbsolutos = cupomR + freteR + (fixoR ?? 0);
   const divisor = 1 - fixoPerc - variavelPerc;
   const lucroAlvo = safe(lucroAlvoReais);
   const cmvR = safe(cmv);
@@ -292,12 +322,15 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
     return {
       preco: 0,
       lucroReais: 0,
+      fixoReais: fixoR ?? 0,
       divisor,
       inviavel: true,
       validacao: {
         ok: false,
         nivel: 'inviavel',
-        mensagem: `Custos fixos + variáveis (${formatPercentBR((1 - divisor) * 100, 1)}) já consomem 100% ou mais do preço.`,
+        mensagem: fixoR !== null
+          ? `Comissão + taxas + imposto (${formatPercentBR((1 - divisor) * 100, 1)}) já consomem 100% ou mais do preço.`
+          : `Custos fixos + variáveis (${formatPercentBR((1 - divisor) * 100, 1)}) já consomem 100% ou mais do preço.`,
       },
     };
   }
@@ -314,9 +347,12 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
     custosAbsolutos,
   });
   const inviavel = !(preco > 0);
+  const precoFinal = Number.isFinite(preco) ? preco : 0;
   return {
-    preco: Number.isFinite(preco) ? preco : 0,
+    preco: precoFinal,
     lucroReais: lucroAlvo, // por construção, o preço rende exatamente esse R$
+    // Contas do mês em R$ que esta unidade carrega (mesmo R$ do balcão).
+    fixoReais: fixoR !== null ? fixoR : precoFinal * safe(contexto?.fixoPerc),
     divisor,
     inviavel,
     validacao: { ok: !inviavel, nivel: inviavel ? 'inviavel' : 'ok', mensagem: '' },
@@ -342,12 +378,16 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto }
  * @param {number} params.cmv        - custo no delivery (CMV + embalagem de delivery)
  * @param {object} params.plat       - row delivery_config
  * @param {object} params.contexto   - { fixoPerc, impostoPerc, margemSegurancaPerc } em decimal
+ * @param {number} [params.precoBalcao] - preço no balcão: as contas do mês saem em R$
+ *   (fixo% × preço do balcão, fixoReaisPorUnidade), o mesmo R$ que a unidade carrega
+ *   no balcão. Sem ele, fixo% × preço do delivery (legado).
  */
-export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
+export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto, precoBalcao }) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const preco = safe(precoVenda);
   const custo = safe(cmv);
-  const fixoPerc = safe(contexto?.fixoPerc);
+  const fixoR = fixoReaisPorUnidade({ precoBalcao, contexto });
+  const fixoPerc = fixoR === null ? safe(contexto?.fixoPerc) : 0;
   const impostoPerc = safe(contexto?.impostoPerc);
   const comissaoPerc = (safe(plat?.taxa_plataforma) + safe(plat?.comissao_app) + safe(plat?.outros_perc)) / 100;
   const cupomR = safe(plat?.desconto_promocao) + safe(plat?.embalagem_extra);
@@ -362,17 +402,17 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
     };
   }
 
-  const valorFixos = preco * fixoPerc;
+  const valorFixos = fixoR !== null ? fixoR : preco * fixoPerc;
   const valorImposto = preco * impostoPerc;
   const valorComissao = preco * comissaoPerc;
-  // Mesma conta do balcão (calcLucroPorVenda) + cupom/frete em R$.
+  // Mesma conta do balcão (calcLucroPorVenda) + cupom/frete (e o fixo do balcão) em R$.
   const v = calcLucroVendaDelivery({
     preco,
     custo,
     fixasPerc: fixoPerc,
     variaveisPerc: impostoPerc + comissaoPerc,
     perdasPerc,
-    custosAbsolutos: cupomR + freteR,
+    custosAbsolutos: cupomR + freteR + (fixoR ?? 0),
   });
   return {
     preco, cmv: custo, fixoPerc, impostoPerc, comissaoPerc, perdasPerc, cupomR, freteR,
@@ -381,6 +421,7 @@ export function calcLucroDeliveryLiquido({ precoVenda, cmv, plat, contexto }) {
     // Inviável = os % sobre o preço já comem 100% dele (nenhum preço resolve).
     // Prejuízo comum (lucro < 0) NÃO é inviável — a tela mostra o valor em vermelho.
     inviavel: fixoPerc + impostoPerc + comissaoPerc >= 1,
+    // fixoPerc devolvido acima = fatia % do preço do delivery (0 quando o fixo é em R$).
   };
 }
 
@@ -425,7 +466,7 @@ export function calcPrecoMesmoLucroDoBalcao({ precoBalcao, cmvBalcao, cmvDeliver
   const lucroAlvo = calcLucroLiquidoBalcao({ precoBalcao, cmvBalcao, contexto });
   if (!(lucroAlvo > 0)) return { preco: null, lucroAlvo: 0, resultado: null };
   const cmv = cmvDelivery == null || !Number.isFinite(Number(cmvDelivery)) ? safe(cmvBalcao) : safe(cmvDelivery);
-  const r = calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais: lucroAlvo, plat, contexto });
+  const r = calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais: lucroAlvo, plat, contexto, precoBalcao });
   const ok = r && !r.inviavel && Number.isFinite(r.preco) && r.preco > 0;
   return { preco: ok ? r.preco : null, lucroAlvo, resultado: r };
 }
@@ -435,11 +476,11 @@ export function calcPrecoMesmoLucroDoBalcao({ precoBalcao, cmvBalcao, cmvDeliver
  * líquido >= 0 vendendo a `precoVenda` (mesma conta de calcLucroDeliveryLiquido).
  * Usado na dica "Negocie a taxa". null se preço <= 0; 0 se nem com taxa 0 fecha.
  */
-export function calcTaxaMaximaPlataforma({ precoVenda, cmv, plat, contexto }) {
+export function calcTaxaMaximaPlataforma({ precoVenda, cmv, plat, contexto, precoBalcao }) {
   const safe = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const preco = safe(precoVenda);
   if (!(preco > 0)) return null;
-  const semTaxa = calcLucroDeliveryLiquido({ precoVenda: preco, cmv, plat: { ...plat, taxa_plataforma: 0 }, contexto });
+  const semTaxa = calcLucroDeliveryLiquido({ precoVenda: preco, cmv, plat: { ...plat, taxa_plataforma: 0 }, contexto, precoBalcao });
   return Math.max(0, (semTaxa.lucro / preco) * 100);
 }
 
@@ -486,7 +527,7 @@ export function montarCanaisComparativo({ item, plataformas, contexto }) {
     const precoSugerido = calcPrecoBreakEven(precoBalcao, plat);
     const inviavelPreco = precoSugerido === null || !(precoSugerido > 0);
     const preco = inviavelPreco ? 0 : precoSugerido;
-    const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: custoDeliveryCanal, plat, contexto });
+    const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: custoDeliveryCanal, plat, contexto, precoBalcao });
     const inviavel = inviavelPreco || r.inviavel;
     canais.push({
       key: `plat-${plat.id}`,
@@ -528,8 +569,9 @@ export function montarCanaisComparativo({ item, plataformas, contexto }) {
  * (calcLucroDeliveryLiquido: perdas, custos do mês, imposto, comissão, cupom, frete).
  *
  * @param {object} p
- * @param {Array<{id:any, nome:string, lucro:number, custoDelivery:number}>} p.produtos
- *   lucro = lucro de uma venda no balcão; custoDelivery = custo com a embalagem de delivery
+ * @param {Array<{id:any, nome:string, lucro:number, custoDelivery:number, precoBalcao?:number}>} p.produtos
+ *   lucro = lucro de uma venda no balcão; custoDelivery = custo com a embalagem de delivery;
+ *   precoBalcao = preço no balcão (contas do mês em R$ por unidade, fixoReaisPorUnidade)
  * @param {Array<{produto_id:any, plataforma_id:any, preco_venda:number}>} p.precosDelivery
  * @param {Array} p.plataformas - rows delivery_config ATIVAS
  * @param {object} p.contexto   - { fixoPerc, impostoPerc, margemSegurancaPerc } em decimal
@@ -550,7 +592,7 @@ export function piorProdutoNoDelivery({ produtos, precosDelivery, plataformas, c
     if (!prod || !plat || !(preco > 0)) continue;
     const lucroBalcao = safe(prod.lucro);
     if (!(lucroBalcao > 0)) continue;
-    const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: prod.custoDelivery, plat, contexto });
+    const r = calcLucroDeliveryLiquido({ precoVenda: preco, cmv: prod.custoDelivery, plat, contexto, precoBalcao: prod.precoBalcao });
     const diffPercent = ((lucroBalcao - r.lucro) / lucroBalcao) * 100;
     if (!(diffPercent > 0)) continue;
     if (!pior || diffPercent > pior.diffPercent) {

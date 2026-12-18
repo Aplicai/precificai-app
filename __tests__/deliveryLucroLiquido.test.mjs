@@ -112,11 +112,12 @@ test('Comparativo: balcão desconta fixos + variáveis; delivery desconta fixos 
   close(balcao.lucro, 30 - CMV_HB - 30 * 0.34);
   close(balcao.margem, (balcao.lucro / 30) * 100);
   // iFood no preço "repassa a taxa" (break-even legado) com a conta completa
-  close(ifood.lucro, calcLucroDeliveryLiquido({ precoVenda: ifood.preco, cmv: CMV_HB, plat: IFOOD, contexto: CTX_HB }).lucro);
-  // repassa a taxa: 30 / 0,73 = 41,10 → arredonda 41,50; lucro = 41,5 − 16,0478 − 41,5×0,58 = 1,38
-  // (antes a tela mostrava 41,5 − 16,05 − 11,21 = 14,25)
+  close(ifood.lucro, calcLucroDeliveryLiquido({ precoVenda: ifood.preco, cmv: CMV_HB, plat: IFOOD, contexto: CTX_HB, precoBalcao: 30 }).lucro);
+  // repassa a taxa: 30 / 0,73 = 41,10 → arredonda 41,50.
+  // Bug 12/2026: contas do mês = o R$ do balcão (30 × 25% = 7,50), não 25% de 41,50.
+  // lucro = 41,5 − 16,0478 − 7,50 − 41,5 × 0,33 = 4,26 (antes 41,5 − 16,0478 − 41,5×0,58 = 1,38)
   assert.equal(ifood.preco, 41.5);
-  close(ifood.lucro, 41.5 - CMV_HB - 41.5 * 0.58);
+  close(ifood.lucro, 41.5 - CMV_HB - 30 * 0.25 - 41.5 * 0.33);
   assert.equal(ifood.inviavel, false);
   assert.equal(temPrejuizo, false);
   // sem lucro no balcão vira prejuízo dos dois lados
