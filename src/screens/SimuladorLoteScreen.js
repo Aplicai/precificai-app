@@ -35,6 +35,9 @@ import UpgradeModal from '../components/UpgradeModal';
 import InfoTooltip from '../components/InfoTooltip';
 import TecladoNoModal from '../components/TecladoNoModal';
 
+const TOOLTIP_PRECO_TITULO = 'Como o preço sugerido é calculado';
+const TOOLTIP_PRECO_TEXTO = 'Preço sugerido para cada produto em cada plataforma.\n\nA conta junta o custo dos ingredientes e da embalagem, o seu lucro, os custos fixos, o imposto, a comissão da plataforma e a taxa do pagamento online.';
+
 // Audit 09/09: a coluna "MÍNIMO" (antes "SUGERIDO (financeiro)") é o menor
 // preço que ainda entrega a margem do Financeiro. Quando fica ABAIXO do
 // balcão não é "bom" (verde) — é só o piso; some a cor de destaque.
@@ -333,19 +336,20 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
   return (
     <View style={styles.container}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, embutido && styles.contentEmbutido]}>
-        <View style={[styles.header, embutido && { marginBottom: 4 }]}>
-          {/* Sessão 28.50: título limpo. "Simulador em lote" removido (era ruído).
-              Subtítulo com fórmula virou tooltip ao lado do título. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {!embutido && <Text style={styles.title}>Visão geral</Text>}
-            {/* Auditoria Play 12/2026: o `title` (hover) só existia no navegador do
-                computador; no celular não explicava nada. */}
-            <InfoTooltip
-              title="Como o preço sugerido é calculado"
-              text={'Preço sugerido para cada produto em cada plataforma.\n\nA conta junta o custo dos ingredientes e da embalagem, o seu lucro, os custos fixos, o imposto, a comissão da plataforma e a taxa do pagamento online.'}
-            />
+        {/* Sessão 28.50: título limpo. "Simulador em lote" removido (era ruído).
+            Subtítulo com fórmula virou tooltip ao lado do título. Tour 7: na aba
+            do Delivery (embutido) não há título — o "?" ficava solto no topo e
+            agora vai ao lado do "Como funciona". */}
+        {!embutido && (
+          <View style={styles.header}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.title}>Visão geral</Text>
+              {/* Auditoria Play 12/2026: o `title` (hover) só existia no navegador do
+                  computador; no celular não explicava nada. */}
+              <InfoTooltip title={TOOLTIP_PRECO_TITULO} text={TOOLTIP_PRECO_TEXTO} />
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Auditoria 12/2026: comissão em branco (Keeta, plataforma nova) → "—" na tabela. */}
         {plataformas.some(comissaoPendente) && (
@@ -357,17 +361,24 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
         {/* Audit 09/09: os dois blocos explicativos (aviso amarelo "Estratégia"
             + "O que cada coluna significa") viraram UM toggle "Como ler esta
             tabela", fechado por padrão e persistido (delivery.legendaAberta). */}
-        <TouchableOpacity
-          onPress={() => setLegendaAberta(!legendaAberta)}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !!legendaAberta }}
-          accessibilityLabel="Como ler esta tabela"
-          style={styles.legendToggle}
-        >
-          <Icon name={legendaAberta ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
-          <Text style={styles.legendToggleText}>Como funciona</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <TouchableOpacity
+            onPress={() => setLegendaAberta(!legendaAberta)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !!legendaAberta }}
+            accessibilityLabel="Como ler esta tabela"
+            style={styles.legendToggle}
+          >
+            <Icon name={legendaAberta ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
+            <Text style={styles.legendToggleText}>Como funciona</Text>
+          </TouchableOpacity>
+          {embutido && (
+            <View style={{ marginBottom: spacing.sm }}>
+              <InfoTooltip title={TOOLTIP_PRECO_TITULO} text={TOOLTIP_PRECO_TEXTO} />
+            </View>
+          )}
+        </View>
 
         {legendaAberta && (
           <View style={styles.legend}>

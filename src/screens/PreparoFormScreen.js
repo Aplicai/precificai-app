@@ -28,6 +28,8 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import { formatInsumoLabel, formatIngLabel } from '../utils/formatInsumo';
 import { UNIDADES_MEDIDA, formatCurrency, calcCustoIngrediente, calcCustoPreparo, parseDecimalBR, calcCustoPorKgPreparo } from '../utils/calculations';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
+import { fatorTrocaUnidade, converterUsosDoPreparo, contarReceitasDoPreparo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 import CampoNumero from '../components/CampoNumero';
 import { formatarNumeroCampo } from '../utils/campoNumero';
 import UndoToast from '../components/UndoToast';
@@ -117,6 +119,11 @@ export default function PreparoFormScreen({ route, navigation }) {
   formRef.current = form;
   const ingredientesRef = useRef(ingredientes);
   ingredientesRef.current = ingredientes;
+  // Unidade de rendimento gravada no banco (carga / último save). As
+  // quantidades desta receita base em produtos e outras receitas ficam NESTA
+  // unidade: g↔kg converte ao salvar; troca de família pede confirmação.
+  const unidadeSalvaRef = useRef(null);
+  const [avisoTrocaUnidade, setAvisoTrocaUnidade] = useState(null); // { unidade, mensagem }
   const allowExit = useRef(false);
   // Falha ao carregar (null | 'composicao' | 'registro') — bloqueia o autosave.
   const [erroCarga, setErroCarga] = useState(null);
@@ -311,6 +318,7 @@ export default function PreparoFormScreen({ route, navigation }) {
     // fica vazio e gravar sobrescreveria a receita.
     if (!item) carga.erro = piorErroCarga(carga.erro, 'registro');
     if (item) {
+      unidadeSalvaRef.current = item.unidade_medida || 'g';
       setForm({ nome: item.nome, rendimento_total: String(item.rendimento_total || '').replace('.', ','), unidade_medida: item.unidade_medida || 'g', categoria_id: item.categoria_id || null, modo_preparo: item.modo_preparo || '', observacoes: item.observacoes || '', validade_dias: String(item.validade_dias || ''), temp_congelado: item.temp_congelado || '', tempo_congelado: item.tempo_congelado || '', temp_refrigerado: item.temp_refrigerado || '', tempo_refrigerado: item.tempo_refrigerado || '', temp_ambiente: item.temp_ambiente || '', tempo_ambiente: item.tempo_ambiente || '' });
       if (item.modo_preparo || item.observacoes || item.validade_dias) setShowInfoAdicional(true);
       const ings = await db.getAllAsync(
@@ -531,6 +539,21 @@ export default function PreparoFormScreen({ route, navigation }) {
     return serializarSalvamento(`preparo:${editId}`, autoSaveImpl);
   }
 
+  // g↔kg e mL↔L: troca direto (o salvar converte os usos). Entre famílias com
+  // a receita base em uso: modal "Trocar mesmo assim?".
+  async function escolherUnidade(v) {
+    const salva = unidadeSalvaRef.current;
+    if (editId && salva && v !== formRef.current.unidade_medida && trocaPrecisaAviso(salva, v)) {
+      let n = null;
+      try { n = await contarReceitasDoPreparo(await getDatabase(), editId); } catch (_) { n = null; }
+      if (n !== 0) {
+        setAvisoTrocaUnidade({ unidade: v, mensagem: mensagemTrocaFamilia(n, salva, v, 'Essa receita base') });
+        return;
+      }
+    }
+    setForm(p => ({ ...p, unidade_medida: v }));
+  }
+
   async function autoSaveImpl() {
     if (!podeGravarComposicao(erroCargaRef.current)) return;
     const f = formRef.current;
@@ -562,8 +585,27 @@ export default function PreparoFormScreen({ route, navigation }) {
     setSaveStatus('saving');
     try {
       const db = await getDatabase();
-      await db.runAsync('UPDATE preparos SET nome=?, categoria_id=?, rendimento_total=?, unidade_medida=?, custo_total=?, custo_por_kg=?, modo_preparo=?, observacoes=?, validade_dias=?, temp_congelado=?, tempo_congelado=?, temp_refrigerado=?, tempo_refrigerado=?, temp_ambiente=?, tempo_ambiente=? WHERE id=?',
-        [f.nome, f.categoria_id, rend, f.unidade_medida, ct, ck, f.modo_preparo || '', f.observacoes || '', validadeDias, f.temp_congelado || '', f.tempo_congelado || '', f.temp_refrigerado || '', f.tempo_refrigerado || '', f.temp_ambiente || '', f.tempo_ambiente || '', editId]);
+      // Tour 7: troca g↔kg / mL↔L da unidade de rendimento converte as
+      // quantidades desta receita base em produtos, outras receitas e delivery
+      // (50 g → 0,05 kg). Lê tudo antes (erro → nada gravado), grava linha a
+      // linha e desfaz se o UPDATE da receita falhar.
+      let unidadeAntes = unidadeSalvaRef.current;
+      try {
+        const atual = await db.getFirstAsync('SELECT unidade_medida FROM preparos WHERE id = ?', [editId]);
+        if (atual?.unidade_medida) unidadeAntes = atual.unidade_medida;
+      } catch (_) { /* fica a unidade da carga */ }
+      const fatorUso = fatorTrocaUnidade(unidadeAntes, f.unidade_medida);
+      let conversao = null;
+      if (fatorUso && fatorUso !== 1) conversao = await converterUsosDoPreparo(db, editId, fatorUso);
+      try {
+        await db.runAsync('UPDATE preparos SET nome=?, categoria_id=?, rendimento_total=?, unidade_medida=?, custo_total=?, custo_por_kg=?, modo_preparo=?, observacoes=?, validade_dias=?, temp_congelado=?, tempo_congelado=?, temp_refrigerado=?, tempo_refrigerado=?, temp_ambiente=?, tempo_ambiente=? WHERE id=?',
+          [f.nome, f.categoria_id, rend, f.unidade_medida, ct, ck, f.modo_preparo || '', f.observacoes || '', validadeDias, f.temp_congelado || '', f.tempo_congelado || '', f.temp_refrigerado || '', f.tempo_refrigerado || '', f.temp_ambiente || '', f.tempo_ambiente || '', editId]);
+      } catch (e) {
+        if (conversao) await conversao.reverter();
+        throw e;
+      }
+      const unidadeMudou = (unidadeAntes || '') !== (f.unidade_medida || '');
+      unidadeSalvaRef.current = f.unidade_medida;
       // P1 — perda de dados no WEB: NÃO há transação (supabaseDb.execAsync é no-op),
       // então DELETE-then-INSERT podia apagar a receita e não recuperar se um INSERT
       // falhasse. Novo padrão "insere primeiro, apaga depois, com rollback manual":
@@ -647,6 +689,14 @@ export default function PreparoFormScreen({ route, navigation }) {
         for (const id of oldSubIds) { try { await db.runAsync('DELETE FROM preparo_subpreparos WHERE id = ?', [id]); } catch (_) {} }
       } catch (e) {
         if (typeof console !== 'undefined') console.warn('[PreparoForm.autoSave subpreparos]', e?.message || e);
+      }
+      // Unidade trocada: recalcula esta receita, as que a usam como sub-receita
+      // e os combos (mesma cascata do ProdutoForm).
+      if (unidadeMudou) {
+        try {
+          const { cascadeFromPreparo } = await import('../services/cascadeRecalc');
+          await cascadeFromPreparo(db, editId);
+        } catch (e) { if (typeof console !== 'undefined') console.warn('[PreparoForm.cascadeUnidade]', e?.message || e); }
       }
       setSaveStatus('saved');
       // Audit M7: outras telas (Produtos, Home, Combos) precisam reler o custo.
@@ -826,7 +876,7 @@ export default function PreparoFormScreen({ route, navigation }) {
               <PickerSelect
                 label="Unidade"
                 value={form.unidade_medida}
-                onValueChange={(v) => setForm(p => ({ ...p, unidade_medida: v }))}
+                onValueChange={escolherUnidade}
                 options={UNIDADES_MEDIDA.map(u => ({ label: u.label, value: u.value }))}
               />
             </View>
@@ -1436,6 +1486,12 @@ export default function PreparoFormScreen({ route, navigation }) {
         aviso={confirmDelete?.mensagemExtra}
         onConfirm={confirmDelete?.onConfirm}
         onCancel={() => setConfirmDelete(null)}
+      />
+
+      <TrocaUnidadeModal
+        mensagem={avisoTrocaUnidade?.mensagem}
+        onCancelar={() => setAvisoTrocaUnidade(null)}
+        onConfirmar={() => { const v = avisoTrocaUnidade?.unidade; setAvisoTrocaUnidade(null); if (v) setForm(p => ({ ...p, unidade_medida: v })); }}
       />
 
       {/* Modal de campos incompletos */}

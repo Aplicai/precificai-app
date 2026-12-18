@@ -64,6 +64,8 @@ const CAMPOS_FORM = ['nome', 'marca', 'categoria_id', ...CAMPOS_PRECO];
 import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBase, mensagensErroCompra, quantidadeAproveitada, sobraMaiorQueCompra } from '../utils/compraSentence';
 import { rotuloDoPreco } from '../utils/rotuloPrecoCompra';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
+import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 
 const CATEGORY_COLORS = [
   colors.primary, colors.accent, colors.coral, colors.purple,
@@ -198,6 +200,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const precoPendenteRef = useRef(false);
   // Tour 7 (F05b): aviso "Margem em risco" no modal do app (não Alert nativo).
   const [avisoMargem, setAvisoMargem] = useState(null); // { itens: string[], continuar: fn }
+  // Troca de unidade entre famílias (g → un, kg → L) com o ingrediente já em
+  // receitas: não dá para converter as quantidades; confirma antes.
+  const [avisoTrocaUnidade, setAvisoTrocaUnidade] = useState(null); // { unidade, mensagem }
   // P2: throttle do check de margin erosion (caro: N+1 queries) — não rodar em todo auto-save
 
   // Validação dos campos obrigatórios
@@ -449,6 +454,29 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // Aproveitamento (líquida/bruta × 100) — substitui o chip "FC" (pouco claro)
   const aproveitamento = aproveitamentoPercent(qtBruta, qtLiquida);
 
+  function aplicarUnidade(v) {
+    setForm(p => (v === 'un'
+      // 'un' não tem perda: líquida = bruta, toggle fecha.
+      ? { ...p, unidade_medida: v, quantidade_liquida: p.quantidade_bruta }
+      : { ...p, unidade_medida: v }));
+    if (v === 'un') setTemPerda(false);
+  }
+
+  // g↔kg e mL↔L: troca direto (o salvar converte as receitas). Entre famílias
+  // com o ingrediente em receitas: modal "Trocar mesmo assim?".
+  async function escolherUnidade(v) {
+    const salva = formSalvoRef.current?.unidade_medida;
+    if (editId && salva && v !== form.unidade_medida && trocaPrecisaAviso(salva, v)) {
+      let n = null;
+      try { n = await contarReceitasDoInsumo(await getDatabase(), editId); } catch (_) { n = null; }
+      if (n !== 0) {
+        setAvisoTrocaUnidade({ unidade: v, mensagem: mensagemTrocaFamilia(n, salva, v) });
+        return;
+      }
+    }
+    aplicarUnidade(v);
+  }
+
   function sufixoUnidade() {
     const un = UNIDADES_MEDIDA.find(u => u.value === form.unidade_medida);
     return un ? un.value : '';
@@ -456,7 +484,16 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
 
   // Auto-save para modo edição
   // Retorna a lista de avisos de margem (strings) quando gravou preço; senão [].
-  async function autoSave({ soNome = false } = {}) {
+  // Um save por vez: dois saves de preço em paralelo (botão + flush ao sair)
+  // leriam a mesma unidade antiga e converteriam as receitas duas vezes.
+  const filaSaveRef = useRef(Promise.resolve());
+  function autoSave(opts) {
+    const anterior = filaSaveRef.current;
+    const atual = anterior.catch(() => {}).then(() => autoSaveImpl(opts));
+    filaSaveRef.current = atual.catch(() => {});
+    return atual;
+  }
+  async function autoSaveImpl({ soNome = false, lancarErro = false } = {}) {
     if (estaSomenteLeitura()) return []; // só leitura: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return []; // não salva sem nome
@@ -560,11 +597,30 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         }
       } catch (_) { /* na dúvida, recalcula */ }
 
+      // Tour 7: as quantidades das receitas ficam NA UNIDADE do ingrediente.
+      // Troca g↔kg / mL↔L converte todas elas (395 g → 0,395 kg) junto com o
+      // salvar; sem isso 395 g virava 395 kg e o custo explodia. Troca entre
+      // famílias (g → un) não converte: o form avisou ao escolher a unidade.
+      const unidadeAntes = prevMp?.unidade_medida || formSalvoRef.current?.unidade_medida;
+      const fatorUso = fatorTrocaUnidade(unidadeAntes, f.unidade_medida);
+      let conversao = null;
+      if (fatorUso && fatorUso !== 1) {
+        // Leitura com erro lança aqui (DbReadError) e nada é gravado.
+        conversao = await converterUsosDoInsumo(db, editId, fatorUso);
+        custoMudou = true;
+      }
+
       const snapshotSalvo = { ...f };
-      await db.runAsync(
-        'UPDATE materias_primas SET nome=?, marca=?, categoria_id=?, quantidade_bruta=?, quantidade_liquida=?, fator_correcao=?, unidade_medida=?, valor_pago=?, preco_por_kg=? WHERE id=?',
-        [f.nome, f.marca, f.categoria_id, qb, ql, fc, f.unidade_medida, vp, pb, editId]
-      );
+      try {
+        await db.runAsync(
+          'UPDATE materias_primas SET nome=?, marca=?, categoria_id=?, quantidade_bruta=?, quantidade_liquida=?, fator_correcao=?, unidade_medida=?, valor_pago=?, preco_por_kg=? WHERE id=?',
+          [f.nome, f.marca, f.categoria_id, qb, ql, fc, f.unidade_medida, vp, pb, editId]
+        );
+      } catch (e) {
+        // Ingrediente não salvou: as receitas voltam à unidade antiga.
+        if (conversao) await conversao.reverter();
+        throw e;
+      }
       formSalvoRef.current = snapshotSalvo;
       precoPendenteRef.current = false;
 
@@ -702,7 +758,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 const antigo = usarAntes && ing.materia_prima_id === editId;
                 const preco = antigo ? (Number(prevMp.preco_por_kg) || 0) : (ing.preco_por_kg || 0);
                 const un = (antigo ? prevMp.unidade_medida : ing.unidade_medida) || 'g';
-                return a + calcCustoIngrediente(preco, ing.quantidade_utilizada, un, un);
+                // Quantidade já convertida (g→kg): o "antes" usa a da unidade antiga.
+                const qtd = antigo && conversao ? converterQuantidadeUso(ing.quantidade_utilizada, 1 / fatorUso) : ing.quantidade_utilizada;
+                return a + calcCustoIngrediente(preco, qtd, un, un);
               }, 0);
               const preps = lista(await db.getAllAsync('SELECT pp.quantidade_utilizada, pp.preparo_id, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?', [prod.id]));
               const custoPr = (usarAntes) => preps.reduce((a, pp) => {
@@ -733,6 +791,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // P1: feedback explícito de erro (SaveStatus já suporta 'error')
       setSaveStatus('error');
       if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.autoSave]', e);
+      // "Salvar e voltar" fica na tela e avisa (antes saía como se tivesse salvo).
+      if (lancarErro) throw e;
     }
     return avisos;
   }
@@ -1254,13 +1314,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <PickerSelect
             value={form.unidade_medida}
             displayValue={form.unidade_medida}
-            onValueChange={(v) => {
-              setForm(p => (v === 'un'
-                // 'un' não tem perda: líquida = bruta, toggle fecha.
-                ? { ...p, unidade_medida: v, quantidade_liquida: p.quantidade_bruta }
-                : { ...p, unidade_medida: v }));
-              if (v === 'un') setTemPerda(false);
-            }}
+            onValueChange={escolherUnidade}
             options={UNIDADES_MEDIDA.map(u => ({ label: u.label, value: u.value }))}
             style={{ marginBottom: 0, width: 92 }}
           />
@@ -1542,7 +1596,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             // Tour 7: sobra maior que o comprado não grava (o campo mostra o erro).
             if (sobraInvalida) { try { showToast('A sobra não pode passar do que você comprou.', 'alert-circle', 3500); } catch (_) {} return; }
             let avisos = [];
-            try { avisos = (await autoSave()) || []; } catch (e) {
+            try { avisos = (await autoSave({ lancarErro: true })) || []; } catch (e) {
               if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn.autoSave]', e);
               setSaveStatus('error');
               try { showToast('Não foi possível salvar. Tente novamente.', 'alert-circle', 4000); } catch (_) {}
@@ -1729,6 +1783,13 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           </View>
         </View>
       </Modal>
+
+      {/* Troca de unidade entre famílias (padrão do "Sair da conta"). */}
+      <TrocaUnidadeModal
+        mensagem={avisoTrocaUnidade?.mensagem}
+        onCancelar={() => setAvisoTrocaUnidade(null)}
+        onConfirmar={() => { const v = avisoTrocaUnidade?.unidade; setAvisoTrocaUnidade(null); if (v) aplicarUnidade(v); }}
+      />
 
       {/* Modal de campos incompletos */}
       <Modal visible={showUnsavedModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>

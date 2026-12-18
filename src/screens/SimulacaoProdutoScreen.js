@@ -280,7 +280,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
 
         {comissaoEmBranco && (
           <Text style={[styles.subtitle, { color: colors.warningDark }]}>
-            Falta a comissão de {nomePlat} em Delivery › Plataformas para ver as sugestões.
+            Falta a comissão desta plataforma ({nomePlat}) em Delivery › Plataformas para ver as sugestões.
           </Text>
         )}
         <Text style={styles.sectionTitle}>Toque numa sugestão para usar</Text>
