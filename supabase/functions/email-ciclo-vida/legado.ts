@@ -1,7 +1,7 @@
 // E-mails d1, d3 e campanhas avulsas (reativação). A régua semanal fica em regua.ts.
 
 import {
-  APP, CAP, COR, FONTE, IMG, JORNADA, VIDEO, esc, htmlDica, htmlExemplo, htmlJornada, htmlLista, htmlPreco,
+  APP, CAP, COR, CREDITO_ICONES, FONTE, ICONE_PASSO, IMG, JORNADA, VIDEO, esc, seloIcone, htmlDica, htmlExemplo, htmlJornada, htmlLista, htmlPreco,
   par, semTags, tempo, urlVideo,
 } from './layout.ts';
 import type { Capitulo, Estagio } from './layout.ts';
@@ -208,6 +208,11 @@ export function montarEmail(p: Pedido): { assunto: string; html: string; texto: 
     </td></tr>`
     : '';
 
+  // Ícone do selo: novidades = bandeirinhas; Pro = medalha; senão o do passo da jornada.
+  const iconeCab = novidades ? 'party-decoration-banner-1'
+    : bloco === PRO ? 'award'
+    : bloco.passo !== undefined && bloco.passo < ICONE_PASSO.length ? ICONE_PASSO[bloco.passo] : 'trending-up';
+
   const html = `<!DOCTYPE html>
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -237,9 +242,14 @@ export function montarEmail(p: Pedido): { assunto: string; html: string; texto: 
     <tr><td style="background-color:${COR.verde};border-radius:20px 20px 0 0;" class="px" bgcolor="${COR.verde}">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="px" style="padding:32px 40px 36px 40px;">
         <a href="${link}" style="text-decoration:none;"><img src="${IMG}/logo-email-branca.png" width="132" height="23" alt="Precificaí" style="display:block;width:132px;height:auto;border:0;color:#ffffff;font-family:${FONTE};font-size:20px;font-weight:700;"></a>
-        <div style="height:32px;line-height:32px;font-size:1px;">&nbsp;</div>
-        <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${COR.amarelo};margin-bottom:10px;">${esc(selo)}</div>
-        <h1 class="titulo" style="margin:0;font-family:${FONTE};font-size:30px;line-height:38px;font-weight:700;color:#ffffff;">${esc(titulo)}</h1>
+        <div style="height:28px;line-height:28px;font-size:1px;">&nbsp;</div>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+          <td valign="middle">
+            <div style="font-family:${FONTE};font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${COR.amarelo};margin-bottom:10px;">${esc(selo)}</div>
+            <h1 class="titulo" style="margin:0;font-family:${FONTE};font-size:30px;line-height:38px;font-weight:700;color:#ffffff;">${esc(titulo)}</h1>
+          </td>
+          <td width="88" align="right" valign="middle" style="padding-left:16px;">${seloIcone(iconeCab)}</td>
+        </tr></table>
       </td></tr></table>
     </td></tr>
 
@@ -264,8 +274,9 @@ export function montarEmail(p: Pedido): { assunto: string; html: string; texto: 
 
     <tr><td align="center" class="px" style="padding:28px 40px 0 40px;">
       <img src="${IMG}/logo-email-verde.png" width="96" height="17" alt="Precificaí" style="display:block;width:96px;height:auto;border:0;margin:0 auto 14px auto;">
+      <p style="margin:0 0 8px 0;font-family:${FONTE};font-size:13px;line-height:19px;color:${COR.suave};">Dicas de preço todo dia no Instagram: <a href="https://www.instagram.com/precificai.app/" style="color:${COR.verde};font-weight:700;text-decoration:none;">@precificai.app</a></p>
       <p style="margin:0 0 8px 0;font-family:${FONTE};font-size:12px;line-height:19px;color:${COR.suave};">Você recebe este e-mail porque criou uma conta no Precificaí.<br><a href="${p.linkSair}" style="color:${COR.suave};text-decoration:underline;">Não quero mais receber dicas</a></p>
-      <p style="margin:0;font-family:${FONTE};font-size:11px;line-height:17px;color:#9aa8a6;">APLICAI CONSULTORIA E TREINAMENTO LTDA &middot; CNPJ 53.054.196/0001-63<br>Juiz de Fora, MG</p>
+      <p style="margin:0;font-family:${FONTE};font-size:11px;line-height:17px;color:#9aa8a6;">APLICAI CONSULTORIA E TREINAMENTO LTDA &middot; CNPJ 53.054.196/0001-63<br>Juiz de Fora, MG<br>${CREDITO_ICONES}</p>
     </td></tr>
 
   </table>
@@ -287,7 +298,7 @@ export function montarEmail(p: Pedido): { assunto: string; html: string; texto: 
     `${bloco.cta}: ${link}`,
     video ? `Prefere ver antes? Vídeo de 5 minutos: ${urlVideo(video)}` : '',
     'Ficou alguma dúvida? Responda este e-mail que a gente ajuda.\n\nUm abraço,\nEquipe Precificaí',
-    '',
+    'Dicas de preço todo dia no Instagram: @precificai.app (https://www.instagram.com/precificai.app/)',
     `Não quer mais receber dicas? ${p.linkSair}`,
     'APLICAI CONSULTORIA E TREINAMENTO LTDA · CNPJ 53.054.196/0001-63',
   ].filter(Boolean).join('\n\n');

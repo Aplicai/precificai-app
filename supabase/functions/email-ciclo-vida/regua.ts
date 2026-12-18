@@ -784,6 +784,15 @@ export function escolher(c: Candidato, d: Dados): Escolha | null {
 
 // ---------- montagem ----------
 
+/** Ícone do selo do cabeçalho por tema (PNGs em precificai-site/assets/email/icones). */
+export const ICONE_TEMA: Record<string, string> = {
+  'custo-real': 'accounting-calculator', 'preco-concorrencia': 'discount-percent-bubble', 'kit-segmento': 'shop',
+  'como-voce-compra': 'edit-pencil', 'produto-foco': 'target', perda: 'apple', embalagem: 'package',
+  'usar-sugerido': 'tags-double', 'receita-base': 'chef-hat', financeiro: 'accounting-calculator',
+  'atualizar-precos': 'trending-up', 'mais-lucro': 'currency-dollar-bubble', 'mais-vendidos': 'award',
+  'pro-delivery': 'moped', 'mensal-tutoriais': 'play-circle', 'mensal-atualizar': 'trending-up',
+};
+
 /** HTML → texto puro (versão text/plain do e-mail). */
 function paraTexto(html: string): string {
   return html
@@ -803,13 +812,14 @@ export function montarRegua(e: Escolha, d: Dados, estagio: Estagio, linkSair: st
     ? `Passo ${PASSO[estagio] + 1} de 4` : SELO[e.variante.formato]);
   const html = moldura({
     formato: e.variante.formato, assunto: c.assunto, previa: c.previa, selo, titulo: c.titulo,
-    corpo: c.corpo, link, cta: c.cta, linkSair,
+    corpo: c.corpo, link, cta: c.cta, linkSair, icone: ICONE_TEMA[e.tema.id],
   });
   const texto = [
     c.titulo,
     paraTexto(c.corpo),
     `${c.cta}: ${link}`,
     'Ficou alguma dúvida? Responda este e-mail que a gente ajuda.\n\nUm abraço,\nEquipe Precificaí',
+    'Dicas de preço todo dia no Instagram: @precificai.app (https://www.instagram.com/precificai.app/)',
     `Não quer mais receber dicas? ${linkSair}`,
     'APLICAI CONSULTORIA E TREINAMENTO LTDA · CNPJ 53.054.196/0001-63',
   ].join('\n\n');
