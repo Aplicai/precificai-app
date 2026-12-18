@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
-import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
-import { useTopoSeguro } from '../components/TelaSemCabecalho';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { AuthTela, authStyles } from '../components/AuthLayout';
 import Icon from '../components/Icon';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
@@ -16,7 +15,6 @@ const RESET_TIMEOUT_MS = 30000;
 
 export default function ForgotPasswordScreen({ navigation }) {
   const { resetPassword } = useAuth();
-  const topoSeguro = useTopoSeguro();
   const { isCompact, inputHeight, buttonHeight } = useListDensity();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -78,17 +76,8 @@ export default function ForgotPasswordScreen({ navigation }) {
   const btnDisabled = loading || !!rateLimit.isLocked;
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { paddingTop: topoSeguro }]} behavior={COMPORTAMENTO_TECLADO}>
-      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoArea}>
-          <Image
-            source={require('../../assets/images/logo-header-white.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
-
-        <View style={styles.card}>
+    <AuthTela>
+        <View style={authStyles.card}>
           {sent ? (
             <>
               <View style={styles.successIconCircle}>
@@ -162,17 +151,11 @@ export default function ForgotPasswordScreen({ navigation }) {
             </>
           )}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </AuthTela>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.primary },
-  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: 32, maxWidth: 420, alignSelf: 'center', width: '100%' },
-  logoArea: { alignItems: 'center', marginBottom: 28 },
-  logo: { width: 160, height: 36 },
-  card: { backgroundColor: '#fff', borderRadius: borderRadius.xl, padding: spacing.lg, paddingTop: 24 },
   cardTitle: { fontSize: 22, fontWeight: '700', fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center', marginBottom: 8 },
   desc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 16, fontFamily: fontFamily.regular },
   label: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.textSecondary, marginBottom: 6, marginTop: 14 },

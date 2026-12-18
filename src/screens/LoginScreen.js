@@ -15,6 +15,8 @@ import { ehCelular } from '../utils/sessaoTimeout';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // Timeout para sair de spinner infinito quando o backend trava (audit P2).
 const LOGIN_TIMEOUT_MS = 30000;
+// Opção A do login (18/12/2026): campos com 44 de altura (alvo de toque mínimo).
+const ALTURA_CAMPO = 44;
 
 export default function LoginScreen({ navigation }) {
   const { signIn, signInWithGoogle, setRememberMe, resendConfirmation } = useAuth();
@@ -22,7 +24,7 @@ export default function LoginScreen({ navigation }) {
   const [naoConfirmado, setNaoConfirmado] = useState(null); // email | null
   const [reenvio, setReenvio] = useState({ estado: 'idle', espera: 0, erro: '' }); // idle | enviando | enviado
 
-  const { isCompact, inputHeight, buttonHeight } = useListDensity();
+  const { isCompact, buttonHeight } = useListDensity();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -233,7 +235,7 @@ export default function LoginScreen({ navigation }) {
 
           <Text style={authStyles.label}>E-mail</Text>
           <TextInput
-            style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }]}
+            style={[styles.input, { minHeight: ALTURA_CAMPO, paddingVertical: 10 }]}
             value={email}
             onChangeText={onChangeEmail}
             placeholder="seu@email.com"
@@ -248,10 +250,10 @@ export default function LoginScreen({ navigation }) {
           />
 
           <Text style={authStyles.label}>Senha</Text>
-          <View style={[styles.passwordContainer, { minHeight: inputHeight }]}>
+          <View style={[styles.passwordContainer, { minHeight: ALTURA_CAMPO }]}>
             <TextInput
               ref={passwordRef}
-              style={[styles.passwordInput, { paddingVertical: isCompact ? 8 : 12 }]}
+              style={[styles.passwordInput, { paddingVertical: 10 }]}
               value={password}
               onChangeText={onChangePassword}
               placeholder="Sua senha"

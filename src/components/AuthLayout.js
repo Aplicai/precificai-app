@@ -1,28 +1,105 @@
 /**
- * AuthLayout — moldura das telas de entrar / criar conta (17/12/2026).
+ * AuthLayout — moldura das telas de entrar / criar conta / esqueci a senha.
  *
- * Marca (símbolo P + "precificaí" + frase) com ALTURA FIXA e o quadro branco
- * logo abaixo, sempre a partir do topo: o quadro fica na mesma posição nas 3
- * telas (Entrar, Criar conta, Cadastro com e-mail) e não sobe/desce quando o
- * conteúdo muda (antes o `justifyContent: 'center'` mexia o quadro a cada tela).
+ * Opção A do login (18/12/2026): topo verde-escuro com o P, a marca e a frase,
+ * 3 bolinhas pastel com ícones do app + 1 estrelinha, e uma onda suave que
+ * desce para o fundo creme. O quadro branco sobrepõe a onda.
+ *
+ * A marca tem ALTURA FIXA e o quadro vem logo abaixo, sempre a partir do topo:
+ * o quadro fica na mesma posição nas telas e não sobe/desce quando o conteúdo
+ * muda. Com o teclado aberto o topo encolhe para uma linha (P + marca pequena)
+ * para o campo ativo e o botão principal continuarem à vista.
  *
  *   <AuthTela rodape={<LinkAbaixo ... />}>
  *     <View style={authStyles.card}>...</View>
  *   </AuthTela>
  */
-import React from 'react';
-import { View, Text, Image, ScrollView, KeyboardAvoidingView, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Image, ScrollView, KeyboardAvoidingView, StyleSheet, TouchableOpacity, Keyboard, Platform, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import Icon from './Icon';
 import { COMPORTAMENTO_TECLADO } from './TecladoNoModal';
 import { useTopoSeguro } from './TelaSemCabecalho';
-import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
+import useKeyboardInset from '../hooks/useKeyboardInset';
+import { colors, spacing, fontFamily } from '../utils/theme';
 
 export const FRASE_MARCA = 'Precificação inteligente\npara o seu negócio de alimentação';
 
-const ALTURA_MARCA = 176;
+/** Fundo creme abaixo do topo verde (não há token creme no tema). */
+export const CREME_AUTH = '#fbf6ee';
 
-export function AuthMarca() {
+const ALTURA_MARCA = 176;
+const ALTURA_MARCA_TECLADO = 44;
+// Quanto o verde desce por trás do quadro (a onda fica atrás do título).
+const VERDE_ATRAS_DO_QUADRO = 96;
+const ALTURA_ONDA = 34;
+const ALTURA_ONDA_TECLADO = 22;
+const ONDA = 'M0 30C220 8 420 46 720 30S1180 4 1440 24V48H0Z';
+const ESTRELA = 'M12 2.6c.5 4.7 2.1 7 7.4 9.2-5.2 1.7-6.9 3.9-7.5 9.6-.7-5.7-2.6-7.9-7.8-9.5 5.4-2.3 7.3-4.6 7.9-9.3z';
+
+// Bolinhas em volta do P: deslocamento a partir do centro da marca (não das
+// bordas), para ficarem no mesmo lugar no celular e no computador.
+const BOLINHAS = [
+  { icone: 'cake', fundo: '#cde7da', dx: -125, top: 8, tam: 38, giro: '-10deg', cantos: [16, 22, 15, 21] },
+  { icone: 'calculator', fundo: '#f7e1a0', dx: 89, top: -6, tam: 38, giro: '8deg', cantos: [22, 15, 20, 17] },
+  { icone: 'tag', fundo: '#f8cfbb', dx: 115, top: 70, tam: 32, giro: '-4deg', cantos: [17, 13, 19, 12] },
+];
+const ESTRELA_POS = { dx: -137, top: 78, tam: 16 };
+
+/** Teclado aberto? App: eventos do Keyboard. Navegador do celular: visual viewport. */
+function useTecladoAberto() {
+  const [nativo, setNativo] = useState(false);
+  const insetWeb = useKeyboardInset();
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const abre = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const fecha = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s1 = Keyboard.addListener(abre, () => setNativo(true));
+    const s2 = Keyboard.addListener(fecha, () => setNativo(false));
+    return () => { s1.remove(); s2.remove(); };
+  }, []);
+  return nativo || insetWeb > 0;
+}
+
+function Enfeites() {
   return (
-    <View style={styles.marca} accessibilityRole="header" accessibilityLabel={`Precificaí. ${FRASE_MARCA.replace('\n', ' ')}`}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {BOLINHAS.map((b) => (
+        <View
+          key={b.icone}
+          style={[styles.bolinha, {
+            width: b.tam, height: b.tam, top: b.top, marginLeft: b.dx, backgroundColor: b.fundo,
+            borderTopLeftRadius: b.cantos[0], borderTopRightRadius: b.cantos[1],
+            borderBottomRightRadius: b.cantos[2], borderBottomLeftRadius: b.cantos[3],
+            transform: [{ rotate: b.giro }],
+          }]}
+        >
+          <Icon name={b.icone} size={b.tam > 34 ? 23 : 19} color={colors.primary} />
+        </View>
+      ))}
+      <Svg
+        width={ESTRELA_POS.tam} height={ESTRELA_POS.tam} viewBox="0 0 24 24"
+        style={[styles.estrela, { top: ESTRELA_POS.top, marginLeft: ESTRELA_POS.dx }]}
+      >
+        <Path d={ESTRELA} fill={colors.yellow} stroke="#a8421f" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </View>
+  );
+}
+
+export function AuthMarca({ compacta = false }) {
+  const rotulo = `Precificaí. ${FRASE_MARCA.replace('\n', ' ')}`;
+  if (compacta) {
+    return (
+      <View style={styles.marcaCompacta} accessibilityRole="header" accessibilityLabel={rotulo}>
+        <Image source={require('../../assets/images/logo-p-white.png')} style={styles.simboloPequeno} resizeMode="contain" />
+        <Image source={require('../../assets/images/logo-header-white.png')} style={styles.logotipoPequeno} resizeMode="contain" />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.marca} accessibilityRole="header" accessibilityLabel={rotulo}>
+      <Enfeites />
       <Image source={require('../../assets/images/logo-p-white.png')} style={styles.simbolo} resizeMode="contain" />
       <Image source={require('../../assets/images/logo-header-white.png')} style={styles.logotipo} resizeMode="contain" />
       <Text style={styles.frase}>{FRASE_MARCA}</Text>
@@ -30,7 +107,7 @@ export function AuthMarca() {
   );
 }
 
-/** Link branco abaixo do quadro ("Já tem conta? Entrar"). */
+/** Link abaixo do quadro, sobre o fundo creme ("Já tem conta? Entrar"). */
 export function LinkAbaixo({ texto, link, onPress }) {
   return (
     <View style={styles.abaixo}>
@@ -45,14 +122,26 @@ export function LinkAbaixo({ texto, link, onPress }) {
 export function AuthTela({ children, rodape }) {
   const topo = useTopoSeguro();
   const { height } = useWindowDimensions();
-  // Mesmo recuo nas 3 telas: depende só da altura da janela, nunca do conteúdo.
-  const recuo = Math.round(Math.max(24, Math.min(88, (height - 720) / 2 + 24)));
+  const teclado = useTecladoAberto();
+  // Mesmo recuo nas telas: depende só da altura da janela, nunca do conteúdo.
+  const recuo = teclado ? 8 : Math.round(Math.max(24, Math.min(88, (height - 720) / 2 + 24)));
+  const alturaMarca = teclado ? ALTURA_MARCA_TECLADO : ALTURA_MARCA;
+  const alturaVerde = topo + recuo + alturaMarca + (teclado ? 40 : VERDE_ATRAS_DO_QUADRO);
+  const alturaOnda = teclado ? ALTURA_ONDA_TECLADO : ALTURA_ONDA;
   return (
-    <KeyboardAvoidingView style={[styles.container, { paddingTop: topo }]} behavior={COMPORTAMENTO_TECLADO}>
-      <ScrollView contentContainerStyle={[styles.inner, { paddingTop: recuo }]} keyboardShouldPersistTaps="handled">
-        <AuthMarca />
-        {children}
-        {rodape}
+    <KeyboardAvoidingView style={styles.container} behavior={COMPORTAMENTO_TECLADO}>
+      <ScrollView contentContainerStyle={styles.rolagem} keyboardShouldPersistTaps="handled">
+        {/* Topo verde de ponta a ponta (também no computador), com a onda no pé. */}
+        <View style={[styles.topoVerde, { height: alturaVerde }]} pointerEvents="none">
+          <Svg width="100%" height={alturaOnda} viewBox="0 0 1440 48" preserveAspectRatio="none" style={styles.onda}>
+            <Path d={ONDA} fill={CREME_AUTH} />
+          </Svg>
+        </View>
+        <View style={[styles.inner, { paddingTop: topo + recuo }, teclado && { paddingBottom: 16 }]}>
+          <AuthMarca compacta={teclado} />
+          {children}
+          {teclado ? null : rodape}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -60,8 +149,11 @@ export function AuthTela({ children, rodape }) {
 
 export const authStyles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff', borderRadius: borderRadius.xl,
+    backgroundColor: '#fff', borderRadius: 28,
     paddingHorizontal: spacing.lg, paddingTop: 28, paddingBottom: spacing.lg,
+    borderWidth: 1.5, borderColor: 'rgba(0,77,71,0.09)',
+    shadowColor: '#003733', shadowOpacity: 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 12 },
+    elevation: 6,
   },
   titulo: { fontSize: 22, lineHeight: 28, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text, textAlign: 'center' },
   subtitulo: { fontSize: 15, lineHeight: 22, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center', marginTop: 6 },
@@ -72,20 +164,31 @@ export const authStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.primary },
+  container: { flex: 1, backgroundColor: CREME_AUTH },
+  rolagem: { flexGrow: 1 },
+  topoVerde: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.primary, overflow: 'hidden' },
+  onda: { position: 'absolute', left: 0, right: 0, bottom: -1 },
   inner: {
     flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: spacing.lg,
     paddingBottom: 40, maxWidth: 440, width: '100%', alignSelf: 'center',
   },
   marca: { height: ALTURA_MARCA, alignItems: 'center', justifyContent: 'flex-start' },
+  marcaCompacta: {
+    height: ALTURA_MARCA_TECLADO, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    marginBottom: 12,
+  },
   simbolo: { width: 44, height: 58 },
   logotipo: { width: 148, height: 36, marginTop: 10 },
+  simboloPequeno: { width: 24, height: 32, marginRight: 8 },
+  logotipoPequeno: { width: 104, height: 26, marginTop: 4 },
   frase: {
-    color: 'rgba(255,255,255,0.85)', fontSize: 15, lineHeight: 21,
+    color: 'rgba(255,255,255,0.86)', fontSize: 15, lineHeight: 21,
     fontFamily: fontFamily.regular, textAlign: 'center', marginTop: 12,
   },
+  bolinha: { position: 'absolute', left: '50%', alignItems: 'center', justifyContent: 'center' },
+  estrela: { position: 'absolute', left: '50%' },
   abaixo: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.lg },
-  abaixoTexto: { color: 'rgba(255,255,255,0.88)', fontSize: 15, fontFamily: fontFamily.regular },
+  abaixoTexto: { color: colors.text, fontSize: 15, fontFamily: fontFamily.regular },
   abaixoBtn: { minHeight: 44, justifyContent: 'center' },
-  abaixoLink: { color: '#fff', fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', textDecorationLine: 'underline' },
+  abaixoLink: { color: colors.primary, fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', textDecorationLine: 'underline' },
 });
