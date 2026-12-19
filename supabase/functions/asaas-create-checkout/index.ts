@@ -27,11 +27,12 @@ import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 // === CORS (mesma whitelist das outras functions) ===
+// localhost só quando ALLOW_LOCALHOST_CORS=1 (dev); em produção, só os domínios do app.
+const ALLOW_LOCALHOST = Deno.env.get('ALLOW_LOCALHOST_CORS') === '1';
 const ALLOWED_ORIGINS = new Set<string>([
   'https://app.precificaiapp.com',
   'https://precificaiapp.com',
-  'http://localhost:8081',
-  'http://localhost:19006',
+  ...(ALLOW_LOCALHOST ? ['http://localhost:8081', 'http://localhost:19006'] : []),
 ]);
 
 function corsHeaders(req?: Request): Record<string, string> {

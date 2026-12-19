@@ -30,6 +30,7 @@
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { limiteDaConta } from '../_shared/cotaConta.ts';
 import { lerCorpoLimitado, NICHOS, posCardapio, validarArquivo } from './sanitizar.ts';
 
 const TIPO = 'cardapio';
@@ -41,12 +42,12 @@ const PRAZO_TENTATIVA_MS = 30000;
 const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_CORPO = 6_000_000;
 
+// localhost só quando ALLOW_LOCALHOST_CORS=1 (dev); em produção, só os domínios do app.
+const ALLOW_LOCALHOST = Deno.env.get('ALLOW_LOCALHOST_CORS') === '1';
 const ALLOWED_ORIGINS = new Set<string>([
   'https://app.precificaiapp.com',
   'https://precificaiapp.com',
-  'http://localhost:8081',
-  'http://localhost:8084',
-  'http://localhost:19006',
+  ...(ALLOW_LOCALHOST ? ['http://localhost:8081', 'http://localhost:8084', 'http://localhost:19006'] : []),
 ]);
 
 function corsHeaders(req?: Request): Record<string, string> {
@@ -173,7 +174,7 @@ serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const reserva = await admin.rpc('ia_uso_reservar', {
-    p_user_id: u.user.id, p_tipo: TIPO, p_limite_conta: MAX_POR_CONTA, p_limite_projeto: MAX_PROJETO,
+    p_user_id: u.user.id, p_tipo: TIPO, p_limite_conta: limiteDaConta(MAX_POR_CONTA, u.user.created_at), p_limite_projeto: MAX_PROJETO,
   });
   if (reserva.error) { console.error('[ler-cardapio] limite', reserva.error.message); return json({ ok: false, error: 'erro' }, 500, req); }
   if (reserva.data !== true) return json({ ok: false, error: 'limite' }, 429, req);

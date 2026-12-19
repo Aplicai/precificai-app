@@ -5,7 +5,8 @@
 // Regras:
 //   - exige o JWT do usuário (o gateway aceita a anon key como JWT; a
 //     autenticação de verdade é o auth.getUser abaixo);
-//   - envia SÓ para o e-mail da própria conta (o corpo da chamada é ignorado);
+//   - envia SÓ para o e-mail da própria conta (o corpo da chamada é ignorado),
+//     e só se ele estiver confirmado (senão 401 motivo 'confirmar_email');
 //   - no máximo 1 por conta a cada 24 h (public.link_computador_envios,
 //     migration 20261017120000; RLS sem política, só a service role grava).
 //
@@ -25,11 +26,12 @@ const REPLY_TO = 'contato@precificaiapp.com';
 const LINK = 'https://app.precificaiapp.com';
 const JANELA_MS = 24 * 60 * 60 * 1000;
 
+// localhost só quando ALLOW_LOCALHOST_CORS=1 (dev); em produção, só os domínios do app.
+const ALLOW_LOCALHOST = Deno.env.get('ALLOW_LOCALHOST_CORS') === '1';
 const ALLOWED_ORIGINS = new Set<string>([
   'https://app.precificaiapp.com',
   'https://precificaiapp.com',
-  'http://localhost:8081',
-  'http://localhost:19006',
+  ...(ALLOW_LOCALHOST ? ['http://localhost:8081', 'http://localhost:19006'] : []),
 ]);
 
 function corsHeaders(req?: Request): Record<string, string> {
@@ -94,6 +96,9 @@ serve(async (req) => {
   const { data: u, error: uErr } = await admin.auth.getUser(jwt);
   const user = u?.user;
   if (uErr || !user) return json({ ok: false, error: 'unauthorized' }, 401, req);
+  // Só para e-mail confirmado (auditoria 18/12): senão uma conta criada com o
+  // e-mail de outra pessoa usaria o nosso domínio para mandar e-mail a ela.
+  if (!user.email_confirmed_at) return json({ ok: false, error: 'unauthorized', motivo: 'confirmar_email' }, 401, req);
   const email = user.email;
   if (!email) return json({ ok: false, error: 'sem_email' }, 400, req);
 

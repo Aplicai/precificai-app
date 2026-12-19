@@ -36,8 +36,12 @@ function horaBrasilia(): number {
 }
 
 // Mesma assinatura do email-ciclo-vida (linkSair): HMAC-SHA256, 16 bytes em hex.
+// Sem EMAIL_OPTOUT_SECRET não gera link (falha fechada, auditoria 18/12): o
+// envio da etapa para antes de mandar qualquer e-mail.
 async function linkSair(uid: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(Deno.env.get('EMAIL_OPTOUT_SECRET') || ''), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const segredo = Deno.env.get('EMAIL_OPTOUT_SECRET') || '';
+  if (!segredo) throw new Error('EMAIL_OPTOUT_SECRET ausente');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(segredo), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(uid));
   const hex = Array.from(new Uint8Array(sig)).slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
   return `${SAIR_URL}?sair=${uid}.${hex}`;
@@ -65,6 +69,10 @@ type Candidato = { user_id: string; email: string; teste_ate: string };
 async function enviarEtapa(supabase: any, etapa: Etapa, limite: number) {
   const { data, error } = await supabase.rpc('email_teste_candidatos', { p_etapa: etapa });
   if (error) return { etapa, erro: error.message };
+  if (!Deno.env.get('EMAIL_OPTOUT_SECRET')) {
+    console.error('[email-teste] EMAIL_OPTOUT_SECRET ausente: nada enviado');
+    return { etapa, erro: 'EMAIL_OPTOUT_SECRET ausente: nada enviado' };
+  }
   const lista = (data || []) as Candidato[];
   let enviados = 0;
   const falhas: string[] = [];

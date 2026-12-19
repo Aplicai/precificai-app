@@ -169,6 +169,8 @@ export default function TabelaPrecosScreen({ navigation, route }) {
         setEmail({ estado: 'feito', texto: corpo.email ? `Enviamos o link para ${corpo.email}.` : 'Enviamos o link para o seu e-mail.' });
       } else if (corpo?.error === 'limite') {
         setEmail({ estado: 'feito', texto: 'Já enviamos o link hoje. Procure no seu e-mail (veja também o spam).' });
+      } else if (corpo?.motivo === 'confirmar_email') {
+        setEmail({ estado: 'erro', texto: 'Confirme seu e-mail para receber o link. Enquanto isso, copie o link.' });
       } else {
         setEmail({ estado: 'erro', texto: 'Não deu para enviar agora. Copie o link.' });
       }

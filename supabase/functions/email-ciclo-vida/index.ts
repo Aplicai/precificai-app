@@ -19,7 +19,7 @@
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { segredoConfere } from '../_shared/segredo.ts';
+import { segredoConfere, timingSafeEqual } from '../_shared/segredo.ts';
 
 import { APP, esc } from './layout.ts';
 import { montarEmail } from './legado.ts';
@@ -39,9 +39,30 @@ async function hmac(segredo: string, msg: string): Promise<string> {
   return Array.from(new Uint8Array(sig)).slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function linkSair(uid: string): Promise<string> {
-  const sig = await hmac(Deno.env.get('EMAIL_OPTOUT_SECRET') || '', uid);
+// Auditoria 18/12/2026: sem EMAIL_OPTOUT_SECRET a HMAC teria chave vazia e
+// qualquer pessoa forjaria o link de descadastro de qualquer uid. Falha
+// fechada: sem o secret não gera link (e não envia e-mail de marketing sem
+// link de descadastro) nem aceita link nenhum.
+function segredoOptout(): string | null {
+  const s = Deno.env.get('EMAIL_OPTOUT_SECRET') || '';
+  if (!s) {
+    console.error('[email-ciclo-vida] EMAIL_OPTOUT_SECRET ausente: descadastro e envios de marketing desligados');
+    return null;
+  }
+  return s;
+}
+
+async function linkSair(uid: string): Promise<string | null> {
+  const segredo = segredoOptout();
+  if (!segredo) return null;
+  const sig = await hmac(segredo, uid);
   return `${FUNC_URL}?sair=${uid}.${sig}`;
+}
+
+async function assinaturaSairOk(uid: string | undefined, sig: string | undefined): Promise<boolean> {
+  const segredo = segredoOptout();
+  if (!segredo || !uid || !sig || !/^[0-9a-f-]{36}$/i.test(uid)) return false;
+  return timingSafeEqual(sig, await hmac(segredo, uid));
 }
 
 function pagina(titulo: string, texto: string, status = 200): Response {
@@ -136,6 +157,7 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
   const { data: candidatos, error } = await supabase.rpc('email_regua_candidatos', {});
   // Erro de leitura: não envia nada (nunca tratar "não consegui ler" como "pode mandar").
   if (error) return { erro: error.message, relatorio };
+  if (enviar && !segredoOptout()) return { erro: 'EMAIL_OPTOUT_SECRET ausente: nada enviado', relatorio };
   const lista = (candidatos || []) as (Candidato & { user_id: string; email: string })[];
   const alertas: string[] = [];
   if (lista.length > limite) alertas.push(`${lista.length} pessoas na régua hoje; teto de ${limite} atingido`);
@@ -149,6 +171,7 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
     if (!enviar) { relatorio.push(linha); continue; }
 
     const sairLink = await linkSair(c.user_id);
+    if (!sairLink) { relatorio.push({ ...linha, pulado: 'sem link de descadastro' }); continue; }
     const email = montarRegua(escolha, dados as Dados, c.estagio, sairLink);
     // Reserva antes de enviar: unique (user_id, campanha) e 1 por pessoa por dia.
     const { data: reserva, error: errReserva } = await supabase
@@ -183,7 +206,7 @@ serve(async (req) => {
   const sair = url.searchParams.get('sair');
   if (sair) {
     const [uid, sig] = sair.split('.');
-    const ok = uid && sig && /^[0-9a-f-]{36}$/i.test(uid) && sig === (await hmac(Deno.env.get('EMAIL_OPTOUT_SECRET') || '', uid));
+    const ok = await assinaturaSairOk(uid, sig);
     if (!ok) return pagina('Link inválido', 'Não conseguimos confirmar este link. Escreva para contato@precificaiapp.com que tiramos você da lista.', 400);
     const { error } = await supabase.from('email_optout').upsert({ user_id: uid }, { onConflict: 'user_id' });
     if (error) return pagina('Algo deu errado', 'Tente de novo em instantes ou escreva para contato@precificaiapp.com.', 500);
@@ -225,6 +248,9 @@ serve(async (req) => {
   const campanhas: string[] = automatico ? ['d1', 'd3'] : [String(body?.campanha || '')].filter(Boolean);
   if (!campanhas.length) return new Response(JSON.stringify({ ok: false, error: 'campanha ausente' }), { status: 400 });
   const enviar = automatico || body?.enviar === true;
+  if (enviar && !segredoOptout()) {
+    return new Response(JSON.stringify({ ok: false, error: 'EMAIL_OPTOUT_SECRET ausente: nada enviado' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  }
   const limite = Math.max(1, Math.min(Number(body?.limite) || 60, 200));
 
   const relatorio: Record<string, unknown>[] = [];
@@ -241,6 +267,7 @@ serve(async (req) => {
     }
     for (const c of (candidatos || []).slice(0, limite)) {
       const sairLink = await linkSair(c.user_id);
+      if (!sairLink) { relatorio.push({ campanha, email: c.email, pulado: 'sem link de descadastro' }); continue; }
       // Teste A/B (19/10): d1/d3 em duas versões, fixas por pessoa; campanhas avulsas seguem no layout.
       const versao = campanha === 'd1' || campanha === 'd3' ? versaoAB(c.user_id) : null;
       const pedido = { campanha, estagio: c.estagio, plano: c.plano, negocio: c.negocio, linkSair: sairLink };

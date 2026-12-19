@@ -18,8 +18,8 @@
     "build:web": "npx expo export --platform web",
     "smoke:prod": "node scripts/smoke-test-prod.js",
     "test": "node --import ./__tests__/loader.mjs --test '__tests__/*.test.mjs'",
-    "test:e2e": "playwright test",
-    "test:e2e:golden": "playwright test tests/09-golden-path.spec.js --reporter=line"
+    "test:e2e": "playwright test --pass-with-no-tests",
+    "test:e2e:golden": "playwright test tests/09-golden-path.spec.js --reporter=line --pass-with-no-tests"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

@@ -116,6 +116,20 @@ test('buscarSugestao: biblioteca não chama a IA; desconhecido chama; IA falhou 
   assert.ok(s2.itens.length >= 5, 'lista do nicho tem ingredientes');
 });
 
+test('pedirReceitaIA/buscarSugestao: e-mail não confirmado (401 motivo confirmar_email) avisa a tela e segue sem IA', async () => {
+  limparCacheIA();
+  let chamadas = 0;
+  const resp401 = { json: async () => ({ ok: false, error: 'unauthorized', motivo: 'confirmar_email' }) };
+  const naoConfirmado = async () => { chamadas += 1; return { data: null, error: { name: 'FunctionsHttpError', context: { clone: () => resp401 } } }; };
+  assert.deepEqual(await pedirReceitaIA(naoConfirmado, 'bolo de pote de paçoca'), { confirmarEmail: true });
+  assert.equal(chamadas, 1, 'não tenta de novo');
+  const s = await buscarSugestao({ db: dbFalso(), nomeProduto: 'Torta de abacate com nibs', segmento: 'confeitaria', invocar: naoConfirmado });
+  assert.equal(s.confirmarEmail, true);
+  assert.ok(s.itens.length > 0, 'segue com a lista da biblioteca/ramo');
+  // erro comum (sem motivo) continua virando null
+  assert.equal(await pedirReceitaIA(async () => ({ error: { context: { clone: () => ({ json: async () => ({ ok: false, error: 'ia' }) }) } } }), 'x'), null);
+});
+
 test('pedirReceitaIA/buscarSugestao: IA que não conhece o produto pede descrição, e a descrição vai para a IA', async () => {
   limparCacheIA();
   const corpos = [];

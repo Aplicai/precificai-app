@@ -14,6 +14,7 @@
  */
 
 import * as Sentry from '@sentry/react-native';
+import { stripSensitiveUrl, stripSensitiveText } from './urlSensivel';
 
 const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
 
@@ -22,7 +23,8 @@ let enabled = false;
 
 const SENSITIVE_KEYS = [
   'password',
-  'token',
+  'token', // cobre token_hash, access_token, refresh_token
+  'code_verifier',
   'authorization',
   'apikey',
   'api_key',
@@ -84,7 +86,7 @@ function sanitizeBreadcrumb(bc) {
   try {
     const cleaned = { ...bc };
     if (cleaned.message && typeof cleaned.message === 'string') {
-      cleaned.message = cleaned.message
+      cleaned.message = stripSensitiveText(cleaned.message)
         .replace(BREADCRUMB_REDACT_RE_STR, '"$1":"[REDACTED]"')
         .replace(BREADCRUMB_REDACT_RE_NUM, '"$1":[REDACTED]');
     }
@@ -112,19 +114,17 @@ function sanitizeBreadcrumb(bc) {
  * do Sentry serializa logs de erro do supabaseDb com tabela/payload
  * que vazariam dados financeiros e PII.
  */
-// Audit M4: o link de recovery chega como `#access_token=…`; se um erro for
-// capturado antes do supabase-js consumir o hash, `request.url` / breadcrumbs
-// de navegação levariam o token pro Sentry. Remove fragmento e tokens em query.
-function stripSensitiveUrl(u) {
-  if (typeof u !== 'string') return u;
-  return u
-    .replace(/#.*$/, '')
-    .replace(/([?&])(access_token|refresh_token|token|code)=[^&]*/gi, '$1$2=[REDACTED]');
-}
-
 function beforeSend(event) {
   try {
+    // Tokens em URL (token_hash, access_token, refresh_token, code, type): src/utils/urlSensivel.js
     if (event.request?.url) event.request.url = stripSensitiveUrl(event.request.url);
+    if (typeof event.request?.query_string === 'string') event.request.query_string = stripSensitiveText(`?${event.request.query_string}`).slice(1);
+    else if (event.request?.query_string && typeof event.request.query_string === 'object') event.request.query_string = sanitize(event.request.query_string);
+    if (event.request?.fragment) event.request.fragment = '[REDACTED]';
+    if (typeof event.message === 'string') event.message = stripSensitiveText(event.message);
+    if (Array.isArray(event.exception?.values)) {
+      event.exception.values = event.exception.values.map((v) => (v && typeof v.value === 'string' ? { ...v, value: stripSensitiveText(v.value) } : v));
+    }
     if (event.request?.headers) {
       delete event.request.headers.authorization;
       delete event.request.headers.Authorization;
@@ -174,6 +174,8 @@ export function initErrorReporter() {
       // Não enviar eventos em desenvolvimento (evita poluir o projeto Sentry)
       enabled: !isDev,
       beforeSend,
+      // Breadcrumbs automáticos (navegação, fetch, console) passam pela mesma limpeza.
+      beforeBreadcrumb: (bc) => sanitizeBreadcrumb(bc),
       attachStacktrace: true,
     });
     enabled = true;

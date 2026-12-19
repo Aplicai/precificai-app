@@ -3,7 +3,9 @@
 // .specs/plans/ia-monta-receita.design.md
 //
 // Regras:
-//   - exige o JWT do usuário (auth.getUser; o gateway aceita a anon key);
+//   - exige o JWT do usuário (auth.getUser; o gateway aceita a anon key) e
+//     e-mail confirmado (senão 401 { error: 'unauthorized', motivo: 'confirmar_email' });
+//   - montar-receita: sem redução para conta nova (onboarding); ler-* com metade nas primeiras 24 h (_shared/cotaConta.ts);
 //   - para o Google vai SÓ o nome do produto, o nicho e a porção. Nunca
 //     nome, e-mail, telefone ou ID da pessoa (plano grátis do Gemini);
 //   - limite: 10 por conta por dia e 800 por dia no projeto inteiro
@@ -33,6 +35,7 @@
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+// (cota reduzida de conta nova não se aplica ao montar-receita: o onboarding precisa dela)
 
 const MAX_POR_CONTA = 10;
 const MAX_PROJETO = 800;
@@ -48,12 +51,12 @@ const NOME_NICHO: Record<string, string> = {
   petiscos: 'petiscos, porções de bar e espetinhos',
 };
 
+// localhost só quando ALLOW_LOCALHOST_CORS=1 (dev); em produção, só os domínios do app.
+const ALLOW_LOCALHOST = Deno.env.get('ALLOW_LOCALHOST_CORS') === '1';
 const ALLOWED_ORIGINS = new Set<string>([
   'https://app.precificaiapp.com',
   'https://precificaiapp.com',
-  'http://localhost:8081',
-  'http://localhost:8084',
-  'http://localhost:19006',
+  ...(ALLOW_LOCALHOST ? ['http://localhost:8081', 'http://localhost:8084', 'http://localhost:19006'] : []),
 ]);
 
 function corsHeaders(req?: Request): Record<string, string> {
@@ -165,6 +168,9 @@ serve(async (req) => {
   });
   const { data: u, error: uErr } = await admin.auth.getUser(jwt);
   if (uErr || !u?.user) return json({ ok: false, error: 'unauthorized' }, 401, req);
+  // Só e-mail confirmado gasta a cota de IA (auditoria 18/12; igual ao ler-cardapio).
+  // Login Google já vem confirmado.
+  if (!u.user.email_confirmed_at) return json({ ok: false, error: 'unauthorized', motivo: 'confirmar_email' }, 401, req);
 
   let corpo: Record<string, unknown> = {};
   try { corpo = await req.json(); } catch (_) { /* corpo vazio */ }
@@ -183,7 +189,7 @@ serve(async (req) => {
 
   // Conta antes de chamar o Google: primeiro a da pessoa; o projeto só conta
   // quem ainda tem cota (senão uma conta sozinha gastaria as 800 do dia).
-  const conta = await admin.rpc('montar_receita_reservar', { p_user_id: u.user.id, p_max: MAX_POR_CONTA });
+  const conta = await admin.rpc('montar_receita_reservar', { p_user_id: u.user.id, p_max: MAX_POR_CONTA /* onboarding acontece nas primeiras 24 h: sem redução aqui */ });
   if (conta.error) { console.error('[montar-receita] limite', conta.error.message); return json({ ok: false, error: 'erro' }, 500, req); }
   if (conta.data !== true) return json({ ok: false, error: 'limite' }, 429, req);
   const projeto = await admin.rpc('montar_receita_reservar', { p_user_id: PROJETO_ID, p_max: MAX_PROJETO });

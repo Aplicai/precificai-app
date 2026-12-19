@@ -119,9 +119,23 @@ export async function carregarPrecosConta(db, { estrito = false } = {}) {
   return mapa;
 }
 
+/** `motivo` do corpo de um erro do functions.invoke (FunctionsHttpError.context = Response). */
+async function motivoDoErro(erro) {
+  const ctx = erro?.context;
+  if (!ctx || typeof ctx !== 'object') return null;
+  try {
+    const resp = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
+    const corpo = typeof resp.json === 'function' ? await resp.json() : null;
+    return typeof corpo?.motivo === 'string' ? corpo.motivo : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * Chama a edge function com prazo. null = qualquer falha (o app segue com o nicho).
  * { desconhecido: true } = a IA não sabe o que é o produto (rodada 5, C10).
+ * { confirmarEmail: true } = conta sem e-mail confirmado (a função recusa).
  * descricao: o que vai no produto (do cardápio ou escrito pela pessoa).
  */
 export async function pedirReceitaIA(invocar, produto, nicho, descricao = null, { tentativas = 2, prazoMs = PRAZO_IA_MS } = {}) {
@@ -140,6 +154,9 @@ export async function pedirReceitaIA(invocar, produto, nicho, descricao = null, 
     } finally {
       clearTimeout(prazo);
     }
+    // 401 { motivo: 'confirmar_email' } (auditoria de segurança 18/12): a IA
+    // só atende conta com e-mail confirmado. Não adianta tentar de novo.
+    if (r && (r.data?.motivo === 'confirmar_email' || (await motivoDoErro(r.error)) === 'confirmar_email')) return { confirmarEmail: true };
     // Rede/prazo (null) ou erro do client (5xx, fetch): tenta mais uma vez.
     if (!r || r.error) continue;
     if (!r.data?.ok) return null;
@@ -248,6 +265,7 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
   let receita = acharReceita(nomeProduto, RECEITAS_SUGERIDAS, nichoDoProduto(nomeProduto));
   let parecida = false;
   let tipoIA = null; // 'base' | 'produto' | null (o que a IA disse; src/utils/tipoPedido.js)
+  let confirmarEmail = false; // a IA recusou: conta sem e-mail confirmado
   // Tour 8 (B06): "massa de brigadeiro" casava com a receita do Brigadeiro da
   // biblioteca (com granulado e forminha) e nem chamava a IA. Receita base de
   // certeza alta pede a receita à IA (que devolve tipo 'base', sem embalagem).
@@ -260,6 +278,8 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
     let ia = cacheIA.get(chave) || null;
     if (!ia) {
       ia = await pedirReceitaIA(invocar, String(nomeProduto || '').trim().slice(0, 80), ramo, descricao);
+      // Sem e-mail confirmado: segue sem a IA (lista da biblioteca/ramo) e a tela avisa.
+      if (ia?.confirmarEmail) { confirmarEmail = true; ia = null; }
       if (ia) cacheIA.set(chave, ia);
     }
     // A IA não sabe o que é: sem receita de outro ramo; a tela pede a descrição.
@@ -279,7 +299,7 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
     else receita = null;
   }
   const s = montarSugestao({ receita, nicho, ingredientesPorNicho: INGREDIENTES_POR_NICHO, embalagemPorNicho: EMBALAGEM_POR_NICHO, porcaoPorNicho: PORCAO_POR_NICHO, precosConta });
-  return { ...s, nicho, parecida: parecida ? receita.nome : null, conta: precosConta, tipo: tipoIA };
+  return { ...s, nicho, parecida: parecida ? receita.nome : null, conta: precosConta, tipo: tipoIA, ...(confirmarEmail ? { confirmarEmail: true } : {}) };
 }
 
 /**

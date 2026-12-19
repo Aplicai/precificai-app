@@ -7,15 +7,16 @@
  * na Home. Esse setup loga uma vez (por suite) e injeta o token no estado
  * persistido que o Playwright carrega em todos os contexts.
  *
- * Credenciais de teste vêm de TEST_EMAIL/TEST_PASSWORD ou caem no default
- * do ambiente de dev (teste@teste.com.br / 123456).
+ * Credenciais de teste vêm SÓ de TEST_EMAIL/TEST_PASSWORD (auditoria de
+ * segurança 18/12/2026: sem senha padrão no repositório). Sem elas, o
+ * playwright.config.js não roda nenhum spec e este setup não faz nada.
  */
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
-const TEST_EMAIL = process.env.TEST_EMAIL || 'teste@teste.com.br';
-const TEST_PASSWORD = process.env.TEST_PASSWORD || '123456';
+const TEST_EMAIL = process.env.TEST_EMAIL || '';
+const TEST_PASSWORD = process.env.TEST_PASSWORD || '';
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:8083';
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -30,6 +31,10 @@ function projectRefFromUrl(url) {
 }
 
 module.exports = async function globalSetup() {
+  if (!TEST_EMAIL || !TEST_PASSWORD) {
+    console.warn('[globalSetup] TEST_EMAIL/TEST_PASSWORD ausentes — testes e2e pulados.');
+    return;
+  }
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     console.warn('[globalSetup] EXPO_PUBLIC_SUPABASE_* ausentes — pulando login. Tests vão falhar.');
     return;

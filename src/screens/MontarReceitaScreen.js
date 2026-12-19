@@ -22,6 +22,7 @@ import { custoReceita, custoLinha, lerOutro, precoMedio, normTexto } from '../ut
 import { buscarSugestao, nomesConhecidos } from '../services/montarReceitaService';
 import { getDatabase } from '../database/database';
 import { supabase } from '../config/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import { trackEvent } from '../utils/marketing';
 
 // Sem os números do mês ainda: gastos médios (25% do que vende), só para o
@@ -71,6 +72,9 @@ export default function MontarReceitaScreen({ navigation, route }) {
   const [outro, setOutro] = useState(null);
   const [msg, setMsg] = useState(null);
   const [erroVer, setErroVer] = useState(false);
+  // A IA recusou (e-mail não confirmado): null | 'aviso' | 'enviando' | 'enviado' | 'erro'.
+  const [confirmar, setConfirmar] = useState(null);
+  const { user, resendConfirmation } = useAuth() || {};
   const primeiroRef = useRef(false);
 
   useEffect(() => {
@@ -83,6 +87,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
       const s = await buscarSugestao({ db, nomeProduto: nome, segmento: p.segmento, invocar });
       if (!vivo) return;
       setSug(s);
+      if (s.confirmarEmail) setConfirmar('aviso');
       setRende((r) => r || s.rende || 1);
       if (p.montada?.porcao) setSug((x) => ({ ...x, porcao: p.montada.porcao }));
       setCarregando(false);
@@ -202,6 +207,28 @@ export default function MontarReceitaScreen({ navigation, route }) {
                 <TouchableOpacity onPress={() => setOutro('')} style={styles.link} accessibilityRole="button"><Text style={styles.linkTexto}>+ Outro ingrediente</Text></TouchableOpacity>
               )}
               {msg ? <Text style={styles.msg} accessibilityLiveRegion="polite">{msg}</Text> : null}
+              {confirmar ? (
+                <View style={styles.msg} accessibilityLiveRegion="polite">
+                  <Text style={styles.confirmarTexto}>
+                    {confirmar === 'enviado'
+                      ? `Enviamos o link para ${user?.email || 'o seu e-mail'}. Confirme e abra esta tela de novo para a IA montar a receita.`
+                      : 'Confirme seu e-mail para usar a IA. Enquanto isso, monte com os ingredientes acima.'}
+                  </Text>
+                  {confirmar !== 'enviado' && user?.email && typeof resendConfirmation === 'function' ? (
+                    <TouchableOpacity
+                      style={styles.link}
+                      accessibilityRole="button"
+                      disabled={confirmar === 'enviando'}
+                      onPress={async () => {
+                        setConfirmar('enviando');
+                        try { await resendConfirmation(user.email); setConfirmar('enviado'); } catch (_) { setConfirmar('erro'); }
+                      }}
+                    >
+                      <Text style={styles.linkTexto}>{confirmar === 'enviando' ? 'Enviando...' : confirmar === 'erro' ? 'Não deu. Tentar de novo' : 'Reenviar e-mail de confirmação'}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
 
               <View style={styles.lista}>
                 <Text style={styles.listaTitulo}>NA SUA RECEITA ({n}) <Text style={styles.listaSub}>· quantidades da receita inteira</Text></Text>
@@ -304,6 +331,7 @@ const styles = StyleSheet.create({
   outroBotao: { backgroundColor: colors.primary, borderRadius: borderRadius.sm, paddingHorizontal: 16, justifyContent: 'center' },
   outroBotaoTexto: { color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.regular },
   msg: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.primary, backgroundColor: colors.surfaceTint, borderRadius: borderRadius.sm, padding: 10 },
+  confirmarTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.primary },
   lista: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, overflow: 'hidden' },
   listaTitulo: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.bold, color: colors.textSecondary, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4, letterSpacing: 0.3 },
   listaSub: { fontFamily: fontFamily.regular, letterSpacing: 0 },

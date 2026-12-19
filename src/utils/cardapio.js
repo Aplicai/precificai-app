@@ -557,7 +557,7 @@ export function pdfGrandeDemais(bytes) {
 export function mensagemErroCardapio(codigo, motivo) {
   if (motivo === 'confirmar_email') return 'Confirme seu e-mail para usar a leitura do cardápio. Enquanto isso, escreva o produto.';
   switch (codigo) {
-    case 'limite': return 'Você já leu 5 cardápios hoje. Tente amanhã ou escreva o produto.';
+    case 'limite': return 'A leitura de cardápios chegou ao limite de hoje. Tente amanhã ou escreva o produto.';
     case 'arquivo': return 'Arquivo muito grande ou formato não aceito.';
     case 'pdf_grande': return 'Esse PDF passa de 4 MB, mande uma foto do cardápio ou um PDF menor.';
     case 'permissao': return 'O app não tem acesso à câmera ou às fotos. Libere nas configurações do celular.';
