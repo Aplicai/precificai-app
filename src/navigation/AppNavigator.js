@@ -17,7 +17,7 @@ import FinanceiroPendenteBanner from '../components/FinanceiroPendenteBanner';
 import AcessoAviso from '../components/AcessoAviso';
 import { ComemoracaoProdutoHost } from '../components/ComemoracaoProduto';
 import AvisoMargemHost from '../components/AvisoMargemHost';
-import { getFinanceiroStatusRecente, assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import { getFinanceiroStatusRecente, assinarStatusFinanceiro, financeiroPendenteAgora } from '../utils/financeiroStatus';
 import { getSetupStatus } from '../utils/setupStatus';
 import { determineInitialRoute, determineInitialRouteSafe, reiniciarEntradaConferida } from '../utils/initialRoute';
 import { useAuth } from '../contexts/AuthContext';
@@ -559,9 +559,14 @@ function MainTabs({ route, navigation: rootNavigation }) {
   const savedTab = route.params?.initialTab;
   const { user: userTabs } = useAuth() || {};
   const userIdTabs = userTabs?.id || null;
-  const [finPendente, setFinPendente] = useState(false);
+  // Rodada 19: começa do último status publicado (o mesmo da linha do Financeiro no Mais).
+  const [finPendente, setFinPendente] = useState(financeiroPendenteAgora);
   // Badge do 'Mais' segue o mesmo broadcast do banner (sem esperar o throttle de 5s).
-  useEffect(() => assinarStatusFinanceiro(st => setFinPendente(!st.completo)), []);
+  useEffect(() => {
+    const sair = assinarStatusFinanceiro(st => setFinPendente(!st.completo));
+    setFinPendente(financeiroPendenteAgora());
+    return sair;
+  }, []);
   const { isDesktop, width } = useResponsiveLayout();
   // Sessão 28 — em telas estreitas (≤360pt) "Ferramentas" e "Embalagens" truncavam.
   // Encolher fonte e padding mantém label legível sem clip.

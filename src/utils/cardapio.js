@@ -420,15 +420,23 @@ const CABECA_COMPONENTE = new Set(['massa', 'molho', 'recheio', 'creme', 'calda'
 const SINONIMOS = [
   ['hamburguer', 'burguer', 'burger', 'burgue', 'lanche', 'sanduiche', 'sanduba', 'smash', 'xburguer', 'xbacon', 'xsalada', 'xtudo'],
   ['pizza', 'pizzas', 'calzone', 'brotinho'],
-  ['massa', 'macarrao', 'espaguete', 'lasanha', 'nhoque', 'talharim', 'penne', 'fettuccine', 'ravioli', 'capeletti'],
 ];
 const GRUPO = new Map();
 for (const g of SINONIMOS) for (const w of g) GRUPO.set(w, g);
+// Tour 18 (rodada 19): "Massa de lasanha · vai em 4 itens" contava nhoque,
+// espaguete e ravioli — lasanha estava num grupo de sinônimos com as outras
+// massas. Os tipos de massa NÃO são sinônimos entre si: só a palavra geral
+// ("massa") vale por qualquer um deles; "lasanha" só vale por "lasanha".
+const TIPOS_DE = new Map([
+  ['massa', ['macarrao', 'espaguete', 'lasanha', 'nhoque', 'talharim', 'penne', 'fettuccine', 'ravioli', 'capeletti']],
+]);
 
 function temPalavra(ws, w) {
   if (ws.has(w)) return true;
   const g = GRUPO.get(w);
-  return !!g && g.some((x) => ws.has(x));
+  if (g && g.some((x) => ws.has(x))) return true;
+  const tipos = TIPOS_DE.get(w);
+  return !!tipos && tipos.some((x) => ws.has(x));
 }
 
 // Molho/maionese sem pista no texto: vai nos lanches; sem lanche, nas

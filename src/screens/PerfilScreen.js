@@ -80,6 +80,10 @@ function NegocioSetup({ navigation }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
   const carregou = useRef(false);
+  // Rodada 19 (tour 18): id do perfil lido ao abrir; o Continuar grava direto
+  // (sem reler), uma ida a menos ao servidor — logo depois de reconectar cada
+  // ida podia levar segundos.
+  const perfilIdRef = useRef(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -90,6 +94,7 @@ function NegocioSetup({ navigation }) {
         try {
           const db = await getDatabase();
           const row = await db.getFirstAsync('SELECT * FROM perfil LIMIT 1');
+          if (row && row.id != null) perfilIdRef.current = row.id;
           if (!vivo || !row) return;
           if (row.nome_negocio) setNome(String(row.nome_negocio));
           if (row.telefone) setTel(telefoneParaExibir(row.telefone));
@@ -120,7 +125,7 @@ function NegocioSetup({ navigation }) {
       const nomeNeg = nome.trim();
       const telefone = telDigitos ? formatarTelefoneBR(tel) : '';
       // Tour 12: leitura com erro (null) não pode virar um 2º perfil (INSERT).
-      const existing = await firstOrThrow(db, 'SELECT id FROM perfil LIMIT 1');
+      const existing = perfilIdRef.current != null ? { id: perfilIdRef.current } : await firstOrThrow(db, 'SELECT id FROM perfil LIMIT 1');
       if (existing) {
         await db.runAsync('UPDATE perfil SET nome_negocio = ?, telefone = ? WHERE id = ?', [nomeNeg, telefone, existing.id]);
       } else {

@@ -26,12 +26,12 @@
  *        onVoltar={() => ...} onFazerProximo={() => ...} />
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, Animated, Easing, Platform } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, StyleSheet, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
 import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
-import { textosComemoracaoProduto, pedidoNaTela } from '../utils/comemoracaoProduto';
+import { textosComemoracaoProduto, pedidoNaTela, layoutCobreAJanela, PRAZO_LAYOUT_COMEMORACAO_MS } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
@@ -124,14 +124,31 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
   const insets = useSafeAreaInsets();
   const t = textosComemoracaoProduto({ numero, produto });
   const entrada = useRef(new Animated.Value(0)).current;
+  const { height: alturaJanela } = useWindowDimensions();
+  // Tour 18 (rodada 19): fundo opaco desde o 1º quadro e conteúdo invisível
+  // até a medida cobrir a janela (ver layoutCobreAJanela).
+  const [medido, setMedido] = useState(false);
+  const prazoRef = useRef(null);
   useEffect(() => {
-    if (!visible) { entrada.setValue(0); return; }
+    if (!visible) { entrada.setValue(0); setMedido(false); return; }
     Animated.spring(entrada, { toValue: 1, friction: 6, tension: 60, useNativeDriver: USA_DRIVER_NATIVO }).start();
   }, [visible, entrada]);
+  useEffect(() => () => { if (prazoRef.current) clearTimeout(prazoRef.current); }, []);
+  const aoMedir = (ev) => {
+    if (medido) return;
+    const h = ev?.nativeEvent?.layout?.height;
+    if (layoutCobreAJanela(h, alturaJanela)) {
+      if (prazoRef.current) { clearTimeout(prazoRef.current); prazoRef.current = null; }
+      setMedido(true);
+    } else if (!prazoRef.current) {
+      prazoRef.current = setTimeout(() => { prazoRef.current = null; setMedido(true); }, PRAZO_LAYOUT_COMEMORACAO_MS);
+    }
+  };
 
   return (
     <Modal visible={!!visible} animationType={semFade ? 'none' : 'fade'} onRequestClose={onVoltar} statusBarTranslucent>
-      <View style={[styles.tela, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}>
+      <View style={styles.fundo} onLayout={aoMedir}>
+      <View style={[styles.tela, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg, opacity: medido ? 1 : 0 }]}>
         <Confete ativo={!!visible} />
         <View style={styles.meio}>
           <Animated.View style={[styles.icones, { transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }], opacity: entrada }]}>
@@ -179,6 +196,7 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
             </TouchableOpacity>
           ) : null}
         </View>
+      </View>
       </View>
     </Modal>
   );
@@ -255,6 +273,7 @@ export function ComemoracaoProdutoHost({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  fundo: { flex: 1, backgroundColor: colors.background },
   tela: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.lg },
   meio: { flex: 1, justifyContent: 'center', alignItems: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' },
   icones: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },

@@ -261,7 +261,9 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
   // Ramo de verdade (ou null): só ele vai para a IA e escolhe a embalagem.
   const ramo = nichoDoProduto(nomeProduto) || nichoDoSegmento(segmento) || nichoDoSegmento(nomeProduto);
   const nicho = ramo || 'geral'; // lista de reserva quando nada responde (sem ramo: itens básicos)
-  const precosConta = db ? await carregarPrecosConta(db) : new Map();
+  // Rodada 19 (tour 18, "O que vai no X?" em 4,2 s): os preços da conta (2
+  // leituras) saem junto com a IA em vez de antes dela.
+  const precosContaP = db ? carregarPrecosConta(db).catch(() => new Map()) : Promise.resolve(new Map());
   let receita = acharReceita(nomeProduto, RECEITAS_SUGERIDAS, nichoDoProduto(nomeProduto));
   let parecida = false;
   let tipoIA = null; // 'base' | 'produto' | null (o que a IA disse; src/utils/tipoPedido.js)
@@ -284,6 +286,7 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
     }
     // A IA não sabe o que é: sem receita de outro ramo; a tela pede a descrição.
     if (ia?.desconhecido) {
+      const precosConta = await precosContaP;
       return { fonte: 'desconhecido', desconhecido: true, porcao: (PORCAO_POR_NICHO[nicho] || [['unidade', 'unidades']])[0], rende: 1, itens: [], nicho, parecida: null, conta: precosConta, tipo: null };
     }
     if (ia) {
@@ -298,6 +301,7 @@ export async function buscarSugestao({ db, nomeProduto, segmento, invocar, descr
     else if (receita && (!receita.nicho || receita.nicho === nicho)) parecida = true;
     else receita = null;
   }
+  const precosConta = await precosContaP;
   const s = montarSugestao({ receita, nicho, ingredientesPorNicho: INGREDIENTES_POR_NICHO, embalagemPorNicho: EMBALAGEM_POR_NICHO, porcaoPorNicho: PORCAO_POR_NICHO, precosConta });
   return { ...s, nicho, parecida: parecida ? receita.nome : null, conta: precosConta, tipo: tipoIA, ...(confirmarEmail ? { confirmarEmail: true } : {}) };
 }

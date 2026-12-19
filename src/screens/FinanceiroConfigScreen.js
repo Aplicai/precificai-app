@@ -92,6 +92,20 @@ const pctCurto = (v) => {
 
 const ehTaxaCartao = (s) => /maquin|cart[aã]o|cr[eé]dito|d[eé]bito/i.test(String(s || ''));
 
+// Tour 18 (rodada 19): "Nome da conta" (Adicionar outra conta) sem borda de
+// foco. Mesmo destaque do InputField (borda primária enquanto em foco).
+function CampoAdicionar({ style, onFocus, onBlur, ...rest }) {
+  const [foco, setFoco] = useState(false);
+  return (
+    <TextInput
+      {...rest}
+      style={[style, foco && s.addInputFoco]}
+      onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
+      onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
+    />
+  );
+}
+
 export default function FinanceiroConfigScreen() {
   const { isDesktop } = useResponsiveLayout();
   const isFocused = useIsFocused();
@@ -1283,7 +1297,7 @@ export default function FinanceiroConfigScreen() {
 
         {mostrarNovaFixa ? (
           <View style={s.addRow}>
-            <TextInput
+            <CampoAdicionar
               style={[s.addInput, { flex: 1 }]}
               value={novaFixa.descricao}
               onChangeText={(v) => setNovaFixa(prev => ({ ...prev, descricao: v }))}
@@ -1400,7 +1414,7 @@ export default function FinanceiroConfigScreen() {
         </View>
         {mostrarNovaVariavel ? (
           <View style={s.addRow}>
-            <TextInput
+            <CampoAdicionar
               style={[s.addInput, { flex: 1 }]}
               value={novaVariavel.descricao}
               onChangeText={(v) => setNovaVariavel(prev => ({ ...prev, descricao: v }))}
@@ -1549,7 +1563,7 @@ export default function FinanceiroConfigScreen() {
 
         {/* Add inline */}
         <View style={s.addRow}>
-          <TextInput
+          <CampoAdicionar
             style={[s.addInput, { flex: 1 }]}
             value={novaVariavel.descricao}
             onChangeText={(v) => setNovaVariavel(prev => ({ ...prev, descricao: v }))}
@@ -3043,6 +3057,7 @@ const s = StyleSheet.create({
     fontFamily: fontFamily.regular, fontSize: fonts.small,
     color: colors.text,
   },
+  addInputFoco: { borderColor: colors.primary },
   addValueBtn: {
     height: 40,
     backgroundColor: colors.inputBg,

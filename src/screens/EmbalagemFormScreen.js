@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ScrollView, View, StyleSheet, TouchableOpacity, Text, Alert, Modal, TextInput, Platform, ActivityIndicator } from 'react-native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
+import { getCategoriasPadraoDaEmbalagem } from '../services/embalagemPadrao';
 import InputField from '../components/InputField';
 import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -234,6 +235,14 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 
   async function carregarItem() {
     const db = await getDatabase();
+    // Rodada 19 (tour 18: 1ª abertura >3 s em "Abrindo a embalagem…"): a
+    // embalagem e as categorias-padrão (balcão e delivery) eram 3 idas ao
+    // servidor em fila, com um import dinâmico no meio. Agora saem juntas.
+    const padroesP = Promise.all([
+      getCategoriasPadraoDaEmbalagem(db, editId, 'balcao'),
+      getCategoriasPadraoDaEmbalagem(db, editId, 'delivery'),
+    ]);
+    padroesP.catch(() => {});
     const item = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [editId]);
     if (item) {
       const carregado = {
@@ -249,11 +258,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       // APP-36 — carrega categorias para as quais esta embalagem é padrão,
       // por canal (balcão e delivery são independentes).
       try {
-        const { getCategoriasPadraoDaEmbalagem } = await import('../services/embalagemPadrao');
-        const [padroesBalcao, padroesDelivery] = await Promise.all([
-          getCategoriasPadraoDaEmbalagem(db, editId, 'balcao'),
-          getCategoriasPadraoDaEmbalagem(db, editId, 'delivery'),
-        ]);
+        const [padroesBalcao, padroesDelivery] = await padroesP;
         setCategoriasPadraoSel(padroesBalcao);
         setCategoriasPadraoSelDelivery(padroesDelivery);
       } catch (_) { /* defensivo */ }
@@ -261,8 +266,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       // Ler com o id da embalagem mostrava (e deixava apagar) o histórico de um
       // insumo qualquer por colisão de id. Não há histórico de embalagem no schema.
       setHistoricoPrecos([]);
-      // Marca como carregado após setar o form para evitar auto-save imediato
-      setTimeout(() => setLoaded(true), 100);
+      // Carregado no mesmo lote do form: o autosave compara com formSalvoRef
+      // (G10) e não grava ao abrir. Rodada 19: sem os 100 ms extras.
+      setLoaded(true);
     } else {
       setLoaded(true);
     }

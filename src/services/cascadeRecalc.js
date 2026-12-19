@@ -385,11 +385,14 @@ async function _sincronizarCustosPreparos(db) {
  * levam `_custoSincronizado: true` (custo 0 aí é real, não "ainda não carregou").
  * Se a sincronização falhar, devolve `rows` como veio — nunca derruba a tela.
  */
-export async function aplicarCustosPreparos(db, rows) {
+// `custosEmAndamento` (opcional): sincronizarCustosPreparos(db) já iniciado
+// junto com a leitura das linhas (rodada 19: abrir um produto esperava a
+// lista e SÓ DEPOIS as 6 leituras da sincronização).
+export async function aplicarCustosPreparos(db, rows, custosEmAndamento) {
   // Leitura que falhou (marcada pelo wrapper) volta intacta — a tela precisa ver a marca.
   if (!Array.isArray(rows) || rows.length === 0 || isErrorResult(rows)) return rows;
   try {
-    const custos = await sincronizarCustosPreparos(db);
+    const custos = await (custosEmAndamento || sincronizarCustosPreparos(db));
     if (!custos) return rows;
     return rows.map(r => {
       const c = custos.get(r.id);

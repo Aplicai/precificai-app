@@ -9,7 +9,7 @@ import useListDensity from '../hooks/useListDensity';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePlan from '../hooks/usePlan';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../config/plans';
-import { assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import { assinarStatusFinanceiro, financeiroPendenteAgora } from '../utils/financeiroStatus';
 import { NOTIFICACOES_PUSH_PRONTAS } from './NotificacoesScreen';
 
 /**
@@ -178,8 +178,13 @@ export default function MaisScreen({ navigation }) {
   // Sessão 28.6 — densidade aplicada em cards e títulos
   const { isCompact } = useListDensity();
   // Rodada 4 (C05): o ponto vermelho da aba Mais aponta para o Financeiro.
-  const [finPendente, setFinPendente] = useState(false);
-  useEffect(() => assinarStatusFinanceiro((st) => setFinPendente(!st.completo)), []);
+  // Rodada 19: começa do último status publicado (o mesmo do ponto da aba).
+  const [finPendente, setFinPendente] = useState(financeiroPendenteAgora);
+  useEffect(() => {
+    const sair = assinarStatusFinanceiro((st) => setFinPendente(!st.completo));
+    setFinPendente(financeiroPendenteAgora()); // publicado entre o render e a assinatura
+    return sair;
+  }, []);
   // Área 9 — esconder itens marcados como desktopOnly quando em mobile
   const { isDesktop } = useResponsiveLayout();
   // Planos: itens pagos levam a tag "PRO" mas ABREM normalmente — a tela mostra

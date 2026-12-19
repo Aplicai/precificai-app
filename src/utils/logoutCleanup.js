@@ -33,6 +33,8 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   'precificai_last_mais_screen',
   // Tour 14: última Home boa (cache offline). Já é por conta; sai junto.
   'home_ultima_carga_v1',
+  // Tour 18 (rodada 19): última lista de Produtos boa (cache offline, por conta).
+  'produtos_ultima_carga_v1',
 ]);
 
 /**
@@ -44,11 +46,15 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
  *   resetDatabase?: Function,
  *   clearQueryCache?: Function,
  *   clearFeaturesCache?: Function,
+ *   clearStatusFinanceiro?: Function,
  * }} deps
  */
 export async function clearLocalAccountData(deps = {}) {
-  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache } = deps;
+  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro } = deps;
   try { resetDatabase?.(); } catch {}
+  // Rodada 19: o ponto do Mais começa do último status publicado — o da conta
+  // que saiu não vale para a próxima.
+  try { clearStatusFinanceiro?.(); } catch {}
   try { clearQueryCache?.(); } catch {}
   try { clearFeaturesCache?.(); } catch {}
   if (!storage) return;

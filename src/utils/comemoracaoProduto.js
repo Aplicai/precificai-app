@@ -65,3 +65,19 @@ export function pedidoNaTela(atual, pedido) {
   if (atual && Number(atual.numero) === Number(pedido.numero)) return atual;
   return pedido;
 }
+
+/**
+ * Tour 18 (rodada 19): no Android o 1º quadro do Modal sai com o tamanho
+ * errado (conteúdo deslocado, a tela de trás aparecendo). O conteúdo fica
+ * invisível até a medida cobrir a janela (tolerância de 10%, barras do
+ * sistema); se a medida nunca bater, o componente mostra mesmo assim
+ * depois de um prazo curto.
+ */
+export const PRAZO_LAYOUT_COMEMORACAO_MS = 150;
+export function layoutCobreAJanela(alturaLayout, alturaJanela) {
+  const a = Number(alturaLayout);
+  const j = Number(alturaJanela);
+  if (!(a > 0)) return false;
+  if (!(j > 0)) return true; // sem a janela para comparar: mostra
+  return a >= j * 0.9;
+}

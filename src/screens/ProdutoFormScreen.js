@@ -6,6 +6,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
 import { serializarSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar } from '../utils/gravacaoSegura';
+import { chaveComposicaoProduto, mudancasPendentesProduto, regravarComposicaoProduto } from '../utils/composicaoProduto';
 import Skeleton from '../components/Skeleton';
 import CargaErroBanner from '../components/CargaErroBanner';
 import InputField from '../components/InputField';
@@ -30,7 +31,7 @@ import { t } from '../i18n/pt-BR';
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
 import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
-import { aplicarCustosPreparos } from '../services/cascadeRecalc';
+import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
 import { calcularPrecoBalcao, precoBalcaoNoCentavo } from '../utils/precificacao';
 import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
@@ -77,6 +78,12 @@ export function cargaProdutoEmParalelo(db, editId, prodHistId) {
 // escala da fonte do sistema limitada como nos campos de quantidade (rodada 17)
 // e a fonte diminuindo se ainda não couber.
 export const CELULA_UMA_LINHA = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7, maxFontSizeMultiplier: ESCALA_MAX_QTD };
+// Tour 18 (rodada 19): com a fonte máxima o título da coluna quebrava no meio
+// da palavra ("Ingredient/e") e o custo encolhia demais ("R$ 444,42" a 70%).
+// Título: uma linha, escala limitada. Custo: encolhe no máximo até 85% (a
+// coluna ficou mais larga para caber).
+export const CABECALHO_UMA_LINHA = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8, maxFontSizeMultiplier: ESCALA_MAX_QTD };
+export const CUSTO_UMA_LINHA = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.85, maxFontSizeMultiplier: ESCALA_MAX_QTD };
 
 const UNIDADES_TEMPO = [
   { label: 'Minutos', value: 'Minutos' },
@@ -408,6 +415,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const scrollRef = useRef(null);
   const formRef = useRef(form);
   formRef.current = form;
+  // Rodada 19: o autosave também grava a composição (lê o estado mais recente).
+  const composicaoRef = useRef({ ingredientes: [], preparos: [], embalagens: [] });
+  composicaoRef.current = { ingredientes, preparos: produtoPreparos, embalagens: produtoEmbalagens };
   const allowExit = useRef(false);
   const pendingNavAction = useRef(null);
   // Falha ao CARREGAR (null | 'composicao' | 'registro', ver utils/gravacaoSegura).
@@ -479,12 +489,26 @@ export default function ProdutoFormScreen({ route, navigation }) {
     return unsubscribe;
   }, [navigation]);
 
+  // O listener abaixo é registrado uma vez: chama o autosave do render ATUAL
+  // (o do 1º render leria delivery/embalagens antigos).
+  const autoSaveRef = useRef(null);
+  autoSaveRef.current = autoSave;
+
   // Intercepta saída para validar campos
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
       if (allowExit.current) return;
-      // In edit mode, auto-save handles persistence — always allow exit
-      if (editId) return;
+      // In edit mode, auto-save handles persistence — always allow exit.
+      // Rodada 19: sair antes do debounce (600 ms) perdia a última mudança;
+      // grava agora (fila do produto, lê os refs) em vez de cancelar.
+      if (editId) {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+          if (autoSaveRef.current) autoSaveRef.current();
+        }
+        return;
+      }
 
       const f = formRef.current;
       // Se o form está totalmente vazio (novo sem preencher nada), deixa sair
@@ -505,29 +529,36 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // Tour 12 (L02/D09b/E01): a 1ª passada depois de carregar só guarda a base
   // (o que veio do banco); grava apenas quando os valores mudam de verdade.
   const baseAutosaveRef = useRef(null);
-  useEffect(() => { if (!loaded) baseAutosaveRef.current = null; }, [loaded, editId]);
+  // Rodada 19 (tour 18): a composição (Qtd dos insumos, receitas base e
+  // embalagens) entra no autosave como na receita base — antes só a linha do
+  // produto era gravada e mudar a Qtd e voltar perdia a mudança em silêncio.
+  const baseComposicaoRef = useRef(null);
+  useEffect(() => { if (!loaded) { baseAutosaveRef.current = null; baseComposicaoRef.current = null; } }, [loaded, editId]);
   useEffect(() => {
     if (!editId || !loaded || somenteLeitura) return;
 
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
 
     if (baseAutosaveRef.current == null) {
       try { baseAutosaveRef.current = chaveDeGravacao(paramsDoAutosave()); } catch (_) { baseAutosaveRef.current = null; }
+      baseComposicaoRef.current = chaveComposicaoProduto(composicaoRef.current);
       if (baseAutosaveRef.current != null) return;
     }
     try {
-      if (!deveAutoSalvar(baseAutosaveRef.current, chaveDeGravacao(paramsDoAutosave()))) return;
+      const pend = pendentesDoAutosave();
+      if (!pend.registro && !pend.composicao) return;
     } catch (_) { /* sem como comparar: segue e grava */ }
 
     setSaveStatus(null);
     saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
       autoSave();
     }, 600);
 
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [form, loaded, deliveryOn, embalagensDelivery, somenteLeitura]);
+  }, [form, loaded, deliveryOn, embalagensDelivery, ingredientes, produtoPreparos, produtoEmbalagens, somenteLeitura]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -596,6 +627,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
     // Junto com as listas (antes esperava por elas).
     const dcP = Promise.resolve().then(() => db.getAllAsync('SELECT id FROM delivery_config WHERE ativo = 1'));
     dcP.catch(() => {});
+    // Rodada 19 (tour 18, 1ª abertura 2,08 s): a sincronização do custo das
+    // receitas base (6 leituras) começava só depois das listas; agora junto.
+    const custosP = Promise.resolve().then(() => sincronizarCustosPreparos(db));
+    custosP.catch(() => {});
     try {
       const [mpList, prepList, embList] = await Promise.all([
         db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome'),
@@ -604,7 +639,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       ]);
       setMateriasPrimas(mpList);
       // Custo das receitas base refeito dos preços atuais (o gravado pode estar velho).
-      setPreparosList(await aplicarCustosPreparos(db, prepList));
+      setPreparosList(await aplicarCustosPreparos(db, prepList, custosP));
       setEmbalagensList(embList);
     } catch (e) {
       console.warn('[ProdutoForm.loadAuxData.listas]', e);
@@ -745,8 +780,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
         if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.loadHistorico]', e);
       }
 
-      // Marca como carregado após setar o form para evitar auto-save imediato
-      setTimeout(() => setLoaded(true), 100);
+      // Marca como carregado depois de setar o form e a composição (mesmo lote
+      // de render). O autosave não grava ao abrir: a 1ª passada só guarda a
+      // base (baseAutosaveRef/baseComposicaoRef). Rodada 19: sem os 100 ms extras.
+      setLoaded(true);
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.loadProduto]', e);
       // Garantia absoluta: mesmo em erro, libera a tela para o usuário ver o estado vazio em vez de tela branca
@@ -1121,6 +1158,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
     ];
   }
 
+  // O que falta gravar: a linha do produto e/ou a composição.
+  function pendentesDoAutosave() {
+    return mudancasPendentesProduto({
+      baseRegistro: baseAutosaveRef.current,
+      registro: chaveDeGravacao(paramsDoAutosave()),
+      baseComposicao: baseComposicaoRef.current,
+      composicao: chaveComposicaoProduto(composicaoRef.current),
+      podeComposicao: podeGravarComposicao(erroCargaRef.current),
+    });
+  }
+
   async function autoSaveImpl() {
     if (savingRef.current) return;
     if (!podeGravarRegistro(erroCargaRef.current)) return;
@@ -1129,11 +1177,36 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
     const params = paramsDoAutosave();
     const chave = chaveDeGravacao(params);
-    if (!deveAutoSalvar(baseAutosaveRef.current, chave)) return;
+    const composicao = composicaoRef.current;
+    const chaveComp = chaveComposicaoProduto(composicao);
+    const pend = mudancasPendentesProduto({
+      baseRegistro: baseAutosaveRef.current, registro: chave,
+      baseComposicao: baseComposicaoRef.current, composicao: chaveComp,
+      podeComposicao: podeGravarComposicao(erroCargaRef.current),
+    });
+    if (!pend.registro && !pend.composicao) return;
 
     setSaveStatus('saving');
     try {
       const db = await getDatabase();
+      if (pend.composicao) {
+        // Insere as novas, apaga as antigas; falha → a anterior fica (e lança).
+        await regravarComposicaoProduto(db, editId, composicao);
+        if (chaveComp != null) baseComposicaoRef.current = chaveComp;
+        // Combos que usam o produto e as listas leem o custo novo.
+        try {
+          const { recalcularTodosCombos } = await import('../services/cascadeRecalc');
+          await recalcularTodosCombos(db);
+        } catch (e) { if (typeof console !== 'undefined') console.warn('[ProdutoForm.autoSave.cascade]', e); }
+        try {
+          const { clearQueryCache } = await import('../database/supabaseDb');
+          clearQueryCache?.();
+          const { notifyDataChanged } = await import('../utils/dataSync');
+          notifyDataChanged('produtos');
+          notifyDataChanged('delivery_combos');
+        } catch (_) {}
+      }
+      if (!pend.registro) { setSaveStatus('saved'); return; }
       await db.runAsync(
         `UPDATE produtos SET nome=?, categoria_id=?, rendimento_total=?, unidade_rendimento=?, rendimento_unidades=?,
          tempo_preparo=?, preco_venda=?, margem_lucro_produto=?, validade_dias=?,
@@ -1237,43 +1310,15 @@ export default function ProdutoFormScreen({ route, navigation }) {
         // rowsOrThrow: leitura que falha vinha como `[]` ("nenhuma linha antiga")
         // → inseria a composição nova SEM apagar a antiga = composição dobrada.
         // Agora a falha cai no catch externo ANTES de qualquer INSERT.
-        const oldIngIds = rowsOrThrow(await db.getAllAsync('SELECT id FROM produto_ingredientes WHERE produto_id = ?', [editId])).map(r => r.id);
-        const oldPrepIds = rowsOrThrow(await db.getAllAsync('SELECT id FROM produto_preparos WHERE produto_id = ?', [editId])).map(r => r.id);
-        const oldEmbIds = rowsOrThrow(await db.getAllAsync('SELECT id FROM produto_embalagens WHERE produto_id = ?', [editId])).map(r => r.id);
-
-        const newIngIds = [];
-        const newPrepIds = [];
-        const newEmbIds = [];
+        // (utils/composicaoProduto: o mesmo caminho do autosave.)
         try {
-          for (const ing of ingredientes) {
-            const r = await db.runAsync('INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)',
-              [editId, ing.materia_prima_id, ing.quantidade_utilizada]);
-            if (r?.lastInsertRowId != null) newIngIds.push(r.lastInsertRowId);
-          }
-          for (const pp of produtoPreparos) {
-            const r = await db.runAsync('INSERT INTO produto_preparos (produto_id, preparo_id, quantidade_utilizada) VALUES (?,?,?)',
-              [editId, pp.preparo_id, pp.quantidade_utilizada]);
-            if (r?.lastInsertRowId != null) newPrepIds.push(r.lastInsertRowId);
-          }
-          for (const pe of produtoEmbalagens) {
-            const r = await db.runAsync('INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)',
-              [editId, pe.embalagem_id, pe.quantidade_utilizada]);
-            if (r?.lastInsertRowId != null) newEmbIds.push(r.lastInsertRowId);
-          }
+          await regravarComposicaoProduto(db, editId, { ingredientes, preparos: produtoPreparos, embalagens: produtoEmbalagens });
         } catch (insertErr) {
-          // Rollback: apaga só as linhas recém-inseridas, deixa as ANTIGAS intactas.
-          for (const id of newIngIds) { try { await db.runAsync('DELETE FROM produto_ingredientes WHERE id = ?', [id]); } catch (_) {} }
-          for (const id of newPrepIds) { try { await db.runAsync('DELETE FROM produto_preparos WHERE id = ?', [id]); } catch (_) {} }
-          for (const id of newEmbIds) { try { await db.runAsync('DELETE FROM produto_embalagens WHERE id = ?', [id]); } catch (_) {} }
           allowExit.current = false;
           if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.salvar.rollback]', insertErr);
           Alert.alert('Não foi possível salvar', 'Sua receita anterior foi mantida. Tente de novo.');
           return; // NÃO navega
         }
-        // Todos os inserts OK → apaga as linhas ANTIGAS uma a uma.
-        for (const id of oldIngIds) { try { await db.runAsync('DELETE FROM produto_ingredientes WHERE id = ?', [id]); } catch (_) {} }
-        for (const id of oldPrepIds) { try { await db.runAsync('DELETE FROM produto_preparos WHERE id = ?', [id]); } catch (_) {} }
-        for (const id of oldEmbIds) { try { await db.runAsync('DELETE FROM produto_embalagens WHERE id = ?', [id]); } catch (_) {} }
       } else {
         const result = await db.runAsync(
           `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
@@ -1645,7 +1690,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {ingredientes.length > 0 && (
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, styles.colNome]}>Ingrediente</Text>
+                <Text style={[styles.tableHeaderText, styles.colNome]} {...CABECALHO_UMA_LINHA}>Ingrediente</Text>
                 <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Qtd</Text>
                 <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Un</Text>
                 <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]} {...CELULA_UMA_LINHA}>Custo</Text>
@@ -1683,7 +1728,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     accessibilityRole="button"
                     accessibilityLabel={`Editar preço de ${ing.mp_nome}`}
                   >
-                    <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CELULA_UMA_LINHA}>{formatCurrency(custoIng(ing))}</Text>
+                    <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CUSTO_UMA_LINHA}>{formatCurrency(custoIng(ing))}</Text>
                     <Icon name="edit-2" size={11} color={colors.primary} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => removerItemReceita('ingrediente', idx, ing.mp_nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || 'ingrediente'} da receita`}>
@@ -1763,7 +1808,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {produtoPreparos.length > 0 && (
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, styles.colNome]}>Receita base</Text>
+                <Text style={[styles.tableHeaderText, styles.colNome]} {...CABECALHO_UMA_LINHA}>Receita base</Text>
                 <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Qtd</Text>
                 <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Un</Text>
                 <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]} {...CELULA_UMA_LINHA}>Custo</Text>
@@ -1794,7 +1839,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       accessibilityRole="button"
                       accessibilityLabel="Editar custo da receita base"
                     >
-                      <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CELULA_UMA_LINHA}>{formatCurrency(custoPreparo(pp))}</Text>
+                      <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CUSTO_UMA_LINHA}>{formatCurrency(custoPreparo(pp))}</Text>
                       <Icon name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
@@ -1861,7 +1906,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {produtoEmbalagens.length > 0 && (
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, { flex: 2.5 }]}>Embalagem</Text>
+                <Text style={[styles.tableHeaderText, { flex: 2.5 }]} {...CABECALHO_UMA_LINHA}>Embalagem</Text>
                 <Text style={[styles.tableHeaderText, { flex: 1, textAlign: 'center' }]}>Qtd</Text>
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: 'right' }]}>Custo</Text>
                 <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
@@ -1883,7 +1928,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       onChange={(n) => updateQuantidade('embalagem', idx, n)}
                       accessibilityLabel="Quantidade"
                     />
-                    <Text style={[styles.tableCellCusto, { flex: 1.2, textAlign: 'right' }]} {...CELULA_UMA_LINHA}>{formatCurrency(custo)}</Text>
+                    <Text style={[styles.tableCellCusto, { flex: 1.2, textAlign: 'right' }]} {...CUSTO_UMA_LINHA}>{formatCurrency(custo)}</Text>
                     <TouchableOpacity onPress={() => removerItemReceita('embalagem', idx, pe.em_nome || em?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pe.em_nome || em?.nome || 'embalagem'} da receita`}>
                       <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
@@ -2783,16 +2828,18 @@ const styles = StyleSheet.create({
   // linha (CELULA_UMA_LINHA: a fonte diminui para caber), Un mais larga e
   // respiro antes do custo.
   colUn: { width: 28, flex: 0 },
-  colCusto: { width: 80, flex: 0, marginLeft: 2 },
+  colCusto: { width: 92, flex: 0, marginLeft: 2 },
   custoTexto: { flexShrink: 1, textAlign: 'right' },
   custoCelula: { flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+  // Rodada 19: gap entre rótulo e valor ("Total dos ingredientesR$ 453,75"
+  // grudava com a fonte máxima); o rótulo quebra, o valor não.
   tableFooter: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8,
     paddingVertical: 8, paddingHorizontal: 8,
     backgroundColor: colors.primary + '0F', borderRadius: borderRadius.sm, marginTop: spacing.xs,
   },
-  tableFooterLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
-  tableFooterValue: { fontSize: 15, fontWeight: '700', color: colors.primary },
+  tableFooterLabel: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: colors.text },
+  tableFooterValue: { flexShrink: 0, fontSize: 15, fontWeight: '700', color: colors.primary },
 
   removeBtn: { color: colors.disabled, fontSize: 16, fontWeight: '700' },
   // ✕ da receita: 32×32 + hitSlop = alvo de 44×48 (antes 32×28).

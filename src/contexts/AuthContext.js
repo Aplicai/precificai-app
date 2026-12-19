@@ -51,11 +51,13 @@ async function getEffectiveTimeout() {
 async function limparDadosLocaisDaConta() {
   let clearQueryCache;
   let clearFeaturesCache;
+  let clearStatusFinanceiro;
   let storage;
   try { ({ clearQueryCache } = await import('../database/supabaseDb')); } catch {}
   try { ({ clearFeaturesCache } = await import('../utils/featureFlags')); } catch {}
+  try { ({ esquecerStatusFinanceiro: clearStatusFinanceiro } = await import('../utils/financeiroStatus')); } catch {}
   try { storage = require('@react-native-async-storage/async-storage').default; } catch {}
-  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache });
+  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro });
 }
 
 /**

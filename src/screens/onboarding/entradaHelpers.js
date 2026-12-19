@@ -1281,3 +1281,24 @@ export function camadasComLucroDaVenda(camadas, preco, conta) {
   maior.valor = novoMaior / 100;
   return lista;
 }
+
+/**
+ * Rodada 19 (tour 18): ao abrir a Entrada, só espera a assinatura do servidor
+ * (até 4 s, com a tela de carregando) quando o acesso ainda é desconhecido
+ * ('legado' = o app ainda não leu). Com o acesso já conhecido (teste, pago ou
+ * leitura, lido na abertura do app), a leitura vai por trás: logo depois de
+ * reconectar ela podia segurar a tela uns segundos à toa.
+ */
+export function esperaAssinaturaAoAbrir(acesso) {
+  const modo = acesso && acesso.modo;
+  return !modo || modo === 'legado';
+}
+
+/**
+ * Rodada 19 (tour 18): o ‹ (e o voltar do Android) na lista do cardápio lido
+ * saía sem perguntar e perdia os itens. Com itens lidos na lista, pergunta
+ * "Descartar os itens lidos?" (mesmo padrão do "Descartar este combo?").
+ */
+export function perguntaAntesDeDescartarCardapio(cardapio) {
+  return !!cardapio && cardapio.etapa === 'lista' && Array.isArray(cardapio.itens) && cardapio.itens.length > 0;
+}

@@ -127,6 +127,27 @@ export async function getFinanceiroStatus() {
  * Financeiro a cada salvar), usa esse; senão lê (4 idas ao servidor que
  * disputavam a rede com a carga da tela que acabou de abrir).
  */
+/**
+ * Tour 18 (rodada 19): último status publicado (qualquer idade) ou null, sem
+ * ler o banco. O ponto vermelho do Mais (MainTabs) e a linha "Falta completar"
+ * do Financeiro (MaisScreen) começam DESTE valor e seguem o mesmo broadcast —
+ * antes a aba montada depois da publicação começava sem a etiqueta até a 2ª visita.
+ */
+export function ultimoStatusFinanceiro() {
+  return _recente;
+}
+
+/** Financeiro pendente segundo o último status publicado (false sem status). */
+export function financeiroPendenteAgora() {
+  return !!(_recente && _recente.etapas && !_recente.completo);
+}
+
+/** Saída da conta: o status da conta anterior não vale para a próxima. */
+export function esquecerStatusFinanceiro() {
+  _recente = null;
+  _recenteEm = 0;
+}
+
 export function getFinanceiroStatusRecente(maxIdadeMs = 5000) {
   if (_recente && Date.now() - _recenteEm < maxIdadeMs) return Promise.resolve(_recente);
   return getFinanceiroStatus();

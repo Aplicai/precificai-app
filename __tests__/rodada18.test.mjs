@@ -94,10 +94,10 @@ test('#5 células Un/Custo numa linha, com espaço entre a unidade e o custo', (
   assert.equal((t.match(/\{\.\.\.CELULA_UMA_LINHA\}>Un<\/Text>/g) || []).length, 2);
   assert.match(t, /\{\.\.\.CELULA_UMA_LINHA\}>\{ing\.unidade\}<\/Text>/);
   assert.match(t, /\{\.\.\.CELULA_UMA_LINHA\}>\{unidade\}<\/Text>/);
-  assert.match(t, /\{\.\.\.CELULA_UMA_LINHA\}>\{formatCurrency\(custoIng\(ing\)\)\}<\/Text>/);
-  assert.match(t, /\{\.\.\.CELULA_UMA_LINHA\}>\{formatCurrency\(custoPreparo\(pp\)\)\}<\/Text>/);
+  assert.match(t, /\{\.\.\.CUSTO_UMA_LINHA\}>\{formatCurrency\(custoIng\(ing\)\)\}<\/Text>/); // rodada 19: custo encolhe até 85%
+  assert.match(t, /\{\.\.\.CUSTO_UMA_LINHA\}>\{formatCurrency\(custoPreparo\(pp\)\)\}<\/Text>/);
   assert.match(t, /colUn: \{ width: 28, flex: 0 \}/);
-  assert.match(t, /colCusto: \{ width: 80, flex: 0, marginLeft: 2 \}/);
+  assert.match(t, /colCusto: \{ width: 92, flex: 0, marginLeft: 2 \}/); // rodada 19: 80 → 92
 });
 
 // ---------- #6: lucro da porção com uma fonte só ----------

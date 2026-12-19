@@ -58,7 +58,7 @@ import { COMPORTAMENTO_TECLADO } from '../../components/TecladoNoModal';
 import { lerOutro, precoMedio, normTexto, nichoDoSegmento, nichoDoProduto } from '../../utils/montarReceita';
 import { mensagemErroSalvar } from '../../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../../utils/somenteLeitura';
-import { syncPlanFromServer } from '../../hooks/usePlan';
+import { syncPlanFromServer, getAcesso } from '../../hooks/usePlan';
 import { CHAVE_ENTRADA_ADIADA } from '../../utils/perfilSetup';
 import { marcarEntradaConferida } from '../../utils/initialRoute';
 import { classificarPedido, tipoFinal, FRASE_BASE } from '../../utils/tipoPedido';
@@ -67,6 +67,7 @@ import { trackEvent } from '../../utils/marketing';
 import { notifyDataChanged } from '../../utils/dataSync';
 import { buscarSugestao, nomesConhecidos, ingredientesParaReceitaBase } from '../../services/montarReceitaService';
 import { getDatabase } from '../../database/database';
+import Skeleton from '../../components/Skeleton';
 import { clearQueryCache } from '../../database/supabaseDb';
 import { countOrThrow, isErrorResult } from '../../database/dbResult';
 import { supabase } from '../../config/supabase';
@@ -104,7 +105,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
-  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado,
+  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -493,6 +494,20 @@ function LendoCardapio() {
   );
 }
 
+// Tour 18 (rodada 19): campos de "outro" (ingrediente, embalagem, conta) com
+// a mesma borda de foco dos outros campos da Entrada (s.campoFoco).
+function CampoOutro({ style, onFocus, onBlur, ...rest }) {
+  const [foco, setFoco] = useState(false);
+  return (
+    <TextInput
+      {...rest}
+      style={[s.outroInput, foco && s.campoFoco, style]}
+      onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
+      onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
+    />
+  );
+}
+
 export default function EntradaScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const pedidoProximo = route?.params?.modo === 'proximo';
@@ -629,6 +644,9 @@ export default function EntradaScreen({ navigation, route }) {
   const [erro, setErro] = useState(null);
   const [resultado, setResultado] = useState(null);
   const [sair, setSair] = useState(false);
+  // Rodada 19: "Descartar os itens lidos?" ao voltar da lista do cardápio.
+  const [descartarLidos, setDescartarLidos] = useState(false);
+  const descartarLidosOkRef = useRef(false);
   // Voltar do Android no resultado: só tira o confete (não sai da tela).
   const [festaFechada, setFestaFechada] = useState(false);
   // Edição local da tela atual (valor "outro", preço editado...).
@@ -730,10 +748,11 @@ export default function EntradaScreen({ navigation, route }) {
       // depois do "Seu negócio"). Só leitura continua decidindo antes de abrir.
       // Na abertura do app o acesso ainda não veio do servidor ("legado"):
       // espera a assinatura (até 4 s, com a tela de carregando) antes de decidir.
-      const planoP = Promise.race([
-        Promise.resolve().then(() => syncPlanFromServer()).catch(() => {}),
-        new Promise((ok) => setTimeout(ok, 4000)),
-      ]);
+      // Rodada 19: com o acesso já conhecido, a leitura vai por trás (não segura a abertura).
+      const syncP = Promise.resolve().then(() => syncPlanFromServer()).catch(() => {});
+      let esperar = true;
+      try { esperar = esperaAssinaturaAoAbrir(getAcesso()); } catch (_) { esperar = true; }
+      const planoP = esperar ? Promise.race([syncP, new Promise((ok) => setTimeout(ok, 4000))]) : null;
       let db = null;
       try { db = await getDatabase(); } catch (_) { /* segue: a gravação tenta de novo */ }
       dbRef.current = db;
@@ -1037,6 +1056,9 @@ export default function EntradaScreen({ navigation, route }) {
     }
     if (passo === 'pedido' && base) { setBase(null); return; }
     if (passo === 'pedido' && cardapio) {
+      // Rodada 19: itens lidos na lista não somem sem perguntar.
+      if (!descartarLidosOkRef.current && perguntaAntesDeDescartarCardapio(cardapio)) { setDescartarLidos(true); return; }
+      descartarLidosOkRef.current = false;
       // Veio de "Importar cardápio" (Produtos): voltar da escolha do arquivo volta para o app.
       if (cardapio.etapa === 'escolher' && modo === 'proximo') { sairDoProximo('Produtos'); return; }
       if (cardapio.volta && modo === 'proximo') { sairDoProximo('Produtos'); return; }
@@ -2228,7 +2250,7 @@ export default function EntradaScreen({ navigation, route }) {
             ) : null}
             {outroIng !== null ? (
               <View style={s.outro}>
-                <TextInput style={s.outroInput} value={outroIng} onChangeText={setOutroIng} onSubmitEditing={porOutroIngrediente} autoFocus autoCapitalize="none" placeholder="Ex.: 100 g de coco ralado" placeholderTextColor={colors.placeholder} accessibilityLabel="Outro ingrediente com a quantidade" />
+                <CampoOutro value={outroIng} onChangeText={setOutroIng} onSubmitEditing={porOutroIngrediente} autoFocus autoCapitalize="none" placeholder="Ex.: 100 g de coco ralado" placeholderTextColor={colors.placeholder} accessibilityLabel="Outro ingrediente com a quantidade" />
                 <Pressable style={s.outroBtn} onPress={porOutroIngrediente} accessibilityRole="button"><Text style={s.outroBtnTexto} numberOfLines={1}>Adicionar</Text></Pressable>
                 <Pressable style={s.outroFechar} onPress={() => setOutroIng(null)} accessibilityRole="button" accessibilityLabel="Fechar sem adicionar"><Icon name="x" size={16} color="#8a929c" /></Pressable>
               </View>
@@ -2487,7 +2509,7 @@ export default function EntradaScreen({ navigation, route }) {
               ))}
               {edit?.outraEmb ? (
                 <View style={s.outraEmbForm}>
-                  <TextInput style={s.outroInput} value={edit.outraEmb.nome || ''} onChangeText={(t) => setEdit({ outraEmb: { ...edit.outraEmb, nome: t } })} autoFocus placeholder="Ex.: caixinha, saquinho, etiqueta" placeholderTextColor={colors.placeholder} accessibilityLabel="Nome da outra embalagem" />
+                  <CampoOutro value={edit.outraEmb.nome || ''} onChangeText={(t) => setEdit({ outraEmb: { ...edit.outraEmb, nome: t } })} autoFocus placeholder="Ex.: caixinha, saquinho, etiqueta" placeholderTextColor={colors.placeholder} accessibilityLabel="Nome da outra embalagem" />
                   <View style={s.porLinha}>
                     <View>
                       <CampoDinheiro valor={edit.outraEmb.preco ?? null} onValor={(x) => setEdit({ outraEmb: { ...edit.outraEmb, preco: x } })} label="Preço do pacote" />
@@ -2814,7 +2836,7 @@ export default function EntradaScreen({ navigation, route }) {
             })}
             {nova ? (
               <View style={[s.conta, { gap: 8 }]}>
-                <TextInput style={s.outroInput} value={nova.nome || ''} onChangeText={(t) => setEdit({ novaConta: { ...nova, nome: t } })} autoFocus placeholder="Nome da conta, ex.: aluguel da máquina" placeholderTextColor={colors.placeholder} accessibilityLabel="Nome da outra conta" />
+                <CampoOutro value={nova.nome || ''} onChangeText={(t) => setEdit({ novaConta: { ...nova, nome: t } })} autoFocus placeholder="Nome da conta, ex.: aluguel da máquina" placeholderTextColor={colors.placeholder} accessibilityLabel="Nome da outra conta" />
                 <View style={s.porLinha}>
                   <View>
                     <CampoDinheiro valor={nova.valor ?? null} onValor={(v) => setEdit({ novaConta: { ...nova, valor: v } })} label="Valor por mês da outra conta" sufixo="por mês" />
@@ -3428,7 +3450,32 @@ export default function EntradaScreen({ navigation, route }) {
 
   if (!pronto && !desenhaCedo) {
     // I03: fundo claro no carregamento: hora e bateria escuras.
-    return <View style={[s.tela, { alignItems: 'center', justifyContent: 'center' }]}><StatusBar style="dark" /><ActivityIndicator color={VERDE} /></View>;
+    // Rodada 19 (tour 18): em vez da tela branca com só o carregando, o
+    // esqueleto da abertura (logo no topo, título, passos e o botão) — a
+    // passagem do "Seu negócio" para a abertura não pisca em branco.
+    return (
+      <View style={[s.tela, { paddingTop: insets.top }]} accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
+        <StatusBar style="dark" />
+        <View style={s.coluna}>
+          <View style={s.topo}>
+            <View style={{ flex: 1, alignItems: 'center' }}><Image source={LOGO_P} style={s.logoP} resizeMode="contain" accessibilityLabel="Precificaí" /></View>
+          </View>
+        </View>
+        <View style={[s.conteudo, { gap: 12 }]}>
+          <Skeleton width="90%" height={26} />
+          <Skeleton width="70%" height={26} />
+          <Skeleton width="95%" height={14} style={{ marginTop: 6 }} />
+          <Skeleton width="80%" height={14} />
+          <Skeleton width="100%" height={64} radius={14} style={{ marginTop: 18 }} />
+          <Skeleton width="100%" height={64} radius={14} />
+          <Skeleton width="100%" height={64} radius={14} />
+        </View>
+        <View style={{ flex: 1 }} />
+        <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 16 }}>
+          <Skeleton width="100%" height={52} radius={14} />
+        </View>
+      </View>
+    );
   }
 
   if (leitura) {
@@ -3589,6 +3636,21 @@ export default function EntradaScreen({ navigation, route }) {
             <View style={{ gap: 10, marginTop: 18 }}>
               <Botao texto="Continuar aqui" onPress={() => setSair(false)} />
               <Botao texto="Sair por agora" tipo="sec" onPress={() => { setSair(false); trackEvent('EntradaSaiu', { content_name: passo }); adiar(); irParaApp(); }} />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Rodada 19: mesmo padrão do "Descartar este combo?". */}
+      <Modal visible={descartarLidos} transparent animationType="fade" onRequestClose={() => setDescartarLidos(false)}>
+        <Pressable style={s.modalFundo} onPress={() => setDescartarLidos(false)} accessibilityRole="button" accessibilityLabel="Fechar">
+          <Pressable style={[s.modalCaixa, NATIVO && { paddingBottom: Math.max(20, insets.bottom + 12) }]} onPress={() => {}}>
+            {NATIVO ? <View style={s.modalAlca} /> : null}
+            <Text style={s.modalTitulo} accessibilityRole="header">Descartar os itens lidos?</Text>
+            <Text style={s.modalTexto}>{(() => { const n = (cardapio?.itens || []).length; return n === 1 ? 'O item que a IA leu do seu cardápio será perdido.' : `Os ${n} itens que a IA leu do seu cardápio serão perdidos.`; })()}</Text>
+            <View style={{ gap: 10, marginTop: 18 }}>
+              <Botao texto="Continuar revisando" onPress={() => setDescartarLidos(false)} />
+              <Botao texto="Descartar" tipo="sec" onPress={() => { setDescartarLidos(false); descartarLidosOkRef.current = true; voltar(); }} />
             </View>
           </Pressable>
         </Pressable>

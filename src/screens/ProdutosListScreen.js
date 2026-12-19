@@ -50,6 +50,9 @@ import { showToast } from '../utils/toastBus';
 import { planoOrganizarCategorias } from '../utils/categoriaAutomatica';
 import { categoriaAutomaticaId } from '../services/montarReceitaService';
 import { contagem } from '../utils/plural';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../contexts/AuthContext';
+import { CHAVE_CACHE_PRODUTOS, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -165,6 +168,13 @@ export default function ProdutosListScreen({ navigation, route }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(null);
+  // Tour 18 (rodada 19): aberta sem internet, a lista mostra a última carga
+  // boa desta conta (utils/cacheProdutos) com o aviso de sem conexão.
+  const { user: usuario } = useAuth() || {};
+  const userIdRef = useRef(usuario?.id || null);
+  userIdRef.current = usuario?.id || null;
+  const carregouOkRef = useRef(false);
+  const [mostrandoCache, setMostrandoCache] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
   const [showPriceModal, setShowPriceModal] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
@@ -484,10 +494,35 @@ export default function ProdutosListScreen({ navigation, route }) {
     }
 
     setSections(secs);
+    carregouOkRef.current = true;
+    setMostrandoCache(false);
+    if (podeGuardarCacheProdutos({ busca, filtroCategoria, total: result.length })) {
+      const raw = serializarCacheProdutos(userIdRef.current, {
+        sections: secs, categorias: cats, catColorMap: colorMap,
+        config: { despFixasPerc: dfPerc, despVarPerc: totalVar, margemMeta },
+        totalProdutos: result.length, totalSemReceita: result.filter((x) => x.semReceita).length,
+      });
+      if (raw) AsyncStorage.setItem(CHAVE_CACHE_PRODUTOS, raw).catch(() => {});
+    }
     } catch (e) {
       const msg = (e && e.message) ? e.message : 'Falha ao carregar produtos.';
       setLoadError(msg);
       if (typeof console !== 'undefined' && console.error) console.error('[ProdutosListScreen.loadData]', e);
+      // Nada carregou nesta abertura: mostra a última lista boa desta conta.
+      if (!carregouOkRef.current) {
+        try {
+          const p = lerCacheProdutos(await AsyncStorage.getItem(CHAVE_CACHE_PRODUTOS), userIdRef.current);
+          if (p && !carregouOkRef.current) {
+            setSections(secoesDoCacheProdutos(p, filtroCategoria));
+            if (Array.isArray(p.categorias)) setCategorias(p.categorias);
+            if (p.catColorMap) setCatColorMap(p.catColorMap);
+            if (p.config) setConfig(p.config);
+            setTotalProdutos(Number(p.totalProdutos) || 0);
+            setTotalSemReceita(Number(p.totalSemReceita) || 0);
+            setMostrandoCache(true);
+          }
+        } catch (_) { /* sem cache: fica o aviso de erro */ }
+      }
     } finally {
       setLoading(false);
     }
@@ -1255,8 +1290,8 @@ export default function ProdutosListScreen({ navigation, route }) {
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.errorBannerTitle}>Não conseguimos carregar seus produtos</Text>
-            <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
+            <Text style={styles.errorBannerTitle}>{mostrandoCache ? 'Sem conexão agora' : 'Não conseguimos carregar seus produtos'}</Text>
+            <Text style={styles.errorBannerDesc} numberOfLines={3}>{mostrandoCache ? 'Mostrando seus produtos da última vez que carregaram. Toque em Tentar de novo quando a internet voltar.' : loadError}</Text>
           </View>
           <TouchableOpacity onPress={() => loadData()} style={styles.errorBannerBtn}>
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
