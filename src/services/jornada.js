@@ -242,9 +242,12 @@ export function textoTresPrecos(precos) {
   if (n != null && n >= META_PRECOS) return { titulo: '3 preços prontos', texto: 'Sua tabela de preços está pronta para mandar no WhatsApp.' };
   const titulo = n == null ? 'Faça 3 preços' : `Faça 3 preços (${n} de ${META_PRECOS})`;
   const faltam = n == null ? null : META_PRECOS - n;
+  // Tour 12 (D06): a tabela do WhatsApp já abre com 1 ou 2 produtos (atalho
+  // WhatsApp da Home). A missão não promete "ganhar" o que já existe: diz que
+  // a tabela fica completa com 3.
   const texto = faltam == null
-    ? 'Com 3 produtos com preço você ganha uma tabela de preços para mandar no WhatsApp.'
-    : `${faltam === 1 ? 'Mais 1 produto' : `Mais ${faltam} produtos`} e você ganha uma tabela de preços para mandar no WhatsApp.`;
+    ? 'Com 3 produtos com preço sua tabela de preços para o WhatsApp fica completa.'
+    : `${faltam === 1 ? 'Mais 1 produto' : `Mais ${faltam} produtos`} e sua tabela de preços para o WhatsApp fica completa.`;
   return { titulo, texto };
 }
 

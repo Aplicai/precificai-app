@@ -53,6 +53,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
 import { formatCurrency, parseDecimalBR, parseMoneyBR, parseQuantidadeBR } from '../../utils/calculations';
+import { avisoValorSemVirgula } from '../../utils/insumoFormHelpers';
 import { COMPORTAMENTO_TECLADO } from '../../components/TecladoNoModal';
 import { lerOutro, precoMedio, normTexto, nichoDoSegmento, nichoDoProduto } from '../../utils/montarReceita';
 import { mensagemErroSalvar } from '../../utils/planGate';
@@ -83,7 +84,7 @@ import { escolherCardapio, salvarBasesEIngredientesDoCardapio } from '../../serv
 import {
   normalizarItensCardapio, comparacaoDoCardapio, mensagemErroCardapio, reais, itemDoProduto, precoParaManter, listaDoCardapioDepois,
   descricaoTemIngredientes,
-  opcoesDaDuvida, perguntasPendentes, responderDuvida, separarPorTipo, resumoDoQueSalva, rotuloDaDuvida,
+  opcoesDaDuvida, perguntasPendentes, responderDuvida, separarPorTipo, resumoDoQueSalva, rotuloDaDuvida, leituraSemPrecos,
 } from '../../utils/cardapio';
 import PilhaDoPreco, { TelaDaConta } from '../../components/onboarding/PilhaDoPreco';
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
@@ -119,7 +120,8 @@ const SEM_PILHA = ['inicio', 'receitaPronta', 'resultado'];
 
 const passoQtd = (un, q) => (un === 'un' ? 1 : q < 30 ? 1 : q < 200 ? 5 : q < 1000 ? 10 : 50);
 const fmtNum = (v) => (Number(v) > 0 ? String(Math.round(Number(v) * 100) / 100).replace('.', ',') : '');
-const fmtDin = (v) => (Number(v) > 0 ? Number(v).toFixed(2).replace('.', ',') : '');
+// Tour 12 (A14c): "2500" fora do foco vira "2.500,00" (lerDin relê o ponto como milhar).
+const fmtDin = (v) => (Number(v) > 0 ? Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '');
 const lerNum = (t) => { const n = parseDecimalBR(t); return Number.isFinite(n) ? n : NaN; };
 // Quantidade (g, mL, unidades): "1.000" é mil (lerNum leria 1 → preço 1000× maior).
 const lerQtd = (t) => { const n = parseQuantidadeBR(t); return Number.isFinite(n) ? n : NaN; };
@@ -185,7 +187,7 @@ function CampoConta({ valor, onValor, titulo }) {
 }
 
 /** Campo numérico que não reescreve o texto enquanto a pessoa digita. */
-function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco, ...props }) {
+function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco, onTexto, ...props }) {
   const [texto, setTexto] = useState(() => fmt(valor));
   const foco = useRef(false);
   // Valor mudou por fora (botão "Não tenho", + e −): reescreve, mesmo com o campo em foco.
@@ -205,6 +207,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
       onFocus={() => { foco.current = true; if (onFoco) onFoco(true); }}
       onChangeText={(t) => {
         setTexto(t);
+        if (onTexto) onTexto(t);
         if (!t.trim()) { onValor(null); return; }
         if (/[.,]$/.test(t.trim())) return;
         const n = ler(t);
@@ -218,12 +221,25 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
 // A30/A33: borda verde só no campo em foco (antes todo campo preenchido parecia "em edição").
 function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = false }) {
   const [foco, setFoco] = useState(false);
+  // Tour 12 (A14b/A14c): mesma dica do ingrediente — "2500" sem vírgula mostra
+  // "Entendi R$ 2.500,00. Se foi R$ 25,00, escreva 25,00." (com e sem teclado),
+  // enquanto o valor gravado for o que foi digitado.
+  const [digitado, setDigitado] = useState('');
+  const dica = !encolhe ? avisoValorSemVirgula(digitado) : null;
+  const dicaVale = dica && Number.isFinite(lerDin(digitado)) && valor != null && Math.abs(lerDin(digitado) - Number(valor)) < 1e-9;
   // encolhe (linha "Pago outro valor", A09/A10 r6): caixa mais baixa e estreita.
-  return (
+  const campo = (
     <View style={[s.campoDin, foco && s.campoFoco, encolhe && s.campoDinBaixo]}>
       <Text style={s.campoDinRS}>R$</Text>
-      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} />
+      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} onTexto={setDigitado} />
       {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
+    </View>
+  );
+  if (encolhe) return campo;
+  return (
+    <View>
+      {campo}
+      {dicaVale ? <Text style={[s.dica, { marginTop: 6 }]} accessibilityLiveRegion="polite">{dica}</Text> : null}
     </View>
   );
 }
@@ -545,6 +561,14 @@ export default function EntradaScreen({ navigation, route }) {
   // C14/C15: lista "Salvei N produtos" do cardápio, para o ‹ da receita voltar a ela.
   const cardapioSalvosRef = useRef(null);
   const [salvando, setSalvando] = useState(false);
+  // Tour 12 (A27c/B08): gravação passando de 4 s (internet ou servidor lento)
+  // diz o que está acontecendo, em vez de ficar só girando.
+  const [salvandoLento, setSalvandoLento] = useState(false);
+  useEffect(() => {
+    if (!salvando) { setSalvandoLento(false); return undefined; }
+    const t = setTimeout(() => setSalvandoLento(true), 4000);
+    return () => clearTimeout(t);
+  }, [salvando]);
   const [erro, setErro] = useState(null);
   const [resultado, setResultado] = useState(null);
   const [sair, setSair] = useState(false);
@@ -1905,11 +1929,26 @@ export default function EntradaScreen({ navigation, route }) {
               ? 'Separei o que você vende, o que você faz para usar nos produtos e o que compra pronto, e é só desmarcar o que não quiser salvar.'
               : 'Marque os que você vende, e eles vão para Produtos com o preço de hoje.'}
           />
+          {leituraSemPrecos(itens) ? (
+            // Tour 12 (C05b): leitura sem NENHUM preço (a 1ª leitura do PDF da
+            // Arena veio assim). Avisa em vez de seguir calado.
+            <View style={s.aviso} accessibilityLiveRegion="polite">
+              <Icon name="alert-triangle" size={16} color="#6b5208" duotone={false} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.avisoTexto}>Não consegui ler os preços deste cardápio. Confira: você pode ler de novo ou pôr o preço de cada produto depois.</Text>
+                {arqCardapioRef.current ? (
+                  <Pressable onPress={() => enviarCardapio(arqCardapioRef.current)} accessibilityRole="button" hitSlop={8} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+                    <Text style={[s.avisoTexto, { textDecorationLine: 'underline', fontFamily: fontFamily.semiBold }]}>Ler de novo</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
           {perguntas.length ? (
             <View style={{ marginTop: 14, gap: 8 }}>
               {perguntas.map((it) => (
                 <View key={it.id} style={s.duvida}>
-                  <Text style={s.duvidaNome} numberOfLines={1}>{rotuloDaDuvida(it)}</Text>
+                  <Text style={s.duvidaNome} numberOfLines={2}>{rotuloDaDuvida(it)}</Text>
                   <Text style={s.duvidaT}>{it.duvida}</Text>
                   <View style={[s.chips, { marginTop: 8 }]}>
                     {opcoesDaDuvida(it).map((o) => <ChipToque key={o.tipo} texto={o.rotulo} onPress={() => responder(it.id, o.tipo)} />)}
@@ -2390,7 +2429,7 @@ export default function EntradaScreen({ navigation, route }) {
     return {
       corpo: (
         <>
-          <Pergunta titulo="Agora, o que vai além da receita" sub="O preço precisa pagar o seu salário e as contas do mês, não só os ingredientes, senão você trabalha e o dinheiro não aparece no fim do mês." />
+          <Pergunta titulo="Agora, o que vai além da receita" sub="O preço precisa pagar o seu salário e as contas do mês, não só os ingredientes. Se o preço não cobre seu trabalho e as contas, você trabalha e o dinheiro some." />
           <View style={{ gap: 10 }}>
             {itens.map((x) => (
               <View key={x.t} style={s.passoInicio}>
@@ -3325,7 +3364,13 @@ export default function EntradaScreen({ navigation, route }) {
 
       {salvando ? (
         <View style={s.salvandoFundo} accessibilityLiveRegion="polite">
-          <View style={s.salvando}><ActivityIndicator color={VERDE} /><Text style={s.salvandoTexto}>Montando seu preço…</Text></View>
+          <View style={s.salvando}>
+            <ActivityIndicator color={VERDE} />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={s.salvandoTexto}>Montando seu preço…</Text>
+              {salvandoLento ? <Text style={s.salvandoLento}>Salvando suas respostas. A conexão está lenta, falta pouco.</Text> : null}
+            </View>
+          </View>
         </View>
       ) : null}
 
@@ -3334,7 +3379,8 @@ export default function EntradaScreen({ navigation, route }) {
 
       <Modal visible={sair} transparent animationType="fade" onRequestClose={() => setSair(false)}>
         <Pressable style={s.modalFundo} onPress={() => setSair(false)} accessibilityRole="button" accessibilityLabel="Fechar">
-          <Pressable style={s.modalCaixa} onPress={() => {}}>
+          <Pressable style={[s.modalCaixa, NATIVO && { paddingBottom: Math.max(20, insets.bottom + 12) }]} onPress={() => {}}>
+            {NATIVO ? <View style={s.modalAlca} /> : null}
             <Text style={s.modalTitulo}>Quer parar agora?</Text>
             <Text style={s.modalTexto}>Seu progresso fica salvo. Quando voltar, você continua de onde parou.</Text>
             <View style={{ gap: 10, marginTop: 18 }}>
@@ -3347,7 +3393,8 @@ export default function EntradaScreen({ navigation, route }) {
 
       <Modal visible={fonteCardapio} transparent animationType="fade" onRequestClose={() => setFonteCardapio(false)}>
         <Pressable style={s.modalFundo} onPress={() => setFonteCardapio(false)} accessibilityRole="button" accessibilityLabel="Fechar">
-          <Pressable style={s.modalCaixa} onPress={() => {}}>
+          <Pressable style={[s.modalCaixa, NATIVO && { paddingBottom: Math.max(20, insets.bottom + 12) }]} onPress={() => {}}>
+            {NATIVO ? <View style={s.modalAlca} /> : null}
             <Text style={s.modalTitulo}>Seu cardápio</Text>
             <Text style={s.modalTexto}>Mande uma foto, um print ou o PDF do cardápio, que a IA lê só os produtos e os preços.</Text>
             <View style={{ gap: 10, marginTop: 18 }}>
@@ -3546,6 +3593,7 @@ const s = StyleSheet.create({
   salvandoFundo: { ...StyleSheet.absoluteFillObject, backgroundColor: '#f4f6f5cc', alignItems: 'center', justifyContent: 'center' },
   salvando: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: '#e2e8e6' },
   salvandoTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: VERDE },
+  salvandoLento: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, maxWidth: 230 },
   // Resultado
   baseIcone: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 8 },
   trofeu: { width: 44, height: 44, borderRadius: 14, backgroundColor: AMARELO, alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 10 },
@@ -3636,8 +3684,15 @@ const s = StyleSheet.create({
   dicaRolagem: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#f4f6f5' },
   fadeTexto: { fontSize: 12, fontFamily: fontFamily.regular, color: '#8a929c' },
   // Modal
-  modalFundo: { flex: 1, backgroundColor: '#00000066', alignItems: 'center', justifyContent: 'flex-end', padding: 16 },
-  modalCaixa: { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: 14, padding: 16, marginBottom: 12 },
+  // Tour 12 (I02×C17): no celular, a mesma folha de baixo do app (Pendências):
+  // largura toda, cantos de cima 20 e a alça. Na web, caixa no meio.
+  modalFundo: NATIVO
+    ? { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }
+    : { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  modalCaixa: NATIVO
+    ? { width: '100%', backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 6, shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 10 }
+    : { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: 16, padding: 20 },
+  modalAlca: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#dfe3e6', alignSelf: 'center', marginTop: 4, marginBottom: 14 },
   modalTitulo: { fontSize: 18, lineHeight: 24, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC },
   modalTexto: { fontSize: 14, lineHeight: 21, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 8 },
   btnSec: { minHeight: 36 },

@@ -5,7 +5,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
-import { serializarSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao } from '../utils/gravacaoSegura';
+import { serializarSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar } from '../utils/gravacaoSegura';
 import Skeleton from '../components/Skeleton';
 import CargaErroBanner from '../components/CargaErroBanner';
 import InputField from '../components/InputField';
@@ -28,7 +28,7 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido } from '../utils/calculations';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
@@ -469,10 +469,22 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   // Auto-save: debounce 600ms após mudança no form (só no modo edição).
   // No só leitura não agenda nada (o efeito dispara ao abrir, mesmo sem mudança).
+  // Tour 12 (L02/D09b/E01): a 1ª passada depois de carregar só guarda a base
+  // (o que veio do banco); grava apenas quando os valores mudam de verdade.
+  const baseAutosaveRef = useRef(null);
+  useEffect(() => { if (!loaded) baseAutosaveRef.current = null; }, [loaded, editId]);
   useEffect(() => {
     if (!editId || !loaded || somenteLeitura) return;
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+
+    if (baseAutosaveRef.current == null) {
+      try { baseAutosaveRef.current = chaveDeGravacao(paramsDoAutosave()); } catch (_) { baseAutosaveRef.current = null; }
+      if (baseAutosaveRef.current != null) return;
+    }
+    try {
+      if (!deveAutoSalvar(baseAutosaveRef.current, chaveDeGravacao(paramsDoAutosave()))) return;
+    } catch (_) { /* sem como comparar: segue e grava */ }
 
     setSaveStatus(null);
     saveTimerRef.current = setTimeout(() => {
@@ -1043,18 +1055,37 @@ export default function ProdutoFormScreen({ route, navigation }) {
     return serializarSalvamento(`produto:${editId}`, autoSaveImpl);
   }
 
-  async function autoSaveImpl() {
-    if (savingRef.current) return;
-    if (!podeGravarRegistro(erroCargaRef.current)) return;
+  // Valores do UPDATE do autosave (mesma lista usada para saber se algo mudou).
+  function paramsDoAutosave() {
     const f = formRef.current;
-    if (!f.nome.trim()) return; // não salva sem nome
-
     // F2-J2-02: Number.isFinite guards para evitar NaN persistido no DB
     const margemRaw = parseDecimalBR(f.margem_lucro_produto);
     const margemSalvar = f.margem_lucro_produto.trim() !== '' && Number.isFinite(margemRaw) ? margemRaw / 100 : null;
     const pvRaw = parseMoneyBR(f.preco_venda);
     const pv = Number.isFinite(pvRaw) ? pvRaw : 0;
     const { lista: embsDeliveryToSave, primeiroId: embDeliveryIdToSave, primeiraQtd: embDeliveryQtdToSave } = embalagensDeliveryParaSalvar();
+    return [
+      // F2-J2-02: parseNum agora pode retornar null — usar `?? 0` p/ campos numéricos do DB
+      f.nome, f.categoria_id, parseNum(f.rendimento_total) ?? 0, f.unidade_rendimento,
+      parseNum(f.rendimento_unidades) || 1, parseNum(f.tempo_preparo) ?? 0, pv, margemSalvar,
+      parseNum(f.validade_dias) ?? 0,
+      f.conserv_congelado ? f.temp_congelado : '', f.conserv_congelado ? f.tempo_congelado : '',
+      f.conserv_refrigerado ? f.temp_refrigerado : '', f.conserv_refrigerado ? f.tempo_refrigerado : '',
+      f.conserv_ambiente ? f.temp_ambiente : '', f.conserv_ambiente ? f.tempo_ambiente : '',
+      f.modo_preparo, f.observacoes,
+      embDeliveryIdToSave, embDeliveryQtdToSave, embsDeliveryToSave, editId,
+    ];
+  }
+
+  async function autoSaveImpl() {
+    if (savingRef.current) return;
+    if (!podeGravarRegistro(erroCargaRef.current)) return;
+    const f = formRef.current;
+    if (!f.nome.trim()) return; // não salva sem nome
+
+    const params = paramsDoAutosave();
+    const chave = chaveDeGravacao(params);
+    if (!deveAutoSalvar(baseAutosaveRef.current, chave)) return;
 
     setSaveStatus('saving');
     try {
@@ -1065,18 +1096,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
          temp_congelado=?, tempo_congelado=?, temp_refrigerado=?, tempo_refrigerado=?,
          temp_ambiente=?, tempo_ambiente=?, modo_preparo=?, observacoes=?,
          embalagem_delivery_id=?, embalagem_delivery_quantidade=?, embalagens_delivery=? WHERE id=?`,
-        [
-          // F2-J2-02: parseNum agora pode retornar null — usar `?? 0` p/ campos numéricos do DB
-          f.nome, f.categoria_id, parseNum(f.rendimento_total) ?? 0, f.unidade_rendimento,
-          parseNum(f.rendimento_unidades) || 1, parseNum(f.tempo_preparo) ?? 0, pv, margemSalvar,
-          parseNum(f.validade_dias) ?? 0,
-          f.conserv_congelado ? f.temp_congelado : '', f.conserv_congelado ? f.tempo_congelado : '',
-          f.conserv_refrigerado ? f.temp_refrigerado : '', f.conserv_refrigerado ? f.tempo_refrigerado : '',
-          f.conserv_ambiente ? f.temp_ambiente : '', f.conserv_ambiente ? f.tempo_ambiente : '',
-          f.modo_preparo, f.observacoes,
-          embDeliveryIdToSave, embDeliveryQtdToSave, embsDeliveryToSave, editId,
-        ]
+        params
       );
+      if (chave != null) baseAutosaveRef.current = chave;
       setSaveStatus('saved');
     } catch (e) {
       // P1: feedback explícito (SaveStatus já tem ícone x-circle "Erro ao salvar")
@@ -2217,7 +2239,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <View style={[styles.costsItem, { minWidth: '45%' }]}>
                   <Text style={styles.costsItemLabel}>Lucro sobre o preço{noSugerido}</Text>
                   <Text style={[styles.costsItemValue, { color: corFaixaMargem(classificarMargem(lucroPercMeta, lucroEfetivo)) }]}>
-                    {formatPercent(lucroPerc)}
+                    {formatMargem(lucroPerc)}
                   </Text>
                 </View>
               </View>
@@ -2266,7 +2288,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <View style={[styles.custoRow, styles.custoTotal]}>
                       <Text style={[styles.custoLabel, styles.custoTotalText]}>Lucro em cada venda{noSugerido}</Text>
                       <Text style={[styles.custoValue, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>
-                        {formatCurrency(lucroLiquido)} ({formatPercent(lucroPerc)})
+                        {formatCurrency(lucroLiquido)} ({formatMargem(lucroPerc)})
                       </Text>
                     </View>
                   </>

@@ -15,13 +15,15 @@
  * ingrediente criado. O Financeiro gravado fica (é dado válido da pessoa).
  */
 import { calcularPrecoRapido, parseValorBR, LUCRO_PADRAO } from '../utils/precoRapido';
+import { rowsOrThrow } from '../database/dbResult';
 import { arredondarPrecoSugerido } from '../utils/breakeven';
 
 export const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 async function linhas(db, sql) {
-  const r = await db.getAllAsync(sql);
-  return Array.isArray(r) ? r : [];
+  // Tour 12: leitura com erro NÃO é "vazio" — senão grava padrões por cima
+  // (2ª configuração, 12 meses de vendas duplicados).
+  return rowsOrThrow(await db.getAllAsync(sql));
 }
 
 /**

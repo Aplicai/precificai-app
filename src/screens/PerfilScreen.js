@@ -6,6 +6,7 @@ import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { getDatabase } from '../database/database';
+import { firstOrThrow } from '../database/dbResult';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import BackToSettings from '../components/BackToSettings';
@@ -117,7 +118,8 @@ function NegocioSetup({ navigation }) {
       const db = await getDatabase();
       const nomeNeg = nome.trim();
       const telefone = telDigitos ? formatarTelefoneBR(tel) : '';
-      const existing = await db.getFirstAsync('SELECT id FROM perfil LIMIT 1');
+      // Tour 12: leitura com erro (null) não pode virar um 2º perfil (INSERT).
+      const existing = await firstOrThrow(db, 'SELECT id FROM perfil LIMIT 1');
       if (existing) {
         await db.runAsync('UPDATE perfil SET nome_negocio = ?, telefone = ? WHERE id = ?', [nomeNeg, telefone, existing.id]);
       } else {
@@ -364,7 +366,9 @@ function PerfilNormal({ navigation, route }) {
     try {
       setLoadError(null);
       const db = await getDatabase();
-      const row = await db.getFirstAsync('SELECT * FROM perfil LIMIT 1');
+      // Tour 12 (H10i): erro de leitura mostra o aviso, não campos vazios
+      // (que, editados, gravariam por cima).
+      const row = await firstOrThrow(db, 'SELECT * FROM perfil LIMIT 1');
       if (row) {
         setPerfil({
           nome_negocio: row.nome_negocio || '',
@@ -378,7 +382,8 @@ function PerfilNormal({ navigation, route }) {
       // Audit P0: silent catch original mascarava falhas de DB. Agora loga e
       // mostra banner para o usuário poder reagir (tentar de novo).
       console.error('[Perfil.loadPerfil]', err);
-      setLoadError('Não foi possível carregar seu perfil. Toque para tentar de novo.');
+      setLoadError('Sem conexão com o servidor. Seus dados estão salvos. Toque para tentar de novo.');
+      return;
     }
     setLoaded(true);
   }
@@ -443,7 +448,8 @@ function PerfilNormal({ navigation, route }) {
     try {
       const db = await getDatabase();
       // Try update first (Supabase has auto-generated id)
-      const existing = await db.getFirstAsync('SELECT id FROM perfil LIMIT 1');
+      // Tour 12: leitura com erro (null) não pode virar um 2º perfil (INSERT).
+      const existing = await firstOrThrow(db, 'SELECT id FROM perfil LIMIT 1');
       if (existing) {
         await db.runAsync(
           'UPDATE perfil SET nome_negocio = ?, segmento = ?, telefone = ? WHERE id = ?',

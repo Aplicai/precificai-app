@@ -8,7 +8,7 @@ test('2º produto: título, preço/lucro e convite para o 3º', () => {
   assert.match(t.detalhe, /^Beijinho: R\$\s?2,65, com R\$\s?0,40 de lucro em cada\.$/);
   assert.equal(t.progresso, 2);
   assert.equal(t.total, 3);
-  assert.equal(t.textoProgresso, 'Mais 1 e você ganha sua tabela de preços para o WhatsApp.');
+  assert.equal(t.textoProgresso, 'Mais 1 e sua tabela de preços para o WhatsApp fica completa.');
   assert.equal(t.botaoProximo, 'Fazer o 3º agora');
   assert.equal(t.completou, false);
 });

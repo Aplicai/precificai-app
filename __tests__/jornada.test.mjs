@@ -241,8 +241,8 @@ test('missoesDerivadas: opts.contagem recebe os produtos com preço (só com lei
 });
 
 test('textoTresPrecos: título de ação com a contagem ao vivo (nunca "3 preços prontos" com 1 produto)', () => {
-  assert.deepEqual(textoTresPrecos(1), { titulo: 'Faça 3 preços (1 de 3)', texto: 'Mais 2 produtos e você ganha uma tabela de preços para mandar no WhatsApp.' });
-  assert.deepEqual(textoTresPrecos(2), { titulo: 'Faça 3 preços (2 de 3)', texto: 'Mais 1 produto e você ganha uma tabela de preços para mandar no WhatsApp.' });
+  assert.deepEqual(textoTresPrecos(1), { titulo: 'Faça 3 preços (1 de 3)', texto: 'Mais 2 produtos e sua tabela de preços para o WhatsApp fica completa.' });
+  assert.deepEqual(textoTresPrecos(2), { titulo: 'Faça 3 preços (2 de 3)', texto: 'Mais 1 produto e sua tabela de preços para o WhatsApp fica completa.' });
   assert.equal(textoTresPrecos(0).titulo, 'Faça 3 preços (0 de 3)');
   assert.equal(textoTresPrecos(null).titulo, 'Faça 3 preços');
   assert.equal(textoTresPrecos(undefined).titulo, 'Faça 3 preços');

@@ -141,3 +141,31 @@ export function avisoValorSemVirgula(texto) {
   const br = (v) => { const [i, d] = v.toFixed(2).split('.'); return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${d}`; };
   return `Entendi R$ ${br(n)}. Se foi R$ ${br(n / 100)}, escreva ${br(n / 100)}.`;
 }
+
+/**
+ * Tour 12 (F09): "Preços que mudaram" não aparecia logo depois de subir o
+ * Leite condensado de 18,99 para 22,99. O relatório compara o preço atual com
+ * o registro mais recente do histórico com OUTRO preço — e ingrediente criado
+ * pela Entrada/kit não tinha nenhum registro do preço antigo: só o novo ia
+ * para o histórico. Agora, ao gravar a mudança, o preço de antes (o que a tela
+ * carregou) entra primeiro quando ainda não está no histórico.
+ *   ultimo: último registro do histórico ({ valor_pago, preco_por_kg }) ou null
+ *   antes:  preço quando a tela abriu (ou da última gravação) ou null
+ *   agora:  preço que está sendo gravado
+ * → linhas a inserir, em ordem ([] = nada mudou).
+ */
+export function linhasNovasDoHistorico({ ultimo = null, antes = null, agora } = {}) {
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : NaN);
+  const valido = (p) => !!p && num(p.valor_pago) > 0 && num(p.preco_por_kg) > 0;
+  const difere = (a, b) => !a
+    || !(Math.abs(num(a.valor_pago) - num(b.valor_pago)) <= 0.001)
+    || !(Math.abs(num(a.preco_por_kg) - num(b.preco_por_kg)) <= 0.0005);
+  if (!valido(agora)) return [];
+  if (ultimo && !difere(ultimo, agora)) return [];
+  const out = [];
+  if (valido(antes) && difere(antes, agora) && (!ultimo || difere(ultimo, antes))) {
+    out.push({ valor_pago: num(antes.valor_pago), preco_por_kg: num(antes.preco_por_kg) });
+  }
+  out.push({ valor_pago: num(agora.valor_pago), preco_por_kg: num(agora.preco_por_kg) });
+  return out;
+}

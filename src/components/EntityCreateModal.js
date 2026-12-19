@@ -2295,24 +2295,16 @@ export default function EntityCreateModal({
     }
   };
 
+  // Tour 12 (G02f): "Cancelar" numa receita base nova já preenchida
+  // descartava na hora. Agora o Cancelar, o X, o voltar e o toque fora
+  // perguntam no modal do app (mesmo padrão do "Descartar este combo?").
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const handleBackdropPress = () => {
+    if (saving) return;
     if (!hasUnsavedDraft) { onClose && onClose(); return; }
-    const msg = 'Você tem mudanças não salvas. Deseja descartar?';
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(msg)) onClose && onClose();
-    } else {
-      // Sessão 28.36 BUG FIX: antes o branch mobile fechava DIRETO sem perguntar
-      // → user perdia mudanças silenciosamente. Agora alinha com web (confirma antes).
-      Alert.alert(
-        'Mudanças não salvas',
-        msg,
-        [
-          { text: 'Continuar editando', style: 'cancel' },
-          { text: 'Descartar', style: 'destructive', onPress: () => onClose && onClose() },
-        ]
-      );
-    }
+    setConfirmarDescarte(true);
   };
+  const descartarEFechar = () => { setConfirmarDescarte(false); onClose && onClose(); };
 
   return (
     <Modal
@@ -2735,7 +2727,7 @@ export default function EntityCreateModal({
             )}
             <TouchableOpacity
               style={styles.btnSecondary}
-              onPress={onClose}
+              onPress={handleBackdropPress}
               accessibilityRole="button"
               accessibilityLabel="Cancelar"
               disabled={saving}
@@ -2880,6 +2872,36 @@ export default function EntityCreateModal({
           </TouchableOpacity>
         </TouchableOpacity>
         </TecladoNoModal>
+      </Modal>
+
+      <Modal visible={confirmarDescarte} transparent animationType="fade" onRequestClose={() => setConfirmarDescarte(false)}>
+        <TouchableOpacity style={styles.catModalOverlay} activeOpacity={1} onPress={() => setConfirmarDescarte(false)} accessibilityLabel="Fechar">
+          <TouchableOpacity activeOpacity={1} style={[styles.catModalContent, { alignItems: 'center' }]} onPress={() => {}}>
+            <Icon name="trash-2" size={22} color={colors.error || '#dc2626'} duotone={false} />
+            <Text style={[styles.catModalTitle, { textAlign: 'center', marginTop: spacing.sm }]} accessibilityRole="header">
+              {isEditing ? 'Descartar as mudanças?' : (isProduto ? 'Descartar este produto?' : 'Descartar esta receita base?')}
+            </Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 14, marginTop: spacing.xs, textAlign: 'center', fontFamily: fontFamily.regular }}>
+              O que você preencheu será perdido.
+            </Text>
+            <TouchableOpacity
+              style={[styles.btnPrimary, { alignSelf: 'stretch', marginTop: spacing.md }]}
+              onPress={() => setConfirmarDescarte(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Continuar editando"
+            >
+              <Text style={styles.btnPrimaryText}>Continuar editando</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{ alignSelf: 'stretch', minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs }}
+              onPress={descartarEFechar}
+              accessibilityRole="button"
+              accessibilityLabel="Descartar"
+            >
+              <Text style={{ color: colors.error || '#dc2626', fontSize: 15, fontFamily: fontFamily.semiBold }}>Descartar</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Bug B fix — modal de confirmação de exclusão de categoria, com

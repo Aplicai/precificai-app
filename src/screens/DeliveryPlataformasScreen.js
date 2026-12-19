@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { rowsOrThrow } from '../database/dbResult';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Switch } from 'react-native';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -203,7 +204,8 @@ export default function DeliveryPlataformasScreen() {
     setLoadError(null);
     try {
       const db = await getDatabase();
-      let plats = await db.getAllAsync('SELECT * FROM delivery_config ORDER BY id');
+      // Tour 12: erro de leitura não é "sem plataformas" (semearia duplicadas).
+      let plats = rowsOrThrow(await db.getAllAsync('SELECT * FROM delivery_config ORDER BY id'));
       const maq = await lerMaquininha(db);
       if (plats.length === 0) {
         try {
@@ -219,7 +221,7 @@ export default function DeliveryPlataformasScreen() {
           // Ver é livre — mostra as plataformas padrão só na tela, sem salvar.
           if (!isPlanRejection(seedErr)) throw seedErr;
         }
-        plats = await db.getAllAsync('SELECT * FROM delivery_config ORDER BY id');
+        plats = rowsOrThrow(await db.getAllAsync('SELECT * FROM delivery_config ORDER BY id'));
         if (plats.length === 0) {
           plats = SEMENTES.map((p, i) => ({ ...p, ...taxasPadraoDaPlataforma(p.plataforma, { maquininhaPerc: maq }), id: -(i + 1) }));
         }

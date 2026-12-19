@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useContext, useRef, useCallback } from 'react';
 import { AppState, Platform } from 'react-native';
-import { supabase } from '../config/supabase';
+import { supabase, marcarUsuarioLogado } from '../config/supabase';
+import { decidirSaidaEspuria, ehFalhaDeRede, sessaoDoArmazenamento } from '../utils/authRede';
 import { isRecoveryIntent, clearRecoveryIntent } from '../utils/recoveryFlag';
 import { resetDatabase, getDatabase, resetDatabaseSeOutroUsuario } from '../database/database';
 import { captureException, addBreadcrumb, setUser as reportSetUser } from '../utils/errorReporter';
@@ -93,6 +94,60 @@ export function AuthProvider({ children }) {
   // Sessão 28.56 — flag pra distinguir SIGNED_OUT intencional (user clicou em
   // sair) de espúrio (sessão expirou em background). Só aceitamos o intencional.
   const intentionalSignOutRef = useRef(false);
+  // Tour 12 (H10j): última sessão boa e nova tentativa de renovar quando o
+  // servidor está fora (rede/infra não desloga; ver src/utils/authRede.js).
+  const ultimaSessaoRef = useRef(null);
+  const tentarDeNovoRef = useRef(null);
+  useEffect(() => {
+    if (session) ultimaSessaoRef.current = session;
+    marcarUsuarioLogado(!!session);
+  }, [session]);
+  useEffect(() => () => { if (tentarDeNovoRef.current) clearTimeout(tentarDeNovoRef.current); }, []);
+
+  // Sessão mantida só no aparelho (refresh falhou por rede): tenta renovar de
+  // tempos em tempos. Renovou → TOKEN_REFRESHED atualiza o estado. Erro
+  // definitivo do token → sai da conta de verdade.
+  const agendarRenovacao = useCallback((ms = 20000) => {
+    if (tentarDeNovoRef.current) clearTimeout(tentarDeNovoRef.current);
+    tentarDeNovoRef.current = setTimeout(async () => {
+      tentarDeNovoRef.current = null;
+      const ultima = ultimaSessaoRef.current;
+      if (!ultima?.refresh_token) return;
+      let sessaoNova = null;
+      let erro = null;
+      try {
+        const r = await supabase.auth.refreshSession({ refresh_token: ultima.refresh_token });
+        sessaoNova = r?.data?.session || null;
+        erro = r?.error || null;
+      } catch (e) { erro = e; }
+      const decisao = decidirSaidaEspuria({ temSessaoAnterior: true, sessaoNova, erro });
+      if (decisao === 'manter-nova') {
+        setSession(sessaoNova);
+        setUser(sessaoNova.user ?? null);
+        return;
+      }
+      if (decisao === 'manter-offline') { agendarRenovacao(Math.min(ms * 2, 120000)); return; }
+      ultimaSessaoRef.current = null;
+      try { await limparDadosLocaisDaConta(); } catch {}
+      setSession(null);
+      setUser(null);
+      reportSetUser(null);
+    }, ms);
+  }, []);
+
+  // App instalado: o auth-js só renova o token sozinho com o app em primeiro
+  // plano se alguém ligar o relógio dele (no web isso vem da visibilidade da aba).
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    try { supabase.auth.startAutoRefresh(); } catch {}
+    const sub = AppState.addEventListener('change', (st) => {
+      try {
+        if (st === 'active') supabase.auth.startAutoRefresh();
+        else supabase.auth.stopAutoRefresh();
+      } catch {}
+    });
+    return () => sub.remove();
+  }, []);
 
   const handleInactivityLogout = useCallback(async () => {
     if (user) {
@@ -231,7 +286,18 @@ export function AuthProvider({ children }) {
     authLinkReady()
       .catch(() => null)
       .then(() => supabase.auth.getSession())
-      .then(async ({ data: { session: s } }) => {
+      .then(async ({ data: { session: sessaoLida }, error: erroSessao }) => {
+        let s = sessaoLida;
+        // Tour 12 (H10j): abriu o app com o servidor fora e o token vencido —
+        // o refresh falhou por rede e o getSession devolve null. A sessão
+        // continua guardada no aparelho: entra com ela e tenta renovar depois.
+        if (!s && erroSessao && ehFalhaDeRede(erroSessao)) {
+          try {
+            const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+            s = sessaoDoArmazenamento(await AsyncStorage.getItem(supabase.auth.storageKey));
+          } catch { s = null; }
+          if (s) { ultimaSessaoRef.current = s; agendarRenovacao(); }
+        }
         if (s?.user?.id) await flagsDaConta(s.user.id);
         setSession(s);
         setUser(s?.user ?? null);
@@ -277,7 +343,38 @@ export function AuthProvider({ children }) {
       // (3) último recurso: limpa user. Só limpa se as 3 falharem.
       // Bypassa toda essa lógica se foi intencional (intentionalSignOutRef).
       if (_event === 'SIGNED_OUT' && !intentionalSignOutRef.current) {
-        // Camada 1 — refreshSession
+        // Camada 1 — refreshSession. Tour 12 (H10j): o auth-js já apagou a
+        // sessão do aparelho, então renova com o ÚLTIMO refresh token conhecido.
+        // Falha de rede (servidor fora) não desloga: mantém a sessão local e
+        // tenta de novo; só erro definitivo do token (400/401 refresh_token_not_found…) sai.
+        const ultima = ultimaSessaoRef.current;
+        if (ultima?.refresh_token) {
+          let sessaoNova = null;
+          let erro = null;
+          try {
+            const r = await supabase.auth.refreshSession({ refresh_token: ultima.refresh_token });
+            sessaoNova = r?.data?.session || null;
+            erro = r?.error || null;
+          } catch (e) { erro = e; }
+          const decisao = decidirSaidaEspuria({ temSessaoAnterior: true, sessaoNova, erro });
+          if (decisao === 'manter-nova') {
+            setSession(sessaoNova);
+            setUser(sessaoNova.user ?? null);
+            reportSetUser(sessaoNova.user ?? null);
+            setLoading(false);
+            return;
+          }
+          if (decisao === 'manter-offline') {
+            if (typeof console !== 'undefined' && console.warn) {
+              console.warn('[AuthContext] SIGNED_OUT por falha de rede — mantendo a sessão local');
+            }
+            setSession(ultima);
+            setUser(ultima.user ?? null);
+            setLoading(false);
+            agendarRenovacao();
+            return;
+          }
+        }
         try {
           const { data: { session: refreshed } } = await supabase.auth.refreshSession();
           if (refreshed) {
@@ -320,6 +417,8 @@ export function AuthProvider({ children }) {
       // Saída confirmada (botão, inatividade, sessão expirada, outra aba):
       // limpa rascunhos e caches da conta que saiu.
       if (_event === 'SIGNED_OUT') {
+        ultimaSessaoRef.current = null;
+        if (tentarDeNovoRef.current) { clearTimeout(tentarDeNovoRef.current); tentarDeNovoRef.current = null; }
         try { await limparDadosLocaisDaConta(); } catch {}
       }
       setSession(s);

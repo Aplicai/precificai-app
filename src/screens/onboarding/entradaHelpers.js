@@ -173,6 +173,16 @@ export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
   let com = SELO_COM[passo];
   // C14b (tour 9): receita sem embalagem não fala de embalagem.
   if (com && PASSOS_DA_RECEITA.has(passo) && !estado?.receita?.embalagem) com = 'os ingredientes';
+  // C16b (tour 12): no "Quanto a receita rende?" o que mudou foi o rendimento,
+  // não os ingredientes: "−R$ 3,97 com 5 porções".
+  if (passo === 'rende') {
+    const n = Math.round(Number(estado?.receita?.rende));
+    if (n >= 1) {
+      const ui = estado?._ui || {};
+      const [sing, plur] = Array.isArray(ui.porcao) ? ui.porcao : ['unidade', 'unidades'];
+      com = `${n} ${n === 1 ? sing : plur}`;
+    }
+  }
   if (!com || typeof pilhaFn !== 'function') return null;
   let p = null;
   try { p = pilhaFn(estado); } catch (_) { return null; }

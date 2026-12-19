@@ -39,7 +39,7 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
   const faltam = Math.max(0, total - n);
   const textoProgresso = completou
     ? 'Sua tabela de preços para o WhatsApp está pronta.'
-    : `${faltam === 1 ? 'Mais 1' : `Mais ${faltam}`} e você ganha sua tabela de preços para o WhatsApp.`;
+    : `${faltam === 1 ? 'Mais 1' : `Mais ${faltam}`} e sua tabela de preços para o WhatsApp fica completa.`;
   const ordinal = `${Math.min(n + 1, total)}º`;
   return {
     titulo,

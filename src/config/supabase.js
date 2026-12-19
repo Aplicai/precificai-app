@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { captureRecoveryIntent } from '../utils/recoveryFlag';
 import { parseAuthLink } from '../utils/authLink';
 import { startAuthLinkProcessing } from '../services/authLinkHandler';
+import { criarFetchComPrazo } from '../utils/fetchComPrazo';
 
 // ANTES de criar o client: o `detectSessionInUrl` consome e apaga o fragmento
 // da URL durante `_initialize()`, e só avisa PASSWORD_RECOVERY num setTimeout
@@ -24,6 +25,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Supabase URL and Anon Key must be set in environment variables.');
 }
 
+// AuthContext marca quando há alguém logado no app (ver leituraSemSessao).
+let usuarioLogadoNoApp = false;
+export function marcarUsuarioLogado(v) { usuarioLogadoNoApp = !!v; }
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: AsyncStorage,
@@ -40,6 +45,10 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     // src/utils/authLink.js e src/services/authLinkHandler.js.
     flowType: 'pkce',
   },
+  // Tour 12 (H10a–H10j): prazo nas leituras (servidor fora não deixa tela
+  // "carregando" para sempre) e falha de infra do auth vira erro de rede (o
+  // auth-js não apaga a sessão por causa de um 5xx/HTML de proxy).
+  global: { fetch: criarFetchComPrazo((...args) => fetch(...args), { anonKey: supabaseAnonKey, usuarioLogado: () => usuarioLogadoNoApp }) },
 });
 
 // Link de e-mail na URL (token_hash, legado de recuperação, erro): trata uma

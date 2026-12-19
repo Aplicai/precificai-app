@@ -15,7 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { encontrarValoresSuspeitos, textoValorSuspeito, CHAVE_SUSPEITOS_DISPENSADOS } from '../utils/valoresSuspeitos';
 import { exigirEscrita } from '../utils/somenteLeitura';
-import { getFinanceiroStatus, textoPendenciaFinanceiro } from '../utils/financeiroStatus';
+import { getFinanceiroStatus, textoPendenciaFinanceiro, pendenciasCustosPorVenda, rotuloChipPendencia } from '../utils/financeiroStatus';
 // UX audit 09/09 (Fase B) — wizard guiado de primeiro uso: helpers puros + copy dos passos
 import {
   WIZARD_STEPS, SUGESTOES_LUCRO, wizardProgressLabel,
@@ -1869,6 +1869,13 @@ export default function FinanceiroConfigScreen() {
         </View>
       );
     }
+    // Tour 12 (C21/I05): imposto e pagamento só em laranja enquanto a etapa
+    // "Custos por venda" faltar (a contagem "Faltam N de 4" é por etapa).
+    const pendCPV = pendenciasCustosPorVenda({
+      variaveisOk: !!finStatus?.etapas?.find((e) => e.key === 'variaveis')?.done,
+      impostoRespondido: !!regimeAtual(),
+      pagamentoRespondido: !!partes?.pagamento,
+    });
     return (
       <View style={[s.formColumn, isDesktop && s.formColumnDesktop]}>
         {/* Progress bar */}
@@ -1894,7 +1901,7 @@ export default function FinanceiroConfigScreen() {
               {finStatus.etapas.filter(e => !e.done).map(e => (
                 <View key={e.key} style={s.pendenciaChip}>
                   <Icon name="circle" size={8} color="#E65100" style={{ marginRight: 4 }} />
-                  <Text style={s.pendenciaText}>{e.label}</Text>
+                  <Text style={s.pendenciaText}>{rotuloChipPendencia(e)}</Text>
                 </View>
               ))}
             </View>
@@ -2075,9 +2082,9 @@ export default function FinanceiroConfigScreen() {
           </View>
         ))}
 
-        {secao('imposto', { icone: 'file-text', cor: colors.primary, titulo: 'Como você paga imposto', resumo: resumoImposto(), pendente: !regimeAtual() }, renderImpostoBody)}
+        {secao('imposto', { icone: 'file-text', cor: colors.primary, titulo: 'Como você paga imposto', resumo: resumoImposto(), pendente: pendCPV.imposto }, renderImpostoBody)}
 
-        {secao('pagamento', { icone: 'credit-card', cor: colors.purple, titulo: 'Como seus clientes pagam', resumo: resumoPagamento(), pendente: !partes?.pagamento }, renderPagamentoBody)}
+        {secao('pagamento', { icone: 'credit-card', cor: colors.purple, titulo: 'Como seus clientes pagam', resumo: resumoPagamento(), pendente: pendCPV.pagamento }, renderPagamentoBody)}
 
         {secao('outros', {
           icone: 'percent', cor: colors.purple,

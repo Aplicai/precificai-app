@@ -13,7 +13,7 @@ import { exigirEscrita } from '../utils/somenteLeitura';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcPrecoBase } from '../utils/calculations';
-import { subscribeDataChanged } from '../utils/dataSync';
+import { subscribeDataChanged, aplicarLinhasRecentes } from '../utils/dataSync';
 
 // APP-14: marcador interno do Kit pra valor pré-preenchido (não exibir como marca).
 const MARCA_VALOR_ESTIMADO = '__VALOR_ESTIMADO_KIT__';
@@ -250,8 +250,23 @@ export default function MateriasPrimasScreen({ navigation }) {
   useEffect(() => { loadDataRef.current = loadData; });
 
   useEffect(() => {
-    const unsub = subscribeDataChanged((table) => {
-      if (table === 'materias_primas') loadDataRef.current();
+    const unsub = subscribeDataChanged((table, linha) => {
+      if (table !== 'materias_primas') return;
+      // Tour 12 (F06): o item salvo troca na lista já (antes ficava ~0,5-2 s
+      // com o preço antigo até a releitura voltar). Mesma categoria só; se
+      // mudou de categoria, a releitura logo abaixo põe no grupo certo.
+      if (linha && linha.id != null) {
+        setSections((secs) => secs.map((sec) => {
+          const i = sec.data.findIndex((m) => String(m.id) === String(linha.id));
+          if (i < 0) return sec;
+          const atual = sec.data[i];
+          if (linha.categoria_id !== undefined && (linha.categoria_id || null) !== (atual.categoria_id || null)) return sec;
+          const data = sec.data.slice();
+          data[i] = { ...atual, ...linha };
+          return { ...sec, data };
+        }));
+      }
+      loadDataRef.current();
     });
     const unsubFocus = navigation.addListener('focus', () => {
       loadDataRef.current();
@@ -286,6 +301,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   }, [filtroCategoria, busca, sortBy, soEstimados, checkReopenFlag]));
 
   async function loadData() {
+    const inicioLeitura = Date.now();
     setLoading(true);
     setLoadError(null);
     try {
@@ -311,6 +327,8 @@ export default function MateriasPrimasScreen({ navigation }) {
       };
       const orderBy = orderClauses[sortBy] || orderClauses.nome_asc;
       let materias = rowsOrThrow(await db.getAllAsync(`SELECT * FROM materias_primas ORDER BY ${orderBy}`));
+      // Leitura que saiu antes de uma gravação não devolve o preço velho (F06).
+      materias = aplicarLinhasRecentes('materias_primas', materias, inicioLeitura);
       // P3-H: re-sort em JS para colocar favoritos no topo (parser SQL não suporta multi-col ORDER BY)
       if (sortBy === 'favoritos') {
         materias = [...materias].sort((a, b) => {

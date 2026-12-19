@@ -28,7 +28,7 @@ import { planejarFinanceiro, financeiroParaEstado, textoBloqueio, itensDaReceita
 import { buildPricingConfig, safeNum } from '../utils/calculations';
 import { montarStatusFinanceiro } from '../utils/financeiroStatus';
 import { rowsOrThrow, isErrorResult } from '../database/dbResult';
-import { salvarPrecoMontado, carregarPrecosConta } from './montarReceitaService';
+import { salvarPrecoMontado, carregarPrecosConta, categoriaAutomaticaId, lerProdutoExistente } from './montarReceitaService';
 import { emParalelo } from '../utils/emParalelo';
 import { inserirVarios } from '../database/inserirVarios';
 
@@ -114,10 +114,12 @@ export function filasDoPlano(ops) {
  * sobrescrever: a pessoa respondeu de novo valores que já existiam (tela
  * preenchida com financeiroParaEstado) e a resposta dela vale.
  */
-export async function gravarFinanceiro(db, estado, { sobrescrever = false } = {}) {
+export async function gravarFinanceiro(db, estado, { sobrescrever = false, aoConferir = null } = {}) {
   const atuais = await lerFinanceiro(db);
   const plano = planejarFinanceiro(atuais, estado, { sobrescrever });
   conferirPreco(plano.final);
+  // Preço conferido: o que não depende do Financeiro já pode ir junto com a gravação dele.
+  if (aoConferir) aoConferir(plano);
   // Tabelas diferentes ao mesmo tempo; as linhas NOVAS de uma mesma tabela
   // numa fila só, na ordem do plano. Assim os ids saem na ordem (o Financeiro
   // mostra pela ordem do id: 1º = Jan) sem reordenar depois. Reordenar trocando
@@ -159,14 +161,20 @@ async function gravarSegmento(db, nicho) {
   } catch (_) { /* o segmento a pessoa põe depois no Perfil */ }
 }
 
-/** Financeiro relido do banco, no formato de buildPricingConfig + totais. */
-async function lerConfigPreco(db) {
-  const { cfgs, fixas, vars, fat } = await lerFinanceiro(db);
+/** Financeiro (linhas) no formato de buildPricingConfig + totais. */
+function configDoFinanceiro({ cfgs, fixas, vars, fat }) {
   const cfg = buildPricingConfig({ cfgs, fixas, vars, fat });
   const totalFixas = fixas.reduce((a, d) => a + safeNum(d.valor), 0);
   const meses = fat.filter((f) => safeNum(f.valor) > 0);
   const vendaMes = meses.length ? meses.reduce((a, f) => a + safeNum(f.valor), 0) / meses.length : 0;
-  return { cfg, totalFixas, vendaMes };
+  // Nada que o garantirFinanceiro precise criar (ele pode ser pulado).
+  const completo = cfgs.length > 0 && meses.length > 0 && fixas.length > 0 && vars.length > 0;
+  return { cfg, totalFixas, vendaMes, completo };
+}
+
+/** Financeiro relido do banco, no formato de buildPricingConfig + totais. */
+async function lerConfigPreco(db) {
+  return configDoFinanceiro(await lerFinanceiro(db));
 }
 
 /**
@@ -204,14 +212,30 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     .then((r) => (Array.isArray(r) && !isErrorResult(r) ? r : null))
     .catch(() => null);
   contaLida.catch(() => {}); // o erro aparece quando salvarPrecoMontado espera por ela
+  // Produto que já existe (cardápio, ou o mesmo refeito em "Mudar o lucro"): lido junto.
+  const existenteLido = Number(produtoId) > 0 ? lerProdutoExistente(db, Number(produtoId)) : null;
+  if (existenteLido) existenteLido.catch(() => {});
+  // Tour 12 (A27c/B08): a categoria do produto novo (às vezes um INSERT) vai
+  // junto com o Financeiro, e não numa ida ao servidor só dela antes do produto.
+  // Só depois do preço conferido (preço que não fecha não grava nada).
+  let categoriaPronta = null;
+  const pedirCategoria = () => {
+    if (produtoId || categoriaPronta) return;
+    categoriaPronta = categoriaAutomaticaId(db, nome, categoriasLidas);
+    categoriaPronta.catch(() => {});
+  };
 
-  if (!financeiroJaFeito) await gravarFinanceiro(db, e, { sobrescrever });
-
-  // Releitura sem nenhuma gravação no meio: o cache do wrapper guarda essas 4
-  // leituras e o garantirFinanceiro (dentro do salvarPrecoMontado) não volta ao servidor.
-  const { cfg, totalFixas, vendaMes } = await lerConfigPreco(db);
+  // Tour 12 (A27c/B08): o Financeiro como ficou gravado sai do próprio plano
+  // (linhas finais), sem reler as 4 tabelas; e com ele completo o
+  // garantirFinanceiro (4 leituras) é pulado. Uma ida ao servidor a menos no
+  // caminho do "Montando seu preço…". 2º produto: lê (as leituras vão junto
+  // com as da conta, e o garantirFinanceiro usa o cache delas).
+  let finalGravado = null;
+  if (!financeiroJaFeito) finalGravado = (await gravarFinanceiro(db, e, { sobrescrever, aoConferir: pedirCategoria }))?.final || null;
+  const { cfg, totalFixas, vendaMes, completo } = finalGravado ? configDoFinanceiro(finalGravado) : await lerConfigPreco(db);
   if (!(vendaMes > 0)) throw new Error('Falta quanto você vende por mês no Financeiro');
   if (!(cfg.markup > 0)) throw new Error(textoBloqueio(cfg.despFixasPerc + cfg.despVarPerc + cfg.lucroDesejado));
+  pedirCategoria();
 
   // O segmento (melhor esforço, outra tabela) vai junto com a receita.
   const [r] = await Promise.all([salvarPrecoMontado(db, {
@@ -227,7 +251,7 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     produtoId,
     substituirReceita,
     precoVenda,
-  }, { contaLida, categoriasLidas }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
+  }, { contaLida, categoriasLidas, categoriaPronta, financeiroPronto: !!finalGravado && completo, existenteLido }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
   return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos };
 }
 

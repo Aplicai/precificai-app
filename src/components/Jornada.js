@@ -41,7 +41,7 @@ const COPY = {
     // Título de missão FEITA (selo, comemoração). A pendente usa
     // textoTresPrecos: "Faça 3 preços (1 de 3)".
     titulo: '3 preços prontos',
-    texto: 'Mais 2 produtos e você ganha uma tabela de preços para mandar no WhatsApp.',
+    texto: 'Mais 2 produtos e sua tabela de preços para o WhatsApp fica completa.',
     botao: 'Calcular o próximo produto',
     selo: 'Cardápio na mão',
     icone: 'list',
@@ -270,6 +270,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   const [estado, setEstado] = useState(null); // { concluidas: Set }
   const [pendentesCardapio, setPendentesCardapio] = useState([]);
   const [celebracao, setCelebracao] = useState(null); // { chave, texto }
+  // Tour 12 (A31/C18): leitura com erro e nada na tela: sem esqueleto (fica vazio).
+  const [erroLeitura, setErroLeitura] = useState(false);
   const seqRef = useRef(0);
   const onEstadoRef = useRef(onEstado);
   onEstadoRef.current = onEstado;
@@ -277,6 +279,16 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   const carregar = useCallback(async () => {
     const seq = ++seqRef.current;
     const jornada = await lerJornada();
+    // Tour 12 (H10i): leitura com erro (servidor fora) não pode virar "jornada
+    // do zero" (1ª missão, atalhos de conta nova). Mantém o que já estava na
+    // tela; sem nada carregado ainda, não mostra a Jornada.
+    if (jornada.erro) {
+      if (seq !== seqRef.current) return;
+      setErroLeitura(true);
+      try { onEstadoRef.current && onEstadoRef.current({ completa: false, feitas: 0, total: 0, erro: true, temPasso: false }); } catch (_) {}
+      setCelebracao(null);
+      return;
+    }
     let derivadas = new Set();
     const contagem = {};
     try {
@@ -311,7 +323,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
       }
     }
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
-    setEstado({ concluidas, precos: contagem.precos != null ? contagem.precos : null });
+    const novoEstado = { concluidas, precos: contagem.precos != null ? contagem.precos : null };
     // Produtos sem receita (ex.: salvos do cardápio): aparecem mesmo antes do
     // 1º preço (tour 8 C17: quem salvou o cardápio e saiu não via o produto em
     // lugar nenhum da Home). "Calcular" num deles também faz o 1º preço.
@@ -328,7 +340,11 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
       } catch (_) { semReceita = []; }
     }
     if (seq !== seqRef.current) return;
+    // Tour 12 (A31/C18): estado e fila do cardápio no MESMO render (antes o
+    // cartão aparecia com a missão e trocava para "Calcular X" logo depois).
+    setEstado(novoEstado);
     setPendentesCardapio(semReceita);
+    setErroLeitura(false);
     const prog = progressoJornada(concluidas);
     try {
       onEstadoRef.current && onEstadoRef.current({
@@ -366,7 +382,22 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   // Tour 10 (F12): a missão da Entrada pode terminar depois que a Home abriu.
   useEffect(() => subscribeDataChanged((t) => { if (t === 'jornada_missoes') carregar(); }), [carregar]);
 
-  if (!estado) return null;
+  if (!estado) {
+    // Tour 12 (A31/C18): na Home do começo o cartão chegava ~0,1-0,2 s depois
+    // e empurrava o resto para baixo. Agora o lugar dele fica guardado.
+    if (compacto && !erroLeitura) {
+      return (
+        <View style={[styles.cartao, styles.esqueleto]} accessibilityLabel="Carregando o próximo passo">
+          <View style={[styles.esqBarra, { width: '40%', height: 10 }]} />
+          <View style={[styles.esqBarra, { width: '100%', height: 6, marginTop: 12 }]} />
+          <View style={[styles.esqBarra, { width: '70%', height: 16, marginTop: 16 }]} />
+          <View style={[styles.esqBarra, { width: '90%', height: 12, marginTop: 10 }]} />
+          <View style={[styles.esqBarra, { width: '100%', height: 44, marginTop: 21, borderRadius: 12 }]} />
+        </View>
+      );
+    }
+    return null;
+  }
   const { feitas, total, proxima } = progressoJornada(estado.concluidas);
 
   function calcularProximoDoCardapio() {
@@ -574,6 +605,8 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  esqueleto: { minHeight: 150 },
+  esqBarra: { backgroundColor: colors.border, opacity: 0.55, borderRadius: 6 },
   topo: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   anelCentro: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   anelNumero: { fontSize: fonts.tiny, fontFamily: fontFamily.bold, color: colors.text },

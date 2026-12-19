@@ -111,7 +111,8 @@ export default function ForgotPasswordScreen({ navigation }) {
                 </View>
               ) : null}
 
-              <Text style={styles.label}>E-mail</Text>
+              {/* Tour 12 (A01c): mesmo rótulo do login (preto e negrito). */}
+              <Text style={authStyles.label}>E-mail</Text>
               <TextInput
                 style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }]}
                 value={email}
@@ -158,7 +159,6 @@ export default function ForgotPasswordScreen({ navigation }) {
 const styles = StyleSheet.create({
   cardTitle: { fontSize: 22, fontWeight: '700', fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center', marginBottom: 8 },
   desc: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 16, fontFamily: fontFamily.regular },
-  label: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.textSecondary, marginBottom: 6, marginTop: 14 },
   input: {
     minHeight: 44, // Sessão Forms-Mobile — WCAG touch target 44pt mínimo
     backgroundColor: colors.inputBg, borderRadius: borderRadius.sm, paddingHorizontal: 14, paddingVertical: 12,

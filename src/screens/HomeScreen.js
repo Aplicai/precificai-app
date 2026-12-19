@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from '../database/database';
 import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR } from '../utils/calculations';
+import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { categoriaFixa } from '../utils/onboardingV2';
 import { saudacaoHome } from '../utils/saudacao';
@@ -20,7 +20,7 @@ import { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro, CMV_META_PADRAO 
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { deveAbrirEntradaNaHome } from '../utils/initialRoute';
-import { rowsOrThrow, countOrThrow } from '../database/dbResult';
+import { rowsOrThrow, countOrThrow, isErrorResult } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
 import Jornada, { LinhaHome } from '../components/Jornada';
@@ -32,6 +32,7 @@ import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
 import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
+import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, dadosOkHome } from '../utils/cargaSegura';
 import { StatusBarDaTela } from '../components/TelaSemCabecalho';
 
 const GAP = spacing.sm;
@@ -160,6 +161,13 @@ export default function HomeScreen({ navigation }) {
   const aplicadoSeqRef = useRef(0);
   const [margemMetaValue, setMargemMetaValue] = useState('15');
   const [loadError, setLoadError] = useState(null);
+  // Tour 12 (H10i): "Tentar de novo" limpava o erro na hora e, enquanto a nova
+  // carga não voltava (servidor fora), a Home desenhava a de CONTA VAZIA com os
+  // totais zerados do estado inicial. Agora: o erro só sai quando uma carga dá
+  // certo, e nada de "conta nova" é decidido sem uma carga boa (carregouOk).
+  // O último conteúdo bom continua na tela.
+  const [carregouOk, setCarregouOk] = useState(false);
+  const [tentando, setTentando] = useState(false);
   // Escada dos 3 preços: tocou em "Ver painel completo" antes do 3º preço.
   const [escolheuPainel, setEscolheuPainel] = useState(false);
   // Jornada (novo onboarding) ainda na tela? Enquanto estiver, nenhuma outra
@@ -243,7 +251,8 @@ export default function HomeScreen({ navigation }) {
       try {
         const db = await getDatabase();
         const rows = await db.getAllAsync('SELECT nome_negocio FROM perfil LIMIT 1');
-        if (vivo && Array.isArray(rows)) setNomeNegocio((rows[0]?.nome_negocio || '').trim());
+        // Tour 12 (H10i): leitura com erro não apaga o nome que já estava na tela.
+        if (vivo && Array.isArray(rows) && !isErrorResult(rows)) setNomeNegocio((rows[0]?.nome_negocio || '').trim());
       } catch (_) { /* saudação genérica */ }
     })();
     return () => { vivo = false; };
@@ -258,7 +267,11 @@ export default function HomeScreen({ navigation }) {
     // Foco + recarga pós-sincronização podem rodar juntos: só o load mais
     // novo aplica resultado (um load antigo terminando depois traria custos velhos).
     const seq = ++loadSeqRef.current;
-    setLoadError(null);
+    // Tour 12 (H10g): esqueleto por mais de ~10 s = servidor fora ou muito
+    // lento. Mostra o aviso de conexão (com "Tentar de novo") sem cancelar a carga.
+    const avisoDemora = setTimeout(() => {
+      if (seq === loadSeqRef.current && aplicadoSeqRef.current < seq) setLoadError(MSG_SEM_CONEXAO);
+    }, PRAZO_AVISO_CARGA_MS);
     try {
       const db = await getDatabase();
 
@@ -452,8 +465,8 @@ export default function HomeScreen({ navigation }) {
           tipo: isNeg ? 'error' : 'warning',
           texto: p.nome,
           descricao: isNeg
-            ? `Margem ${formatPercent(p.margem)}. Preço não cobre custos + despesas. Aumente o preço ou reduza custos.`
-            : `Margem ${formatPercent(p.margem)}. Abaixo da sua meta (${metaTxt}). Considere ajustar o preço.`,
+            ? `Margem ${formatMargem(p.margem)}. Preço não cobre custos + despesas. Aumente o preço ou reduza custos.`
+            : `Margem ${formatMargem(p.margem)}. Abaixo da sua meta (${metaTxt}). Considere ajustar o preço.`,
           produtoId: p.id,
         });
       });
@@ -495,14 +508,14 @@ export default function HomeScreen({ navigation }) {
         // O "como calculo" vai pro `hint` (tooltip no card), não pro texto.
         const hintMargem = { title: 'Como calculamos', text: 'Lucro por venda = preço menos ingredientes, embalagem, perdas, seu salário, contas do mês e taxas por venda.' };
         if (worstProd && worstMargem < 0) {
-          insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.error, title: 'Você paga pra vender', text: `${worstProd.nome} · prejuízo de ${formatPercent(Math.abs(worstMargem))} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
+          insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.error, title: 'Você paga pra vender', text: `${worstProd.nome} · prejuízo de ${formatMargem(Math.abs(worstMargem))} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
         } else if (worstProd && classificarMargem(worstMeta, margemMeta) === 'abaixo') {
-          insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.coral, title: 'Lucro quase zero', text: `${worstProd.nome} · lucro de só ${formatPercent(worstMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
+          insights.push({ key: 'pior_produto', priority: 1, icon: 'alert-triangle', color: colors.coral, title: 'Lucro quase zero', text: `${worstProd.nome} · lucro de só ${formatMargem(worstMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ajustar preço' } });
         } else if (worstProd && isMargemBaixa(worstMeta, margemMeta)) {
-          insights.push({ key: 'pior_produto', priority: 2, icon: 'alert-triangle', color: colors.coral, title: 'Lucro baixo', text: `${worstProd.nome} · lucro de ${formatPercent(worstMargem)}, sua meta é ${metaTxt}`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ver produto' } });
+          insights.push({ key: 'pior_produto', priority: 2, icon: 'alert-triangle', color: colors.coral, title: 'Lucro baixo', text: `${worstProd.nome} · lucro de ${formatMargem(worstMargem)}, sua meta é ${metaTxt}`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: worstProd.id, label: 'Ver produto' } });
         }
         // Audit P1 (Fase 2 - Fix #5): TODO insight precisa de action navegável.
-        if (bestProd) insights.push({ key: 'campeao', priority: 3, icon: 'award', color: colors.success, title: 'Produto campeão', text: `${bestProd.nome} · lucro de ${formatPercent(bestMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: bestProd.id, label: 'Ver produto' } });
+        if (bestProd) insights.push({ key: 'campeao', priority: 3, icon: 'award', color: colors.success, title: 'Produto campeão', text: `${bestProd.nome} · lucro de ${formatMargem(bestMargem)} por venda`, hint: hintMargem, action: { tab: 'ProdutoFormHome', id: bestProd.id, label: 'Ver produto' } });
         insights.push({ key: 'carteira', priority: 3, icon: 'pie-chart', color: colors.accent, title: 'Carteira saudável', text: `${healthyCount} de ${prodsComPreco} produtos com lucro de ${metaTxt} ou mais`, action: { tab: 'Produtos', label: 'Ver produtos' } });
       }
       if (produtosSemPreco.length > 0) {
@@ -529,6 +542,8 @@ export default function HomeScreen({ navigation }) {
       // O aviso "Instale o app" é liberado no primeiro preço (antes, no 3º):
       // quem instala volta 4x mais (Rodada 1: 38% contra 10%).
       if (prodsComPreco >= 1) liberarAvisoInstalar();
+      setLoadError(null);
+      setCarregouOk(true);
       setEscolheuPainel(painelEscolhido);
       setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, temSalario, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
         // Prejuízo primeiro (o que pede ação), depois quem mais dá lucro por venda.
@@ -539,12 +554,14 @@ export default function HomeScreen({ navigation }) {
     } catch (e) {
       // Antes: catch silencioso → usuário via tudo zerado sem entender por quê.
       // Agora: banner vermelho com mensagem + botão "Tentar de novo".
+      clearTimeout(avisoDemora);
       if (seq !== loadSeqRef.current) return;
       // Auditoria Play 12/2026: a faixa mostrava a mensagem técnica crua
       // (ex.: "TypeError: …"). O detalhe vai para o console; a pessoa lê isto:
-      setLoadError('Confira a internet e toque em “Tentar de novo”. Seus dados continuam salvos.');
+      setLoadError(MSG_SEM_CONEXAO);
       if (typeof console !== 'undefined' && console.error) console.error('[HomeScreen.loadAll]', e);
     }
+    clearTimeout(avisoDemora);
     if (seq === loadSeqRef.current || seq === aplicadoSeqRef.current) setLoading(false);
   }
 
@@ -599,19 +616,21 @@ export default function HomeScreen({ navigation }) {
   // números e saía sem ver resultado. Enquanto nenhum produto tem preço, o
   // passo principal é o produto; o Financeiro vem depois ("deixe o preço mais
   // certo"). Com erro de carga, mantém a ordem antiga.
-  const semPrimeiroPreco = !loading && !loadError
+  const semPrimeiroPreco = dadosOkHome({ loading, carregouOk })
     && (d.totalProdutos === 0 || d.produtosSemPreco.length >= d.totalProdutos);
   const financeiroNaFrente = pendente && !semPrimeiroPreco;
   // Home simples (só saudação + Jornada) até 3 produtos com preço, a menos
   // que a pessoa tenha escolhido o painel completo.
-  const modoComeco = mostrarInicioSimples({ dadosOk: !loading && !loadError, prodsComPreco: d.prodsComPreco, escolheuPainel });
+  const modoComeco = mostrarInicioSimples({ dadosOk: dadosOkHome({ loading, carregouOk }), prodsComPreco: d.prodsComPreco, escolheuPainel });
   // UX audit 09/09 (Fase B, item 16): banner "Configuração do app" só quando
   // falta etapa de núcleo. Só opcionais (Delivery, Preparos, Embalagens)
   // pendentes = sem banner, senão ele nunca chega a 100% pra quem não usa delivery.
   const emSetup = setupStatus && !setupStatus.completo && !setupStatus.soFaltamOpcionais;
   // Com erro de carga os totais ficam em 0 por falta de dados, não por conta
   // nova: nenhum estado de "comece aqui" é mostrado enquanto houver loadError.
-  const dadosOk = !loading && !loadError;
+  // Tour 12 (H10i): com erro DEPOIS de uma carga boa, mantém o último conteúdo
+  // (o banner vermelho avisa). Sem nenhuma carga boa, nada de "conta vazia".
+  const dadosOk = dadosOkHome({ loading, carregouOk });
   // Saúde da Precificação: cards, veredito e insights leem as MESMAS cores
   // (src/utils/painelSaude.js). Antes dava "Operação saudável" com o CMV vermelho.
   const cmvParsed = parseDecimalBR(cmvMetaValue);
@@ -944,12 +963,34 @@ export default function HomeScreen({ navigation }) {
     </View>
   ) : null;
 
+  const bannerErro = (
+        <View style={styles.errorBanner}>
+          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginTop: 1 }} duotone={false} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.errorBannerTitle}>Não conseguimos atualizar seus indicadores</Text>
+            <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
+          </View>
+          <TouchableOpacity
+            onPress={async () => { if (tentando) return; setTentando(true); try { await loadAll(); } finally { setTentando(false); } }}
+            disabled={tentando}
+            style={[styles.errorBannerBtn, tentando && { opacity: 0.6 }]}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: tentando, busy: tentando }}
+          >
+            <Text style={styles.errorBannerBtnText}>{tentando ? 'Tentando…' : 'Tentar de novo'}</Text>
+          </TouchableOpacity>
+        </View>
+  );
+
   if (loading) {
     // Esqueleto na hora (antes: ~8 s de "Calculando seus indicadores...").
     return (
       <View style={styles.container}>
         {topo}
         <View style={[styles.content, isMobile && styles.contentMobile]} accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
+          {/* Tour 12 (H10g): ~10 s no esqueleto → aviso de conexão com "Tentar de novo". */}
+          {loadError ? bannerErro : null}
           <View style={[simplesStyles.resumo, { gap: 10 }]}>
             <Skeleton width="55%" height={13} />
             <Skeleton width={96} height={26} />
@@ -1026,18 +1067,7 @@ export default function HomeScreen({ navigation }) {
 
       {/* Banner de erro do loadAll — antes era catch silencioso, agora superficie
           a falha pra o usuário poder reagir (P1 da auditoria HomeScreen). */}
-      {loadError && (
-        <View style={styles.errorBanner}>
-          <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginTop: 1 }} duotone={false} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.errorBannerTitle}>Não conseguimos atualizar seus indicadores</Text>
-            <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
-          </View>
-          <TouchableOpacity onPress={() => loadAll()} style={styles.errorBannerBtn} activeOpacity={0.7}>
-            <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      {loadError ? bannerErro : null}
 
       {/* Setup progress banner */}
       {/* Só depois da Jornada: enquanto ela estiver na tela, é a única lista de passos. */}

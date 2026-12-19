@@ -515,3 +515,53 @@ test('tour 11: fazer × comprar no próprio item vendido', () => {
   assert.equal(r[1].duvida, 'Você vende espuma de gengibre ou usa dentro de outros produtos?');
   assert.deepEqual(C.opcoesDaDuvida(r[1]).map((o) => o.rotulo), ['Vendo assim', 'Uso dentro de outros']);
 });
+
+// ── Tour 12 (C07/C07b/C05b) ──
+test('tour 12: nome no meio da pergunta em minúscula (marca fica)', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Xarope', tipo: 'base', duvida: 'Você faz Xarope aqui ou compra pronto?' },
+    { nome: 'Xarope de gengibre', tipo: 'base', duvida: 'Qual xarope?' },
+    { nome: 'Catupiry', tipo: 'ingrediente', duvida: 'Qual você usa?' },
+  ]);
+  assert.deepEqual(r.map((i) => i.duvida), [
+    'Você faz xarope aqui ou compra pronto?',
+    'Você faz xarope de gengibre aqui ou compra pronto?',
+    'Você faz Catupiry aqui ou compra pronto?',
+  ]);
+  assert.equal(C.nomeEmFrase('BBQ'), 'BBQ');
+});
+
+test('tour 12: petisco não ganha "vende ou usa dentro"; base ganha', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Bolinho de Bacalhau', tipo: 'produto', duvida: 'Você faz o bolinho de bacalhau ou compra pronto?' },
+    { nome: 'Porção de fritas', tipo: 'produto', duvida: 'Você vende porção de fritas ou usa dentro de outros produtos?' },
+    { nome: 'Molho especial', tipo: 'produto', duvida: 'Você faz o molho especial ou compra pronto?' },
+  ]);
+  assert.equal(r[0].duvida, null);
+  assert.equal(r[1].duvida, null);
+  assert.equal(r[2].duvida, 'Você vende molho especial ou usa dentro de outros produtos?');
+});
+
+test('tour 12: componente listado à parte mostra "vai em N itens"', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Portuguesa', tipo: 'produto', preco: 50, categoria: 'Pizzas', descricao: 'molho, presunto, ovo' },
+    { nome: 'Calabresa', tipo: 'produto', preco: 48, categoria: 'Pizzas', descricao: 'molho, calabresa' },
+    { nome: 'Gin tônica', tipo: 'produto', preco: 30, categoria: 'Drinks', descricao: 'gin, tônica e xarope de gengibre' },
+    { nome: 'Batata frita', tipo: 'produto', preco: 25, categoria: 'Porções' },
+    { nome: 'Massa de pizza', tipo: 'base', duvida: 'Você faz a massa de pizza ou compra pronta?' },
+    { nome: 'Xarope de gengibre', tipo: 'base', duvida: 'Você faz o xarope de gengibre ou compra pronto?' },
+    { nome: 'Molho', tipo: 'base', duvida: 'Você faz o molho ou compra pronto?' },
+  ]);
+  const por = Object.fromEntries(r.map((i) => [i.nome, i]));
+  assert.equal(C.rotuloDaDuvida(por['Massa de pizza']), 'Massa de pizza · vai em Portuguesa e Calabresa');
+  assert.equal(C.rotuloDaDuvida(por['Xarope de gengibre']), 'Xarope de gengibre · vai em Gin tônica');
+  assert.equal(C.rotuloDaDuvida(por['Molho']), 'Molho · vai em Portuguesa e Calabresa');
+});
+
+test('tour 12: leitura com produtos e nenhum preço pede conferência', () => {
+  const sem = C.normalizarItensCardapio([{ nome: 'A b' }, { nome: 'C d' }, { nome: 'E f' }]);
+  assert.equal(C.leituraSemPrecos(sem), true);
+  const com = C.normalizarItensCardapio([{ nome: 'A b' }, { nome: 'C d', preco: 10 }, { nome: 'E f' }]);
+  assert.equal(C.leituraSemPrecos(com), false);
+  assert.equal(C.leituraSemPrecos([{ nome: 'X', tipo: 'produto' }]), false);
+});

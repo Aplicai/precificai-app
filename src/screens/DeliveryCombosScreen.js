@@ -1296,23 +1296,23 @@ export default function DeliveryCombosScreen() {
         {/* App instalado: useKeyboardInset só mede no web; no Android o teclado
             cobria os campos da folha. TecladoNoModal empurra a folha para cima. */}
         <TecladoNoModal>
-        <TouchableOpacity
+        {/* Tour 12 (H13): a folha era um TouchableOpacity dentro de outro; o
+            de fora pegava o toque e a lista só rolava com arrasto lento. Agora
+            o fundo é um Pressable atrás e a folha é uma View comum. */}
+        <View
           style={[
             styles.modalOverlay,
             !isDesktop && styles.modalOverlayMobile,
             !isDesktop && keyboardInset > 0 && { paddingBottom: keyboardInset },
           ]}
-          activeOpacity={1}
-          onPress={handleCloseModal}
         >
-          <TouchableOpacity
-            activeOpacity={1}
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleCloseModal} accessibilityRole="button" accessibilityLabel="Fechar" />
+          <View
             style={[
               styles.modalContent,
               isDesktop ? styles.modalContentDesktop : styles.modalContentMobile,
               !isDesktop && sheetMaxHeight != null && { maxHeight: sheetMaxHeight },
             ]}
-            onPress={() => {}}
           >
             {/* Sessão 28.8 — Modal header com ícone, título e X claro */}
             <View style={styles.modalHeader}>
@@ -1339,6 +1339,7 @@ export default function DeliveryCombosScreen() {
               {/* Sessão 28.8 — body com 2 colunas no desktop, scroll vertical mobile */}
               <ScrollView
                 style={styles.modalBody}
+                nestedScrollEnabled
                 keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
                 contentContainerStyle={[
                   { paddingBottom: spacing.md },
@@ -1918,8 +1919,8 @@ export default function DeliveryCombosScreen() {
                   </TouchableOpacity>
                 </RodapeSeguro>
               )}
-          </TouchableOpacity>
-        </TouchableOpacity>
+          </View>
+        </View>
         </TecladoNoModal>
         {/* Cadastro de embalagem em cascata: o formulário completo abre empilhado
             por cima do combo e a embalagem criada já entra nas do delivery. */}

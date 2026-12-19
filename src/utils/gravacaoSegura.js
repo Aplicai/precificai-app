@@ -135,3 +135,24 @@ export function podeGravarRegistro(erroCarga) {
 export function podeGravarComposicao(erroCarga) {
   return !erroCarga;
 }
+
+/**
+ * Tour 12 (L02/D09b/E01): só ABRIR um produto mostrava "Salvando…" e gravava
+ * (o autosave dispara no 1º render com o form carregado). Chave estável dos
+ * valores que o autosave grava: igual à do estado carregado (ou à última
+ * gravada) = nada mudou, não grava.
+ */
+export function chaveDeGravacao(valores) {
+  try {
+    return JSON.stringify(valores, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? null : v === undefined ? null : v));
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Grava? Só com chave conhecida e diferente da base (estado carregado/última gravação). */
+export function deveAutoSalvar(base, atual) {
+  if (atual == null) return true; // sem como comparar: grava (comportamento antigo)
+  if (base == null) return false; // 1ª passada logo após carregar = estado carregado
+  return base !== atual;
+}

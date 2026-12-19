@@ -21,6 +21,7 @@ import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import RankingImportarVendas from './RankingImportarVendas';
+import { contagem } from '../utils/plural';
 
 // Classification config (audit P1-07): nomes afetivos em vez de jargão BCG.
 // Chaves mantidas em português gastronômico para compatibilidade com dados
@@ -709,7 +710,7 @@ export default function MatrizBCGScreen({ navigation }) {
                   activeOpacity={0.7}
                   onPress={() => setFilterClass(isActive ? null : key)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${cfg.label}: ${counts[key]} produtos. ${isActive ? 'Filtro ativo, toque para limpar' : 'Toque para filtrar'}`}
+                  accessibilityLabel={`${cfg.label}: ${contagem(counts[key], 'produto')}. ${isActive ? 'Filtro ativo, toque para limpar' : 'Toque para filtrar'}`}
                 >
                   <Icon name={cfg.icon} size={16} color={cfg.color} />
                   <Text style={styles.summaryItemLabel} numberOfLines={1}>{cfg.label}</Text>
@@ -828,7 +829,7 @@ export default function MatrizBCGScreen({ navigation }) {
                       activeOpacity={0.7}
                       onPress={() => navigateToProduto(p)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${p.nome}, ${cfg.label}, margem ${p.margemPerc.toFixed(0)}%, ${p.qtdVendida} vendas no mês`}
+                      accessibilityLabel={`${p.nome}, ${cfg.label}, margem ${p.margemPerc.toFixed(0)}%, ${contagem(p.qtdVendida, 'venda no mês', 'vendas no mês')}`}
                     >
                       <View style={styles.cardHeader}>
                         <Text style={styles.cardTitle} numberOfLines={2}>{p.nome}</Text>
@@ -952,8 +953,9 @@ export default function MatrizBCGScreen({ navigation }) {
             </View>
             <View style={{ flexDirection: 'row' }}>
               {/* Y axis label */}
-              <View style={{ width: 20, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.medium, color: colors.textSecondary, transform: [{ rotate: '-90deg' }], width: 100, textAlign: 'center' }}>Popularidade →</Text>
+              <View style={{ width: 20, justifyContent: 'center', alignItems: 'center', overflow: 'visible' }}>
+                {/* Tour 12 (H33c): com 100 de largura o texto girado cortava o "P" com a letra maior; largo e numa linha só. */}
+                <Text numberOfLines={1} style={{ fontSize: 11, fontFamily: fontFamily.medium, color: colors.textSecondary, transform: [{ rotate: '-90deg' }], width: 180, textAlign: 'center' }}>Popularidade →</Text>
               </View>
               {/* 2x2 grid */}
               <View style={{ flex: 1 }}>

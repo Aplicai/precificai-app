@@ -4,7 +4,7 @@
  * so that existing screens work without any changes.
  */
 import { supabase } from '../config/supabase';
-import { parseWhereSimple, parseValue, applyWhere, matchesConditions, parseOrderBy, parseSelectColumns } from './sqlParse';
+import { parseWhereSimple, parseValue, applyWhere, matchesConditions, parseOrderBy, parseSelectColumns, ordemPadraoPorId } from './sqlParse';
 import { markErrorResult, isErrorResult, getErrorInfo, unwrapErrorResult } from './dbResult';
 import { isPlanRejection, planRejectionError } from '../utils/planGate';
 import { erroSeSomenteLeitura } from '../utils/somenteLeitura';
@@ -355,6 +355,8 @@ async function executeQuery(sql, params, mode) {
   if (orderMatch) {
     query = query.order(orderMatch.col, { ascending: !orderMatch.desc });
   }
+  // Tour 12 (F13/H19): itens de receita sempre na ordem em que entraram.
+  else if (ordemPadraoPorId(table, sql)) query = query.order('id', { ascending: true });
 
   // Parse LIMIT
   const limitMatch = rest.match(/LIMIT\s+(\d+)/i);
@@ -566,6 +568,9 @@ async function executeJoinQuery(sql, params, mode) {
   if (isUserScopedTable(mainTable) && currentUserId) {
     mainQuery = mainQuery.eq('user_id', currentUserId);
   }
+
+  // Tour 12 (F13/H19): sem ORDER BY, itens de receita na ordem em que entraram.
+  if (ordemPadraoPorId(mainTable, sql)) mainQuery = mainQuery.order('id', { ascending: true });
 
   const { data: mainRows, error: mainErr } = await mainQuery;
   if (mainErr) {

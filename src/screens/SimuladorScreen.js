@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum } from '../utils/calculations';
+import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, calcFaturamentoParaLucro } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
@@ -421,9 +421,9 @@ export default function SimuladorScreen({ navigation }) {
                     </Text>
                   </View>
                   <View style={styles.produtoMargens}>
-                    <Text style={[styles.margemText, { color: colors.textSecondary }]}>{formatPercent(r.margemAtual)}</Text>
+                    <Text style={[styles.margemText, { color: colors.textSecondary }]}>{formatMargem(r.margemAtual)}</Text>
                     <Icon name="arrow-right" size={12} color={colors.disabled} />
-                    <Text style={[styles.margemText, { color: margemColor, fontFamily: fontFamily.bold }]}>{formatPercent(r.margemNova)}</Text>
+                    <Text style={[styles.margemText, { color: margemColor, fontFamily: fontFamily.bold }]}>{formatMargem(r.margemNova)}</Text>
                   </View>
                   <Icon name="chevron-right" size={16} color={colors.disabled} style={{ marginLeft: 6 }} />
                 </TouchableOpacity>

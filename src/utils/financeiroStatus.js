@@ -131,3 +131,20 @@ export function getFinanceiroStatusRecente(maxIdadeMs = 5000) {
   if (_recente && Date.now() - _recenteEm < maxIdadeMs) return Promise.resolve(_recente);
   return getFinanceiroStatus();
 }
+
+/**
+ * Tour 12 (C21/I05): "Faltam 3 de 4" com 4 linhas em laranja. "Como você paga
+ * imposto" e "Como seus clientes pagam" são as partes da etapa "Custos por
+ * venda": só ficam laranja enquanto ESSA etapa falta (e a linha não foi
+ * respondida). O chip da etapa diz quais linhas a compõem.
+ */
+export function pendenciasCustosPorVenda({ variaveisOk, impostoRespondido, pagamentoRespondido } = {}) {
+  if (variaveisOk) return { imposto: false, pagamento: false };
+  return { imposto: !impostoRespondido, pagamento: !pagamentoRespondido };
+}
+
+export function rotuloChipPendencia(etapa) {
+  if (!etapa) return '';
+  if (etapa.key === 'variaveis') return 'Custos por venda (imposto e pagamento)';
+  return etapa.label;
+}

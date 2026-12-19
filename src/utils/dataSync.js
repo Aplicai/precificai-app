@@ -26,14 +26,40 @@ const lastUpdate = {};
  * Notifica que uma tabela mudou. Chama todos os subscribers com o nome
  * da tabela.
  */
-export function notifyDataChanged(table) {
+export function notifyDataChanged(table, linha = null) {
   if (!table) return;
   lastUpdate[table] = Date.now();
+  // Tour 12 (F06): a linha já gravada vai junto (opcional). A lista troca o
+  // item na hora, antes de reler do servidor (~0,5-2 s com o preço antigo).
+  if (linha && linha.id != null) linhasRecentes.set(`${table}:${linha.id}`, { linha, em: Date.now() });
   // Snapshot pra evitar mutation durante iteração
   const snapshot = Array.from(listeners);
   for (const cb of snapshot) {
-    try { cb(table); } catch (e) { console.warn('[dataSync] listener error', e); }
+    try { cb(table, linha); } catch (e) { console.warn('[dataSync] listener error', e); }
   }
+}
+
+// Linhas gravadas há pouco (ver notifyDataChanged). Uma releitura que saiu
+// ANTES da gravação e volta depois dela não pode pôr o valor velho de volta.
+const linhasRecentes = new Map();
+
+/**
+ * Aplica nas `rows` as linhas de `table` gravadas depois de `desde` (ms),
+ * nos últimos 15 s. Devolve um array novo (ou o mesmo, se nada mudou).
+ */
+export function aplicarLinhasRecentes(table, rows, desde) {
+  if (!Array.isArray(rows) || !linhasRecentes.size) return rows;
+  const agora = Date.now();
+  let mudou = false;
+  const out = rows.map((r) => {
+    const rec = r && linhasRecentes.get(`${table}:${r.id}`);
+    if (!rec) return r;
+    if (agora - rec.em > 15000) { linhasRecentes.delete(`${table}:${r.id}`); return r; }
+    if (rec.em <= desde) return r;
+    mudou = true;
+    return { ...r, ...rec.linha };
+  });
+  return mudou ? out : rows;
 }
 
 /**

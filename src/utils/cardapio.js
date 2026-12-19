@@ -128,7 +128,8 @@ export const TIPOS_ITEM = ['produto', 'base', 'ingrediente'];
 // "Massa de pizza") ganha a pergunta (Vendo assim / Faço aqui / Compro
 // pronto) em vez de cair calado em Produtos. Não muda o tipo sozinho:
 // "Massa à bolonhesa" pode ser prato vendido.
-const NOME_BASE = /^(massa|massas|molho|molhos|calda|caldas|recheio|recheios|ganache|cobertura|coberturas|creme de confeiteiro|maionese (caseira|da casa|artesanal|temperada)|pao (da casa|artesanal|caseiro)|blend|chimichurri|vinagrete|pesto|geleia (caseira|da casa))\b/;
+// Tour 12 (C07b): + xarope, creme e espuma (base de drinks e sobremesas).
+const NOME_BASE = /^(massa|massas|molho|molhos|calda|caldas|recheio|recheios|ganache|cobertura|coberturas|creme|cremes|xarope|xaropes|espuma|maionese (caseira|da casa|artesanal|temperada)|pao (da casa|artesanal|caseiro)|blend|chimichurri|vinagrete|pesto|geleia (caseira|da casa))\b/;
 
 /** Nome com cara de receita base (massa, molho, calda, recheio...). */
 export function pareceBase(nome) {
@@ -158,11 +159,35 @@ function perguntaValida(d) {
  */
 export function perguntaFazerOuComprar(nome, duvida) {
   const n = norm(duvida);
-  if (/\b(faz|faco|fazem|produz)\b/.test(n) && /\bcompr/.test(n)) return duvida;
+  if (/\b(faz|faco|fazem|produz)\b/.test(n) && /\bcompr/.test(n)) return nomeNoMeioDaFrase(duvida, nome);
+  return perguntaValida(`Você faz ${nomeEmFrase(nome)} aqui ou compra pronto?`) || duvida;
+}
+
+// Marcas (ficam com maiúscula no meio da frase): "Você faz Catupiry aqui...".
+const MARCAS = new Set(['catupiry', 'nutella', 'ovomaltine', 'oreo', 'kitkat', 'ninho', 'philadelphia', 'toddy', 'nescau', 'polenghi', 'tirolez', 'sadia', 'perdigao', 'seara', 'heinz', 'hellmanns', 'cheetos', 'doritos', 'coca', 'pepsi', 'fanta', 'guarana', 'heineken', 'baileys', 'redbull', 'monster', 'kinder', 'lacta', 'nestle', 'garoto', 'ferrero', 'mms', 'confete', 'chantininho']);
+
+/**
+ * Nome do item no meio da frase (tour 12, C07b): "Xarope" → "xarope",
+ * "Massa de pizza" → "massa de pizza"; marca fica ("Catupiry"); sigla
+ * ("BBQ") fica.
+ */
+export function nomeEmFrase(nome) {
   const t = limpar(nome);
-  // "Massa de pizza" → "massa de pizza"; nome de uma palavra (marca) fica.
-  const nomeFrase = t.includes(' ') && /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) ? t.charAt(0).toLocaleLowerCase('pt-BR') + t.slice(1) : t;
-  return perguntaValida(`Você faz ${nomeFrase} aqui ou compra pronto?`) || duvida;
+  const primeira = norm(t).split(' ')[0] || '';
+  if (MARCAS.has(primeira)) return t;
+  if (!/^[A-ZÀ-Ý][a-zà-ÿ]/.test(t)) return t; // sigla ou já minúscula
+  return t.charAt(0).toLocaleLowerCase('pt-BR') + t.slice(1);
+}
+
+/** "Você faz Xarope aqui...?" (a IA copiou o nome com maiúscula) → "Você faz xarope aqui...?". */
+function nomeNoMeioDaFrase(frase, nome) {
+  const t = limpar(nome);
+  const f = String(frase || '');
+  if (!t) return f;
+  const emFrase = nomeEmFrase(t);
+  if (emFrase === t) return f;
+  const i = f.indexOf(t);
+  return i > 0 ? f.slice(0, i) + emFrase + f.slice(i + t.length) : f;
 }
 
 /**
@@ -355,6 +380,40 @@ function juntarComponentes(out, pedidos) {
   for (const it of out) delete it._componente;
 }
 
+// Primeira palavra genérica do componente: "Massa de pizza" vai nas pizzas
+// (as pizzas não dizem "massa" na descrição), "Molho especial" nos itens
+// com "molho especial", "Xarope" nos drinks com "xarope".
+const CABECA_COMPONENTE = new Set(['massa', 'molho', 'recheio', 'creme', 'calda', 'cobertura', 'pao', 'xarope', 'espuma', 'blend', 'farofa', 'maionese']);
+
+/**
+ * Tour 12 (C07): componente que a IA listou à parte ("Massa de pizza",
+ * "Molho especial", "Xarope", com pergunta) e que nenhum produto apontou
+ * ganha `usadoEm` pelos produtos que o citam no nome, na descrição ou na
+ * categoria. A tela mostra "Massa de pizza · vai em 7 itens". Muda `out`.
+ */
+function marcarOndeVai(out) {
+  const produtos = out.filter((it) => it.tipo === 'produto');
+  if (!produtos.length) return;
+  const textos = produtos.map((p) => ({ nome: p.nome, ws: new Set(palavras(`${p.nome} ${p.descricao || ''} ${p.categoria || ''}`)) }));
+  for (const it of out) {
+    if (!it.duvida || it.tipo === 'produto' || (Array.isArray(it.usadoEm) && it.usadoEm.length)) continue;
+    let ws = palavras(it.nome);
+    if (ws.length > 1 && CABECA_COMPONENTE.has(ws[0])) {
+      // "Massa de pizza": basta "pizza"; "Molho especial": "molho" e "especial".
+      ws = ws[0] === 'molho' || ws[0] === 'creme' || ws[0] === 'calda' ? ws : ws.slice(1);
+    }
+    if (!ws.length) continue;
+    const usos = textos.filter((t) => t.nome !== it.nome && ws.every((w) => t.ws.has(w))).map((t) => t.nome);
+    if (usos.length) it.usadoEm = [...new Set(usos)];
+  }
+}
+
+/** Leitura sem NENHUM preço numa lista de produtos (tour 12, C05b): a tela avisa "confira". */
+export function leituraSemPrecos(itens) {
+  const prods = (Array.isArray(itens) ? itens : []).filter((it) => it && it.tipo !== 'base' && it.tipo !== 'ingrediente');
+  return prods.length >= 3 && !prods.some((it) => Number(it.preco) > 0);
+}
+
 /**
  * Itens da IA → lista limpa para a tela e para a fila.
  * Dedup por nome + tamanho (fica o primeiro; se ele não tinha preço e o
@@ -393,7 +452,7 @@ export function normalizarItensCardapio(itens) {
     let tipo = tipoDoItem(bruto, nome, preco);
     // C06: 'produto' sem preço com nome de base → pergunta se vende ou usa.
     const perguntaBase = tipo === 'produto' && preco == null && pareceBase(nome)
-      ? perguntaValida(`Você vende ${nome.toLowerCase()} ou usa dentro de outros produtos?`)
+      ? perguntaValida(`Você vende ${nomeEmFrase(nome)} ou usa dentro de outros produtos?`)
       : null;
     const duvidaIA = perguntaValida(bruto.duvida);
     // C08d: pergunta sobre o pão/massa do item → vira pergunta do componente;
@@ -407,11 +466,16 @@ export function normalizarItensCardapio(itens) {
       // Vendido (tem preço) e a IA só quer saber se faz ou compra: não muda
       // para onde ele vai, então não pergunta.
       duvida = null;
+    } else if (tipo === 'produto' && !pareceBase(nome) && (alvoDaPergunta(duvidaIA) || /\busa\w*\s+(dentro|em outr|n[oa]s? outr)/i.test(duvidaIA || ''))) {
+      // Tour 12 (C07b): petisco/porção/prato ("Bolinho de bacalhau") não
+      // ganha "Você vende X ou usa dentro de outros produtos?" nem "faz ou
+      // compra": só item com cara de base (molho, massa, recheio, xarope, creme...).
+      duvida = null;
     } else if (duvidaIA && tipo === 'produto' && preco == null && alvoDaPergunta(duvidaIA)) {
       // Fazer × comprar num item que parece vendido: a pergunta certa é se
       // vende ou usa dentro (combina com "Vendo assim / Uso dentro de outros").
-      duvida = perguntaValida(`Você vende ${nome.toLowerCase()} ou usa dentro de outros produtos?`);
-    } else duvida = duvidaIA || perguntaBase;
+      duvida = perguntaValida(`Você vende ${nomeEmFrase(nome)} ou usa dentro de outros produtos?`);
+    } else duvida = duvidaIA ? nomeNoMeioDaFrase(duvidaIA, nome) : perguntaBase;
     const item = {
       id: slug(`${nome} ${tamanho || ''}`),
       nome,
@@ -429,6 +493,7 @@ export function normalizarItensCardapio(itens) {
     out.push(item);
   }
   juntarComponentes(out, componentesPedidos);
+  marcarOndeVai(out);
   // ids únicos (slug de nomes diferentes pode colidir: "Pão-de-mel" e "Pão de mel 2").
   const vistos = new Map();
   for (const it of out) {

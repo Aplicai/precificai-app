@@ -689,6 +689,16 @@ export function formatPercentBR(valuePct, decimals = 1) {
   return `${formatNumberBR(valuePct, decimals)}%`;
 }
 
+/**
+ * Margem/lucro em % para EXIBIÇÃO, sempre com 1 casa (0.1261 → "12,6%").
+ * Tour 12 (F07): a pendência mostrava 12,61% e a janela de aviso 12,6%.
+ * Recebe fração (0.1261), como formatPercent.
+ */
+export function formatMargem(value) {
+  const v = Number(value);
+  return formatPercentBR(Number.isFinite(v) ? v * 100 : 0, 1);
+}
+
 // Sessão 28.44: helpers numéricos centralizados pra remover duplicação
 // (antes: 18 cópias inline de safeNum em screens/services).
 

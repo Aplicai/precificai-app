@@ -10,7 +10,7 @@ import FAB from '../components/FAB';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
-import { formatCurrency, formatPercent, formatPercentBR, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, getTipoVenda, buildPricingConfig } from '../utils/calculations';
+import { formatCurrency, formatPercentBR, converterParaBase, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, getTipoVenda, buildPricingConfig, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig } from '../utils/breakeven';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
@@ -49,6 +49,7 @@ import { itemDoProduto } from '../utils/cardapio';
 import { showToast } from '../utils/toastBus';
 import { planoOrganizarCategorias } from '../utils/categoriaAutomatica';
 import { categoriaAutomaticaId } from '../services/montarReceitaService';
+import { contagem } from '../utils/plural';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -1185,7 +1186,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       onPress={organizarEmCategorias}
       disabled={organizando}
       accessibilityRole="button"
-      accessibilityLabel={`Organizar ${planoCategorias.length} produtos em categorias`}
+      accessibilityLabel={`Organizar ${contagem(planoCategorias.length, 'produto')} em categorias`}
     >
       <Icon name="folder" size={14} color={colors.primary} />
       <Text style={styles.organizarTexto} numberOfLines={1}>
@@ -1215,7 +1216,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         style={styles.semReceitaChip}
         onPress={() => setFiltroLucro('sem_receita')}
         accessibilityRole="button"
-        accessibilityLabel={`Ver os ${totalSemReceita} produtos em que falta a receita`}
+        accessibilityLabel={totalSemReceita === 1 ? 'Ver o produto em que falta a receita' : `Ver os ${totalSemReceita} produtos em que falta a receita`}
       >
         <Text style={styles.filtroAtivoTexto}>Falta a receita ({totalSemReceita})</Text>
       </TouchableOpacity>
@@ -1517,7 +1518,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           { label: 'Preço de venda', value: formatCurrency(previewItem.preco_venda) },
           { label: 'Custo dos itens', value: formatCurrency(previewItem.custoTotal) },
           { label: 'Lucro por venda', value: previewItem.semReceita ? 'Falta a receita' : formatCurrency(previewItem.lucro) },
-          { label: 'Lucro (%)', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatPercent(previewItem.margem) : '-', accent: true },
+          { label: 'Lucro (%)', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatMargem(previewItem.margem) : '-', accent: true },
         ] : []}
         onEdit={() => {
           const id = previewItem?.id;

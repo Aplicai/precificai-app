@@ -34,7 +34,8 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import { normalize as normalizeStr, getAllInsumos } from '../data/dicionario';
 // Walkthrough 2026-09: helpers puros (format PT-BR, líquida=bruta se vazio,
 // aproveitamento %, filtro de histórico no aviso de exclusão, matcher de sugestão).
-import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao, avisoValorSemVirgula } from '../utils/insumoFormHelpers';
+import { rowsOrThrow } from '../database/dbResult';
+import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao, avisoValorSemVirgula, linhasNovasDoHistorico } from '../utils/insumoFormHelpers';
 
 // Quantidade comprada: "1.000" g é mil gramas (parseDecimalBR leria 1 → preço
 // 1000× maior). Lê com parseQuantidadeBR e passa o número já lido ao helper
@@ -200,6 +201,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // gravados por outros caminhos. Guarda o form como foi carregado (e depois
   // como foi salvo) e só salva quando o form for diferente dele.
   const formSalvoRef = useRef(null);
+  // Tour 12 (F09): preço quando a tela abriu ({ valor_pago, preco_por_kg }),
+  // para o histórico ter o "antes" de uma mudança (ver linhasNovasDoHistorico).
+  const precoAntesRef = useRef(null);
   const formMudou = (f) => !camposIguais(f, formSalvoRef.current, CAMPOS_FORM);
   const allowExit = useRef(false);
   // Tour 7: preço mudou e ainda não foi gravado (grava ao salvar/sair).
@@ -417,6 +421,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         valor_pago: formatMoneyBR(item.valor_pago),
       };
       formSalvoRef.current = formCarregado;
+      precoAntesRef.current = { valor_pago: Number(item.valor_pago) || 0, preco_por_kg: Number(item.preco_por_kg) || 0 };
       setForm(formCarregado);
       carregarAntes();
       // Frase de compra 2026-10: líquida ≠ bruta → abre o toggle "Tem perda?"
@@ -688,7 +693,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         const { clearQueryCache } = await import('../database/supabaseDb');
         clearQueryCache();
         const { notifyDataChanged } = await import('../utils/dataSync');
-        notifyDataChanged('materias_primas');
+        // Tour 12 (F06): a linha gravada vai junto; a lista troca o item na hora.
+        notifyDataChanged('materias_primas', {
+          id: editId, nome: f.nome, marca: f.marca, categoria_id: f.categoria_id,
+          quantidade_bruta: qb, quantidade_liquida: ql, fator_correcao: fc,
+          unidade_medida: f.unidade_medida, valor_pago: vp, preco_por_kg: pb,
+        });
       } catch (e) { /* defensivo */ }
 
       // Tour 10 (F07): "Salvar e voltar" fechava só depois da cascata (receitas
@@ -744,21 +754,19 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // concluirSalvarEVoltar (duas gravações em paralelo duplicariam a linha).
       if (vp > 0 && !segundoPlano) {
         try {
-          const lastHist = await db.getAllAsync(
+          const lastHist = rowsOrThrow(await db.getAllAsync(
             'SELECT valor_pago, preco_por_kg, data FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1',
             [editId]
-          );
-          const prev = lastHist?.[0];
-          const prevValor = prev ? Number(prev.valor_pago) : NaN;
-          // H13b: mudar só a quantidade comprada (mesmo valor pago) também muda o preço por kg.
-          const prevKg = prev ? Number(prev.preco_por_kg) : NaN;
-          const kgDiferente = !Number.isFinite(prevKg) || Math.abs(prevKg - pb) > 0.0005;
-          const isDifferent = !prev || !Number.isFinite(prevValor) || Math.abs(prevValor - vp) > 0.001 || kgDiferente;
-          const isOldEnough = !prev || (Date.now() - new Date(prev.data).getTime()) > 3 * 60 * 1000;
-          if (isDifferent && isOldEnough) {
+          ));
+          // Tour 12 (F09): no autosave (a pessoa ainda pode estar digitando)
+          // só garante o preço de ANTES no histórico — é ele que o relatório
+          // "Preços que mudaram" compara com o preço atual do ingrediente.
+          // Valores intermediários ("22" antes de "22,99") não entram mais.
+          const linhas = linhasNovasDoHistorico({ ultimo: lastHist[0] || null, antes: precoAntesRef.current, agora: { valor_pago: vp, preco_por_kg: pb } });
+          if (linhas.length > 1) {
             await db.runAsync(
               'INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)',
-              [editId, vp, pb]
+              [editId, linhas[0].valor_pago, linhas[0].preco_por_kg]
             );
           }
         } catch (_) { /* tabela pode não existir em ambientes legados */ }
@@ -883,14 +891,16 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         // Tour 7: mesma conta do autoSave (sobra limitada ao comprado, unidade certa).
         const ql = liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida) ?? 0;
         const pb = calcPrecoBase(vp, ql, f.unidade_medida);
-        const lastHist = await db.getAllAsync('SELECT valor_pago, preco_por_kg FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1', [editId]);
-        const lastPrice = lastHist?.[0]?.valor_pago;
-        const lastKg = Number(lastHist?.[0]?.preco_por_kg);
+        // Leitura com erro não é "sem histórico" (gravaria linha repetida).
+        const lastHist = rowsOrThrow(await db.getAllAsync('SELECT valor_pago, preco_por_kg FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 1', [editId]));
         // H13b: mesmo valor pago com outra quantidade também é mudança de preço.
-        if (lastPrice === undefined || lastPrice === null || Math.abs(lastPrice - vp) > 0.001
-          || !Number.isFinite(lastKg) || Math.abs(lastKg - pb) > 0.0005) {
-          await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)', [editId, vp, pb]);
+        // Tour 12 (F09): o preço de antes entra primeiro se ainda não está lá.
+        const agora = { valor_pago: vp, preco_por_kg: pb };
+        const linhas = linhasNovasDoHistorico({ ultimo: lastHist[0] || null, antes: precoAntesRef.current, agora });
+        for (const l of linhas) {
+          await db.runAsync('INSERT INTO historico_precos (materia_prima_id, valor_pago, preco_por_kg) VALUES (?,?,?)', [editId, l.valor_pago, l.preco_por_kg]);
         }
+        if (linhas.length) precoAntesRef.current = agora;
       } catch (e) {
         // F2-J2-03: catch antes era silencioso — log + status de erro
         if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn]', e);

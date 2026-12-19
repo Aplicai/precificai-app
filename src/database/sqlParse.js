@@ -116,3 +116,20 @@ export function parseValue(str) {
   if (/^-?\d+(\.\d+)?$/.test(str)) return parseFloat(str);
   return str;
 }
+
+/**
+ * Tour 12 (F13/H19): sem ORDER BY, o PostgREST devolve as linhas na ordem
+ * física do Postgres — e um UPDATE (ex.: conversão g→kg da quantidade) grava a
+ * linha nova no fim da tabela. O Leite condensado passava do 1º para o último
+ * lugar na receita e na ficha técnica. As tabelas de COMPOSIÇÃO (itens de
+ * receita/produto/combo) saem sempre na ordem em que foram adicionadas (id).
+ */
+const TABELAS_ORDEM_POR_ID = new Set([
+  'produto_ingredientes', 'produto_preparos', 'produto_embalagens',
+  'preparo_ingredientes', 'preparo_embalagens', 'preparo_subpreparos',
+  'delivery_produto_itens', 'delivery_combo_itens',
+]);
+export function ordemPadraoPorId(table, sql) {
+  if (!table || !TABELAS_ORDEM_POR_ID.has(String(table).toLowerCase())) return false;
+  return !/ORDER\s+BY/i.test(String(sql || '')) && !/COUNT\s*\(/i.test(String(sql || ''));
+}

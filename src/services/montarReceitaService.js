@@ -368,7 +368,17 @@ export async function ingredientesParaReceitaBase(db, itens, nomeBase = '') {
  *     grava o preço calculado.
  * → { produtoId, preco (calculado), precoGravado, ingredientesNovos }
  */
-export async function salvarPrecoMontado(db, entrada, { contaLida = null, categoriasLidas = null } = {}) {
+/** O produto e as ligações dele (para completar/substituir a receita). Não lança: rowsOrThrow decide. */
+export function lerProdutoExistente(db, id) {
+  return Promise.all([
+    db.getAllAsync('SELECT * FROM produtos WHERE id = ?', [id]),
+    db.getAllAsync('SELECT id FROM produto_ingredientes WHERE produto_id = ?', [id]),
+    db.getAllAsync('SELECT id FROM produto_preparos WHERE produto_id = ?', [id]),
+    db.getAllAsync('SELECT id FROM produto_embalagens WHERE produto_id = ?', [id]),
+  ]);
+}
+
+export async function salvarPrecoMontado(db, entrada, { contaLida = null, categoriasLidas = null, categoriaPronta = null, financeiroPronto = false, existenteLido = null } = {}) {
   const nome = String(entrada?.nome || '').trim();
   const itens = (entrada?.itens || []).filter((i) => i && i.nome && Number(i.q) > 0);
   const rende = Math.min(1000, Math.max(1, Math.round(Number(entrada?.rende) || 1)));
@@ -383,12 +393,8 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
   // Produto do cardápio: tem que existir e estar sem receita. Leitura com erro lança.
   let anterior = null;
   if (produtoExistente) {
-    const [linhas, ings, preps, embs] = await Promise.all([
-      db.getAllAsync('SELECT * FROM produtos WHERE id = ?', [produtoExistente]),
-      db.getAllAsync('SELECT id FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]),
-      db.getAllAsync('SELECT id FROM produto_preparos WHERE produto_id = ?', [produtoExistente]),
-      db.getAllAsync('SELECT id FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]),
-    ]);
+    // Tour 12 (A27c): pode vir lido antes (salvarEntrada lê junto com o Financeiro).
+    const [linhas, ings, preps, embs] = await (existenteLido || lerProdutoExistente(db, produtoExistente));
     [linhas, ings, preps, embs].forEach(rowsOrThrow);
     anterior = linhas[0] || null;
     if (!anterior) throw new Error('Esse produto não existe mais. Volte para Produtos.');
@@ -396,13 +402,17 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
       // Rodada 4: "Ajustar quanto vendo por mês" no resultado recalcula o MESMO
       // produto que esta entrada acabou de gravar: troca a receita dele.
       if (!entrada?.substituirReceita) throw new Error('Esse produto já tem receita. Abra o produto para editar.');
-      await db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]);
-      await db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]);
-      await db.runAsync('DELETE FROM produto_preparos WHERE produto_id = ?', [produtoExistente]);
+      // Tour 12 (A27c): as 3 juntas (eram 3 idas ao servidor, uma atrás da outra).
+      await Promise.all([
+        db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]),
+        db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]),
+        db.runAsync('DELETE FROM produto_preparos WHERE produto_id = ?', [produtoExistente]),
+      ]);
     }
   }
 
-  await garantirFinanceiro(db, { vendaMes: parseValorBR(entrada.vendaMes), gastoMes: parseValorBR(entrada.gastoMes) });
+  // Financeiro já completo (salvarEntrada acabou de gravar e conferir): nada a criar.
+  if (!financeiroPronto) await garantirFinanceiro(db, { vendaMes: parseValorBR(entrada.vendaMes), gastoMes: parseValorBR(entrada.gastoMes) });
 
   // Conta lida de verdade (erro de leitura não vira "conta vazia").
   // Tour 11: pode vir já lida (salvarEntrada lê junto com o Financeiro).
@@ -491,7 +501,7 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
         criados.produtoAtualizado = produtoExistente;
         return produtoExistente;
       }
-      const categoriaId = await categoriaAutomaticaId(db, nome, categoriasLidas);
+      const categoriaId = categoriaPronta ? await categoriaPronta : await categoriaAutomaticaId(db, nome, categoriasLidas);
       const pr = await db.runAsync(
         `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
          tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado,

@@ -4,7 +4,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig } from '../utils/calculations';
+import { formatCurrency, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, calcPrecoParaMargem, arredondarPrecoSugerido } from '../utils/breakeven';
 import { getFinanceiroStatus } from '../utils/financeiroStatus';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
@@ -204,7 +204,7 @@ export default function MargemBaixaScreen({ navigation }) {
         <View style={styles.cardRight}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Icon name={getMargemIcon(item.margem)} size={12} color={mc} />
-            <Text style={[styles.margemValue, { color: mc }]}>{formatPercent(item.margem)}</Text>
+            <Text style={[styles.margemValue, { color: mc }]}>{formatMargem(item.margem)}</Text>
           </View>
           <Text style={[styles.margemBadge, { color: mc }]}>{getMargemLabel(item.margem)}</Text>
           <Icon name="chevron-right" size={16} color={colors.disabled} />
@@ -230,7 +230,7 @@ export default function MargemBaixaScreen({ navigation }) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.summaryTitle}>
-            {produtos.length} produto{produtos.length !== 1 ? 's' : ''} abaixo da meta de {formatPercent(margemMeta)}
+            {produtos.length} produto{produtos.length !== 1 ? 's' : ''} abaixo da meta de {formatMargem(margemMeta)}
           </Text>
           <Text style={styles.summaryDesc}>Toque em cada produto para ajustar preço ou custos</Text>
         </View>
@@ -242,10 +242,10 @@ export default function MargemBaixaScreen({ navigation }) {
           activeOpacity={0.85}
           onPress={() => setBulkPreviewVisible(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Ajustar todos os ${produtos.length} produtos para a meta de ${(margemMeta * 100).toFixed(0)} por cento`}
+          accessibilityLabel={`${produtos.length === 1 ? 'Ajustar o produto' : `Ajustar todos os ${produtos.length} produtos`} para a meta de ${(margemMeta * 100).toFixed(0)} por cento`}
         >
           <Icon name="zap" size={14} color="#fff" />
-          <Text style={styles.bulkBtnText}>Ajustar todos para meta ({formatPercent(margemMeta)})</Text>
+          <Text style={styles.bulkBtnText}>Ajustar todos para meta ({formatMargem(margemMeta)})</Text>
         </TouchableOpacity>
       )}
 
@@ -273,7 +273,7 @@ export default function MargemBaixaScreen({ navigation }) {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Ajustar preços para meta</Text>
             <Text style={styles.modalSubtitle}>
-              {previewViaveis.length} produto{previewViaveis.length !== 1 ? 's' : ''} terão o preço de venda alterado para atingir a margem de {formatPercent(margemMeta)}.
+              {previewViaveis.length} produto{previewViaveis.length !== 1 ? 's' : ''} terão o preço de venda alterado para atingir a margem de {formatMargem(margemMeta)}.
             </Text>
 
             {previewInviaveis.length > 0 && (
@@ -298,7 +298,7 @@ export default function MargemBaixaScreen({ navigation }) {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.previewName} numberOfLines={1}>{item.nome}</Text>
                     <Text style={styles.previewMeta}>
-                      Margem: {formatPercent(item.margem)} → {formatPercent(margemMeta)}
+                      Margem: {formatMargem(item.margem)} → {formatMargem(margemMeta)}
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>

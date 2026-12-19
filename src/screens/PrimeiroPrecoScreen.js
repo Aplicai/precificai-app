@@ -196,7 +196,7 @@ export default function PrimeiroPrecoScreen({ navigation, route }) {
             <Text style={styles.botaoTexto}>Calcular o 2º produto (15 s)</Text>
             <Icon name="arrow-right" size={18} color="#fff" style={{ marginLeft: 8 }} />
           </TouchableOpacity>
-          <Text style={styles.dicaBotao}>Seus gastos e vendas do mês já estão salvos. Com 3 produtos, você ganha sua tabela de preços.</Text>
+          <Text style={styles.dicaBotao}>Seus gastos e vendas do mês já estão salvos. Com 3 produtos, sua tabela de preços fica completa.</Text>
 
           {/* c) WhatsApp: aceite explícito */}
           <View style={styles.cartao}>

@@ -2,11 +2,12 @@ import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, FlatList, ScrollView, StyleSheet, TextInput, TouchableOpacity, Modal, Keyboard, Platform, ActivityIndicator } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect } from '@react-navigation/native';
+import { comPrazo, PRAZO_CARGA_MS } from '../utils/cargaSegura';
 import { getDatabase } from '../database/database';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR } from '../utils/calculations';
-import { firstOrThrow } from '../database/dbResult';
+import { firstOrThrow, rowsOrThrow } from '../database/dbResult';
 import { formatInsumoNome } from '../utils/insumoDisplay';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
 import { tabelaDaAba, createLatestOnly } from '../utils/atualizarPrecos';
@@ -68,28 +69,34 @@ export default function AtualizarPrecosScreen({ navigation }) {
     setLoading(true);
     setLoadError(null);
     try {
+      // Tour 12 (H10a–H10f): com o servidor fora ficava "Carregando preços…"
+      // para sempre. Prazo de 12 s e erro de leitura vira o aviso com "Tentar
+      // de novo" (nunca "Nenhum item cadastrado").
+      let rows = await comPrazo((async () => {
       const db = await getDatabase();
       let rows = [];
 
       if (aba === 'insumos') {
-        rows = await db.getAllAsync('SELECT id, nome, marca, valor_pago, quantidade_bruta, unidade_medida, categoria_id FROM materias_primas ORDER BY nome');
-        const cats = await db.getAllAsync('SELECT id, nome FROM categorias_insumos');
+        rows = rowsOrThrow(await db.getAllAsync('SELECT id, nome, marca, valor_pago, quantidade_bruta, unidade_medida, categoria_id FROM materias_primas ORDER BY nome'));
+        const cats = rowsOrThrow(await db.getAllAsync('SELECT id, nome FROM categorias_insumos'));
         const catMap = Object.fromEntries(cats.map(c => [c.id, c.nome]));
         rows = rows.map(r => ({ ...r, displayName: formatInsumoNome(r.nome, r.marca), priceField: 'valor_pago', price: safeNum(r.valor_pago), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
       } else if (aba === 'embalagens') {
-        rows = await db.getAllAsync('SELECT id, nome, marca, preco_embalagem, quantidade, unidade_medida, categoria_id FROM embalagens ORDER BY nome');
-        const cats = await db.getAllAsync('SELECT id, nome FROM categorias_embalagens');
+        rows = rowsOrThrow(await db.getAllAsync('SELECT id, nome, marca, preco_embalagem, quantidade, unidade_medida, categoria_id FROM embalagens ORDER BY nome'));
+        const cats = rowsOrThrow(await db.getAllAsync('SELECT id, nome FROM categorias_embalagens'));
         const catMap = Object.fromEntries(cats.map(c => [c.id, c.nome]));
         rows = rows.map(r => ({ ...r, displayName: formatInsumoNome(r.nome, r.marca), priceField: 'preco_embalagem', price: safeNum(r.preco_embalagem), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
       } else if (aba === 'produtos') {
-        rows = await db.getAllAsync('SELECT id, nome, preco_venda, categoria_id FROM produtos ORDER BY nome');
-        const cats = await db.getAllAsync('SELECT id, nome FROM categorias_produtos');
+        rows = rowsOrThrow(await db.getAllAsync('SELECT id, nome, preco_venda, categoria_id FROM produtos ORDER BY nome'));
+        const cats = rowsOrThrow(await db.getAllAsync('SELECT id, nome FROM categorias_produtos'));
         const catMap = Object.fromEntries(cats.map(c => [c.id, c.nome]));
         rows = rows.map(r => ({ ...r, priceField: 'preco_venda', price: safeNum(r.preco_venda), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
       } else if (aba === 'combos') {
-        rows = await db.getAllAsync('SELECT id, nome, preco_venda FROM delivery_combos ORDER BY nome');
+        rows = rowsOrThrow(await db.getAllAsync('SELECT id, nome, preco_venda FROM delivery_combos ORDER BY nome'));
         rows = rows.map(r => ({ ...r, priceField: 'preco_venda', price: safeNum(r.preco_venda), categoria: 'Combos' }));
       }
+      return rows;
+      })(), PRAZO_CARGA_MS);
 
       if (busca.trim()) {
         const termo = normalizeSearch(busca);
@@ -104,7 +111,9 @@ export default function AtualizarPrecosScreen({ navigation }) {
       if (!loadSeqRef.current.isLatest(token)) return;
       // Audit P0: era silent — agora loga e mostra banner.
       console.error('[AtualizarPrecos.loadData]', err);
-      setLoadError('Não foi possível carregar os preços. Tente novamente.');
+      setLoadError('Sem conexão com o servidor. Seus dados estão salvos. Toque aqui para tentar de novo.');
+      // Lista de outra aba não fica na tela com a aba nova ativa.
+      setItems((prev) => prev.filter((it) => it.aba === aba));
     } finally {
       if (loadSeqRef.current.isLatest(token)) setLoading(false);
     }
