@@ -1133,6 +1133,26 @@ export function textoDoAviso(a) {
   return String(a.texto || a.mensagem || a.message || '');
 }
 
+/**
+ * Tour 21 (rodada 22): com salário + contas (+ taxas e lucro) somando 100% ou
+ * mais das vendas do mês a pilha fica bloqueada (preço 0) e o topo mostrava
+ * só "R$ 0,00", sem selo e sem dizer por quê (ex.: salário R$ 2.000 e vendas
+ * R$ 2.000; a resposta das vendas fica guardada ao voltar para o salário).
+ * → texto do aviso para o topo | null (pilha com preço).
+ */
+/** Preço de partida da tela retomada (base do 1º selo): 0 sem preço ou bloqueada. */
+export function precoDeRetomada(pilha) {
+  if (!pilha || pilha.bloqueado) return 0;
+  const p = Number(pilha.preco);
+  return Number.isFinite(p) && p > 0 ? p : 0;
+}
+
+export function avisoBloqueioDoTopo(pilha) {
+  if (!pilha || !pilha.bloqueado) return null;
+  const t = (Array.isArray(pilha.avisos) ? pilha.avisos : []).map(textoDoAviso).find(Boolean);
+  return t || 'Com esses números, a conta não fecha. Aumente as vendas do mês ou diminua o salário, as contas ou o lucro.';
+}
+
 // ── "Quanto você cobra hoje?" (resultado, rodada 3) ────────────────────
 
 /**

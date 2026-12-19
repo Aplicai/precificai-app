@@ -195,8 +195,9 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
  * até agora", o valor, a linha do que acabou de mudar ("Seu salário: + R$ 0,34 em cada unidade"; antes "R$ 0,34 entrou do
  * seu salário") e o link "Ver a conta" (tela cheia).
  * props: pilha, produto, vazio (antes da receita), entrou ({ id, texto, sinal: 1 | -1 } | null).
+ * bloqueio: texto do aviso quando a conta não fecha (avisoBloqueioDoTopo) | null.
  */
-export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, somou }) {
+export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, somou, bloqueio = null }) {
   const [conta, setConta] = useState(false);
   const camadas = Array.isArray(pilha?.camadas) ? pilha.camadas : [];
   const preco = num(pilha?.preco);
@@ -233,14 +234,21 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, so
       ) : null}
       {algo ? (
       <View style={styles.linhaPreco}>
-        <PrecoContando valor={preco} style={styles.preco} />
+        {/* Rodada 22: bloqueada (salário e contas ≥ vendas), nada de "R$ 0,00" mudo. */}
+        {bloqueio ? <Text style={styles.precoBloqueado}>A conta não fecha</Text> : <PrecoContando valor={preco} style={styles.preco} />}
         <Pressable onPress={() => setConta(true)} style={styles.verConta} accessibilityRole="button" accessibilityLabel="Ver a conta do preço" hitSlop={8}>
           <Text style={styles.verContaTexto}>Ver a conta</Text>
           <Icon name="chevron-right" size={16} color="#004d47" />
         </Pressable>
       </View>
       ) : null}
-      {algo && texto ? (
+      {algo && bloqueio ? (
+        <View style={styles.bloqueio}>
+          <Icon name="alert-triangle" size={16} color="#7a5d07" duotone={false} />
+          <Text style={styles.bloqueioTexto}>{bloqueio}</Text>
+        </View>
+      ) : null}
+      {algo && texto && !bloqueio ? (
         <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
           <Icon name={entrou?.sinal < 0 ? 'minus-circle' : entrou?.sinal === 0 ? 'check-circle' : 'plus-circle'} size={16} color="#00a98d" weight="fill" />
           <View style={{ flex: 1 }}>
@@ -248,7 +256,7 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, so
           </View>
         </Animated.View>
       ) : null}
-      <TelaDaConta visivel={conta} onFechar={() => setConta(false)} camadas={camadas} preco={preco} produto={nome} somou={somou} />
+      <TelaDaConta visivel={conta} onFechar={() => setConta(false)} camadas={camadas} preco={preco} produto={nome} somou={somou} aviso={bloqueio} />
     </View>
   );
 }
@@ -265,6 +273,9 @@ const styles = StyleSheet.create({
   entrouTexto: { color: '#003833', fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold },
   linhaVazia: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
   precoVazio: { fontSize: 15, fontFamily: fontFamily.bold, color: '#c4ccca', fontVariant: ['tabular-nums'] },
+  precoBloqueado: { fontSize: 17, lineHeight: 26, fontFamily: fontFamily.bold, color: '#7a5d07' },
+  bloqueio: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6, backgroundColor: '#fbf4dc', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  bloqueioTexto: { flex: 1, color: '#5e4806', fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular },
   entrouNota: { color: '#3d5a56', fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, marginTop: 2 },
   barra: { flexDirection: 'row', borderRadius: 8, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },

@@ -834,11 +834,10 @@ function AppContent() {
   }
 
   if (!initialRoute) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {Platform.OS !== 'web' ? <StatusBar style="dark" /> : null}
-      </View>
-    );
+    // Tour 21 (rodada 22): conta nova por link mágico a frio ficava ~3,7 s
+    // nesta tela bege vazia (parecia travado). Mesmo carregando neutro, sem
+    // nada da conta.
+    return <ScreenFallback barraEscura />;
   }
 
   return (

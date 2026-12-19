@@ -100,7 +100,7 @@ import {
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
   receitaDaSugestao, ingredienteDeCusto, cartoesDePreco, pesoNoCusto,
   foraDaMedia, pesoDaPorcao, precoPorKg, normOpcoes, comoFracao,
-  fmtReais, fmtPerc, rotuloCompra, camadasComLucroDaVenda, nomeDaUnidade, estadoInicial, retomada, retomadaDoProduto, idRascunhoDoEstado, textoDoAviso, faixaPrecoAgora,
+  fmtReais, fmtPerc, rotuloCompra, camadasComLucroDaVenda, nomeDaUnidade, estadoInicial, retomada, retomadaDoProduto, idRascunhoDoEstado, textoDoAviso, faixaPrecoAgora, avisoBloqueioDoTopo, precoDeRetomada,
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
@@ -829,10 +829,13 @@ export default function EntradaScreen({ navigation, route }) {
         }
         const r = rItem || (semProgressoRef.current || ficaNoPedido ? null : retomada(jornada?.entrada));
         if (r) {
-          setEstado({ ...r.estado, ...extra, contasExtras: r.estado.contasExtras || extra.contasExtras || null, _ui: { ...r.estado._ui, atual: temFin ? fin : null } });
+          const eR = { ...r.estado, ...extra, contasExtras: r.estado.contasExtras || extra.contasExtras || null, _ui: { ...r.estado._ui, atual: temFin ? fin : null } };
+          setEstado(eR);
           setPasso(r.passo);
           setTexto(r.estado.pedido || '');
-          try { precoTelaRef.current = Number(pilhaSegura(r.estado).preco) || 0; } catch (_) { precoTelaRef.current = 0; }
+          // Rodada 22: o preço de partida (base dos selos) sai do MESMO estado
+          // que a tela mostra (com as linhas do Financeiro), não do rascunho sozinho.
+          precoTelaRef.current = precoDeRetomada(pilhaSegura(eR));
         } else {
           const e0 = estadoInicial();
           setEstado({ ...e0, ...extra, _ui: { ...e0._ui, atual: temFin ? fin : null } });
@@ -3611,7 +3614,7 @@ export default function EntradaScreen({ navigation, route }) {
               sobra área para o campo (o rodapé continua acima do teclado). */}
           {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) && !tecladoCobreTela ? (
             <View style={{ paddingHorizontal: 24, paddingTop: 6 }}>
-              <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrouAgora} somou={linhasQuantoSomou(precoTelaRef.current > 0 && !pilha.bloqueado ? somarPasso(ui.somas, passo, deltaDoPasso(precoTelaRef.current, pilha.preco)) : ui.somas, pilha.preco)} vazio={passo === 'pedido' || passo === 'buscando'} />
+              <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrouAgora} somou={linhasQuantoSomou(precoTelaRef.current > 0 && !pilha.bloqueado ? somarPasso(ui.somas, passo, deltaDoPasso(precoTelaRef.current, pilha.preco)) : ui.somas, pilha.preco)} vazio={passo === 'pedido' || passo === 'buscando'} bloqueio={avisoBloqueioDoTopo(pilha)} />
             </View>
           ) : null}
         </View>
