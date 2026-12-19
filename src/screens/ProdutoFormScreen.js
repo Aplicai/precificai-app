@@ -5,7 +5,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
-import { serializarSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar } from '../utils/gravacaoSegura';
+import { serializarSalvamento, aguardarSalvamento, ocupadoSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar } from '../utils/gravacaoSegura';
 import { chaveComposicaoProduto, mudancasPendentesProduto, regravarComposicaoProduto } from '../utils/composicaoProduto';
 import Skeleton from '../components/Skeleton';
 import CargaErroBanner from '../components/CargaErroBanner';
@@ -48,7 +48,7 @@ import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
 import CampoNumero, { PROPS_ARRASTE_ROLA_PAGINA } from '../components/CampoNumero';
-import { ESCALA_MAX_QTD } from '../utils/qtdSemQuebra';
+import { ESCALA_MAX_QTD, NOME_DUAS_LINHAS } from '../utils/qtdSemQuebra';
 import UndoToast from '../components/UndoToast';
 
 const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
@@ -502,10 +502,20 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // Rodada 19: sair antes do debounce (600 ms) perdia a última mudança;
       // grava agora (fila do produto, lê os refs) em vez de cancelar.
       if (editId) {
+        let gravando = false;
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
-          if (autoSaveRef.current) autoSaveRef.current();
+          if (autoSaveRef.current) { autoSaveRef.current(); gravando = true; }
+        }
+        // Tour 19 (rodada 20): a gravação de saída (ou a que já estava em voo)
+        // termina com a Home/lista já na tela, que releram o valor antigo.
+        // Quando a fila do produto esvazia, avisa para relerem.
+        if (gravando || ocupadoSalvamento(`produto:${editId}`)) {
+          aguardarSalvamento(`produto:${editId}`)
+            .then(() => import('../utils/dataSync'))
+            .then(({ notifyDataChanged }) => notifyDataChanged('produtos'))
+            .catch(() => {});
         }
         return;
       }
@@ -1700,7 +1710,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
                   {/* D-16: nome em cima, marca em destaque embaixo (quando houver), pra distinguir produtos parecidos */}
                   <View style={styles.colNome}>
-                    <Text style={styles.tableCell} numberOfLines={2}>{ing.mp_nome}</Text>
+                    <Text style={styles.tableCell} {...NOME_DUAS_LINHAS}>{ing.mp_nome}</Text>
                     {ing.mp_marca ? (
                       <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: 'italic' }} numberOfLines={1}>
                         {ing.mp_marca}
@@ -1819,7 +1829,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const unidade = pp.unidade || pr?.unidade_medida || 'g';
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, styles.colNome]} numberOfLines={2}>{pp.pr_nome || pr?.nome}</Text>
+                    <Text style={[styles.tableCell, styles.colNome]} {...NOME_DUAS_LINHAS}>{pp.pr_nome || pr?.nome}</Text>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
                       style={[styles.inlineQtyInput, styles.colQtd]}
@@ -1917,7 +1927,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const custo = pu * pe.quantidade_utilizada;
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, { flex: 2.5 }]} numberOfLines={2}>{pe.em_nome || em?.nome}</Text>
+                    <Text style={[styles.tableCell, { flex: 2.5 }]} {...NOME_DUAS_LINHAS}>{pe.em_nome || em?.nome}</Text>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`embalagem-${pe.embalagem_id}`] = el; }}
                       style={[styles.inlineQtyInput, { flex: 1 }]}

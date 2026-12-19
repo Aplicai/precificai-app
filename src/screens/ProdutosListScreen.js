@@ -52,7 +52,7 @@ import { categoriaAutomaticaId } from '../services/montarReceitaService';
 import { contagem } from '../utils/plural';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
-import { CHAVE_CACHE_PRODUTOS, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
+import { CHAVE_CACHE_PRODUTOS, TEXTO_PRODUTOS_OFFLINE, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -1291,7 +1291,8 @@ export default function ProdutosListScreen({ navigation, route }) {
           <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.errorBannerTitle}>{mostrandoCache ? 'Sem conexão agora' : 'Não conseguimos carregar seus produtos'}</Text>
-            <Text style={styles.errorBannerDesc} numberOfLines={3}>{mostrandoCache ? 'Mostrando seus produtos da última vez que carregaram. Toque em Tentar de novo quando a internet voltar.' : loadError}</Text>
+            {/* Tour 19 (rodada 20): texto curto e sem limite de linhas (cortava em "…quando a internet v"). */}
+            <Text style={styles.errorBannerDesc}>{mostrandoCache ? TEXTO_PRODUTOS_OFFLINE : loadError}</Text>
           </View>
           <TouchableOpacity onPress={() => loadData()} style={styles.errorBannerBtn}>
             <Text style={styles.errorBannerBtnText}>Tentar de novo</Text>

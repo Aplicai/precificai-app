@@ -127,7 +127,7 @@ test('#1 ProdutoForm: a composição entra no autosave e sair antes do debounce 
   assert.match(t, /await regravarComposicaoProduto\(db, editId, \{ ingredientes, preparos: produtoPreparos, embalagens: produtoEmbalagens \}\);/);
   // beforeRemove na edição: grava o pendente em vez de cancelar o timer.
   const br = t.slice(t.indexOf("navigation.addListener('beforeRemove'"), t.indexOf('// Auto-save: debounce 600ms'));
-  assert.match(br, /if \(editId\) \{\s*if \(saveTimerRef\.current\) \{\s*clearTimeout\(saveTimerRef\.current\);\s*saveTimerRef\.current = null;\s*if \(autoSaveRef\.current\) autoSaveRef\.current\(\);/);
+  assert.match(br, /if \(editId\) \{\s*(?:let gravando = false;\s*)?if \(saveTimerRef\.current\) \{\s*clearTimeout\(saveTimerRef\.current\);\s*saveTimerRef\.current = null;\s*if \(autoSaveRef\.current\) \{?\s*autoSaveRef\.current\(\);/);
   assert.match(t, /autoSaveRef\.current = autoSave;/);
   assert.doesNotMatch(t, /setTimeout\(\(\) => setLoaded\(true\), 100\)/, '#2: sem os 100 ms extras');
 });

@@ -8,6 +8,7 @@ import { deliveryHubStyles as styles } from './styles/deliveryHub.styles';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import Icon from '../components/Icon';
+import { useSoltarAoFecharTeclado } from '../components/CampoNumero';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -81,13 +82,13 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
   }, []);
   // Tour 17 (rodada 18): borda verde no campo em foco (os de "Mais ajustes" não mostravam nada).
   const [foco, setFoco] = useState(false);
-  useEffect(() => {
-    if (!foco || Platform.OS === 'web') return undefined;
-    const sub = Keyboard.addListener('keyboardDidHide', () => setFoco(false));
-    return () => { try { sub.remove(); } catch (_) {} };
-  }, [foco]);
+  // Tour 19 (rodada 20): fechar o teclado (gesto/voltar) tira o foco de vez
+  // (antes só a borda saía e o cursor ficava no campo); o onBlur grava.
+  const inputRef = useRef(null);
+  useSoltarAoFecharTeclado(inputRef, foco);
   return (
     <TextInput
+      ref={inputRef}
       style={[styles.platInput, foco && { borderColor: colors.primary }, erro && !foco && { borderColor: colors.yellow }]}
       value={texto}
       onFocus={() => { editandoRef.current = true; setFoco(true); }}
@@ -159,6 +160,9 @@ export default function DeliveryHubScreen({ navigation }) {
   // Rodada 5: bloco "Mais ajustes" por plataforma ({ [id]: aberto }); sem escolha, abre se já tem valor.
   const [maisAjustes, setMaisAjustes] = useState({});
   const [newPlatNome, setNewPlatNome] = useState('');
+  // Tour 19 (rodada 20): o cursor sai do campo quando o teclado fecha.
+  const novaPlatRef = useRef(null);
+  useSoltarAoFecharTeclado(novaPlatRef);
   const [deleteModal, setDeleteModal] = useState(null);
 
   // Custos dos produtos (para a coluna "Mesmo lucro" da janela "Quanto cobro")
@@ -683,6 +687,7 @@ export default function DeliveryHubScreen({ navigation }) {
               <Text style={styles.addPlatTitle}>Adicionar plataforma</Text>
               <View style={styles.addPlatRow}>
                 <TextInput
+                  ref={novaPlatRef}
                   style={[styles.platInput, { flex: 1 }]}
                   value={newPlatNome}
                   onChangeText={setNewPlatNome}

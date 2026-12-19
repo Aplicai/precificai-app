@@ -7,6 +7,7 @@ import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
 import { isDbErrorResult } from '../database/supabaseDb';
+import { inserirVarios } from '../database/inserirVarios';
 import InfoTooltip from '../components/InfoTooltip';
 import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -15,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { encontrarValoresSuspeitos, textoValorSuspeito, CHAVE_SUSPEITOS_DISPENSADOS } from '../utils/valoresSuspeitos';
 import { exigirEscrita } from '../utils/somenteLeitura';
-import { getFinanceiroStatus, textoPendenciaFinanceiro, pendenciasCustosPorVenda, rotuloChipPendencia } from '../utils/financeiroStatus';
+import { getFinanceiroStatus, montarStatusFinanceiro, publicarStatusFinanceiro, textoPendenciaFinanceiro, pendenciasCustosPorVenda, rotuloChipPendencia } from '../utils/financeiroStatus';
 // UX audit 09/09 (Fase B) — wizard guiado de primeiro uso: helpers puros + copy dos passos
 import {
   WIZARD_STEPS, SUGESTOES_LUCRO, wizardProgressLabel,
@@ -358,12 +359,25 @@ export default function FinanceiroConfigScreen() {
     // Audit A10: `[]` por ERRO (rede/RLS) não é "usuário sem dados" — semear
     // aqui duplicava faturamento_mensal (sem UNIQUE) e tentava duplicar configuracao.
     const leituraFalhou = isDbErrorResult(configs) || isDbErrorResult(fatRaw);
-    if (!config && !leituraFalhou) {
-      // Criar row de configuração se não existir
-      await db.runAsync('INSERT INTO configuracao (lucro_desejado, margem_seguranca) VALUES (0.15, 0)');
-      const newConfigs = await db.getAllAsync('SELECT * FROM configuracao');
-      config = newConfigs?.[0];
-    }
+    // Tour 19 (rodada 20): conta vazia ainda em "carregando" aos 3 s — a
+    // configuração e os 12 meses eram criados um atrás do outro (13 INSERTs +
+    // 2 releituras em fila) e depois o status relia as 4 tabelas. Agora: a
+    // configuração e os meses vão juntos, os 12 meses numa ida só, e o status
+    // sai das linhas já lidas.
+    const precisaConfig = !config && !leituraFalhou;
+    const precisaMeses = Array.isArray(fatRaw) && fatRaw.length === 0 && !leituraFalhou;
+    const [configNova, mesesNovos] = await Promise.all([
+      precisaConfig ? (async () => {
+        await db.runAsync('INSERT INTO configuracao (lucro_desejado, margem_seguranca) VALUES (0.15, 0)');
+        const newConfigs = await db.getAllAsync('SELECT * FROM configuracao');
+        return newConfigs?.[0];
+      })() : null,
+      precisaMeses ? (async () => {
+        await inserirVarios(db, 'INSERT INTO faturamento_mensal (mes, valor) VALUES (?, ?)', mesesCurtos.map((mes) => [mes, 0]));
+        return db.getAllAsync('SELECT * FROM faturamento_mensal ORDER BY id');
+      })() : null,
+    ]);
+    if (precisaConfig) config = configNova;
     if (config) {
       setConfigId(config.id);
       const lucro = config.lucro_desejado;
@@ -380,16 +394,11 @@ export default function FinanceiroConfigScreen() {
     setDespesasVariaveis(variaveis);
 
     let fat = fatRaw;
-    if (fat.length === 0 && !leituraFalhou) {
-      for (const mes of mesesCurtos) {
-        await db.runAsync('INSERT INTO faturamento_mensal (mes, valor) VALUES (?, ?)', [mes, 0]);
-      }
-      fat = await db.getAllAsync('SELECT * FROM faturamento_mensal ORDER BY id');
+    if (precisaMeses) {
+      fat = Array.isArray(mesesNovos) && !isDbErrorResult(mesesNovos) ? mesesNovos : [];
     } else if (fat.length > 12) {
       const extras = fat.slice(12);
-      for (const e of extras) {
-        await db.runAsync('DELETE FROM faturamento_mensal WHERE id = ?', [e.id]);
-      }
+      await Promise.all(extras.map((e) => db.runAsync('DELETE FROM faturamento_mensal WHERE id = ?', [e.id])));
       fat = fat.slice(0, 12);
     }
     fat = fat.map((f, i) => ({ ...f, mes: mesesCurtos[i] || f.mes }));
@@ -409,8 +418,15 @@ export default function FinanceiroConfigScreen() {
       setFaturamentoMedioInput(avgStr);
     }
 
-    const status = await getFinanceiroStatus();
+    // Mesma regra do getFinanceiroStatus, com as linhas já lidas (sem reler).
+    const status = montarStatusFinanceiro({
+      lucroOk: config != null && Number(config.lucro_desejado) > 0,
+      faturamentoOk: fat.some((f) => Number(f?.valor) > 0),
+      fixasOk: fixas.length > 0,
+      variaveisOk: variaveis.length > 0,
+    });
     if (seq !== statusSeqRef.current) return status;
+    publicarStatusFinanceiro(status);
     setFinStatus(status);
     setCarregado(true);
     if (completoAntesRef.current === false && status?.completo) setMostrarCompleto(true);

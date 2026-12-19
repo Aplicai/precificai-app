@@ -18,6 +18,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from './Icon';
 import Svg, { Circle } from 'react-native-svg';
 import { getDatabase } from '../database/database';
+import { useAuth } from '../contexts/AuthContext';
 import {
   MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio, textoTresPrecos, idsComRascunho,
 } from '../services/jornada';
@@ -159,8 +160,13 @@ subscribeDataChanged((t) => {
  * A Home chama ao abrir, junto com a carga dela: quando a Jornada monta
  * (depois da Home carregar), os dados já estão chegando. → promessa.
  */
-export function anteciparJornada() {
-  return antecipada.iniciar();
+export function anteciparJornada(uid = null) {
+  return antecipada.iniciar(uid || null);
+}
+
+/** Tour 19 (rodada 20): conta saiu ou trocou — a leitura antecipada não vale mais. */
+export function descartarJornadaAntecipada() {
+  antecipada.descartar();
 }
 
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
@@ -352,6 +358,10 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   // Tour 12 (A31/C18): leitura com erro e nada na tela: sem esqueleto (fica vazio).
   const [erroLeitura, setErroLeitura] = useState(false);
   const seqRef = useRef(0);
+  // Tour 19 (rodada 20): a leitura antecipada só vale para a mesma conta.
+  const { user: userJornada } = useAuth() || {};
+  const uidRef = useRef(null);
+  uidRef.current = userJornada?.id || null;
   const onEstadoRef = useRef(onEstado);
   onEstadoRef.current = onEstado;
 
@@ -359,7 +369,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     const seq = ++seqRef.current;
     // Tour 16 (rodada 17): a leitura que a Home começou junto com a dela.
     let dados = null;
-    try { dados = await (antecipada.tomar() || lerDadosJornada()); } catch (_) { dados = null; }
+    try { dados = await (antecipada.tomar(uidRef.current) || lerDadosJornada()); } catch (_) { dados = null; }
     if (!dados) dados = { jornada: { erro: true, concluidas: new Set(), dados: {} }, derivadas: new Set(), contagem: {}, semReceita: [] };
     const { jornada, derivadas, contagem, semReceita } = dados;
     // Tour 12 (H10i): leitura com erro (servidor fora) não pode virar "jornada

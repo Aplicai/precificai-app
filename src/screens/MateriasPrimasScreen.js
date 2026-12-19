@@ -306,15 +306,6 @@ export default function MateriasPrimasScreen({ navigation }) {
     setLoadError(null);
     try {
       const db = await getDatabase();
-      const cats = rowsOrThrow(await db.getAllAsync('SELECT * FROM categorias_insumos ORDER BY nome'));
-      setCategorias(cats);
-
-      // Monta mapa de cores fixo por ID
-      const colorMap = {};
-      cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
-      colorMap['null'] = colors.disabled;
-      setCatColorMap(colorMap);
-
       // Ordenação dinâmica via sortBy (P1-22 + P3-H/I)
       const orderClauses = {
         nome_asc: 'nome COLLATE NOCASE ASC',
@@ -326,7 +317,22 @@ export default function MateriasPrimasScreen({ navigation }) {
         favoritos: 'nome COLLATE NOCASE ASC', // P3-H — busca por nome, sort final em JS
       };
       const orderBy = orderClauses[sortBy] || orderClauses.nome_asc;
-      let materias = rowsOrThrow(await db.getAllAsync(`SELECT * FROM materias_primas ORDER BY ${orderBy}`));
+      // Tour 19 (rodada 20): categorias e ingredientes numa leva só (antes um
+      // esperava o outro; a lista ainda carregava aos 3 s).
+      const [catsRaw, materiasRaw] = await Promise.all([
+        db.getAllAsync('SELECT * FROM categorias_insumos ORDER BY nome'),
+        db.getAllAsync(`SELECT * FROM materias_primas ORDER BY ${orderBy}`),
+      ]);
+      const cats = rowsOrThrow(catsRaw);
+      setCategorias(cats);
+
+      // Monta mapa de cores fixo por ID
+      const colorMap = {};
+      cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
+      colorMap['null'] = colors.disabled;
+      setCatColorMap(colorMap);
+
+      let materias = rowsOrThrow(materiasRaw);
       // Leitura que saiu antes de uma gravação não devolve o preço velho (F06).
       materias = aplicarLinhasRecentes('materias_primas', materias, inicioLeitura);
       // P3-H: re-sort em JS para colocar favoritos no topo (parser SQL não suporta multi-col ORDER BY)

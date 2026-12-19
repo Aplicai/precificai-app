@@ -105,7 +105,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
-  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
+  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -714,6 +714,10 @@ export default function EntradaScreen({ navigation, route }) {
   const filaRef = useRef(Promise.resolve());
   // Rascunho do produto do cardápio ainda não gravado (só o mais novo vale).
   const rascunhoPendenteRef = useRef(null);
+  // Tour 19 (rodada 20): progresso parcial da 1ª entrada também coalescido
+  // (cada passo enfileirava 3 idas ao servidor; no "Montando seu preço" e no
+  // "Entrar no app" a fila ainda estava gravando passos antigos).
+  const parcialPendenteRef = useRef(null);
   // Este produto tem (ou pode ter) rascunho no servidor: só então apaga ao salvar o preço.
   const temRascunhoRef = useRef(false);
   // Terminou (ou já adiou): sair da tela não marca "adiada" de novo.
@@ -918,7 +922,14 @@ export default function EntradaScreen({ navigation, route }) {
     if (p === 'buscando' || p === 'resultado') return;
     if (modo !== 'completo' || semProgressoRef.current) { guardarRascunhoDoItem(p, e); return; }
     const est = { ...e, _ui: { ...(e._ui || {}), passo: p } };
-    enfileirar(() => salvarEntradaParcial(faseDoPasso(p), est));
+    const jaNaFila = !!parcialPendenteRef.current;
+    parcialPendenteRef.current = { fase: faseDoPasso(p), est };
+    if (jaNaFila) return;
+    enfileirar(() => {
+      const r = parcialPendenteRef.current;
+      parcialPendenteRef.current = null;
+      return r ? salvarEntradaParcial(r.fase, r.est) : null;
+    });
   }, [modo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** "Preço agora R$ 2,03 (+R$ 0,19 com as perdas)": quanto a resposta de `origem` mudou o preço. */
@@ -1064,12 +1075,14 @@ export default function EntradaScreen({ navigation, route }) {
       if (cardapio.volta && modo === 'proximo') { sairDoProximo('Produtos'); return; }
       leituraRef.current += 1;
       setCardapio(null);
+      // Tour 19 (rodada 20): a lista estava rolada; a tela de antes volta do topo (título à vista).
+      setTimeout(() => { try { scrollRef.current?.scrollTo?.({ y: 0, animated: false }); } catch (_) {} }, 0);
       return;
     }
     if (passo === 'precos' && (ui.precoIdx || 0) > 0) { setEstado((e) => ({ ...e, _ui: { ...e._ui, precoIdx: (ui.precoIdx || 0) - 1 } })); return; }
     // A39: a pergunta do salário volta para a explicação da parte 2.
     if (passo === 'salario' && ui.viuPorqueCustos && estado.salario == null) { setEstado((e) => ({ ...e, _ui: { ...e._ui, viuPorqueCustos: false } })); return; }
-    if (passo === 'buscando') buscaRef.current += 1;
+    if (passo === 'buscando') { buscaRef.current += 1; setIntencao(null); }
     const ant = passoAnterior(passo, estado, modo);
     if (ant === 'precos') {
       // #3: depois de "Não uso" a embalagem volta para a pessoa decidir de novo (nada de tela vazia).
@@ -1163,7 +1176,10 @@ export default function EntradaScreen({ navigation, route }) {
     // Home). Agora espera no máximo 1,2 s; se a missão terminar depois, a
     // Jornada da Home recarrega sozinha (aviso 'jornada_missoes').
     pendente.then(() => notifyDataChanged('jornada_missoes'), () => {});
-    setTimeout(uma, 1200);
+    // Tour 19 (rodada 20): 1,2 s → 0,6 s ("Entrar no app" → Home em ~2 s). A
+    // flag onboarding_done (AsyncStorage) chega antes disso; a missão no
+    // servidor, se atrasar, recarrega a Jornada pelo aviso acima.
+    setTimeout(uma, 600);
   }
 
   // ── Fase 1: receita ───────────────────────────────────────────────────
@@ -1171,7 +1187,19 @@ export default function EntradaScreen({ navigation, route }) {
     const t = String(pedidoTexto || '').trim();
     if (t.length < 2) return;
     // D05: dados ainda chegando: guarda o toque e mostra o botão carregando.
-    if (!prontoRef.current) { mexeuCedoRef.current = true; setTexto(t); setIntencao({ tipo: 'buscar', args: [t, itemCardapio, { comoProduto, descricao }] }); return; }
+    if (!prontoRef.current) {
+      mexeuCedoRef.current = true;
+      setTexto(t);
+      setIntencao({ tipo: 'buscar', args: [t, itemCardapio, { comoProduto, descricao }] });
+      // Tour 19 (rodada 20): "Calcular" num item do cardápio mostra na hora o
+      // "Procurando a receita…" (antes ficava na tela do pedido, com o botão
+      // carregando, até os dados chegarem).
+      if (itemCardapio) {
+        setEstado((e) => ({ ...e, produto: String(itemCardapio.nome || t).slice(0, 80), _ui: { ...(e._ui || {}), itemCardapio } }));
+        setPasso('buscando');
+      }
+      return;
+    }
     setTexto(t);
     setBase(null);
     // Receita base ("massa de brigadeiro", "ganache") × produto vendido: a
@@ -1640,6 +1668,8 @@ export default function EntradaScreen({ navigation, route }) {
     // O preço vai ser salvo agora: o rascunho que ainda não foi gravado não
     // precisa mais ir (não disputa a rede com o salvarEntrada).
     if (rascunhoPendenteRef.current) { temRascunhoRef.current = true; rascunhoPendenteRef.current = null; }
+    // Tour 19 (rodada 20): idem o progresso parcial (a missão concluída vale por ele).
+    if (modo === 'completo') parcialPendenteRef.current = null;
     try {
       const db = dbRef.current || await getDatabase();
       dbRef.current = db;
@@ -2384,8 +2414,13 @@ export default function EntradaScreen({ navigation, route }) {
     const outras = Array.isArray(estado.receita.outrasEmbalagens) ? estado.receita.outrasEmbalagens : [];
     const porUnidade = Math.max(1, Number(item.porUnidade) || 1);
 
-    function gravarEdicao() {
+    function gravarEdicao({ conferido = false } = {}) {
       if (!(Number(ed.preco) > 0) || !(Number(ed.qtd) > 0)) return;
+      // Tour 19 (rodada 20): preço muito acima do normal pergunta antes ("R$ 1.500,00 o kg? Confere?").
+      if (!emb && !conferido) {
+        const pergunta = confirmarPrecoAlto({ porKg: porKgEd, unidade: unBase, medio: item.medio });
+        if (pergunta) { setEdit({ ...ed, conferirAlto: pergunta }); return; }
+      }
       let e;
       if (emb) {
         e = { ...estado, receita: { ...estado.receita, embalagem: { ...item, preco: Number(ed.preco), quantidade: Number(ed.qtd), fonte: 'usuario' } } };
@@ -2477,17 +2512,26 @@ export default function EntradaScreen({ navigation, route }) {
                   {/* Tour 6 (A09/A09b): o campo do R$ ocupa o espaço que sobra na linha
                       (antes encolhia até o mínimo e o "18,99" vazava sobre o "por"). */}
                   <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-                    <CampoDinheiro encolhe valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
+                    <CampoDinheiro encolhe valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x, conferirAlto: null })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
                   </View>
                   <Text style={s.porTexto}>{emb ? 'com' : 'por'}</Text>
-                  <CampoNumero style={[s.porInput, s.porInputBaixo]} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x })} accessibilityLabel="Quantidade que vem nesse preço" />
+                  <CampoNumero style={[s.porInput, s.porInputBaixo]} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x, conferirAlto: null })} accessibilityLabel="Quantidade que vem nesse preço" />
                   {opcoesUn.length > 1 ? opcoesUn.map((u) => (
-                    <Pressable key={u} onPress={() => setEdit({ ...ed, un: u })} style={[s.unChip, s.unChipPeq, ed.un === u && s.unChipOn]} accessibilityRole="button" accessibilityState={{ selected: ed.un === u }}>
+                    <Pressable key={u} onPress={() => setEdit({ ...ed, un: u, conferirAlto: null })} style={[s.unChip, s.unChipPeq, ed.un === u && s.unChipOn]} accessibilityRole="button" accessibilityState={{ selected: ed.un === u }}>
                       <Text style={[s.unChipTexto, { fontSize: 12 }, ed.un === u && { color: '#fff' }]}>{u}</Text>
                     </Pressable>
                   )) : <Text style={s.porTexto}>{Number(ed.qtd) === 1 ? 'unidade' : 'unidades'}</Text>}
                 </View>
-                {fora ? <Aviso texto={`Bem longe da média (${formatCurrency(item.medio)} ${emb || unBase === 'un' ? 'a unidade' : `o ${rotuloCompra(unBase)}`}). Confira o preço e a quantidade.`} /> : null}
+                {ed.conferirAlto ? (
+                  <View style={s.conferirAlto} accessibilityLiveRegion="polite">
+                    <Text style={s.conferirAltoTexto}>{ed.conferirAlto}</Text>
+                    <View style={s.botoesLado}>
+                      <View style={{ flex: 1 }}><Botao texto="Corrigir" tipo="sec" onPress={() => setEdit({ ...ed, conferirAlto: null })} /></View>
+                      <View style={{ flex: 1 }}><Botao texto="Sim, é isso" onPress={() => gravarEdicao({ conferido: true })} /></View>
+                    </View>
+                  </View>
+                ) : null}
+                {!ed.conferirAlto && fora ? <Aviso texto={`Bem longe da média (${formatCurrency(item.medio)} ${emb || unBase === 'un' ? 'a unidade' : `o ${rotuloCompra(unBase)}`}). Confira o preço e a quantidade.`} /> : null}
                 {semPreco && !emb ? <Text style={s.dica}>Sem preço, ele fica fora do custo por enquanto.</Text> : null}
                 {!emb ? <Text style={s.dica}>{exemploPrecoPago(item.nome, unBase, precoAtual)}</Text> : null}
               </View>
@@ -3902,6 +3946,8 @@ const s = StyleSheet.create({
   cardapioBtnTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: VERDE, flexShrink: 1 },
   perguntaRodape: { fontSize: 14, lineHeight: 20, fontFamily: fontFamily.bold, color: VERDE_ESC, textAlign: 'center' },
   botoesLado: { flexDirection: 'row', gap: 8 },
+  conferirAlto: { backgroundColor: '#fff8e6', borderRadius: 12, borderWidth: 1, borderColor: '#f3d38b', padding: 12, gap: 10 },
+  conferirAltoTexto: { fontSize: 15, color: colors.text, fontFamily: fontFamily.semiBold },
   cartaoPeq: { marginTop: 4, backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e2e8e6' },
   cartaoTopo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cartaoIconePeq: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

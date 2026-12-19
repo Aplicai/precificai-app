@@ -43,3 +43,18 @@ export function larguraQtdSemQuebra(texto, { fonte, padding = 4, borda = 1, esca
   return Math.ceil(caracteres(texto) * LARGURA_POR_CARACTERE * f * escalaUsada(escala)
     + 2 * (Number(padding) || 0) + 2 * (Number(borda) || 0) + FOLGA);
 }
+
+/**
+ * Tour 19 (rodada 20): nome do ingrediente na tabela do produto com fonte
+ * grande quebrava no meio da palavra e cortava ("Chocolat|e em p…"). Quebra só
+ * entre palavras (estratégia simples, sem hifenização no Android), até 2
+ * linhas, e corta só depois disso; a escala da fonte fica limitada como nas
+ * outras células, para a palavra caber na coluna.
+ */
+export const NOME_DUAS_LINHAS = Object.freeze({
+  numberOfLines: 2,
+  ellipsizeMode: 'tail',
+  textBreakStrategy: 'simple',
+  android_hyphenationFrequency: 'none',
+  maxFontSizeMultiplier: ESCALA_MAX_QTD,
+});

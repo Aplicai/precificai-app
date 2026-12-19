@@ -35,3 +35,6 @@ export function secoesDoCacheProdutos(p, filtroCategoria) {
   const secs = Array.isArray(p?.sections) ? p.sections : [];
   return filtroCategoria == null ? secs : secs.filter((s) => s && s.catId === filtroCategoria);
 }
+
+/** Tour 19 (rodada 20): aviso da lista guardada (abaixo de "Sem conexão agora"), curto para não cortar. */
+export const TEXTO_PRODUTOS_OFFLINE = 'Mostrando a última lista que carregou.';

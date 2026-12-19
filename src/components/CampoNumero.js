@@ -28,6 +28,24 @@ import {
   formatarNumeroCampo, valorDoTextoCampo, textoDesatualizadoCampo,
 } from '../utils/campoNumero';
 
+/**
+ * Tour 19 (rodada 20): o `soltarAoFecharTeclado` para qualquer TextInput
+ * (Delivery: o cursor ficava no campo depois de fechar o teclado com o gesto).
+ * Teclado fechou com o campo em foco → tira o foco (dispara o onBlur dele).
+ */
+export function useSoltarAoFecharTeclado(inputRef, ativo = true) {
+  useEffect(() => {
+    if (!ativo || Platform.OS === 'web') return undefined;
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      const el = inputRef && inputRef.current;
+      try {
+        if (el && (typeof el.isFocused !== 'function' || el.isFocused())) el.blur();
+      } catch (_) { /* segue */ }
+    });
+    return () => { try { sub.remove(); } catch (_) {} };
+  }, [inputRef, ativo]);
+}
+
 export function useCampoNumero({
   valor, tipo = 'quantidade', onChange, onConfirmar, vazio = 0, mostrarZero = true,
   onFocus, onBlur,

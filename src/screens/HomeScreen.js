@@ -38,6 +38,8 @@ import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
 import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
+import { subscribeDataChanged } from '../utils/dataSync';
+import { homeRecarregaAoMudar } from '../utils/recargaHome';
 import { StatusBarDaTela } from '../components/TelaSemCabecalho';
 
 const GAP = spacing.sm;
@@ -284,7 +286,7 @@ export default function HomeScreen({ navigation }) {
       const conferenciaP = conferenciaRef.current || conferirEntrada();
       const jornadaP = AsyncStorage.getItem('onboarding_done').catch(() => null)
         .then((feito) => (feito === 'true' ? false : conferenciaP))
-        .then((vaiAbrir) => (vaiAbrir || !vivoRef.current ? null : anteciparJornada()));
+        .then((vaiAbrir) => (vaiAbrir || !vivoRef.current ? null : anteciparJornada(userIdRef.current)));
       // Lentidão da Home (17/12/2026): a sincronização baixa as tabelas
       // inteiras de receitas base e ingredientes e disputava a rede com a 1ª
       // carga. Agora roda DEPOIS dela, em segundo plano.
@@ -354,6 +356,19 @@ export default function HomeScreen({ navigation }) {
   const semConexao = !!loadError;
   const loadAllRef = useRef(null);
   loadAllRef.current = loadAll;
+  // Tour 19 (rodada 20): mudança gravada com a Home na tela (a gravação de
+  // saída do produto termina depois do foco): relê, juntando avisos seguidos.
+  useEffect(() => {
+    let t = null;
+    const sair = subscribeDataChanged((tabela) => {
+      let focada = false;
+      try { focada = navigation.isFocused ? navigation.isFocused() : false; } catch (_) { focada = false; }
+      if (!homeRecarregaAoMudar(tabela, { focada })) return;
+      if (t) clearTimeout(t);
+      t = setTimeout(() => { t = null; if (vivoRef.current) { try { loadAllRef.current && loadAllRef.current(); } catch (_) {} } }, 250);
+    });
+    return () => { if (t) clearTimeout(t); sair(); };
+  }, [navigation]);
   useEffect(() => {
     if (!semConexao) return undefined;
     const tentar = () => { try { loadAllRef.current && loadAllRef.current(); } catch (_) {} };

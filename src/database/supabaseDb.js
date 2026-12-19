@@ -8,6 +8,7 @@ import { parseWhereSimple, parseValue, applyWhere, matchesConditions, parseOrder
 import { markErrorResult, isErrorResult, getErrorInfo, unwrapErrorResult } from './dbResult';
 import { isPlanRejection, planRejectionError } from '../utils/planGate';
 import { erroSeSomenteLeitura } from '../utils/somenteLeitura';
+import { chaveDaConsulta } from './chaveConsulta';
 
 let currentUserId = null;
 
@@ -80,8 +81,9 @@ function safeDbErrInfo(error) {
 
 
 
-function getCacheKey(sql, params) {
-  return sql + '|' + JSON.stringify(params);
+// Tour 19 (rodada 20): por conta (ver ./chaveConsulta.js).
+function getCacheKey(userId, sql, params) {
+  return chaveDaConsulta(userId, sql, params);
 }
 
 function getCached(key) {
@@ -115,9 +117,14 @@ function invalidateCache(table) {
 }
 
 // Export for clearing on sign-out
+// Tour 19 (rodada 20): também as leituras EM VOO — a da conta que saiu não
+// pode ser reaproveitada pela que entrou (a chave já tem o id da conta; isto
+// é a segunda trava).
 export function clearQueryCache() {
   writeVersion += 1;
   queryCache.clear();
+  inflight.clear();
+  inflightFirst.clear();
 }
 
 // Sessão 28.27: telemetria opcional via Sentry. Carregamento defensivo —
@@ -149,7 +156,7 @@ export function createSupabaseDb(userId) {
 
   return {
     getAllAsync: (sql, params = []) => {
-      const key = getCacheKey(sql, params);
+      const key = getCacheKey(userId, sql, params);
       const cached = getCached(key);
       if (cached) return Promise.resolve(cached);
       const pending = inflight.get(key);
@@ -181,7 +188,7 @@ export function createSupabaseDb(userId) {
       // abertura (COUNT de custos, configuração) virava 2-3 idas ao servidor.
       // Junta só com a que está EM VOO e começou depois da última gravação
       // (sem cache: quem grava logo em seguida continua lendo o valor novo).
-      const key = 'first|' + getCacheKey(sql, params);
+      const key = 'first|' + getCacheKey(userId, sql, params);
       const emVoo = inflightFirst.get(key);
       if (emVoo && emVoo.version === writeVersion) return emVoo.promise;
       const promise = executeQuery(sql, params, 'first').then(result => {

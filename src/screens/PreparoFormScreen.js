@@ -313,7 +313,23 @@ export default function PreparoFormScreen({ route, navigation }) {
 
   async function loadItemImpl(carga) {
     const db = await getDatabase();
-    const item = await db.getFirstAsync('SELECT * FROM preparos WHERE id = ?', [editId]);
+    // Tour 19 (rodada 20): a receita base, os ingredientes, as embalagens e as
+    // receitas dentro dela numa leva só (antes 4 idas em fila).
+    const [item, ings, embOk, subsRaw] = await Promise.all([
+      db.getFirstAsync('SELECT * FROM preparos WHERE id = ?', [editId]),
+      db.getAllAsync(
+        `SELECT pi.*, mp.nome as mp_nome, mp.marca as mp_marca, mp.preco_por_kg, mp.unidade_medida as mp_unidade FROM preparo_ingredientes pi
+         JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.preparo_id = ?`, [editId]
+      ),
+      Promise.resolve().then(() => loadPreparoEmbalagens(editId)).catch(() => false),
+      Promise.resolve(db.getAllAsync(
+        `SELECT ps.sub_preparo_id, ps.quantidade_utilizada,
+                p.nome AS sub_nome, p.custo_por_kg AS sub_custo_por_kg, p.unidade_medida AS sub_unidade_medida
+         FROM preparo_subpreparos ps
+         JOIN preparos p ON p.id = ps.sub_preparo_id
+         WHERE ps.preparo_id = ?`, [editId]
+      )).catch((e) => e),
+    ]);
     // getFirstAsync devolve null em erro E em "não existe" — nos dois o form
     // fica vazio e gravar sobrescreveria a receita.
     if (!item) carga.erro = piorErroCarga(carga.erro, 'registro');
@@ -321,10 +337,6 @@ export default function PreparoFormScreen({ route, navigation }) {
       unidadeSalvaRef.current = item.unidade_medida || 'g';
       setForm({ nome: item.nome, rendimento_total: String(item.rendimento_total || '').replace('.', ','), unidade_medida: item.unidade_medida || 'g', categoria_id: item.categoria_id || null, modo_preparo: item.modo_preparo || '', observacoes: item.observacoes || '', validade_dias: String(item.validade_dias || ''), temp_congelado: item.temp_congelado || '', tempo_congelado: item.tempo_congelado || '', temp_refrigerado: item.temp_refrigerado || '', tempo_refrigerado: item.tempo_refrigerado || '', temp_ambiente: item.temp_ambiente || '', tempo_ambiente: item.tempo_ambiente || '' });
       if (item.modo_preparo || item.observacoes || item.validade_dias) setShowInfoAdicional(true);
-      const ings = await db.getAllAsync(
-        `SELECT pi.*, mp.nome as mp_nome, mp.marca as mp_marca, mp.preco_por_kg, mp.unidade_medida as mp_unidade FROM preparo_ingredientes pi
-         JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.preparo_id = ?`, [editId]
-      );
       try {
         setIngredientes(rowsOrThrow(ings));
       } catch (e) {
@@ -333,16 +345,11 @@ export default function PreparoFormScreen({ route, navigation }) {
         carga.erro = piorErroCarga(carga.erro, 'composicao');
       }
       // D-20: carrega embalagens deste preparo (se schema existir)
-      if (!(await loadPreparoEmbalagens(editId))) carga.erro = piorErroCarga(carga.erro, 'composicao');
+      if (!embOk) carga.erro = piorErroCarga(carga.erro, 'composicao');
       // Sessão 28.37: carrega subpreparos (preparos usados como ingrediente)
       try {
-        const subs = rowsOrThrow(await db.getAllAsync(
-          `SELECT ps.sub_preparo_id, ps.quantidade_utilizada,
-                  p.nome AS sub_nome, p.custo_por_kg AS sub_custo_por_kg, p.unidade_medida AS sub_unidade_medida
-           FROM preparo_subpreparos ps
-           JOIN preparos p ON p.id = ps.sub_preparo_id
-           WHERE ps.preparo_id = ?`, [editId]
-        ));
+        if (subsRaw instanceof Error) throw subsRaw;
+        const subs = rowsOrThrow(subsRaw);
         setSubpreparos(subs);
       } catch (e) {
         if (typeof console !== 'undefined') console.warn('[PreparoForm.loadSubpreparos]', e?.message || e);

@@ -678,16 +678,22 @@ export default function EntityCreateModal({
         clearQueryCache();
       } catch (_) {}
       const db = await getDatabase();
-      const materias = await db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome');
-      const preparosGravados = await db.getAllAsync('SELECT * FROM preparos ORDER BY nome');
+      // Tour 19 (rodada 20): as listas do seletor numa leva só (antes em fila,
+      // disputando a rede com a carga da edição).
+      const [materias, preparosGravados, embalagens, catsLidas] = await Promise.all([
+        db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome'),
+        db.getAllAsync('SELECT * FROM preparos ORDER BY nome'),
+        // D-20 (sessão 28.13): embalagens carregadas em ambos os modos (preparo precisa pra armazenamento)
+        db.getAllAsync('SELECT * FROM embalagens ORDER BY nome'),
+        db.getAllAsync(isProduto ? 'SELECT * FROM categorias_produtos ORDER BY nome' : 'SELECT * FROM categorias_preparos ORDER BY nome'),
+      ]);
+      setAllMaterias(materias || []);
+      setAllEmbalagens(embalagens || []);
+      setCategorias(catsLidas || []);
       // Custo das receitas base refeito dos preços atuais — o gravado pode estar
       // velho (ex.: "R$ 0,01" do Kit de Início antigo no picker do produto).
       const preparos = await aplicarCustosPreparos(db, preparosGravados || []);
-      setAllMaterias(materias || []);
       setAllPreparos(preparos || []);
-      // D-20 (sessão 28.13): embalagens carregadas em ambos os modos (preparo precisa pra armazenamento)
-      const embalagens = await db.getAllAsync('SELECT * FROM embalagens ORDER BY nome');
-      setAllEmbalagens(embalagens || []);
       // Design embalagem-delivery-no-produto (2026-09-09) — default do toggle
       // "Vende no delivery?" pra produto NOVO: ligado se a conta já tem
       // alguma plataforma ativa em delivery_config.
@@ -698,13 +704,6 @@ export default function EntityCreateModal({
           setContaTemDeliveryAtivo(temAtivo);
           if (!isEditing) setDeliveryOn(temAtivo);
         } catch (_) {}
-      }
-      if (isProduto) {
-        const cats = await db.getAllAsync('SELECT * FROM categorias_produtos ORDER BY nome');
-        setCategorias(cats || []);
-      } else {
-        const cats = await db.getAllAsync('SELECT * FROM categorias_preparos ORDER BY nome');
-        setCategorias(cats || []);
       }
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[EntityCreateModal.loadPicker]', e);
@@ -825,7 +824,23 @@ export default function EntityCreateModal({
       // que falha vinha como `[]` e o salvar regravava a composição vazia.
       const db = await getDatabase();
       if (isProduto) {
-        const rows = await db.getAllAsync('SELECT * FROM produtos WHERE id = ?', [editId]);
+        // Tour 19 (rodada 20): o produto e os itens numa leva só (antes 4 idas
+        // ao servidor uma atrás da outra; "Carregando itens..." aos 3 s).
+        const [rows, ingsRaw, prepsRaw, embsRaw] = await Promise.all([
+          db.getAllAsync('SELECT * FROM produtos WHERE id = ?', [editId]),
+          db.getAllAsync(
+            `SELECT pi.*, mp.nome as mp_nome, mp.preco_por_kg, mp.unidade_medida as mp_unidade
+             FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id
+             WHERE pi.produto_id = ?`, [editId]),
+          db.getAllAsync(
+            `SELECT pp.*, pr.nome as pr_nome, pr.custo_por_kg, pr.custo_total, pr.unidade_medida as pr_unidade
+             FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id
+             WHERE pp.produto_id = ?`, [editId]),
+          db.getAllAsync(
+            `SELECT pe.*, e.nome as e_nome, e.preco_unitario, e.unidade_medida as e_unidade
+             FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id
+             WHERE pe.produto_id = ?`, [editId]),
+        ]);
         if (isStale()) return;
         const p = rows && rows[0];
         if (!p) {
@@ -850,19 +865,9 @@ export default function EntityCreateModal({
         // Produto já salvo com embalagem de delivery = escolha do usuário (não sobrescreve com padrão da categoria).
         setEmbalagemDeliveryOrigem(embsDeliverySalvas.length > 0 ? 'manual' : 'padrao');
         // Carregar itens — uso pi.* + aliases nas joins (compat com supabaseDb wrapper)
-        const ings = rowsOrThrow(await db.getAllAsync(
-          `SELECT pi.*, mp.nome as mp_nome, mp.preco_por_kg, mp.unidade_medida as mp_unidade
-           FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id
-           WHERE pi.produto_id = ?`, [editId]));
-        const preps = rowsOrThrow(await db.getAllAsync(
-          `SELECT pp.*, pr.nome as pr_nome, pr.custo_por_kg, pr.custo_total, pr.unidade_medida as pr_unidade
-           FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id
-           WHERE pp.produto_id = ?`, [editId]));
-        const embs = rowsOrThrow(await db.getAllAsync(
-          `SELECT pe.*, e.nome as e_nome, e.preco_unitario, e.unidade_medida as e_unidade
-           FROM produto_embalagens pe JOIN embalagens e ON e.id = pe.embalagem_id
-           WHERE pe.produto_id = ?`, [editId]));
-        if (isStale()) return;
+        const ings = rowsOrThrow(ingsRaw);
+        const preps = rowsOrThrow(prepsRaw);
+        const embs = rowsOrThrow(embsRaw);
         const next = [];
         (ings || []).forEach(i => next.push({
           tipo: 'materia_prima',
@@ -892,7 +897,24 @@ export default function EntityCreateModal({
         setItens(next);
         cargaEdicaoFalhouRef.current = false;
       } else {
-        const rows = await db.getAllAsync('SELECT * FROM preparos WHERE id = ?', [editId]);
+        // Tour 19 (rodada 20): a receita base e a composição numa leva só
+        // (antes 4 idas em fila; "Carregando ingredientes..." aos 3 s).
+        const [rows, ingsRaw, embsRaw, subsRaw] = await Promise.all([
+          db.getAllAsync('SELECT * FROM preparos WHERE id = ?', [editId]),
+          db.getAllAsync(
+            `SELECT pi.*, mp.nome as mp_nome, mp.preco_por_kg, mp.unidade_medida as mp_unidade
+             FROM preparo_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id
+             WHERE pi.preparo_id = ?`, [editId]),
+          Promise.resolve(db.getAllAsync(
+            `SELECT pe.*, em.nome as em_nome, em.preco_unitario, em.unidade_medida as em_unidade
+             FROM preparo_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id
+             WHERE pe.preparo_id = ?`, [editId])).catch((e) => e),
+          Promise.resolve(db.getAllAsync(
+            `SELECT ps.sub_preparo_id, ps.quantidade_utilizada,
+                    pr.nome AS sub_nome, pr.custo_por_kg AS sub_custo, pr.unidade_medida AS sub_un
+             FROM preparo_subpreparos ps JOIN preparos pr ON pr.id = ps.sub_preparo_id
+             WHERE ps.preparo_id = ?`, [editId])).catch((e) => e),
+        ]);
         if (isStale()) return;
         const p = rows && rows[0];
         if (!p) {
@@ -904,20 +926,15 @@ export default function EntityCreateModal({
         setCategoriaId(p.categoria_id || null);
         setRendimentoTotalPrep(p.rendimento_total != null ? String(p.rendimento_total).replace('.', ',') : '');
         setUnidadeMedidaPrep(shortUnidade(p.unidade_medida, 'preparo'));
-        const ings = rowsOrThrow(await db.getAllAsync(
-          `SELECT pi.*, mp.nome as mp_nome, mp.preco_por_kg, mp.unidade_medida as mp_unidade
-           FROM preparo_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id
-           WHERE pi.preparo_id = ?`, [editId]));
+        const ings = rowsOrThrow(ingsRaw);
         // Embalagens/sub-preparos: falha de leitura não derruba a tela, mas
         // mantém o salvar bloqueado (o salvar regrava essas tabelas também).
         let composicaoIncompleta = false;
         // D-20 (sessão 28.13): também carrega embalagens
         let embsPrep = [];
         try {
-          embsPrep = rowsOrThrow(await db.getAllAsync(
-            `SELECT pe.*, em.nome as em_nome, em.preco_unitario, em.unidade_medida as em_unidade
-             FROM preparo_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id
-             WHERE pe.preparo_id = ?`, [editId]));
+          if (embsRaw instanceof Error) throw embsRaw;
+          embsPrep = rowsOrThrow(embsRaw);
         } catch (e) {
           composicaoIncompleta = true;
           if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_embalagens load]', e?.message || e);
@@ -951,11 +968,8 @@ export default function EntityCreateModal({
         // Sessão 28.37: carrega sub-preparos (preparo dentro de preparo).
         // Silencioso se a tabela não existir (DB legado).
         try {
-          const subs = rowsOrThrow(await db.getAllAsync(
-            `SELECT ps.sub_preparo_id, ps.quantidade_utilizada,
-                    pr.nome AS sub_nome, pr.custo_por_kg AS sub_custo, pr.unidade_medida AS sub_un
-             FROM preparo_subpreparos ps JOIN preparos pr ON pr.id = ps.sub_preparo_id
-             WHERE ps.preparo_id = ?`, [editId]));
+          if (subsRaw instanceof Error) throw subsRaw;
+          const subs = rowsOrThrow(subsRaw);
           subs.forEach(s => nextPrep.push({
             tipo: 'preparo',
             id: s.sub_preparo_id,

@@ -11,7 +11,7 @@ import { iniciarRegistroAberturas } from '../utils/aberturas';
 import { migrarRendimentoKit } from '../services/migracaoRendimentoKit';
 import { showToast } from '../utils/toastBus';
 import { timeoutInatividade, ehCelular } from '../utils/sessaoTimeout';
-import { clearLocalAccountData } from '../utils/logoutCleanup';
+import { clearLocalAccountData, contaMudou } from '../utils/logoutCleanup';
 import { authLinkReady, takeAuthLinkNotice } from '../services/authLinkHandler';
 
 const AuthContext = createContext({});
@@ -53,11 +53,16 @@ async function limparDadosLocaisDaConta() {
   let clearFeaturesCache;
   let clearStatusFinanceiro;
   let storage;
+  const clearMemoryCaches = [];
   try { ({ clearQueryCache } = await import('../database/supabaseDb')); } catch {}
   try { ({ clearFeaturesCache } = await import('../utils/featureFlags')); } catch {}
   try { ({ esquecerStatusFinanceiro: clearStatusFinanceiro } = await import('../utils/financeiroStatus')); } catch {}
+  // Tour 19 (rodada 20): caches de memória da sessão, por conta.
+  try { clearMemoryCaches.push((await import('../utils/nomeNegocioSessao')).limparNomeNegocioSessao); } catch {}
+  try { clearMemoryCaches.push((await import('../components/Jornada')).descartarJornadaAntecipada); } catch {}
+  try { clearMemoryCaches.push((await import('../utils/initialRoute')).reiniciarEntradaConferida); } catch {}
   try { storage = require('@react-native-async-storage/async-storage').default; } catch {}
-  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro });
+  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearMemoryCaches });
 }
 
 /**
@@ -72,7 +77,14 @@ async function flagsDaConta(userId) {
     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
     const dono = await AsyncStorage.getItem('flags_conta');
     if (dono === userId) return;
-    if (dono) await AsyncStorage.multiRemove(['onboarding_done', 'entrada_adiada']);
+    // Tour 19 (rodada 20): outra conta entrou sem "Sair" (link mágico, também
+    // abrindo o app a frio): mesma limpeza do logout — banco e cache de
+    // consultas (inclusive leituras em voo da conta anterior), caches de
+    // memória da sessão, rascunhos e flags do aparelho. Antes só as duas flags.
+    if (contaMudou(dono, userId)) {
+      try { await limparDadosLocaisDaConta(); } catch { /* segue */ }
+      await AsyncStorage.multiRemove(['onboarding_done', 'entrada_adiada']);
+    }
     await AsyncStorage.setItem('flags_conta', userId);
   } catch { /* segue */ }
 }

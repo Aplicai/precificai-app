@@ -59,7 +59,7 @@ test('#3 cargas de fundo da Home só com a Home viva, em foco e sem onboarding p
   assert.equal(podeRodarCargaDeFundo(), false);
   const h = src('src/screens/HomeScreen.js');
   assert.match(h, /const conferenciaP = conferenciaRef\.current \|\| conferirEntrada\(\);/);
-  assert.match(h, /\(vaiAbrir \|\| !vivoRef\.current \? null : anteciparJornada\(\)\)/);
+  assert.match(h, /\(vaiAbrir \|\| !vivoRef\.current \? null : anteciparJornada\(userIdRef\.current\)\)/);
   assert.match(h, /if \(!podeRodarCargaDeFundo\(\{ vivo: vivoRef\.current, focada, abreOnboarding: vaiAbrir \}\)\) \{\n\s+\/\/[^\n]*\n\s+syncPreparosFeitoRef\.current = false;/);
   // conferirEntrada devolve se vai abrir o onboarding.
   assert.match(h, /if \(!acao\) return false;/);
@@ -68,7 +68,7 @@ test('#3 cargas de fundo da Home só com a Home viva, em foco e sem onboarding p
 test('#3 rascunho do produto do cardápio: um só na fila, nada durante o "Montando", apaga só se existe', () => {
   const t = src('src/screens/onboarding/EntradaScreen.js');
   assert.match(t, /const jaNaFila = !!rascunhoPendenteRef\.current;\n\s+rascunhoPendenteRef\.current = \{ id, fase: faseDoPasso\(p\), est \};\n\s+if \(jaNaFila\) return;/);
-  assert.match(t, /if \(rascunhoPendenteRef\.current\) \{ temRascunhoRef\.current = true; rascunhoPendenteRef\.current = null; \}\n\s+try \{\n\s+const db = dbRef\.current \|\| await getDatabase\(\);/);
+  assert.match(t, /if \(rascunhoPendenteRef\.current\) \{ temRascunhoRef\.current = true; rascunhoPendenteRef\.current = null; \}\n(?:\s*\/\/[^\n]*\n\s*if \(modo === 'completo'\) parcialPendenteRef\.current = null;\n)?\s+try \{\n\s+const db = dbRef\.current \|\| await getDatabase\(\);/);
   assert.match(t, /const apagarRascunho = itemC\?\.produtoId && \(temRascunhoRef\.current \|\| retomouItemRef\.current\) \? itemC\.produtoId : null;/);
   // O apagar vai depois das leituras do resultado.
   const iLeituras = t.indexOf('const { proximoCardapio, faltamCardapio, semReceitaLista } = proximo;');

@@ -107,9 +107,16 @@ export function marcarEntradaConferida() {
   entradaConferida = true;
 }
 
+// Tour 19 (rodada 20): geração da conta. A conferência que começou com a
+// conta anterior (link mágico trocando de conta na abertura a frio) não marca
+// nem responde pela conta nova.
+let geracaoConta = 0;
+
 /** C01/I01: outra conta entrou sem fechar o app; a Home volta a conferir a Entrada. */
 export function reiniciarEntradaConferida() {
   entradaConferida = false;
+  geracaoConta += 1;
+  conferindoEntrada = null;
 }
 
 let conferindoEntrada = null;
@@ -121,7 +128,8 @@ let conferindoEntrada = null;
 export function deveAbrirEntradaNaHome() {
   if (entradaConferida) return Promise.resolve(false);
   if (conferindoEntrada) return conferindoEntrada.then(() => false, () => false);
-  conferindoEntrada = (async () => {
+  const geracao = geracaoConta;
+  const atual = (async () => {
     let r = null;
     try {
       const { getDatabase } = require('../database/database');
@@ -135,12 +143,15 @@ export function deveAbrirEntradaNaHome() {
       r = null;
     }
     const { conferida, rota } = resultadoConferenciaEntrada(r);
+    // Outra conta entrou no meio: esta resposta é da anterior.
+    if (geracao !== geracaoConta) return false;
     // A Entrada pode ter aberto no meio (marcarEntradaConferida): não navega de novo.
     if (entradaConferida) return false;
     if (conferida) entradaConferida = true;
     return rota;
-  })().finally(() => { conferindoEntrada = null; });
-  return conferindoEntrada;
+  })().finally(() => { if (conferindoEntrada === atual) conferindoEntrada = null; });
+  conferindoEntrada = atual;
+  return atual;
 }
 
 /**

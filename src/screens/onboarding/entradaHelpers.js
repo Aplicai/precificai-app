@@ -587,6 +587,27 @@ export function foraDaMedia(valor, medio) {
   return v > m * 3 || v < m / 3;
 }
 
+/**
+ * Tour 19 (rodada 20): "1500" para a farofa virou R$ 1.500 o kg sem aviso
+ * (porção de R$ 105,88). Preço por kg/L bem acima do normal pede confirmação
+ * antes de seguir: mais de 10× o preço médio do mercado (o da IA/biblioteca),
+ * ou, sem média, mais de R$ 500 o kg/L. Por unidade (ovo, pão) só vale a
+ * média. → texto da pergunta ("R$ 1.500,00 o kg? Confere?") ou null.
+ */
+export const LIMITE_PRECO_KG = 500;
+export const VEZES_ACIMA_DA_MEDIA = 10;
+
+export function confirmarPrecoAlto({ porKg, unidade, medio } = {}) {
+  const v = Number(porKg);
+  if (!(v > 0) || !Number.isFinite(v)) return null;
+  const m = Number(medio);
+  const porUnidade = unidade === 'un';
+  const alto = m > 0 ? v > m * VEZES_ACIMA_DA_MEDIA : (!porUnidade && v > LIMITE_PRECO_KG);
+  if (!alto) return null;
+  const rotulo = porUnidade ? 'a unidade' : unidade === 'ml' ? 'o litro' : 'o kg';
+  return `${fmtReais2(v)} ${rotulo}? Confere?`;
+}
+
 /** Peso (g ou ml) de cada porção, quando a receita é toda em g/ml. */
 export function pesoDaPorcao(receita, rende) {
   const ings = Array.isArray(receita?.ingredientes) ? receita.ingredientes : [];

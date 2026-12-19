@@ -227,7 +227,7 @@ test('#1 leitura antecipada: usada uma vez, dentro da validade, e descartável',
 test('#1 Home começa a Jornada junto (1ª vez), sincroniza as receitas base depois; nome sai na hora', () => {
   const h = src('src/screens/HomeScreen.js');
   // Rodada 18: a antecipação e a sincronização esperam a conferência do onboarding.
-  assert.match(h, /: anteciparJornada\(\)\)\);/);
+  assert.match(h, /: anteciparJornada\(userIdRef\.current\)\)\);/);
   assert.match(h, /await primeiraCarga;\n\s+await Promise\.resolve\(jornadaP\)\.catch\(\(\) => null\);/);
   assert.match(h, /const custos = await sincronizarCustosPreparos/);
   assert.match(h, /useState\(\(\) => nomeNegocioSessao\(user\?\.id\)\)/);
@@ -235,7 +235,7 @@ test('#1 Home começa a Jornada junto (1ª vez), sincroniza as receitas base dep
   assert.match(h, /'SELECT nome_negocio, telefone FROM perfil LIMIT 1'/);
   assert.match(src('src/services/jornada.js'), /'SELECT nome_negocio, telefone FROM perfil LIMIT 1'/);
   const j = src('src/components/Jornada.js');
-  assert.match(j, /dados = await \(antecipada\.tomar\(\) \|\| lerDadosJornada\(\)\);/);
+  assert.match(j, /dados = await \(antecipada\.tomar\(uidRef\.current\) \|\| lerDadosJornada\(\)\);/);
   assert.match(src('src/screens/PerfilScreen.js'), /guardarNomeNegocioSessao\(user\?\.id, nomeNeg\);/);
 });
 

@@ -87,6 +87,7 @@ export function criarSerializador() {
 const serializadorPadrao = criarSerializador();
 export const serializarSalvamento = serializadorPadrao.serializar;
 export const aguardarSalvamento = serializadorPadrao.aguardar;
+export const ocupadoSalvamento = serializadorPadrao.ocupado;
 
 /**
  * Exclui o registro pai antes dos filhos (ver cabeçalho).

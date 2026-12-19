@@ -13,20 +13,25 @@
 export function criarLeituraAntecipada({ ler, validadeMs = 10000, agora = () => Date.now() } = {}) {
   let atual = null; // { promessa, em }
   return {
-    /** Começa a ler (se já há uma leitura válida, reaproveita). → promessa. */
-    iniciar() {
-      if (atual && agora() - atual.em <= validadeMs) return atual.promessa;
+    /**
+     * Começa a ler (se já há uma leitura válida da mesma `chave`, reaproveita).
+     * Tour 19 (rodada 20): `chave` = id da conta. A leitura de uma conta nunca
+     * responde para outra (link mágico trocando de conta na abertura a frio).
+     * → promessa.
+     */
+    iniciar(chave = null) {
+      if (atual && atual.chave === chave && agora() - atual.em <= validadeMs) return atual.promessa;
       const promessa = Promise.resolve().then(() => ler());
       // Erro na leitura antecipada não vira rejeição sem dono.
       promessa.catch(() => {});
-      atual = { promessa, em: agora() };
+      atual = { promessa, em: agora(), chave };
       return promessa;
     },
-    /** A leitura antecipada ainda válida (e a esquece), ou null. */
-    tomar() {
+    /** A leitura antecipada ainda válida desta `chave` (e a esquece), ou null. */
+    tomar(chave = null) {
       const a = atual;
       atual = null;
-      if (!a || agora() - a.em > validadeMs) return null;
+      if (!a || a.chave !== chave || agora() - a.em > validadeMs) return null;
       return a.promessa;
     },
     descartar() { atual = null; },

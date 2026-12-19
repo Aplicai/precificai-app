@@ -47,11 +47,17 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
  *   clearQueryCache?: Function,
  *   clearFeaturesCache?: Function,
  *   clearStatusFinanceiro?: Function,
+ *   clearMemoryCaches?: Function[],
  * }} deps
  */
 export async function clearLocalAccountData(deps = {}) {
-  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro } = deps;
+  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearMemoryCaches = [] } = deps;
   try { resetDatabase?.(); } catch {}
+  // Tour 19 (rodada 20): caches de memória da sessão (leitura antecipada da
+  // Jornada, nome do negócio, conferência da Entrada).
+  for (const fn of Array.isArray(clearMemoryCaches) ? clearMemoryCaches : []) {
+    try { fn?.(); } catch {}
+  }
   // Rodada 19: o ponto do Mais começa do último status publicado — o da conta
   // que saiu não vale para a próxima.
   try { clearStatusFinanceiro?.(); } catch {}
@@ -68,4 +74,14 @@ export async function clearLocalAccountData(deps = {}) {
   for (const k of keys) {
     try { await storage.removeItem?.(k); } catch {}
   }
+}
+
+/**
+ * Tour 19 (rodada 20): a conta deste aparelho mudou sem passar pelo "Sair"
+ * (link mágico abrindo o app a frio com a conta anterior ainda guardada)?
+ * `dono` = conta gravada em `flags_conta`. Sem dono (1ª vez / versão antiga):
+ * false — as flags ficam com a conta atual.
+ */
+export function contaMudou(dono, userId) {
+  return !!dono && !!userId && String(dono) !== String(userId);
 }

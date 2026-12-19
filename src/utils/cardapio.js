@@ -255,10 +255,12 @@ export function chaveComponente(s) {
   return palavras(s).join(' ');
 }
 
+// Tour 19 (rodada 20): + demonstrativos e possessivos ("Você faz este molho
+// aqui...?" virava o componente "Este molho"; agora o alvo é "molho").
 const RE_ALVO = [
-  /\b(?:faz|fazem|faço|faco|produz|produzem|prepara|preparam)\s+(?:(?:o|a|os|as|seu|sua|seus|suas)\s+)?(.+?)(?=\s+(?:aqui|a[ií]|na casa|em casa|no local|ou)\b|\s*[?,])/i,
-  /^(?:e\s+)?(?:o|a|os|as|seu|sua|seus|suas)\s+(.+?)\s+(?:é|e|são|sao)\s+(?:feit|fabricad|produzid|preparad|caseir|artesana|comprad|da casa|de fabrica|pront)/i,
-  /\b(?:compra|compram)\s+(?:(?:o|a|os|as)\s+)?(.+?)(?=\s+(?:pront|ou|feit)|\s*[?,])/i,
+  /\b(?:faz|fazem|faço|faco|produz|produzem|prepara|preparam)\s+(?:(?:o|a|os|as|seu|sua|seus|suas|este|esta|estes|estas|esse|essa|esses|essas|nosso|nossa|nossos|nossas)\s+)?(.+?)(?=\s+(?:aqui|a[ií]|na casa|em casa|no local|ou)\b|\s*[?,])/i,
+  /^(?:e\s+)?(?:o|a|os|as|seu|sua|seus|suas|este|esta|estes|estas|esse|essa|esses|essas|nosso|nossa|nossos|nossas)\s+(.+?)\s+(?:é|e|são|sao)\s+(?:feit|fabricad|produzid|preparad|caseir|artesana|comprad|da casa|de fabrica|pront)/i,
+  /\b(?:compra|compram)\s+(?:(?:o|a|os|as|este|esta|esse|essa|seu|sua|nosso|nossa)\s+)?(.+?)(?=\s+(?:pront|ou|feit)|\s*[?,])/i,
 ];
 
 /** "Você faz o pão do hambúrguer ou compra pronto?" → "pão do hambúrguer" (ou null). */
@@ -306,9 +308,33 @@ const SO_LUGAR = new Set(['casa', 'aqui', 'ai', 'la', 'local', 'loja', 'restaura
  * letras, sem começar com artigo/preposição e com alguma palavra que não seja
  * de lugar. → boolean.
  */
+// Tour 19 (rodada 20): "Este molho", "Nosso recheio", "Seu pão" — nome que
+// começa com demonstrativo, artigo ou possessivo não é nome de componente.
+const INICIO_PRONOME = new Set([
+  'este', 'esta', 'estes', 'estas', 'esse', 'essa', 'esses', 'essas', 'isto', 'isso',
+  'aquele', 'aquela', 'aqueles', 'aquelas', 'aquilo', 'o', 'a', 'os', 'as', 'um', 'uma',
+  'seu', 'sua', 'seus', 'suas', 'nosso', 'nossa', 'nossos', 'nossas', 'meu', 'minha',
+  'meus', 'minhas', 'dele', 'dela', 'deles', 'delas', 'voce', 'mesmo', 'mesma',
+]);
+
+// Tour 19 (rodada 20): palavra genérica sozinha não é ingrediente que dá para
+// comprar ("Vegetais", "Temperos", "Frios"). Só nome de UMA palavra.
+const GENERICOS_INGREDIENTE = new Set([
+  'vegetai', 'vegetal', 'legume', 'verdura', 'tempero', 'fruta', 'frio', 'ingrediente',
+  'acompanhamento', 'complemento', 'guarnicao', 'condimento', 'especiaria', 'grao',
+  'insumo', 'diverso', 'variado',
+]);
+
+/** "Vegetais", "Temperos", "Frios": palavra genérica sozinha. */
+export function nomeGenericoDeIngrediente(nome) {
+  const ws = palavras(nome);
+  return ws.length === 1 && GENERICOS_INGREDIENTE.has(ws[0]);
+}
+
 export function componenteValido(nome) {
   const n = norm(nome);
   if (n.replace(/[^a-z]/g, '').length <= 3 && !CURTOS.has(n)) return false;
+  if (INICIO_PRONOME.has(n.split(' ')[0])) return false;
   if (n.includes(' ') && INICIO_FRAGMENTO.test(n)) return false;
   const ws = n.split(' ').filter((w) => w && !STOP.has(w));
   if (!ws.length) return false;
@@ -316,17 +342,14 @@ export function componenteValido(nome) {
   return true;
 }
 
-const FEMININOS = new Set(['maionese', 'ganache', 'carne', 'base', 'mostarda', 'polenta']);
-function artigo(nome) {
-  const w = norm(nome).split(' ')[0] || '';
-  return w.endsWith('a') || FEMININOS.has(w) ? 'A' : 'O';
-}
-
-/** "O pão de hambúrguer: você faz aqui ou compra pronto?" */
+/**
+ * "Pão de hambúrguer: você faz aqui ou compra pronto?"
+ * Tour 19 (rodada 20): nome primeiro, sem artigo. O artigo adivinhado pela
+ * última letra errava ("O este molho", "A mandioca" ok, "O farofa"...).
+ */
 export function perguntaDoComponente(nome) {
-  const t = limpar(nome);
-  const frase = t.charAt(0).toLocaleLowerCase('pt-BR') + t.slice(1);
-  return `${artigo(t)} ${frase}: você faz aqui ou compra pronto?`.slice(0, 120);
+  const t = primeiraMaiuscula(limpar(nome));
+  return `${t}: você faz aqui ou compra pronto?`.slice(0, 120);
 }
 
 /** Itens com pergunta ainda sem resposta. */
@@ -375,6 +398,11 @@ function juntarComponentes(out, pedidos) {
   for (const { item, componente } of pedidos) {
     const k = chaveComponente(componente);
     if (!k || !componenteValido(componente)) continue;
+    // Tour 19 (rodada 20): componente com o nome de um produto vendido (com
+    // preço) ou do próprio item que perguntou é ele mesmo, não um item novo.
+    if (chaveComponente(item.nome) === k) continue;
+    if (out.some((it) => it.tipo === 'produto' && it.preco != null && chaveComponente(it.nome) === k)) continue;
+    if (nomeGenericoDeIngrediente(componente)) continue;
     let alvo = porChave.get(k);
     if (!alvo) {
       // Item que já existe e não é vendido com preço.
@@ -505,7 +533,9 @@ function tirarSecoesEFragmentos(out) {
     const k = chaveComponente(it.nome);
     const secao = !!k && secoes.has(k);
     const fragmento = it.tipo !== 'produto' && !componenteValido(it.nome);
-    if (secao || fragmento) out.splice(i, 1);
+    // Tour 19 (rodada 20): "Vegetais" não vira ingrediente.
+    const generico = it.tipo === 'ingrediente' && nomeGenericoDeIngrediente(it.nome);
+    if (secao || fragmento || generico) out.splice(i, 1);
   }
 }
 

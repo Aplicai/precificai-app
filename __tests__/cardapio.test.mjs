@@ -475,8 +475,8 @@ test('tour 11: Arena (5 burguers + 7 pizzas) — produtos ficam produtos, 1 perg
   }
   const perguntas = C.perguntasPendentes(r);
   assert.deepEqual(perguntas.map((p) => p.nome), ['Pão de hambúrguer', 'Massa de pizza', 'Bacon']);
-  assert.equal(por['Pão de hambúrguer'].duvida, 'O pão de hambúrguer: você faz aqui ou compra pronto?');
-  assert.equal(por['Massa de pizza'].duvida, 'A massa de pizza: você faz aqui ou compra pronto?');
+  assert.equal(por['Pão de hambúrguer'].duvida, 'Pão de hambúrguer: você faz aqui ou compra pronto?');
+  assert.equal(por['Massa de pizza'].duvida, 'Massa de pizza: você faz aqui ou compra pronto?');
   assert.equal(por['Pão de hambúrguer'].usadoEm.length, 5);
   assert.equal(por['Massa de pizza'].usadoEm.length, 7);
   assert.equal(C.rotuloDaDuvida(por['Pão de hambúrguer']), 'Pão de hambúrguer · vai em 5 itens');
