@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, StyleSheet, Keyboard, Platform } from 'react-native';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 
@@ -45,6 +45,15 @@ export default function InputField({
   inputRef, // Tour 13 (G02d): quem chama pode focar o campo (erro de validação)
 }) {
   const { isCompact } = useListDensity();
+  // Tour 17 (rodada 18): o campo em foco ganha a borda verde (como os campos
+  // da Entrada); antes nenhum campo daqui mostrava onde estava o cursor.
+  const [foco, setFoco] = useState(false);
+  // Android: o voltar fecha o teclado sem tirar o foco; a borda sai junto com o teclado.
+  useEffect(() => {
+    if (!foco || Platform.OS === 'web') return undefined;
+    const sub = Keyboard.addListener('keyboardDidHide', () => setFoco(false));
+    return () => { try { sub.remove(); } catch (_) {} };
+  }, [foco]);
   const labelMarginBottom = isCompact ? 4 : 6;
   // Rodada 5 (18/12 tarde): campo com 40 de altura e fonte 14 em qualquer densidade.
   const inputHeight = compact.inputHeight;
@@ -67,6 +76,7 @@ export default function InputField({
             !editable && styles.inputDisabled,
             multiline && { height: numberOfLines * 36, textAlignVertical: 'top' },
             prefix && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeftWidth: 0 },
+            foco && editable && styles.inputFoco,
             error && { borderColor: colors.error, borderWidth: 1.5 },
             inputStyle,
           ]}
@@ -88,8 +98,8 @@ export default function InputField({
           onSubmitEditing={onSubmitEditing}
           returnKeyType={returnKeyType}
           blurOnSubmit={blurOnSubmit}
-          onBlur={onBlur}
-          onFocus={onFocus}
+          onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
+          onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
           testID={testID}
         />
         {suffix && <Text style={styles.suffix} numberOfLines={1}>{suffix}</Text>}
@@ -135,6 +145,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     color: colors.text,
   },
+  inputFoco: { borderColor: colors.primary },
   inputDisabled: {
     backgroundColor: '#EEEEEE',
     color: colors.textSecondary,

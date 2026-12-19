@@ -31,7 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
 import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
-import { textosComemoracaoProduto } from '../utils/comemoracaoProduto';
+import { textosComemoracaoProduto, pedidoNaTela } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
@@ -208,7 +208,12 @@ export function ComemoracaoProdutoHost({ navigation }) {
       // Só marca como vista e solta o pedido ao FECHAR: o fim da Entrada faz
       // reset da navegação, o MainTabs é recriado e o host novo precisa
       // encontrar o pedido ainda pendente (antes ele se perdia no remount).
-      setAtual(pedido);
+      // Tour 17 (rodada 18): a Jornada da Home nova pede o MESMO número logo
+      // depois do pedido imediato. Trocar o objeto mudava o animationType do
+      // Modal ('none' → 'fade'): no Android isso recria o diálogo, a Home
+      // aparecia por um quadro e a festa entrava de novo. Mesmo número aberto:
+      // fica o que já está na tela.
+      setAtual((a) => pedidoNaTela(a, pedido));
     };
     ouvintes.add(ouvir);
     if (pendente && !pendente.imediato) ouvir(pendente);

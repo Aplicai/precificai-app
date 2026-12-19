@@ -47,9 +47,36 @@ import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
 import CampoNumero, { PROPS_ARRASTE_ROLA_PAGINA } from '../components/CampoNumero';
+import { ESCALA_MAX_QTD } from '../utils/qtdSemQuebra';
 import UndoToast from '../components/UndoToast';
 
 const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
+
+/**
+ * Tour 17 (rodada 18): leituras da abertura de um produto, todas de uma vez.
+ * Cada promessa rejeita sozinha (sem rejeição sem dono); quem usa trata o erro
+ * de cada uma como antes.
+ */
+export function cargaProdutoEmParalelo(db, editId, prodHistId) {
+  const ir = (fn) => { const pr = Promise.resolve().then(fn); pr.catch(() => {}); return pr; };
+  return {
+    produto: ir(() => db.getFirstAsync('SELECT * FROM produtos WHERE id = ?', [editId])),
+    ingredientes: ir(() => db.getAllAsync(
+      `SELECT pi.*, mp.nome as mp_nome, mp.marca as mp_marca, mp.preco_por_kg, mp.unidade_medida as mp_unidade FROM produto_ingredientes pi
+       JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?`, [editId])),
+    preparos: ir(() => db.getAllAsync(
+      `SELECT pp.*, pr.nome as pr_nome, pr.custo_por_kg, pr.unidade_medida as pr_unidade FROM produto_preparos pp
+       JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?`, [editId])),
+    embalagens: ir(() => db.getAllAsync(
+      `SELECT pe.*, em.nome as em_nome, em.preco_unitario, em.unidade_medida as em_unidade FROM produto_embalagens pe
+       JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.produto_id = ?`, [editId])),
+    historico: ir(() => db.getAllAsync('SELECT * FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 10', [prodHistId])),
+  };
+}
+// Tour 17 (rodada 18): células da tabela da receita numa linha só, com a
+// escala da fonte do sistema limitada como nos campos de quantidade (rodada 17)
+// e a fonte diminuindo se ainda não couber.
+export const CELULA_UMA_LINHA = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7, maxFontSizeMultiplier: ESCALA_MAX_QTD };
 
 const UNIDADES_TEMPO = [
   { label: 'Minutos', value: 'Minutos' },
@@ -538,12 +565,22 @@ export default function ProdutoFormScreen({ route, navigation }) {
     setCategorias(await db.getAllAsync('SELECT * FROM categorias_produtos ORDER BY nome'));
   }
 
-  async function loadAuxData() {
-    try {
-      await loadAuxDataImpl();
-    } finally {
-      setAuxPronto(true);
-    }
+  // Tour 17 (rodada 18): ao abrir, o useEffect, o useFocusEffect e o
+  // listener de 'focus' pediam a mesma carga 2-3 vezes ao mesmo tempo (cada
+  // uma ~9 leituras) e elas disputavam a rede com a do produto. Pedido com
+  // uma carga em andamento usa a mesma.
+  const auxEmAndamentoRef = useRef(null);
+  function loadAuxData() {
+    if (auxEmAndamentoRef.current) return auxEmAndamentoRef.current;
+    const pr = (async () => {
+      try {
+        await loadAuxDataImpl();
+      } finally {
+        setAuxPronto(true);
+      }
+    })().finally(() => { auxEmAndamentoRef.current = null; });
+    auxEmAndamentoRef.current = pr;
+    return pr;
   }
 
   async function loadAuxDataImpl() {
@@ -556,6 +593,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
       return;
     }
     const financeiro = carregarConfigFinanceira(db);
+    // Junto com as listas (antes esperava por elas).
+    const dcP = Promise.resolve().then(() => db.getAllAsync('SELECT id FROM delivery_config WHERE ativo = 1'));
+    dcP.catch(() => {});
     try {
       const [mpList, prepList, embList] = await Promise.all([
         db.getAllAsync('SELECT * FROM materias_primas ORDER BY nome'),
@@ -574,7 +614,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     // "Vende no delivery?" pra produto NOVO: ligado se a conta já tem alguma
     // plataforma ativa em delivery_config.
     try {
-      const dcRows = await db.getAllAsync('SELECT id FROM delivery_config WHERE ativo = 1');
+      const dcRows = await dcP;
       const temAtivo = (dcRows || []).length > 0;
       setContaTemDeliveryAtivo(temAtivo);
       if (!editId) setDeliveryOn(temAtivo);
@@ -624,7 +664,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
     // era chamado e a tela ficava em branco para sempre.
     try {
       const db = await getDatabase();
-      const p = await db.getFirstAsync('SELECT * FROM produtos WHERE id = ?', [editId]);
+      // Tour 17 (rodada 18): o produto, as 3 composições e o histórico eram
+      // 5 idas ao servidor uma atrás da outra (~3 s de esqueleto). Agora saem
+      // juntas; cada uma continua com o próprio tratamento de erro abaixo.
+      const prodHistId = editId + 1000000;
+      const juntas = cargaProdutoEmParalelo(db, editId, prodHistId);
+      const p = await juntas.produto;
       if (!p) {
         // getFirstAsync devolve null tanto em erro quanto em "não existe": em
         // ambos o form fica vazio e salvar sobrescreveria o produto → bloqueia.
@@ -665,9 +710,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // rowsOrThrow: falha de leitura NÃO é "sem itens" — marca erroCarga, que
       // bloqueia regravar a composição (senão o salvar apagaria a verdadeira).
       try {
-        const ings = rowsOrThrow(await db.getAllAsync(
-          `SELECT pi.*, mp.nome as mp_nome, mp.marca as mp_marca, mp.preco_por_kg, mp.unidade_medida as mp_unidade FROM produto_ingredientes pi
-           JOIN materias_primas mp ON mp.id = pi.materia_prima_id WHERE pi.produto_id = ?`, [editId]));
+        const ings = rowsOrThrow(await juntas.ingredientes);
         setIngredientes((ings || []).map(i => ({ materia_prima_id: i.materia_prima_id, mp_nome: i.mp_nome || i.nome, mp_marca: i.mp_marca || '', preco_por_kg: i.preco_por_kg, quantidade_utilizada: i.quantidade_utilizada, unidade: i.mp_unidade || i.unidade_medida || 'g' })));
       } catch (e) {
         if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.loadIngredientes]', e);
@@ -676,9 +719,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       }
 
       try {
-        const preps = rowsOrThrow(await db.getAllAsync(
-          `SELECT pp.*, pr.nome as pr_nome, pr.custo_por_kg, pr.unidade_medida as pr_unidade FROM produto_preparos pp
-           JOIN preparos pr ON pr.id = pp.preparo_id WHERE pp.produto_id = ?`, [editId]));
+        const preps = rowsOrThrow(await juntas.preparos);
         setProdutoPreparos((preps || []).map(p => ({ preparo_id: p.preparo_id, pr_nome: p.pr_nome || p.nome, custo_por_kg: p.custo_por_kg, quantidade_utilizada: p.quantidade_utilizada, unidade: p.pr_unidade || p.unidade_medida || 'g' })));
       } catch (e) {
         if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.loadPreparos]', e);
@@ -687,9 +728,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       }
 
       try {
-        const embs = rowsOrThrow(await db.getAllAsync(
-          `SELECT pe.*, em.nome as em_nome, em.preco_unitario, em.unidade_medida as em_unidade FROM produto_embalagens pe
-           JOIN embalagens em ON em.id = pe.embalagem_id WHERE pe.produto_id = ?`, [editId]));
+        const embs = rowsOrThrow(await juntas.embalagens);
         setProdutoEmbalagens((embs || []).map(e => ({ embalagem_id: e.embalagem_id, em_nome: e.em_nome || e.nome, preco_unitario: e.preco_unitario, quantidade_utilizada: e.quantidade_utilizada, unidade: e.em_unidade || 'un' })));
       } catch (e) {
         if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.loadEmbalagens]', e);
@@ -699,8 +738,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
       // Load price history for product (use offset ID to avoid collision with insumos)
       try {
-        const prodHistId = editId + 1000000;
-        const hist = await db.getAllAsync('SELECT * FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 10', [prodHistId]);
+        const hist = await juntas.historico;
         setHistoricoPrecos((hist || []).reverse());
       } catch (e) {
         // Histórico é nice-to-have; não quebrar o load do form se faltar a tabela
@@ -1608,9 +1646,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
                 <Text style={[styles.tableHeaderText, styles.colNome]}>Ingrediente</Text>
-                <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]}>Qtd</Text>
-                <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]}>Un</Text>
-                <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]}>Custo</Text>
+                <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Qtd</Text>
+                <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Un</Text>
+                <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]} {...CELULA_UMA_LINHA}>Custo</Text>
                 <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
               </View>
               {ingredientes.map((ing, idx) => (
@@ -1630,10 +1668,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     valor={ing.quantidade_utilizada}
                     tipo="quantidade"
                     {...PROPS_ARRASTE_ROLA_PAGINA}
+                    soltarAoFecharTeclado
                     onChange={(n) => updateQuantidade('ingrediente', idx, n)}
                     accessibilityLabel="Quantidade"
                   />
-                  <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]}>{ing.unidade}</Text>
+                  <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>{ing.unidade}</Text>
                   {/* D-17: tap no custo abre prompt rápido pra atualizar preço do insumo */}
                   {/* Rodada 5 (E05): lápis centralizado com o preço, com respiro até o ✕. */}
                   <TouchableOpacity
@@ -1644,7 +1683,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     accessibilityRole="button"
                     accessibilityLabel={`Editar preço de ${ing.mp_nome}`}
                   >
-                    <Text style={styles.tableCellCusto}>{formatCurrency(custoIng(ing))}</Text>
+                    <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CELULA_UMA_LINHA}>{formatCurrency(custoIng(ing))}</Text>
                     <Icon name="edit-2" size={11} color={colors.primary} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => removerItemReceita('ingrediente', idx, ing.mp_nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || 'ingrediente'} da receita`}>
@@ -1725,9 +1764,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.tableBlock}>
               <View style={styles.tableHeader}>
                 <Text style={[styles.tableHeaderText, styles.colNome]}>Receita base</Text>
-                <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]}>Qtd</Text>
-                <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]}>Un</Text>
-                <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]}>Custo</Text>
+                <Text style={[styles.tableHeaderText, styles.colQtd, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Qtd</Text>
+                <Text style={[styles.tableHeaderText, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>Un</Text>
+                <Text style={[styles.tableHeaderText, styles.colCusto, { textAlign: 'right' }]} {...CELULA_UMA_LINHA}>Custo</Text>
                 <Text style={[styles.tableHeaderText, { width: 32, textAlign: 'center' }]}></Text>
               </View>
               {produtoPreparos.map((pp, idx) => {
@@ -1742,10 +1781,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       valor={pp.quantidade_utilizada}
                       tipo="quantidade"
                       {...PROPS_ARRASTE_ROLA_PAGINA}
+                      soltarAoFecharTeclado
                       onChange={(n) => updateQuantidade('preparo', idx, n)}
                       accessibilityLabel="Quantidade"
                     />
-                    <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]}>{unidade}</Text>
+                    <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>{unidade}</Text>
                     {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
                     <TouchableOpacity
                       style={[styles.custoCelula, styles.colCusto]}
@@ -1754,7 +1794,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       accessibilityRole="button"
                       accessibilityLabel="Editar custo da receita base"
                     >
-                      <Text style={styles.tableCellCusto}>{formatCurrency(custoPreparo(pp))}</Text>
+                      <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CELULA_UMA_LINHA}>{formatCurrency(custoPreparo(pp))}</Text>
                       <Icon name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
@@ -1839,10 +1879,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       valor={pe.quantidade_utilizada}
                       tipo="quantidade"
                       {...PROPS_ARRASTE_ROLA_PAGINA}
+                      soltarAoFecharTeclado
                       onChange={(n) => updateQuantidade('embalagem', idx, n)}
                       accessibilityLabel="Quantidade"
                     />
-                    <Text style={[styles.tableCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(custo)}</Text>
+                    <Text style={[styles.tableCellCusto, { flex: 1.2, textAlign: 'right' }]} {...CELULA_UMA_LINHA}>{formatCurrency(custo)}</Text>
                     <TouchableOpacity onPress={() => removerItemReceita('embalagem', idx, pe.em_nome || em?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pe.em_nome || em?.nome || 'embalagem'} da receita`}>
                       <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
@@ -2737,8 +2778,13 @@ const styles = StyleSheet.create({
   colNome: { flex: 1, minWidth: 0, paddingRight: 4 },
   // Tour 16 (rodada 17): 46 → 56 (a largura do próprio campo): "0,395" cabe numa linha com fonte grande.
   colQtd: { width: 56, flex: 0 },
-  colUn: { width: 22, flex: 0 },
-  colCusto: { width: 78, flex: 0 },
+  // Tour 17 (rodada 18): com fonte grande "Un" quebrava ("U/n"), "kg" vazava
+  // até o custo ("kgR$ 6,49") e "R$ 444,42" ia para 2 linhas. Células de uma
+  // linha (CELULA_UMA_LINHA: a fonte diminui para caber), Un mais larga e
+  // respiro antes do custo.
+  colUn: { width: 28, flex: 0 },
+  colCusto: { width: 80, flex: 0, marginLeft: 2 },
+  custoTexto: { flexShrink: 1, textAlign: 'right' },
   custoCelula: { flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   tableFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

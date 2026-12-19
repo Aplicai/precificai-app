@@ -82,7 +82,8 @@ async function copiarTexto(texto) {
  * 1,5 s (o erro, que tem o que ler, continua no toast).
  */
 export const COPIADO_MS = 1500;
-export const ROTULO_COPIADO = 'Copiado ✓';
+// Tour 17 (rodada 18): o botão já mostra o ícone de check; o rótulo vai sem ✓.
+export const ROTULO_COPIADO = 'Copiado';
 
 export default function TabelaPrecosScreen({ navigation, route }) {
   const pronta = !!route?.params?.pronta;

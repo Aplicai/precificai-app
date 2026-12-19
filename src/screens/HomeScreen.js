@@ -22,7 +22,7 @@ import { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro, CMV_META_PADRAO 
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { deveAbrirEntradaNaHome } from '../utils/initialRoute';
-import { acaoDaConferenciaEntrada } from '../utils/perfilSetup';
+import { acaoDaConferenciaEntrada, podeRodarCargaDeFundo } from '../utils/perfilSetup';
 import { nomeNegocioSessao, guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
 import { rowsOrThrow, countOrThrow, isErrorResult } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
@@ -119,10 +119,14 @@ export default function HomeScreen({ navigation }) {
   // offline vai para "Seu negócio" quando a conexão volta.
   const vivoRef = useRef(true);
   useEffect(() => () => { vivoRef.current = false; }, []);
+  // Tour 17 (rodada 18): a 1ª conferência fica guardada; as cargas de fundo
+  // (Jornada antecipada, sincronização das receitas base) esperam por ela e
+  // não rodam quando a Home vai abrir "Seu negócio"/Entrada por cima.
+  const conferenciaRef = useRef(null);
   const conferirEntrada = () => {
-    deveAbrirEntradaNaHome().then((rota) => {
+    const p = deveAbrirEntradaNaHome().then((rota) => {
       const acao = vivoRef.current ? acaoDaConferenciaEntrada(rota) : null;
-      if (!acao) return;
+      if (!acao) return false;
       try {
         if (acao.tipo === 'reset') {
           // Tour 16 (rodada 17): "Seu negócio" vira a raiz (sem ‹, sem Home vazia atrás).
@@ -131,7 +135,10 @@ export default function HomeScreen({ navigation }) {
           raiz.dispatch(CommonActions.reset({ index: acao.index, routes: acao.routes }));
         } else navigation.navigate(acao.name);
       } catch (_) { /* rota indisponível */ }
-    }).catch(() => {});
+      return true;
+    }).catch(() => false);
+    if (!conferenciaRef.current) conferenciaRef.current = p;
+    return p;
   };
   useEffect(() => {
     conferirEntrada();
@@ -270,7 +277,14 @@ export default function HomeScreen({ navigation }) {
       // Jornada só começava a ler ao montar, quando a Home terminava). Na
       // abertura a leitura dela sai junto com a da Home e a Jornada a pega ao
       // montar. Só na 1ª vez: nas outras a Jornada já está na tela e lê sozinha.
-      const jornadaP = anteciparJornada();
+      // Tour 17 (rodada 18): conta nova (a Home abre "Seu negócio"/Entrada por
+      // cima) não antecipa nada: essas leituras e a sincronização abaixo
+      // disputavam a rede com "Seu negócio" e com o "Montando seu preço".
+      // Com onboarding_done a leitura sai na hora (não espera a conferência).
+      const conferenciaP = conferenciaRef.current || conferirEntrada();
+      const jornadaP = AsyncStorage.getItem('onboarding_done').catch(() => null)
+        .then((feito) => (feito === 'true' ? false : conferenciaP))
+        .then((vaiAbrir) => (vaiAbrir || !vivoRef.current ? null : anteciparJornada()));
       // Lentidão da Home (17/12/2026): a sincronização baixa as tabelas
       // inteiras de receitas base e ingredientes e disputava a rede com a 1ª
       // carga. Agora roda DEPOIS dela, em segundo plano.
@@ -278,7 +292,15 @@ export default function HomeScreen({ navigation }) {
       // a rede com o "Seu próximo passo").
       (async () => {
         await primeiraCarga;
-        await jornadaP.catch(() => null);
+        await Promise.resolve(jornadaP).catch(() => null);
+        const vaiAbrir = await conferenciaP;
+        let focada = true;
+        try { focada = navigation.isFocused ? navigation.isFocused() : true; } catch (_) { focada = true; }
+        if (!podeRodarCargaDeFundo({ vivo: vivoRef.current, focada, abreOnboarding: vaiAbrir })) {
+          // Volta a valer no próximo foco da Home (depois do onboarding).
+          syncPreparosFeitoRef.current = false;
+          return;
+        }
         const custos = await sincronizarCustosPreparos(await getDatabase());
         if (custos && custos.alterados > 0) loadAll();
       })().catch(() => { /* custo gravado continua valendo */ });

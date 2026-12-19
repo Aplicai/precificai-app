@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Switch,
-  ActivityIndicator, TextInput, Modal,
+  ActivityIndicator, TextInput, Modal, Keyboard, Platform,
 } from 'react-native';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 238 linhas inline)
 import { deliveryHubStyles as styles } from './styles/deliveryHub.styles';
@@ -79,11 +79,18 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
       onSalvarRef.current(textoRef.current);
     }
   }, []);
+  // Tour 17 (rodada 18): borda verde no campo em foco (os de "Mais ajustes" não mostravam nada).
+  const [foco, setFoco] = useState(false);
+  useEffect(() => {
+    if (!foco || Platform.OS === 'web') return undefined;
+    const sub = Keyboard.addListener('keyboardDidHide', () => setFoco(false));
+    return () => { try { sub.remove(); } catch (_) {} };
+  }, [foco]);
   return (
     <TextInput
-      style={[styles.platInput, erro && { borderColor: colors.yellow }]}
+      style={[styles.platInput, foco && { borderColor: colors.primary }, erro && !foco && { borderColor: colors.yellow }]}
       value={texto}
-      onFocus={() => { editandoRef.current = true; }}
+      onFocus={() => { editandoRef.current = true; setFoco(true); }}
       onChangeText={(t) => {
         editandoRef.current = true;
         textoRef.current = t;
@@ -96,7 +103,7 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
         }, 800);
       }}
       onEndEditing={gravar}
-      onBlur={gravar}
+      onBlur={() => { setFoco(false); gravar(); }}
       keyboardType="decimal-pad"
       placeholder={placeholder}
       placeholderTextColor={colors.placeholder}

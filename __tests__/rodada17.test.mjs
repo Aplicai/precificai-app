@@ -182,7 +182,7 @@ test('#8 item do cardápio: título neutro e a pergunta "O que vai no X?" sem es
 
 test('#9 Tabela de preços: "Copiado ✓" no botão tocado, sem toast de sucesso', () => {
   const t = src('src/screens/TabelaPrecosScreen.js');
-  assert.match(t, /export const ROTULO_COPIADO = 'Copiado ✓';/);
+  assert.match(t, /export const ROTULO_COPIADO = 'Copiado';/);
   assert.match(t, /texto=\{copiado === 'tabela' \? ROTULO_COPIADO : 'Copiar a tabela'\}/);
   assert.match(t, /texto=\{copiado === 'link' \? ROTULO_COPIADO : 'Copiar link'\}/);
   assert.doesNotMatch(t, /showToast\(ok \? 'Copiado/);
@@ -226,8 +226,10 @@ test('#1 leitura antecipada: usada uma vez, dentro da validade, e descartável',
 
 test('#1 Home começa a Jornada junto (1ª vez), sincroniza as receitas base depois; nome sai na hora', () => {
   const h = src('src/screens/HomeScreen.js');
-  assert.match(h, /const jornadaP = anteciparJornada\(\);/);
-  assert.match(h, /await primeiraCarga;\n\s+await jornadaP\.catch\(\(\) => null\);\n\s+const custos = await sincronizarCustosPreparos/);
+  // Rodada 18: a antecipação e a sincronização esperam a conferência do onboarding.
+  assert.match(h, /: anteciparJornada\(\)\)\);/);
+  assert.match(h, /await primeiraCarga;\n\s+await Promise\.resolve\(jornadaP\)\.catch\(\(\) => null\);/);
+  assert.match(h, /const custos = await sincronizarCustosPreparos/);
   assert.match(h, /useState\(\(\) => nomeNegocioSessao\(user\?\.id\)\)/);
   // Mesma SQL da Jornada (missoesDerivadas): a leitura em voo é compartilhada.
   assert.match(h, /'SELECT nome_negocio, telefone FROM perfil LIMIT 1'/);
@@ -302,7 +304,8 @@ test('#3 para onde vai o progresso: rascunho só fora da 1ª entrada e com produ
   assert.equal(idRascunhoDoEstado({ ...e, _ui: {} }, 'rende', { modo: 'proximo' }), null);
   const t = src('src/screens/onboarding/EntradaScreen.js');
   assert.match(t, /if \(itemParam\) \{ if \(!retomouItemRef\.current\) buscar\(itemParam\.pedido, itemParam\); \}/);
-  assert.match(t, /if \(itemC\?\.produtoId\) enfileirar\(\(\) => apagarRascunhoProduto\(itemC\.produtoId\)\);/);
+  // Rodada 18: só apaga quando há (ou pode haver) rascunho, depois das leituras do resultado.
+  assert.match(t, /if \(apagarRascunho\) enfileirar\(\(\) => apagarRascunhoProduto\(apagarRascunho\)\);/);
 });
 
 // ---------- #10: produto em andamento no "Seu próximo passo" ----------

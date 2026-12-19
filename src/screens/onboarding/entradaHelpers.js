@@ -278,6 +278,29 @@ export function somarPasso(somas, passo, delta) {
 }
 
 /**
+ * Tour 17 (rodada 18): soma por TELA (não por grupo), para o selo da volta.
+ * somasPasso = { passo: R$ } → cópia com `delta` somado ao `passo`.
+ */
+export function somarNoPasso(somasPasso, passo, delta) {
+  const out = { ...(somasPasso && typeof somasPasso === 'object' ? somasPasso : {}) };
+  const d = Math.round((Number(delta) || 0) * 100);
+  if (!passo || !d) return out;
+  out[passo] = Math.round((Number(out[passo]) || 0) * 100 + d) / 100;
+  return out;
+}
+
+/**
+ * Preço "antes" do selo de uma tela: o da chegada menos o que ela já tinha
+ * somado nas visitas anteriores. Assim, ao voltar e mudar a maquininha, o
+ * selo diz +R$ 0,10 (o total dela, que é o que a conta mostra), não +R$ 0,02.
+ */
+export function precoAntesDoPasso(precoTela, jaSomou) {
+  const t = Math.round((Number(precoTela) || 0) * 100);
+  const j = Math.round((Number(jaSomou) || 0) * 100);
+  return (t - j) / 100;
+}
+
+/**
  * Linhas da "Ver a conta": [{ chave, rotulo, valor }]. A 1ª (ingredientes e
  * embalagem) é o preço menos o que os outros passos somaram, então a lista
  * sempre fecha no preço. Passos que não mudaram nada ficam de fora.
@@ -1121,7 +1144,7 @@ function plural(palavra) {
 }
 
 /** "brigadeiro" (porção 'unidade' → o nome do produto) ou "fatia". */
-function nomeDaUnidade(porcao, produto) {
+export function nomeDaUnidade(porcao, produto) {
   const pc = String(porcao || '').trim().toLowerCase();
   if (pc && pc !== 'unidade') return pc;
   const nome = String(produto || '').trim();
@@ -1230,4 +1253,31 @@ export function podeSairDoResultado({ passo, contaAberta = false, fechouContaEm 
   if (passo !== 'resultado' || contaAberta || mudando) return false;
   const fechou = Number(fechouContaEm) || 0;
   return !(fechou > 0 && agora - fechou >= 0 && agora - fechou < ESPERA_DEPOIS_DA_CONTA_MS);
+}
+
+/**
+ * Tour 17 (rodada 18): o resultado dizia "Lucro de R$ 3,37" (camada do lucro,
+ * que recebe o arredondamento das camadas) e a caixa verde e a Home "R$ 3,38"
+ * (calcLucroPorVenda no preço). Uma fonte só: a camada do lucro fica com o
+ * lucro da venda (lucroCobrando, a mesma conta da Home) e a diferença de
+ * centavos vai para a maior das outras camadas (a soma continua = preço).
+ */
+export function camadasComLucroDaVenda(camadas, preco, conta) {
+  const lista = camadasDoPreco(camadas, preco);
+  const i = lista.findIndex((c) => c.chave === 'lucro');
+  if (i < 0 || !conta) return lista;
+  const l = lucroCobrando(preco, conta);
+  if (!l || !(l.lucro > 0)) return lista;
+  const alvo = Math.round(l.lucro * 100);
+  const dif = Math.round(Number(lista[i].valor) * 100) - alvo;
+  // Só o arredondamento (centavos); conta diferente de verdade fica como está.
+  if (!dif || Math.abs(dif) > 5) return lista;
+  const outros = lista.filter((_, j) => j !== i);
+  if (!outros.length) return lista;
+  const maior = outros.reduce((m, c) => (Number(c.valor) > Number(m.valor) ? c : m), outros[0]);
+  const novoMaior = Math.round(Number(maior.valor) * 100) + dif;
+  if (novoMaior <= 0) return lista;
+  lista[i].valor = alvo / 100;
+  maior.valor = novoMaior / 100;
+  return lista;
 }

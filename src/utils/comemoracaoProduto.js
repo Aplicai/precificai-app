@@ -53,3 +53,15 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
     completou,
   };
 }
+
+/**
+ * Tour 17 (rodada 18): pedido que fica na tela quando chega outro com a
+ * comemoração já aberta. Mesmo número: mantém o aberto (mesmo objeto, sem
+ * re-render, sem trocar o modo sem fade e sem perder o lucro do fim da
+ * Entrada). Outro número ou nada aberto: o novo.
+ */
+export function pedidoNaTela(atual, pedido) {
+  if (!pedido) return atual || null;
+  if (atual && Number(atual.numero) === Number(pedido.numero)) return atual;
+  return pedido;
+}

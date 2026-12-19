@@ -132,3 +132,13 @@ export function acaoDaConferenciaEntrada(rota) {
   if (rota === 'Entrada') return { tipo: 'navigate', name: 'Entrada' };
   return null;
 }
+
+/**
+ * Tour 17 (rodada 18): cargas de fundo da Home (Jornada antecipada,
+ * sincronização das receitas base) só com a Home viva, em foco e sem abrir o
+ * onboarding por cima. Antes elas corriam durante "Seu negócio" e a Entrada e
+ * disputavam a rede com as gravações de lá.
+ */
+export function podeRodarCargaDeFundo({ vivo = false, focada = false, abreOnboarding = false } = {}) {
+  return !!vivo && !!focada && !abreOnboarding;
+}

@@ -99,11 +99,11 @@ import {
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
   receitaDaSugestao, ingredienteDeCusto, cartoesDePreco, pesoNoCusto,
   foraDaMedia, pesoDaPorcao, precoPorKg, normOpcoes, comoFracao,
-  fmtReais, fmtPerc, rotuloCompra, estadoInicial, retomada, retomadaDoProduto, idRascunhoDoEstado, textoDoAviso, faixaPrecoAgora,
+  fmtReais, fmtPerc, rotuloCompra, camadasComLucroDaVenda, nomeDaUnidade, estadoInicial, retomada, retomadaDoProduto, idRascunhoDoEstado, textoDoAviso, faixaPrecoAgora,
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
-  somarPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
+  somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado,
 } from './entradaHelpers';
 
@@ -148,6 +148,8 @@ function contaDaPilha(p) {
     faturamento: Number(p?.faturamentoUsado) || 0,
   };
 }
+
+const PASSOS_RECEITA_SOMA = ['pedido', 'receita', 'custo', 'rende', 'precos', 'receitaPronta'];
 
 function pilhaSegura(estado) {
   try {
@@ -560,6 +562,12 @@ export default function EntradaScreen({ navigation, route }) {
   // "Seu salário: + R$ 0,34 em cada unidade": o que a última resposta mudou no preço.
   const [entrou, setEntrou] = useState(null);
   const seloPorPassoRef = useRef({}); // Tour 13 (A15d): selo de cada tela, para o voltar
+  // Tour 17 (rodada 18): quanto cada tela já tinha somado ao preço nas visitas
+  // anteriores (capturado ao chegar nela). Na volta, o selo mostra o total
+  // daquela resposta (+R$ 0,10), não só a mudança desta visita (+R$ 0,02): o
+  // último selo de cada resposta é o que aparece em "Quanto cada resposta somou".
+  const jaSomouRef = useRef({});
+  const antesDoPasso = (p) => precoAntesDoPasso(precoTelaRef.current, jaSomouRef.current[p]);
   const entrouAgoraRef = useRef(null); // faixa "Preço agora" como está na tela (último render)
   const precoTelaRef = useRef(0);
   // Conteúdo maior que a tela: fade + "Role para ver mais" (sem cara de botão).
@@ -686,6 +694,10 @@ export default function EntradaScreen({ navigation, route }) {
   const [leitura, setLeitura] = useState(false);
   // Gravações do progresso em fila: chegam na ordem em que foram feitas.
   const filaRef = useRef(Promise.resolve());
+  // Rascunho do produto do cardápio ainda não gravado (só o mais novo vale).
+  const rascunhoPendenteRef = useRef(null);
+  // Este produto tem (ou pode ter) rascunho no servidor: só então apaga ao salvar o preço.
+  const temRascunhoRef = useRef(false);
   // Terminou (ou já adiou): sair da tela não marca "adiada" de novo.
   const terminouRef = useRef(false);
   const modoRef = useRef(modo);
@@ -763,6 +775,7 @@ export default function EntradaScreen({ navigation, route }) {
       // Tour 16 (rodada 17): produto do cardápio reaberto continua de onde parou
       // (receita, porções, "No cardápio: …"), em vez de começar do zero.
       const rascItem = itemParam?.produtoId ? rascunhoDoProduto(jornada, itemParam.produtoId) : null;
+      if (rascItem) temRascunhoRef.current = true;
       if (m === 'proximo') {
         const rp = rascItem ? retomadaDoProduto(rascItem, 'proximo') : null;
         if (rp) {
@@ -866,7 +879,19 @@ export default function EntradaScreen({ navigation, route }) {
     const id = idRascunhoDoEstado(e, p, { modo: modoRef.current, semProgresso: semProgressoRef.current });
     if (!id) return;
     const est = { ...e, _ui: { ...(e._ui || {}), passo: p } };
-    enfileirar(() => salvarRascunhoProduto(id, faseDoPasso(p), est));
+    // Tour 17 (rodada 18): cada passo enfileirava uma gravação (3 idas ao
+    // servidor cada) e elas corriam junto com o "Montando seu preço". Agora
+    // fica só a mais nova: se já há uma na fila, ela grava o último passo.
+    const jaNaFila = !!rascunhoPendenteRef.current;
+    rascunhoPendenteRef.current = { id, fase: faseDoPasso(p), est };
+    if (jaNaFila) return;
+    enfileirar(() => {
+      const r = rascunhoPendenteRef.current;
+      rascunhoPendenteRef.current = null;
+      if (!r) return null;
+      temRascunhoRef.current = true;
+      return salvarRascunhoProduto(r.id, r.fase, r.est);
+    });
   }
 
   // ── Navegação entre passos ────────────────────────────────────────────
@@ -887,7 +912,7 @@ export default function EntradaScreen({ navigation, route }) {
     // Rodada 4 (#6): "Preço agora R$ X (+R$ Y com <passo>)". Y = preço de agora
     // menos o preço com que a pessoa chegou nesta tela (precoTelaRef), os dois
     // da pilha do estado atual. Ir e voltar sem mudar nada dá "igual ao de antes".
-    const l = origem && !pn.bloqueado && !primeiraDoProximo ? seloDoPasso(origem, e, pilhaSegura, precoTelaRef.current) : null;
+    const l = origem && !pn.bloqueado && !primeiraDoProximo ? seloDoPasso(origem, e, pilhaSegura, antesDoPasso(origem)) : null;
     const destino = e?._ui?.passo;
     let selo = l ? { id: Date.now(), texto: l.texto, sinal: l.sinal, preco: novo } : null;
     // Tour 13 (A15d): voltar (sem origem) para uma tela que tinha o selo
@@ -911,7 +936,7 @@ export default function EntradaScreen({ navigation, route }) {
     if (pn.bloqueado || !(precoTelaRef.current > 0)) return e;
     const delta = deltaDoPasso(precoTelaRef.current, pn.preco);
     if (!delta) return e;
-    return { ...e, _ui: { ...(e._ui || {}), somas: somarPasso(e._ui?.somas, deixando, delta) } };
+    return { ...e, _ui: { ...(e._ui || {}), somas: somarPasso(e._ui?.somas, deixando, delta), somasPasso: somarNoPasso(e._ui?.somasPasso, deixando, delta) } };
   }
 
   /** "Role para ver mais": só com conteúdo abaixo da dobra e antes de a pessoa rolar esta tela. */
@@ -937,12 +962,14 @@ export default function EntradaScreen({ navigation, route }) {
       try { const x = pilhaSegura(e); pe = x.bloqueado ? null : Number(x.preco) || 0; } catch (_) { pe = null; }
       // A resposta que sai agora (ex.: preço editado no último cartão) mudou o preço: faixa da tela com ele.
       if (pe != null && (!guardar || Math.abs((Number(guardar.preco) || 0) - pe) >= 0.005)) {
-        const l = precoTelaRef.current > 0 ? seloDoPasso(passo, e, pilhaSegura, precoTelaRef.current) : null;
+        const l = precoTelaRef.current > 0 ? seloDoPasso(passo, e, pilhaSegura, antesDoPasso(passo)) : null;
         if (l) guardar = { id: `volta-${passo}`, texto: l.texto, sinal: l.sinal, preco: pe };
       }
       if (guardar) seloPorPassoRef.current[passo] = guardar;
     }
     anotarEntrou(novo, origem);
+    // A receita é a linha "começo" (o resto do preço): seus selos ficam como eram.
+    jaSomouRef.current[p] = PASSOS_RECEITA_SOMA.includes(p) ? 0 : Number(novo._ui?.somasPasso?.[p]) || 0;
     setEstado(novo);
     setPasso(p);
     // "Outro valor" deixado aberto ao voltar (‹) reaparece com o valor digitado.
@@ -1588,6 +1615,9 @@ export default function EntradaScreen({ navigation, route }) {
     setSalvando(true);
     setErro(null);
     setEstado(e);
+    // O preço vai ser salvo agora: o rascunho que ainda não foi gravado não
+    // precisa mais ir (não disputa a rede com o salvarEntrada).
+    if (rascunhoPendenteRef.current) { temRascunhoRef.current = true; rascunhoPendenteRef.current = null; }
     try {
       const db = dbRef.current || await getDatabase();
       dbRef.current = db;
@@ -1618,7 +1648,10 @@ export default function EntradaScreen({ navigation, route }) {
       });
       terminouRef.current = true;
       // Preço salvo: o rascunho deste produto do cardápio não serve mais.
-      if (itemC?.produtoId) enfileirar(() => apagarRascunhoProduto(itemC.produtoId));
+      // Tour 17 (rodada 18): só se ele existe ou pode existir (antes eram 2-3
+      // idas ao servidor a cada preço, junto com as leituras do resultado), e
+      // depois dessas leituras (ver abaixo).
+      const apagarRascunho = itemC?.produtoId && (temRascunhoRef.current || retomouItemRef.current) ? itemC.produtoId : null;
       try { clearQueryCache(); } catch (_) {}
       // Depois do produto salvo, tudo que falta é independente: vai junto
       // (antes era uma ida ao servidor atrás da outra).
@@ -1653,12 +1686,13 @@ export default function EntradaScreen({ navigation, route }) {
         }).catch(() => ({ proximoCardapio: null, faltamCardapio: 0, semReceitaLista: null })),
       ]);
       const { proximoCardapio, faltamCardapio, semReceitaLista } = proximo;
+      if (apagarRascunho) enfileirar(() => apagarRascunhoProduto(apagarRascunho));
       // Avisa as outras telas só agora: elas recarregam e não disputam a rede com as leituras acima.
       ['materias_primas', 'embalagens', 'produtos', 'faturamento_mensal', 'despesas_fixas', 'despesas_variaveis', 'configuracao', 'perfil'].forEach((t) => notifyDataChanged(t));
       trackEvent('PrecoRapido', { content_name: modo === 'proximo' ? 'entrada_proximo' : 'entrada', value: preco, currency: 'BRL' });
       trackEvent('EntradaConcluida', { content_name: modo, value: preco, currency: 'BRL' });
       const precoGravado = Number(res?.precoGravado) > 0 ? Number(res.precoGravado) : preco;
-      const camadasFinais = camadasDoPreco(pFinal.camadas, preco);
+      const camadasFinais = camadasComLucroDaVenda(pFinal.camadas, preco, contaDaPilha(pFinal));
       // 2º e 3º produto (pela jornada): a comemoração do produto (X72, por
       // cima do app) no lugar da tela de resultado. Produto do cardápio (a
       // pessoa ainda escolhe qual preço fica) ou fila do cardápio: resultado.
@@ -2092,11 +2126,15 @@ export default function EntradaScreen({ navigation, route }) {
             // Arena veio assim). Avisa em vez de seguir calado.
             <View style={s.aviso} accessibilityLiveRegion="polite">
               <Icon name="alert-triangle" size={16} color="#6b5208" duotone={false} />
-              <View style={{ flex: 1 }}>
-                <Text style={s.avisoTexto}>Não consegui ler os preços deste cardápio. Confira: você pode ler de novo ou pôr o preço de cada produto depois.</Text>
+              {/* Tour 17 (rodada 18): o texto daqui fica numa COLUNA; com
+                  flex:1 (s.avisoTexto, feito para a linha) o aviso e o "Ler de
+                  novo" esticavam até o rodapé e a lista e as perguntas sumiam.
+                  Na coluna o texto não tem flex. */}
+              <View style={s.avisoColuna}>
+                <Text style={s.avisoTextoCol}>Não consegui ler os preços deste cardápio. Confira: você pode ler de novo ou pôr o preço de cada produto depois.</Text>
                 {arqCardapioRef.current ? (
-                  <Pressable onPress={() => enviarCardapio(arqCardapioRef.current)} accessibilityRole="button" hitSlop={8} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
-                    <Text style={[s.avisoTexto, { textDecorationLine: 'underline', fontFamily: fontFamily.semiBold }]}>Ler de novo</Text>
+                  <Pressable onPress={() => enviarCardapio(arqCardapioRef.current)} accessibilityRole="button" hitSlop={8} style={s.avisoAcao}>
+                    <Text style={[s.avisoTextoCol, { textDecorationLine: 'underline', fontFamily: fontFamily.semiBold }]}>Ler de novo</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -3170,7 +3208,7 @@ export default function EntradaScreen({ navigation, route }) {
   }
 
   function telaResultado() {
-    const r = resultado || { preco: pilha.preco, camadas: camadasDoPreco(pilha.camadas, pilha.preco), comPreco: 0 };
+    const r = resultado || { preco: pilha.preco, camadas: camadasComLucroDaVenda(pilha.camadas, pilha.preco, contaDaPilha(pilha)), comPreco: 0 };
     const camadas = r.camadas || [];
     const lucro = camadas.find((c) => c.chave === 'lucro');
     const nProd = r.comPreco || 1;
@@ -3256,7 +3294,7 @@ export default function EntradaScreen({ navigation, route }) {
             <Text style={s.resPrecoL}>{temEscolha ? `Preço certo de cada ${porcao}` : `Venda cada ${porcao} por`}</Text>
             <Text style={s.resPreco}>{formatCurrency(r.preco)}</Text>
             {lucro && Number(lucro.valor) > 0 ? (
-              <Text style={s.resPrecoU}>Lucro de <Text style={{ fontFamily: fontFamily.bold, color: VERDE_ESC }}>{formatCurrency(lucro.valor)}</Text> em cada um, já com o seu salário e as contas pagos</Text>
+              <Text style={s.resPrecoU}>Lucro de <Text style={{ fontFamily: fontFamily.bold, color: VERDE_ESC }}>{formatCurrency(lucro.valor)}</Text> em cada {nomeDaUnidade(porcao, r.nome || estado.produto)}, já com o seu salário e as contas pagos</Text>
             ) : null}
           </View>
           {pedeCobra ? (
@@ -3417,7 +3455,7 @@ export default function EntradaScreen({ navigation, route }) {
   // Tour 16 (rodada 17): a faixa sai do preço da tela agora (faixaPrecoAgora):
   // com preço, ela sempre aparece, inclusive ao voltar com ‹.
   const entrouAgora = faixaPrecoAgora({
-    entrou, passo, estado, pilha, precoTela: precoTelaRef.current, pilhaFn: pilhaSegura,
+    entrou, passo, estado, pilha, precoTela: precoTelaRef.current > 0 ? antesDoPasso(passo) : 0, pilhaFn: pilhaSegura,
     vazio: passo === 'pedido' || passo === 'buscando',
   });
   entrouAgoraRef.current = entrouAgora;
@@ -3640,6 +3678,9 @@ const s = StyleSheet.create({
   linkTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, color: VERDE, textDecorationLine: 'underline' },
   aviso: { flexDirection: 'row', gap: 8, backgroundColor: AMARELO_CL, borderRadius: 10, padding: 12, marginTop: 10 },
   avisoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: '#6b5208' },
+  avisoColuna: { flex: 1, minWidth: 0 },
+  avisoTextoCol: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, color: '#6b5208' },
+  avisoAcao: { marginTop: 6, alignSelf: 'flex-start' },
   dicaCardapio: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular, color: '#6b7280', marginBottom: 8 },
   erroTopo: { marginBottom: 12, padding: 12, borderRadius: 10, backgroundColor: '#FDECEC', borderWidth: 1, borderColor: '#F5C2C0', gap: 10 },
   erroTopoTexto: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.medium, color: '#7A1F1B' },

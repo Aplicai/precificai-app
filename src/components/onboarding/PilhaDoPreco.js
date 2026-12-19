@@ -178,7 +178,7 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
                   <Text style={styles.contaTotalV}>{formatCurrency(num(preco))}</Text>
                 </View>
               </View>
-              <Text style={styles.contaNota}>Esses são os mesmos valores que apareceram no topo de cada resposta. Eles são diferentes das partes de cima porque o salário e as contas são um pedaço de cada venda: quando o preço sobe, a parte deles sobe junto.</Text>
+              <Text style={styles.contaNota}>Esses são os valores que apareceram no topo de cada resposta: se você voltou e mudou uma, vale o último, e respostas do mesmo assunto (como cartão e maquininha) aparecem somadas. Eles são diferentes das partes de cima porque o salário e as contas são um pedaço de cada venda: quando o preço sobe, a parte deles sobe junto.</Text>
             </>
           ) : null}
         </ScrollView>
