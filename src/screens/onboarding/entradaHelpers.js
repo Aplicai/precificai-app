@@ -608,6 +608,20 @@ export function confirmarPrecoAlto({ porKg, unidade, medio } = {}) {
   return `${fmtReais2(v)} ${rotulo}? Confere?`;
 }
 
+/**
+ * Tour 20 (rodada 21): o exemplo do campo ("se 500 g custam R$ 750,00…")
+ * saía de um preço implausível ainda não conferido. Só usa o preço atual se
+ * ele é plausível ou foi confirmado; senão a média do mercado (ou nada →
+ * o exemplo usa o valor genérico).
+ */
+export function precoParaExemplo({ precoAtual, unidade, medio, conferido = false } = {}) {
+  const v = Number(precoAtual);
+  if (!(v > 0)) return null;
+  if (conferido || !confirmarPrecoAlto({ porKg: v, unidade, medio })) return v;
+  const m = Number(medio);
+  return m > 0 ? m : null;
+}
+
 /** Peso (g ou ml) de cada porção, quando a receita é toda em g/ml. */
 export function pesoDaPorcao(receita, rende) {
   const ings = Array.isArray(receita?.ingredientes) ? receita.ingredientes : [];

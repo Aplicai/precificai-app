@@ -105,7 +105,7 @@ import {
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
-  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
+  perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
 } from './entradaHelpers';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
@@ -208,7 +208,7 @@ function CampoConta({ valor, onValor, titulo }) {
 }
 
 /** Campo numérico que não reescreve o texto enquanto a pessoa digita. */
-function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco, onTexto, ...props }) {
+function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco, onTexto, campoRef, ...props }) {
   const [texto, setTexto] = useState(() => fmt(valor));
   const foco = useRef(false);
   const inputRef = useRef(null);
@@ -230,7 +230,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
   return (
     <TextInput
       {...props}
-      ref={inputRef}
+      ref={(el) => { inputRef.current = el; if (campoRef) campoRef.current = el; }}
       style={style}
       value={texto}
       keyboardType="decimal-pad"
@@ -251,7 +251,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
 }
 
 // A30/A33: borda verde só no campo em foco (antes todo campo preenchido parecia "em edição").
-function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = false }) {
+function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = false, campoRef }) {
   const [foco, setFoco] = useState(false);
   // Tour 12 (A14b/A14c): mesma dica do ingrediente — "2500" sem vírgula mostra
   // "Entendi R$ 2.500,00. Se foi R$ 25,00, escreva 25,00." (com e sem teclado),
@@ -265,7 +265,7 @@ function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = fal
   const campo = (
     <View style={[s.campoDin, foco && s.campoFoco, encolhe && s.campoDinBaixo]}>
       <Text style={s.campoDinRS}>R$</Text>
-      <CampoNumero valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} onTexto={setDigitado} />
+      <CampoNumero campoRef={campoRef} valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} onTexto={setDigitado} />
       {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
     </View>
   );
@@ -706,6 +706,8 @@ export default function EntradaScreen({ navigation, route }) {
   const salvandoRef = useRef(false);
   const avancoRef = useRef(null);
   const scrollRef = useRef(null);
+  // Tour 20 (rodada 21): "Corrigir" no "R$ 1.500,00 o kg? Confere?" volta ao campo do preço.
+  const precoCartaoRef = useRef(null);
   // Saída do modo 'proximo' pelo goBack (volta para onde a pessoa estava): o beforeRemove deixa passar.
   const saindoRef = useRef(false);
   // Só leitura (teste acabou / pagamento vencido): mostra o cartão de assinar.
@@ -1159,6 +1161,8 @@ export default function EntradaScreen({ navigation, route }) {
     return () => clearTimeout(t);
   }, [outroValorAberto, tecladoCobreTela]);
   const fimMissaoRef = useRef(null);
+  const flagOnboardingRef = useRef(null);
+  const saindoComMontandoRef = useRef(false);
   const indoParaAppRef = useRef(false);
   function irParaApp(extra = [], aba = 'Início') {
     const routes = [{ name: 'MainTabs', params: { initialTab: aba } }, ...extra];
@@ -1171,15 +1175,16 @@ export default function EntradaScreen({ navigation, route }) {
     fimMissaoRef.current = null;
     let foi = false;
     const uma = () => { if (!foi) { foi = true; ir(); } };
-    pendente.then(uma, uma);
-    // Tour 10 (F12): "Entrar no app" esperava a missão até 3 s (~4,3 s até a
-    // Home). Agora espera no máximo 1,2 s; se a missão terminar depois, a
-    // Jornada da Home recarrega sozinha (aviso 'jornada_missoes').
+    // Tour 10 (F12) / rodada 20: a missão no servidor, quando termina depois
+    // da Home aberta, recarrega a Jornada pelo aviso 'jornada_missoes'.
     pendente.then(() => notifyDataChanged('jornada_missoes'), () => {});
-    // Tour 19 (rodada 20): 1,2 s → 0,6 s ("Entrar no app" → Home em ~2 s). A
-    // flag onboarding_done (AsyncStorage) chega antes disso; a missão no
-    // servidor, se atrasar, recarrega a Jornada pelo aviso acima.
-    setTimeout(uma, 600);
+    // Tour 20 (rodada 21): "Entrar no app" → Home levou 3,24 s uma vez (a
+    // espera pela missão no servidor). Agora só espera a flag local
+    // onboarding_done (AsyncStorage, milissegundos; sem ela a Home reabriria
+    // a Entrada), com teto de 250 ms.
+    const flag = flagOnboardingRef.current || Promise.resolve();
+    flag.then(uma, uma);
+    setTimeout(uma, 250);
   }
 
   // ── Fase 1: receita ───────────────────────────────────────────────────
@@ -1713,10 +1718,14 @@ export default function EntradaScreen({ navigation, route }) {
       // ~4 s. Agora corre por trás; sair do resultado espera por ela (até 3 s),
       // então a Home nunca abre com a missão ainda pendente.
       if (modo === 'completo') {
+        // Tour 20 (rodada 21): só a flag local segura o "Entrar no app" (ms);
+        // a missão no servidor termina com a Home já na tela (aviso abaixo).
+        const flagLocal = AsyncStorage.setItem('onboarding_done', 'true').catch(() => {});
+        flagOnboardingRef.current = flagLocal;
         fimMissaoRef.current = Promise.all([
           // Depois do progresso parcial que ainda estiver na fila.
           filaRef.current.then(() => concluirMissao('entrada')).catch(() => { /* a Home vê o produto mesmo assim */ }),
-          AsyncStorage.setItem('onboarding_done', 'true').catch(() => {}),
+          flagLocal,
           // Partes (Pix × cartão, 2 perdas, onde produz, imposto) para o Financeiro reabrir.
           salvarAjustes(partesParaGuardar(e)).catch(() => false),
         ]).catch(() => {});
@@ -1762,7 +1771,13 @@ export default function EntradaScreen({ navigation, route }) {
         // "Montando" fica até o reset (a Entrada sai junto).
         const jaVista = await comemoracaoJaVista(comPreco);
         salvandoRef.current = false;
-        if (jaVista) { setSalvando(false); irParaApp(); return; }
+        // Tour 20 (rodada 21, B08): o "Montando seu preço…" fica até a Entrada
+        // sair. Antes o `finally` tirava a camada antes do reset e aparecia um
+        // quadro da tela anterior (só o rodapé) entre o "Montando" e a festa.
+        saindoComMontandoRef.current = true;
+        // Segurança: se a saída não acontecer, a camada sai sozinha.
+        setTimeout(() => { saindoComMontandoRef.current = false; setSalvando(false); }, 4000);
+        if (jaVista) { irParaApp(); return; }
         pedirComemoracaoProduto({ ...pedidoFesta, imediato: true });
         irParaApp();
         return;
@@ -1788,7 +1803,7 @@ export default function EntradaScreen({ navigation, route }) {
       setErro(mensagemErroSalvar(err, 'Não conseguimos salvar. Verifique a internet e tente de novo.'));
     } finally {
       salvandoRef.current = false;
-      setSalvando(false);
+      if (!saindoComMontandoRef.current) setSalvando(false);
     }
   }
 
@@ -2425,7 +2440,8 @@ export default function EntradaScreen({ navigation, route }) {
       if (emb) {
         e = { ...estado, receita: { ...estado.receita, embalagem: { ...item, preco: Number(ed.preco), quantidade: Number(ed.qtd), fonte: 'usuario' } } };
       } else {
-        const novo = { ...item, precoCompra: Number(ed.preco), qtdCompra: Number(ed.qtd), unidadeCompra: ed.un, fonte: 'usuario' };
+        // Tour 20 (rodada 21): preço alto confirmado ("Sim, é isso") fica marcado; o exemplo do campo só usa preço conferido.
+        const novo = { ...item, precoCompra: Number(ed.preco), qtdCompra: Number(ed.qtd), unidadeCompra: ed.un, fonte: 'usuario', precoAltoConferido: !!conferido };
         e = { ...estado, receita: { ...estado.receita, ingredientes: estado.receita.ingredientes.map((x, j) => (j === c.indice ? novo : x)) } };
       }
       confirmarCartao(e);
@@ -2512,7 +2528,7 @@ export default function EntradaScreen({ navigation, route }) {
                   {/* Tour 6 (A09/A09b): o campo do R$ ocupa o espaço que sobra na linha
                       (antes encolhia até o mínimo e o "18,99" vazava sobre o "por"). */}
                   <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-                    <CampoDinheiro encolhe valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x, conferirAlto: null })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
+                    <CampoDinheiro encolhe campoRef={precoCartaoRef} valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x, conferirAlto: null })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
                   </View>
                   <Text style={s.porTexto}>{emb ? 'com' : 'por'}</Text>
                   <CampoNumero style={[s.porInput, s.porInputBaixo]} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x, conferirAlto: null })} accessibilityLabel="Quantidade que vem nesse preço" />
@@ -2526,14 +2542,14 @@ export default function EntradaScreen({ navigation, route }) {
                   <View style={s.conferirAlto} accessibilityLiveRegion="polite">
                     <Text style={s.conferirAltoTexto}>{ed.conferirAlto}</Text>
                     <View style={s.botoesLado}>
-                      <View style={{ flex: 1 }}><Botao texto="Corrigir" tipo="sec" onPress={() => setEdit({ ...ed, conferirAlto: null })} /></View>
+                      <View style={{ flex: 1 }}><Botao texto="Corrigir" tipo="sec" onPress={() => { setEdit({ ...ed, conferirAlto: null }); setTimeout(() => { try { precoCartaoRef.current?.focus?.(); } catch (_) {} }, 50); }} /></View>
                       <View style={{ flex: 1 }}><Botao texto="Sim, é isso" onPress={() => gravarEdicao({ conferido: true })} /></View>
                     </View>
                   </View>
                 ) : null}
                 {!ed.conferirAlto && fora ? <Aviso texto={`Bem longe da média (${formatCurrency(item.medio)} ${emb || unBase === 'un' ? 'a unidade' : `o ${rotuloCompra(unBase)}`}). Confira o preço e a quantidade.`} /> : null}
                 {semPreco && !emb ? <Text style={s.dica}>Sem preço, ele fica fora do custo por enquanto.</Text> : null}
-                {!emb ? <Text style={s.dica}>{exemploPrecoPago(item.nome, unBase, precoAtual)}</Text> : null}
+                {!emb ? <Text style={s.dica}>{exemploPrecoPago(item.nome, unBase, precoParaExemplo({ precoAtual, unidade: unBase, medio: item.medio, conferido: !!item.precoAltoConferido }))}</Text> : null}
               </View>
             )}
           </View>

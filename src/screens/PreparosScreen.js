@@ -325,33 +325,14 @@ export default function PreparosScreen({ navigation }) {
     }
   }, [currentRoute?.params?.abrirNovoPreparo, navigation]);
 
-  async function loadData() {
-    setLoading(true);
-    setLoadError(false);
-    try {
-    const db = await getDatabase();
-    const cats = rowsOrThrow(await db.getAllAsync('SELECT * FROM categorias_preparos ORDER BY nome'));
-    setCategorias(cats);
-
-    // Monta mapa de cores fixo por ID
-    const colorMap = {};
-    cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
-    colorMap['null'] = colors.disabled;
-    setCatColorMap(colorMap);
-
-    // Ordenação dinâmica via sortBy (P1-22 + P3-H/I)
-    const orderClauses = {
-      nome_asc: 'nome COLLATE NOCASE ASC',
-      nome_desc: 'nome COLLATE NOCASE DESC',
-      recentes: 'id DESC',
-      modificados: 'updated_at DESC', // P3-I
-      favoritos: 'nome COLLATE NOCASE ASC', // P3-H — re-sort em JS
-    };
-    const orderBy = orderClauses[sortBy] || orderClauses.nome_asc;
-    let preparos = rowsOrThrow(await db.getAllAsync(`SELECT * FROM preparos ORDER BY ${orderBy}`));
-    // Custo gravado pode estar velho (Kit antigo, reajuste de insumo sem cascade):
-    // refaz a partir dos preços atuais e regrava o que divergir.
-    preparos = await aplicarCustosPreparos(db, preparos);
+  // Tour 20 (rodada 21): depois de salvar, a lista ficava 3–6 s no esqueleto
+  // (categorias → receitas → custo refeito, uma ida atrás da outra). Agora as
+  // duas leituras vão juntas, a lista aparece com o custo gravado e o custo
+  // refeito dos preços atuais troca os números quando chega. Só a carga mais
+  // nova aplica o resultado (salvar + aviso + foco chamam juntos).
+  const cargaSeqRef = useRef(0);
+  function montarSecoes(cats, preparosLidos, colorMap) {
+    let preparos = preparosLidos;
     if (sortBy === 'favoritos') {
       preparos = [...preparos].sort((a, b) => {
         const fa = a.favorito ? 1 : 0, fb = b.favorito ? 1 : 0;
@@ -359,8 +340,6 @@ export default function PreparosScreen({ navigation }) {
         return String(a.nome || '').localeCompare(String(b.nome || ''));
       });
     }
-    setTotalPreparos(preparos.length);
-
     let preparosFiltrados = preparos;
     if (busca.trim()) {
       const termo = normalizeSearch(busca);
@@ -400,13 +379,59 @@ export default function PreparosScreen({ navigation }) {
     if (filtroCategoria !== null) {
       secs = secs.filter(s => s.catId === filtroCategoria);
     }
+    return { secs, total: preparos.length };
+  }
 
-    setSections(secs);
+  async function loadData() {
+    const seq = ++cargaSeqRef.current;
+    const atual = () => seq === cargaSeqRef.current;
+    setLoading(true);
+    setLoadError(false);
+    try {
+    const db = await getDatabase();
+    // Ordenação dinâmica via sortBy (P1-22 + P3-H/I)
+    const orderClauses = {
+      nome_asc: 'nome COLLATE NOCASE ASC',
+      nome_desc: 'nome COLLATE NOCASE DESC',
+      recentes: 'id DESC',
+      modificados: 'updated_at DESC', // P3-I
+      favoritos: 'nome COLLATE NOCASE ASC', // P3-H — re-sort em JS
+    };
+    const orderBy = orderClauses[sortBy] || orderClauses.nome_asc;
+    const [catsLidas, preparosLidos] = await Promise.all([
+      db.getAllAsync('SELECT * FROM categorias_preparos ORDER BY nome'),
+      db.getAllAsync(`SELECT * FROM preparos ORDER BY ${orderBy}`),
+    ]);
+    const cats = rowsOrThrow(catsLidas);
+    const gravados = rowsOrThrow(preparosLidos);
+    if (!atual()) return;
+    setCategorias(cats);
+
+    // Monta mapa de cores fixo por ID
+    const colorMap = {};
+    cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
+    colorMap['null'] = colors.disabled;
+    setCatColorMap(colorMap);
+
+    // 1º: a lista com o custo gravado (sem esperar o recálculo).
+    const primeira = montarSecoes(cats, gravados, colorMap);
+    setTotalPreparos(primeira.total);
+    setSections(primeira.secs);
+    setLoading(false);
+
+    // Custo gravado pode estar velho (Kit antigo, reajuste de insumo sem cascade):
+    // refaz a partir dos preços atuais e regrava o que divergir.
+    const preparos = await aplicarCustosPreparos(db, gravados);
+    if (!atual() || preparos === gravados) return;
+    const final = montarSecoes(cats, preparos, colorMap);
+    setTotalPreparos(final.total);
+    setSections(final.secs);
     } catch (e) {
+      if (!atual()) return;
       console.error('[PreparosScreen.loadData]', e);
       setLoadError(true);
     } finally {
-      setLoading(false);
+      if (atual()) setLoading(false);
     }
   }
 

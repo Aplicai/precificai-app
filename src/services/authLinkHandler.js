@@ -109,15 +109,46 @@ export function startAuthLinkProcessing(client, win, link) {
     _promise = Promise.resolve(null);
     return _promise;
   }
-  _promise = run(client, win, link)
+  _promise = acompanhar(run(client, win, link)
     .catch(() => null)
-    .then((r) => { _result = r; return r; });
+    .then((r) => { _result = r; return r; }));
   return _promise;
+}
+
+// Tour 20 (rodada 21): app instalado aberto por um link de entrada (APK de
+// teste, `precificai://auth?token_hash=…`). Enquanto o link não vira sessão,
+// o AuthContext não mostra a sessão guardada (a Home da conta ANTERIOR, com o
+// nome do negócio dela, aparecia por 0,3–2,5 s). Ver utils/linkInicial.js.
+let _nativePromise = null;
+let _pendentes = 0;
+
+function acompanhar(p) {
+  _pendentes += 1;
+  let feito = false;
+  const fim = () => { if (!feito) { feito = true; _pendentes = Math.max(0, _pendentes - 1); } };
+  p.then(fim, fim);
+  return p;
+}
+
+/**
+ * Registra o tratamento do link com que o app instalado abriu (promise que
+ * resolve quando a sessão do link foi gravada ou falhou).
+ */
+export function registrarLinkInicialNativo(promise) {
+  if (_nativePromise || !promise) return _nativePromise;
+  _nativePromise = acompanhar(Promise.resolve(promise).catch(() => null));
+  return _nativePromise;
+}
+
+/** true enquanto um link de entrada ainda está sendo tratado. */
+export function authLinkPendente() {
+  return _pendentes > 0;
 }
 
 /** Resolve quando o link da URL (se havia) já foi tratado. */
 export function authLinkReady() {
-  return _promise || Promise.resolve(null);
+  if (_nativePromise && _promise) return Promise.all([_promise, _nativePromise]).then(([r]) => r);
+  return _promise || _nativePromise || Promise.resolve(null);
 }
 
 /** Resultado do link tratado neste carregamento (ou null). */
@@ -140,4 +171,6 @@ export function __resetAuthLinkHandler() {
   _promise = null;
   _result = null;
   _noticeTaken = false;
+  _nativePromise = null;
+  _pendentes = 0;
 }

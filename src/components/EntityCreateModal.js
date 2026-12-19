@@ -28,6 +28,7 @@ import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
 import Icon from './Icon';
+import Skeleton from './Skeleton';
 import { useNavigation } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
@@ -2387,6 +2388,19 @@ export default function EntityCreateModal({
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }} accessibilityLiveRegion="polite">
                 <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={[styles.itensHint, { marginLeft: 8 }]}>Colocando os ingredientes da receita...</Text>
+              </View>
+            ) : (loading && isEditing) ? (
+              // Tour 20 (rodada 21): editando, o formulário vazio ("Ex: Massa de
+              // pizza", "Nenhum item disponível") aparecia ~1,5 s antes dos dados.
+              <View style={{ paddingVertical: spacing.md, gap: 14 }} accessibilityLabel={isProduto ? 'Carregando o produto' : 'Carregando a receita base'} accessibilityLiveRegion="polite">
+                <Skeleton width={140} height={12} />
+                <Skeleton height={40} />
+                <Skeleton width={180} height={12} />
+                <Skeleton height={40} />
+                <Skeleton width={120} height={12} />
+                <Skeleton height={52} />
+                <Skeleton height={52} />
+                <Skeleton height={52} />
               </View>
             ) : (<>
             {/* Coluna esquerda — Form */}

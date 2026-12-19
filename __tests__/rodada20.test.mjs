@@ -161,7 +161,8 @@ test('#4 progresso parcial coalescido e descartado no "Montando"; "Entrar no app
   const t = src('src/screens/onboarding/EntradaScreen.js');
   assert.match(t, /const jaNaFila = !!parcialPendenteRef\.current;/);
   assert.match(t, /if \(modo === 'completo'\) parcialPendenteRef\.current = null;/);
-  assert.match(t, /setTimeout\(uma, 600\);/);
+  // Rodada 21: só a flag local, teto de 250 ms (ver rodada21 #5).
+  assert.match(t, /setTimeout\(uma, 250\);/);
   assert.doesNotMatch(t, /setTimeout\(uma, 1200\);/);
 });
 
@@ -223,7 +224,8 @@ test('#7 nome do ingrediente na tabela: 2 linhas por palavra, sem hifenização'
   assert.equal(NOME_DUAS_LINHAS.android_hyphenationFrequency, 'none');
   assert.equal(NOME_DUAS_LINHAS.ellipsizeMode, 'tail');
   const f = src('src/screens/ProdutoFormScreen.js');
-  assert.match(f, /<Text style=\{styles\.tableCell\} \{\.\.\.NOME_DUAS_LINHAS\}>\{ing\.mp_nome\}<\/Text>/);
+  // Rodada 21: as mesmas props, com 3 linhas na fonte grande (propsNomeIngrediente).
+  assert.match(f, /<Text style=\{styles\.tableCell\} \{\.\.\.propsNome\}>\{ing\.mp_nome\}<\/Text>/);
 });
 
 test('#8 aviso offline de Produtos curto e sem corte de linhas', () => {

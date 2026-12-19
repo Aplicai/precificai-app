@@ -58,3 +58,16 @@ export const NOME_DUAS_LINHAS = Object.freeze({
   android_hyphenationFrequency: 'none',
   maxFontSizeMultiplier: ESCALA_MAX_QTD,
 });
+
+/**
+ * Tour 20 (rodada 21): com fonte Grande/máxima o nome ainda cortava no meio
+ * da palavra na 2ª linha ("Leite condensa…"). Acima de 115% de fonte o nome
+ * ganha uma 3ª linha (as palavras inteiras cabem na coluna estreita).
+ */
+export const ESCALA_NOME_TRES_LINHAS = 1.15;
+export function linhasDoNome(escala) {
+  return Number(escala) > ESCALA_NOME_TRES_LINHAS ? 3 : 2;
+}
+export function propsNomeIngrediente(escala) {
+  return { ...NOME_DUAS_LINHAS, numberOfLines: linhasDoNome(escala) };
+}

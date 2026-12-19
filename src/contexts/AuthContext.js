@@ -12,7 +12,8 @@ import { migrarRendimentoKit } from '../services/migracaoRendimentoKit';
 import { showToast } from '../utils/toastBus';
 import { timeoutInatividade, ehCelular } from '../utils/sessaoTimeout';
 import { clearLocalAccountData, contaMudou } from '../utils/logoutCleanup';
-import { authLinkReady, takeAuthLinkNotice } from '../services/authLinkHandler';
+import { authLinkReady, authLinkPendente, takeAuthLinkNotice } from '../services/authLinkHandler';
+import { mostrarSessaoDoEvento } from '../utils/linkInicial';
 
 const AuthContext = createContext({});
 
@@ -330,6 +331,9 @@ export function AuthProvider({ children }) {
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, s) => {
+      // Lido na chegada do evento (antes dos awaits): um evento da sessão
+      // guardada processado depois do link não pode sobrescrever a conta nova.
+      const linkPendenteNoEvento = authLinkPendente();
       addBreadcrumb({ category: 'auth', message: `auth event: ${_event}` });
       // Outra conta entrou sem sair da anterior: o banco em cache gravaria com o
       // user_id velho (RLS recusa). Zera o banco e o cache de consultas.
@@ -343,6 +347,13 @@ export function AuthProvider({ children }) {
       } catch {}
       if (__DEV__ && typeof console !== 'undefined' && console.log) {
         console.log('[AuthContext] event:', _event, 'hasSession:', !!s);
+      }
+      // Tour 20 (rodada 21): app aberto por link de entrada — a sessão deste
+      // evento pode ser a GUARDADA (conta anterior). Segura a tela neutra; o
+      // getSession depois do link (acima) mostra a conta certa.
+      if (!mostrarSessaoDoEvento({ linkPendente: linkPendenteNoEvento })) {
+        if (_event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+        return;
       }
       // Sessão 28.54 — TOKEN_REFRESHED sem session: ignora pra evitar logout espúrio
       if (_event === 'TOKEN_REFRESHED' && !s) {

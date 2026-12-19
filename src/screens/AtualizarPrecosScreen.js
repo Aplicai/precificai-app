@@ -19,7 +19,9 @@ import EmptyState from '../components/EmptyState';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import useListDensity from '../hooks/useListDensity';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
+import { CHAVE_CACHE_PRECOS, serializarCachePrecos, listaDoCachePrecos } from '../utils/cacheTelas';
 
 const CATEGORY_COLORS = [
   colors.primary, colors.accent, colors.coral, colors.purple,
@@ -138,18 +140,37 @@ export default function AtualizarPrecosScreen({ navigation }) {
       if (!loadSeqRef.current.isLatest(token)) return;
       // Cada linha carrega a aba de onde veio — o save usa a tabela DELA.
       const lista = rows.map(r => ({ ...r, aba }));
-      if (!busca.trim()) _ultimaListaPorAba.set(chaveCache(aba), lista);
+      if (!busca.trim()) {
+        _ultimaListaPorAba.set(chaveCache(aba), lista);
+        // Tour 20 (rodada 21): também no aparelho, por conta (app reaberto sem internet).
+        const uid = user?.id || null;
+        if (uid) {
+          AsyncStorage.getItem(CHAVE_CACHE_PRECOS)
+            .then((raw) => {
+              const novo = serializarCachePrecos(uid, raw, aba, lista);
+              return novo ? AsyncStorage.setItem(CHAVE_CACHE_PRECOS, novo) : null;
+            })
+            .catch(() => {});
+        }
+      }
       setItems(lista);
     } catch (err) {
       if (!loadSeqRef.current.isLatest(token)) return;
       // Audit P0: era silent — agora loga e mostra banner.
       console.error('[AtualizarPrecos.loadData]', err);
       setLoadError('Sem conexão com o servidor. Seus dados estão salvos. Toque aqui para tentar de novo.');
+      // Tour 20 (rodada 21): app reaberto sem internet — a lista guardada no
+      // aparelho (desta conta) quando a memória do app não tem esta aba.
+      let guardada = _ultimaListaPorAba.get(chaveCache(aba)) || null;
+      if (!guardada && user?.id) {
+        try { guardada = listaDoCachePrecos(await AsyncStorage.getItem(CHAVE_CACHE_PRECOS), user.id, aba); } catch (_) { guardada = null; }
+        if (!loadSeqRef.current.isLatest(token)) return;
+      }
       // Lista de outra aba não fica na tela com a aba nova ativa.
       setItems((prev) => {
         const mesmaAba = prev.filter((it) => it.aba === aba);
         if (mesmaAba.length) return mesmaAba;
-        const ultima = _ultimaListaPorAba.get(chaveCache(aba)) || [];
+        const ultima = guardada || [];
         if (!busca.trim()) return ultima;
         const termo = normalizeSearch(busca);
         return ultima.filter(r => normalizeSearch(r.displayName || r.nome).includes(termo));

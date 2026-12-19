@@ -11,7 +11,8 @@
  *  - Chip "FC ?" virou "Aproveitamento NN%" → aproveitamentoPercent
  */
 
-import { parseDecimalBR, parseQuantidadeBR } from './calculations';
+import { parseDecimalBR, parseQuantidadeBR, getTipoUnidade } from './calculations';
+import { confirmarPrecoAlto } from '../screens/onboarding/entradaHelpers';
 
 /**
  * Formata número pra input PT-BR (vírgula decimal, sem separador de milhar —
@@ -170,4 +171,20 @@ export function linhasNovasDoHistorico({ ultimo = null, antes = null, agora } = 
   }
   out.push({ valor_pago: num(agora.valor_pago), preco_por_kg: num(agora.preco_por_kg) });
   return out;
+}
+
+/**
+ * Tour 20 (rodada 21): "Editar ingrediente" gravava R$ 1.500,00 o kg sem
+ * perguntar. Mesma regra da Entrada (confirmarPrecoAlto, rodada 20) sobre o
+ * preço calculado do formulário (`precoBase`: por kg, por litro ou por
+ * unidade, como calcPrecoBase). → "R$ 1.500,00 o kg? Confere?" ou null.
+ * Só pergunta quando o preço mudou em relação ao gravado (`precoAntes`).
+ */
+export function perguntaPrecoAltoInsumo({ precoBase, unidade, precoAntes = null } = {}) {
+  const v = Number(precoBase);
+  if (!(v > 0) || !Number.isFinite(v)) return null;
+  if (precoAntes != null && Math.abs((Number(precoAntes) || 0) - v) < 0.005) return null;
+  const tipo = getTipoUnidade(unidade);
+  const un = tipo === 'peso' ? 'g' : tipo === 'volume' ? 'ml' : 'un';
+  return confirmarPrecoAlto({ porKg: v, unidade: un });
 }

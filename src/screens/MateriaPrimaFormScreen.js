@@ -36,7 +36,7 @@ import { normalize as normalizeStr, getAllInsumos } from '../data/dicionario';
 // aproveitamento %, filtro de histórico no aviso de exclusão, matcher de sugestão).
 import { rowsOrThrow } from '../database/dbResult';
 import { converterCompraNaTroca } from '../utils/trocaUnidadeCompra';
-import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao, avisoValorSemVirgula, linhasNovasDoHistorico } from '../utils/insumoFormHelpers';
+import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao, avisoValorSemVirgula, linhasNovasDoHistorico, perguntaPrecoAltoInsumo } from '../utils/insumoFormHelpers';
 
 // Quantidade comprada: "1.000" g é mil gramas (parseDecimalBR leria 1 → preço
 // 1000× maior). Lê com parseQuantidadeBR e passa o número já lido ao helper
@@ -944,8 +944,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
 
-  async function salvarNovo() {
+  async function salvarNovo({ precoConferido = false } = {}) {
     if (savingRef.current) return;
+    if (!precoConferido && conferirPrecoAlto(() => salvarNovo({ precoConferido: true }))) return;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -1178,10 +1179,29 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     pendingNavAction.current = null;
   }
 
+  // Tour 20 (rodada 21): preço muito alto pergunta antes de gravar (como na
+  // Entrada). "Corrigir" volta ao campo do valor; "Está certo" grava.
+  const valorPagoInputRef = useRef(null);
+  function conferirPrecoAlto(seguir) {
+    const f = formRef.current;
+    const pb = calcPrecoBase(parseMoney(f.valor_pago), liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida), f.unidade_medida);
+    const pergunta = perguntaPrecoAltoInsumo({
+      precoBase: pb, unidade: f.unidade_medida,
+      precoAntes: editId ? (precoAntesRef.current?.preco_por_kg ?? null) : null,
+    });
+    if (!pergunta) return false;
+    Alert.alert(pergunta, 'Confira o valor pago e a quantidade da compra.', [
+      { text: 'Corrigir', style: 'cancel', onPress: () => { setTimeout(() => { try { valorPagoInputRef.current?.focus(); } catch (_) {} }, 250); } },
+      { text: 'Está certo', onPress: () => { seguir(); } },
+    ]);
+    return true;
+  }
+
   // "Salvar e voltar" (edição) — também usado pelo "Salvar" do modal de saída.
-  async function salvarEVoltar() {
+  async function salvarEVoltar({ precoConferido = false } = {}) {
     // Só leitura: o autosave não grava, então "Salvar" abre a assinatura.
     if (!exigirEscrita()) return;
+    if (!precoConferido && precoPendenteAgora() && conferirPrecoAlto(() => salvarEVoltar({ precoConferido: true }))) return;
     // Audit (e2e A8): "Salvar e voltar" clicado dentro dos 600ms do debounce
     // DESCARTAVA a edição — o botão nunca salvava por conta própria e o flush
     // do unmount usava `loaded` capturado como false. Agora salva explicitamente.
@@ -1489,6 +1509,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs }}>
           <Text style={sentenceWordStyle}>R$</Text>
           <InputField
+            inputRef={valorPagoInputRef}
             value={form.valor_pago}
             onChangeText={(v) => { setForm(p => ({ ...p, valor_pago: v })); setErrors(p => ({ ...p, valor_pago: undefined })); setEhValorEstimado(false); }}
             keyboardType="decimal-pad"

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch, useWindowDimensions } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
 import { serializarSalvamento, aguardarSalvamento, ocupadoSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar } from '../utils/gravacaoSegura';
+import { comCampo, decidirGravacaoNaSaida } from '../utils/ultimoDigitado';
 import { chaveComposicaoProduto, mudancasPendentesProduto, regravarComposicaoProduto } from '../utils/composicaoProduto';
 import Skeleton from '../components/Skeleton';
 import CargaErroBanner from '../components/CargaErroBanner';
@@ -48,7 +49,7 @@ import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
 import CampoNumero, { PROPS_ARRASTE_ROLA_PAGINA } from '../components/CampoNumero';
-import { ESCALA_MAX_QTD, NOME_DUAS_LINHAS } from '../utils/qtdSemQuebra';
+import { ESCALA_MAX_QTD, propsNomeIngrediente } from '../utils/qtdSemQuebra';
 import UndoToast from '../components/UndoToast';
 
 const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
@@ -413,8 +414,18 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const [auxPronto, setAuxPronto] = useState(false);
   const saveTimerRef = useRef(null);
   const scrollRef = useRef(null);
+  // Tour 20 (rodada 21): nome do insumo com 3 linhas na fonte grande (ver qtdSemQuebra).
+  const { fontScale: escalaFonte } = useWindowDimensions();
+  const propsNome = propsNomeIngrediente(escalaFonte);
   const formRef = useRef(form);
   formRef.current = form;
+  // Tour 20 (rodada 21): o texto digitado entra no ref na hora (antes só no
+  // render seguinte) — sair logo depois do último toque gravava o valor
+  // anterior ("3,27" → 3,20). Ver utils/ultimoDigitado.
+  function mudarCampo(campo, v) {
+    formRef.current = comCampo(formRef.current, campo, v);
+    setForm(p => comCampo(p, campo, v));
+  }
   // Rodada 19: o autosave também grava a composição (lê o estado mais recente).
   const composicaoRef = useRef({ ingredientes: [], preparos: [], embalagens: [] });
   composicaoRef.current = { ingredientes, preparos: produtoPreparos, embalagens: produtoEmbalagens };
@@ -493,6 +504,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // (o do 1º render leria delivery/embalagens antigos).
   const autoSaveRef = useRef(null);
   autoSaveRef.current = autoSave;
+  const pendentesSaidaRef = useRef(null);
+  pendentesSaidaRef.current = () => pendentesDoAutosave();
 
   // Intercepta saída para validar campos
   useEffect(() => {
@@ -502,16 +515,21 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // Rodada 19: sair antes do debounce (600 ms) perdia a última mudança;
       // grava agora (fila do produto, lê os refs) em vez de cancelar.
       if (editId) {
-        let gravando = false;
-        if (saveTimerRef.current) {
-          clearTimeout(saveTimerRef.current);
-          saveTimerRef.current = null;
-          if (autoSaveRef.current) { autoSaveRef.current(); gravando = true; }
-        }
+        // Tour 20 (rodada 21): decide pelo que está no ref (o último toque já
+        // está lá), não pela existência do timer — o efeito que reagenda o
+        // debounce pode ainda não ter rodado para o último toque.
+        const timerAgendado = !!saveTimerRef.current;
+        if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
+        let pendentes = null;
+        try { pendentes = baseAutosaveRef.current == null ? { registro: false, composicao: false } : pendentesSaidaRef.current(); } catch (_) { pendentes = null; }
+        const { gravar, avisar } = decidirGravacaoNaSaida({
+          pendentes, timerAgendado, emVoo: ocupadoSalvamento(`produto:${editId}`),
+        });
+        if (gravar && autoSaveRef.current) autoSaveRef.current();
         // Tour 19 (rodada 20): a gravação de saída (ou a que já estava em voo)
         // termina com a Home/lista já na tela, que releram o valor antigo.
         // Quando a fila do produto esvazia, avisa para relerem.
-        if (gravando || ocupadoSalvamento(`produto:${editId}`)) {
+        if (avisar) {
           aguardarSalvamento(`produto:${editId}`)
             .then(() => import('../utils/dataSync'))
             .then(({ notifyDataChanged }) => notifyDataChanged('produtos'))
@@ -944,7 +962,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     if (v <= 0) return;
     // Mantém formato com vírgula (padrão pt-BR do form)
     const str = v.toFixed(2).replace('.', ',');
-    setForm(p => ({ ...p, preco_venda: str }));
+    mudarCampo('preco_venda', str);
     setErrors(p => ({ ...p, preco_venda: undefined }));
     setAiVisible(false);
   }
@@ -1226,6 +1244,15 @@ export default function ProdutoFormScreen({ route, navigation }) {
         params
       );
       if (chave != null) baseAutosaveRef.current = chave;
+      // Tour 20 (rodada 21): o preço/nome gravados também avisam a Home e as
+      // listas (antes só a composição avisava; saída rápida com preço novo
+      // deixava a Home no valor antigo).
+      try {
+        const { clearQueryCache } = await import('../database/supabaseDb');
+        clearQueryCache?.();
+        const { notifyDataChanged } = await import('../utils/dataSync');
+        notifyDataChanged('produtos');
+      } catch (_) {}
       setSaveStatus('saved');
     } catch (e) {
       // P1: feedback explícito (SaveStatus já tem ícone x-circle "Erro ao salvar")
@@ -1469,12 +1496,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
             Os números do custo ficam em "Ver detalhes do custo" (celular) ou na
             coluna da direita (computador). */}
         <Card>
-          <InputField label="Nome do produto *" value={form.nome} onChangeText={(v) => { setForm(p => ({ ...p, nome: v })); setErrors(p => ({ ...p, nome: undefined })); }} placeholder="Ex: Bolo de cenoura" error={errors.nome} errorText="Informe o nome do produto" />
+          <InputField label="Nome do produto *" value={form.nome} onChangeText={(v) => { mudarCampo('nome', v); setErrors(p => ({ ...p, nome: undefined })); }} placeholder="Ex: Bolo de cenoura" error={errors.nome} errorText="Informe o nome do produto" />
 
           <InputField
             label={tipoVenda === 'kg' ? 'Preço do kg (R$)' : tipoVenda === 'litro' ? 'Preço do litro (R$)' : 'Preço de cada unidade (R$)'}
             value={form.preco_venda}
-            onChangeText={(v) => { setForm(p => ({ ...p, preco_venda: v })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
+            onChangeText={(v) => { mudarCampo('preco_venda', v); setErrors(p => ({ ...p, preco_venda: undefined })); }}
             keyboardType="decimal-pad"
             placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
             error={errors.preco_venda}
@@ -1514,7 +1541,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     Preço sugerido: {formatCurrency(precoSugerido)}.{' '}
                     <Text
                       style={styles.resultadoLink}
-                      onPress={() => { setForm(p => ({ ...p, preco_venda: formatNumberBR(precoSugerido, 2) })); setErrors(p => ({ ...p, preco_venda: undefined })); }}
+                      onPress={() => { mudarCampo('preco_venda', formatNumberBR(precoSugerido, 2)); setErrors(p => ({ ...p, preco_venda: undefined })); }}
                       accessibilityRole="button"
                     >
                       Usar este preço
@@ -1588,7 +1615,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <InputField
                 label="% de lucro só deste produto"
                 value={form.margem_lucro_produto}
-                onChangeText={(v) => setForm(p => ({ ...p, margem_lucro_produto: v }))}
+                onChangeText={(v) => mudarCampo('margem_lucro_produto', v)}
                 keyboardType="numeric"
                 placeholder={`${formatNumberBR(config.lucroDesejado * 100, 1)} (padrão)`}
                 rightLabel={
@@ -1656,7 +1683,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <InputField
               label="A receita rende (unidades)"
               value={form.rendimento_unidades}
-              onChangeText={(v) => setForm(p => ({ ...p, rendimento_unidades: v }))}
+              onChangeText={(v) => mudarCampo('rendimento_unidades', v)}
               keyboardType="decimal-pad"
               placeholder="Ex: 10"
               inputStyle={{ maxWidth: 120 }}
@@ -1665,7 +1692,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <InputField
               label={`Quanto a receita rende (${tipoVenda === 'kg' ? 'kg' : 'L'})`}
               value={form.rendimento_total}
-              onChangeText={(v) => setForm(p => ({ ...p, rendimento_total: v }))}
+              onChangeText={(v) => mudarCampo('rendimento_total', v)}
               keyboardType="decimal-pad"
               placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
               inputStyle={{ maxWidth: 120 }}
@@ -1710,7 +1737,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
                   {/* D-16: nome em cima, marca em destaque embaixo (quando houver), pra distinguir produtos parecidos */}
                   <View style={styles.colNome}>
-                    <Text style={styles.tableCell} {...NOME_DUAS_LINHAS}>{ing.mp_nome}</Text>
+                    <Text style={styles.tableCell} {...propsNome}>{ing.mp_nome}</Text>
                     {ing.mp_marca ? (
                       <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: 'italic' }} numberOfLines={1}>
                         {ing.mp_marca}
@@ -1829,7 +1856,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const unidade = pp.unidade || pr?.unidade_medida || 'g';
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, styles.colNome]} {...NOME_DUAS_LINHAS}>{pp.pr_nome || pr?.nome}</Text>
+                    <Text style={[styles.tableCell, styles.colNome]} {...propsNome}>{pp.pr_nome || pr?.nome}</Text>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
                       style={[styles.inlineQtyInput, styles.colQtd]}
@@ -1927,7 +1954,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const custo = pu * pe.quantidade_utilizada;
                 return (
                   <View key={idx} style={[styles.tableRow, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, { flex: 2.5 }]} {...NOME_DUAS_LINHAS}>{pe.em_nome || em?.nome}</Text>
+                    <Text style={[styles.tableCell, { flex: 2.5 }]} {...propsNome}>{pe.em_nome || em?.nome}</Text>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`embalagem-${pe.embalagem_id}`] = el; }}
                       style={[styles.inlineQtyInput, { flex: 1 }]}
@@ -2200,7 +2227,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 simples e o campo de dias na mesma linha do rótulo. */}
             <View style={styles.validadeLinha}>
               <Text style={styles.validadeRotulo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Validade em dias</Text>
-              <InputField value={form.validade_dias} onChangeText={(v) => setForm(p => ({ ...p, validade_dias: v }))} keyboardType="numeric" placeholder="Ex: 5" style={{ width: 96, marginBottom: 0 }} />
+              <InputField value={form.validade_dias} onChangeText={(v) => mudarCampo('validade_dias', v)} keyboardType="numeric" placeholder="Ex: 5" style={{ width: 96, marginBottom: 0 }} />
             </View>
 
             <Text style={[styles.subSectionTitle, { marginTop: spacing.sm }]}>Como conservar</Text>
@@ -2233,7 +2260,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       style={{ marginBottom: 0 }}
                       label="Temperatura"
                       value={form[`temp_${opt.key}`]}
-                      onChangeText={(v) => setForm(p => ({ ...p, [`temp_${opt.key}`]: v }))}
+                      onChangeText={(v) => mudarCampo(`temp_${opt.key}`, v)}
                       placeholder={opt.tempDefault}
                     />
                   </View>
@@ -2242,7 +2269,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       style={{ marginBottom: 0 }}
                       label="Dura quantos dias"
                       value={form[`tempo_${opt.key}`]}
-                      onChangeText={(v) => setForm(p => ({ ...p, [`tempo_${opt.key}`]: v }))}
+                      onChangeText={(v) => mudarCampo(`tempo_${opt.key}`, v)}
                       placeholder="Ex: 5 dias"
                     />
                   </View>
@@ -2252,8 +2279,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
             <View style={styles.separator} />
 
-            <InputField label="Modo de preparo" value={form.modo_preparo} onChangeText={(v) => setForm(p => ({ ...p, modo_preparo: v }))} multiline numberOfLines={4} placeholder="Descreva os passos..." />
-            <InputField label="Observações" value={form.observacoes} onChangeText={(v) => setForm(p => ({ ...p, observacoes: v }))} multiline numberOfLines={3} />
+            <InputField label="Modo de preparo" value={form.modo_preparo} onChangeText={(v) => mudarCampo('modo_preparo', v)} multiline numberOfLines={4} placeholder="Descreva os passos..." />
+            <InputField label="Observações" value={form.observacoes} onChangeText={(v) => mudarCampo('observacoes', v)} multiline numberOfLines={3} />
           </Card>
         )}
 

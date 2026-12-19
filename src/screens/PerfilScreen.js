@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet, TextInput, Keyboard, Pressable, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { View, Text, ScrollView, StyleSheet, TextInput, Keyboard, Pressable, TouchableOpacity, Image, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
@@ -174,8 +174,7 @@ function NegocioSetup({ navigation }) {
           <Text style={setupStyles.sub}>O nome aparece no app e nas fichas que você compartilhar.</Text>
           <View style={setupStyles.cartao}>
             {campo('Nome do negócio', false, (
-              <TextInput
-                style={setupStyles.input}
+              <CampoSetup
                 value={nome}
                 onChangeText={setNome}
                 placeholder="Ex.: Doces da Maria"
@@ -187,8 +186,7 @@ function NegocioSetup({ navigation }) {
               />
             ))}
             {campo('Seu nome', true, (
-              <TextInput
-                style={setupStyles.input}
+              <CampoSetup
                 value={dono}
                 onChangeText={setDono}
                 placeholder="Ex.: Maria"
@@ -199,8 +197,8 @@ function NegocioSetup({ navigation }) {
               />
             ))}
             {campo('WhatsApp', true, (
-              <TextInput
-                style={[setupStyles.input, telInvalido && { borderColor: colors.error }]}
+              <CampoSetup
+                erro={telInvalido}
                 value={tel}
                 onChangeText={(v) => setTel(formatarTelefoneBR(v))}
                 placeholder="(00) 00000-0000"
@@ -212,8 +210,7 @@ function NegocioSetup({ navigation }) {
             ))}
             {telInvalido ? <Text style={setupStyles.erroCampo}>Confira o número: DDD e mais 8 ou 9 dígitos.</Text> : null}
             {campo('Cidade e estado', true, (
-              <TextInput
-                style={setupStyles.input}
+              <CampoSetup
                 value={cidade}
                 onChangeText={setCidade}
                 placeholder="Ex.: Recife, PE"
@@ -906,6 +903,26 @@ const styles = StyleSheet.create({
 });
 
 // Rodada 6: tela "Seu negócio" do primeiro acesso, no tamanho compacto (regra nº 1).
+// Tour 20 (rodada 21): "Seu negócio" sem borda de foco. Mesmo destaque dos
+// campos da Entrada (borda verde só no campo em foco; sai quando o teclado
+// fecha pelo voltar do Android, que não tira o foco).
+function CampoSetup({ erro = false, onFocus, onBlur, ...rest }) {
+  const [foco, setFoco] = useState(false);
+  useEffect(() => {
+    if (!foco || Platform.OS === 'web') return undefined;
+    const sub = Keyboard.addListener('keyboardDidHide', () => setFoco(false));
+    return () => { try { sub.remove(); } catch (_) {} };
+  }, [foco]);
+  return (
+    <TextInput
+      {...rest}
+      style={[setupStyles.input, foco && setupStyles.inputFoco, erro && { borderColor: colors.error }]}
+      onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
+      onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
+    />
+  );
+}
+
 const setupStyles = StyleSheet.create({
   conteudo: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, maxWidth: 520, width: '100%', alignSelf: 'center' },
   titulo: { fontSize: compact.screenTitle, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text },
@@ -919,6 +936,8 @@ const setupStyles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 8, fontSize: compact.inputFont, fontFamily: fontFamily.regular,
     color: colors.text, backgroundColor: colors.inputBg || '#fff',
   },
+  // Mesma cor do campo em foco da Entrada (EntradaScreen s.campoFoco).
+  inputFoco: { borderColor: '#00c9a7' },
   erroCampo: { fontSize: 12, lineHeight: 16, color: colors.error, marginTop: -4 },
   erro: { fontSize: 13, lineHeight: 18, color: colors.error, marginTop: 12 },
   rodape: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },

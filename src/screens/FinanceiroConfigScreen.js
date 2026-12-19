@@ -41,6 +41,8 @@ import { normTexto } from '../utils/montarReceita';
 import { montarContasDoMes, montarOutrosCustosPorVenda, pareceTaxaDelivery } from '../utils/contasDoMes';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { validarValorCusto } from '../utils/validarCusto';
+import { useAuth } from '../contexts/AuthContext';
+import { CHAVE_CACHE_FINANCEIRO, serializarCacheFinanceiro, lerCacheFinanceiro } from '../utils/cacheTelas';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 // Só para PERCENTUAIS (margem, custos por venda).
@@ -121,6 +123,12 @@ export default function FinanceiroConfigScreen() {
   // leitura (sem internet) não pode virar "conta nova" (tudo "Falta preencher"
   // com "Salvo automaticamente"): mostra o aviso e o esqueleto, e nada grava.
   const [carregado, setCarregado] = useState(false);
+  // Tour 20 (rodada 21): últimos números desta conta guardados no aparelho
+  // (app reaberto sem internet mostrava o esqueleto em vez deles).
+  const { user: usuarioAtual } = useAuth() || {};
+  const uidRef = useRef(usuarioAtual?.id || null);
+  uidRef.current = usuarioAtual?.id || null;
+  const carregadoRef = useRef(false);
   // Avisos de valor suspeito (auditoria 12/2026): chaves que a pessoa marcou
   // "Está certo" (persistidas no aparelho). null = ainda lendo (não avisa).
   const [suspeitosOk, setSuspeitosOk] = useState(null);
@@ -345,7 +353,7 @@ export default function FinanceiroConfigScreen() {
     // Tour 13 (Q07): qualquer leitura com erro → mantém o último estado
     // conhecido (não troca listas por `[]` de erro) e não semeia nada.
     if ([configs, fixas, variaveis, fatRaw].some(isDbErrorResult)) {
-      if (seq === statusSeqRef.current) setLoadError(true);
+      if (seq === statusSeqRef.current) { setLoadError(true); await usarCacheFinanceiro(seq); }
       return null;
     }
     {
@@ -429,6 +437,14 @@ export default function FinanceiroConfigScreen() {
     publicarStatusFinanceiro(status);
     setFinStatus(status);
     setCarregado(true);
+    carregadoRef.current = true;
+    {
+      const raw = uidRef.current ? serializarCacheFinanceiro(uidRef.current, {
+        config: config || null, configs: config ? [config] : [], fixas, variaveis, fat,
+        segmento: perfilRows?.[0]?.segmento || '', ajustes: ajustes ?? null,
+      }) : null;
+      if (raw) AsyncStorage.setItem(CHAVE_CACHE_FINANCEIRO, raw).catch(() => {});
+    }
     if (completoAntesRef.current === false && status?.completo) setMostrarCompleto(true);
     completoAntesRef.current = !!status?.completo;
     // Rodada 5 (I08): a tela SEMPRE abre na lista de seções (o Financeiro novo),
@@ -439,8 +455,55 @@ export default function FinanceiroConfigScreen() {
     } catch (e) {
       setLoadError(true);
       if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.loadData]', e);
+      if (seq === statusSeqRef.current) await usarCacheFinanceiro(seq);
       return null;
     }
+  }
+
+  // Tour 20 (rodada 21): mesmas telas/estados de uma carga boa, a partir das
+  // linhas guardadas desta conta. Só quando nada carregou nesta abertura; não
+  // grava nada nem publica o status (o aviso "Mostrando os últimos números
+  // carregados" fica por cima).
+  async function usarCacheFinanceiro(seq) {
+    if (carregadoRef.current || !uidRef.current) return;
+    let p = null;
+    try { p = lerCacheFinanceiro(await AsyncStorage.getItem(CHAVE_CACHE_FINANCEIRO), uidRef.current); } catch (_) { p = null; }
+    if (!p || carregadoRef.current || seq !== statusSeqRef.current) return;
+    aplicarLinhasFinanceiro(p);
+    setCarregado(true);
+  }
+
+  function aplicarLinhasFinanceiro({ config, fixas, variaveis, fat, segmento, ajustes, configs }) {
+    const fe = financeiroParaEstado({ despesasFixas: fixas, despesasVariaveis: variaveis, faturamentoMensal: fat, configuracao: configs || (config ? [config] : []) });
+    setFinEstado(fe);
+    setPartes(partesConferidas(ajustes, fe));
+    setSegmentoUsuario(segmento || '');
+    if (config) {
+      setConfigId(config.id);
+      const lucro = config.lucro_desejado;
+      if (lucro && lucro > 0) setLucroDesejado(formatNumberBR(lucro * 100, 1));
+      setMargemSeguranca(formatNumberBR((config.margem_seguranca || 0) * 100, 1));
+      setVendasBalcao(config.vendas_mes_balcao > 0 ? String(config.vendas_mes_balcao) : '');
+      setVendasDelivery(config.vendas_mes_delivery > 0 ? String(config.vendas_mes_delivery) : '');
+    }
+    setDespesasFixas(fixas);
+    setDespesasVariaveis(variaveis);
+    setFaturamento(fat);
+    const filledMonths = fat.filter(f => f.valor > 0);
+    const uniqueValues = new Set(filledMonths.map(f => f.valor));
+    if (filledMonths.length > 1 && uniqueValues.size > 1) setFaturamentoMode('mensal');
+    if (filledMonths.length > 0) {
+      const avg = filledMonths.reduce((a, f) => a + f.valor, 0) / filledMonths.length;
+      setFaturamentoMedioInput(String(avg).replace('.', ','));
+    }
+    const status = montarStatusFinanceiro({
+      lucroOk: config != null && Number(config.lucro_desejado) > 0,
+      faturamentoOk: fat.some((f) => Number(f?.valor) > 0),
+      fixasOk: fixas.length > 0,
+      variaveisOk: variaveis.length > 0,
+    });
+    setFinStatus(status);
+    return status;
   }
 
   // Save ÚNICO da margem de lucro — usado pelo formulário completo (modal) e pelo

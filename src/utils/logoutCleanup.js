@@ -35,6 +35,9 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   'home_ultima_carga_v1',
   // Tour 18 (rodada 19): última lista de Produtos boa (cache offline, por conta).
   'produtos_ultima_carga_v1',
+  // Tour 20 (rodada 21): Atualizar preços e Financeiro (cache offline, por conta).
+  'precos_ultima_carga_v1',
+  'financeiro_ultima_carga_v1',
 ]);
 
 /**

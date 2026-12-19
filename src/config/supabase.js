@@ -4,7 +4,8 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { captureRecoveryIntent } from '../utils/recoveryFlag';
 import { parseAuthLink } from '../utils/authLink';
-import { startAuthLinkProcessing } from '../services/authLinkHandler';
+import { startAuthLinkProcessing, registrarLinkInicialNativo } from '../services/authLinkHandler';
+import { linkCriaSessaoNoApp, comPrazo } from '../utils/linkInicial';
 import { criarFetchComPrazo } from '../utils/fetchComPrazo';
 
 // ANTES de criar o client: o `detectSessionInUrl` consome e apaga o fragmento
@@ -70,6 +71,16 @@ if (Platform.OS !== 'web' && process.env.EXPO_PUBLIC_TEST_LINK_LOGIN === '1') {
       supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: 'magiclink' }).catch(() => {});
     }
   };
-  Linking.getInitialURL().then(entrarPeloLink).catch(() => {});
+  // Tour 20 (rodada 21): o link com que o app ABRIU é esperado antes de
+  // mostrar a sessão guardada (senão a Home da conta anterior piscava).
+  registrarLinkInicialNativo(comPrazo(
+    Linking.getInitialURL()
+      .then((url) => {
+        if (!linkCriaSessaoNoApp(url)) return null;
+        const link = parseAuthLink(String(url));
+        return supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: 'magiclink' }).catch(() => null);
+      })
+      .catch(() => null),
+  ));
   Linking.addEventListener('url', (e) => entrarPeloLink(e?.url));
 }

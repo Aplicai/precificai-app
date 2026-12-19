@@ -24,6 +24,7 @@ import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { deveAbrirEntradaNaHome } from '../utils/initialRoute';
 import { acaoDaConferenciaEntrada, podeRodarCargaDeFundo } from '../utils/perfilSetup';
 import { nomeNegocioSessao, guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
+import { dadoEhDaContaAtual } from '../utils/linkInicial';
 import { rowsOrThrow, countOrThrow, isErrorResult } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
@@ -38,8 +39,8 @@ import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
 import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
-import { subscribeDataChanged } from '../utils/dataSync';
-import { homeRecarregaAoMudar } from '../utils/recargaHome';
+import { subscribeDataChanged, notifyDataChanged } from '../utils/dataSync';
+import { homeRecarregaAoMudar, releJornadaAoReconectar } from '../utils/recargaHome';
 import { StatusBarDaTela } from '../components/TelaSemCabecalho';
 
 const GAP = spacing.sm;
@@ -315,8 +316,11 @@ export default function HomeScreen({ navigation }) {
   const [nomeNegocio, setNomeNegocio] = useState(() => nomeNegocioSessao(user?.id));
   useEffect(() => {
     if (nomeNegocioRef.current) return;
+    const dono = userIdRef.current;
     AsyncStorage.getItem(CHAVE_CACHE_HOME).then((raw) => {
-      const p = lerCacheHome(raw, userIdRef.current);
+      // Tour 20 (rodada 21): só com a conta logada ainda igual à dona do cache.
+      if (!dadoEhDaContaAtual(dono, userIdRef.current)) return;
+      const p = lerCacheHome(raw, dono);
       if (p && p.nomeNegocio) setNomeNegocio((atual) => atual || p.nomeNegocio);
     }).catch(() => {});
   }, []);
@@ -331,13 +335,15 @@ export default function HomeScreen({ navigation }) {
   });
   useFocusEffect(useCallback(() => {
     let vivo = true;
+    const dono = userIdRef.current;
     (async () => {
       try {
         const db = await getDatabase();
         // Mesma leitura da Jornada (missoesDerivadas): as duas viram uma ida ao servidor.
         const rows = await db.getAllAsync('SELECT nome_negocio, telefone FROM perfil LIMIT 1');
         // Tour 12 (H10i): leitura com erro não apaga o nome que já estava na tela.
-        if (vivo && Array.isArray(rows) && !isErrorResult(rows)) {
+        // Tour 20 (rodada 21): leitura de outra conta (troca no meio) não vale.
+        if (vivo && dadoEhDaContaAtual(dono, userIdRef.current) && Array.isArray(rows) && !isErrorResult(rows)) {
           const nome = (rows[0]?.nome_negocio || '').trim();
           setNomeNegocio(nome);
           nomeNegocioRef.current = nome;
@@ -369,6 +375,18 @@ export default function HomeScreen({ navigation }) {
     });
     return () => { if (t) clearTimeout(t); sair(); };
   }, [navigation]);
+  // Tour 20 (rodada 21): voltou a conexão com a Home na tela → relê a Jornada
+  // ("Seu próximo passo" sumia até a próxima visita).
+  const semConexaoAntesRef = useRef(semConexao);
+  useEffect(() => {
+    const antes = semConexaoAntesRef.current;
+    semConexaoAntesRef.current = semConexao;
+    let focada = false;
+    try { focada = navigation.isFocused ? navigation.isFocused() : false; } catch (_) { focada = false; }
+    if (releJornadaAoReconectar({ semConexaoAntes: antes, semConexaoAgora: semConexao, focada })) {
+      try { notifyDataChanged('jornada_missoes'); } catch (_) {}
+    }
+  }, [semConexao]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!semConexao) return undefined;
     const tentar = () => { try { loadAllRef.current && loadAllRef.current(); } catch (_) {} };
