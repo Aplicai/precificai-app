@@ -95,15 +95,16 @@ const PEDIDO = [
   'Liste os produtos à venda, na ordem em que aparecem. Para cada um:',
   '"nome": o nome do produto como está no cardápio, sem o preço;',
   '"tamanho": tamanho, peso, volume ou porção, se houver (ex.: "fatia", "500 ml", "cento", "P", "G", "broto", "8 pedaços"), senão null;',
-  '"preco": o preço em reais como número (ex.: 12.5), ou null se não tiver preço;',
+  '"preco": o preço em reais como número (ex.: 12.5). Sempre que houver um valor em dinheiro junto do item (na mesma linha, logo abaixo, à direita, depois de pontilhado, ou no título da seção quando todos os itens da seção têm o mesmo preço), use esse valor; "R$", "," e "." fazem parte do preço (ex.: "37,90" = 37.9). Só use null se realmente não houver nenhum número de preço perto do item;',
   '"categoria": a seção do cardápio (ex.: "Bolos", "Bebidas"); se o cardápio não tiver títulos de seção (cardápio só de fotos), dê uma categoria simples pelo tipo de prato (ex.: "Pratos", "Porções", "Sobremesas", "Bebidas"), nunca a mesma para tudo quando os pratos são de tipos diferentes;',
   '"descricao": o que o cardápio diz que vai no produto (ex.: "picanha, linguiça, mandioca e farofa"), curto, ou null;',
-  '"tipo": "produto" para o que é vendido ao cliente;',
+  '"tipo": "produto" para o que é vendido ao cliente (todo item com preço é "produto");',
   '"base" para uma receita que a casa faz e usa dentro dos produtos (pão da casa, massa de pizza, molho artesanal, massa de pastel, recheio, calda);',
   '"ingrediente" para algo que se compra pronto e vai dentro dos produtos (pão de forma, queijo, refrigerante para drinks, bacon).',
-  'Além dos produtos, SEMPRE liste também como itens separados as receitas base e os ingredientes principais que aparecem nas descrições ou nas fotos e que a casa provavelmente faz ou compra (ex.: "Pão australiano", "Molho especial", "Massa de pizza", "Farofa da casa"), sem preço e com "tipo" "base" ou "ingrediente". Mesmo num cardápio só de fotos, olhe o que aparece nos pratos.',
-  '"duvida": quando não der para saber se a casa faz ou compra pronto, escreva uma pergunta curta e simples para a dona do negócio (ex.: "Você faz o pão ou compra pronto?"), e em "tipo" diga o mais provável. Se tiver certeza, null. Em quase todo cardápio existe pelo menos um item assim (pão, massa, molho, recheio): pergunte.',
+  'Além dos produtos, liste também, UMA VEZ cada, como itens separados, os componentes principais que vários produtos usam e que a casa pode fazer ou comprar (ex.: "Pão de hambúrguer" para os lanches, "Massa de pizza" para as pizzas, "Molho especial", "Farofa da casa"), sem preço, com "tipo" "base" ou "ingrediente" e com nome no singular e genérico (nunca "Pão do Arena Burguer"). Mesmo num cardápio só de fotos, olhe o que aparece nos pratos.',
+  '"duvida": só nesses itens de componente (base ou ingrediente), quando não der para saber se a casa faz ou compra pronto, escreva UMA pergunta curta no formato "Você faz o pão de hambúrguer aqui ou compra pronto?", e em "tipo" diga o mais provável. NUNCA ponha pergunta num produto vendido (o lanche, a pizza, a porção): a pergunta sobre o pão ou a massa vai no item do componente, uma vez só, e não repetida em cada produto. Produto vendido tem "duvida" null.',
   'Se o mesmo produto tem vários tamanhos com preços diferentes, faça um item para cada tamanho.',
+  'Seja consistente: o mesmo cardápio deve sempre dar a mesma lista. Siga a ordem do cardápio, de cima para baixo e da esquerda para a direita, e não pule itens.',
   'Ignore taxa de entrega, formas de pagamento, horários, endereço, telefone, WhatsApp, redes sociais, site,',
   'CPF, CNPJ e nomes de pessoas. Não invente itens nem preços. No máximo 80 itens.',
   'Em "nicho", o ramo principal do negócio: confeitaria (doces e bolos), salgados, marmitas (refeições),',
@@ -118,7 +119,9 @@ async function chamarGemini(arq: { base64: string; mime: string }, chave: string
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ inline_data: { mime_type: arq.mime, data: arq.base64 } }, { text: PEDIDO }] }],
-      generationConfig: { temperature: 0.1, responseMimeType: 'application/json', responseSchema: SCHEMA },
+      // temperature 0 + seed fixo (tour 11, C07): a mesma leitura do mesmo PDF
+      // dava 34 itens/0 perguntas/3 preços numa vez e 38/14/0 na outra.
+      generationConfig: { temperature: 0, topP: 1, seed: 20261218, responseMimeType: 'application/json', responseSchema: SCHEMA },
     }),
   });
 }

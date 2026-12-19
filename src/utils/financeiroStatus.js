@@ -66,8 +66,14 @@ export function assinarStatusFinanceiro(fn) {
   return () => { assinantesStatus.delete(fn); };
 }
 
+// Tour 11 (velocidade): último status publicado (de qualquer fonte) e quando.
+let _recente = null;
+let _recenteEm = 0;
+
 export function publicarStatusFinanceiro(status) {
   if (!status?.etapas) return;
+  _recente = status;
+  _recenteEm = Date.now();
   for (const fn of [...assinantesStatus]) {
     try { fn(status); } catch { /* um assinante quebrado não derruba os outros */ }
   }
@@ -113,4 +119,15 @@ export async function getFinanceiroStatus() {
   // Leitura antiga que terminou depois de uma mais nova: devolve o status
   // mais recente (senão quem chama reacenderia o aviso com dado velho).
   return _ultimoStatus || status;
+}
+
+/**
+ * Tour 11 (velocidade): para banners e troca de aba. Se algum status foi
+ * publicado há menos de `maxIdadeMs` (a Home publica a cada carga, o
+ * Financeiro a cada salvar), usa esse; senão lê (4 idas ao servidor que
+ * disputavam a rede com a carga da tela que acabou de abrir).
+ */
+export function getFinanceiroStatusRecente(maxIdadeMs = 5000) {
+  if (_recente && Date.now() - _recenteEm < maxIdadeMs) return Promise.resolve(_recente);
+  return getFinanceiroStatus();
 }

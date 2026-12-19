@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
-import { getFinanceiroStatus, textoPendenciaFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import { getFinanceiroStatusRecente, textoPendenciaFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getDatabase } from '../database/database';
 import { countOrThrow } from '../database/dbResult';
 
@@ -62,7 +62,7 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
   useEffect(() => assinarStatusFinanceiro(aplicar), [aplicar]);
 
   useFocusEffect(useCallback(() => {
-    getFinanceiroStatus().then(aplicar).catch(() => {});
+    getFinanceiroStatusRecente().then(aplicar).catch(() => {});
     let cancelado = false;
     AsyncStorage.getItem(DISMISS_KEY)
       .then((ate) => {

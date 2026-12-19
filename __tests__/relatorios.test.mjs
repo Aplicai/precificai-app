@@ -223,3 +223,49 @@ test('rankingCustoNasReceitas: leite condensado na frente do cravo caro', () => 
   perto(r[0].custoNasReceitas, 0.395 * 18.99);
   perto(r[0].parte + r[1].parte, 1);
 });
+
+// F09 (tour 11): peso pelo uso real nos produtos (inclusive via receita base usada).
+import { rankingCustoNosProdutos } from '../src/utils/relatorios.js';
+test('rankingCustoNosProdutos: ingrediente só de receita base não usada fica fora; via base usada entra', () => {
+  const insumos = [
+    { id: 1, nome: 'Leite condensado', preco_por_kg: 18.99, unidade_medida: 'g' },
+    { id: 2, nome: 'Chocolate em pó 50%', preco_por_kg: 40, unidade_medida: 'g' },
+    { id: 3, nome: 'Creme de leite', preco_por_kg: 20, unidade_medida: 'g' },
+    { id: 4, nome: 'Cacau em pó 100%', preco_por_kg: 90, unidade_medida: 'g' },
+    { id: 5, nome: 'Coco ralado', preco_por_kg: 30, unidade_medida: 'g' },
+    { id: 6, nome: 'Manteiga', preco_por_kg: 50, unidade_medida: 'g' },
+  ];
+  const produtos = [
+    { id: 10, nome: 'Brigadeiro', unidade_rendimento: 'por_unidade', rendimento_unidades: 30 },
+    { id: 11, nome: 'Beijinho', unidade_rendimento: 'por_unidade', rendimento_unidades: 30 },
+  ];
+  const produtoIngredientes = [
+    { produto_id: 10, materia_prima_id: 1, quantidade_utilizada: 395 },
+    { produto_id: 10, materia_prima_id: 2, quantidade_utilizada: 50 },
+    { produto_id: 11, materia_prima_id: 1, quantidade_utilizada: 395 },
+    { produto_id: 11, materia_prima_id: 5, quantidade_utilizada: 50 },
+  ];
+  // Receita base "Massa de brigadeiro" (id 20) não usada; "Base manteiga" (21) usada no Beijinho.
+  const preparos = [{ id: 20, custo_por_kg: 30 }, { id: 21, custo_por_kg: 50 }];
+  const preparoIngredientes = [
+    { preparo_id: 20, materia_prima_id: 3, quantidade_utilizada: 200 },
+    { preparo_id: 20, materia_prima_id: 4, quantidade_utilizada: 100 },
+    { preparo_id: 21, materia_prima_id: 6, quantidade_utilizada: 100 },
+  ];
+  const produtoPreparos = [{ produto_id: 11, preparo_id: 21, quantidade_utilizada: 20, unidade_medida: 'g' }];
+  const r = rankingCustoNosProdutos({ insumos, produtos, produtoIngredientes, produtoPreparos, preparos, preparoIngredientes });
+  const ids = r.map((i) => i.id);
+  assert.ok(!ids.includes(3) && !ids.includes(4), 'creme de leite e cacau só estão na base não usada');
+  assert.ok(ids.includes(2), 'chocolate em pó do brigadeiro entra');
+  assert.ok(ids.includes(6), 'manteiga entra via receita base usada');
+  assert.equal(ids[0], 1);
+  perto(r.reduce((a, i) => a + i.parte, 0), 1);
+  // Com vendas: pondera pelo mês mais recente (só Brigadeiro vendeu em dezembro).
+  const v = rankingCustoNosProdutos({
+    insumos, produtos, produtoIngredientes, produtoPreparos, preparos, preparoIngredientes,
+    vendas: [{ produto_id: 10, data: '2026-11', quantidade: 120 }, { produto_id: 11, data: '2026-10', quantidade: 80 }],
+  });
+  assert.deepEqual(v.map((i) => i.id), [1, 2]);
+  // Sem nenhum produto usando: ranking antigo (todas as receitas).
+  assert.ok(rankingCustoNosProdutos({ insumos, preparoIngredientes }).length > 0);
+});

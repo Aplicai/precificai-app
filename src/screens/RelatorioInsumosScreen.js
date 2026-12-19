@@ -20,7 +20,7 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, formatPercentBR } from '../utils/calculations';
 import { isMarcaEstimada, formatInsumoNome } from '../utils/insumoDisplay';
-import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCustoNasReceitas, variacoesDePreco } from '../utils/relatorios';
+import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCustoNosProdutos, variacoesDePreco } from '../utils/relatorios';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
@@ -99,7 +99,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
   const [insumos, setInsumos] = useState([]);
   const [categoriaStats, setCategoriaStats] = useState([]);
   const [historico, setHistorico] = useState([]);
-  const [usos, setUsos] = useState([]);
+  const [usos, setUsos] = useState(null);
 
   // Sessão 28.42: dedup — guarda timestamp do último carregar() pra evitar
   // re-fetch redundante. Antes useFocusEffect + addListener('focus') +
@@ -163,15 +163,21 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
       ]);
       setInsumos(mps || []);
 
-      // #9: quanto cada ingrediente pesa nas receitas (produtos + receitas base).
+      // #9 / F09 (tour 11): quanto cada ingrediente pesa nos PRODUTOS (direto
+      // e via receita base usada), pelas vendas quando houver.
       try {
-        const [pi, pri] = await Promise.all([
-          db.getAllAsync('SELECT materia_prima_id, quantidade_utilizada FROM produto_ingredientes'),
-          db.getAllAsync('SELECT materia_prima_id, quantidade_utilizada FROM preparo_ingredientes'),
+        const lerTudo = (sql) => db.getAllAsync(sql).then((r) => (Array.isArray(r) ? r : [])).catch(() => []);
+        const [produtos, produtoIngredientes, produtoPreparos, preparos, preparoIngredientes, vendas] = await Promise.all([
+          lerTudo('SELECT * FROM produtos'),
+          lerTudo('SELECT produto_id, materia_prima_id, quantidade_utilizada FROM produto_ingredientes'),
+          lerTudo('SELECT * FROM produto_preparos'),
+          lerTudo('SELECT id, custo_por_kg FROM preparos'),
+          lerTudo('SELECT preparo_id, materia_prima_id, quantidade_utilizada FROM preparo_ingredientes'),
+          lerTudo('SELECT produto_id, data, quantidade FROM vendas'),
         ]);
-        setUsos([...(Array.isArray(pi) ? pi : []), ...(Array.isArray(pri) ? pri : [])]);
+        setUsos({ produtos, produtoIngredientes, produtoPreparos, preparos, preparoIngredientes, vendas });
       } catch (e) {
-        setUsos([]);
+        setUsos(null);
       }
 
       // Stats por categoria (sem itens do kit; categoria sem nenhum item com
@@ -231,7 +237,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
     const variacoes = variacoesDePreco(insumos, historico, { ignorar: ehKitOnly });
 
     // #9: os que mais pesam no custo das receitas (não o maior R$/kg).
-    const top5Caros = rankingCustoNasReceitas(insumos, usos).slice(0, 5);
+    const top5Caros = rankingCustoNosProdutos({ insumos, ...(usos || {}) }).slice(0, 5);
     const top5Baratos = [...comPreco]
       .sort((a, b) => safe(a.preco_por_kg) - safe(b.preco_por_kg))
       .slice(0, 5);

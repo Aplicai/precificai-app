@@ -31,7 +31,7 @@ export const RESUMO_PRIVACIDADE = [
   // Google Gemini...) continuam listados na política completa (public/privacy).
   { icon: 'cpu', texto: 'Quando você usa a IA para montar uma receita ou ler um cardápio, uma nota de compra ou suas vendas, a foto ou o arquivo é usado só para essa leitura; não guardamos as fotos nem os arquivos que você envia.' },
   { icon: 'target', texto: 'No site, com o seu aceite no aviso de cookies, a Meta mede nossos anúncios e mostra anúncios do Precificaí a quem já nos visitou.' },
-  { icon: 'mail', texto: `Podemos usar seu e-mail, embaralhado, para anúncios do Precificaí no Facebook e Instagram. Para não participar, escreva para ${EMPRESA.email} com o assunto "Não usar meu e-mail em anúncios".` },
+  { icon: 'mail', texto: `Podemos usar seu e-mail, embaralhado, para anúncios do Precificaí no Facebook e Instagram. Para não participar, escreva para ${EMPRESA.email} com o assunto “Não usar meu e-mail em anúncios”.` },
   { icon: 'user-check', texto: 'Você pode pedir a qualquer momento acesso, correção ou exclusão dos seus dados pelo mesmo e-mail.' },
 ];
 

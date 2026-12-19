@@ -11,7 +11,7 @@ import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPerc
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { categoriaFixa } from '../utils/onboardingV2';
 import { saudacaoHome } from '../utils/saudacao';
-import { getFinanceiroStatus, montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import { montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
 import { mostrarInicioSimples, CHAVE_PAINEL_ESCOLHIDO } from '../utils/escadaPrecos';
@@ -209,8 +209,9 @@ export default function HomeScreen({ navigation }) {
   const syncPreparosFeitoRef = useRef(false);
 
   useFocusEffect(useCallback(() => {
-    // 4 COUNTs rápidos: publica o status (assinatura acima) antes do loadAll.
-    getFinanceiroStatus().catch(() => {});
+    // Tour 11 (velocidade): sem o getFinanceiroStatus aqui — eram 4 leituras
+    // a mais disputando a rede com a carga da Home, e o loadAll já calcula e
+    // publica o mesmo status (publicarStatusFinanceiro) com as linhas que lê.
     const primeiraCarga = loadAll();
     if (!syncPreparosFeitoRef.current) {
       syncPreparosFeitoRef.current = true;
@@ -870,7 +871,7 @@ export default function HomeScreen({ navigation }) {
   // sentido sem produto (cadastrar produto, ingredientes, contas do mês).
   const atalhosSemProduto = [
     { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
-    { label: 'Ingredientes', a11y: 'Ingredientes', icon: 'package', onPress: () => nav('Insumos') },
+    { label: 'Ingredientes', a11y: 'Ingredientes', icon: 'apple', onPress: () => nav('Insumos') },
     { label: 'Financeiro', a11y: 'Financeiro: contas do mês', icon: 'dollar-sign', onPress: () => nav('Financeiro') },
   ];
   const atalhos = (
@@ -928,16 +929,17 @@ export default function HomeScreen({ navigation }) {
         ) : null}
         {/* Rodada 4: o sino fica sempre no mesmo lugar, num círculo; o número
             só aparece quando há pendência. */}
-        {!loading ? (
-          <TouchableOpacity onPress={() => setShowNotif(true)} style={[styles.headerIconBtn, styles.headerIconCirculo]} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={alertas.length > 0 ? `Pendências: ${alertas.length}` : 'Pendências: nenhuma'}>
-            <Icon name="bell" size={18} color={colors.primary} duotone={false} />
-            {alertas.length > 0 ? (
-              <View style={[styles.bellBadge, { borderColor: colors.background }]}>
-                <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        ) : null}
+        {/* Tour 11 (C20): o sino existe desde o 1º quadro (antes só depois de
+            carregar — e o toque nesse lugar caía no nome do negócio, abrindo o
+            Perfil). Enquanto carrega, fica apagado e ignora o toque. */}
+        <TouchableOpacity onPress={loading ? undefined : () => setShowNotif(true)} disabled={loading} style={[styles.headerIconBtn, styles.headerIconCirculo, loading && { opacity: 0.45 }]} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ disabled: loading }} accessibilityLabel={loading ? 'Pendências: carregando' : (alertas.length > 0 ? `Pendências: ${alertas.length}` : 'Pendências: nenhuma')}>
+          <Icon name="bell" size={18} color={colors.primary} duotone={false} />
+          {!loading && alertas.length > 0 ? (
+            <View style={[styles.bellBadge, { borderColor: colors.background }]}>
+              <Text style={styles.bellBadgeText}>{alertas.length > 9 ? '9+' : alertas.length}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
       </View>
     </View>
   ) : null;

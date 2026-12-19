@@ -153,8 +153,50 @@ test('Tour 8 (H35): resumo conta "Acompanhar" igual à lista (não "Repensar")',
   assert.equal(classeExibidaBCG(beij), ACOMPANHAR);
   const c = contarClassesBCG(items);
   assert.equal(c['Abacaxi'], 0);
-  assert.equal(c[ACOMPANHAR], 1);
+  // Tour 11 (H33): 2 vendidos com a margem praticamente igual → os dois "Acompanhar".
+  assert.equal(c[ACOMPANHAR], 2);
   assert.equal(c[SEM_VENDAS], 1);
   // soma do resumo = itens com preço
   assert.equal(Object.values(c).reduce((a, n) => a + n, 0), 3);
+});
+
+// ── Tour 11 (H33/H33c): Brigadeiro (mais vendido, sobra mais) não é "Mina de ouro" ──
+test('Tour 11 (H33): Brigadeiro 120/0,49 e Beijinho 80/0,40 com combo sem venda → ambos Acompanhar', () => {
+  const brig = { nome: 'Brigadeiro', precoVenda: 0.62, custoUnitario: 0.13, margemPerc: 79.1, qtdVendida: 120 };
+  const beij = { nome: 'Beijinho', precoVenda: 0.51, custoUnitario: 0.11, margemPerc: 78.9, qtdVendida: 80 };
+  // Combo sem venda com margem que caía entre os dois e invertia o eixo.
+  const kit = { nome: 'Kit Festa (Combo)', precoVenda: 9.28, margemPerc: 79.0, qtdVendida: 0, isCombo: true };
+  for (const kitM of [79.0, 79.15, 85, 60]) {
+    const items = suavizarRankingBCG(classificarMatrizBCG([brig, beij, { ...kit, margemPerc: kitM }]));
+    const b = items.find((p) => p.nome === 'Brigadeiro');
+    const j = items.find((p) => p.nome === 'Beijinho');
+    assert.notEqual(b.classificacao, 'Cavalo de Batalha', `kit ${kitM}`);
+    assert.equal(classeExibidaBCG(b), ACOMPANHAR, `kit ${kitM}`);
+    assert.equal(classeExibidaBCG(j), ACOMPANHAR, `kit ${kitM}`);
+    const c = contarClassesBCG(items);
+    assert.deepEqual([c['Estrela'], c['Cavalo de Batalha'], c['Quebra-Cabeça'], c['Abacaxi'], c[ACOMPANHAR], c[SEM_VENDAS]], [0, 0, 0, 0, 2, 1]);
+    const med = medianaMargemBCG(items);
+    const tb = explicarItemBCG(b, med);
+    assert.match(tb, /^Vendeu mais que os outros \(120 un/);
+    assert.doesNotMatch(tb, /reduzir custos|mas ingredientes/);
+    assert.match(explicarItemBCG(j, med), /^Vendeu menos que os outros \(80 un/);
+  }
+});
+
+test('Tour 11 (H33): margem igual no % inteiro conta como boa (texto e grupo concordam)', () => {
+  const items = classificarMatrizBCG([
+    { nome: 'A', precoVenda: 10, margemPerc: 79.1, qtdVendida: 120 },
+    { nome: 'B', precoVenda: 10, margemPerc: 78.9, qtdVendida: 80 },
+    { nome: 'C', precoVenda: 10, margemPerc: 60, qtdVendida: 100 },
+    { nome: 'D', precoVenda: 10, margemPerc: 90, qtdVendida: 10 },
+  ]);
+  const med = medianaMargemBCG(items); // 79,0
+  const a = items.find((p) => p.nome === 'A');
+  const b = items.find((p) => p.nome === 'B');
+  assert.equal(a.classificacao, 'Estrela');
+  assert.equal(b.classificacao, 'Quebra-Cabeça', '78,9% ≈ 79%: sobra bem (não Repensar)');
+  assert.equal(items.find((p) => p.nome === 'C').classificacao, 'Cavalo de Batalha');
+  assert.equal(nivelMargemBCG(78.9, med), 'alta');
+  // Cavalo só quando leva MAIS que a média — nunca "mas … igual à média".
+  for (const p of items) assert.doesNotMatch(explicarItemBCG(p, med), /mas ingredientes e embalagem levam \d+% do preço, igual/);
 });

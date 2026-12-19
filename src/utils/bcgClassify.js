@@ -41,13 +41,19 @@ export function classificarMatrizBCG(items) {
   const medianaVendas = itensComVenda.length > 0
     ? median(itensComVenda.map((p) => p.qtdVendida))
     : 0;
-  const medianaMargem = median(validItems.map((p) => p.margemPerc));
+  // Tour 11 (H33): a régua de margem é a dos produtos que estão sendo
+  // comparados (os que venderam). Antes o combo sem venda entrava na mediana
+  // e jogava o Brigadeiro (o que mais sobra) para "Mina de ouro".
+  const medianaMargem = medianaMargemBCG(list);
 
   return list.map((p) => {
-    const altaMargem = p.margemPerc >= medianaMargem;
+    // Tour 11 (H33): empate pela MESMA conta do texto (% arredondado). 79,1% e
+    // 78,9% são "igual à média (21%)" no texto, então contam como margem boa;
+    // antes um décimo de diferença dava "sobra pouco" e "Tente reduzir custos".
+    const altaMargem = nivelMargemBCG(p.margemPerc, medianaMargem) === 'alta';
     // Sessão 28.73 (B2): eixo de VENDAS usa `>` ESTRITO — item exatamente na
     // mediana conta como baixa venda, evitando clusters na mediana inflarem
-    // "alta venda". Margem mantém `>=` (empate conta como alta).
+    // "alta venda".
     const altaVenda = p.qtdVendida > 0 && p.qtdVendida > medianaVendas;
     let classificacao;
     if (altaMargem && altaVenda) classificacao = 'Estrela';
@@ -63,14 +69,18 @@ export function classificarMatrizBCG(items) {
 // verde por regra absoluta (>= 40%) ao lado de "a margem de 48% é baixa".
 export function medianaMargemBCG(items) {
   const validItems = (items || []).filter((p) => p.precoVenda > 0);
-  return median(validItems.map((p) => p.margemPerc));
+  // Tour 11 (H33): com 2+ produtos vendidos, a régua é só deles.
+  const comVenda = validItems.filter((p) => Number(p.qtdVendida) > 0);
+  const base = comVenda.length >= 2 ? comVenda : validItems;
+  return median(base.map((p) => p.margemPerc));
 }
 
 // 'negativa' (< 0), 'alta' (>= mediana, igual à classificação) ou 'baixa'.
+// Compara em % inteiro, igual ao texto ("levam 21%, igual à média (21%)").
 export function nivelMargemBCG(margemPerc, medianaMargem) {
   const m = Number(margemPerc);
   if (!Number.isFinite(m) || m < 0) return 'negativa';
-  return m >= medianaMargem ? 'alta' : 'baixa';
+  return Math.round(m) >= Math.round(Number(medianaMargem) || 0) ? 'alta' : 'baixa';
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -128,7 +138,12 @@ export function explicarItemBCG(item, medianaMargem) {
   else if (custo > custoMedio) comparacao = `mais que a média dos seus produtos (${custoMedio}%)`;
   else comparacao = `igual à média dos seus produtos (${custoMedio}%)`;
   if (item && item.suavizado) {
-    return `Vendeu menos que os outros (${un}); ${leva}, ${comparacao}. Com tão poucos produtos para comparar, ainda não dá para dizer que ele vai mal: acompanhe as vendas nos próximos meses.`;
+    // Tour 11 (H33): o suavizado pode ser o que MAIS vendeu (2 produtos com a
+    // margem igual): o texto diz o lado certo.
+    const vendeuMais = item.classificacao === 'Estrela' || item.classificacao === 'Cavalo de Batalha';
+    return vendeuMais
+      ? `Vendeu mais que os outros (${un}); ${leva}, ${comparacao}. Com tão poucos produtos para comparar, ainda não dá para separar em grupos: acompanhe as vendas nos próximos meses.`
+      : `Vendeu menos que os outros (${un}); ${leva}, ${comparacao}. Com tão poucos produtos para comparar, ainda não dá para dizer que ele vai mal: acompanhe as vendas nos próximos meses.`;
   }
   switch (item.classificacao) {
     case 'Estrela':
@@ -136,7 +151,8 @@ export function explicarItemBCG(item, medianaMargem) {
     case 'Cavalo de Batalha':
       return `Vendeu bem (${un}), mas ${leva}, ${comparacao}. Tente reduzir custos ou subir o preço aos poucos.`;
     case 'Quebra-Cabeça':
-      return `Vendeu pouco (${un}), mas ${leva}, ${comparacao}. Divulgue mais ou crie combos com ele.`;
+      // Tour 11: "mas … igual à média" se contradizia; sem o "mas".
+      return `Vendeu pouco (${un}); ${leva}, ${comparacao}. Divulgue mais ou crie combos com ele.`;
     default:
       return `Vendeu pouco (${un}) e ${leva}, ${comparacao}. Vale ajustar a receita ou o preço; se continuar parado, pense em tirar do cardápio.`;
   }
@@ -153,7 +169,16 @@ export function suavizarRankingBCG(items) {
   const validos = list.filter((p) => p.precoVenda > 0);
   const poucos = validos.length < MIN_PRODUTOS_RANKING;
   const t = Math.round(medianaMargemBCG(list));
+  // Tour 11 (H33): poucos produtos vendidos e todos com a margem praticamente
+  // igual (mesmo % inteiro, ±1): não há o que separar no eixo da margem e o de
+  // vendas com 2 itens é só "um vendeu mais que o outro". Todos "Acompanhar".
+  const vendidos = validos.filter((p) => Number(p.qtdVendida) > 0);
+  const margens = vendidos.map((p) => Math.round(Number(p.margemPerc) || 0));
+  const todosIguais = vendidos.length >= 2 && vendidos.length < MIN_PRODUTOS_RANKING
+    && Math.max(...margens) - Math.min(...margens) <= 1;
   return list.map((p) => {
+    const vendeu = p.precoVenda > 0 && Number(p.qtdVendida) > 0;
+    if (todosIguais && vendeu) return { ...p, suavizado: true };
     const ehRepensar = p.classificacao === 'Abacaxi' && classeExibidaBCG({ ...p, suavizado: false }) === 'Abacaxi';
     const margemIgual = Math.round(Number(p.margemPerc) || 0) === t;
     return ehRepensar && (poucos || margemIgual) ? { ...p, suavizado: true } : p;

@@ -65,6 +65,8 @@ import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBa
 import { rotuloDoPreco } from '../utils/rotuloPrecoCompra';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
+import { pedirAvisoMargem } from '../components/AvisoMargemHost';
+import { isDbErrorResult } from '../database/supabaseDb';
 import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 
 const CATEGORY_COLORS = [
@@ -416,6 +418,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       };
       formSalvoRef.current = formCarregado;
       setForm(formCarregado);
+      carregarAntes();
       // Frase de compra 2026-10: líquida ≠ bruta → abre o toggle "Tem perda?"
       setTemPerda(deveAbrirPerda(item.quantidade_bruta, item.quantidade_liquida));
       // Carregar histórico de preços
@@ -502,6 +505,35 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // Um save por vez: dois saves de preço em paralelo (botão + flush ao sair)
   // leriam a mesma unidade antiga e converteriam as receitas duas vezes.
   const filaSaveRef = useRef(Promise.resolve());
+  // Tour 11 (velocidade): custo de ANTES (ingrediente e receitas base) lido
+  // ao abrir e de novo quando a pessoa mexe no preço (pausa de 0,4 s). Assim
+  // o "Salvar e voltar" grava direto (1 ida ao servidor em vez de 2 em
+  // sequência) — e essa leitura também deixa a conexão aquecida.
+  const antesRef = useRef(null); // { prevMp, prepAntes: Map, versao }
+  const versaoSaveRef = useRef(0); // sobe a cada gravação de preço
+  async function carregarAntes() {
+    if (!editId) return;
+    try {
+      await filaSaveRef.current;
+      const versao = versaoSaveRef.current;
+      const db = await getDatabase();
+      const [mp, preps] = await Promise.all([
+        db.getFirstAsync('SELECT preco_por_kg, unidade_medida FROM materias_primas WHERE id=?', [editId]),
+        db.getAllAsync('SELECT id, custo_por_kg FROM preparos'),
+      ]);
+      // Erro de leitura (null / lista marcada): sem cache, o salvar lê na hora.
+      if (!mp || !Array.isArray(preps) || isDbErrorResult(preps)) return;
+      if (versao !== versaoSaveRef.current) return; // gravou no meio: valor velho
+      const prepAntes = new Map();
+      preps.forEach(r => prepAntes.set(r.id, Number(r.custo_por_kg) || 0));
+      antesRef.current = { prevMp: mp, prepAntes, versao };
+    } catch (_) { /* o salvar lê na hora */ }
+  }
+  useEffect(() => {
+    if (!editId || !loaded) return undefined;
+    const t = setTimeout(() => { carregarAntes(); }, 400);
+    return () => clearTimeout(t);
+  }, [form.valor_pago, form.quantidade_bruta, form.quantidade_liquida, form.unidade_medida]); // eslint-disable-line react-hooks/exhaustive-deps
   function autoSave(opts) {
     const anterior = filaSaveRef.current;
     const atual = anterior.catch(() => {}).then(() => autoSaveImpl(opts));
@@ -598,6 +630,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // aviso de margem comparar antes × depois — só avisa se piorou.
       let prevMp = null;
       const prepAntes = new Map();
+      const cacheAntes = antesRef.current && antesRef.current.versao === versaoSaveRef.current ? antesRef.current : null;
+      antesRef.current = null;
+      if (cacheAntes) {
+        prevMp = cacheAntes.prevMp;
+        cacheAntes.prepAntes.forEach((v, k) => prepAntes.set(k, v));
+      } else {
       try {
         // C18 (tour 9): as duas leituras juntas (eram uma depois da outra).
         const [mpAntes, prepRows] = await Promise.all([
@@ -607,6 +645,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         prevMp = mpAntes;
         if (Array.isArray(prepRows)) prepRows.forEach(r => prepAntes.set(r.id, Number(r.custo_por_kg) || 0));
       } catch (_) { /* sem "antes": o aviso não dispara */ }
+      }
       try {
         if (prevMp) {
           const precoIgual = Math.abs((Number(prevMp.preco_por_kg) || 0) - pb) < 0.0001;
@@ -641,6 +680,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       }
       formSalvoRef.current = snapshotSalvo;
       precoPendenteRef.current = false;
+      versaoSaveRef.current += 1;
 
       // Tour 8 (F14): a lista de ingredientes mostrava o preço velho por ~3 s
       // (só era avisada DEPOIS da cascata de receitas e combos). Avisa já.
@@ -808,11 +848,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         // unidade antiga no meio da conversão).
         const resto = posGravacao().then((av) => {
           if (av && av.length) {
-            // Aviso curto (o toast tem 3 linhas): só os nomes; os números
-            // ficam no sino e em Relatórios.
-            const nomes = av.map((x) => String(x).split(':')[0]);
-            const lista = nomes.length > 2 ? `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}` : nomes.join(' e ');
-            try { showToast(`Margem abaixo da meta: ${lista}. Confira o preço.`, 'alert-triangle', 9000); } catch (_) {}
+            // Tour 11 (F06b): janela do app (cor de alerta) por cima da tela
+            // em que a pessoa voltou, com o texto inteiro e "Ver produtos".
+            // Antes: toast verde cortado com reticências.
+            pedirAvisoMargem(av);
           }
         }).catch((err) => console.warn('[MateriaPrimaForm.posGravacao]', err));
         filaSaveRef.current = filaSaveRef.current.then(() => resto);
@@ -1401,7 +1440,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               setForm(p => (p.unidade_medida === 'un'
                 ? { ...p, quantidade_bruta: v, quantidade_liquida: v }
                 : { ...p, quantidade_bruta: v }));
-              setErrors(p => ({ ...p, quantidade_bruta: undefined }));
+              // Tour 11 (F04b): editando, apagar o "Comprei" já marca o campo
+              // (borda e "Diga quanto você comprou"); antes ficava só o
+              // placeholder cinza e o salvar recusava sem mostrar onde.
+              const vazio = !!editId && !String(v || '').trim();
+              setErrors(p => ({ ...p, quantidade_bruta: vazio ? true : undefined }));
             }}
             keyboardType="decimal-pad"
             inputMode="decimal"

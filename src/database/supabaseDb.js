@@ -221,8 +221,49 @@ export function createSupabaseDb(userId) {
         throw err;
       });
     },
+    // Tour 11 (velocidade): o mesmo INSERT com várias linhas numa ida só ao
+    // servidor (12 meses do faturamento eram 12 idas, uma atrás da outra).
+    // Devolve [{ lastInsertRowId }] na ordem das linhas (os ids saem na ordem
+    // do VALUES). Use via inserirVarios (src/database/inserirVarios.js).
+    insertManyAsync: (sql, listaParams = []) => {
+      const bloqueio = erroSeSomenteLeitura(sql);
+      if (bloqueio) return Promise.reject(bloqueio);
+      const tblMatch = sql.match(/INSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)/i);
+      invalidateCache(tblMatch ? tblMatch[1] : null);
+      return executeInsertMany(sql, listaParams).catch(err => {
+        reportDbError('insertManyAsync', sql, [], err);
+        throw err;
+      });
+    },
     execAsync: (sql) => Promise.resolve(),
   };
+}
+
+async function executeInsertMany(sql, listaParams) {
+  const normalized = sql.trim().replace(/\s+/g, ' ');
+  const m = normalized.match(/^INSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i);
+  if (!m) throw new Error('insertManyAsync: só INSERT INTO t (cols) VALUES (...)');
+  const table = m[1];
+  const cols = m[2].split(',').map(c => c.trim());
+  const placeholders = m[3].split(',').map(p => p.trim());
+  const rows = (listaParams || []).map((params) => {
+    const row = { user_id: currentUserId };
+    cols.forEach((col, i) => {
+      if (col === 'id') return;
+      row[col] = i < params.length ? params[i] : parseValue(placeholders[i]);
+    });
+    return row;
+  });
+  if (!rows.length) return [];
+  const { data, error } = await supabase.from(table).insert(rows).select('id');
+  if (error) {
+    console.error('[SupabaseDb] Insert (lote) error:', error.message, table);
+    if (isPlanRejection(error)) throw recusaDoPlano(table);
+    throw new Error(`Erro ao salvar em ${table}: ${error.message}`);
+  }
+  const lista = Array.isArray(data) ? data : [];
+  if (lista.length !== rows.length) throw new Error(`Erro ao salvar em ${table}: ${lista.length} de ${rows.length} linhas`);
+  return lista.map((r) => ({ lastInsertRowId: r?.id, changes: 1 }));
 }
 
 // ============================================================

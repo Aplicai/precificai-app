@@ -166,18 +166,113 @@ export function perguntaFazerOuComprar(nome, duvida) {
 }
 
 /**
- * Respostas possíveis para a pergunta de um item.
- * Dúvida entre fazer e comprar (base × ingrediente): 2 opções. Dúvida num item
- * que a IA acha que é vendido: também "Vendo assim".
+ * Respostas possíveis para a pergunta de um item. Elas combinam com a
+ * pergunta (tour 11, C07b):
+ *  - item que não é vendido (receita base × ingrediente, inclusive o
+ *    componente "Pão de hambúrguer"): "Faço aqui / Compro pronto";
+ *  - item que a IA acha que é vendido mas está em dúvida: "Vendo assim /
+ *    Uso dentro de outros".
  * → [{ rotulo, tipo }]
  */
 export function opcoesDaDuvida(item) {
-  const ops = [
+  if (item?.tipo === 'produto') {
+    return [
+      { rotulo: 'Vendo assim', tipo: 'produto' },
+      { rotulo: 'Uso dentro de outros', tipo: 'base' },
+    ];
+  }
+  return [
     { rotulo: 'Faço aqui', tipo: 'base' },
     { rotulo: 'Compro pronto', tipo: 'ingrediente' },
   ];
-  if (item?.tipo === 'produto') return [{ rotulo: 'Vendo assim', tipo: 'produto' }, ...ops];
-  return ops;
+}
+
+/**
+ * Rótulo acima da pergunta: o nome do item e, num componente, onde ele vai
+ * ("Pão de hambúrguer · vai em 5 itens", "Bacon · vai em Batata com Bacon").
+ */
+export function rotuloDaDuvida(item) {
+  const nome = item?.nome || '';
+  const usos = Array.isArray(item?.usadoEm) ? item.usadoEm.filter(Boolean) : [];
+  if (!usos.length) return nome;
+  if (usos.length === 1) return `${nome} · vai em ${usos[0]}`;
+  if (usos.length === 2) return `${nome} · vai em ${usos[0]} e ${usos[1]}`;
+  return `${nome} · vai em ${usos.length} itens`;
+}
+
+// ── Pergunta sobre um COMPONENTE (tour 11, C08d) ─────────────────────────
+// A IA pergunta "Você faz o pão do hambúrguer?" no item "Arena Burguer". A
+// resposta é sobre o pão, não sobre o lanche: o lanche continua produto
+// vendido e o pão vira um item próprio ("Pão de hambúrguer", receita base ou
+// ingrediente), com UMA pergunta para todos os lanches que usam esse pão.
+
+const STOP = new Set(['o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'das', 'com', 'e', 'para', 'seu', 'sua', 'seus', 'suas', 'no', 'na', 'em']);
+
+function singular(t) {
+  if (t.length > 4 && /(res|zes|ses)$/.test(t)) return t.slice(0, -2);
+  if (t.length > 3 && /oes$/.test(t)) return `${t.slice(0, -3)}ao`;
+  if (t.length > 3 && /aes$/.test(t)) return `${t.slice(0, -3)}ao`;
+  if (t.length > 3 && /s$/.test(t)) return t.slice(0, -1);
+  return t;
+}
+
+function palavras(s) {
+  return norm(s).split(' ').filter((w) => w && !STOP.has(w)).map(singular);
+}
+
+/** Chave do componente: "pão do hambúrguer" e "Pão de hambúrgueres" → "pao hamburguer". */
+export function chaveComponente(s) {
+  return palavras(s).join(' ');
+}
+
+const RE_ALVO = [
+  /\b(?:faz|fazem|faço|faco|produz|produzem|prepara|preparam)\s+(?:(?:o|a|os|as|seu|sua|seus|suas)\s+)?(.+?)(?=\s+(?:aqui|a[ií]|na casa|em casa|no local|ou)\b|\s*[?,])/i,
+  /^(?:e\s+)?(?:o|a|os|as|seu|sua|seus|suas)\s+(.+?)\s+(?:é|e|são|sao)\s+(?:feit|fabricad|produzid|preparad|caseir|artesana|comprad|da casa|de fabrica|pront)/i,
+  /\b(?:compra|compram)\s+(?:(?:o|a|os|as)\s+)?(.+?)(?=\s+(?:pront|ou|feit)|\s*[?,])/i,
+];
+
+/** "Você faz o pão do hambúrguer ou compra pronto?" → "pão do hambúrguer" (ou null). */
+export function alvoDaPergunta(duvida) {
+  const t = limpar(duvida);
+  for (const re of RE_ALVO) {
+    const m = t.match(re);
+    if (m && m[1]) {
+      const x = m[1].trim().replace(/[.,;:]+$/, '');
+      if (x.length >= 3 && x.split(' ').length <= 5) return x;
+    }
+  }
+  return null;
+}
+
+/**
+ * A pergunta do item fala de OUTRA coisa (componente)? Compara a primeira
+ * palavra: "massa da pizza" no item "Pizza Portuguesa" é componente;
+ * "massa da pizza" no item "Massa de pizza" é o próprio item.
+ * → nome do componente ("Pão de hambúrguer") ou null.
+ */
+export function componenteDaPergunta(nomeItem, duvida) {
+  const x = alvoDaPergunta(duvida);
+  if (!x) return null;
+  const px = palavras(x);
+  const pn = palavras(nomeItem);
+  if (!px.length || !pn.length) return null;
+  if (px[0] === pn[0]) return null; // pergunta sobre o próprio item
+  // "pão do hambúrguer" → "Pão de hambúrguer"
+  const nome = x.replace(/\s+(?:do|da|dos|das)\s+/gi, ' de ').replace(/\s+/g, ' ').trim();
+  return primeiraMaiuscula(nome.toLocaleLowerCase('pt-BR')).slice(0, 60);
+}
+
+const FEMININOS = new Set(['maionese', 'ganache', 'carne', 'base', 'mostarda', 'polenta']);
+function artigo(nome) {
+  const w = norm(nome).split(' ')[0] || '';
+  return w.endsWith('a') || FEMININOS.has(w) ? 'A' : 'O';
+}
+
+/** "O pão de hambúrguer: você faz aqui ou compra pronto?" */
+export function perguntaDoComponente(nome) {
+  const t = limpar(nome);
+  const frase = t.charAt(0).toLocaleLowerCase('pt-BR') + t.slice(1);
+  return `${artigo(t)} ${frase}: você faz aqui ou compra pronto?`.slice(0, 120);
 }
 
 /** Itens com pergunta ainda sem resposta. */
@@ -215,6 +310,52 @@ export function resumoDoQueSalva({ produtos = 0, bases = 0, ingredientes = 0 } =
 }
 
 /**
+ * Uma pergunta por componente (tour 11, C07/C08d). Se o cardápio já tem o
+ * item do componente ("Massa de pizza", sem preço), a pergunta vai nele;
+ * senão nasce o item ("Pão de hambúrguer", receita base até a resposta).
+ * Muda `out` no lugar.
+ */
+function juntarComponentes(out, pedidos) {
+  if (!pedidos.length) return;
+  const porChave = new Map();
+  for (const { item, componente } of pedidos) {
+    const k = chaveComponente(componente);
+    if (!k) continue;
+    let alvo = porChave.get(k);
+    if (!alvo) {
+      // Item que já existe e não é vendido com preço.
+      const livres = out.filter((it) => !it._componente && !(it.tipo === 'produto' && it.preco != null) && !pedidos.some((p) => p.item === it));
+      alvo = livres.find((it) => chaveComponente(it.nome) === k)
+        || (k.split(' ').length === 1 ? (() => { const c = livres.filter((it) => palavras(it.nome)[0] === k); return c.length === 1 ? c[0] : null; })() : null);
+      if (alvo) {
+        if (alvo.tipo === 'produto') alvo.tipo = 'base';
+      } else {
+        if (out.length >= MAX_ITENS_CARDAPIO) continue;
+        alvo = {
+          id: slug(componente),
+          nome: componente,
+          tamanho: null,
+          preco: null,
+          categoria: null,
+          pedido: pedidoDoItem(componente, null),
+          duvidoso: false,
+          tipo: 'base', // até a resposta (Faço aqui / Compro pronto)
+          duvida: null,
+          descricao: null,
+        };
+        out.push(alvo);
+      }
+      alvo._componente = true;
+      alvo.usadoEm = [];
+      alvo.duvida = perguntaDoComponente(alvo.nome);
+      porChave.set(k, alvo);
+    }
+    if (!alvo.usadoEm.includes(item.nome)) alvo.usadoEm.push(item.nome);
+  }
+  for (const it of out) delete it._componente;
+}
+
+/**
  * Itens da IA → lista limpa para a tela e para a fila.
  * Dedup por nome + tamanho (fica o primeiro; se ele não tinha preço e o
  * repetido tem, fica o preço). Máx. 80.
@@ -223,6 +364,7 @@ export function normalizarItensCardapio(itens) {
   const lista = Array.isArray(itens) ? itens : [];
   const out = [];
   const porChave = new Map();
+  const componentesPedidos = [];
   for (const bruto of lista) {
     if (!bruto || typeof bruto !== 'object') continue;
     let nome = limpar(bruto.nome)
@@ -248,13 +390,28 @@ export function normalizarItensCardapio(itens) {
       continue;
     }
     if (out.length >= MAX_ITENS_CARDAPIO) break;
-    const tipo = tipoDoItem(bruto, nome, preco);
+    let tipo = tipoDoItem(bruto, nome, preco);
     // C06: 'produto' sem preço com nome de base → pergunta se vende ou usa.
     const perguntaBase = tipo === 'produto' && preco == null && pareceBase(nome)
       ? perguntaValida(`Você vende ${nome.toLowerCase()} ou usa dentro de outros produtos?`)
       : null;
     const duvidaIA = perguntaValida(bruto.duvida);
-    const duvida = (duvidaIA && tipo !== 'produto' ? perguntaFazerOuComprar(nome, duvidaIA) : duvidaIA) || perguntaBase;
+    // C08d: pergunta sobre o pão/massa do item → vira pergunta do componente;
+    // o item fica como produto vendido e sem pergunta.
+    const componente = duvidaIA ? componenteDaPergunta(nome, duvidaIA) : null;
+    if (componente) tipo = 'produto';
+    let duvida;
+    if (componente) duvida = null;
+    else if (duvidaIA && tipo !== 'produto') duvida = perguntaFazerOuComprar(nome, duvidaIA);
+    else if (duvidaIA && preco != null && alvoDaPergunta(duvidaIA) && /\bcompr|\bfeit|\bfaz/i.test(duvidaIA)) {
+      // Vendido (tem preço) e a IA só quer saber se faz ou compra: não muda
+      // para onde ele vai, então não pergunta.
+      duvida = null;
+    } else if (duvidaIA && tipo === 'produto' && preco == null && alvoDaPergunta(duvidaIA)) {
+      // Fazer × comprar num item que parece vendido: a pergunta certa é se
+      // vende ou usa dentro (combina com "Vendo assim / Uso dentro de outros").
+      duvida = perguntaValida(`Você vende ${nome.toLowerCase()} ou usa dentro de outros produtos?`);
+    } else duvida = duvidaIA || perguntaBase;
     const item = {
       id: slug(`${nome} ${tamanho || ''}`),
       nome,
@@ -267,9 +424,11 @@ export function normalizarItensCardapio(itens) {
       duvida,
       descricao: limpar(bruto.descricao).slice(0, 160) || null,
     };
+    if (componente) componentesPedidos.push({ item, componente });
     porChave.set(chave, item);
     out.push(item);
   }
+  juntarComponentes(out, componentesPedidos);
   // ids únicos (slug de nomes diferentes pode colidir: "Pão-de-mel" e "Pão de mel 2").
   const vistos = new Map();
   for (const it of out) {

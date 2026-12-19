@@ -25,6 +25,12 @@ const CATEGORY_COLORS = [
   '#5c8a4f', '#b84c65',
 ];
 
+// Tour 11 (H20b): valor em reais arredondado ao centavo (sem 1,005 → 1,00).
+function centavos(v) {
+  const n = safeNum(v);
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 function normalizeStr(str) {
   return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
@@ -351,14 +357,15 @@ export default function ListaComprasScreen({ navigation }) {
         const qtLiqGramas = safeNum(converterParaBase(item.quantidade_liquida, item.unidade_medida || 'g'));
         // Audit P1: divisão por zero já protegida; safeNum garante consistência.
         const pacotesNecessarios = qtLiqGramas > 0 ? safeNum(item.totalGramas / qtLiqGramas) : 0;
-        const custoEstimado = safeNum(pacotesNecessarios * item.valor_pago);
+        // Tour 11 (H20b): centavos fechados na linha; o total soma estes valores.
+        const custoEstimado = centavos(pacotesNecessarios * item.valor_pago);
 
         return { ...item, displayQty, displayUnit, custoEstimado };
       });
       Object.values(embalagensLista).forEach((e) => {
         const displayUnit = e.unidade_embalagem === 'Metros' ? 'm' : e.unidade_embalagem === 'Rolos' ? 'rolo' : 'un';
         const displayQty = displayUnit === 'm' ? Math.ceil(e.total * 100) / 100 : Math.ceil(e.total - 1e-9);
-        items.push({ ...e, displayQty, displayUnit, custoEstimado: safeNum(e.total * e.preco_unitario) });
+        items.push({ ...e, displayQty, displayUnit, custoEstimado: centavos(e.total * e.preco_unitario) });
       });
 
       // Group by category
@@ -369,7 +376,9 @@ export default function ListaComprasScreen({ navigation }) {
       });
       Object.keys(grouped).forEach(cat => grouped[cat].sort((a, b) => (a.nome || '').localeCompare(b.nome || '')));
 
-      const custoTotal = items.reduce((a, i) => a + safeNum(i.custoEstimado), 0);
+      // Tour 11 (H20b): total = soma das linhas como aparecem (em centavos).
+      // Antes somava os valores sem arredondar: linhas 1,25 e total 1,24.
+      const custoTotal = centavos(items.reduce((a, i) => a + Math.round(safeNum(i.custoEstimado) * 100), 0) / 100);
       const categorias = Object.keys(grouped).sort((a, b) => {
         // Embalagens por último; "Sem categoria" logo antes delas.
         if (a === 'Embalagens') return 1;

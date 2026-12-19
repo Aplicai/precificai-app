@@ -87,6 +87,20 @@ function parseInputValue(raw) {
 
 // Sessão 28.13: BUG fix — antes embalagem retornava 'un' SEMPRE (ignorando a unidade real)
 // e insumos ficavam minúsculos ('ml', 'l') quebrando matching com VALID_UNITS=['g','kg','mL','L','un'].
+/**
+ * Tour 11 (G01b): unidade menor para mostrar ("kg" → "g", "L" → "mL") quando
+ * a quantidade é menor que 1. `jaMarcado`: o item já está sendo mostrado na
+ * unidade menor (continua assim mesmo passando de 1000 g, para não pular de
+ * unidade enquanto a pessoa digita).
+ */
+function subUnidadeExibicao(unidade, qtd, jaMarcado = false) {
+  const sub = unidade === 'kg' ? 'g' : unidade === 'L' ? 'mL' : null;
+  if (!sub) return null;
+  if (jaMarcado) return sub;
+  const q = Number(qtd) || 0;
+  return q > 0 && q < 1 ? sub : null;
+}
+
 function shortUnidade(rawUnidade, tipo) {
   const raw = String(rawUnidade || '').trim();
   // Match exato pra preservar caixa correta (mL ≠ ml, L ≠ l)
@@ -183,6 +197,8 @@ export default function EntityCreateModal({
   const [rendimentoTotalProd, setRendimentoTotalProd] = useState('');
   // Preparo-specific
   const [rendimentoTotalPrep, setRendimentoTotalPrep] = useState('');
+  // Tour 11 (G02d): borda de erro no campo de rendimento da receita base.
+  const [erroRendimentoPrep, setErroRendimentoPrep] = useState(false);
   const [unidadeMedidaPrep, setUnidadeMedidaPrep] = useState('g');
   // Itens
   const [itens, setItens] = useState([]);
@@ -420,7 +436,7 @@ export default function EntityCreateModal({
     setTipoVenda('unidade');
     setRendimentoUnidades('1');
     setRendimentoTotalProd('');
-    setRendimentoTotalPrep('');
+    setRendimentoTotalPrep(''); setErroRendimentoPrep(false);
     setUnidadeMedidaPrep('g');
     setItens([]);
     // Default de "Vende no delivery?" é corrigido em loadPickerAndCategorias
@@ -898,14 +914,24 @@ export default function EntityCreateModal({
           composicaoIncompleta = true;
           if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_embalagens load]', e?.message || e);
         }
-        const nextPrep = (ings || []).map(i => ({
-          tipo: 'materia_prima',
-          id: i.materia_prima_id,
-          nome: i.mp_nome || i.nome,
-          quantidade: i.quantidade_utilizada,
-          custoUnit: calcCustoUnit('materia_prima', { preco_por_kg: i.preco_por_kg, unidade_medida: i.mp_unidade }),
-          unidade: shortUnidade(i.mp_unidade, 'materia_prima'),
-        }));
+        // Tour 11 (G01b): ordem em que foram adicionados (o id da linha). Sem
+        // ORDER BY o banco devolvia a linha recém-atualizada (troca g→kg) no fim.
+        const ingsOrdem = [...(ings || [])].sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+        const nextPrep = ingsOrdem.map(i => {
+          const unidade = shortUnidade(i.mp_unidade, 'materia_prima');
+          const q = Number(i.quantidade_utilizada) || 0;
+          return {
+            tipo: 'materia_prima',
+            id: i.materia_prima_id,
+            nome: i.mp_nome || i.nome,
+            quantidade: i.quantidade_utilizada,
+            custoUnit: calcCustoUnit('materia_prima', { preco_por_kg: i.preco_por_kg, unidade_medida: i.mp_unidade }),
+            unidade,
+            // Tour 11 (G01b): ingrediente em kg/L usado em menos de 1 → mostra
+            // em g/mL ("395 g", não "0,395 kg"). Grava sempre na unidade dele.
+            ...(subUnidadeExibicao(unidade, q) ? { sub: true } : {}),
+          };
+        });
         embsPrep.forEach(e => nextPrep.push({
           tipo: 'embalagem',
           id: e.embalagem_id,
@@ -1018,6 +1044,17 @@ export default function EntityCreateModal({
       // Limpa caracteres inválidos mas preserva vírgula/ponto:
       const cleaned = String(val).replace(/[^0-9.,]/g, '');
       next[idx] = { ...next[idx], quantidade: cleaned };
+      return next;
+    });
+  }
+
+  // Tour 11 (G01b): item mostrado em g/mL guarda a quantidade em kg/L.
+  function alterarQuantidadeSub(idx, val) {
+    setItens(prev => {
+      const next = [...prev];
+      const cleaned = String(val).replace(/[^0-9.,]/g, '');
+      const n = parseQuantidadeBROrZero(cleaned) || 0;
+      next[idx] = { ...next[idx], qtdExib: cleaned, quantidade: Math.round((n / 1000) * 1e6) / 1e6 };
       return next;
     });
   }
@@ -1271,7 +1308,39 @@ export default function EntityCreateModal({
                 {(() => {
                   // Fix walkthrough #1 — stepper anda 10 em 10 pra g/ml (senão
                   // 1 g nunca sai do lugar visualmente) e 1 em 1 pra un/kg/L.
-                  const passo = stepForUnidade(it.unidade);
+                  const unSub = it.sub ? subUnidadeExibicao(it.unidade, qtd, true) : null;
+                  const passo = stepForUnidade(unSub || it.unidade);
+                  if (unSub) {
+                    const qExib = Math.round(qtd * 1000 * 1000) / 1000;
+                    return (
+                      <View style={styles.stepper}>
+                        <TouchableOpacity
+                          style={styles.stepperBtn}
+                          onPress={() => alterarQuantidadeSub(index, formatQtdBR(somarQtd(qExib, -passo)))}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <Icon name="minus" size={14} color={colors.text} />
+                        </TouchableOpacity>
+                        <TextInput
+                          ref={(el) => { itemQtyRefs.current[`${it.tipo}-${it.id}`] = el; }}
+                          value={it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(qExib)}
+                          onChangeText={(v) => alterarQuantidadeSub(index, v)}
+                          keyboardType="decimal-pad"
+                          style={styles.stepperInput}
+                          placeholder="0"
+                          accessibilityLabel={`Quantidade de ${it.nome} em ${unSub}`}
+                          {...selecionarTudoAoFocarProps(Platform.OS)}
+                        />
+                        <TouchableOpacity
+                          style={styles.stepperBtn}
+                          onPress={() => alterarQuantidadeSub(index, formatQtdBR(somarQtd(qExib, passo)))}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <Icon name="plus" size={14} color={colors.text} />
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  }
                   return (
                     <View style={styles.stepper}>
                       <TouchableOpacity
@@ -1302,6 +1371,7 @@ export default function EntityCreateModal({
                 })()}
                 <View style={styles.unidadeBadge}>
                   <Text style={styles.unidadeBadgeText}>{(() => {
+                    if (it.sub && subUnidadeExibicao(it.unidade, qtd, true)) return subUnidadeExibicao(it.unidade, qtd, true);
                     if (it.tipo === 'materia_prima') {
                       const mp = allMaterias.find(m => m.id === it.id);
                       return shortUnidade(mp?.unidade_medida || it.unidade, 'materia_prima');
@@ -1745,6 +1815,13 @@ export default function EntityCreateModal({
         return;
       }
       // Preço vazio não bloqueia mais: salva o sugerido, ou sem preço (ver precoAoSalvar).
+    }
+    // Tour 11 (G02d): receita base sem rendimento salvava com 0 (o custo por
+    // kg virava a receita inteira). Rendimento > 0 é obrigatório.
+    if (!isProduto && !((parseInputValue(rendimentoTotalPrep) || 0) > 0)) {
+      setErroRendimentoPrep(true);
+      setErro('Informe quanto a receita rende (maior que zero) para calcular o custo.');
+      return;
     }
     if (!isProduto && !isEditing && itens.length === 0 && !confirmouSemItensRef.current) {
       confirmouSemItensRef.current = true;
@@ -2441,9 +2518,10 @@ export default function EntityCreateModal({
                     <View style={{ width: 84 }}>
                       <InputField
                         value={rendimentoTotalPrep}
-                        onChangeText={setRendimentoTotalPrep}
+                        onChangeText={(v) => { setRendimentoTotalPrep(v); if (erroRendimentoPrep) setErroRendimentoPrep(false); }}
                         keyboardType="decimal-pad"
                         placeholder="0"
+                        error={erroRendimentoPrep}
                         style={{ marginBottom: 0 }}
                         inputStyle={{ textAlign: 'center' }}
                       />

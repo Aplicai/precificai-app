@@ -136,7 +136,10 @@ function NegocioSetup({ navigation }) {
       const dados = {};
       if (dono.trim() && dono.trim() !== m.full_name) dados.full_name = dono.trim();
       if (cidade.trim() !== (m.cidade || '')) dados.cidade = cidade.trim();
-      if (Object.keys(dados).length) supabase.auth.updateUser({ data: dados }).catch(() => {});
+      // Tour 11 (velocidade): o updateUser segura a trava da sessão do
+      // Supabase por ~1 s, e TODAS as leituras da tela seguinte (Entrada)
+      // esperavam por ele. Vai uns segundos depois, com a abertura já na tela.
+      if (Object.keys(dados).length) setTimeout(() => { supabase.auth.updateUser({ data: dados }).catch(() => {}); }, 4000);
     } catch (_) { /* não segura a pessoa aqui */ }
     try { await AsyncStorage.setItem(CHAVE_PERFIL_SETUP, 'true'); } catch (_) {}
     const rota = await rotaP;

@@ -387,7 +387,8 @@ test('perguntas do cardápio: opções, resposta muda o tipo, pendentes somem', 
   ]);
   assert.equal(C.perguntasPendentes(itens).length, 2);
   assert.deepEqual(C.opcoesDaDuvida(itens[0]).map((o) => o.tipo), ['base', 'ingrediente']);
-  assert.deepEqual(C.opcoesDaDuvida(itens[1]).map((o) => o.tipo), ['produto', 'base', 'ingrediente']);
+  // Tour 11 (C07b): item vendido em dúvida → Vendo assim / Uso dentro de outros.
+  assert.deepEqual(C.opcoesDaDuvida(itens[1]).map((o) => o.rotulo), ['Vendo assim', 'Uso dentro de outros']);
   const r1 = C.responderDuvida(itens, itens[0].id, 'ingrediente');
   assert.equal(r1[0].tipo, 'ingrediente');
   assert.equal(C.perguntasPendentes(r1).length, 1);
@@ -440,4 +441,77 @@ test('tour 10 (B06): Cravo-da-índia com hífen acha o preço de mercado', async
   const { getMarketPrice } = await import('../src/data/marketPrices.js');
   assert.ok(getMarketPrice('Cravo-da-índia', 2, 'g') > 0);
   assert.ok(getMarketPrice('Batata-doce', 1000, 'g') > 0);
+});
+
+// ── Tour 11 (C08d/C07): pergunta do pão/massa é sobre o COMPONENTE ──
+const PERG_PAO = 'Você faz o pão do hambúrguer ou compra pronto?';
+const PERG_MASSA = 'A massa da pizza é feita na casa ou comprada pronta?';
+const ARENA = () => [
+  ...['Arena Burguer', 'Cheddar Bacon', 'Big Burguer', 'Minas Burguer', 'Kids Burguer']
+    .map((nome) => ({ nome, tipo: 'produto', categoria: 'Burguers', duvida: PERG_PAO })),
+  ...['Frango com Catupiry', 'Portuguesa', 'Pepperoni', '4 Queijos', 'Calabresa', 'Marguerita', 'Pizza de Chocolate']
+    .map((nome) => ({ nome, tipo: 'produto', categoria: 'Pizzas', duvida: PERG_MASSA })),
+  { nome: 'Batata com Bacon e Catupiry', tipo: 'produto', preco: 37, duvida: 'Você faz o bacon ou compra pronto?' },
+  { nome: 'Picanha na chapa', tipo: 'produto', preco: 150 },
+];
+
+test('tour 11: componenteDaPergunta separa componente do próprio item', () => {
+  assert.equal(C.componenteDaPergunta('Arena Burguer', PERG_PAO), 'Pão de hambúrguer');
+  assert.equal(C.componenteDaPergunta('Portuguesa', PERG_MASSA), 'Massa de pizza');
+  assert.equal(C.componenteDaPergunta('Pizza de Chocolate', PERG_MASSA), 'Massa de pizza');
+  assert.equal(C.componenteDaPergunta('Massa de pizza', 'Você faz a massa de pizza ou compra pronta?'), null);
+  assert.equal(C.componenteDaPergunta('Pão australiano', 'Você faz o pão ou compra pronto?'), null);
+  assert.equal(C.componenteDaPergunta('Tábua da casa', 'Você vende a tábua ou é só para servir?'), null);
+  assert.equal(C.chaveComponente('pão dos hambúrgueres'), C.chaveComponente('Pão de hambúrguer'));
+});
+
+test('tour 11: Arena (5 burguers + 7 pizzas) — produtos ficam produtos, 1 pergunta por componente', () => {
+  const r = C.normalizarItensCardapio(ARENA());
+  const por = Object.fromEntries(r.map((i) => [i.nome, i]));
+  const vendidos = ['Arena Burguer', 'Cheddar Bacon', 'Big Burguer', 'Minas Burguer', 'Kids Burguer', 'Portuguesa', 'Pizza de Chocolate', 'Batata com Bacon e Catupiry'];
+  for (const n of vendidos) {
+    assert.equal(por[n].tipo, 'produto', n);
+    assert.equal(por[n].duvida, null, n);
+  }
+  const perguntas = C.perguntasPendentes(r);
+  assert.deepEqual(perguntas.map((p) => p.nome), ['Pão de hambúrguer', 'Massa de pizza', 'Bacon']);
+  assert.equal(por['Pão de hambúrguer'].duvida, 'O pão de hambúrguer: você faz aqui ou compra pronto?');
+  assert.equal(por['Massa de pizza'].duvida, 'A massa de pizza: você faz aqui ou compra pronto?');
+  assert.equal(por['Pão de hambúrguer'].usadoEm.length, 5);
+  assert.equal(por['Massa de pizza'].usadoEm.length, 7);
+  assert.equal(C.rotuloDaDuvida(por['Pão de hambúrguer']), 'Pão de hambúrguer · vai em 5 itens');
+  assert.equal(C.rotuloDaDuvida(por['Bacon']), 'Bacon · vai em Batata com Bacon e Catupiry');
+  assert.deepEqual(C.opcoesDaDuvida(por['Massa de pizza']).map((o) => o.rotulo), ['Faço aqui', 'Compro pronto']);
+
+  // "Faço aqui" na massa e no pão, "Compro pronto" no bacon.
+  let it = C.responderDuvida(r, por['Massa de pizza'].id, 'base');
+  it = C.responderDuvida(it, por['Pão de hambúrguer'].id, 'base');
+  it = C.responderDuvida(it, por['Bacon'].id, 'ingrediente');
+  assert.equal(C.perguntasPendentes(it).length, 0);
+  const sep = C.separarPorTipo(it);
+  assert.equal(sep.produtos.length, 14, 'os 5 burguers, 7 pizzas, batata e picanha continuam em Produtos');
+  assert.deepEqual(sep.bases.map((b) => b.nome), ['Pão de hambúrguer', 'Massa de pizza']);
+  assert.deepEqual(sep.ingredientes.map((b) => b.nome), ['Bacon']);
+});
+
+test('tour 11: componente que já está no cardápio recebe a pergunta (sem duplicar)', () => {
+  const r = C.normalizarItensCardapio([
+    ...ARENA().slice(5, 8),
+    { nome: 'Massa de pizza', tipo: 'base', duvida: 'Você faz a massa ou compra pronta?' },
+  ]);
+  const massas = r.filter((i) => C.chaveComponente(i.nome) === 'massa pizza');
+  assert.equal(massas.length, 1);
+  assert.equal(massas[0].tipo, 'base');
+  assert.equal(massas[0].usadoEm.length, 3);
+  assert.equal(C.perguntasPendentes(r).length, 1);
+});
+
+test('tour 11: fazer × comprar no próprio item vendido', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Pão de queijo', tipo: 'produto', preco: 6, duvida: 'Você faz o pão de queijo ou compra pronto?' },
+    { nome: 'Espuma de gengibre', tipo: 'produto', duvida: 'Você faz a espuma de gengibre ou compra pronta?' },
+  ]);
+  assert.equal(r[0].duvida, null, 'tem preço: é vendido, não pergunta');
+  assert.equal(r[1].duvida, 'Você vende espuma de gengibre ou usa dentro de outros produtos?');
+  assert.deepEqual(C.opcoesDaDuvida(r[1]).map((o) => o.rotulo), ['Vendo assim', 'Uso dentro de outros']);
 });

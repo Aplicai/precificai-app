@@ -27,6 +27,7 @@ import { rowsOrThrow } from '../database/dbResult';
 import { converterParaBase, converterDeBase } from '../utils/calculations';
 import { arredondarPrecoSugerido } from '../utils/breakeven';
 import { emParalelo } from '../utils/emParalelo';
+import { inserirVarios } from '../database/inserirVarios';
 import { categoriaPorNome, categoriaExistente } from '../utils/categoriaAutomatica';
 
 /**
@@ -34,11 +35,12 @@ import { categoriaPorNome, categoriaExistente } from '../utils/categoriaAutomati
  * reaproveitando a que já existe. Melhor esforço: erro aqui só deixa o produto
  * sem categoria, como era antes.
  */
-export async function categoriaAutomaticaId(db, nomeProduto) {
+export async function categoriaAutomaticaId(db, nomeProduto, catsLidas = null) {
   const nomeCat = categoriaPorNome(nomeProduto);
   if (!nomeCat) return null;
   try {
-    const cats = await db.getAllAsync('SELECT id, nome FROM categorias_produtos');
+    // Tour 11: a lista pode vir lida antes (junto com outras leituras).
+    const cats = (catsLidas ? await catsLidas : null) || await db.getAllAsync('SELECT id, nome FROM categorias_produtos');
     const ja = Array.isArray(cats) ? categoriaExistente(cats, nomeCat) : null;
     if (ja) return ja.id;
     const r = await db.runAsync('INSERT INTO categorias_produtos (nome, icone) VALUES (?, ?)', [nomeCat, 'tag']);
@@ -346,7 +348,7 @@ export async function ingredientesParaReceitaBase(db, itens, nomeBase = '') {
  *     grava o preço calculado.
  * → { produtoId, preco (calculado), precoGravado, ingredientesNovos }
  */
-export async function salvarPrecoMontado(db, entrada) {
+export async function salvarPrecoMontado(db, entrada, { contaLida = null, categoriasLidas = null } = {}) {
   const nome = String(entrada?.nome || '').trim();
   const itens = (entrada?.itens || []).filter((i) => i && i.nome && Number(i.q) > 0);
   const rende = Math.min(1000, Math.max(1, Math.round(Number(entrada?.rende) || 1)));
@@ -383,7 +385,8 @@ export async function salvarPrecoMontado(db, entrada) {
   await garantirFinanceiro(db, { vendaMes: parseValorBR(entrada.vendaMes), gastoMes: parseValorBR(entrada.gastoMes) });
 
   // Conta lida de verdade (erro de leitura não vira "conta vazia").
-  const conta = await carregarPrecosConta(db, { estrito: true });
+  // Tour 11: pode vir já lida (salvarEntrada lê junto com o Financeiro).
+  const conta = contaLida ? await contaLida : await carregarPrecosConta(db, { estrito: true });
   const porId = new Map([...conta.values()].map((c) => [`${c.tabela}:${c.id}`, c]));
   // Item da conta: pelo id que veio da tela ou, posto à mão ("+ Outro"), pelo
   // nome (mesma unidade). Nunca duplica.
@@ -468,7 +471,7 @@ export async function salvarPrecoMontado(db, entrada) {
         criados.produtoAtualizado = produtoExistente;
         return produtoExistente;
       }
-      const categoriaId = await categoriaAutomaticaId(db, nome);
+      const categoriaId = await categoriaAutomaticaId(db, nome, categoriasLidas);
       const pr = await db.runAsync(
         `INSERT INTO produtos (nome, categoria_id, rendimento_total, unidade_rendimento, rendimento_unidades,
          tempo_preparo, preco_venda, margem_lucro_produto, validade_dias, temp_congelado, tempo_congelado,
@@ -495,8 +498,9 @@ export async function salvarPrecoMontado(db, entrada) {
     // 3. Ligações: ingredientes numa fila e embalagens noutra, as duas juntas.
     // Cada fila na ordem da receita (é a ordem em que o produto mostra a lista).
     const idDe = (l) => (l.id != null ? l.id : idsNovos[l.novo]);
+    // Tour 11: cada fila num INSERT só (as linhas na ordem da receita).
     const fila = (tipo, sql) => async () => {
-      for (const l of ligacoes.filter((x) => x.tipo === tipo)) await db.runAsync(sql, [idProduto, idDe(l), l.q]);
+      await inserirVarios(db, sql, ligacoes.filter((x) => x.tipo === tipo).map((l) => [idProduto, idDe(l), l.q]));
     };
     await emParalelo([
       fila('mp', 'INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)'),

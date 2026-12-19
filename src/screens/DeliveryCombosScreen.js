@@ -411,6 +411,10 @@ export default function DeliveryCombosScreen() {
     // Só leitura (fim do teste / pagamento vencido): abre a assinatura.
     if (!exigirEscrita()) return;
     setEditingCombo(null);
+    // Tour 11 (H16): o filtro de tipo dos itens e as categorias abertas não
+    // ficam lembrados da vez anterior — cada abertura começa em "Tudo".
+    setFiltroTipoItem(null);
+    setCatExpanded({ produto: false, preparo: false, materia_prima: false, embalagem: false });
     setBuscaItem('');
     setEmbDeliveryAberto(false);
     setBuscaEmbDelivery('');
@@ -443,6 +447,10 @@ export default function DeliveryCombosScreen() {
   // Open modal for editing
   function abrirEditarCombo(combo) {
     setEditingCombo(combo);
+    // Tour 11 (H16): o filtro de tipo dos itens e as categorias abertas não
+    // ficam lembrados da vez anterior — cada abertura começa em "Tudo".
+    setFiltroTipoItem(null);
+    setCatExpanded({ produto: false, preparo: false, materia_prima: false, embalagem: false });
     // Auditoria 2026-09-09: usa resolveCustoUnitarioItemCombo (mesma função usada
     // ao adicionar item e ao carregar a lista) — antes esta função recalculava o
     // custo com 'g' fixo, deixando o custo de um item recém-adicionado (correto)
@@ -1203,7 +1211,7 @@ export default function DeliveryCombosScreen() {
       {/* APP-38 — toast de sucesso */}
       {saveSuccessMsg && (
         <View
-          style={[styles.errorBanner, { backgroundColor: '#dcfce7', borderLeftColor: '#16a34a' }]}
+          style={[styles.errorBanner, styles.successBanner]}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
@@ -2019,6 +2027,15 @@ const styles = StyleSheet.create({
     // Tour 10 (H18): mesma margem lateral dos cartões (layout.screenX).
     marginHorizontal: layout.screenX, marginTop: spacing.xs,
     borderRadius: 4,
+  },
+  // Tour 11 (H15): a faixa de sucesso tem o mesmo contorno dos cartões (borda
+  // de 1 px em volta e cantos de 12) — a tarja de 3 px à esquerda a deixava
+  // visualmente deslocada para fora da coluna dos cartões.
+  successBanner: {
+    backgroundColor: '#dcfce7',
+    borderLeftWidth: 1, borderWidth: 1, borderColor: '#86efac', borderLeftColor: '#86efac',
+    borderRadius: 12, paddingHorizontal: 12, paddingVertical: spacing.sm,
+    marginTop: spacing.sm, marginBottom: -4,
   },
   errorBannerText: {
     flex: 1,

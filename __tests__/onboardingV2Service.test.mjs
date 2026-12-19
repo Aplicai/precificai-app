@@ -464,3 +464,33 @@ test('gravarRespostasFinanceiro: troca MEI → empresa, grava taxa média e perd
   assert.equal(db.t.despesas_variaveis.find((d) => d.descricao === 'Impostos').percentual, 0);
   assert.equal(db.t.despesas_fixas.length, 2);
 });
+
+test('tour 11: com insertManyAsync, linhas novas da mesma tabela vão num INSERT só, mesmas linhas e ordem', async () => {
+  const comLote = () => {
+    const db = bancoFalso({ perfil: [{ nome_negocio: '', segmento: '' }] });
+    db.lotes = [];
+    db.insertManyAsync = async (sql, lista) => {
+      db.lotes.push({ tabela: sql.match(/INTO\s+(\w+)/i)[1], n: lista.length });
+      const out = [];
+      for (const params of lista) out.push(await db.runAsync(sql, params));
+      return out;
+    };
+    return db;
+  };
+  const rapido = bancoFalso({ perfil: [{ nome_negocio: '', segmento: '' }] });
+  const db = comLote();
+  const estado = estadoBase();
+  const a = await salvarEntrada(rapido, estado, { financeiroJaFeito: false });
+  const b = await salvarEntrada(db, estado, { financeiroJaFeito: false });
+  assert.equal(b.preco, a.preco);
+  // 12 meses num lote; contas do mês num lote; ligações da receita num lote.
+  assert.ok(db.lotes.some((l) => l.tabela === 'faturamento_mensal' && l.n === 12), JSON.stringify(db.lotes));
+  assert.ok(db.lotes.some((l) => l.tabela === 'despesas_fixas' && l.n > 1), JSON.stringify(db.lotes));
+  assert.ok(db.lotes.some((l) => l.tabela === 'produto_ingredientes' && l.n === 4), JSON.stringify(db.lotes));
+  const porId = (l, cols) => [...l].sort((x, y) => x.id - y.id).map((r) => cols.map((c) => r[c]));
+  assert.deepEqual(porId(db.t.faturamento_mensal, ['mes', 'valor']), porId(rapido.t.faturamento_mensal, ['mes', 'valor']));
+  assert.deepEqual(porId(db.t.despesas_fixas, ['descricao', 'valor']), porId(rapido.t.despesas_fixas, ['descricao', 'valor']));
+  const nomes = (bd, id) => [...bd.t.produto_ingredientes].filter((l) => l.produto_id === id).sort((x, y) => x.id - y.id)
+    .map((l) => bd.t.materias_primas.find((m) => m.id === l.materia_prima_id).nome);
+  assert.deepEqual(nomes(db, b.produtoId), nomes(rapido, a.produtoId));
+});

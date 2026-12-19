@@ -27,9 +27,10 @@
 import { planejarFinanceiro, financeiroParaEstado, textoBloqueio, itensDaReceita, custoUnitario, rendeDaReceita, segmentoDoNicho } from '../utils/onboardingV2';
 import { buildPricingConfig, safeNum } from '../utils/calculations';
 import { montarStatusFinanceiro } from '../utils/financeiroStatus';
-import { rowsOrThrow } from '../database/dbResult';
-import { salvarPrecoMontado } from './montarReceitaService';
+import { rowsOrThrow, isErrorResult } from '../database/dbResult';
+import { salvarPrecoMontado, carregarPrecosConta } from './montarReceitaService';
 import { emParalelo } from '../utils/emParalelo';
+import { inserirVarios } from '../database/inserirVarios';
 
 async function ler(db, sql) {
   return rowsOrThrow(await db.getAllAsync(sql));
@@ -125,11 +126,23 @@ export async function gravarFinanceiro(db, estado, { sobrescrever = false } = {}
   const porTabela = new Map();
   for (const op of plano.ops) if (op.acao === 'insert') porTabela.set(op.tabela, [...(porTabela.get(op.tabela) || []), op]);
   const emFila = new Set([...porTabela.values()].filter((l) => l.length > 1).flat());
-  const filas = filasDoPlano(plano.ops.filter((op) => !emFila.has(op)));
-  for (const l of porTabela.values()) if (l.length > 1) filas.push(l);
-  await emParalelo(filas.map((fila) => async () => {
+  const tarefas = filasDoPlano(plano.ops.filter((op) => !emFila.has(op))).map((fila) => async () => {
     for (const op of fila) await executar(db, op);
-  }));
+  });
+  // Tour 11 (velocidade): as linhas novas de uma tabela (12 meses do
+  // faturamento, várias contas) vão num INSERT só, na ordem do plano (os ids
+  // saem na mesma ordem). Eram 12 idas ao servidor, uma atrás da outra.
+  for (const l of porTabela.values()) {
+    if (l.length < 2) continue;
+    if (mesmasColunas(l)) {
+      const cols = Object.keys(l[0].campos);
+      const sql = `INSERT INTO ${l[0].tabela} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+      tarefas.push(() => inserirVarios(db, sql, l.map((op) => cols.map((c) => op.campos[c]))));
+    } else {
+      tarefas.push(async () => { for (const op of l) await executar(db, op); });
+    }
+  }
+  await emParalelo(tarefas);
   return plano;
 }
 
@@ -183,6 +196,15 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
   const cu = custoUnitario(e);
   if (!(cu.custoReceita > 0)) throw new Error('Ponha o preço de pelo menos um ingrediente');
 
+  // Tour 11 (velocidade): ingredientes/embalagens da conta e as categorias
+  // não dependem do Financeiro: são lidos junto com a gravação dele (uma ida
+  // ao servidor a menos em cada uma, no caminho do "Montando seu preço…").
+  const contaLida = carregarPrecosConta(db, { estrito: true });
+  const categoriasLidas = Promise.resolve(db.getAllAsync('SELECT id, nome FROM categorias_produtos'))
+    .then((r) => (Array.isArray(r) && !isErrorResult(r) ? r : null))
+    .catch(() => null);
+  contaLida.catch(() => {}); // o erro aparece quando salvarPrecoMontado espera por ela
+
   if (!financeiroJaFeito) await gravarFinanceiro(db, e, { sobrescrever });
 
   // Releitura sem nenhuma gravação no meio: o cache do wrapper guarda essas 4
@@ -205,7 +227,7 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     produtoId,
     substituirReceita,
     precoVenda,
-  }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
+  }, { contaLida, categoriasLidas }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
   return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos };
 }
 

@@ -83,7 +83,7 @@ import { escolherCardapio, salvarBasesEIngredientesDoCardapio } from '../../serv
 import {
   normalizarItensCardapio, comparacaoDoCardapio, mensagemErroCardapio, reais, itemDoProduto, precoParaManter, listaDoCardapioDepois,
   descricaoTemIngredientes,
-  opcoesDaDuvida, perguntasPendentes, responderDuvida, separarPorTipo, resumoDoQueSalva,
+  opcoesDaDuvida, perguntasPendentes, responderDuvida, separarPorTipo, resumoDoQueSalva, rotuloDaDuvida,
 } from '../../utils/cardapio';
 import PilhaDoPreco, { TelaDaConta } from '../../components/onboarding/PilhaDoPreco';
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
@@ -614,14 +614,32 @@ export default function EntradaScreen({ navigation, route }) {
   useEffect(() => {
     let vivo = true;
     (async () => {
+      // Tour 11 (velocidade): a assinatura e TODAS as leituras saem juntas
+      // (eram ~8 idas ao servidor, uma atrás da outra: 3 a 5 s de carregando
+      // depois do "Seu negócio"). Só leitura continua decidindo antes de abrir.
       // Na abertura do app o acesso ainda não veio do servidor ("legado"):
       // espera a assinatura (até 4 s, com a tela de carregando) antes de decidir.
-      try {
-        await Promise.race([
-          Promise.resolve().then(() => syncPlanFromServer()),
-          new Promise((ok) => setTimeout(ok, 4000)),
-        ]);
-      } catch (_) { /* sem resposta: decide com o que tem */ }
+      const planoP = Promise.race([
+        Promise.resolve().then(() => syncPlanFromServer()).catch(() => {}),
+        new Promise((ok) => setTimeout(ok, 4000)),
+      ]);
+      let db = null;
+      try { db = await getDatabase(); } catch (_) { /* segue: a gravação tenta de novo */ }
+      dbRef.current = db;
+      const semErro = (r) => (Array.isArray(r) && !isErrorResult(r) ? r : null);
+      const [, perfilRows, ps, jornada, completo, fin0, ajustes, meses] = await Promise.all([
+        planoP,
+        db ? db.getAllAsync('SELECT segmento, nome_negocio FROM perfil LIMIT 1').then(semErro).catch(() => null) : null,
+        db ? db.getAllAsync('SELECT nome FROM produtos').then(semErro).catch(() => null) : null,
+        lerJornada().catch(() => null),
+        // Financeiro da conta: completo = 2º produto (só a receita); com
+        // linhas = fluxo completo, mas cada cartão já mostra o valor dela.
+        db ? financeiroCompleto(db).then((c) => !!c).catch(() => false) : false,
+        db ? lerEstadoFinanceiro(db).catch(() => null) : null,
+        lerAjustes().catch(() => null),
+        // Valores de cada mês: vendas diferentes por mês (sazonal) mudam a nota da Fase 4.
+        db ? db.getAllAsync('SELECT valor FROM faturamento_mensal').then(semErro).catch(() => null) : null,
+      ]);
       if (!vivo) return;
       // Conta só para leitura: nem começa as 5 fases (exigirEscrita abre a assinatura).
       if (!exigirEscrita()) {
@@ -629,41 +647,18 @@ export default function EntradaScreen({ navigation, route }) {
         if (vivo) { setLeitura(true); prontoRef.current = true; setPronto(true); }
         return;
       }
-      let db = null;
-      try { db = await getDatabase(); } catch (_) { /* segue: a gravação tenta de novo */ }
-      dbRef.current = db;
-      try {
-        const rows = db ? await db.getAllAsync('SELECT segmento, nome_negocio FROM perfil LIMIT 1') : [];
-        if (Array.isArray(rows) && !isErrorResult(rows)) {
-          segmentoRef.current = rows[0]?.segmento || '';
-          negocioRef.current = String(rows[0]?.nome_negocio || '').trim();
-        }
-      } catch (_) { /* sem segmento */ }
-      try {
-        const ps = db ? await db.getAllAsync('SELECT nome FROM produtos') : [];
-        if (vivo && Array.isArray(ps) && !isErrorResult(ps)) setFeitos(ps.map((x) => x?.nome).filter(Boolean).slice(0, 50));
-      } catch (_) { /* sem a lista: exemplos de sempre */ }
-      let jornada = null;
-      try { jornada = await lerJornada(); } catch (_) { jornada = null; }
-      // Financeiro da conta: completo = 2º produto (só a receita); com
-      // linhas = fluxo completo, mas cada cartão já mostra o valor dela.
-      let completo = false;
-      try { completo = !!(db && await financeiroCompleto(db)); } catch (_) { completo = false; }
-      let fin = null;
-      try { fin = db ? await lerEstadoFinanceiro(db) : null; } catch (_) { fin = null; }
+      if (perfilRows) {
+        segmentoRef.current = perfilRows[0]?.segmento || '';
+        negocioRef.current = String(perfilRows[0]?.nome_negocio || '').trim();
+      }
+      if (ps) setFeitos(ps.map((x) => x?.nome).filter(Boolean).slice(0, 50));
+      let fin = fin0;
       // Partes guardadas (Pix × cartão, 2 perdas, onde produz, imposto),
       // conferidas com os totais do Financeiro.
       let partes = null;
-      try { partes = partesConferidas(await lerAjustes(), fin || {}); } catch (_) { partes = null; }
+      try { partes = partesConferidas(ajustes || {}, fin || {}); } catch (_) { partes = null; }
       if (fin && partes) fin = { ...fin, partes };
-      // Valores de cada mês: vendas diferentes por mês (sazonal) mudam a nota da Fase 4.
-      if (fin && !Array.isArray(fin.faturamentoMeses)) {
-        try {
-          const meses = await db.getAllAsync('SELECT valor FROM faturamento_mensal');
-          if (Array.isArray(meses) && !isErrorResult(meses)) fin = { ...fin, faturamentoMeses: meses.map((m) => Number(m.valor) || 0) };
-        } catch (_) { /* sem a nota */ }
-      }
-      if (!vivo) return;
+      if (fin && !Array.isArray(fin.faturamentoMeses) && meses) fin = { ...fin, faturamentoMeses: meses.map((m) => Number(m.valor) || 0) };
       const m = completo && fin ? 'proximo' : 'completo';
       setModo(m);
       if (m === 'proximo') {
@@ -1914,7 +1909,7 @@ export default function EntradaScreen({ navigation, route }) {
             <View style={{ marginTop: 14, gap: 8 }}>
               {perguntas.map((it) => (
                 <View key={it.id} style={s.duvida}>
-                  <Text style={s.duvidaNome} numberOfLines={1}>{it.nome}</Text>
+                  <Text style={s.duvidaNome} numberOfLines={1}>{rotuloDaDuvida(it)}</Text>
                   <Text style={s.duvidaT}>{it.duvida}</Text>
                   <View style={[s.chips, { marginTop: 8 }]}>
                     {opcoesDaDuvida(it).map((o) => <ChipToque key={o.tipo} texto={o.rotulo} onPress={() => responder(it.id, o.tipo)} />)}
@@ -3241,7 +3236,11 @@ export default function EntradaScreen({ navigation, route }) {
   const tituloFase = FASES_ENTRADA[numFase - 1]?.titulo;
 
   return (
-    <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={COMPORTAMENTO_TECLADO}>
+    // Tour 11 (A07/A08): no Android, depois de o teclado abrir e fechar na
+    // mesma montagem (digitar "brigadeiro de 25 g"), o KeyboardAvoidingView
+    // ficava com um resto de padding embaixo (rodapé alto, faixa vazia). Só
+    // liga o desvio enquanto o teclado está aberto de fato.
+    <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={COMPORTAMENTO_TECLADO} enabled={Platform.OS !== 'android' || tecladoNativo}>
       {/* Fundo claro: hora/bateria escuras (o app usa claras sobre o verde). */}
       <StatusBar style="dark" />
       {!SEM_PILHA.includes(passo) || (passo === 'inicio') ? (

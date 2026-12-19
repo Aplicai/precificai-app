@@ -16,7 +16,8 @@ import WebLayout from '../components/web/WebLayout';
 import FinanceiroPendenteBanner from '../components/FinanceiroPendenteBanner';
 import AcessoAviso from '../components/AcessoAviso';
 import { ComemoracaoProdutoHost } from '../components/ComemoracaoProduto';
-import { getFinanceiroStatus, assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import AvisoMargemHost from '../components/AvisoMargemHost';
+import { getFinanceiroStatusRecente, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getSetupStatus } from '../utils/setupStatus';
 import { determineInitialRoute, determineInitialRouteSafe, reiniciarEntradaConferida } from '../utils/initialRoute';
 import { useAuth } from '../contexts/AuthContext';
@@ -289,6 +290,10 @@ function ProdutosStack() {
   );
 }
 
+function isDesktopWebNow() {
+  return Platform.OS === 'web' && Dimensions.get('window').width >= 1024;
+}
+
 // Back-to-home button for root screens of non-Home tabs
 function backToHomeOption(navigation) {
   const isDesktopWeb = Platform.OS === 'web' && Dimensions.get('window').width >= 1024;
@@ -530,7 +535,8 @@ function MaisStack() {
       initialRouteName="MaisMain"
     >
       {/* Sprint 1 Q3 — display "Ferramentas" mas mantém route name "Mais" para preservar AsyncStorage LAST_TAB_KEY e refs cross-tab. */}
-      <Stack.Screen name="MaisMain" component={MaisMainWithRestore} options={({ navigation }) => ({ title: 'Ferramentas', ...backToHomeOption(navigation) })} />
+      {/* D08 (tour 11): raiz da aba no celular — título igual ao rótulo da aba ("Mais") e sem seta de voltar. */}
+      <Stack.Screen name="MaisMain" component={MaisMainWithRestore} options={{ title: isDesktopWebNow() ? 'Ferramentas' : 'Mais', headerLeft: () => null, headerBackVisible: false }} />
       {/* H06: Embalagens aberta pelo menu Mais no celular fica nesta pilha (o voltar
           retorna ao menu; antes ia para a aba escondida e o voltar caía na Home). */}
       <Stack.Screen name="EmbalagensLista" component={EmbalagensScreen} options={{ title: 'Embalagens' }} />
@@ -574,7 +580,7 @@ function MainTabs({ route, navigation: rootNavigation }) {
     const now = Date.now();
     if (now - lastFinCheckRef.current < 5000) return;
     lastFinCheckRef.current = now;
-    getFinanceiroStatus().then(s => setFinPendente(!s.completo)).catch(() => {});
+    getFinanceiroStatusRecente().then(s => setFinPendente(!s.completo)).catch(() => {});
   }, []);
 
   const initialTabName = savedTab && VALID_TABS.includes(savedTab) ? savedTab : 'Início';
@@ -679,6 +685,8 @@ function MainTabs({ route, navigation: rootNavigation }) {
     <>
       <AcessoAviso modo="popup" />
       <ComemoracaoProdutoHost navigation={rootNavigation} />
+      {/* Tour 11 (F06b): "Margem em risco" depois de subir o preço de um ingrediente. */}
+      <AvisoMargemHost navigation={rootNavigation} />
     </>
   );
 

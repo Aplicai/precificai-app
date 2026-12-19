@@ -31,7 +31,7 @@ test('C06: item sem preço com nome de base ganha pergunta (sem mudar o tipo)', 
   assert.match(por['Molho especial'].duvida, /^Você vende molho especial ou usa dentro de outros produtos\?$/);
   assert.ok(por['Massa de pizza'].duvida);
   assert.equal(por['Molho da casa'].duvida, null, 'com preço é vendido: sem pergunta');
-  assert.deepEqual(opcoesDaDuvida(por['Molho especial']).map((o) => o.tipo), ['produto', 'base', 'ingrediente']);
+  assert.deepEqual(opcoesDaDuvida(por['Molho especial']).map((o) => o.tipo), ['produto', 'base']);
   assert.equal(pareceBase('Picanha'), false);
 });
 
