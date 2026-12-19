@@ -145,14 +145,15 @@ export default function TabelaPrecosScreen({ navigation, route }) {
     trackEvent('TabelaPrecosEnviada', { content_name: 'copiar' });
     const ok = await copiarTexto(texto);
     if (ok === 'compartilhado') return;
-    showToast(ok ? 'Copiado. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle');
+    // Tour 13 (D06b): no alto, longe da prévia da área de transferência do Android.
+    showToast(ok ? 'Copiado. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle', undefined, { topo: true });
   }
 
   async function copiarLink() {
     trackEvent('LinkComputadorPedido', { content_name: 'copiar' });
     const ok = await copiarTexto(LINK_APP);
     if (ok === 'compartilhado') return;
-    showToast(ok ? 'Copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', 3500);
+    showToast(ok ? 'Copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', 3500, { topo: true });
   }
 
   async function mandarLinkEmail() {

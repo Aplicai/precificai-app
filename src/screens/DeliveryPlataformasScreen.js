@@ -13,6 +13,7 @@ import { safeNum } from '../utils/calculations';
 import { useCampoNumero } from '../components/CampoNumero';
 import { mesmoNumeroCampo, formatarNumeroCampo } from '../utils/campoNumero';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import useCampoVisivelComTeclado from '../hooks/useCampoVisivelComTeclado';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
@@ -94,9 +95,14 @@ const SEMENTES = PLATAFORMAS_PADRAO.filter((p) => p.semente);
 // ou ao sair do campo (o que vier primeiro), e só se o valor mudou.
 const ATRASO_GRAVAR_MS = 800;
 
+// Tour 13 (H26b): campo focado com o teclado aberto rola para a vista uma vez
+// (ver useCampoVisivelComTeclado), sem a tela mudar de lugar no meio do toque.
+const AoFocarCampoContext = React.createContext(null);
+
 function CampoTaxa({ valor, percentual = false, tipo, vazio = 0, onSalvar, ...inputProps }) {
   // null = em branco (comissão pendente, unidades não informadas).
   const salvo = valor === null || valor === undefined || valor === '' ? null : safeNum(valor);
+  const aoFocarCampo = React.useContext(AoFocarCampoContext);
   const salvoRef = useRef(salvo);
   salvoRef.current = salvo;
   const onSalvarRef = useRef(onSalvar);
@@ -137,7 +143,7 @@ function CampoTaxa({ valor, percentual = false, tipo, vazio = 0, onSalvar, ...in
       keyboardType="decimal-pad"
       value={campo.value}
       onChangeText={campo.onChangeText}
-      onFocus={campo.onFocus}
+      onFocus={(e) => { campo.onFocus?.(e); aoFocarCampo?.(); }}
       onBlur={campo.onBlur}
     />
   );
@@ -145,6 +151,8 @@ function CampoTaxa({ valor, percentual = false, tipo, vazio = 0, onSalvar, ...in
 
 export default function DeliveryPlataformasScreen() {
   const isFocused = useIsFocused();
+  const scrollRef = useRef(null);
+  const rolagemTeclado = useCampoVisivelComTeclado(scrollRef);
   const [plataformas, setPlataformas] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   // Rodada 5: bloco "Mais ajustes" por plataforma ({ [id]: aberto }); sem escolha, abre se já tem valor.
@@ -331,9 +339,9 @@ export default function DeliveryPlataformasScreen() {
   const inativas = plataformas.length - ativas;
 
   return (
-    <>
+    <AoFocarCampoContext.Provider value={rolagemTeclado.aoFocar}>
       <TelaComTeclado>
-      <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+      <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} onScroll={rolagemTeclado.onScroll} scrollEventThrottle={16}>
         <ProPreviewBanner
           feature="delivery"
           tela="Delivery"
@@ -693,7 +701,7 @@ export default function DeliveryPlataformasScreen() {
         message={upgradeModal?.message}
         highlights={upgradeModal?.highlights || []}
       />
-    </>
+    </AoFocarCampoContext.Provider>
   );
 }
 

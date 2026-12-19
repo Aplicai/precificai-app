@@ -765,7 +765,7 @@ const ROTULOS = {
   embalagem: 'Embalagem',
   salario: 'Seu salário',
   contas: 'Contas do mês',
-  impostos_taxas: 'Impostos e taxas',
+  impostos_taxas: 'Imposto e taxas da venda',
   perdas: 'Perdas',
   lucro: 'Lucro do negócio',
 };

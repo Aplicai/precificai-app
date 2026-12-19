@@ -42,6 +42,7 @@ export default function InputField({
   onBlur,
   onFocus,
   testID,
+  inputRef, // Tour 13 (G02d): quem chama pode focar o campo (erro de validação)
 }) {
   const { isCompact } = useListDensity();
   const labelMarginBottom = isCompact ? 4 : 6;
@@ -59,6 +60,7 @@ export default function InputField({
       <View style={styles.inputContainer}>
         {prefix && <Text style={styles.prefix}>{prefix}</Text>}
         <TextInput
+          ref={inputRef}
           style={[
             styles.input,
             { minHeight: inputHeight, paddingVertical: inputPaddingVertical },

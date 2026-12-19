@@ -132,13 +132,15 @@ export function escolherSugestao(nomeDigitado, entries) {
  * Valor sem vírgula de 4+ dígitos: devolve o aviso com o que foi entendido e
  * como escrever centavos. Senão null.
  *   avisoValorSemVirgula('2500') → 'Entendi R$ 2.500,00. Se foi R$ 25,00, escreva 25,00.'
+ * Tour 13 (A14b): valor por mês (salário, contas) → 'Entendi R$ 2.500,00 por mês.'
  */
-export function avisoValorSemVirgula(texto) {
+export function avisoValorSemVirgula(texto, { porMes = false } = {}) {
   const t = String(texto ?? '').trim();
   if (!/^\d{4,}$/.test(t)) return null;
   const n = Number(t);
   if (!(n >= 1000)) return null;
   const br = (v) => { const [i, d] = v.toFixed(2).split('.'); return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${d}`; };
+  if (porMes) return `Entendi R$ ${br(n)} por mês.`;
   return `Entendi R$ ${br(n)}. Se foi R$ ${br(n / 100)}, escreva ${br(n / 100)}.`;
 }
 

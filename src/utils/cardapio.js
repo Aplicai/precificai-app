@@ -159,8 +159,13 @@ function perguntaValida(d) {
  */
 export function perguntaFazerOuComprar(nome, duvida) {
   const n = norm(duvida);
-  if (/\b(faz|faco|fazem|produz)\b/.test(n) && /\bcompr/.test(n)) return nomeNoMeioDaFrase(duvida, nome);
+  if (/\b(faz|faco|fazem|produz)\b/.test(n) && /\bcompr/.test(n)) return nomeNoMeioDaFrase(aquiNaPergunta(duvida), nome);
   return perguntaValida(`Você faz ${nomeEmFrase(nome)} aqui ou compra pronto?`) || duvida;
+}
+
+/** Tour 13 (C05b): "Você faz o molho na casa ou..." → "Você faz o molho aqui ou...". */
+export function aquiNaPergunta(frase) {
+  return String(frase || '').replace(/\s+(?:na casa|em casa|no local|no restaurante|na loja)(?=\s+ou\b|\s*\?)/gi, ' aqui');
 }
 
 // Marcas (ficam com maiúscula no meio da frase): "Você faz Catupiry aqui...".
@@ -385,25 +390,67 @@ function juntarComponentes(out, pedidos) {
 // com "molho especial", "Xarope" nos drinks com "xarope".
 const CABECA_COMPONENTE = new Set(['massa', 'molho', 'recheio', 'creme', 'calda', 'cobertura', 'pao', 'xarope', 'espuma', 'blend', 'farofa', 'maionese']);
 
+// Tour 13 (C05b): o "Pão de hambúrguer" vai nos "Arena Burguer" (ninguém
+// escreve "hambúrguer" no burger) e o "Molho especial" nem sempre aparece na
+// descrição. Palavras que querem dizer a mesma coisa no cardápio.
+const SINONIMOS = [
+  ['hamburguer', 'burguer', 'burger', 'burgue', 'lanche', 'sanduiche', 'sanduba', 'smash', 'xburguer', 'xbacon', 'xsalada', 'xtudo'],
+  ['pizza', 'pizzas', 'calzone', 'brotinho'],
+  ['massa', 'macarrao', 'espaguete', 'lasanha', 'nhoque', 'talharim', 'penne', 'fettuccine', 'ravioli', 'capeletti'],
+];
+const GRUPO = new Map();
+for (const g of SINONIMOS) for (const w of g) GRUPO.set(w, g);
+
+function temPalavra(ws, w) {
+  if (ws.has(w)) return true;
+  const g = GRUPO.get(w);
+  return !!g && g.some((x) => ws.has(x));
+}
+
+// Molho/maionese sem pista no texto: vai nos lanches; sem lanche, nas
+// pizzas; sem pizza, nas massas (o mais comum num cardápio).
+const MOLHO_PADRAO = ['hamburguer', 'pizza', 'massa'];
+
 /**
  * Tour 12 (C07): componente que a IA listou à parte ("Massa de pizza",
  * "Molho especial", "Xarope", com pergunta) e que nenhum produto apontou
  * ganha `usadoEm` pelos produtos que o citam no nome, na descrição ou na
- * categoria. A tela mostra "Massa de pizza · vai em 7 itens". Muda `out`.
+ * categoria (com sinônimos, tour 13). A tela mostra "Massa de pizza · vai
+ * em 7 itens". Muda `out`.
  */
 function marcarOndeVai(out) {
   const produtos = out.filter((it) => it.tipo === 'produto');
   if (!produtos.length) return;
-  const textos = produtos.map((p) => ({ nome: p.nome, ws: new Set(palavras(`${p.nome} ${p.descricao || ''} ${p.categoria || ''}`)) }));
+  const textos = produtos.map((p) => ({
+    nome: p.nome,
+    ws: new Set(palavras(`${p.nome} ${p.descricao || ''} ${p.categoria || ''}`)),
+    desc: new Set(palavras(p.descricao || '')),
+  }));
+  const achar = (ws, campo = 'ws', nome = null) => textos
+    .filter((t) => t.nome !== nome && ws.every((w) => temPalavra(t[campo], w)))
+    .map((t) => t.nome);
   for (const it of out) {
     if (!it.duvida || it.tipo === 'produto' || (Array.isArray(it.usadoEm) && it.usadoEm.length)) continue;
-    let ws = palavras(it.nome);
+    const todas = palavras(it.nome);
+    let ws = todas;
     if (ws.length > 1 && CABECA_COMPONENTE.has(ws[0])) {
       // "Massa de pizza": basta "pizza"; "Molho especial": "molho" e "especial".
       ws = ws[0] === 'molho' || ws[0] === 'creme' || ws[0] === 'calda' ? ws : ws.slice(1);
     }
     if (!ws.length) continue;
-    const usos = textos.filter((t) => t.nome !== it.nome && ws.every((w) => t.ws.has(w))).map((t) => t.nome);
+    let usos = achar(ws, 'ws', it.nome);
+    const cabeca = todas[0];
+    // "Molho especial" sem "especial" no texto: produtos com "molho" na
+    // descrição (o nome "Língua ao Molho" já é o molho do próprio prato).
+    if (!usos.length && todas.length > 1 && (cabeca === 'molho' || cabeca === 'creme' || cabeca === 'calda')) {
+      usos = achar([cabeca], 'desc', it.nome);
+    }
+    if (!usos.length && (cabeca === 'molho' || cabeca === 'maionese')) {
+      for (const w of MOLHO_PADRAO) {
+        usos = achar([w], 'ws', it.nome);
+        if (usos.length) break;
+      }
+    }
     if (usos.length) it.usadoEm = [...new Set(usos)];
   }
 }
@@ -475,7 +522,7 @@ export function normalizarItensCardapio(itens) {
       // Fazer × comprar num item que parece vendido: a pergunta certa é se
       // vende ou usa dentro (combina com "Vendo assim / Uso dentro de outros").
       duvida = perguntaValida(`Você vende ${nomeEmFrase(nome)} ou usa dentro de outros produtos?`);
-    } else duvida = duvidaIA ? nomeNoMeioDaFrase(duvidaIA, nome) : perguntaBase;
+    } else duvida = duvidaIA ? nomeNoMeioDaFrase(aquiNaPergunta(duvidaIA), nome) : perguntaBase;
     const item = {
       id: slug(`${nome} ${tamanho || ''}`),
       nome,

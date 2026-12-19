@@ -40,8 +40,13 @@ export function montarPayloadToast(message, icon, durationMs) {
   };
 }
 
-export function showToast(message, icon, durationMs) {
+/**
+ * `opcoes.topo`: mostra no alto da tela (tour 13, D06b: o "Copiado" ficava por
+ * cima da prévia da área de transferência que o Android mostra embaixo).
+ */
+export function showToast(message, icon, durationMs, opcoes) {
   const payload = { ...montarPayloadToast(message, icon, durationMs), id: Date.now() + Math.random() };
+  if (opcoes && opcoes.topo) payload.topo = true;
   listeners.forEach((fn) => {
     try { fn(payload); } catch (_) {}
   });

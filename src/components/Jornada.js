@@ -27,6 +27,25 @@ import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
 import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Tour 13 (A31a): o esqueleto do "Seu próximo passo" era ~45 px mais baixo
+// que o cartão real (o cartão do 1º acesso tem a faixa "Missão feita") e a
+// Home inteira descia quando ele chegava. A altura do cartão real é medida e
+// guardada; o esqueleto usa a última medida (sem medida: a altura do cartão
+// com a faixa, que é o caso do 1º acesso depois do onboarding).
+const CHAVE_ALTURA = 'jornada_altura_cartao';
+let alturaCartao = null;
+AsyncStorage.getItem(CHAVE_ALTURA).then((v) => {
+  const n = Number(v);
+  if (alturaCartao == null && n > 80 && n < 600) alturaCartao = n;
+}).catch(() => {});
+function guardarAlturaCartao(h) {
+  const n = Math.round(Number(h) || 0);
+  if (!(n > 80 && n < 600) || n === alturaCartao) return;
+  alturaCartao = n;
+  AsyncStorage.setItem(CHAVE_ALTURA, String(n)).catch(() => {});
+}
 
 // Copy: PT-BR, "você", sem travessão, sem jargão.
 const COPY = {
@@ -387,9 +406,10 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     // e empurrava o resto para baixo. Agora o lugar dele fica guardado.
     if (compacto && !erroLeitura) {
       return (
-        <View style={[styles.cartao, styles.esqueleto]} accessibilityLabel="Carregando o próximo passo">
+        <View style={[styles.cartao, styles.esqueleto, alturaCartao ? { minHeight: alturaCartao } : null]} accessibilityLabel="Carregando o próximo passo">
           <View style={[styles.esqBarra, { width: '40%', height: 10 }]} />
           <View style={[styles.esqBarra, { width: '100%', height: 6, marginTop: 12 }]} />
+          {!alturaCartao ? <View style={[styles.esqBarra, { width: '100%', height: 33, marginTop: 8 }]} /> : null}
           <View style={[styles.esqBarra, { width: '70%', height: 16, marginTop: 16 }]} />
           <View style={[styles.esqBarra, { width: '90%', height: 12, marginTop: 10 }]} />
           <View style={[styles.esqBarra, { width: '100%', height: 44, marginTop: 21, borderRadius: 12 }]} />
@@ -506,7 +526,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   // "Passo X de Y" discreto. Produto sem receita vem antes da missão.
   if (compacto) {
     return (
-      <View style={styles.cartao}>
+      <View style={styles.cartao} onLayout={(ev) => guardarAlturaCartao(ev?.nativeEvent?.layout?.height)}>
         <View style={styles.passoTopo}>
           <Text style={styles.passoRotulo}>SEU PRÓXIMO PASSO</Text>
           {!pendentesCardapio.length ? <Text style={styles.passoContagem}>{feitas + 1} de {total}</Text> : null}

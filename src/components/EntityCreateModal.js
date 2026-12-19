@@ -199,6 +199,7 @@ export default function EntityCreateModal({
   const [rendimentoTotalPrep, setRendimentoTotalPrep] = useState('');
   // Tour 11 (G02d): borda de erro no campo de rendimento da receita base.
   const [erroRendimentoPrep, setErroRendimentoPrep] = useState(false);
+  const rendePrepRef = useRef(null);
   const [unidadeMedidaPrep, setUnidadeMedidaPrep] = useState('g');
   // Itens
   const [itens, setItens] = useState([]);
@@ -1818,9 +1819,13 @@ export default function EntityCreateModal({
     }
     // Tour 11 (G02d): receita base sem rendimento salvava com 0 (o custo por
     // kg virava a receita inteira). Rendimento > 0 é obrigatório.
+    // Tour 13 (G02d): a faixa de erro do rodapé fazia a folha subir ~100 px e o
+    // foco ia para o nome. Agora o aviso fica ao lado do campo (mesma linha,
+    // nada se mexe) e o foco vai para o rendimento.
     if (!isProduto && !((parseInputValue(rendimentoTotalPrep) || 0) > 0)) {
       setErroRendimentoPrep(true);
-      setErro('Informe quanto a receita rende (maior que zero) para calcular o custo.');
+      setErro(null);
+      setTimeout(() => { try { rendePrepRef.current?.focus?.(); } catch (_) {} }, 0);
       return;
     }
     if (!isProduto && !isEditing && itens.length === 0 && !confirmouSemItensRef.current) {
@@ -2516,6 +2521,7 @@ export default function EntityCreateModal({
                         error={erroRendimentoPrep}
                         style={{ marginBottom: 0 }}
                         inputStyle={{ textAlign: 'center' }}
+                        inputRef={rendePrepRef}
                       />
                     </View>
                     {[{ k: 'g', l: 'g', label: 'Unidade gramas' }, { k: 'ml', l: 'ml', label: 'Unidade mililitros' }, { k: 'un', l: 'un', label: 'Unidade unidades' }].map(u => (
@@ -2530,6 +2536,15 @@ export default function EntityCreateModal({
                         <Text style={[styles.unidadeChipText, unidadeMedidaPrep === u.k && styles.unidadeChipTextActive]}>{u.l}</Text>
                       </TouchableOpacity>
                     ))}
+                    {erroRendimentoPrep ? (
+                      <Text
+                        style={{ flex: 1, minWidth: 0, color: colors.error, fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium }}
+                        numberOfLines={2}
+                        accessibilityLiveRegion="polite"
+                      >
+                        Informe quanto rende (maior que zero).
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
               )}

@@ -35,6 +35,7 @@ import { normalize as normalizeStr, getAllInsumos } from '../data/dicionario';
 // Walkthrough 2026-09: helpers puros (format PT-BR, líquida=bruta se vazio,
 // aproveitamento %, filtro de histórico no aviso de exclusão, matcher de sugestão).
 import { rowsOrThrow } from '../database/dbResult';
+import { converterCompraNaTroca } from '../utils/trocaUnidadeCompra';
 import { formatDecimalBR, formatMoneyBR, aproveitamentoPercent, semHistoricoPrecos, escolherSugestao, avisoValorSemVirgula, linhasNovasDoHistorico } from '../utils/insumoFormHelpers';
 
 // Quantidade comprada: "1.000" g é mil gramas (parseDecimalBR leria 1 → preço
@@ -478,10 +479,19 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const aproveitamento = aproveitamentoPercent(qtBruta, qtLiquida);
 
   function aplicarUnidade(v) {
-    setForm(p => (v === 'un'
+    setForm(p => {
+      // Tour 13 (F09b): g↔kg / mL↔L converte o "Comprei" (1000 g → 1 kg),
+      // senão o preço por unidade despencava (1000 kg a R$ 0,02 o kg).
+      const conv = converterCompraNaTroca(
+        { quantidade_bruta: p.quantidade_bruta, quantidade_liquida: p.quantidade_liquida },
+        p.unidade_medida, v,
+      );
+      const base = { ...p, quantidade_bruta: conv.quantidade_bruta, quantidade_liquida: conv.quantidade_liquida };
       // 'un' não tem perda: líquida = bruta, toggle fecha.
-      ? { ...p, unidade_medida: v, quantidade_liquida: p.quantidade_bruta }
-      : { ...p, unidade_medida: v }));
+      return v === 'un'
+        ? { ...base, unidade_medida: v, quantidade_liquida: base.quantidade_bruta }
+        : { ...base, unidade_medida: v };
+    });
     if (v === 'un') setTemPerda(false);
   }
 

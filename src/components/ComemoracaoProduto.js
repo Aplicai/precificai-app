@@ -52,9 +52,31 @@ export function pedirComemoracaoProduto(dados) {
   if (semLucro && pendente && pendente.numero === numero && pendente.produto && Number.isFinite(Number(pendente.produto.lucro)) && pendente.produto.lucro !== null) {
     produto = pendente.produto;
   }
-  pendente = { numero, produto, k: Date.now() };
+  pendente = { numero, produto, k: Date.now(), imediato: !!(dados && dados.imediato) };
+  // Tour 13 (B08b): pedido "imediato" (fim da Entrada, logo antes do reset)
+  // não vai para o host de agora (ele vai ser desmontado): o host do MainTabs
+  // novo já nasce com a comemoração aberta, sem a Home piscar no meio.
+  if (pendente.imediato) {
+    // Rede de segurança: se nenhum host novo pegou o pedido (o MainTabs não
+    // foi recriado), os hosts de agora mostram como antes.
+    const p = pendente;
+    setTimeout(() => {
+      if (pendente === p && !p.tomado) ouvintes.forEach((fn) => { try { fn({ ...p, imediato: false }); } catch (_) {} });
+    }, 800);
+    return true;
+  }
   ouvintes.forEach((fn) => { try { fn(pendente); } catch (_) {} });
   return true;
+}
+
+/** Tour 13 (B08b): a comemoração do número `numero` já foi vista neste aparelho? */
+export async function comemoracaoJaVista(numero) {
+  try {
+    const vistas = JSON.parse((await AsyncStorage.getItem(CHAVE_VISTAS)) || '[]');
+    return Array.isArray(vistas) && vistas.includes(Number(numero));
+  } catch (_) {
+    return false;
+  }
 }
 
 // Rodada 5 (B11/A56): confete leve, ~1,2 s, e nada com "reduzir movimento".
@@ -98,7 +120,7 @@ function Confete({ ativo: ativoProp }) {
   );
 }
 
-export default function ComemoracaoProduto({ visible, numero = 2, produto = null, onVoltar, onFazerProximo }) {
+export default function ComemoracaoProduto({ visible, numero = 2, produto = null, onVoltar, onFazerProximo, semFade = false }) {
   const insets = useSafeAreaInsets();
   const t = textosComemoracaoProduto({ numero, produto });
   const entrada = useRef(new Animated.Value(0)).current;
@@ -108,7 +130,7 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
   }, [visible, entrada]);
 
   return (
-    <Modal visible={!!visible} animationType="fade" onRequestClose={onVoltar} statusBarTranslucent>
+    <Modal visible={!!visible} animationType={semFade ? 'none' : 'fade'} onRequestClose={onVoltar} statusBarTranslucent>
       <View style={[styles.tela, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}>
         <Confete ativo={!!visible} />
         <View style={styles.meio}>
@@ -168,7 +190,14 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
  * @param {{ navigation: object }} props navigation do RootStack (MainTabs)
  */
 export function ComemoracaoProdutoHost({ navigation }) {
-  const [atual, setAtual] = useState(null);
+  // Pedido imediato (já conferido como não visto por quem pediu): abre no
+  // 1º quadro, sem esperar o AsyncStorage nem o fade.
+  const [atual, setAtual] = useState(() => {
+    if (!(pendente && pendente.imediato)) return null;
+    pendente.tomado = true;
+    return pendente;
+  });
+  const semFade = !!(atual && atual.imediato);
   useEffect(() => {
     const ouvir = async (pedido) => {
       if (!pedido) return;
@@ -182,7 +211,7 @@ export function ComemoracaoProdutoHost({ navigation }) {
       setAtual(pedido);
     };
     ouvintes.add(ouvir);
-    if (pendente) ouvir(pendente);
+    if (pendente && !pendente.imediato) ouvir(pendente);
     return () => { ouvintes.delete(ouvir); };
   }, []);
 
@@ -215,6 +244,7 @@ export function ComemoracaoProdutoHost({ navigation }) {
       produto={atual ? atual.produto : null}
       onVoltar={voltar}
       onFazerProximo={proximo}
+      semFade={semFade}
     />
   );
 }

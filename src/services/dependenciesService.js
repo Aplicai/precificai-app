@@ -66,7 +66,7 @@ const DEPENDENCY_QUERIES = Object.freeze({
     { tabela: 'delivery_combo_itens', label: 'combos delivery', um: 'combo delivery', sql: 'SELECT COUNT(*) AS n FROM delivery_combo_itens WHERE delivery_produto_id = ?' },
   ],
   categoria_insumo: [
-    { tabela: 'materias_primas', label: 'insumos', um: 'insumo', sql: 'SELECT COUNT(*) AS n FROM materias_primas WHERE categoria_id = ?' },
+    { tabela: 'materias_primas', label: 'ingredientes', um: 'ingrediente', sql: 'SELECT COUNT(*) AS n FROM materias_primas WHERE categoria_id = ?' },
   ],
   categoria_preparo: [
     { tabela: 'preparos', label: 'receitas base', um: 'receita base', sql: 'SELECT COUNT(*) AS n FROM preparos WHERE categoria_id = ?' },

@@ -468,7 +468,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       linhas.push('Resumo (a cada R$ 10,00 que entra):');
       linhas.push(`• R$ ${data.resumo.ingredientes} ingredientes`);
       linhas.push(`• R$ ${data.resumo.fixas} custos do mês`);
-      linhas.push(`• R$ ${data.resumo.variaveis} custos por venda`);
+      linhas.push(`• R$ ${data.resumo.variaveis} imposto e taxas da venda`);
       linhas.push(`• R$ ${data.resumo.lucro} ${data.resumo.lucroPositivo ? 'de lucro' : '(prejuízo)'}`);
       if (data.resumo.fatMedio > 0) {
         linhas.push(`Faturamento médio: ${formatCurrency(data.resumo.fatMedio)}/mês`);
@@ -873,7 +873,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 {[
                   { rotulo: 'Ingredientes e embalagens', valor: data.resumo.ingredientes, cor: colors.coral },
                   { rotulo: 'Contas do mês e seu salário', valor: data.resumo.fixas, cor: colors.accent },
-                  { rotulo: 'Taxas de cada venda', valor: data.resumo.variaveis, cor: colors.purple },
+                  { rotulo: 'Imposto e taxas da venda', valor: data.resumo.variaveis, cor: colors.purple },
                   { rotulo: data.resumo.lucroPositivo ? 'Lucro do negócio' : 'Prejuízo', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
                 ].map((l) => (
                   <View key={l.rotulo}>

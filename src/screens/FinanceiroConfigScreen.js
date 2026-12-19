@@ -101,6 +101,10 @@ export default function FinanceiroConfigScreen() {
   const insets = useSafeAreaInsets();
   const scrollPaddingBottom = 100 + (insets?.bottom || 0);
   const [loadError, setLoadError] = useState(false);
+  // Tour 13 (Q07): já houve UMA carga completa nesta tela? Sem ela, um erro de
+  // leitura (sem internet) não pode virar "conta nova" (tudo "Falta preencher"
+  // com "Salvo automaticamente"): mostra o aviso e o esqueleto, e nada grava.
+  const [carregado, setCarregado] = useState(false);
   // Avisos de valor suspeito (auditoria 12/2026): chaves que a pessoa marcou
   // "Está certo" (persistidas no aparelho). null = ainda lendo (não avisa).
   const [suspeitosOk, setSuspeitosOk] = useState(null);
@@ -322,7 +326,13 @@ export default function FinanceiroConfigScreen() {
       db.getAllAsync('SELECT segmento FROM perfil LIMIT 1'),
       lerAjustes(),
     ]);
-    if (!isDbErrorResult(fixas) && !isDbErrorResult(variaveis) && !isDbErrorResult(configs)) {
+    // Tour 13 (Q07): qualquer leitura com erro → mantém o último estado
+    // conhecido (não troca listas por `[]` de erro) e não semeia nada.
+    if ([configs, fixas, variaveis, fatRaw].some(isDbErrorResult)) {
+      if (seq === statusSeqRef.current) setLoadError(true);
+      return null;
+    }
+    {
       const fe = financeiroParaEstado({ despesasFixas: fixas, despesasVariaveis: variaveis, faturamentoMensal: fatRaw, configuracao: configs });
       setFinEstado(fe);
       setPartes(partesConferidas(ajustes, fe));
@@ -387,6 +397,7 @@ export default function FinanceiroConfigScreen() {
     const status = await getFinanceiroStatus();
     if (seq !== statusSeqRef.current) return status;
     setFinStatus(status);
+    setCarregado(true);
     if (completoAntesRef.current === false && status?.completo) setMostrarCompleto(true);
     completoAntesRef.current = !!status?.completo;
     // Rodada 5 (I08): a tela SEMPRE abre na lista de seções (o Financeiro novo),
@@ -774,7 +785,7 @@ export default function FinanceiroConfigScreen() {
     const slices = [
       { label: 'Ingredientes', value: custoMaxPerc, color: colors.primary },
       { label: 'Custos do mês', value: despFixasPerc, color: colors.coral },
-      { label: 'Custos por venda', value: totalVariaveis, color: colors.purple },
+      { label: 'Imposto e taxas da venda', value: totalVariaveis, color: colors.purple },
       { label: 'Seu lucro', value: lucroPerc, color: colors.success },
     ].filter(sl => sl.value > 0);
     const total = slices.reduce((a, sl) => a + sl.value, 0);
@@ -1852,7 +1863,7 @@ export default function FinanceiroConfigScreen() {
     // ~3 s numa conta preenchida, e o cartão de Progresso entrava depois,
     // empurrando a lista. Agora: esqueleto neutro até `finStatus` chegar
     // (é o último set do loadData), e tudo aparece de uma vez.
-    if (!finStatus && !loadError) {
+    if (!finStatus || !carregado) {
       return (
         <View style={[s.formColumn, isDesktop && s.formColumnDesktop]} accessibilityLabel="Carregando os números do negócio">
           <View style={s.secaoGrupo}>
@@ -2145,8 +2156,6 @@ export default function FinanceiroConfigScreen() {
 
         </View>
         {renderFolhaSecao()}
-
-        <View style={{ height: 20 }} />
       </View>
     );
   }
@@ -2167,14 +2176,16 @@ export default function FinanceiroConfigScreen() {
         {loadError && (
           <View style={s.errorBanner}>
             <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
-            <Text style={s.errorBannerText}>Não foi possível carregar a configuração financeira.</Text>
+            <Text style={s.errorBannerText}>{carregado
+              ? 'Sem conexão com o servidor. Mostrando os últimos números carregados.'
+              : 'Sem conexão com o servidor. Seus dados estão salvos; toque em “Tentar de novo”.'}</Text>
             <TouchableOpacity onPress={loadData} style={s.errorBannerBtn} activeOpacity={0.7}>
               <Text style={s.errorBannerBtnText}>Tentar de novo</Text>
             </TouchableOpacity>
           </View>
         )}
         {renderAvisosSuspeitos()}
-        {wizardMode ? WizardContent() : (<>
+        {wizardMode && carregado ? WizardContent() : (<>
         {/* Page header */}
         <View style={s.pageHeader}>
           <View style={s.pageHeaderIcon}>
@@ -2189,12 +2200,14 @@ export default function FinanceiroConfigScreen() {
 
         {/* APP-11 → UX audit 09/09: o aviso de auto-save era uma faixa verde em
             toda visita; virou uma legenda discreta (a informação continua). */}
+        {!loadError && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm, paddingHorizontal: 4 }}>
           <Icon name="check-circle" size={13} color={colors.success} />
           <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary }}>
             Salvo automaticamente a cada valor confirmado.
           </Text>
         </View>
+        )}
 
         {/* Desktop: 2-column layout */}
         {/* Sessão 28.50 — BUG FIX CRÍTICO: FormContent/SummaryPanel são funções
@@ -2206,17 +2219,17 @@ export default function FinanceiroConfigScreen() {
         {isDesktop ? (
           <View style={s.desktopLayout}>
             {FormContent()}
-            {SummaryPanel()}
+            {carregado && SummaryPanel()}
           </View>
         ) : (
           <View>
-            {SummaryPanel()}
+            {carregado && SummaryPanel()}
             {FormContent()}
             {/* Sessão 28.15: botão "Salvar e voltar" agora INLINE no fim do conteúdo
                 (antes era position: absolute e cobria a página o tempo todo).
                 Tour 10 (C21a): escondido durante o esqueleto (aparecia no meio
                 da tela e pulava para baixo quando os dados chegavam). */}
-            {(finStatus || loadError) ? (
+            {(finStatus && carregado) ? (
             <View style={s.inlineFooter}>
               <TouchableOpacity
                 style={s.stickyFooterBtn}
@@ -2488,8 +2501,10 @@ const s = StyleSheet.create({
   },
 
   // Sessão 28.15: footer agora inline (não mais absolute), faz parte do scroll
+  // Tour 13 (H01): o vão acima do botão (20 + 24) deixava o "Pronto, voltar ao
+  // painel" cortado pela barra de abas na 1ª tela. Vão menor: cabe inteiro.
   inlineFooter: {
-    marginTop: spacing.lg,
+    marginTop: spacing.sm,
     marginBottom: spacing.md,
     paddingHorizontal: spacing.md,
     alignItems: 'center',

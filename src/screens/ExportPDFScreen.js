@@ -7,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { getDatabase } from '../database/database';
-import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade } from '../utils/calculations';
+import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { margemDoProduto } from '../utils/margemMeta';
@@ -771,9 +771,10 @@ function fmtTemp(t) {
   return String(t).trim().replace(/\s*[°º]?\s*C\s*$/i, '') + '°C';
 }
 
+// Tour 13 (H19): 1 casa, igual ao app (formatMargem): "14,9%", não "14,87%".
 function fmtPct(v) {
-  if (v === null || v === undefined || isNaN(v)) return '0,00%';
-  return (Number(v) * 100).toFixed(2).replace('.', ',') + '%';
+  if (v === null || v === undefined || isNaN(v)) return formatMargem(0);
+  return formatMargem(Number(v));
 }
 
 function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
@@ -946,7 +947,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
           </div>
           <div class="comp-item">
             <div class="comp-bar" style="width:${Math.min(despVarPerc * 100, 100)}%; background-color:#e3b842;"></div>
-            <span class="comp-label">Custos Variáveis</span>
+            <span class="comp-label">Imposto e taxas da venda</span>
             <span class="comp-value">${fmtPct(despVarPerc)}</span>
           </div>
           ${perdasPercPreco > 0 ? `<div class="comp-item">

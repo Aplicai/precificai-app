@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
@@ -33,7 +34,9 @@ export default function InfoToast({
   icon = 'check-circle',
   onDismiss,
   durationMs = 2500,
+  topo = false,
 }) {
+  const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(20)).current;
 
@@ -58,7 +61,7 @@ export default function InfoToast({
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.wrap, { opacity, transform: [{ translateY }] }]}
+      style={[styles.wrap, topo && Platform.OS !== 'web' ? { bottom: undefined, top: (insets?.top || 0) + 64 } : null, { opacity, transform: [{ translateY: topo ? Animated.multiply(translateY, -1) : translateY }] }]}
     >
       <View style={styles.toast}>
         <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />

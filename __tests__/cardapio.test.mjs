@@ -558,6 +558,35 @@ test('tour 12: componente listado à parte mostra "vai em N itens"', () => {
   assert.equal(C.rotuloDaDuvida(por['Molho']), 'Molho · vai em Portuguesa e Calabresa');
 });
 
+test('tour 13: pão e molho também mostram onde vão (sinônimos) e "na casa" vira "aqui"', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Arena Burguer', tipo: 'produto', categoria: 'Burguers', descricao: 'pão brioche, blend 160 g, cheddar' },
+    { nome: 'Big Burguer', tipo: 'produto', categoria: 'Burguers' },
+    { nome: 'Kids Burguer', tipo: 'produto', preco: 20, categoria: 'Kids' },
+    { nome: 'Língua ao Molho', tipo: 'produto', categoria: 'Petiscos' },
+    { nome: 'Portuguesa', tipo: 'produto', categoria: 'Pizzas' },
+    { nome: 'Pão de hambúrguer', tipo: 'base', duvida: 'Você faz o pão de hambúrguer ou compra pronto?' },
+    { nome: 'Molho especial', tipo: 'base', duvida: 'Você faz o molho na casa ou compra pronto?' },
+    { nome: 'Massa de pizza', tipo: 'base', duvida: 'Você faz a massa de pizza na casa ou compra pronta?' },
+  ]);
+  const por = Object.fromEntries(r.map((i) => [i.nome, i]));
+  assert.equal(C.rotuloDaDuvida(por['Pão de hambúrguer']), 'Pão de hambúrguer · vai em 3 itens');
+  assert.equal(C.rotuloDaDuvida(por['Molho especial']), 'Molho especial · vai em 3 itens');
+  assert.ok(!por['Molho especial'].usadoEm.includes('Língua ao Molho'));
+  assert.equal(C.rotuloDaDuvida(por['Massa de pizza']), 'Massa de pizza · vai em Portuguesa');
+  assert.equal(por['Molho especial'].duvida, 'Você faz o molho aqui ou compra pronto?');
+  assert.equal(por['Massa de pizza'].duvida, 'Você faz a massa de pizza aqui ou compra pronta?');
+});
+
+test('tour 13: molho especial citado na descrição vai só nesses itens', () => {
+  const r = C.normalizarItensCardapio([
+    { nome: 'Arena Burguer', tipo: 'produto', categoria: 'Burguers', descricao: 'pão, carne e molho da casa' },
+    { nome: 'Big Burguer', tipo: 'produto', categoria: 'Burguers', descricao: 'pão, carne' },
+    { nome: 'Molho especial', tipo: 'base', duvida: 'Você faz o molho especial ou compra pronto?' },
+  ]);
+  assert.deepEqual(r.find((i) => i.nome === 'Molho especial').usadoEm, ['Arena Burguer']);
+});
+
 test('tour 12: leitura com produtos e nenhum preço pede conferência', () => {
   const sem = C.normalizarItensCardapio([{ nome: 'A b' }, { nome: 'C d' }, { nome: 'E f' }]);
   assert.equal(C.leituraSemPrecos(sem), true);

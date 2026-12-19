@@ -89,7 +89,7 @@ import {
 import PilhaDoPreco, { TelaDaConta } from '../../components/onboarding/PilhaDoPreco';
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
 import Comemoracao from '../../components/onboarding/Comemoracao';
-import { pedirComemoracaoProduto } from '../../components/ComemoracaoProduto';
+import { pedirComemoracaoProduto, comemoracaoJaVista } from '../../components/ComemoracaoProduto';
 import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
 import { SEGMENTOS, exemplosSemRepetir, segmentoPeloNicho, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
@@ -190,6 +190,16 @@ function CampoConta({ valor, onValor, titulo }) {
 function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco, onTexto, ...props }) {
   const [texto, setTexto] = useState(() => fmt(valor));
   const foco = useRef(false);
+  const inputRef = useRef(null);
+  // Tour 13 (A14c): o voltar do Android fecha o teclado sem tirar o foco, e o
+  // campo ficava "2500" cru. Teclado fechou → sai do foco (onBlur formata).
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      if (foco.current && inputRef.current) inputRef.current.blur();
+    });
+    return () => sub.remove();
+  }, []);
   // Valor mudou por fora (botão "Não tenho", + e −): reescreve, mesmo com o campo em foco.
   useEffect(() => {
     const n = texto.trim() ? ler(texto) : null;
@@ -199,6 +209,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
   return (
     <TextInput
       {...props}
+      ref={inputRef}
       style={style}
       value={texto}
       keyboardType="decimal-pad"
@@ -225,7 +236,9 @@ function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = fal
   // "Entendi R$ 2.500,00. Se foi R$ 25,00, escreva 25,00." (com e sem teclado),
   // enquanto o valor gravado for o que foi digitado.
   const [digitado, setDigitado] = useState('');
-  const dica = !encolhe ? avisoValorSemVirgula(digitado) : null;
+  // Tour 13 (A14b): valor por mês (salário, contas, vendas) não ganha o
+  // "Se foi R$ 25,00…" (ninguém ganha R$ 25 por mês): "Entendi R$ 2.500,00 por mês."
+  const dica = !encolhe ? avisoValorSemVirgula(digitado, { porMes: sufixo === 'por mês' }) : null;
   const dicaVale = dica && Number.isFinite(lerDin(digitado)) && valor != null && Math.abs(lerDin(digitado) - Number(valor)) < 1e-9;
   // encolhe (linha "Pago outro valor", A09/A10 r6): caixa mais baixa e estreita.
   const campo = (
@@ -518,6 +531,7 @@ export default function EntradaScreen({ navigation, route }) {
   const fecharConta = () => { Keyboard.dismiss(); contaFechadaEmRef.current = Date.now(); setVerConta(false); };
   // "Seu salário: + R$ 0,34 em cada unidade": o que a última resposta mudou no preço.
   const [entrou, setEntrou] = useState(null);
+  const seloPorPassoRef = useRef({}); // Tour 13 (A15d): selo de cada tela, para o voltar
   const precoTelaRef = useRef(0);
   // Conteúdo maior que a tela: fade + "Role para ver mais" (sem cara de botão).
   const [maisAbaixo, setMaisAbaixo] = useState(false);
@@ -601,6 +615,20 @@ export default function EntradaScreen({ navigation, route }) {
   const negocioRef = useRef(''); // nome do negócio (mensagem do WhatsApp, tour 7 A59)
   // B02: produtos que a conta já tem (os exemplos do próximo produto não repetem).
   const [feitos, setFeitos] = useState([]);
+  // Tour 13 (D04): a tela da Entrada fica montada na pilha; ao voltar pelo
+  // "Novo produto" os exemplos vinham da lista de quando ela abriu (Brigadeiro
+  // e Beijinho, que já existiam). Relê os produtos a cada vez que ela ganha o foco.
+  useFocusEffect(useCallback(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const db = await getDatabase();
+        const ps = await db.getAllAsync('SELECT nome FROM produtos');
+        if (vivo && Array.isArray(ps) && !isErrorResult(ps)) setFeitos(ps.map((x) => x?.nome).filter(Boolean).slice(0, 50));
+      } catch (_) { /* fica com a lista que já tinha */ }
+    })();
+    return () => { vivo = false; };
+  }, [route?.params?.k]));
   const buscaRef = useRef(0);
   const salvandoRef = useRef(false);
   const avancoRef = useRef(null);
@@ -780,7 +808,16 @@ export default function EntradaScreen({ navigation, route }) {
     // menos o preço com que a pessoa chegou nesta tela (precoTelaRef), os dois
     // da pilha do estado atual. Ir e voltar sem mudar nada dá "igual ao de antes".
     const l = origem && !pn.bloqueado && !primeiraDoProximo ? seloDoPasso(origem, e, pilhaSegura, precoTelaRef.current) : null;
-    setEntrou(l ? { id: Date.now(), texto: l.texto, sinal: l.sinal, preco: novo } : null);
+    const destino = e?._ui?.passo;
+    let selo = l ? { id: Date.now(), texto: l.texto, sinal: l.sinal, preco: novo } : null;
+    // Tour 13 (A15d): voltar (sem origem) para uma tela que tinha o selo
+    // mostra o mesmo selo, se o preço não mudou. Antes ele sumia e as opções
+    // subiam ~150 px (o toque no mesmo lugar acertava outra opção).
+    if (!origem && destino) {
+      const guardado = seloPorPassoRef.current[destino];
+      if (guardado && !pn.bloqueado && Math.abs((Number(guardado.preco) || 0) - novo) < 0.005) selo = guardado;
+    } else if (destino) seloPorPassoRef.current[destino] = selo;
+    setEntrou(selo);
     if (!pn.bloqueado) precoTelaRef.current = novo;
   }
 
@@ -1511,10 +1548,15 @@ export default function EntradaScreen({ navigation, route }) {
         // "Montando seu preço…" ainda na tela — três camadas por ~1 s. Agora:
         // tira o "Montando", faz o reset e só então pede a festa (o host do
         // MainTabs novo pega o pedido, mesmo se montar depois).
+        // Tour 13 (B08b): o atraso de 350 ms + o fade deixavam a Home (esqueleto)
+        // piscar entre o "Montando" e a festa. Agora o pedido é "imediato": o
+        // host do MainTabs novo já nasce com a festa aberta, sem fade. O
+        // "Montando" fica até o reset (a Entrada sai junto).
+        const jaVista = await comemoracaoJaVista(comPreco);
         salvandoRef.current = false;
-        setSalvando(false);
+        if (jaVista) { setSalvando(false); irParaApp(); return; }
+        pedirComemoracaoProduto({ ...pedidoFesta, imediato: true });
         irParaApp();
-        setTimeout(() => { pedirComemoracaoProduto(pedidoFesta); }, 350);
         return;
       }
       setFestaFechada(false);

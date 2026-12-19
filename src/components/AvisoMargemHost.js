@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, View, Text, ScrollView } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, Pressable, View, Text, ScrollView, InteractionManager } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fontFamily } from '../utils/theme';
 import { tituloAvisoMargem } from '../utils/avisoMargemIngrediente';
@@ -28,13 +28,32 @@ export function pedirAvisoMargem(itens) {
 }
 
 /** @param {{ navigation: object }} props navigation do RootStack (MainTabs) */
+// Tour 13 (F04c): a janela abria no meio da saída da tela de edição (3
+// camadas: edição esmaecendo, lista e um "fantasma" da janela) e piscava
+// quando o mesmo aviso chegava de novo. Agora espera a transição terminar
+// para abrir e ignora o mesmo aviso repetido com a janela já aberta.
+const ESPERA_TRANSICAO_MS = 450;
+
+function mesmoAviso(a, b) {
+  return !!a && !!b && a.itens.length === b.itens.length && a.itens.every((x, i) => x === b.itens[i]);
+}
+
 export default function AvisoMargemHost({ navigation }) {
   const [atual, setAtual] = useState(null);
+  const timer = useRef(null);
   useEffect(() => {
-    const ouvir = (p) => setAtual(p);
+    const ouvir = (p) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        InteractionManager.runAfterInteractions(() => {
+          if (pendente !== p) return; // fechado ou trocado no meio
+          setAtual((a) => (mesmoAviso(a, p) ? a : p));
+        });
+      }, ESPERA_TRANSICAO_MS);
+    };
     ouvintes.add(ouvir);
     if (pendente) ouvir(pendente);
-    return () => { ouvintes.delete(ouvir); };
+    return () => { ouvintes.delete(ouvir); clearTimeout(timer.current); };
   }, []);
 
   const fechar = () => { pendente = null; setAtual(null); };

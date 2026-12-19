@@ -20,6 +20,7 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, formatPercentBR } from '../utils/calculations';
 import { isMarcaEstimada, formatInsumoNome } from '../utils/insumoDisplay';
+import { resumoIngredientes } from '../utils/resumoIngredientes';
 import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCustoNosProdutos, variacoesDePreco } from '../utils/relatorios';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
@@ -275,6 +276,8 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
   // Resumo do topo: soma das pendências da seção "Precisa de atenção".
   const pendencias = (insights.semPrecoCount || 0) + (insights.desatualizadosCount || 0)
     + (insights.semHistoricoCount || 0) + (insights.kitOnlyCount || 0);
+  // Tour 13 (F07c): alta de mais de 10% também tira o "em dia" (verde).
+  const resumo = resumoIngredientes({ pendencias, variacoes: insights.variacoes });
 
   if (loading) {
     return (
@@ -302,11 +305,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Relatório de ingredientes</Text>
-              <Text style={styles.subtitle}>
-                {pendencias > 0
-                  ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`
-                  : 'Seus ingredientes estão em dia'}
-              </Text>
+              <Text style={styles.subtitle}>{resumo.texto}</Text>
             </View>
             <TouchableOpacity
               onPress={carregar}
@@ -340,10 +339,8 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             <View style={sectionBlockStyles.card}>
               {embedded && (
               <View style={styles.statusRow}>
-                <Text style={[styles.resumoTexto, { color: pendencias > 0 ? colors.warning : colors.success }]} numberOfLines={2}>
-                  {pendencias > 0
-                    ? `${pendencias} ${pendencias === 1 ? 'ingrediente precisa' : 'ingredientes precisam'} de atenção`
-                    : 'Seus ingredientes estão em dia'}
+                <Text style={[styles.resumoTexto, { color: resumo.tom === 'atencao' ? colors.warning : colors.success }]} numberOfLines={2}>
+                  {resumo.texto}
                 </Text>
                 <TouchableOpacity
                   onPress={carregar}

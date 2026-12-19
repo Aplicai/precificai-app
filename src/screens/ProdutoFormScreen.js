@@ -427,9 +427,15 @@ export default function ProdutoFormScreen({ route, navigation }) {
   useFocusEffect(useCallback(() => { loadCategorias(); }, []));
 
   // Dynamic title
+  // Tour 13 (F11): abrindo um produto, o título também fica em esqueleto (antes
+  // dizia "Ficha técnica" e só depois trocava para o nome).
+  const tituloCarregando = !!editId && !loaded;
   useEffect(() => {
-    navigation.setOptions({ title: editId ? (form.nome || 'Ficha técnica') : 'Nova ficha técnica' });
-  }, [editId, form.nome]);
+    navigation.setOptions({
+      title: editId ? (form.nome || (tituloCarregando ? '' : 'Ficha técnica')) : 'Nova ficha técnica',
+      headerTitle: tituloCarregando ? () => <Skeleton width={150} height={18} /> : undefined,
+    });
+  }, [editId, form.nome, tituloCarregando]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1448,7 +1454,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   { rotulo: 'Ingredientes e embalagem', valor: custoUnitario, cor: colors.coral },
                   ...(perdasValor > 0 ? [{ rotulo: 'Perdas', valor: perdasValor, cor: colors.warning }] : []),
                   { rotulo: 'Contas do mês e seu salário', valor: despFixasValor, cor: colors.accent },
-                  { rotulo: 'Taxas de cada venda', valor: despVarValor, cor: colors.purple },
+                  { rotulo: 'Imposto e taxas da venda', valor: despVarValor, cor: colors.purple },
                   { rotulo: lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo', valor: lucroLiquido, cor: lucroLiquido >= 0 ? colors.primary : colors.error, forte: true, fixo: true },
                 ];
                 // Tour 7 (E03): as partes exibidas somam exatamente o preço
@@ -2283,7 +2289,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     </View>
                     <View style={styles.separator} />
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
-                    <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos por venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
+                    <View style={styles.custoRow}><Text style={styles.custoLabel}>Imposto e taxas da venda</Text><Text style={styles.custoValue}>{formatCurrency(despVarValor)} ({formatPercent(config.despVarPerc)})</Text></View>
                     {perdasValor > 0 ? <View style={styles.custoRow}><Text style={styles.custoLabel}>Perdas</Text><Text style={styles.custoValue}>{formatCurrency(perdasValor)} ({formatPercent(config.margemSeguranca)} do custo)</Text></View> : null}
                     <View style={[styles.custoRow, styles.custoTotal]}>
                       <Text style={[styles.custoLabel, styles.custoTotalText]}>Lucro em cada venda{noSugerido}</Text>

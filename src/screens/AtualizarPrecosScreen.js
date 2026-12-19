@@ -33,6 +33,18 @@ const TABS = [
   { key: 'combos', label: 'Combos', icon: 'layers' },
 ];
 
+// Tour 13 (Q06): última lista que carregou por aba (memória do app). Sem
+// conexão, a tela reaberta mostra estes itens com o aviso, em vez de
+// "Nenhum item cadastrado" (que contradizia o aviso de conexão).
+const _ultimaListaPorAba = new Map();
+
+// Texto do estado vazio: nome da aba como aparece na tela ("ingredientes",
+// não "insumos", que é jargão).
+function nomeDaAba(key) {
+  const t = TABS.find((x) => x.key === key);
+  return t ? t.label : key;
+}
+
 export default function AtualizarPrecosScreen({ navigation }) {
   const { isDesktop } = useResponsiveLayout();
   const { isCompact, rowMinHeight, titleFontSize, listItemFontSize } = useListDensity();
@@ -106,14 +118,23 @@ export default function AtualizarPrecosScreen({ navigation }) {
       // Load mais novo já disparou (troca de aba/busca): descarta este.
       if (!loadSeqRef.current.isLatest(token)) return;
       // Cada linha carrega a aba de onde veio — o save usa a tabela DELA.
-      setItems(rows.map(r => ({ ...r, aba })));
+      const lista = rows.map(r => ({ ...r, aba }));
+      if (!busca.trim()) _ultimaListaPorAba.set(aba, lista);
+      setItems(lista);
     } catch (err) {
       if (!loadSeqRef.current.isLatest(token)) return;
       // Audit P0: era silent — agora loga e mostra banner.
       console.error('[AtualizarPrecos.loadData]', err);
       setLoadError('Sem conexão com o servidor. Seus dados estão salvos. Toque aqui para tentar de novo.');
       // Lista de outra aba não fica na tela com a aba nova ativa.
-      setItems((prev) => prev.filter((it) => it.aba === aba));
+      setItems((prev) => {
+        const mesmaAba = prev.filter((it) => it.aba === aba);
+        if (mesmaAba.length) return mesmaAba;
+        const ultima = _ultimaListaPorAba.get(aba) || [];
+        if (!busca.trim()) return ultima;
+        const termo = normalizeSearch(busca);
+        return ultima.filter(r => normalizeSearch(r.displayName || r.nome).includes(termo));
+      });
     } finally {
       if (loadSeqRef.current.isLatest(token)) setLoading(false);
     }
@@ -472,7 +493,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
-              {items.length === 0 ? (loading ? null : (
+              {items.length === 0 ? ((loading || loadError) ? null : (
                 <View style={{ alignItems: 'center' }}>
                   <EmptyState
                     icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
@@ -481,7 +502,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       ? `Nenhum resultado para “${busca}”.`
                       : (activeTab === 'combos'
                         ? 'Combos são pacotes de produtos vendidos juntos (combo executivo, kit lanche, café da manhã).'
-                        : `Cadastre itens na aba de ${activeTab} para atualizar preços aqui.`)}
+                        : `Cadastre itens em ${nomeDaAba(activeTab)} para atualizar os preços aqui.`)}
                   />
                   {/* Sessão 28.8 — CTA criar combo direto da tab */}
                   {!busca.trim() && activeTab === 'combos' && navigation && (
@@ -510,7 +531,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
           contentContainerStyle={styles.list}
           renderItem={renderItem}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={loading ? null : (
+          ListEmptyComponent={(loading || loadError) ? null : (
             <View style={{ alignItems: 'center' }}>
               <EmptyState
                 icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
@@ -519,7 +540,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                   ? `Nenhum resultado para “${busca}”.`
                   : (activeTab === 'combos'
                     ? 'Combos são pacotes de produtos vendidos juntos (combo executivo, kit lanche, café da manhã).'
-                    : `Cadastre itens na aba de ${activeTab} para atualizar preços aqui.`)}
+                    : `Cadastre itens em ${nomeDaAba(activeTab)} para atualizar os preços aqui.`)}
               />
               {/* Sessão 28.8 — CTA criar combo direto da tab */}
               {!busca.trim() && activeTab === 'combos' && navigation && (

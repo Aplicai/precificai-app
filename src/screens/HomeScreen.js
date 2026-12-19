@@ -1034,6 +1034,9 @@ export default function HomeScreen({ navigation }) {
       {modoComeco ? (
         <View style={inicioStyles.caixa}>
           {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
+          {/* Tour 13 (Q02b): a Home simples não tinha o aviso — puxar para
+              atualizar sem internet sumia em silêncio com os números velhos. */}
+          {loadError ? bannerErro : null}
           <Jornada compacto onEstado={atualizarJornada} />
           {resumo}
           {dadosOk ? atalhos : null}

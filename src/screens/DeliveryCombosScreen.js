@@ -155,6 +155,14 @@ export default function DeliveryCombosScreen() {
     embalagem: false,
   });
   const toggleCat = (key) => setCatExpanded(prev => ({ ...prev, [key]: !prev[key] }));
+  // Tour 13 (H13b): ao tocar "+", o item entra na lista de cima (e aparecem o
+  // resumo e o preço sugerido), o conteúdo cresce acima do grupo e a folha
+  // "pulava". Guardamos a rolagem e, quando o conteúdo cresce por causa do
+  // "+", rolamos a mesma diferença: o grupo fica aberto e no mesmo lugar.
+  const folhaScrollRef = useRef(null);
+  const folhaYRef = useRef(0);
+  const folhaAlturaRef = useRef(0);
+  const manterPosicaoRef = useRef(false);
 
   // Sessão 28.9 — auto-expandir categoria quando filtro específico é selecionado
   useEffect(() => {
@@ -868,6 +876,8 @@ export default function DeliveryCombosScreen() {
     // de "quanto o cliente economiza" comprando o combo em vez dos itens separados.
     const precoVendaAvulso = (tipo === 'produto' || tipo === 'delivery_produto') ? safeNum(item.precoVenda) : 0;
     const newItem = { tipo, item_id: item.id, quantidade: 1, nome: item.nome, custoUnit, unidade, precoVendaAvulso };
+    manterPosicaoRef.current = true;
+    setCatExpanded(prev => (prev[tipo] ? prev : { ...prev, [tipo]: true }));
     setNovoCombo(prev => {
       const updated = { ...prev, itens: [...prev.itens, newItem] };
       // Auto-save imediato com dados atualizados (modo edição)
@@ -1338,9 +1348,22 @@ export default function DeliveryCombosScreen() {
 
               {/* Sessão 28.8 — body com 2 colunas no desktop, scroll vertical mobile */}
               <ScrollView
+                ref={folhaScrollRef}
                 style={styles.modalBody}
                 nestedScrollEnabled
                 keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
+                scrollEventThrottle={16}
+                onScroll={(e) => { folhaYRef.current = e.nativeEvent.contentOffset.y; }}
+                onContentSizeChange={(_w, h) => {
+                  const antes = folhaAlturaRef.current;
+                  folhaAlturaRef.current = h;
+                  if (!manterPosicaoRef.current) return;
+                  manterPosicaoRef.current = false;
+                  const delta = h - antes;
+                  if (antes > 0 && delta > 0 && !isDesktop) {
+                    folhaScrollRef.current?.scrollTo({ y: folhaYRef.current + delta, animated: false });
+                  }
+                }}
                 contentContainerStyle={[
                   { paddingBottom: spacing.md },
                   isDesktop && styles.modalBodyTwoCol,

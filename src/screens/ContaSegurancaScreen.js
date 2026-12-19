@@ -67,15 +67,19 @@ export default function ContaSegurancaScreen({ navigation }) {
   // e a exclusão confirma com EXCLUIR + login recente (exigência da Play: excluir
   // a conta tem que ser possível dentro do app).
   const temSenha = contaTemSenha(user);
-  const { plano, planStatus, planExpiresAt, planCiclo, planOrigem, acesso } = usePlan();
+  const { plano, pago, planStatus, planExpiresAt, planCiclo, planOrigem, acesso } = usePlan();
+  // Relê o plano ao abrir a tela (a internet pode ter voltado desde a última leitura).
+  useEffect(() => { syncPlanFromServer().catch(() => {}); }, []);
   // Assinatura feita pela Google Play: ver/cancelar é na Play Store (o app não cancela).
   const daLoja = assinaturaDaLoja(planOrigem);
   // Teste grátis (10/12/2026): no teste o plano efetivo é 'pro', mas a pessoa
   // NÃO paga. Card pago, "Acesso vitalício" e "Cancelar plano" só para quem paga.
-  // Modo 'legado' (servidor ainda sem a regra / sem resposta) mantém a regra
-  // antiga pelo plano, para quem paga não ver o card grátis piscar na carga.
+  // Tour 13 (H36): pagante é SÓ quem o servidor (ou o último estado conhecido
+  // desta conta, no cache por usuário) diz que paga. Antes, no modo 'legado'
+  // (leitura do teste falhou) bastava plano !== 'free' — e o 'pro' do teste
+  // grátis virava "Plano Pro — Acesso vitalício" com "Cancelar plano".
   const modoAcesso = acesso?.modo;
-  const ehPagante = modoAcesso === 'pago' || (modoAcesso === 'legado' && !!plano && plano !== 'free');
+  const ehPagante = modoAcesso === 'pago' && !!pago;
   const { isCompact, buttonHeight } = useListDensity();
   // App instalado (Google Play / App Store): sem "Ver planos"/"Assinar". Cancelar
   // uma assinatura que já existe continua disponível (não envolve compra).

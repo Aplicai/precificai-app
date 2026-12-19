@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
 import {
@@ -9,6 +10,7 @@ import {
   nextPlan,
 } from '../config/plans';
 import { calcAcesso } from '../utils/acesso';
+import { decidirPlano, planoEfetivo, serializarCache, lerCache } from '../utils/planoAssinatura';
 import { registrarAcesso } from '../utils/somenteLeitura';
 
 /**
@@ -68,35 +70,63 @@ function _notify() {
   }
 }
 
-// Cache local = { plan, at }. `at` permite expirar o cache (24h) quando o
-// servidor não responde — evita que um valor velho/forjado vire entitlement.
+// Cache local POR CONTA (tour 13, H36): { v:2, userId, pagoPlano, pago,
+// testeAte, at } — ver src/utils/planoAssinatura.js. `at` expira o cache (24h)
+// quando o servidor não responde: um valor velho não vira entitlement.
+//
+// Antes o cache guardava só o plano EFETIVO ('pro' durante o teste grátis), sem
+// dono e sem a data do teste. Aberto sem internet (ou com a leitura falhando),
+// o app pintava 'pro' do cache com o acesso em modo 'legado' — e a tela da
+// conta mostrava "Plano Pro — Acesso vitalício" com "Cancelar plano" para uma
+// conta nova (subscriptions: plan='free', active, sem validade). Também valia
+// para OUTRA conta no mesmo aparelho (link mágico sem "Sair").
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 let _cacheAt = 0;
+let _pagoPlano = 'free'; // plano PAGO conhecido desta conta (sem o teste)
+let _dono = null;        // user_id a quem pertence o estado em memória
 
 function _cacheIsStale() {
   return !_cacheAt || (Date.now() - _cacheAt) > CACHE_TTL_MS;
 }
 
-async function _setPlanLocal(plan) {
-  const changed = plan !== _plan;
-  _plan = plan;
-  _cacheAt = Date.now();
-  try {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ plan, at: _cacheAt }));
-  } catch {}
-  return changed;
+function _aplicar({ pagoPlano, pago, testeAte }) {
+  _pagoPlano = pagoPlano;
+  _pago = !!pago;
+  _testeAte = testeAte;
+  _plan = planoEfetivo({ pagoPlano, pago, testeAte });
 }
 
-function _parseCache(raw) {
-  if (!raw) return null;
+async function _salvarCache() {
+  _cacheAt = Date.now();
+  if (!_dono) return;
   try {
-    const obj = JSON.parse(raw);
-    if (obj && typeof obj === 'object' && obj.plan) {
-      return { plan: normalizePlan(obj.plan), at: Number(obj.at) || 0 };
-    }
+    await AsyncStorage.setItem(STORAGE_KEY, serializarCache({
+      userId: _dono, pagoPlano: _pagoPlano, pago: _pago, testeAte: _testeAte, at: _cacheAt,
+    }));
   } catch {}
-  // Formato legado (string crua): trata como cache já vencido.
-  return { plan: normalizePlan(raw), at: 0 };
+}
+
+/** Estado limpo (grátis, teste desconhecido). Usado na troca de conta e no logout. */
+function _zerarEstado(dono = null) {
+  _dono = dono;
+  _plan = 'free';
+  _pagoPlano = 'free';
+  _cacheAt = 0;
+  _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
+  _pago = false;
+  _testeAte = undefined;
+}
+
+/** Garante que o estado em memória é da conta `uid`; se for de outra, zera e tenta o cache dela. */
+async function _assumirConta(uid) {
+  if (_dono === uid) return false;
+  _zerarEstado(uid);
+  try {
+    const cached = lerCache(await AsyncStorage.getItem(STORAGE_KEY), uid);
+    if (cached) { _aplicar(cached); _cacheAt = cached.at; }
+    else AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+  } catch {}
+  return true;
 }
 
 async function _ensureLoaded() {
@@ -104,8 +134,9 @@ async function _ensureLoaded() {
   if (_loadingPromise) return _loadingPromise;
   _loadingPromise = (async () => {
     try {
-      const cached = _parseCache(await AsyncStorage.getItem(STORAGE_KEY));
-      if (cached) { _plan = cached.plan; _cacheAt = cached.at; }
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id || null;
+      if (uid) await _assumirConta(uid);
     } catch {
       // mantém default 'free'
     } finally {
@@ -125,14 +156,17 @@ async function _ensureLoaded() {
 // 13/10/2026: uma conta pagante ficou com cadeado em tudo até dar F5. A leitura
 // falhou UMA vez com "Lock broken by another request with the 'steal' option"
 // (trava de sessão do auth-js, comum com duas abas ou logo após trocar de
-// conta) e ninguém tentou de novo. Como o plano em memória volta a 'free' no
-// logout, a falha deixava o cliente no grátis sem prazo pra se recuperar.
+// conta) e ninguém tentou de novo.
 const RETRY_DELAYS_MS = [1500, 4000, 10000];
 let _retryIdx = 0;
 let _retryTimer = null;
+// A última leitura falhou e as tentativas acabaram: relê quando o app volta
+// ao primeiro plano (a internet pode ter voltado).
+let _pendente = false;
 
 /** Agenda outra leitura. Devolve false quando as tentativas acabaram. */
 function _agendarNovaTentativa() {
+  _pendente = true;
   if (_retryTimer) return true; // já tem uma a caminho
   if (_retryIdx >= RETRY_DELAYS_MS.length) return false;
   const ms = RETRY_DELAYS_MS[_retryIdx++];
@@ -144,84 +178,51 @@ function _agendarNovaTentativa() {
 }
 
 function _zerarTentativas() {
+  _pendente = false;
   _retryIdx = 0;
   if (_retryTimer) { clearTimeout(_retryTimer); _retryTimer = null; }
 }
 
 /**
- * Lê o plano REAL da tabela `subscriptions` (escrita pelo webhook do Asaas) e
- * sobrepõe o cache local. Regras:
- *   - Sem usuário logado / sem linha → mantém o local (cache + DEV switcher).
- *   - status active|overdue e período não vencido → usa o plano do servidor.
- *   - status canceled / período vencido → cai pra 'free'.
- * Pode ser chamada de novo após o checkout ou quando o app volta ao foco.
+ * Lê o plano REAL da tabela `subscriptions` (escrita pelos webhooks) e o
+ * `meu_acesso()` (teste grátis), e sobrepõe o cache local. Regra pura em
+ * src/utils/planoAssinatura.js. Em erro de leitura: mantém o último estado
+ * CONHECIDO desta conta (nunca promove) e, passadas 24h, cai para grátis.
  */
 export async function syncPlanFromServer() {
   try {
-    // getSession (local) em vez de getUser (ida ao servidor segurando a trava
-    // da sessão): esta função roda em toda carga, no retorno do checkout e a
-    // cada 4 s enquanto se espera um pagamento. Quem garante que só a linha do
+    // getSession (local) em vez de getUser: quem garante que só a linha do
     // próprio usuário volta é o RLS da tabela, não esta chamada.
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) { _zerarTentativas(); return _plan; } // anônimo → mantém local
-    // A tabela usa colunas `plan` e `expires_at` (schema oficial).
+    // Outra conta no aparelho (link mágico sem "Sair"): nada da anterior vale.
+    if (await _assumirConta(user.id)) _notify();
     const { data, error } = await supabase
       .from('subscriptions')
-      // '*' (e não a lista de colunas): `origem` entrou em 12/12 com a compra
-      // pela Google Play; se o app novo rodar antes da migração, a leitura
-      // não quebra (coluna ausente = undefined = assinatura do site).
+      // '*' (e não a lista de colunas): `origem` pode faltar antes da migração.
       .select('*')
       .eq('user_id', user.id)
       .maybeSingle();
+    if (_dono !== user.id) return _plan; // trocou de conta no meio da leitura
     if (error) {
-      // Falha passageira: tenta de novo antes de concluir qualquer coisa.
       if (_agendarNovaTentativa()) return _plan;
-      // Erro transitório (rede/RLS): mantém o cache local, mas só por 24h —
-      // um cache velho (ou forjado no localStorage) não pode ser fonte da
-      // verdade indefinidamente (audit A2: paywall fail-open).
-      _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
-      if (_cacheIsStale()) await _setPlanLocal('free');
+      // Erro persistente: mantém o último estado conhecido DESTA conta por até
+      // 24h (audit A2: paywall fail-open); depois, grátis. Nunca promove.
+      if (_cacheIsStale()) { _aplicar({ pagoPlano: 'free', pago: false, testeAte: _testeAte }); }
       _notify();
       return _plan;
     }
     const acessoServidor = await _lerAcessoServidor();
-    if (!data) {
-      _zerarTentativas();
-      // Usuário logado SEM linha em `subscriptions` = grátis (fail-closed).
-      // Não confia no cache local: ele é só cache, nunca entitlement.
-      _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
-      _pago = false;
-      _testeAte = acessoServidor ? acessoServidor.testeAte : _testeAte; // sem resposta: mantém o último
-      await _setPlanLocal(_emTeste() ? 'pro' : 'free');
-      _notify();
-      return _plan;
-    }
-    // Guarda os detalhes brutos do servidor pra UI (card "Meu Plano").
-    _sub = { status: data.status, expiresAt: data.expires_at || null, ciclo: data.ciclo || null, origem: data.origem || null };
-    const status = data.status;
-    const now = new Date();
-    const hasFutureEnd = !!data.expires_at && new Date(data.expires_at) > now;
-    const notExpired = !data.expires_at || new Date(data.expires_at) > now;
-    let entitled;
-    if (status === 'active' || status === 'past_due') {
-      // Ativo (ou em graça por atraso): expires_at NULL = vitalício (ex.: conta de teste).
-      entitled = notExpired;
-    } else if (status === 'canceled') {
-      // Cancelado: mantém o plano só ATÉ o fim do período já pago.
-      entitled = hasFutureEnd;
-    } else {
-      entitled = false;
-    }
-    const planoPago = entitled ? normalizePlan(data.plan) : 'free';
-    _pago = planoPago !== 'free' || !!acessoServidor?.pago;
-    _testeAte = acessoServidor ? acessoServidor.testeAte : _testeAte; // sem resposta: mantém o último
-    // No teste grátis tudo fica liberado como no Pro (hasFeature/limites).
-    const serverPlan = planoPago !== 'free' ? planoPago : (_emTeste() ? 'pro' : 'free');
-    _zerarTentativas();
-    await _setPlanLocal(serverPlan);
-    // Notifica sempre: o plano efetivo pode não mudar, mas os detalhes (_sub)
-    // sim (ex.: status virou past_due, ou ciclo mudou) e o card precisa refletir.
+    if (_dono !== user.id) return _plan;
+    _sub = data
+      ? { status: data.status, expiresAt: data.expires_at || null, ciclo: data.ciclo || null, origem: data.origem || null }
+      : { status: null, expiresAt: null, ciclo: null, origem: null };
+    _aplicar(decidirPlano({ sub: data || null, acesso: acessoServidor, testeAteAnterior: _testeAte }));
+    if (acessoServidor) _zerarTentativas();
+    else _agendarNovaTentativa(); // teste ainda desconhecido: tenta de novo
+    await _salvarCache();
+    // Notifica sempre: os detalhes (_sub) podem mudar sem mudar o plano.
     _notify();
   } catch {
     // rede caiu / trava de sessão quebrada → mantém o que já tinha e tenta de novo
@@ -232,17 +233,26 @@ export async function syncPlanFromServer() {
 
 // Re-sincroniza quando o usuário loga; reseta cache no logout.
 try {
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      const uid = session?.user?.id || null;
+      if (uid && _dono && uid !== _dono) { _zerarEstado(null); _notify(); }
       syncPlanFromServer().catch(() => {});
     } else if (event === 'SIGNED_OUT') {
-      _plan = 'free';
-      _cacheAt = 0;
-      _sub = { status: null, expiresAt: null, ciclo: null, origem: null };
-      _pago = false;
-      _testeAte = undefined;
+      _zerarTentativas();
+      _zerarEstado(null);
       AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
       _notify();
+    }
+  });
+} catch {}
+
+// Leitura falhou (sem internet) e as tentativas acabaram: relê ao voltar ao app.
+try {
+  AppState.addEventListener('change', (st) => {
+    if (st === 'active' && _pendente) {
+      _retryIdx = 0;
+      syncPlanFromServer().catch(() => {});
     }
   });
 } catch {}
@@ -265,17 +275,13 @@ export async function setPlan(next) {
     return;
   }
   if (_plan === v) return;
-  await _setPlanLocal(v);
+  _plan = v; // só em memória (switcher de DEV ou downgrade)
   _notify();
 }
 
 /** Leitura síncrona fora de componente (ex.: guards imperativos). */
 export function getPlan() {
   return _plan;
-}
-
-function _emTeste() {
-  return calcAcesso({ pago: false, testeAte: _testeAte }).modo === 'teste';
 }
 
 /** Situação de acesso agora: pago | teste | leitura | legado (src/utils/acesso.js). */
@@ -343,6 +349,8 @@ export default function usePlan() {
     planCiclo: sub.ciclo,
     // De onde veio a assinatura: 'asaas' (site) | 'google_play' | 'app_store' | null.
     planOrigem: sub.origem || null,
+    // Paga de verdade (servidor ou último estado conhecido desta conta).
+    pago: _pago,
     // Teste grátis / só leitura: { modo, diasRestantes, motivo, testeAte }.
     acesso: calcAcesso({ pago: _pago, testeAte: _testeAte, status: sub.status }),
   };
