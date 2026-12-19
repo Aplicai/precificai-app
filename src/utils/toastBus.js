@@ -47,6 +47,9 @@ export function montarPayloadToast(message, icon, durationMs) {
 export function showToast(message, icon, durationMs, opcoes) {
   const payload = { ...montarPayloadToast(message, icon, durationMs), id: Date.now() + Math.random() };
   if (opcoes && opcoes.topo) payload.topo = true;
+  // Tour 14: `alto` = embaixo, mas acima da prévia da área de transferência
+  // do Android (o `topo` cobria o título de telas sem cabeçalho).
+  if (opcoes && opcoes.alto) payload.alto = true;
   listeners.forEach((fn) => {
     try { fn(payload); } catch (_) {}
   });

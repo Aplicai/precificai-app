@@ -184,3 +184,20 @@ export function suavizarRankingBCG(items) {
     return ehRepensar && (poucos || margemIgual) ? { ...p, suavizado: true } : p;
   });
 }
+
+/**
+ * Tour 14: rótulo de acessibilidade do cartão do Ranking. Fala o lucro de
+ * cada venda (depois de contas, taxas e perdas; o mesmo % do resto do app),
+ * não a margem bruta (dizia "margem 81%" ao lado de 15% no app).
+ * @param {{ nome:string, margemVenda?:number|null }} p
+ */
+export function rotuloA11yRanking(p, classe, vendasTxt) {
+  const partes = [p?.nome || 'Produto', classe];
+  const m = Number(p?.margemVenda);
+  if (p?.margemVenda != null && Number.isFinite(m)) {
+    const pct = `${(Math.abs(m) * 100).toFixed(1).replace('.', ',')}%`;
+    partes.push(m >= 0 ? `lucro de ${pct} por venda` : `prejuízo de ${pct} por venda`);
+  }
+  if (vendasTxt) partes.push(vendasTxt);
+  return partes.filter(Boolean).join(', ');
+}

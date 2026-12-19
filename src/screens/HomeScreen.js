@@ -9,6 +9,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
+import { reaisDeCem } from '../utils/relatorios';
+import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome } from '../utils/cacheHome';
 import { categoriaFixa } from '../utils/onboardingV2';
 import { saudacaoHome } from '../utils/saudacao';
 import { montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
@@ -167,6 +169,32 @@ export default function HomeScreen({ navigation }) {
   // certo, e nada de "conta nova" é decidido sem uma carga boa (carregouOk).
   // O último conteúdo bom continua na tela.
   const [carregouOk, setCarregouOk] = useState(false);
+  // Tour 14: última Home boa desta conta (AsyncStorage), usada só quando a
+  // carga falha (abrir o app sem internet). Ver src/utils/cacheHome.js.
+  const userIdRef = useRef(user?.id || null);
+  userIdRef.current = user?.id || null;
+  const nomeNegocioRef = useRef('');
+  const ultimaCargaRef = useRef(null);
+  function guardarCacheHome(payload) {
+    ultimaCargaRef.current = payload;
+    const raw = serializarCacheHome(userIdRef.current, { ...payload, nomeNegocio: nomeNegocioRef.current });
+    if (raw) AsyncStorage.setItem(CHAVE_CACHE_HOME, raw).catch(() => {});
+  }
+  async function usarCacheHomeSeVazio(seq) {
+    // Já tem uma carga boa nesta abertura: ela continua na tela.
+    if (aplicadoSeqRef.current > 0) return;
+    let p = null;
+    try { p = lerCacheHome(await AsyncStorage.getItem(CHAVE_CACHE_HOME), userIdRef.current); } catch (_) { p = null; }
+    if (!p || !p.d || aplicadoSeqRef.current > 0 || seq !== loadSeqRef.current) return;
+    setD((prev) => ({ ...prev, ...p.d }));
+    if (p.finStatus) setFinStatus(p.finStatus);
+    if (p.setupStatus) setSetupStatus(p.setupStatus);
+    if (Array.isArray(p.alertas)) setAlertas(p.alertas);
+    setEscolheuPainel(!!p.escolheuPainel);
+    if (p.nomeNegocio) setNomeNegocio((atual) => atual || p.nomeNegocio);
+    setCarregouOk(true);
+    setLoading(false);
+  }
   const [tentando, setTentando] = useState(false);
   // Escada dos 3 preços: tocou em "Ver painel completo" antes do 3º preço.
   const [escolheuPainel, setEscolheuPainel] = useState(false);
@@ -252,7 +280,12 @@ export default function HomeScreen({ navigation }) {
         const db = await getDatabase();
         const rows = await db.getAllAsync('SELECT nome_negocio FROM perfil LIMIT 1');
         // Tour 12 (H10i): leitura com erro não apaga o nome que já estava na tela.
-        if (vivo && Array.isArray(rows) && !isErrorResult(rows)) setNomeNegocio((rows[0]?.nome_negocio || '').trim());
+        if (vivo && Array.isArray(rows) && !isErrorResult(rows)) {
+          const nome = (rows[0]?.nome_negocio || '').trim();
+          setNomeNegocio(nome);
+          nomeNegocioRef.current = nome;
+          if (ultimaCargaRef.current) guardarCacheHome(ultimaCargaRef.current);
+        }
       } catch (_) { /* saudação genérica */ }
     })();
     return () => { vivo = false; };
@@ -270,7 +303,10 @@ export default function HomeScreen({ navigation }) {
     // Tour 12 (H10g): esqueleto por mais de ~10 s = servidor fora ou muito
     // lento. Mostra o aviso de conexão (com "Tentar de novo") sem cancelar a carga.
     const avisoDemora = setTimeout(() => {
-      if (seq === loadSeqRef.current && aplicadoSeqRef.current < seq) setLoadError(MSG_SEM_CONEXAO);
+      if (seq === loadSeqRef.current && aplicadoSeqRef.current < seq) {
+        setLoadError(MSG_SEM_CONEXAO);
+        usarCacheHomeSeVazio(seq);
+      }
     }, PRAZO_AVISO_CARGA_MS);
     try {
       const db = await getDatabase();
@@ -320,7 +356,8 @@ export default function HomeScreen({ navigation }) {
         // Sessão 26 — etapa de Delivery só aparece se user marcou que faz delivery
         ...(usaDelivery ? [{ key: 'delivery', label: 'Delivery', icon: 'truck', desc: 'Configure delivery', done: deliveryOk, opcional: true, tab: 'Delivery', count: delProdsN + combosN }] : []),
       ];
-      setSetupStatus(montarSetup(setupEtapas));
+      const setupObj = montarSetup(setupEtapas);
+      setSetupStatus(setupObj);
 
       const totalInsumos = insumosN;
       const totalEmbalagens = embsN;
@@ -393,6 +430,12 @@ export default function HomeScreen({ navigation }) {
 
       const margemMedia = prodsComPreco > 0 ? somaMargens / prodsComPreco : 0;
       const cmvPercent = calcCMVPercentual(somaCustos, somaPrecos);
+      // Tour 14: "De cada R$ 100" pela MESMA conta dos Relatórios (reaisDeCem:
+      // Σ custo com perdas / Σ preço, maior resto). Antes era a média simples
+      // das margens arredondada sozinha: R$ 16 aqui, R$ 17 nos Relatórios.
+      const lucroDe100 = somaPrecos > 0
+        ? reaisDeCem({ ingredientes: (somaCustos * (1 + perdasPerc)) / somaPrecos, fixas: dfPerc, variaveis: totalVar }).lucro
+        : 0;
       const denominador = 1 - cmvPercent * (1 + perdasPerc) - totalVar;
       const pontoEquilibrio = denominador > 0 ? totalFixas / denominador : 0;
       // Audit 09/09 [B10]: "Sobra do mês" descontava só as fixas e podia dizer
@@ -545,9 +588,11 @@ export default function HomeScreen({ navigation }) {
       setLoadError(null);
       setCarregouOk(true);
       setEscolheuPainel(painelEscolhido);
-      setD({ totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, temSalario, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
+      const novoD = { totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, lucroDe100, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, temSalario, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
         // Prejuízo primeiro (o que pede ação), depois quem mais dá lucro por venda.
-        listaProdutos: listaProdutos.sort((a, b) => ((a.lucro < 0) !== (b.lucro < 0) ? (a.lucro < 0 ? -1 : 1) : (a.lucro < 0 ? a.lucro - b.lucro : b.lucro - a.lucro))).slice(0, 5), cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery });
+        listaProdutos: listaProdutos.sort((a, b) => ((a.lucro < 0) !== (b.lucro < 0) ? (a.lucro < 0 ? -1 : 1) : (a.lucro < 0 ? a.lucro - b.lucro : b.lucro - a.lucro))).slice(0, 5), cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery };
+      setD(novoD);
+      guardarCacheHome({ d: novoD, finStatus: status, setupStatus: setupObj, alertas: pendencias, escolheuPainel: painelEscolhido });
       // Não sobrescreve o que a pessoa está digitando no modal da meta.
       if (!showMargemMetaRef.current) setMargemMetaValue(textoMeta(margemMeta * 100));
       setAlertas(pendencias);
@@ -560,6 +605,7 @@ export default function HomeScreen({ navigation }) {
       // (ex.: "TypeError: …"). O detalhe vai para o console; a pessoa lê isto:
       setLoadError(MSG_SEM_CONEXAO);
       if (typeof console !== 'undefined' && console.error) console.error('[HomeScreen.loadAll]', e);
+      await usarCacheHomeSeVazio(seq);
     }
     clearTimeout(avisoDemora);
     if (seq === loadSeqRef.current || seq === aplicadoSeqRef.current) setLoading(false);
@@ -774,7 +820,7 @@ export default function HomeScreen({ navigation }) {
   // mínimo por dia para pagar as contas do mês (ponto de equilíbrio ÷ 30).
   // Aparece também na Home simples, a partir do 1º preço.
   const mostrarResumo = dadosOk && !pendente && d.prodsComPreco > 0;
-  const de100 = Math.round((d.margemMedia || 0) * 100);
+  const de100 = d.lucroDe100 || 0;
   const resumoPositivo = de100 >= 0;
   const minimoDia = calcMinimoPorDia(d.pontoEquilibrio);
   const reaisInteiros = (v) => `R$ ${formatNumberBR(Math.round(Math.abs(v)), 0)}`;

@@ -9,6 +9,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } fro
 import { getDatabase } from '../database/database';
 import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
+import { composicaoSomando100 } from '../utils/relatorios';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { margemDoProduto } from '../utils/margemMeta';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -497,7 +498,13 @@ export default function ExportPDFScreen({ navigation }) {
         const perdasPercPreco = precoVenda > 0 ? (cmv * perdasPerc) / precoVenda : 0;
         const markup = calcMarkup(despFixasPerc, despVarPerc, lucroDesejado);
         const precoSugerido = arredondarPrecoSugerido(calcPrecoSugerido(cmv, markup, config.margem_seguranca || 0));
-        const cmvPerc = calcCMVPercentual(cmv, precoVenda);
+        const cmvPercBruto = calcCMVPercentual(cmv, precoVenda);
+        // Tour 14: as partes da "Composição do Preço" somavam 100,1%. Quando
+        // elas fecham o preço (soma ~100%), arredonda pelo maior resto.
+        const brutos = [cmvPercBruto, despFixasPerc, despVarPerc, perdasPercPreco];
+        const fecha = precoVenda > 0 && Math.abs(brutos.reduce((a, b) => a + b, 0) + margemVal - 1) < 0.005;
+        const comp = fecha ? composicaoSomando100(brutos, margemVal).custos : brutos;
+        const cmvPerc = comp[0];
 
         fichas.push({
           produto,
@@ -508,8 +515,8 @@ export default function ExportPDFScreen({ navigation }) {
           custoPrep,
           custoEmb,
           cmv,
-          precoSugerido, lucroVal, margemVal, perdasPercPreco,
-          cmvPerc, despFixasPerc, despVarPerc,
+          precoSugerido, lucroVal, margemVal,
+          cmvPerc, despFixasPerc: comp[1], despVarPerc: comp[2], perdasPercPreco: comp[3],
         });
       }
 
@@ -942,7 +949,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
           </div>
           <div class="comp-item">
             <div class="comp-bar" style="width:${Math.min(despFixasPerc * 100, 100)}%; background-color:#265bb0;"></div>
-            <span class="comp-label">Custos Fixos</span>
+            <span class="comp-label">Contas do mês e seu salário</span>
             <span class="comp-value">${fmtPct(despFixasPerc)}</span>
           </div>
           <div class="comp-item">

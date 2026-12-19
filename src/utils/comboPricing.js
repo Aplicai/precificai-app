@@ -14,7 +14,7 @@
  *   - `custoUnit` = custo de 1 unidade NATIVA do item (kg, L, un, g conforme
  *     o cadastro), nunca "por grama" a menos que a unidade nativa seja grama.
  */
-import { calcCustoIngrediente, calcCustoPreparo, getTipoVenda, safeNum } from './calculations';
+import { calcCustoIngrediente, calcCustoPreparo, getTipoVenda, safeNum, parseDecimalBR } from './calculations';
 
 /**
  * Custo de 1 unidade NATIVA de um item do combo, dado o tipo e o registro
@@ -238,4 +238,25 @@ export function calcCustoComboDosItens({ itens, custoProdutoPorId = {}, materias
   }
   // Tour 10 (H28): linhas em centavos, como a tela de Combos (calcCustoTotalCombo).
   return arredondarCentavos(custo);
+}
+
+/**
+ * Tour 14: "+" no mesmo item do combo soma 1 na linha que já existe em vez de
+ * criar uma 2ª linha igual. Quantidade pode estar como texto digitado
+ * ("1,5"); fração volta como texto com vírgula, inteiro como número.
+ * @param {Array<{tipo:string, item_id:any, quantidade:any}>} itens
+ * @param {object} novo  linha nova (quantidade 1)
+ * @returns {Array} nova lista (não muta a original)
+ */
+export function adicionarOuSomarItemCombo(itens, novo) {
+  const lista = Array.isArray(itens) ? itens : [];
+  const idx = lista.findIndex((it) => it && it.tipo === novo.tipo && String(it.item_id) === String(novo.item_id));
+  if (idx < 0) return [...lista, novo];
+  return lista.map((it, i) => {
+    if (i !== idx) return it;
+    const atual = parseDecimalBR(it.quantidade);
+    const base = Number.isFinite(atual) && atual > 0 ? atual : 0;
+    const soma = Math.round((base + (safeNum(novo.quantidade) || 1)) * 1000) / 1000;
+    return { ...it, quantidade: Number.isInteger(soma) ? soma : String(soma).replace('.', ',') };
+  });
 }

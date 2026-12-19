@@ -39,6 +39,7 @@ import {
   formatarPrecoInputCombo,
   precoAutoCombo,
   camposComboMudaram,
+  adicionarOuSomarItemCombo,
 } from '../utils/comboPricing';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useKeyboardInset from '../hooks/useKeyboardInset';
@@ -734,44 +735,26 @@ export default function DeliveryCombosScreen() {
       // pergunta confirmação. Antes fechava direto.
       const hasContent = novoCombo.nome.trim() || novoCombo.itens.length > 0 || String(novoCombo.preco_venda || '').trim();
       if (hasContent) {
-        if (Platform.OS !== 'web') {
-          // App instalado: mesma pergunta do navegador (antes fechava direto).
-          // Tour 9 (H16f): janela própria do app (não o diálogo cinza do Android).
-          setConfirmarDescarte(true);
-          return;
-        }
-        const ok = typeof window !== 'undefined' ? window.confirm('Descartar este combo? O que você preencheu será perdido.') : true;
-        if (!ok) return; // user cancelou
+        // Tour 9 (H16f) / tour 14: janela própria do app em todo lugar (web
+        // inclusive), a mesma do voltar do Android e do "Cancelar".
+        setConfirmarDescarte(true);
+        return;
       }
       fecharComboNovo();
     }
   }
 
-  // Fecha o modal de combo novo (sem confirmação; quem chama já perguntou).
+  // Fecha o modal de combo novo DESCARTANDO o rascunho (quem chama já
+  // perguntou). Tour 14: antes, com nome preenchido, o "Cancelar" só fechava
+  // e o próximo "+" reabria com o rascunho; agora sempre zera estado e draft.
   function fecharComboNovo() {
-    if (novoCombo.nome.trim() || novoCombo.itens.length > 0) {
-      // Check if name is empty but has items (incomplete)
-      if (!novoCombo.nome.trim()) {
-        setShowIncompleteModal(true);
-        return;
-      }
-      // Has name, just close (unsaved new combo)
-      setShowComboModal(false);
-      setEditingCombo(null);
-      setNovoCombo({ nome: '', preco_venda: '', itens: [] });
-      // Sessão 28.51: limpa draft persistido
-      try {
-        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-        AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
-      } catch (_) {}
-    } else {
-      setShowComboModal(false);
-      setEditingCombo(null);
-      try {
-        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-        AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
-      } catch (_) {}
-    }
+    setShowComboModal(false);
+    setEditingCombo(null);
+    setNovoCombo({ nome: '', preco_venda: '', itens: [] });
+    try {
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      AsyncStorage.removeItem('deliveryComboDraft').catch(() => {});
+    } catch (_) {}
   }
 
   // Incomplete modal actions
@@ -879,7 +862,8 @@ export default function DeliveryCombosScreen() {
     manterPosicaoRef.current = true;
     setCatExpanded(prev => (prev[tipo] ? prev : { ...prev, [tipo]: true }));
     setNovoCombo(prev => {
-      const updated = { ...prev, itens: [...prev.itens, newItem] };
+      // Tour 14: "+" de novo no mesmo item soma na linha (não cria outra).
+      const updated = { ...prev, itens: adicionarOuSomarItemCombo(prev.itens, newItem) };
       // Auto-save imediato com dados atualizados (modo edição)
       if (editingComboRef.current && loaded) {
         autoSaveImmediate(updated);
@@ -1925,7 +1909,7 @@ export default function DeliveryCombosScreen() {
                 <RodapeSeguro style={styles.modalActions}>
                   <TouchableOpacity
                     style={styles.modalCancelBtn}
-                    onPress={() => { setShowComboModal(false); setEditingCombo(null); }}
+                    onPress={handleCloseModal}
                     accessibilityRole="button"
                     accessibilityLabel="Cancelar"
                   >

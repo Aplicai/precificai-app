@@ -175,6 +175,24 @@ function padroesSeguros(nicho) {
   };
 }
 
+/**
+ * Tour 14: caixa de texto grande (nome do produto, descrição) com a borda
+ * verde SÓ em foco. Antes era verde sempre e parecia focada sem estar.
+ */
+function CaixaTexto({ onFocus, onBlur, ...props }) {
+  const [foco, setFoco] = useState(false);
+  return (
+    <View style={[s.caixaTexto, foco && s.campoFoco]}>
+      <TextInput
+        {...props}
+        style={s.textoGrande}
+        onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
+        onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
+      />
+    </View>
+  );
+}
+
 /** Valor de uma conta do mês (R$ na mesma linha do nome); borda verde só em foco. */
 function CampoConta({ valor, onValor, titulo }) {
   const [foco, setFoco] = useState(false);
@@ -552,7 +570,13 @@ export default function EntradaScreen({ navigation, route }) {
       return () => { document.removeEventListener('focusin', entrou); document.removeEventListener('focusout', saiu); };
     }
     const a = Keyboard.addListener('keyboardDidShow', () => setTecladoNativo(true));
-    const b = Keyboard.addListener('keyboardDidHide', () => setTecladoNativo(false));
+    const b = Keyboard.addListener('keyboardDidHide', () => {
+      setTecladoNativo(false);
+      // Tour 14: fechar o teclado (voltar do Android) no "Trocar nome" da
+      // embalagem vale como OK; antes o rodapé (Pago isso mesmo / Pago outro
+      // valor / Não uso) sumia até tocar no OK.
+      if (fecharNomeEmbRef.current) fecharNomeEmbRef.current();
+    });
     return () => { a.remove(); b.remove(); };
   }, []);
   const tecladoAberto = tecladoNativo || campoEmFocoWeb || insetTecladoWeb > 0;
@@ -590,6 +614,14 @@ export default function EntradaScreen({ navigation, route }) {
   const [festaFechada, setFestaFechada] = useState(false);
   // Edição local da tela atual (valor "outro", preço editado...).
   const [edit, setEdit] = useState(null);
+  // Tour 14: confirma o nome da embalagem em edição (ver keyboardDidHide).
+  const fecharNomeEmbRef = useRef(null);
+  fecharNomeEmbRef.current = () => {
+    if (!edit || edit.nomeEmb === undefined) return;
+    const nome = String(edit.nomeEmb || '').trim();
+    if (nome) mudarEmbalagem({ nome, contaId: null });
+    setEdit(null);
+  };
   // A25b (r6): conta com a descrição aberta (tocar no nome mostra o texto inteiro).
   const [contaAberta, setContaAberta] = useState(null);
   const [outroIng, setOutroIng] = useState(null);
@@ -1620,9 +1652,7 @@ export default function EntradaScreen({ navigation, route }) {
               {SEGMENTOS.map((sg) => <ChipToque key={sg.chave} texto={sg.rotulo} ativo={segmento === sg.chave} onPress={() => escolherSegmento(sg.chave)} />)}
             </View>
           ) : null}
-          <View style={s.caixaTexto}>
-            <TextInput
-              style={s.textoGrande}
+          <CaixaTexto
               value={texto}
               onChangeText={setTexto}
               placeholder={`Ex.: ${String(exemplos[0] || '').toLowerCase()}`}
@@ -1634,7 +1664,6 @@ export default function EntradaScreen({ navigation, route }) {
               onSubmitEditing={() => ok && buscar(texto)}
               accessibilityLabel="Qual produto"
             />
-          </View>
           <View style={s.privado}>
             <Icon name="zap" size={15} color={VERDE} duotone />
             <Text style={s.privadoTexto}>{`Escreva do seu jeito, por exemplo ${ex1}, que a IA monta a receita com as quantidades e os preços do mercado.`}</Text>
@@ -1681,9 +1710,7 @@ export default function EntradaScreen({ navigation, route }) {
           {base?.item?.descricao ? (
             <Text style={s.dicaCardapio} numberOfLines={3}>No cardápio: “{String(base.item.descricao).trim()}”</Text>
           ) : null}
-          <View style={s.caixaTexto}>
-            <TextInput
-              style={s.textoGrande}
+          <CaixaTexto
               value={descricaoTxt}
               onChangeText={setDescricaoTxt}
               placeholder="Ex.: tábua com picanha, linguiça, mandioca e farofa"
@@ -1693,7 +1720,6 @@ export default function EntradaScreen({ navigation, route }) {
               autoCapitalize="none"
               accessibilityLabel={`O que vai no ${nome}`}
             />
-          </View>
         </>
       ),
       rodape: (
@@ -3490,7 +3516,7 @@ const s = StyleSheet.create({
   rotuloPeq: { fontSize: 12, fontFamily: fontFamily.bold, color: '#8a929c', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 14, marginBottom: 8 },
   rotuloCampo: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, color: '#3d4650' },
   dica: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5d6673' },
-  caixaTexto: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1.5, borderColor: '#00c9a7', paddingHorizontal: 12, paddingVertical: 6, minHeight: 52 },
+  caixaTexto: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1.5, borderColor: '#dbe3e0', paddingHorizontal: 12, paddingVertical: 6, minHeight: 52 },
   textoGrande: { fontSize: 15, lineHeight: 21, fontFamily: fontFamily.semiBold, color: colors.text, minHeight: 40, textAlignVertical: 'top', ...Platform.select({ web: { outlineStyle: 'none' } }) },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   privado: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12 },

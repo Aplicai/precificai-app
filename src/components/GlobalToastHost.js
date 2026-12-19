@@ -26,6 +26,7 @@ export default function GlobalToastHost() {
       icon={current?.icon}
       durationMs={current?.durationMs}
       topo={!!current?.topo}
+      alto={!!current?.alto}
       onDismiss={() => setCurrent(null)}
     />
   );

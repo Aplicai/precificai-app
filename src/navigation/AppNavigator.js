@@ -21,6 +21,7 @@ import { getFinanceiroStatusRecente, assinarStatusFinanceiro } from '../utils/fi
 import { getSetupStatus } from '../utils/setupStatus';
 import { determineInitialRoute, determineInitialRouteSafe, reiniciarEntradaConferida } from '../utils/initialRoute';
 import { useAuth } from '../contexts/AuthContext';
+import { codificarAbaSalva, abaParaRestaurar } from '../utils/abaSalva';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -553,6 +554,8 @@ const VALID_TABS = ['Início', 'Insumos', 'Preparos', 'Embalagens', 'Produtos', 
 
 function MainTabs({ route, navigation: rootNavigation }) {
   const savedTab = route.params?.initialTab;
+  const { user: userTabs } = useAuth() || {};
+  const userIdTabs = userTabs?.id || null;
   const [finPendente, setFinPendente] = useState(false);
   // Badge do 'Mais' segue o mesmo broadcast do banner (sem esperar o throttle de 5s).
   useEffect(() => assinarStatusFinanceiro(st => setFinPendente(!st.completo)), []);
@@ -618,7 +621,8 @@ function MainTabs({ route, navigation: rootNavigation }) {
           const tabRoute = state?.routes?.[state.index];
           const currentTab = tabRoute?.name;
           if (currentTab && VALID_TABS.includes(currentTab)) {
-            AsyncStorage.setItem(LAST_TAB_KEY, currentTab).catch(() => {});
+            const valor = codificarAbaSalva(userIdTabs, currentTab);
+            if (valor) AsyncStorage.setItem(LAST_TAB_KEY, valor).catch(() => {});
           }
           // Sessão 28.X — também persistimos o screen ativo dentro do MaisStack
           // para que refresh em /Configuracoes, /AtualizarPrecos etc. restaure
@@ -716,6 +720,8 @@ function AuthNavigator({ initialRouteName = 'Login' }) {
 }
 
 function AppContent() {
+  const { user: userAtual } = useAuth() || {};
+  const userIdAtual = userAtual?.id || null;
   const [initialRoute, setInitialRoute] = useState(null);
   const [savedTab, setSavedTab] = useState(null);
   // F1-J1-03: erro de resolução de rota (ex.: getSetupStatus falhou).
@@ -768,8 +774,11 @@ function AppContent() {
     Promise.all([
       AsyncStorage.getItem(LAST_TAB_KEY).catch(() => null),
       AsyncStorage.getItem(LAST_MAIS_SCREEN_KEY).catch(() => null),
-    ]).then(([tab, screen]) => {
-      if (tab && VALID_TABS.includes(tab)) setSavedTab(tab);
+    ]).then(([raw, screen]) => {
+      // Tour 14: só a MESMA conta e só no navegador (F5); o app instalado e
+      // a troca de conta pelo link mágico abrem no Início.
+      const tab = abaParaRestaurar(raw, userIdAtual, { web: Platform.OS === 'web', validas: VALID_TABS });
+      if (tab) setSavedTab(tab);
       if (Platform.OS === 'web' && tab === 'Mais' && screen && RESTORABLE_MAIS_SCREENS.has(screen)) {
         __pendingMaisRestore = screen;
       }

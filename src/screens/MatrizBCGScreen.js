@@ -12,8 +12,8 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum } from '../utils/calculations';
-import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR } from '../utils/bcgClassify';
+import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, buildPricingConfig } from '../utils/calculations';
+import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR, rotuloA11yRanking } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
 import { custosDosCombos } from '../utils/combosCusto';
@@ -22,6 +22,8 @@ import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import RankingImportarVendas from './RankingImportarVendas';
 import { contagem } from '../utils/plural';
+import { isDbErrorResult } from '../database/supabaseDb';
+import { calcLucroVendaConfig } from '../utils/breakeven';
 
 // Classification config (audit P1-07): nomes afetivos em vez de jargão BCG.
 // Chaves mantidas em português gastronômico para compatibilidade com dados
@@ -294,6 +296,18 @@ export default function MatrizBCGScreen({ navigation }) {
         db.getAllAsync('SELECT * FROM delivery_produto_itens').catch(() => []),
         db.getAllAsync('SELECT id, custo FROM delivery_adicionais').catch(() => []),
       ]);
+      // Tour 14: lucro de cada venda (depois de contas, taxas e perdas), o
+      // mesmo % do resto do app, para o rótulo de acessibilidade do cartão
+      // (antes dizia "margem 81%", a margem bruta que o cartão nem mostra).
+      const [cfgRows, fixasRows, varRows, fatRows] = await Promise.all([
+        db.getAllAsync('SELECT * FROM configuracao').catch(() => []),
+        db.getAllAsync('SELECT * FROM despesas_fixas').catch(() => []),
+        db.getAllAsync('SELECT * FROM despesas_variaveis').catch(() => []),
+        db.getAllAsync('SELECT * FROM faturamento_mensal').catch(() => []),
+      ]);
+      const lista = (r) => (Array.isArray(r) && !isDbErrorResult(r) ? r : []);
+      const pricingConfig = buildPricingConfig({ cfgs: lista(cfgRows), fixas: lista(fixasRows), vars: lista(varRows), fat: lista(fatRows) });
+      const margemVendaDe = (preco, custo) => (preco > 0 ? calcLucroVendaConfig(preco, custo, pricingConfig).margem : null);
       setCategorias(cats || []);
 
       const ingsByProd = {}, prepsByProd = {}, embsByProd = {};
@@ -359,7 +373,7 @@ export default function MatrizBCGScreen({ navigation }) {
         // o usuário digita/vê e que a classificação usa. `currentMonth` já é o
         // mês anterior (ver memo de datas no topo), então é estável p/ ranking.
         const qtdVendida = safeNum(vMap[p.id]);
-        result.push({ ...p, custoUnitario, margemPerc, precoVenda, qtdVendida, isCombo: false });
+        result.push({ ...p, custoUnitario, margemPerc, margemVenda: margemVendaDe(precoVenda, custoUnitario), precoVenda, qtdVendida, isCombo: false });
       }
 
       // Add combos — custo pela mesma conta dos Relatórios (utils/combosCusto,
@@ -377,7 +391,7 @@ export default function MatrizBCGScreen({ navigation }) {
         const comboVendaKey = -c.id;
         const qtdVendida = safeNum(vMap[comboVendaKey]);
         result.push({
-          ...c, id: comboVendaKey, nome: c.nome + ' (Combo)', custoUnitario, margemPerc,
+          ...c, id: comboVendaKey, nome: c.nome + ' (Combo)', custoUnitario, margemPerc, margemVenda: margemVendaDe(precoVenda, custoUnitario),
           precoVenda, qtdVendida, isCombo: true, comboId: c.id,
         });
       }
@@ -829,7 +843,7 @@ export default function MatrizBCGScreen({ navigation }) {
                       activeOpacity={0.7}
                       onPress={() => navigateToProduto(p)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${p.nome}, ${cfg.label}, margem ${p.margemPerc.toFixed(0)}%, ${contagem(p.qtdVendida, 'venda no mês', 'vendas no mês')}`}
+                      accessibilityLabel={rotuloA11yRanking(p, cfg.label, contagem(p.qtdVendida, 'venda no mês', 'vendas no mês'))}
                     >
                       <View style={styles.cardHeader}>
                         <Text style={styles.cardTitle} numberOfLines={2}>{p.nome}</Text>

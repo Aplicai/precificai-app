@@ -31,6 +31,8 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   // nova entrava no menu Mais (ou no Financeiro) da conta que saiu.
   'precificai_last_tab',
   'precificai_last_mais_screen',
+  // Tour 14: última Home boa (cache offline). Já é por conta; sai junto.
+  'home_ultima_carga_v1',
 ]);
 
 /**

@@ -34,6 +34,7 @@ import { partesConferidas, partesParaGuardar } from '../utils/ajustesPreco';
 import { lerAjustes, salvarAjustes } from '../services/ajustesPreco';
 import { gravarRespostasFinanceiro } from '../services/onboardingV2Service';
 import { saudeCustosDoMes } from '../utils/saudeCustos';
+import { arredondarSomando } from '../utils/relatorios';
 import { DAS_MEI, TAXA_CARTAO_PADRAO } from '../data/contasPadrao';
 import { normTexto } from '../utils/montarReceita';
 import { montarContasDoMes, montarOutrosCustosPorVenda, pareceTaxaDelivery } from '../utils/contasDoMes';
@@ -783,12 +784,17 @@ export default function FinanceiroConfigScreen() {
   // `fullWidth`: no wizard (resumo) o painel ocupa a coluna inteira, sem sticky.
   function SummaryPanel({ fullWidth = false } = {}) {
     const slices = [
-      { label: 'Ingredientes', value: custoMaxPerc, color: colors.primary },
+      // Tour 14: esta barra é a META (preço sugerido), não o resultado de
+      // hoje. "Seu lucro R$ 15" aqui contra "Lucro R$ 17" nos Relatórios
+      // (preços reais) parecia contradição; agora os rótulos dizem que é o
+      // planejado e a legenda soma R$ 100 pelo maior resto.
+      { label: 'Ingredientes (no máximo)', value: custoMaxPerc, color: colors.primary },
       { label: 'Custos do mês', value: despFixasPerc, color: colors.coral },
       { label: 'Imposto e taxas da venda', value: totalVariaveis, color: colors.purple },
-      { label: 'Seu lucro', value: lucroPerc, color: colors.success },
+      { label: 'Lucro que você quer', value: lucroPerc, color: colors.success },
     ].filter(sl => sl.value > 0);
     const total = slices.reduce((a, sl) => a + sl.value, 0);
+    const reaisSlices = arredondarSomando(slices.map((sl) => sl.value * 100), Math.round(total * 100));
     // Celular (fora do wizard): começa recolhido, mostrando só o multiplicador.
     const recolhivel = !isDesktop && !fullWidth;
     const mostrarDetalhe = !recolhivel || resumoAberto;
@@ -888,7 +894,8 @@ export default function FinanceiroConfigScreen() {
         {/* Composition bar */}
         {total > 0 && (
           <View style={s.compositionSection}>
-            <Text style={s.compositionTitle}>De cada R$ 100 que você vende</Text>
+            <Text style={[s.compositionTitle, { marginBottom: 2 }]}>Sua meta: de cada R$ 100 que você vende</Text>
+            <Text style={[s.legendLabel, { flex: 0, fontSize: 12, marginBottom: spacing.sm }]}>Com o preço sugerido. O lucro com os seus preços de hoje está em Relatórios.</Text>
             <View style={s.stackedBar}>
               {slices.map((sl, i) => (
                 <View key={i} style={{
@@ -907,7 +914,7 @@ export default function FinanceiroConfigScreen() {
                 <View key={i} style={s.legendItem}>
                   <View style={[s.legendDot, { backgroundColor: sl.color }]} />
                   <Text style={s.legendLabel}>{sl.label}</Text>
-                  <Text style={s.legendValue}>R$ {Math.round(sl.value * 100)}</Text>
+                  <Text style={s.legendValue}>R$ {reaisSlices[i]}</Text>
                 </View>
               ))}
             </View>

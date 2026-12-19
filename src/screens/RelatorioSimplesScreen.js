@@ -7,7 +7,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../uti
 import { formatCurrency, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
 import {
   calcTendenciaFaturamento, indiceDoMes, precoSugeridoProduto,
-  selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos, partesDeCem,
+  selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos, reaisDeCem,
 } from '../utils/relatorios';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
@@ -269,13 +269,14 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         const percLucro = 1 - percIng - percFixas - percVar;
 
         // #5: de cada R$ 100 (mesma régua do topo e da Home), somando R$ 100.
-        const cem = partesDeCem({ ingredientes: percIng, fixas: percFixas, variaveis: percVar });
-        // Rodada 5 (H18): reais inteiros ("R$ 22 em ingredientes"); o lucro
-        // fecha a conta para a soma continuar R$ 100.
-        const ingInt = Math.round(cem.ingredientes);
-        const fixInt = Math.round(cem.fixas);
-        const varInt = Math.round(cem.variaveis);
-        const lucroInt = 100 - ingInt - fixInt - varInt;
+        // Tour 14: reais inteiros pelo maior resto (reaisDeCem), a MESMA conta
+        // da Home: antes o lucro "fechava a conta" sozinho e dava R$ 17 aqui
+        // contra R$ 16 na Home.
+        const cem = reaisDeCem({ ingredientes: percIng, fixas: percFixas, variaveis: percVar });
+        const ingInt = cem.ingredientes;
+        const fixInt = cem.fixas;
+        const varInt = cem.variaveis;
+        const lucroInt = cem.lucro;
         resumo = {
           ingredientes: String(ingInt),
           fixas: String(fixInt),
@@ -465,9 +466,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     linhas.push('');
 
     if (data.resumo) {
-      linhas.push('Resumo (a cada R$ 10,00 que entra):');
-      linhas.push(`• R$ ${data.resumo.ingredientes} ingredientes`);
-      linhas.push(`• R$ ${data.resumo.fixas} custos do mês`);
+      linhas.push('Resumo (de cada R$ 100 que você vende):');
+      linhas.push(`• R$ ${data.resumo.ingredientes} ingredientes e embalagens`);
+      linhas.push(`• R$ ${data.resumo.fixas} contas do mês e seu salário`);
       linhas.push(`• R$ ${data.resumo.variaveis} imposto e taxas da venda`);
       linhas.push(`• R$ ${data.resumo.lucro} ${data.resumo.lucroPositivo ? 'de lucro' : '(prejuízo)'}`);
       if (data.resumo.fatMedio > 0) {
@@ -656,7 +657,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     ${filtroCatHtml}
     ${data.resumo ? `<div class="kpi-row">
       <div class="kpi"><div class="kpi-label">Faturamento médio por mês</div><div class="kpi-value">${formatCurrency(data.resumo.fatMedio || 0)}</div></div>
-      <div class="kpi"><div class="kpi-label">${data.resumo.lucroPositivo ? 'Lucro' : 'Prejuízo'} a cada R$ 10 vendidos</div><div class="kpi-value" style="color: ${data.resumo.lucroPositivo ? '#16a34a' : '#dc2626'};">R$ ${formatBR(data.resumo.lucro)}</div></div>
+      <div class="kpi"><div class="kpi-label">${data.resumo.lucroPositivo ? 'Lucro' : 'Prejuízo'} a cada R$ 100 vendidos</div><div class="kpi-value" style="color: ${data.resumo.lucroPositivo ? '#16a34a' : '#dc2626'};">R$ ${formatBR(data.resumo.lucro)}</div></div>
       <div class="kpi"><div class="kpi-label">Custos do mês</div><div class="kpi-value">${formatCurrency(data.resumo.totalFixas || 0)}</div></div>
     </div>` : ''}
     ${sections.map(s => `<div class="card"><h3>${escapeHtml(s.title)}</h3><p>${escapeHtml(s.text)}</p></div>`).join('')}

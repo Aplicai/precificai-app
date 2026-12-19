@@ -19,6 +19,7 @@ import EmptyState from '../components/EmptyState';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import useListDensity from '../hooks/useListDensity';
+import { useAuth } from '../contexts/AuthContext';
 
 const CATEGORY_COLORS = [
   colors.primary, colors.accent, colors.coral, colors.purple,
@@ -67,7 +68,25 @@ export default function AtualizarPrecosScreen({ navigation }) {
   // DESCARTAVA o load novo: trocar de aba durante o carregamento deixava a
   // lista da aba anterior com a aba nova ativa.
   const loadSeqRef = useRef(null);
+  // Tour 14: a lista guardada é da CONTA (troca de conta não mostra a de outra).
+  const { user } = useAuth() || {};
+  const chaveCache = (aba) => `${user?.id || '-'}:${aba}`;
   if (!loadSeqRef.current) loadSeqRef.current = createLatestOnly();
+
+  // Tour 14: aba nunca aberta, sem conexão: aviso no lugar da lista (antes a
+  // área ficava em branco abaixo da faixa; Ingredientes tinha a lista guardada).
+  const semConexaoVazio = (
+    <View style={{ alignItems: 'center' }}>
+      <EmptyState
+        icon="alert-circle"
+        title="Sem conexão agora"
+        description={`Os preços de ${nomeDaAba(activeTab).toLowerCase()} aparecem aqui quando a conexão voltar. Seus dados estão salvos.`}
+        ctaLabel="Tentar de novo"
+        ctaIcon="refresh-cw"
+        onPress={loadData}
+      />
+    </View>
+  );
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
@@ -119,7 +138,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
       if (!loadSeqRef.current.isLatest(token)) return;
       // Cada linha carrega a aba de onde veio — o save usa a tabela DELA.
       const lista = rows.map(r => ({ ...r, aba }));
-      if (!busca.trim()) _ultimaListaPorAba.set(aba, lista);
+      if (!busca.trim()) _ultimaListaPorAba.set(chaveCache(aba), lista);
       setItems(lista);
     } catch (err) {
       if (!loadSeqRef.current.isLatest(token)) return;
@@ -130,7 +149,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
       setItems((prev) => {
         const mesmaAba = prev.filter((it) => it.aba === aba);
         if (mesmaAba.length) return mesmaAba;
-        const ultima = _ultimaListaPorAba.get(aba) || [];
+        const ultima = _ultimaListaPorAba.get(chaveCache(aba)) || [];
         if (!busca.trim()) return ultima;
         const termo = normalizeSearch(busca);
         return ultima.filter(r => normalizeSearch(r.displayName || r.nome).includes(termo));
@@ -493,7 +512,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
-              {items.length === 0 ? ((loading || loadError) ? null : (
+              {items.length === 0 ? (loading ? null : loadError ? semConexaoVazio : (
                 <View style={{ alignItems: 'center' }}>
                   <EmptyState
                     icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
@@ -531,7 +550,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
           contentContainerStyle={styles.list}
           renderItem={renderItem}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={(loading || loadError) ? null : (
+          ListEmptyComponent={loading ? null : loadError ? semConexaoVazio : (
             <View style={{ alignItems: 'center' }}>
               <EmptyState
                 icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}

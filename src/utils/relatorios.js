@@ -256,6 +256,55 @@ export function partesDeCem({ ingredientes = 0, fixas = 0, variaveis = 0 } = {})
 }
 
 /**
+ * Tour 14: arredonda valores para inteiros que SOMAM `total` pelo maior resto
+ * (a Home mostrava "R$ 16" e os Relatórios "R$ 17" de lucro para os mesmos
+ * dados; o PDF somava 100,1%). Aceita valores negativos (prejuízo).
+ * @param {number[]} valores  partes na escala final (ex.: 15,7 = R$ 15,70)
+ * @param {number} total      inteiro que as partes devem somar
+ * @returns {number[]} inteiros na mesma ordem
+ */
+export function arredondarSomando(valores, total) {
+  const vs = (valores || []).map((v) => {
+    const n = Number(v);
+    // Corta ruído de ponto flutuante (0.15 * 100 = 15.000000000000002).
+    return Number.isFinite(n) ? Math.round(n * 1e6) / 1e6 : 0;
+  });
+  const base = vs.map((v) => Math.floor(v));
+  let falta = Math.round(total) - base.reduce((a, b) => a + b, 0);
+  const ordem = vs.map((v, i) => ({ i, r: Math.round((v - base[i]) * 1e6) / 1e6 })).sort((a, b) => b.r - a.r || a.i - b.i);
+  for (let k = 0; falta > 0 && ordem.length; k = (k + 1) % ordem.length, falta -= 1) base[ordem[k].i] += 1;
+  for (let k = ordem.length - 1; falta < 0 && ordem.length; k = (k - 1 + ordem.length) % ordem.length, falta += 1) base[ordem[k].i] -= 1;
+  return base;
+}
+
+/**
+ * Tour 14: "De cada R$ 100" em reais INTEIROS (Home, Relatórios e o texto
+ * compartilhado usam esta mesma conta). Frações 0..1 dos custos; o lucro é o
+ * que sobra (negativo = prejuízo). As quatro partes somam sempre R$ 100.
+ * Frações = Σ(custo com perdas) / Σ preço, contas do mês %, taxas %.
+ */
+export function reaisDeCem({ ingredientes = 0, fixas = 0, variaveis = 0 } = {}) {
+  const fr = [ingredientes, fixas, variaveis].map(num);
+  const lucro = 1 - fr[0] - fr[1] - fr[2];
+  const [i, f, v, l] = arredondarSomando([...fr, lucro].map((x) => x * 100), 100);
+  return { ingredientes: i, fixas: f, variaveis: v, lucro: l };
+}
+
+/**
+ * Tour 14: "Composição do Preço" do PDF com 1 casa, somando 100,0% (antes
+ * 100,1%). A margem fica com o arredondamento normal (é o mesmo número do
+ * "Margem" do resumo da ficha); os custos repartem o resto pelo maior resto.
+ * @param {number[]} custos  frações (0..1) de cada custo no preço
+ * @param {number} margem    fração da margem
+ * @returns {{ custos: number[], margem: number }} frações já arredondadas a 0,1%
+ */
+export function composicaoSomando100(custos, margem) {
+  const m = Math.round(num(margem) * 1000);
+  const partes = arredondarSomando((custos || []).map((c) => num(c) * 1000), 1000 - m);
+  return { custos: partes.map((p) => p / 1000), margem: m / 1000 };
+}
+
+/**
  * #9: "Ingredientes que mais pesam" pelo CUSTO dentro das receitas, não pelo
  * R$/kg (o cravo a R$ 150/kg usado em 2 g aparecia na frente do leite
  * condensado, que é mais da metade do custo do brigadeiro).

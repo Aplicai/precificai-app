@@ -35,6 +35,7 @@ export default function InfoToast({
   onDismiss,
   durationMs = 2500,
   topo = false,
+  alto = false,
 }) {
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
@@ -61,7 +62,7 @@ export default function InfoToast({
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.wrap, topo && Platform.OS !== 'web' ? { bottom: undefined, top: (insets?.top || 0) + 64 } : null, { opacity, transform: [{ translateY: topo ? Animated.multiply(translateY, -1) : translateY }] }]}
+      style={[styles.wrap, topo && Platform.OS !== 'web' ? { bottom: undefined, top: (insets?.top || 0) + 64 } : null, alto && !topo && Platform.OS !== 'web' ? { bottom: (insets?.bottom || 0) + 200 } : null, { opacity, transform: [{ translateY: topo ? Animated.multiply(translateY, -1) : translateY }] }]}
     >
       <View style={styles.toast}>
         <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />
