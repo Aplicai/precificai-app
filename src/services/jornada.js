@@ -334,3 +334,95 @@ export async function marcarItemCardapioFeito(id) {
     return false;
   }
 }
+
+// ── Rascunho de produto do cardápio (tour 16, rodada 17) ────────────────
+// "Quer parar agora?" promete "você continua de onde parou", mas o produto do
+// cardápio reaberto pela Home (Tchó Tchó) começava do zero: o progresso dele
+// não era guardado (só o da 1ª entrada). Linha missao='rascunhos_cardapio',
+// dados = { [produtoId]: { fase, estado, em } }. NÃO é missão (não conta no
+// progresso). Apagado quando o preço do produto é salvo.
+
+export const RASCUNHOS_CARDAPIO = 'rascunhos_cardapio';
+const MAX_RASCUNHOS = 20;
+
+function idProduto(id) {
+  const n = Number(id);
+  return Number.isInteger(n) && n > 0 ? String(n) : null;
+}
+
+/** `dados` da linha de rascunhos → { [produtoId]: { fase, estado, em } } (só os válidos). */
+export function rascunhosDoCardapio(dados) {
+  const d = objeto(dados);
+  const out = {};
+  for (const [k, v] of Object.entries(d)) {
+    const id = idProduto(k);
+    const r = objeto(v);
+    if (!id || !r.estado || typeof r.estado !== 'object') continue;
+    out[id] = { fase: r.fase ?? null, estado: r.estado, em: r.em || null };
+  }
+  return out;
+}
+
+/**
+ * Progresso guardado do produto `produtoId` (lerJornada()): o rascunho dele,
+ * ou a 1ª entrada parada nesse mesmo produto do cardápio. → { fase, estado,
+ * deEntrada } ou null.
+ */
+export function rascunhoDoProduto(jornada, produtoId) {
+  const id = idProduto(produtoId);
+  if (!id || !jornada || jornada.erro) return null;
+  const r = rascunhosDoCardapio(jornada.dados?.[RASCUNHOS_CARDAPIO])[id];
+  const e = jornada.entrada;
+  const doItem = e?.estado?._ui?.itemCardapio?.produtoId;
+  const daEntrada = e && e.estado && idProduto(doItem) === id ? { fase: e.fase ?? null, estado: e.estado, deEntrada: true, em: e.estado?._ui?.salvoEm || null } : null;
+  if (r && daEntrada) return String(r.em || '') >= String(daEntrada.em || '') ? { ...r, deEntrada: false } : daEntrada;
+  if (r) return { ...r, deEntrada: false };
+  return daEntrada;
+}
+
+/** produtoIds (Number) com progresso guardado (rascunho ou 1ª entrada parada neles). */
+export function idsComRascunho(jornada) {
+  const ids = new Set();
+  if (!jornada || jornada.erro) return ids;
+  for (const k of Object.keys(rascunhosDoCardapio(jornada.dados?.[RASCUNHOS_CARDAPIO]))) ids.add(Number(k));
+  const doItem = idProduto(jornada.entrada?.estado?._ui?.itemCardapio?.produtoId);
+  if (doItem) ids.add(Number(doItem));
+  return ids;
+}
+
+/** Guarda o progresso do produto (fica só os 20 mais recentes). → true se gravou. */
+export async function salvarRascunhoProduto(produtoId, fase, estado) {
+  try {
+    const id = idProduto(produtoId);
+    if (!id || !estado || typeof estado !== 'object') return false;
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const atual = await lerLinha(uid, RASCUNHOS_CARDAPIO);
+    const todos = { ...rascunhosDoCardapio(atual?.dados), [id]: { fase: fase ?? null, estado, em: new Date().toISOString() } };
+    const ordem = Object.keys(todos).sort((a, b) => String(todos[b].em || '').localeCompare(String(todos[a].em || '')));
+    const dados = {};
+    for (const k of ordem.slice(0, MAX_RASCUNHOS)) dados[k] = todos[k];
+    await gravar(uid, RASCUNHOS_CARDAPIO, { dados });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Apaga o rascunho do produto (o preço dele foi salvo). → true se não ficou rascunho. */
+export async function apagarRascunhoProduto(produtoId) {
+  try {
+    const id = idProduto(produtoId);
+    if (!id) return false;
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const atual = await lerLinha(uid, RASCUNHOS_CARDAPIO);
+    const todos = rascunhosDoCardapio(atual?.dados);
+    if (!todos[id]) return true;
+    delete todos[id];
+    await gravar(uid, RASCUNHOS_CARDAPIO, { dados: todos });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

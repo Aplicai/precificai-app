@@ -118,3 +118,17 @@ export function resultadoConferenciaEntrada(r) {
   if (r === null || r === undefined) return { conferida: false, rota: false };
   return { conferida: true, rota: r === 'Entrada' || r === 'ProfileSetup' ? r : false };
 }
+
+/**
+ * Tour 16 (rodada 17): a conta nova aberta offline ia para "Seu negócio"
+ * quando a conexão voltava, mas POR CIMA da Home vazia (seta ‹ e o voltar
+ * caía nela). "Seu negócio" vira a raiz, como na 1ª abertura normal (o
+ * voltar do Android sai do app). A Entrada continua por cima da Home: ela
+ * tem o próprio voltar ("Quer parar agora?") e vai para o app ao sair.
+ * rota (de deveAbrirEntradaNaHome) → ação de navegação ou null.
+ */
+export function acaoDaConferenciaEntrada(rota) {
+  if (rota === 'ProfileSetup') return { tipo: 'reset', index: 0, routes: [{ name: 'ProfileSetup' }] };
+  if (rota === 'Entrada') return { tipo: 'navigate', name: 'Entrada' };
+  return null;
+}

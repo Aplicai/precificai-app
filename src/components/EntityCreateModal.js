@@ -57,7 +57,7 @@ import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
 import ScreenInModal from './ScreenInModal';
 import SomenteLeituraFaixa from './SomenteLeituraFaixa';
 import { exigirEscrita } from '../utils/somenteLeitura';
-import { PROPS_ARRASTE_ROLA_PAGINA } from './CampoNumero';
+import { PROPS_ARRASTE_ROLA_PAGINA, estiloQtdSemQuebra } from './CampoNumero';
 import { defaultQtyForUnidade, stepForUnidade, somarQtd, formatQtdBR } from '../utils/itemQuantityDefaults';
 import { categoriaFilhoDefault, resolveCategoriaId } from '../utils/categoriaValida';
 import MateriaPrimaFormScreen from '../screens/MateriaPrimaFormScreen';
@@ -65,6 +65,12 @@ import EmbalagemFormScreen from '../screens/EmbalagemFormScreen';
 // Design embalagem-delivery-no-produto (2026-09-09)
 import { custoDelivery, embalagensDeliveryDoProduto, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from './TecladoNoModal';
+
+// Qtd da embalagem de delivery (tour 16, rodada 17: estilo fixo para o ajuste sem quebra de linha).
+const ESTILO_QTD_DELIVERY = {
+  width: 56, textAlign: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+  borderRadius: borderRadius.sm, paddingVertical: 6, paddingHorizontal: 4, fontSize: 14, color: colors.text,
+};
 
 // Embalagens de delivery guardadas num rascunho. Rascunho da versão de UMA
 // embalagem (embalagemDeliveryId/Nome/Qtd) ainda pode estar no AsyncStorage.
@@ -1328,7 +1334,7 @@ export default function EntityCreateModal({
                           value={it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(qExib)}
                           onChangeText={(v) => alterarQuantidadeSub(index, v)}
                           keyboardType="decimal-pad"
-                          style={styles.stepperInput}
+                          style={[styles.stepperInput, estiloQtdSemQuebra(it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(qExib), styles.stepperInput)]}
                           placeholder="0"
                           accessibilityLabel={`Quantidade de ${it.nome} em ${unSub}`}
                           {...selecionarTudoAoFocarProps(Platform.OS)}
@@ -1358,7 +1364,7 @@ export default function EntityCreateModal({
                         value={typeof it.quantidade === 'number' ? formatQtdBR(it.quantidade) : String(it.quantidade)}
                         onChangeText={(v) => alterarQuantidade(index, v)}
                         keyboardType="decimal-pad"
-                        style={styles.stepperInput}
+                        style={[styles.stepperInput, estiloQtdSemQuebra(typeof it.quantidade === 'number' ? formatQtdBR(it.quantidade) : String(it.quantidade), styles.stepperInput)]}
                         placeholder="0"
                         {...selecionarTudoAoFocarProps(Platform.OS)}
                         {...PROPS_ARRASTE_ROLA_PAGINA}
@@ -1646,10 +1652,7 @@ export default function EntityCreateModal({
                         {...selecionarTudoAoFocarProps(Platform.OS)}
                         {...PROPS_ARRASTE_ROLA_PAGINA}
                         accessibilityLabel={`Quantidade de ${l.nome}`}
-                        style={{
-                          width: 56, textAlign: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-                          borderRadius: borderRadius.sm, paddingVertical: 6, paddingHorizontal: 4, fontSize: 14, color: colors.text,
-                        }}
+                        style={[ESTILO_QTD_DELIVERY, estiloQtdSemQuebra(String(l.quantidade ?? ''), ESTILO_QTD_DELIVERY)]}
                         placeholder="1"
                         placeholderTextColor={colors.placeholder}
                       />

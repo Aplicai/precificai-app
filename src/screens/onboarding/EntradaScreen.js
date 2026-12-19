@@ -76,7 +76,7 @@ import { lerAjustes, salvarAjustes } from '../../services/ajustesPreco';
 import { SALARIO_MINIMO_ANO } from '../../config/financeiro';
 import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro, estadoDoFinanceiro } from '../../services/onboardingV2Service';
 import {
-  lerJornada, salvarEntradaParcial, concluirMissao,
+  lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto,
 } from '../../services/jornada';
 import { salvarProdutosDoCardapio, lerProdutosSemReceita } from '../../services/produtosCardapioService';
 import { chamarFuncaoIA } from '../../services/arquivoIA';
@@ -99,7 +99,7 @@ import {
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
   receitaDaSugestao, ingredienteDeCusto, cartoesDePreco, pesoNoCusto,
   foraDaMedia, pesoDaPorcao, precoPorKg, normOpcoes, comoFracao,
-  fmtReais, fmtPerc, rotuloCompra, estadoInicial, retomada, textoDoAviso,
+  fmtReais, fmtPerc, rotuloCompra, estadoInicial, retomada, retomadaDoProduto, idRascunhoDoEstado, textoDoAviso, faixaPrecoAgora,
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
@@ -405,8 +405,16 @@ function Ajuste({ rotulo, valor, onMenos, onMais, desligado, nomeMenos, nomeMais
   );
 }
 
-/** "A IA está montando sua receita…" */
-function Buscando({ produto }) {
+/**
+ * "A IA está montando sua receita…". Item do cardápio (tour 16, rodada 17):
+ * muitas vezes a resposta é a pergunta "O que vai no X?" (nome que a IA não
+ * conhece); o título fica neutro ("Procurando a receita…") e serve aos dois.
+ */
+function tituloBuscando(doCardapio) {
+  return doCardapio ? 'Procurando a receita…' : 'A IA está montando sua receita…';
+}
+
+function Buscando({ produto, doCardapio = false }) {
   const [etapa, setEtapa] = useState(0);
   const [lento, setLento] = useState(false);
   const pulso = useRef(new Animated.Value(0)).current;
@@ -421,13 +429,15 @@ function Buscando({ produto }) {
     loop.start();
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); loop.stop(); };
   }, [pulso]);
-  const etapas = [`Entendi: ${produto}`, 'Procurando a receita', 'Colocando os preços do mercado'];
+  const etapas = doCardapio
+    ? [`Entendi: ${produto}`, 'Vendo o que vai nele', 'Colocando os preços do mercado']
+    : [`Entendi: ${produto}`, 'Procurando a receita', 'Colocando os preços do mercado'];
   return (
     <View style={{ alignItems: 'center', paddingTop: 8 }} accessibilityLiveRegion="polite">
       <Animated.View style={[s.orbe, { transform: [{ scale: pulso.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] }]}>
         <Icon name="zap" size={24} color="#fff" duotone={false} />
       </Animated.View>
-      <Text style={[s.h1, { textAlign: 'center' }]}>A IA está montando sua receita…</Text>
+      <Text style={[s.h1, { textAlign: 'center' }]}>{tituloBuscando(doCardapio)}</Text>
       <View style={{ marginTop: 22, gap: 14, alignSelf: 'stretch' }}>
         {etapas.map((t, i) => (
           <View key={t} style={s.etapa}>
@@ -641,6 +651,8 @@ export default function EntradaScreen({ navigation, route }) {
     if (erroLeitura) { try { scrollRef.current?.scrollTo({ y: 0, animated: true }); } catch (_) {} }
   }, [erroLeitura]);
   const autoRef = useRef(false);
+  // Produto do cardápio retomado do rascunho: não pede a receita à IA de novo.
+  const retomouItemRef = useRef(false);
   const salvandoPrecoRef = useRef(false);
   // Veio do cardápio (params) no fluxo completo: não grava progresso parcial
   // por cima da 1ª entrada que a pessoa deixou parada.
@@ -748,9 +760,21 @@ export default function EntradaScreen({ navigation, route }) {
       if (fin && !Array.isArray(fin.faturamentoMeses) && meses) fin = { ...fin, faturamentoMeses: meses.map((m) => Number(m.valor) || 0) };
       const m = completo && fin ? 'proximo' : 'completo';
       setModo(m);
+      // Tour 16 (rodada 17): produto do cardápio reaberto continua de onde parou
+      // (receita, porções, "No cardápio: …"), em vez de começar do zero.
+      const rascItem = itemParam?.produtoId ? rascunhoDoProduto(jornada, itemParam.produtoId) : null;
       if (m === 'proximo') {
-        setEstado({ ...estadoInicial(), ...estadoParaProximo(fin) });
-        trackEvent('EntradaVista', { content_name: 'proximo' });
+        const rp = rascItem ? retomadaDoProduto(rascItem, 'proximo') : null;
+        if (rp) {
+          retomouItemRef.current = true;
+          setEstado({ ...rp.estado, ...estadoParaProximo(fin), _ui: rp.estado._ui });
+          setPasso(rp.passo);
+          setTexto(rp.estado.pedido || '');
+          try { precoTelaRef.current = Number(pilhaSegura({ ...rp.estado, ...estadoParaProximo(fin) }).preco) || 0; } catch (_) { precoTelaRef.current = 0; }
+        } else {
+          setEstado({ ...estadoInicial(), ...estadoParaProximo(fin) });
+        }
+        trackEvent('EntradaVista', { content_name: rp ? `retomou_produto_${rp.passo}` : 'proximo' });
       } else {
         const temFin = financeiroTemRespostas(fin);
         const extra = temFin ? outrosDoFinanceiro(fin) : {};
@@ -759,7 +783,13 @@ export default function EntradaScreen({ navigation, route }) {
         // D05: desenhada cedo e a pessoa já mexeu (digitou, tocou num exemplo):
         // fica no "pedido" com o que ela fez, sem pular para a retomada/abertura.
         const ficaNoPedido = desenhaCedo && (mexeuCedoRef.current || !!String(textoRef.current || '').trim());
-        const r = semProgressoRef.current || ficaNoPedido ? null : retomada(jornada?.entrada);
+        const rItem = rascItem ? retomadaDoProduto(rascItem, 'completo') : null;
+        if (rItem) {
+          retomouItemRef.current = true;
+          // A 1ª entrada estava parada NESTE produto: continua gravando nela.
+          if (rascItem.deEntrada) semProgressoRef.current = false;
+        }
+        const r = rItem || (semProgressoRef.current || ficaNoPedido ? null : retomada(jornada?.entrada));
         if (r) {
           setEstado({ ...r.estado, ...extra, contasExtras: r.estado.contasExtras || extra.contasExtras || null, _ui: { ...r.estado._ui, atual: temFin ? fin : null } });
           setPasso(r.passo);
@@ -793,7 +823,7 @@ export default function EntradaScreen({ navigation, route }) {
   useEffect(() => {
     if (!pronto || leitura || autoRef.current) return;
     autoRef.current = true;
-    if (itemParam) buscar(itemParam.pedido, itemParam);
+    if (itemParam) { if (!retomouItemRef.current) buscar(itemParam.pedido, itemParam); }
     else if (abrirCardapioParam) setCardapio({ etapa: 'escolher' });
     else if (listaCardapioParam) { setPasso('pedido'); setCardapio({ etapa: 'salvos', volta: true, produtos: listaCardapioParam }); }
     else if (pedidoParam) { setPasso('pedido'); buscar(pedidoParam); }
@@ -815,6 +845,7 @@ export default function EntradaScreen({ navigation, route }) {
    * A Jornada da Home continua abrindo a Entrada, que retoma de onde parou.
    */
   function adiar() {
+    guardarRascunhoDoItem();
     if (terminouRef.current || modoRef.current !== 'completo') return;
     terminouRef.current = true;
     const quando = new Date().toISOString();
@@ -825,12 +856,26 @@ export default function EntradaScreen({ navigation, route }) {
     enfileirar(() => salvarEntradaParcial(faseDoPasso(p), { ...e, _ui: { ...(e._ui || {}), passo: p } }, { adiada_em: quando }));
   }
 
+  /**
+   * Tour 16 (rodada 17): produto do cardápio fora da 1ª entrada (aberto pela
+   * Home, ou o 2º produto em diante): o progresso dele vai para o rascunho do
+   * produto (jornada 'rascunhos_cardapio'), para continuar de onde parou.
+   */
+  function guardarRascunhoDoItem(p = passoRef.current, e = estadoRef.current) {
+    if (terminouRef.current) return;
+    const id = idRascunhoDoEstado(e, p, { modo: modoRef.current, semProgresso: semProgressoRef.current });
+    if (!id) return;
+    const est = { ...e, _ui: { ...(e._ui || {}), passo: p } };
+    enfileirar(() => salvarRascunhoProduto(id, faseDoPasso(p), est));
+  }
+
   // ── Navegação entre passos ────────────────────────────────────────────
   const persistir = useCallback((p, e) => {
-    if (modo !== 'completo' || semProgressoRef.current || p === 'buscando' || p === 'resultado') return;
+    if (p === 'buscando' || p === 'resultado') return;
+    if (modo !== 'completo' || semProgressoRef.current) { guardarRascunhoDoItem(p, e); return; }
     const est = { ...e, _ui: { ...(e._ui || {}), passo: p } };
     enfileirar(() => salvarEntradaParcial(faseDoPasso(p), est));
-  }, [modo]);
+  }, [modo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** "Preço agora R$ 2,03 (+R$ 0,19 com as perdas)": quanto a resposta de `origem` mudou o preço. */
   function anotarEntrou(e, origem) {
@@ -993,6 +1038,7 @@ export default function EntradaScreen({ navigation, route }) {
   // Botão voltar do Android: antes a tela (rota inicial) fechava o app. Agora
   // volta um passo como a seta; no primeiro passo mostra o "Quer parar agora?".
   const voltarRef = useRef(null);
+  const [setaN, setSetaN] = useState(0); // remonta a seta ‹ depois do voltar do Android
   const seguraVoltarRef = useRef(() => false);
   seguraVoltarRef.current = () => pronto && !leitura;
   voltarRef.current = () => {
@@ -1001,6 +1047,13 @@ export default function EntradaScreen({ navigation, route }) {
     // #2: no "Parabéns" o voltar do Android não sai do onboarding (o preço
     // ainda pede "quanto você cobra hoje"): fica na tela, como fechar a festa.
     if (passo === 'resultado') { setFestaFechada(true); return true; }
+    // Tour 16 (rodada 17): a seta ficava cinza depois do voltar do Android
+    // (o focusable={false} da rodada 16 não bastou). Ao fechar o campo em
+    // foco, o Android passa o foco para a 1ª vista da tela (a seta) e o
+    // estado nativo (foco/pressionado) ficava desenhado. Agora: tira o foco
+    // do campo antes e a seta nasce de novo (key) depois de cada voltar.
+    try { const foco = TextInput.State?.currentlyFocusedInput?.(); if (foco && foco.blur) foco.blur(); } catch (_) { /* segue */ }
+    setSetaN((n) => n + 1);
     voltar();
     return true;
   };
@@ -1105,13 +1158,15 @@ export default function EntradaScreen({ navigation, route }) {
       const invocar = (fn, opts) => supabase.functions.invoke(fn, opts);
       sug = await buscarSugestao({ db: dbRef.current, nomeProduto: t.slice(0, 80), segmento: segmentoRef.current, invocar, descricao: descricao || descItem || null });
     } catch (_) { sug = null; }
-    // A tela de "montando" fica pelo menos um instante (receita da biblioteca é instantânea).
-    const falta = 1400 - (Date.now() - inicio);
-    if (falta > 0) await new Promise((ok) => setTimeout(ok, falta));
-    if (id !== buscaRef.current) return;
     // C10: a IA não sabe o que é (ou só sobrou a lista genérica do ramo):
     // nada de receita de outro ramo; a pessoa conta o que vai no produto.
     const generica = !sug || sug.desconhecido || sug.fonte === 'nicho';
+    // A tela de "montando" fica pelo menos um instante (receita da biblioteca é
+    // instantânea). Tour 16 (rodada 17): quando a resposta é a pergunta "O que
+    // vai no X?", ela aparece assim que chega (sem segurar o carregando).
+    const falta = (generica && !descricao ? 0 : 1400) - (Date.now() - inicio);
+    if (falta > 0) await new Promise((ok) => setTimeout(ok, falta));
+    if (id !== buscaRef.current) return;
     if (generica && !descricao) {
       trackEvent('EntradaDescrever', { content_name: t.slice(0, 60) });
       setEstado(e0);
@@ -1562,6 +1617,8 @@ export default function EntradaScreen({ navigation, route }) {
         nome: itemC?.produtoId ? manter.nome || itemC.nome : null,
       });
       terminouRef.current = true;
+      // Preço salvo: o rascunho deste produto do cardápio não serve mais.
+      if (itemC?.produtoId) enfileirar(() => apagarRascunhoProduto(itemC.produtoId));
       try { clearQueryCache(); } catch (_) {}
       // Depois do produto salvo, tudo que falta é independente: vai junto
       // (antes era uma ida ao servidor atrás da outra).
@@ -3357,20 +3414,18 @@ export default function EntradaScreen({ navigation, route }) {
   // #6 (A25/A47): o preço já mudou nesta tela (a pessoa está respondendo): a
   // faixa mostra o preço novo e quanto ESTA tela está somando, nada de
   // "igual ao de antes" com o número do topo diferente.
-  let entrouAgora = entrou;
-  const precoVivo = Number(pilha.preco) || 0;
-  if (!pilha.bloqueado && precoTelaRef.current > 0 && Math.abs(precoVivo - precoTelaRef.current) >= 0.005) {
-    const l = seloDoPasso(passo, estado, pilhaSegura, precoTelaRef.current);
-    entrouAgora = l ? { id: `vivo-${passo}`, texto: l.texto, sinal: l.sinal, preco: precoVivo } : null;
-  } else if (entrou && entrou.preco != null && Math.abs(precoVivo - entrou.preco) >= 0.005) {
-    entrouAgora = null;
-  }
+  // Tour 16 (rodada 17): a faixa sai do preço da tela agora (faixaPrecoAgora):
+  // com preço, ela sempre aparece, inclusive ao voltar com ‹.
+  const entrouAgora = faixaPrecoAgora({
+    entrou, passo, estado, pilha, precoTela: precoTelaRef.current, pilhaFn: pilhaSegura,
+    vazio: passo === 'pedido' || passo === 'buscando',
+  });
   entrouAgoraRef.current = entrouAgora;
 
   const telaDoCardapio = passo === 'pedido' && !!cardapio;
   const telaDaBase = passo === 'pedido' && !cardapio && !!base;
   const tela = passo === 'buscando'
-    ? { corpo: <Buscando produto={estado.produto || texto} />, rodape: null }
+    ? { corpo: <Buscando produto={estado.produto || texto} doCardapio={!!ui.itemCardapio} />, rodape: null }
     : passo === 'pedido' && cardapio ? telaCardapio()
       : telaDaBase ? telaBase()
         : (TELAS[passo] || telaPedido)();
@@ -3391,7 +3446,8 @@ export default function EntradaScreen({ navigation, route }) {
             {/* Tour 15 (rodada 16): o voltar do Android tira o app do "modo toque"
                 e a seta (último toque) ficava com o fundo cinza de foco. Sem foco
                 de teclado nela (o leitor de tela continua lendo o botão). */}
-            <Pressable onPress={voltar} style={s.voltar} focusable={Platform.OS !== 'android'} accessibilityRole="button" accessibilityLabel="Voltar">
+            {/* Rodada 17: sem fundo em nenhum estado (pressionado/foco) e nova a cada voltar do Android (key). */}
+            <Pressable key={`seta-${setaN}`} onPress={voltar} style={estiloSeta} focusable={Platform.OS !== 'android'} android_ripple={null} accessibilityRole="button" accessibilityLabel="Voltar">
               <Icon name="arrow-left" size={22} color={VERDE} />
             </Pressable>
             {passo === 'inicio'
@@ -3526,6 +3582,11 @@ export default function EntradaScreen({ navigation, route }) {
 }
 
 /** Conteúdo da tela entra subindo (a cada passo novo, pela `key` do pai). */
+/** Seta ‹ da Entrada: fundo transparente pressionada ou não (tour 16, rodada 17). */
+function estiloSeta({ pressed }) {
+  return [s.voltar, { backgroundColor: 'transparent', opacity: pressed ? 0.6 : 1 }];
+}
+
 /** Telas de comemoração: corpo sem o fade de entrada (aparece junto com o rodapé). */
 const PASSOS_COMEMORACAO = ['receitaPronta', 'resultado'];
 

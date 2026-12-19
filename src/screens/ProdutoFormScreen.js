@@ -2735,7 +2735,8 @@ const styles = StyleSheet.create({
   // Tour 8 (E05): Qtd/Un/Custo com largura fixa e o nome com o resto — com
   // flex 2/1/0,8/1,2 o nome ficava estreito e quebrava ("Leite / condensado").
   colNome: { flex: 1, minWidth: 0, paddingRight: 4 },
-  colQtd: { width: 46, flex: 0 },
+  // Tour 16 (rodada 17): 46 → 56 (a largura do próprio campo): "0,395" cabe numa linha com fonte grande.
+  colQtd: { width: 56, flex: 0 },
   colUn: { width: 22, flex: 0 },
   colCusto: { width: 78, flex: 0 },
   custoCelula: { flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },

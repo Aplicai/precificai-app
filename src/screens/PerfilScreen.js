@@ -9,6 +9,7 @@ import { getDatabase } from '../database/database';
 import { firstOrThrow } from '../database/dbResult';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
+import { guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
 import BackToSettings from '../components/BackToSettings';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { TelaComTeclado } from '../components/TecladoNoModal';
@@ -125,6 +126,8 @@ function NegocioSetup({ navigation }) {
       } else {
         await db.runAsync('INSERT INTO perfil (nome_negocio, segmento, telefone) VALUES (?, ?, ?)', [nomeNeg, '', telefone]);
       }
+      // Rodada 17: a Home já abre com o nome no topo (sem esperar a leitura do perfil).
+      guardarNomeNegocioSessao(user?.id, nomeNeg);
     } catch (e) {
       console.error('[NegocioSetup.salvar]', e);
       setErro('Não deu para salvar agora. Confira a internet e toque em Continuar de novo.');

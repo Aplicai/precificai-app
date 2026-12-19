@@ -282,7 +282,7 @@ export function alvoDaPergunta(duvida) {
  */
 export function componenteDaPergunta(nomeItem, duvida) {
   const x = alvoDaPergunta(duvida);
-  if (!x) return null;
+  if (!x || !componenteValido(x)) return null;
   const px = palavras(x);
   const pn = palavras(nomeItem);
   if (!px.length || !pn.length) return null;
@@ -290,6 +290,30 @@ export function componenteDaPergunta(nomeItem, duvida) {
   // "pão do hambúrguer" → "Pão de hambúrguer"
   const nome = x.replace(/\s+(?:do|da|dos|das)\s+/gi, ' de ').replace(/\s+/g, ' ').trim();
   return primeiraMaiuscula(nome.toLocaleLowerCase('pt-BR')).slice(0, 60);
+}
+
+// Tour 16 (rodada 17): "Você faz na casa ou compra pronto?" virava o
+// componente "Na casa" ("A na casa: você faz aqui ou compra pronto?").
+// Pedaço de frase não é componente: começa com artigo/preposição, tem 3
+// letras ou menos (fora ovo, sal, pão, mel...), ou só fala de lugar.
+const INICIO_FRAGMENTO = /^(?:o|a|os|as|um|uma|de|do|da|dos|das|no|na|nos|nas|em|e|com|para|pra|por|ou|se|que|aqui|ai|la)\s/;
+// Comida de 3 letras ou menos que é componente de verdade.
+const CURTOS = new Set(['ovo', 'sal', 'pao', 'mel', 'cha', 'gin', 'rum', 'uva', 'noz']);
+const SO_LUGAR = new Set(['casa', 'aqui', 'ai', 'la', 'local', 'loja', 'restaurante', 'cozinha', 'fora', 'pronto', 'pronta', 'feito', 'feita', 'fabrica']);
+
+/**
+ * Nome com cara de comida (componente que vai numa pergunta): pelo menos 4
+ * letras, sem começar com artigo/preposição e com alguma palavra que não seja
+ * de lugar. → boolean.
+ */
+export function componenteValido(nome) {
+  const n = norm(nome);
+  if (n.replace(/[^a-z]/g, '').length <= 3 && !CURTOS.has(n)) return false;
+  if (n.includes(' ') && INICIO_FRAGMENTO.test(n)) return false;
+  const ws = n.split(' ').filter((w) => w && !STOP.has(w));
+  if (!ws.length) return false;
+  if (ws.every((w) => SO_LUGAR.has(w))) return false;
+  return true;
 }
 
 const FEMININOS = new Set(['maionese', 'ganache', 'carne', 'base', 'mostarda', 'polenta']);
@@ -350,7 +374,7 @@ function juntarComponentes(out, pedidos) {
   const porChave = new Map();
   for (const { item, componente } of pedidos) {
     const k = chaveComponente(componente);
-    if (!k) continue;
+    if (!k || !componenteValido(componente)) continue;
     let alvo = porChave.get(k);
     if (!alvo) {
       // Item que já existe e não é vendido com preço.
@@ -430,7 +454,11 @@ function marcarOndeVai(out) {
     .filter((t) => t.nome !== nome && ws.every((w) => temPalavra(t[campo], w)))
     .map((t) => t.nome);
   for (const it of out) {
-    if (!it.duvida || it.tipo === 'produto' || (Array.isArray(it.usadoEm) && it.usadoEm.length)) continue;
+    // Tour 16 (rodada 17): "Massa de pizza · vai em 1 item" — só a pizza cuja
+    // pergunta apontou para a massa entrava; agora entram também todos os
+    // produtos que citam o componente (nome, descrição, categoria, sinônimos).
+    if (!it.duvida || it.tipo === 'produto') continue;
+    const ja = Array.isArray(it.usadoEm) ? it.usadoEm : [];
     const todas = palavras(it.nome);
     let ws = todas;
     if (ws.length > 1 && CABECA_COMPONENTE.has(ws[0])) {
@@ -451,7 +479,25 @@ function marcarOndeVai(out) {
         if (usos.length) break;
       }
     }
-    if (usos.length) it.usadoEm = [...new Set(usos)];
+    if (usos.length || ja.length) it.usadoEm = [...new Set([...ja, ...usos])];
+  }
+}
+
+/**
+ * Tour 16 (rodada 17): "Sobremesa · vai em Delícia de Morango" — a IA listou
+ * o título da seção como ingrediente. Item sem preço com o mesmo nome de uma
+ * categoria do cardápio (singular/plural tanto faz) é título, não item; e um
+ * componente que é pedaço de frase ("Na casa") também sai. Muda `out`.
+ */
+function tirarSecoesEFragmentos(out) {
+  const secoes = new Set(out.map((it) => chaveComponente(it.categoria || '')).filter(Boolean));
+  for (let i = out.length - 1; i >= 0; i -= 1) {
+    const it = out[i];
+    if (it.preco != null) continue;
+    const k = chaveComponente(it.nome);
+    const secao = !!k && secoes.has(k);
+    const fragmento = it.tipo !== 'produto' && !componenteValido(it.nome);
+    if (secao || fragmento) out.splice(i, 1);
   }
 }
 
@@ -576,6 +622,7 @@ export function normalizarItensCardapio(itens) {
     out.push(item);
   }
   juntarComponentes(out, componentesPedidos);
+  tirarSecoesEFragmentos(out);
   marcarOndeVai(out);
   // ids únicos (slug de nomes diferentes pode colidir: "Pão-de-mel" e "Pão de mel 2").
   const vistos = new Map();
@@ -816,6 +863,18 @@ export function itemDoProduto(p) {
     pedido: limpar(nome.replace(/[()]/g, ' ')).slice(0, 80),
     preco,
   };
+}
+
+/**
+ * Tour 16 (rodada 17): produtos sem receita (itemDoProduto) com os que têm
+ * progresso guardado (ids, de idsComRascunho) primeiro e marcados
+ * `emAndamento` — o "Seu próximo passo" diz "Continuar Tchó Tchó". A ordem
+ * dos outros não muda.
+ */
+export function ordenarComRascunho(itens, ids) {
+  const set = ids instanceof Set ? ids : new Set(Array.isArray(ids) ? ids.map(Number) : []);
+  const lista = (Array.isArray(itens) ? itens : []).map((it) => ({ ...it, emAndamento: set.has(Number(it?.produtoId)) }));
+  return [...lista.filter((it) => it.emAndamento), ...lista.filter((it) => !it.emAndamento)];
 }
 
 /**

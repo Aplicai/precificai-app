@@ -480,7 +480,8 @@ test('tour 11: Arena (5 burguers + 7 pizzas) — produtos ficam produtos, 1 perg
   assert.equal(por['Pão de hambúrguer'].usadoEm.length, 5);
   assert.equal(por['Massa de pizza'].usadoEm.length, 7);
   assert.equal(C.rotuloDaDuvida(por['Pão de hambúrguer']), 'Pão de hambúrguer · vai em 5 itens');
-  assert.equal(C.rotuloDaDuvida(por['Bacon']), 'Bacon · vai em Batata com Bacon e Catupiry');
+  // Rodada 17: "vai em" conta todos os produtos que citam o componente (o Cheddar Bacon também leva bacon).
+  assert.equal(C.rotuloDaDuvida(por['Bacon']), 'Bacon · vai em Batata com Bacon e Catupiry e Cheddar Bacon');
   assert.deepEqual(C.opcoesDaDuvida(por['Massa de pizza']).map((o) => o.rotulo), ['Faço aqui', 'Compro pronto']);
 
   // "Faço aqui" na massa e no pão, "Compro pronto" no bacon.

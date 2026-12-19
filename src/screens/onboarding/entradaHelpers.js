@@ -211,6 +211,30 @@ export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
   return { texto: `Preço agora ${fmtReais2(agora)} (${sinal > 0 ? '+' : '−'}${fmtReais2(Math.abs(delta))} com ${com})`, sinal, delta };
 }
 
+/**
+ * Tour 16 (rodada 17): faixa "Preço agora" da tela, sempre a partir do que
+ * está na tela agora (não de uma faixa guardada). Antes, voltar com ‹ para uma
+ * tela (ex.: preço do 3º ingrediente) só mostrava a faixa se a guardada
+ * batesse com o preço; senão ela sumia.
+ *  - o preço mudou nesta tela: "Preço agora R$ X (+R$ Y com <esta tela>)";
+ *  - a faixa de quando chegou ainda bate com o preço: ela;
+ *  - senão, com preço: "Preço agora R$ X" (sem o quanto somou).
+ * → { id, texto, sinal, preco } | null.
+ */
+export function faixaPrecoAgora({ entrou = null, passo, estado, pilha, precoTela = 0, pilhaFn, vazio = false } = {}) {
+  if (vazio || !pilha || pilha.bloqueado) return null;
+  const precoVivo = Number(pilha.preco) || 0;
+  if (!(precoVivo >= 0.01)) return null;
+  const antes = Number(precoTela) || 0;
+  if (antes > 0 && Math.abs(precoVivo - antes) >= 0.005) {
+    const l = seloDoPasso(passo, estado, pilhaFn, antes);
+    if (l) return { id: `vivo-${passo}`, texto: l.texto, sinal: l.sinal, preco: precoVivo };
+  } else if (entrou && entrou.texto && !(entrou.preco != null && Math.abs(precoVivo - Number(entrou.preco)) >= 0.005)) {
+    return entrou;
+  }
+  return { id: `preco-${passo}`, texto: `Preço agora ${fmtReais2(Math.round(precoVivo * 100) / 100)}`, sinal: 0, preco: precoVivo };
+}
+
 // ── "Quanto cada passo somou" (rodada 5, #6) ───────────────────────────
 // O selo do topo diz "+R$ X com <passo>": X = preço depois − preço antes de
 // responder aquele passo (mesma pilhaDoPreco). Os mesmos X ficam guardados
@@ -955,6 +979,41 @@ export function retomada(entrada) {
   // Sem receita montada não dá para seguir: volta ao pedido.
   if (!e.receita.ingredientes?.length && !['inicio', 'pedido'].includes(passo)) passo = 'pedido';
   return { passo, estado: { ...e, _ui: { ...e._ui, passo } } };
+}
+
+/**
+ * Tour 16 (rodada 17): rascunho de um produto do cardápio ({ fase, estado },
+ * de rascunhoDoProduto em services/jornada.js) → { passo, estado } para
+ * continuar de onde parou, ou null (sem receita montada: começa de novo).
+ * No modo 'proximo' (Financeiro já feito) só valem as telas da receita.
+ */
+export function retomadaDoProduto(rascunho, modo = 'completo') {
+  const r = retomada(rascunho);
+  if (!r || r.passo === 'pedido' || r.passo === 'inicio') return null;
+  if (!(r.estado?.receita?.ingredientes || []).length && !r.estado?._ui?.semReceita) return null;
+  if (modo === 'proximo') {
+    const validos = passosDoFluxo(r.estado, 'proximo');
+    if (!validos.includes(r.passo)) {
+      // Parou nas contas (fluxo completo) e agora o Financeiro já está feito: vai para os preços da receita.
+      const passo = validos.includes('precos') ? 'precos' : null;
+      if (!passo) return null;
+      return { passo, estado: { ...r.estado, _ui: { ...r.estado._ui, passo } } };
+    }
+  }
+  return r;
+}
+
+/**
+ * Para onde vai o progresso da tela: id do produto do cardápio cujo rascunho
+ * guarda este passo, ou null (vai para a 1ª entrada, ou não guarda).
+ * Guarda no rascunho só fora da 1ª entrada (modo 'proximo' ou aberto pelo
+ * cardápio) e nunca no "buscando", no resultado nem antes da receita.
+ */
+export function idRascunhoDoEstado(estado, passo, { modo = 'completo', semProgresso = false } = {}) {
+  if (modo === 'completo' && !semProgresso) return null;
+  if (!passo || ['buscando', 'resultado', 'pedido', 'inicio'].includes(passo)) return null;
+  const id = Number(estado?._ui?.itemCardapio?.produtoId);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /** Texto de um aviso de pilhaDoPreco (string ou objeto). */

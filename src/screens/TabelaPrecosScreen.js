@@ -10,7 +10,7 @@
  *
  * Texto: src/utils/escadaPrecos.js.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Linking, Share } from 'react-native';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import Icon from '../components/Icon';
@@ -76,8 +76,13 @@ async function copiarTexto(texto) {
   } catch { return false; }
 }
 
-/** Tour 15 (rodada 16): "Copiado" curto (≤ 1,5 s) para não ficar por cima dos botões. */
-const TOAST_COPIADO_MS = 1500;
+/**
+ * Tour 16 (rodada 17): o toast "Copiado" ainda cobria "Copiar link" / "Link
+ * por e-mail". O retorno agora fica no próprio botão tocado: "Copiado ✓" por
+ * 1,5 s (o erro, que tem o que ler, continua no toast).
+ */
+export const COPIADO_MS = 1500;
+export const ROTULO_COPIADO = 'Copiado ✓';
 
 export default function TabelaPrecosScreen({ navigation, route }) {
   const pronta = !!route?.params?.pronta;
@@ -90,6 +95,15 @@ export default function TabelaPrecosScreen({ navigation, route }) {
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState(false);
   const [email, setEmail] = useState({ estado: 'livre', texto: null }); // livre | enviando | feito | erro
+  // Botão que acabou de copiar ('tabela' | 'link'): mostra "Copiado ✓" no lugar do rótulo.
+  const [copiado, setCopiado] = useState(null);
+  const copiadoTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copiadoTimer.current), []);
+  function marcarCopiado(qual) {
+    clearTimeout(copiadoTimer.current);
+    setCopiado(qual);
+    copiadoTimer.current = setTimeout(() => setCopiado(null), COPIADO_MS);
+  }
   const [instalar, setInstalar] = useState(() => Platform.OS === 'web' && !isInstalled());
   const [instalarAjuda, setInstalarAjuda] = useState(null);
 
@@ -148,20 +162,17 @@ export default function TabelaPrecosScreen({ navigation, route }) {
     trackEvent('TabelaPrecosEnviada', { content_name: 'copiar' });
     const ok = await copiarTexto(texto);
     if (ok === 'compartilhado') return;
-    // Tour 13 (D06b): longe da prévia da área de transferência do Android.
-    // Tour 14: no topo cobria o título "Sua tabela de preços"; agora fica
-    // embaixo, acima da prévia (`alto`).
-    // Tour 15 (rodada 16): onde os botões ficam depende da rolagem, então não
-    // há lugar fixo que nunca cubra "Copiar link" / "Link por e-mail": o
-    // "Copiado" dura 1,5 s (o erro, que tem o que ler, segue o padrão).
-    showToast(ok ? 'Copiado. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle', ok ? TOAST_COPIADO_MS : undefined, { alto: true });
+    // Tour 16 (rodada 17): o "Copiado" fica no botão (nenhum toast por cima dos outros botões).
+    if (ok) { marcarCopiado('tabela'); return; }
+    showToast('Não deu para copiar. Selecione o texto e copie.', 'alert-circle', undefined, { alto: true });
   }
 
   async function copiarLink() {
     trackEvent('LinkComputadorPedido', { content_name: 'copiar' });
     const ok = await copiarTexto(LINK_APP);
     if (ok === 'compartilhado') return;
-    showToast(ok ? 'Copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', ok ? TOAST_COPIADO_MS : 3500, { alto: true });
+    if (ok) { marcarCopiado('link'); return; }
+    showToast(`Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, 'alert-circle', 3500, { alto: true });
   }
 
   async function mandarLinkEmail() {
@@ -265,7 +276,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
             </View>
 
             <Botao texto="Mandar a tabela no WhatsApp" icone="send" onPress={enviarWhatsApp} style={styles.botaoWhats} />
-            <Botao texto="Copiar a tabela" tipo="secundario" icone="copy" onPress={copiarTabela} style={{ marginTop: spacing.sm }} />
+            <Botao texto={copiado === 'tabela' ? ROTULO_COPIADO : 'Copiar a tabela'} tipo="secundario" icone={copiado === 'tabela' ? 'check' : 'copy'} onPress={copiarTabela} accessibilityLabel={copiado === 'tabela' ? 'Copiado. Cole no WhatsApp.' : 'Copiar a tabela'} style={{ marginTop: spacing.sm }} />
           </>
         )}
 
@@ -291,7 +302,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
             </View>
             <Text style={styles.cartaoTexto}>Na tela grande aparecem o painel completo, os relatórios e a receita de cada produto, ingrediente por ingrediente. É só entrar com o mesmo e-mail em {LINK_APP.replace('https://', '')}.</Text>
             <View style={styles.computadorBotoes}>
-              <Botao texto="Copiar link" tipo="secundario" icone="link" onPress={copiarLink} style={styles.botaoMetade} />
+              <Botao texto={copiado === 'link' ? ROTULO_COPIADO : 'Copiar link'} tipo="secundario" icone={copiado === 'link' ? 'check' : 'link'} onPress={copiarLink} accessibilityLabel={copiado === 'link' ? 'Link copiado' : 'Copiar link'} style={styles.botaoMetade} />
               <Botao texto="Link por e-mail" tipo="secundario" icone="mail" onPress={mandarLinkEmail} carregando={email.estado === 'enviando'} disabled={email.estado === 'feito'} accessibilityLabel="Me mandar o link por e-mail" style={styles.botaoMetade} />
             </View>
             {email.texto ? (

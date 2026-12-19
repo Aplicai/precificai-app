@@ -19,9 +19,10 @@ import Icon from './Icon';
 import Svg, { Circle } from 'react-native-svg';
 import { getDatabase } from '../database/database';
 import {
-  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio, textoTresPrecos,
+  MISSOES, lerJornada, missoesDerivadas, concluirMissao, marcarCelebradas, progressoJornada, filaDoCardapio, textoTresPrecos, idsComRascunho,
 } from '../services/jornada';
-import { pendentesDaFila, itemDoProduto } from '../utils/cardapio';
+import { pendentesDaFila, itemDoProduto, ordenarComRascunho } from '../utils/cardapio';
+import { criarLeituraAntecipada } from '../utils/leituraAntecipada';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
 import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
@@ -104,6 +105,63 @@ const celebradasNaSessao = new Set();
 // último NESTA sessão. Subiu para 2 ou 3 → pede a comemoração (o host deduplica
 // por aparelho; a Entrada pode pedir antes, com o lucro já calculado).
 let precosNaSessao = null;
+
+/**
+ * Tudo o que o cartão precisa, lido de uma vez (tour 16, rodada 17). A
+ * jornada e os produtos sem receita saem juntos; as missões derivadas saem
+ * logo depois da jornada (dependem dela) e reaproveitam as leituras iguais
+ * em voo (produto_ingredientes etc.). → { jornada, derivadas, contagem, semReceita }.
+ */
+async function lerDadosJornada() {
+  const semReceitaP = (async () => {
+    try { return await lerProdutosSemReceita(await getDatabase()); } catch (_) { return null; }
+  })();
+  const jornada = await lerJornada();
+  if (jornada.erro) return { jornada, derivadas: new Set(), contagem: {}, semReceita: [] };
+  const contagem = {};
+  // 'conferir_precos' pelo dado só com leitura OK e conta sem linha
+  // 'entrada' (contas antigas). Quem passou pela Entrada tem preços médios
+  // do mercado com valor_pago > 0: precisa tocar em "Já conferi".
+  const derivadasP = (async () => {
+    try {
+      return await missoesDerivadas(await getDatabase(), { conferirPeloDado: !jornada.temLinhaEntrada, contagem });
+    } catch (_) { return new Set(); /* só o que está gravado */ }
+  })();
+  let semReceita = await semReceitaP;
+  // A fila antiga do cardápio vira produto, uma vez (contas antigas).
+  if (pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)).length) {
+    try {
+      const db = await getDatabase();
+      const criados = await migrarFilaCardapio(db);
+      if (criados > 0) {
+        semReceita = await lerProdutosSemReceita(db);
+        migrouAgora = true;
+        notifyDataChanged('produtos');
+        migrouAgora = false;
+      }
+    } catch (_) { /* segue com a lista que tem */ }
+  }
+  const derivadas = await derivadasP;
+  // Produto do cardápio com progresso guardado vem primeiro, como "Continuar".
+  const lista = ordenarComRascunho((semReceita || []).map(itemDoProduto), idsComRascunho(jornada));
+  return { jornada, derivadas, contagem, semReceita: lista };
+}
+
+let migrouAgora = false;
+const antecipada = criarLeituraAntecipada({ ler: lerDadosJornada, validadeMs: 10000 });
+// Dado mudou depois da leitura antecipada: a Jornada lê de novo ao montar.
+subscribeDataChanged((t) => {
+  if (migrouAgora) return;
+  if (t === 'jornada_missoes' || t === 'produtos' || t === 'produto_ingredientes' || t === 'produto_preparos' || t === 'produto_embalagens') antecipada.descartar();
+});
+
+/**
+ * A Home chama ao abrir, junto com a carga dela: quando a Jornada monta
+ * (depois da Home carregar), os dados já estão chegando. → promessa.
+ */
+export function anteciparJornada() {
+  return antecipada.iniciar();
+}
 
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
 
@@ -226,15 +284,17 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
             {n === 1 ? '1 produto sem receita' : `${n} produtos sem receita`}
           </Text>
         </View>
-        <Text style={styles.missaoTexto}>Monte a receita e descubra se o preço que você cobra dá lucro. Leva cerca de 1 minuto.</Text>
+        <Text style={styles.missaoTexto}>{proximo.emAndamento
+          ? `Você já começou a receita de ${proximo.nome}. Continue de onde parou.`
+          : 'Monte a receita e descubra se o preço que você cobra dá lucro. Leva cerca de 1 minuto.'}</Text>
         <TouchableOpacity
           style={styles.botao}
           onPress={onCalcular}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel={`Calcular ${proximo.nome}`}
+          accessibilityLabel={`${proximo.emAndamento ? 'Continuar' : 'Calcular'} ${proximo.nome}`}
         >
-          <Text style={styles.botaoTexto} numberOfLines={1}>Calcular {proximo.nome}</Text>
+          <Text style={styles.botaoTexto} numberOfLines={1}>{proximo.emAndamento ? 'Continuar' : 'Calcular'} {proximo.nome}</Text>
           <Icon name="arrow-right" size={16} color="#fff" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
         {n > 1 && onVerTodos ? (
@@ -255,7 +315,7 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
           <Text style={styles.missaoTitulo}>
             {n === 1 ? '1 produto sem receita' : `${n} produtos sem receita`}
           </Text>
-          <Text style={styles.filaProximo} numberOfLines={1}>Próximo: {proximo.nome}</Text>
+          <Text style={styles.filaProximo} numberOfLines={1}>{proximo.emAndamento ? 'Em andamento' : 'Próximo'}: {proximo.nome}</Text>
         </View>
       </View>
       <TouchableOpacity
@@ -297,7 +357,11 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
 
   const carregar = useCallback(async () => {
     const seq = ++seqRef.current;
-    const jornada = await lerJornada();
+    // Tour 16 (rodada 17): a leitura que a Home começou junto com a dela.
+    let dados = null;
+    try { dados = await (antecipada.tomar() || lerDadosJornada()); } catch (_) { dados = null; }
+    if (!dados) dados = { jornada: { erro: true, concluidas: new Set(), dados: {} }, derivadas: new Set(), contagem: {}, semReceita: [] };
+    const { jornada, derivadas, contagem, semReceita } = dados;
     // Tour 12 (H10i): leitura com erro (servidor fora) não pode virar "jornada
     // do zero" (1ª missão, atalhos de conta nova). Mantém o que já estava na
     // tela; sem nada carregado ainda, não mostra a Jornada.
@@ -308,33 +372,6 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
       setCelebracao(null);
       return;
     }
-    let derivadas = new Set();
-    const contagem = {};
-    // Tour 15 (rodada 16): "Seu próximo passo" aparecia ~2 s depois da Home.
-    // As missões derivadas e os produtos sem receita eram lidos um depois do
-    // outro; são independentes e agora vão juntos (uma ida ao servidor a menos).
-    // Produtos sem receita (ex.: salvos do cardápio): aparecem mesmo antes do
-    // 1º preço (tour 8 C17). A fila antiga do cardápio vira produto, uma vez.
-    const semReceitaP = (async () => {
-      try {
-        const db = await getDatabase();
-        if (pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)).length) {
-          const criados = await migrarFilaCardapio(db);
-          if (criados > 0) notifyDataChanged('produtos');
-        }
-        return (await lerProdutosSemReceita(db)).map(itemDoProduto);
-      } catch (_) { return []; }
-    })();
-    try {
-      // 'conferir_precos' pelo dado só com leitura OK e conta sem linha
-      // 'entrada' (contas antigas). Quem passou pela Entrada tem preços médios
-      // do mercado com valor_pago > 0: precisa tocar em "Já conferi".
-      derivadas = await missoesDerivadas(await getDatabase(), {
-        conferirPeloDado: !jornada.erro && !jornada.temLinhaEntrada,
-        contagem,
-      });
-    } catch (_) { /* só o que está gravado */ }
-    const semReceita = await semReceitaP;
     if (seq !== seqRef.current) return;
     if (contagem.precos != null) {
       const antes = precosNaSessao;

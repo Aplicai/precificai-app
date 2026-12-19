@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, Image, Platform, TextInput, RefreshControl } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,10 +22,12 @@ import { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro, CMV_META_PADRAO 
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
 import { deveAbrirEntradaNaHome } from '../utils/initialRoute';
+import { acaoDaConferenciaEntrada } from '../utils/perfilSetup';
+import { nomeNegocioSessao, guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
 import { rowsOrThrow, countOrThrow, isErrorResult } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
-import Jornada, { LinhaHome } from '../components/Jornada';
+import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
@@ -119,7 +121,16 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => () => { vivoRef.current = false; }, []);
   const conferirEntrada = () => {
     deveAbrirEntradaNaHome().then((rota) => {
-      if (vivoRef.current && rota) { try { navigation.navigate(rota === 'ProfileSetup' ? 'ProfileSetup' : 'Entrada'); } catch (_) { /* rota indisponível */ } }
+      const acao = vivoRef.current ? acaoDaConferenciaEntrada(rota) : null;
+      if (!acao) return;
+      try {
+        if (acao.tipo === 'reset') {
+          // Tour 16 (rodada 17): "Seu negócio" vira a raiz (sem ‹, sem Home vazia atrás).
+          let raiz = navigation;
+          while (raiz.getParent && raiz.getParent()) raiz = raiz.getParent();
+          raiz.dispatch(CommonActions.reset({ index: acao.index, routes: acao.routes }));
+        } else navigation.navigate(acao.name);
+      } catch (_) { /* rota indisponível */ }
     }).catch(() => {});
   };
   useEffect(() => {
@@ -255,11 +266,19 @@ export default function HomeScreen({ navigation }) {
     const primeiraCarga = loadAll();
     if (!syncPreparosFeitoRef.current) {
       syncPreparosFeitoRef.current = true;
+      // Tour 16 (rodada 17): "Seu próximo passo" chegava depois da Home (a
+      // Jornada só começava a ler ao montar, quando a Home terminava). Na
+      // abertura a leitura dela sai junto com a da Home e a Jornada a pega ao
+      // montar. Só na 1ª vez: nas outras a Jornada já está na tela e lê sozinha.
+      const jornadaP = anteciparJornada();
       // Lentidão da Home (17/12/2026): a sincronização baixa as tabelas
       // inteiras de receitas base e ingredientes e disputava a rede com a 1ª
       // carga. Agora roda DEPOIS dela, em segundo plano.
+      // Rodada 17: e depois da Jornada também (6 tabelas inteiras disputavam
+      // a rede com o "Seu próximo passo").
       (async () => {
         await primeiraCarga;
+        await jornadaP.catch(() => null);
         const custos = await sincronizarCustosPreparos(await getDatabase());
         if (custos && custos.alterados > 0) loadAll();
       })().catch(() => { /* custo gravado continua valendo */ });
@@ -267,7 +286,16 @@ export default function HomeScreen({ navigation }) {
   }, []));
 
   // Nome do negócio para a saudação da Home simples (início).
-  const [nomeNegocio, setNomeNegocio] = useState('');
+  // Tour 16 (rodada 17): começa com o nome já conhecido nesta abertura ("Seu
+  // negócio" acabou de gravar) ou com o da última Home guardada desta conta.
+  const [nomeNegocio, setNomeNegocio] = useState(() => nomeNegocioSessao(user?.id));
+  useEffect(() => {
+    if (nomeNegocioRef.current) return;
+    AsyncStorage.getItem(CHAVE_CACHE_HOME).then((raw) => {
+      const p = lerCacheHome(raw, userIdRef.current);
+      if (p && p.nomeNegocio) setNomeNegocio((atual) => atual || p.nomeNegocio);
+    }).catch(() => {});
+  }, []);
   // Olho do resumo (padrão de banco): esconde os valores; lembra a escolha.
   const [ocultarValores, setOcultarValores] = useState(false);
   useEffect(() => {
@@ -282,12 +310,14 @@ export default function HomeScreen({ navigation }) {
     (async () => {
       try {
         const db = await getDatabase();
-        const rows = await db.getAllAsync('SELECT nome_negocio FROM perfil LIMIT 1');
+        // Mesma leitura da Jornada (missoesDerivadas): as duas viram uma ida ao servidor.
+        const rows = await db.getAllAsync('SELECT nome_negocio, telefone FROM perfil LIMIT 1');
         // Tour 12 (H10i): leitura com erro não apaga o nome que já estava na tela.
         if (vivo && Array.isArray(rows) && !isErrorResult(rows)) {
           const nome = (rows[0]?.nome_negocio || '').trim();
           setNomeNegocio(nome);
           nomeNegocioRef.current = nome;
+          guardarNomeNegocioSessao(userIdRef.current, nome);
           if (ultimaCargaRef.current) guardarCacheHome(ultimaCargaRef.current);
         }
       } catch (_) { /* saudação genérica */ }

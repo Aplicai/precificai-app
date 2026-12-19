@@ -19,7 +19,8 @@
  * `useCampoNumero`, que devolve { value, onChangeText, onFocus, onBlur }.
  */
 import React, { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, TextInput } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, TextInput } from 'react-native';
+import { ESCALA_MAX_QTD, fonteQtdSemQuebra, larguraQtdSemQuebra } from '../utils/qtdSemQuebra';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import {
   formatarNumeroCampo, valorDoTextoCampo, textoDesatualizadoCampo,
@@ -87,12 +88,15 @@ function CampoNumero({
   const campo = useCampoNumero({
     valor, tipo, onChange, onConfirmar, vazio, mostrarZero, onFocus: onFocusComposto, onBlur,
   });
+  // Tour 16 (rodada 17): campo de várias linhas (arraste rola a página) nunca quebra o número.
+  const ajuste = rest.multiline && rest.numberOfLines === 1 ? estiloQtdSemQuebra(campo.value, rest.style) : null;
   return (
     <TextInput
       ref={ref}
       keyboardType={keyboardType}
       {...selResto}
       {...rest}
+      style={ajuste ? [rest.style, ajuste] : rest.style}
       value={campo.value}
       onChangeText={campo.onChangeText}
       onFocus={campo.onFocus}
@@ -111,7 +115,29 @@ function CampoNumero({
  * Espalhe nas props de campos numéricos centralizados dentro de rolagem.
  */
 export const PROPS_ARRASTE_ROLA_PAGINA = Platform.OS === 'android'
-  ? { multiline: true, numberOfLines: 1, submitBehavior: 'blurAndSubmit' }
+  ? { multiline: true, numberOfLines: 1, submitBehavior: 'blurAndSubmit', maxFontSizeMultiplier: ESCALA_MAX_QTD }
   : {};
+
+/**
+ * Tour 16 (rodada 17): com fonte grande "0,395" quebrava em duas linhas
+ * nesses campos de várias linhas. Campo com largura fixa: a fonte diminui o
+ * que precisar; sem largura fixa: a largura mínima cresce para o texto.
+ * Só no Android (onde o campo é de várias linhas). → estilo extra ou null.
+ */
+export function estiloQtdSemQuebra(texto, style) {
+  if (Platform.OS !== 'android') return null;
+  const st = StyleSheet.flatten(style) || {};
+  const fonte = Number(st.fontSize) || 14;
+  const padding = st.paddingHorizontal ?? st.padding ?? 0;
+  const borda = st.borderWidth ?? 0;
+  let escala = 1;
+  try { escala = PixelRatio.getFontScale(); } catch (_) { escala = 1; }
+  if (typeof st.width === 'number') {
+    const f = fonteQtdSemQuebra(texto, { largura: st.width, fonte, padding, borda, escala });
+    return f < fonte ? { fontSize: f } : null;
+  }
+  const minimo = larguraQtdSemQuebra(texto, { fonte, padding, borda, escala });
+  return minimo > (Number(st.minWidth) || 0) ? { minWidth: minimo } : null;
+}
 
 export default forwardRef(CampoNumero);

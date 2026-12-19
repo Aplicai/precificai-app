@@ -237,8 +237,8 @@ test('textos: crase, Financeiro e Atualizar preços sem mensagem repetida', () =
   const ap = src('src/screens/AtualizarPrecosScreen.js');
   assert.match(ap, /\{loadError && !\(items\.length === 0 && !loading\) \? \(/);
   const tp = src('src/screens/TabelaPrecosScreen.js');
-  assert.match(tp, /const TOAST_COPIADO_MS = 1500;/);
-  assert.equal((tp.match(/ok \? TOAST_COPIADO_MS/g) || []).length, 2);
+  // Rodada 17: o "Copiado" saiu do toast e foi para o botão (ver rodada17.test.mjs).
+  assert.match(tp, /export const COPIADO_MS = 1500;/);
 });
 
 test('Entrada: comemoração sem fade separado; ‹ com "Outro valor" volta a tela; faixa guardada ao sair', () => {
