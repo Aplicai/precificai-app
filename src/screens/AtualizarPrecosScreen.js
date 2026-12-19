@@ -80,7 +80,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
       <EmptyState
         icon="alert-circle"
         title="Sem conexão agora"
-        description={`Os preços de ${nomeDaAba(activeTab).toLowerCase()} aparecem aqui quando a conexão voltar. Seus dados estão salvos.`}
+        description={`Os preços de ${nomeDaAba(activeTab).toLowerCase()} aparecem aqui quando a conexão voltar.`}
         ctaLabel="Tentar de novo"
         ctaIcon="refresh-cw"
         onPress={loadData}
@@ -466,8 +466,10 @@ export default function AtualizarPrecosScreen({ navigation }) {
         </View>
       </View>
 
-      {/* Audit P0: banners de erro */}
-      {loadError ? (
+      {/* Audit P0: banners de erro. Tour 15 (rodada 16): lista vazia sem
+          conexão já mostra o aviso "Sem conexão agora" no lugar dela; a
+          faixa vermelha repetia a mesma mensagem logo acima. */}
+      {loadError && !(items.length === 0 && !loading) ? (
         <TouchableOpacity
           style={styles.errorBanner}
           onPress={loadData}

@@ -101,4 +101,17 @@ function CampoNumero({
   );
 }
 
+/**
+ * Tour 15 (rodada 16): no Android, um TextInput de UMA linha com o texto
+ * centralizado diz ao ScrollView que "pode rolar na horizontal" (o layout do
+ * EditText centralizado tem largura enorme) e segura o toque: arrastar
+ * começando em cima do campo (ex.: "Qtd" da embalagem) não rolava a página.
+ * Campo de várias linhas não rola na horizontal e solta o arraste para a
+ * página. Uma linha só na prática: o teclado numérico não tem Enter.
+ * Espalhe nas props de campos numéricos centralizados dentro de rolagem.
+ */
+export const PROPS_ARRASTE_ROLA_PAGINA = Platform.OS === 'android'
+  ? { multiline: true, numberOfLines: 1, submitBehavior: 'blurAndSubmit' }
+  : {};
+
 export default forwardRef(CampoNumero);

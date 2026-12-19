@@ -462,6 +462,42 @@ export function leituraSemPrecos(itens) {
 }
 
 /**
+ * Tour 15 (rodada 16): uma leitura veio com só 4 preços num cardápio cheio
+ * de preços. Mesma regra da 2ª leitura do servidor (ler-cardapio/index.ts,
+ * espelhada lá: manter as duas iguais). Conta só os produtos vendidos: os
+ * componentes (base/ingrediente) vêm sem preço de propósito.
+ */
+export const LEITURA_MIN_PRODUTOS = 5;
+export const LEITURA_RAZAO_MIN_PRECOS = 0.5;
+
+/** → { produtos, comPreco } da leitura. */
+export function contagemPrecosLeitura(itens) {
+  const prods = (Array.isArray(itens) ? itens : []).filter((it) => it && it.tipo !== 'base' && it.tipo !== 'ingrediente');
+  return { produtos: prods.length, comPreco: prods.filter((it) => typeof it.preco === 'number' && it.preco > 0).length };
+}
+
+/** Leitura com menos da metade dos produtos com preço (5+ produtos): vale ler de novo com outro modelo. */
+export function leituraComPoucosPrecos(itens) {
+  const { produtos, comPreco } = contagemPrecosLeitura(itens);
+  return produtos >= LEITURA_MIN_PRODUTOS && comPreco / produtos < LEITURA_RAZAO_MIN_PRECOS;
+}
+
+/**
+ * Entre a leitura guardada (a) e a nova (b): a com mais produtos com preço;
+ * empate, a com mais itens; empate de novo, a guardada.
+ */
+export function melhorLeitura(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  const ca = contagemPrecosLeitura(a.itens);
+  const cb = contagemPrecosLeitura(b.itens);
+  if (cb.comPreco !== ca.comPreco) return cb.comPreco > ca.comPreco ? b : a;
+  const na = Array.isArray(a.itens) ? a.itens.length : 0;
+  const nb = Array.isArray(b.itens) ? b.itens.length : 0;
+  return nb > na ? b : a;
+}
+
+/**
  * Itens da IA → lista limpa para a tela e para a fila.
  * Dedup por nome + tamanho (fica o primeiro; se ele não tinha preço e o
  * repetido tem, fica o preço). Máx. 80.

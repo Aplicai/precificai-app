@@ -788,8 +788,8 @@ export default function FinanceiroConfigScreen() {
       // hoje. "Seu lucro R$ 15" aqui contra "Lucro R$ 17" nos Relatórios
       // (preços reais) parecia contradição; agora os rótulos dizem que é o
       // planejado e a legenda soma R$ 100 pelo maior resto.
-      { label: 'Ingredientes (no máximo)', value: custoMaxPerc, color: colors.primary },
-      { label: 'Custos do mês', value: despFixasPerc, color: colors.coral },
+      { label: 'Ingredientes', value: custoMaxPerc, color: colors.primary },
+      { label: 'Contas do mês e seu salário', value: despFixasPerc, color: colors.coral },
       { label: 'Imposto e taxas da venda', value: totalVariaveis, color: colors.purple },
       { label: 'Lucro que você quer', value: lucroPerc, color: colors.success },
     ].filter(sl => sl.value > 0);

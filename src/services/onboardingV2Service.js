@@ -183,7 +183,11 @@ async function lerConfigPreco(db) {
  * Erro de leitura LANÇA.
  */
 export async function lerEstadoFinanceiro(db) {
-  const { cfgs, fat, fixas, vars } = await lerFinanceiro(db);
+  return estadoDoFinanceiro(await lerFinanceiro(db));
+}
+
+/** Linhas do Financeiro ({ cfgs, fat, fixas, vars }, lidas ou finais do plano) → estado da Entrada. */
+export function estadoDoFinanceiro({ cfgs, fat, fixas, vars } = {}) {
   return financeiroParaEstado({ despesasFixas: fixas, despesasVariaveis: vars, faturamentoMensal: fat, configuracao: cfgs });
 }
 
@@ -252,7 +256,11 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     substituirReceita,
     precoVenda,
   }, { contaLida, categoriasLidas, categoriaPronta, financeiroPronto: !!finalGravado && completo, existenteLido }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
-  return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos };
+  // Tour 15 (rodada 16): o Financeiro como ficou gravado vai junto (o
+  // resultado da Entrada não precisa reler as 4 tabelas). Só quando completo:
+  // senão o garantirFinanceiro pode ter criado linhas que o plano não tem.
+  const financeiro = finalGravado && completo ? finalGravado : null;
+  return { produtoId: r.produtoId, preco: r.preco, precoGravado: r.precoGravado ?? r.preco, ingredientesNovos: r.ingredientesNovos, financeiro };
 }
 
 /**

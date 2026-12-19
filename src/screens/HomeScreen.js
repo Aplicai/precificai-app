@@ -12,7 +12,7 @@ import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/brea
 import { reaisDeCem } from '../utils/relatorios';
 import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome } from '../utils/cacheHome';
 import { categoriaFixa } from '../utils/onboardingV2';
-import { saudacaoHome } from '../utils/saudacao';
+import { saudacaoHome, saudacaoPorHora } from '../utils/saudacao';
 import { montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
@@ -34,7 +34,8 @@ import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
 import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
-import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, dadosOkHome } from '../utils/cargaSegura';
+import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
+import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { StatusBarDaTela } from '../components/TelaSemCabecalho';
 
 const GAP = spacing.sm;
@@ -66,10 +67,7 @@ function clampMeta(v) {
 }
 
 function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Bom dia';
-  if (h < 18) return 'Boa tarde';
-  return 'Boa noite';
+  return saudacaoPorHora(new Date().getHours());
 }
 
 /** 0.2 → "20%", 0.175 → "17,5%" (metas, sem os ",00" do formatPercent). */
@@ -114,12 +112,18 @@ export default function HomeScreen({ navigation }) {
   }, []);
   // Conta nova que caiu aqui (rota inicial pelo prazo, sessão antiga): abre a
   // abertura do onboarding, uma vez por sessão (rodada 3, 17/12/2026).
-  useEffect(() => {
-    let vivo = true;
+  // Tour 15 (rodada 16): sem internet a conferência fica "desconhecida" e é
+  // refeita depois de cada carga boa (ver loadAll): a conta nova aberta
+  // offline vai para "Seu negócio" quando a conexão volta.
+  const vivoRef = useRef(true);
+  useEffect(() => () => { vivoRef.current = false; }, []);
+  const conferirEntrada = () => {
     deveAbrirEntradaNaHome().then((rota) => {
-      if (vivo && rota) { try { navigation.navigate(rota === 'ProfileSetup' ? 'ProfileSetup' : 'Entrada'); } catch (_) { /* rota indisponível */ } }
+      if (vivoRef.current && rota) { try { navigation.navigate(rota === 'ProfileSetup' ? 'ProfileSetup' : 'Entrada'); } catch (_) { /* rota indisponível */ } }
     }).catch(() => {});
-    return () => { vivo = false; };
+  };
+  useEffect(() => {
+    conferirEntrada();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Sessão polish — KPIs estouravam em 320pt por causa de minWidth: 150.
@@ -290,6 +294,26 @@ export default function HomeScreen({ navigation }) {
     })();
     return () => { vivo = false; };
   }, []));
+
+  // Tour 15 (rodada 16): sem conexão (com ou sem a última Home guardada na
+  // tela), tenta de novo sozinha: a cada 15 s, quando o navegador volta a
+  // ficar online e quando o app volta para a frente. Assim que uma carga dá
+  // certo, a conferência da Entrada roda de novo (conta nova → "Seu negócio").
+  const semConexao = !!loadError;
+  const loadAllRef = useRef(null);
+  loadAllRef.current = loadAll;
+  useEffect(() => {
+    if (!semConexao) return undefined;
+    const tentar = () => { try { loadAllRef.current && loadAllRef.current(); } catch (_) {} };
+    const t = setInterval(tentar, PRAZO_NOVA_TENTATIVA_MS);
+    const pararApp = aoVoltarAoApp(tentar);
+    let pararWeb = () => {};
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('online', tentar);
+      pararWeb = () => window.removeEventListener('online', tentar);
+    }
+    return () => { clearInterval(t); pararApp(); pararWeb(); };
+  }, [semConexao]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -588,6 +612,8 @@ export default function HomeScreen({ navigation }) {
       setLoadError(null);
       setCarregouOk(true);
       setEscolheuPainel(painelEscolhido);
+      // Conferência que ficou sem resposta (offline): refaz agora (no-op se já feita).
+      conferirEntrada();
       const novoD = { totalInsumos, totalEmbalagens, totalPreparos, totalProdutos, margemMedia, lucroDe100, custoTotal: somaCustos, impactoDelivery, resultadoFinanceiro, sobraSoFixas, temSalario, produtosMargBaixa: uniqueProds, produtosSemPreco, prodsComPreco, margemMeta,
         // Prejuízo primeiro (o que pede ação), depois quem mais dá lucro por venda.
         listaProdutos: listaProdutos.sort((a, b) => ((a.lucro < 0) !== (b.lucro < 0) ? (a.lucro < 0 ? -1 : 1) : (a.lucro < 0 ? a.lucro - b.lucro : b.lucro - a.lucro))).slice(0, 5), cmvPercent, pontoEquilibrio, fatMedio, insights, vendasMesBalcao, vendasMesDelivery };
@@ -1014,7 +1040,7 @@ export default function HomeScreen({ navigation }) {
           <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginTop: 1 }} duotone={false} />
           <View style={{ flex: 1 }}>
             <Text style={styles.errorBannerTitle}>Não conseguimos atualizar seus indicadores</Text>
-            <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError}</Text>
+            <Text style={styles.errorBannerDesc} numberOfLines={3}>{loadError === MSG_SEM_CONEXAO ? mensagemSemConexao({ temDados: carregouOk }) : loadError}</Text>
           </View>
           <TouchableOpacity
             onPress={async () => { if (tentando) return; setTentando(true); try { await loadAll(); } finally { setTentando(false); } }}

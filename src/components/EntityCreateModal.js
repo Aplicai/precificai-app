@@ -57,6 +57,7 @@ import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
 import ScreenInModal from './ScreenInModal';
 import SomenteLeituraFaixa from './SomenteLeituraFaixa';
 import { exigirEscrita } from '../utils/somenteLeitura';
+import { PROPS_ARRASTE_ROLA_PAGINA } from './CampoNumero';
 import { defaultQtyForUnidade, stepForUnidade, somarQtd, formatQtdBR } from '../utils/itemQuantityDefaults';
 import { categoriaFilhoDefault, resolveCategoriaId } from '../utils/categoriaValida';
 import MateriaPrimaFormScreen from '../screens/MateriaPrimaFormScreen';
@@ -1331,6 +1332,7 @@ export default function EntityCreateModal({
                           placeholder="0"
                           accessibilityLabel={`Quantidade de ${it.nome} em ${unSub}`}
                           {...selecionarTudoAoFocarProps(Platform.OS)}
+                          {...PROPS_ARRASTE_ROLA_PAGINA}
                         />
                         <TouchableOpacity
                           style={styles.stepperBtn}
@@ -1359,6 +1361,7 @@ export default function EntityCreateModal({
                         style={styles.stepperInput}
                         placeholder="0"
                         {...selecionarTudoAoFocarProps(Platform.OS)}
+                        {...PROPS_ARRASTE_ROLA_PAGINA}
                       />
                       <TouchableOpacity
                         style={styles.stepperBtn}
@@ -1641,6 +1644,7 @@ export default function EntityCreateModal({
                         onChangeText={(v) => mudarQtdDelivery(l.id, v)}
                         keyboardType="decimal-pad"
                         {...selecionarTudoAoFocarProps(Platform.OS)}
+                        {...PROPS_ARRASTE_ROLA_PAGINA}
                         accessibilityLabel={`Quantidade de ${l.nome}`}
                         style={{
                           width: 56, textAlign: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,

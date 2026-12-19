@@ -76,6 +76,9 @@ async function copiarTexto(texto) {
   } catch { return false; }
 }
 
+/** Tour 15 (rodada 16): "Copiado" curto (≤ 1,5 s) para não ficar por cima dos botões. */
+const TOAST_COPIADO_MS = 1500;
+
 export default function TabelaPrecosScreen({ navigation, route }) {
   const pronta = !!route?.params?.pronta;
   const topoSeguro = useTopoSeguro();
@@ -148,14 +151,17 @@ export default function TabelaPrecosScreen({ navigation, route }) {
     // Tour 13 (D06b): longe da prévia da área de transferência do Android.
     // Tour 14: no topo cobria o título "Sua tabela de preços"; agora fica
     // embaixo, acima da prévia (`alto`).
-    showToast(ok ? 'Copiado. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle', undefined, { alto: true });
+    // Tour 15 (rodada 16): onde os botões ficam depende da rolagem, então não
+    // há lugar fixo que nunca cubra "Copiar link" / "Link por e-mail": o
+    // "Copiado" dura 1,5 s (o erro, que tem o que ler, segue o padrão).
+    showToast(ok ? 'Copiado. Cole no WhatsApp.' : 'Não deu para copiar. Selecione o texto e copie.', ok ? 'check-circle' : 'alert-circle', ok ? TOAST_COPIADO_MS : undefined, { alto: true });
   }
 
   async function copiarLink() {
     trackEvent('LinkComputadorPedido', { content_name: 'copiar' });
     const ok = await copiarTexto(LINK_APP);
     if (ok === 'compartilhado') return;
-    showToast(ok ? 'Copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', 3500, { alto: true });
+    showToast(ok ? 'Copiado.' : `Não deu para copiar. O link é ${LINK_APP.replace('https://', '')}`, ok ? 'check-circle' : 'alert-circle', ok ? TOAST_COPIADO_MS : 3500, { alto: true });
   }
 
   async function mandarLinkEmail() {

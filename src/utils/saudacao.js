@@ -29,3 +29,16 @@ export function saudacaoHome({ nomeNegocio, user, exclamacao = false } = {}) {
   if (!nome) return 'Olá!';
   return `Olá, ${nome}${exclamacao ? '!' : ''}`;
 }
+
+/**
+ * Tour 15: "Bom dia!" às 2h39. Madrugada é "Boa noite":
+ * 18h–4h59 → Boa noite; 5h–11h59 → Bom dia; 12h–17h59 → Boa tarde.
+ * @param {number} hora 0–23
+ */
+export function saudacaoPorHora(hora) {
+  const h = Number(hora);
+  if (!Number.isFinite(h)) return 'Olá';
+  if (h >= 5 && h < 12) return 'Bom dia';
+  if (h >= 12 && h < 18) return 'Boa tarde';
+  return 'Boa noite';
+}

@@ -310,6 +310,21 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     }
     let derivadas = new Set();
     const contagem = {};
+    // Tour 15 (rodada 16): "Seu próximo passo" aparecia ~2 s depois da Home.
+    // As missões derivadas e os produtos sem receita eram lidos um depois do
+    // outro; são independentes e agora vão juntos (uma ida ao servidor a menos).
+    // Produtos sem receita (ex.: salvos do cardápio): aparecem mesmo antes do
+    // 1º preço (tour 8 C17). A fila antiga do cardápio vira produto, uma vez.
+    const semReceitaP = (async () => {
+      try {
+        const db = await getDatabase();
+        if (pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)).length) {
+          const criados = await migrarFilaCardapio(db);
+          if (criados > 0) notifyDataChanged('produtos');
+        }
+        return (await lerProdutosSemReceita(db)).map(itemDoProduto);
+      } catch (_) { return []; }
+    })();
     try {
       // 'conferir_precos' pelo dado só com leitura OK e conta sem linha
       // 'entrada' (contas antigas). Quem passou pela Entrada tem preços médios
@@ -319,6 +334,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
         contagem,
       });
     } catch (_) { /* só o que está gravado */ }
+    const semReceita = await semReceitaP;
     if (seq !== seqRef.current) return;
     if (contagem.precos != null) {
       const antes = precosNaSessao;
@@ -343,21 +359,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     }
     const concluidas = new Set([...jornada.concluidas, ...derivadas]);
     const novoEstado = { concluidas, precos: contagem.precos != null ? contagem.precos : null };
-    // Produtos sem receita (ex.: salvos do cardápio): aparecem mesmo antes do
-    // 1º preço (tour 8 C17: quem salvou o cardápio e saiu não via o produto em
-    // lugar nenhum da Home). "Calcular" num deles também faz o 1º preço.
-    // A fila antiga do cardápio (itens que ainda não eram produtos) vira produto, uma vez.
-    let semReceita = [];
-    if (!jornada.erro) {
-      try {
-        const db = await getDatabase();
-        if (pendentesDaFila(filaDoCardapio(jornada.dados.cardapio)).length) {
-          const criados = await migrarFilaCardapio(db);
-          if (criados > 0) notifyDataChanged('produtos');
-        }
-        semReceita = (await lerProdutosSemReceita(db)).map(itemDoProduto);
-      } catch (_) { semReceita = []; }
-    }
+    // "Calcular" num produto sem receita (semReceita, lido acima) também faz o 1º preço.
     if (seq !== seqRef.current) return;
     // Tour 12 (A31/C18): estado e fila do cardápio no MESMO render (antes o
     // cartão aparecia com a missão e trocava para "Calcular X" logo depois).

@@ -108,13 +108,34 @@ const PEDIDO = [
   'Seja consistente: o mesmo cardápio deve sempre dar a mesma lista. Siga a ordem do cardápio, de cima para baixo e da esquerda para a direita, e não pule itens.',
   // Tour 12 (C05b): numa leitura vieram 34 itens e nenhum preço; na outra, 53 itens com preço.
   'Cobertura: leia o cardápio INTEIRO, todas as páginas, colunas e seções (entradas, porções, pratos, lanches, pizzas, sobremesas, bebidas, drinks), e liste todos os itens de cada seção, não só os primeiros.',
-  'Preços: quase todo cardápio tem preço em quase todos os itens. O preço pode estar sem "R$" (só "37,90" ou "37"), numa coluna à direita, depois de pontilhado, ou em colunas de tamanho (P, M, G). Antes de responder, confira: se a sua lista ficou sem nenhum preço, leia de novo procurando os números ao lado dos nomes.',
+  'Preços: quase todo cardápio tem preço em quase todos os itens. O preço pode estar sem "R$" (só "37,90" ou "37"), numa coluna à direita, depois de pontilhado, ou em colunas de tamanho (P, M, G). Antes de responder, confira: se a sua lista ficou sem nenhum preço, ou com preço em menos da metade dos produtos, leia de novo procurando os números ao lado dos nomes.',
   'Ignore taxa de entrega, formas de pagamento, horários, endereço, telefone, WhatsApp, redes sociais, site,',
   'CPF, CNPJ e nomes de pessoas. Não invente itens nem preços. No máximo 80 itens.',
   'Em "nicho", o ramo principal do negócio: confeitaria (doces e bolos), salgados, marmitas (refeições),',
   'hamburgueria (lanches), pizzaria, padaria, acai_sorvete, bebidas, petiscos (porções de bar e espetinhos), ou null se não der para saber.',
   'Se a imagem não for um cardápio, devolva itens vazio.',
 ].join(' ');
+
+// Tour 15 (rodada 16): mesma regra de src/utils/cardapio.js
+// (contagemPrecosLeitura, leituraComPoucosPrecos, melhorLeitura; testada lá).
+// Manter as duas iguais. Só produtos vendidos contam: componentes
+// (base/ingrediente) vêm sem preço de propósito.
+const LEITURA_MIN_PRODUTOS = 5;
+const LEITURA_RAZAO_MIN_PRECOS = 0.5;
+type Leitura = { itens: unknown[]; nicho: unknown };
+function contagemPrecos(itens: unknown[]): { produtos: number; comPreco: number } {
+  const prods = (Array.isArray(itens) ? itens : []).filter((it) => {
+    const t = (it as { tipo?: string } | null)?.tipo;
+    return it && t !== 'base' && t !== 'ingrediente';
+  }) as Array<{ preco?: number | null }>;
+  return { produtos: prods.length, comPreco: prods.filter((it) => typeof it.preco === 'number' && it.preco > 0).length };
+}
+function melhorLeitura(a: Leitura, b: Leitura): Leitura {
+  const ca = contagemPrecos(a.itens);
+  const cb = contagemPrecos(b.itens);
+  if (cb.comPreco !== ca.comPreco) return cb.comPreco > ca.comPreco ? b : a;
+  return (b.itens?.length || 0) > (a.itens?.length || 0) ? b : a;
+}
 
 async function chamarGemini(arq: { base64: string; mime: string }, chave: string, modelo: string, sinal: AbortSignal): Promise<Response> {
   return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
@@ -189,7 +210,7 @@ serve(async (req) => {
   // (5xx, 429, prazo, rede). Resposta 200 inútil ou 4xx (arquivo ruim) conta.
   let falhaDoGoogle = true;
   const trilha: Array<{ modelo: string; status: number | string; ms: number }> = [];
-  // 1ª leitura com itens e nenhum preço (ver abaixo): fica guardada se a 2ª não for melhor.
+  // 1ª leitura com poucos preços (ver abaixo): fica guardada se a 2ª não for melhor.
   let semPrecoGuardado: { itens: unknown[]; nicho: unknown } | null = null;
   let tentouDeNovo = false;
   for (const modelo of modelos) {
@@ -221,19 +242,20 @@ serve(async (req) => {
       falhaDoGoogle = false; // respondeu 200: o arquivo foi processado
       if (bruto && typeof bruto === 'object') {
         const { itens, nicho } = posCardapio(bruto);
-        const comPreco = itens.filter((it: { preco?: number | null }) => typeof it?.preco === 'number' && it.preco > 0).length;
-        console.log(JSON.stringify({ ev: 'resultado', itens: itens.length, comPreco, nicho }));
+        const { produtos, comPreco } = contagemPrecos(itens);
+        console.log(JSON.stringify({ ev: 'resultado', itens: itens.length, produtos, comPreco, nicho }));
         // Tour 12 (C05b): lista grande sem NENHUM preço quase sempre é leitura
-        // ruim (o cardápio tem preço). Guarda esta e tenta UMA vez com o
-        // próximo modelo, se der tempo; fica a que tiver mais preços.
+        // ruim (o cardápio tem preço). Tour 15 (rodada 16): também com MENOS
+        // DA METADE dos produtos com preço (uma leitura veio com 4 preços).
+        // Guarda esta e tenta UMA vez com o próximo modelo, se der tempo;
+        // fica a que tiver mais preços.
         const sobra = PRAZO_TOTAL_MS - (Date.now() - tReq);
-        if (comPreco === 0 && itens.length >= 5 && !semPrecoGuardado && sobra >= 15000) {
+        const poucos = produtos >= LEITURA_MIN_PRODUTOS && comPreco / produtos < LEITURA_RAZAO_MIN_PRECOS;
+        if (poucos && !semPrecoGuardado && sobra >= 15000) {
           semPrecoGuardado = { itens, nicho };
           continue;
         }
-        if (semPrecoGuardado && comPreco === 0 && semPrecoGuardado.itens.length >= itens.length) {
-          return json({ ok: true, ...semPrecoGuardado }, 200, req);
-        }
+        if (semPrecoGuardado) return json({ ok: true, ...melhorLeitura(semPrecoGuardado, { itens, nicho }) }, 200, req);
         return json({ ok: true, itens, nicho }, 200, req);
       }
     } catch (e) {

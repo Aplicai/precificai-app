@@ -152,6 +152,8 @@ const screenOptions = ({ navigation }) => {
   headerLeft: canGoBackInStack ? () => (
     <TouchableOpacity
       onPress={() => navigation.goBack()}
+      // Tour 15 (rodada 16): sem o fundo cinza de foco depois do voltar do Android.
+      focusable={Platform.OS !== 'android'}
       style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 0 }}
       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       accessibilityRole="button"
@@ -306,6 +308,7 @@ function backToHomeOption(navigation) {
           const parent = navigation.getParent();
           if (parent) parent.navigate('Início');
         }}
+        focusable={Platform.OS !== 'android'}
         style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 0 }}
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         accessibilityRole="button"

@@ -135,35 +135,42 @@ async function converterUsos(db, usos, insumoId, fator) {
   if (!(Number.isFinite(fator) && fator > 0) || fator === 1) {
     return { linhas: 0, receitas: 0, reverter: async () => {} };
   }
-  const lidos = [];
-  for (const uso of usos) {
-    const rows = await lerUsos(db, uso, insumoId);
-    lidos.push({ uso, rows });
-  }
+  // Tour 15 (rodada 16): trocar g→kg ficava ~4 s em "Salvando…". As 4
+  // leituras iam uma atrás da outra e cada linha era regravada sozinha, em
+  // fila. Agora as leituras vão juntas e as gravações também (linhas
+  // diferentes, por id: a ordem não muda o resultado).
+  const lidos = await Promise.all(usos.map(async (uso) => ({ uso, rows: await lerUsos(db, uso, insumoId) })));
   const feitos = [];
   const reverter = async () => {
-    for (const f of [...feitos].reverse()) {
-      try { await db.runAsync(`UPDATE ${f.tabela} SET ${f.col} = ? WHERE id = ?`, [f.antes, f.id]); } catch (_) { /* melhor esforço */ }
-    }
+    const lista = [...feitos];
+    feitos.length = 0;
+    await Promise.all(lista.map((f) => Promise.resolve()
+      .then(() => db.runAsync(`UPDATE ${f.tabela} SET ${f.col} = ? WHERE id = ?`, [f.antes, f.id]))
+      .catch(() => { /* melhor esforço */ })));
   };
   let receitas = 0;
-  try {
-    for (const { uso, rows } of lidos) {
-      const refs = new Set();
-      for (const r of rows) {
-        const antes = r[uso.col];
-        const n = Number(antes);
-        if (!Number.isFinite(n) || n === 0) continue; // vazio/0 fica como está
-        const depois = converterQuantidadeUso(n, fator);
-        await db.runAsync(`UPDATE ${uso.tabela} SET ${uso.col} = ? WHERE id = ?`, [depois, r.id]);
-        feitos.push({ tabela: uso.tabela, col: uso.col, id: r.id, antes });
-        refs.add(r[uso.ref]);
-      }
-      if (uso.obrigatoria || uso.receita) receitas += refs.size;
+  const tarefas = [];
+  for (const { uso, rows } of lidos) {
+    const refs = new Set();
+    for (const r of rows) {
+      const antes = r[uso.col];
+      const n = Number(antes);
+      if (!Number.isFinite(n) || n === 0) continue; // vazio/0 fica como está
+      tarefas.push({ tabela: uso.tabela, col: uso.col, id: r.id, antes, depois: converterQuantidadeUso(n, fator) });
+      refs.add(r[uso.ref]);
     }
-  } catch (e) {
-    await reverter();
-    throw e;
+    if (uso.obrigatoria || uso.receita) receitas += refs.size;
   }
-  return { linhas: feitos.length, receitas, reverter };
+  const res = await Promise.allSettled(tarefas.map((t) => Promise.resolve()
+    .then(() => db.runAsync(`UPDATE ${t.tabela} SET ${t.col} = ? WHERE id = ?`, [t.depois, t.id]))));
+  res.forEach((r, i) => {
+    if (r.status === 'fulfilled') { const { depois, ...f } = tarefas[i]; feitos.push(f); }
+  });
+  const falha = res.find((r) => r.status === 'rejected');
+  if (falha) {
+    await reverter();
+    throw falha.reason;
+  }
+  const linhas = feitos.length;
+  return { linhas, receitas, reverter };
 }

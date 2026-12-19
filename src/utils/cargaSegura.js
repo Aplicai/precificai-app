@@ -8,6 +8,20 @@
 
 export const MSG_SEM_CONEXAO = 'Sem conexão com o servidor. Seus dados estão salvos. Toque em “Tentar de novo”.';
 
+/**
+ * Tour 15 (rodada 16): sem nenhuma carga boa (nada na tela), "Seus dados estão
+ * salvos" não faz sentido. Conta nova aberta sem internet lê isto.
+ */
+export const MSG_SEM_CONEXAO_SEM_DADOS = 'Sem conexão com o servidor. Assim que voltar, seus dados aparecem aqui.';
+
+/** Texto da faixa de erro: com dados na tela (carga boa ou cache) ou sem nada. */
+export function mensagemSemConexao({ temDados } = {}) {
+  return temDados ? MSG_SEM_CONEXAO : MSG_SEM_CONEXAO_SEM_DADOS;
+}
+
+/** Sem nada na tela e sem conexão, a tela tenta de novo sozinha a cada tanto. */
+export const PRAZO_NOVA_TENTATIVA_MS = 15000;
+
 /** Depois deste tempo carregando, a tela mostra o aviso de conexão (sem cancelar a carga). */
 export const PRAZO_AVISO_CARGA_MS = 10000;
 

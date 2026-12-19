@@ -106,3 +106,15 @@ export function temNomeNoPerfil(rows) {
 export function negocioSetupValido({ nomeNegocio } = {}) {
   return norm(nomeNegocio).length >= 2;
 }
+
+/**
+ * Tour 15 (rodada 16): resposta da conferência da Entrada na Home
+ * (rotaPeloPerfil em initialRoute.js) → { conferida, rota }.
+ * Leitura com erro (null: sem internet, servidor fora) NÃO conta como
+ * conferida — a Home confere de novo na próxima carga boa. Antes a conta nova
+ * aberta sem internet ficava na Home vazia mesmo depois de a conexão voltar.
+ */
+export function resultadoConferenciaEntrada(r) {
+  if (r === null || r === undefined) return { conferida: false, rota: false };
+  return { conferida: true, rota: r === 'Entrada' || r === 'ProfileSetup' ? r : false };
+}

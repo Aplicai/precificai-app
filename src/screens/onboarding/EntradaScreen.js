@@ -74,7 +74,7 @@ import { entenderPedido, valoresPadrao, pilhaDoPreco, taxaEfetiva, combinarPerda
 import { partesConferidas, partesParaGuardar } from '../../utils/ajustesPreco';
 import { lerAjustes, salvarAjustes } from '../../services/ajustesPreco';
 import { SALARIO_MINIMO_ANO } from '../../config/financeiro';
-import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro } from '../../services/onboardingV2Service';
+import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro, estadoDoFinanceiro } from '../../services/onboardingV2Service';
 import {
   lerJornada, salvarEntradaParcial, concluirMissao,
 } from '../../services/jornada';
@@ -550,6 +550,7 @@ export default function EntradaScreen({ navigation, route }) {
   // "Seu salário: + R$ 0,34 em cada unidade": o que a última resposta mudou no preço.
   const [entrou, setEntrou] = useState(null);
   const seloPorPassoRef = useRef({}); // Tour 13 (A15d): selo de cada tela, para o voltar
+  const entrouAgoraRef = useRef(null); // faixa "Preço agora" como está na tela (último render)
   const precoTelaRef = useRef(0);
   // Conteúdo maior que a tela: fade + "Role para ver mais" (sem cara de botão).
   const [maisAbaixo, setMaisAbaixo] = useState(false);
@@ -616,6 +617,8 @@ export default function EntradaScreen({ navigation, route }) {
   const [edit, setEdit] = useState(null);
   // Tour 14: confirma o nome da embalagem em edição (ver keyboardDidHide).
   const fecharNomeEmbRef = useRef(null);
+  // Tour 15 (rodada 16): "Outro valor" aberto por passo, guardado no ‹ (ver voltar).
+  const outroGuardadoRef = useRef({});
   fecharNomeEmbRef.current = () => {
     if (!edit || edit.nomeEmb === undefined) return;
     const nome = String(edit.nomeEmb || '').trim();
@@ -879,10 +882,28 @@ export default function EntradaScreen({ navigation, route }) {
     // Contas do mês (rodada 4): vêm zeradas (ou com o valor que a conta já tinha); a pessoa preenche as que tem.
     const base = p === 'contas' ? { ...e, contas: contasPreenchidas(e.contas, {}, e._ui?.atual || null) } : e;
     const novo = comSomaDoPasso({ ...base, _ui: { ...(base._ui || {}), passo: p } }, passo);
+    // Tour 15 (rodada 16): a faixa "Preço agora" guardada da tela era a da
+    // CHEGADA nela; se o preço mudou ali (ex.: preço do 3º ingrediente), ao
+    // voltar com ‹ o preço não batia e a faixa sumia. Guarda a faixa como
+    // estava na tela ao sair dela para a frente.
+    if (origem && origem === passo) {
+      let guardar = entrouAgoraRef.current;
+      let pe = null;
+      try { const x = pilhaSegura(e); pe = x.bloqueado ? null : Number(x.preco) || 0; } catch (_) { pe = null; }
+      // A resposta que sai agora (ex.: preço editado no último cartão) mudou o preço: faixa da tela com ele.
+      if (pe != null && (!guardar || Math.abs((Number(guardar.preco) || 0) - pe) >= 0.005)) {
+        const l = precoTelaRef.current > 0 ? seloDoPasso(passo, e, pilhaSegura, precoTelaRef.current) : null;
+        if (l) guardar = { id: `volta-${passo}`, texto: l.texto, sinal: l.sinal, preco: pe };
+      }
+      if (guardar) seloPorPassoRef.current[passo] = guardar;
+    }
     anotarEntrou(novo, origem);
     setEstado(novo);
     setPasso(p);
-    setEdit(null);
+    // "Outro valor" deixado aberto ao voltar (‹) reaparece com o valor digitado.
+    const outroGuardado = outroGuardadoRef.current[p] || null;
+    delete outroGuardadoRef.current[p];
+    setEdit(outroGuardado);
     setErro(null);
     setMsg(null);
     setOutroIng(null);
@@ -919,8 +940,17 @@ export default function EntradaScreen({ navigation, route }) {
     // C14: na receita vazia (pessoa vai colocar os ingredientes), o ‹ volta de
     // verdade em vez de só fechar a edição.
     const receitaVazia = passo === 'receita' && !(estado.receita?.ingredientes || []).length;
-    if (edit && !(edit.ajustar && receitaVazia)) { setEdit(null); return; }
-    if (edit) setEdit(null);
+    // Tour 15 (rodada 16): com "Outro valor" aberto (salário, faturamento...),
+    // o ‹ só fechava o campo, apagava o valor digitado e desmarcava a opção.
+    // Agora volta uma tela; o valor fica guardado e volta junto com a tela.
+    const comOutro = !!edit && edit.outro !== undefined;
+    if (edit && !comOutro && !(edit.ajustar && receitaVazia)) { setEdit(null); return; }
+    if (edit && !comOutro) setEdit(null);
+    // A explicação da parte 2 é o mesmo passo (salário): o campo fica como está.
+    if (comOutro && !(passo === 'salario' && ui.viuPorqueCustos && estado.salario == null)) {
+      outroGuardadoRef.current[passo] = edit;
+      setEdit(null);
+    }
     // C14/C15: item do cardápio: o ‹ da receita (ou do "O que vai no X?") volta
     // para a lista "Salvei N produtos", sem perder o contexto do cardápio.
     const doCardapio = cardapioSalvosRef.current && ui.itemCardapio?.produtoId
@@ -1555,7 +1585,10 @@ export default function EntradaScreen({ navigation, route }) {
         // Camadas do resultado a partir do Financeiro como ficou gravado (o
         // preço do produto sai dele): somam exatamente o preço salvo.
         // contasExtras fora: depois de gravadas elas já estão em outrosFixos (não conta duas vezes).
-        lerEstadoFinanceiro(db).then((fin) => pilhaSegura({ ...e, contasExtras: null, ...estadoParaProximo(fin) })).catch(() => p),
+        // Tour 15 (rodada 16): 1º produto — o Financeiro gravado volta do
+        // salvarEntrada (sem reler as 4 tabelas). 2º produto: lê.
+        (res?.financeiro ? Promise.resolve().then(() => estadoDoFinanceiro(res.financeiro)) : lerEstadoFinanceiro(db))
+          .then((fin) => pilhaSegura({ ...e, contasExtras: null, ...estadoParaProximo(fin) })).catch(() => p),
         // Próximo produto sem receita (do cardápio ou não) vira o botão do resultado.
         lerProdutosSemReceita(db).then((lista) => {
           const sem = lista.filter((x) => Number(x.id) !== Number(res?.produtoId));
@@ -1984,7 +2017,7 @@ export default function EntradaScreen({ navigation, route }) {
     ) : null);
     const total = sel.length;
     const textoBotao = perguntas.length
-      ? (perguntas.length === 1 ? 'Responda a pergunta acima' : `Responda as ${perguntas.length} perguntas acima`)
+      ? (perguntas.length === 1 ? 'Responda à pergunta acima' : `Responda às ${perguntas.length} perguntas acima`)
       : !(qtd.bases.length || qtd.ingredientes.length)
         ? (total === 1 ? 'Salvar 1 produto' : `Salvar ${total} produtos`)
         : (total === 1 ? 'Salvar 1 item' : `Salvar ${total} itens`);
@@ -3332,6 +3365,8 @@ export default function EntradaScreen({ navigation, route }) {
   } else if (entrou && entrou.preco != null && Math.abs(precoVivo - entrou.preco) >= 0.005) {
     entrouAgora = null;
   }
+  entrouAgoraRef.current = entrouAgora;
+
   const telaDoCardapio = passo === 'pedido' && !!cardapio;
   const telaDaBase = passo === 'pedido' && !cardapio && !!base;
   const tela = passo === 'buscando'
@@ -3353,7 +3388,10 @@ export default function EntradaScreen({ navigation, route }) {
       {!SEM_PILHA.includes(passo) || (passo === 'inicio') ? (
         <View style={s.coluna}>
           <View style={s.topo}>
-            <Pressable onPress={voltar} style={s.voltar} accessibilityRole="button" accessibilityLabel="Voltar">
+            {/* Tour 15 (rodada 16): o voltar do Android tira o app do "modo toque"
+                e a seta (último toque) ficava com o fundo cinza de foco. Sem foco
+                de teclado nela (o leitor de tela continua lendo o botão). */}
+            <Pressable onPress={voltar} style={s.voltar} focusable={Platform.OS !== 'android'} accessibilityRole="button" accessibilityLabel="Voltar">
               <Icon name="arrow-left" size={22} color={VERDE} />
             </Pressable>
             {passo === 'inicio'
@@ -3407,7 +3445,10 @@ export default function EntradaScreen({ navigation, route }) {
                 ) : null}
               </View>
             ) : null}
-            <Entra>{tela.corpo}</Entra>
+            {/* Tour 15 (rodada 16): nas comemorações o corpo entrava com fade
+                (1º quadro transparente) e o rodapé não: aparecia um quadro só
+                com o rodapé. Lá o corpo aparece junto com ele (o confete anima). */}
+            {PASSOS_COMEMORACAO.includes(passo) ? tela.corpo : <Entra>{tela.corpo}</Entra>}
             {erro ? <Text style={s.erro} accessibilityLiveRegion="assertive">{erro}</Text> : null}
           </View>
         </ScrollView>
@@ -3485,6 +3526,9 @@ export default function EntradaScreen({ navigation, route }) {
 }
 
 /** Conteúdo da tela entra subindo (a cada passo novo, pela `key` do pai). */
+/** Telas de comemoração: corpo sem o fade de entrada (aparece junto com o rodapé). */
+const PASSOS_COMEMORACAO = ['receitaPronta', 'resultado'];
+
 function Entra({ children }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {

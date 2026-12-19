@@ -46,7 +46,7 @@ import { mensagemErroSalvar } from '../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
-import CampoNumero from '../components/CampoNumero';
+import CampoNumero, { PROPS_ARRASTE_ROLA_PAGINA } from '../components/CampoNumero';
 import UndoToast from '../components/UndoToast';
 
 const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
@@ -1629,6 +1629,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     style={[styles.inlineQtyInput, styles.colQtd]}
                     valor={ing.quantidade_utilizada}
                     tipo="quantidade"
+                    {...PROPS_ARRASTE_ROLA_PAGINA}
                     onChange={(n) => updateQuantidade('ingrediente', idx, n)}
                     accessibilityLabel="Quantidade"
                   />
@@ -1740,6 +1741,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       style={[styles.inlineQtyInput, styles.colQtd]}
                       valor={pp.quantidade_utilizada}
                       tipo="quantidade"
+                      {...PROPS_ARRASTE_ROLA_PAGINA}
                       onChange={(n) => updateQuantidade('preparo', idx, n)}
                       accessibilityLabel="Quantidade"
                     />
@@ -1836,6 +1838,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       style={[styles.inlineQtyInput, { flex: 1 }]}
                       valor={pe.quantidade_utilizada}
                       tipo="quantidade"
+                      {...PROPS_ARRASTE_ROLA_PAGINA}
                       onChange={(n) => updateQuantidade('embalagem', idx, n)}
                       accessibilityLabel="Quantidade"
                     />

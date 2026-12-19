@@ -450,6 +450,9 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
     await db.runAsync('UPDATE materias_primas SET valor_pago = ?, preco_por_kg = ? WHERE id = ?', [Math.round(valor * 100) / 100, preco1, c.id]);
   };
 
+  // Todas juntas; o mesmo item duas vezes fica com o último preço (como na fila de antes).
+  const ultimoPorItemDe = (lista) => new Map(lista.map((p) => [`${p.c.tabela}:${p.c.id}`, p]));
+  let precosGravando = Promise.resolve();
   const criados = { materias: [], embalagens: [], produto: null, produtoAtualizado: null };
   try {
     // 1. Plano (sem banco): item da conta ou item novo, sem repetir nome.
@@ -532,6 +535,11 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
     const fila = (tipo, sql) => async () => {
       await inserirVarios(db, sql, ligacoes.filter((x) => x.tipo === tipo).map((l) => [idProduto, idDe(l), l.q]));
     };
+    // Tour 15 (rodada 16): os preços dos itens que JÁ estavam na conta (linhas
+    // que existem, sem ligação com as novas) vão junto com as ligações, e não
+    // numa ida ao servidor só deles depois. Produto já salvo (passo 2).
+    precosGravando = Promise.all([...ultimoPorItemDe(precosParaGravar).values()]
+      .map((p) => gravarPreco(p).catch(() => { /* produto já salvo; o preço a pessoa ajusta depois */ })));
     await emParalelo([
       fila('mp', 'INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)'),
       fila('emb', 'INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)'),
@@ -554,9 +562,7 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
     for (const id of criados.embalagens) { try { await db.runAsync('DELETE FROM embalagens WHERE id = ?', [id]); } catch (_) {} }
     throw e;
   }
-  // Produto salvo: agora sim os preços dos itens da conta.
-  // Todas juntas; o mesmo item duas vezes fica com o último preço (como na fila de antes).
-  const ultimoPorItem = new Map(precosParaGravar.map((p) => [`${p.c.tabela}:${p.c.id}`, p]));
-  await Promise.all([...ultimoPorItem.values()].map((p) => gravarPreco(p).catch(() => { /* produto já salvo; o preço a pessoa ajusta depois */ })));
+  // Preços dos itens da conta (começaram junto com as ligações).
+  await precosGravando;
   return { produtoId: produtoExistente || criados.produto, preco, precoGravado, ingredientesNovos: criados.materias.length };
 }

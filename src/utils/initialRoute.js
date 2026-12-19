@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSetupStatus } from './setupStatus';
-import { rotaInicialEntrada, temFinanceiro, temNomeNoPerfil, CHAVE_ENTRADA_ADIADA } from './perfilSetup';
+import { rotaInicialEntrada, temFinanceiro, temNomeNoPerfil, CHAVE_ENTRADA_ADIADA, resultadoConferenciaEntrada } from './perfilSetup';
 import { estaSomenteLeitura } from './somenteLeitura';
 import { isDbErrorResult } from '../database/supabaseDb';
 
@@ -41,7 +41,9 @@ async function rotaPeloPerfil(db) {
     await AsyncStorage.setItem('onboarding_done', 'true');
     return 'MainTabs';
   }
-  if ([fixas, vars, fat, comPreco].some((r) => isDbErrorResult(r))) return null;
+  // Tour 15 (rodada 16): leitura do perfil com erro também é "desconhecido"
+  // (antes seguia como se tivesse nome e a conta nova pulava "Seu negócio").
+  if ([fixas, vars, fat, comPreco, perfil].some((r) => isDbErrorResult(r))) return null;
   let adiada = false;
   try { adiada = !!(await adiadaP); } catch (_) { /* segue */ }
   let entradaConcluida = false;
@@ -68,8 +70,7 @@ async function rotaPeloPerfil(db) {
     somenteLeitura,
     temProdutoComPreco: Array.isArray(comPreco) && comPreco.length > 0,
     // Rodada 6: conta nova sem nome do negócio passa antes pela tela "Seu negócio".
-    // Leitura do perfil com erro = desconhecido: segue direto para a Entrada.
-    temNomeNegocio: isDbErrorResult(perfil) ? true : temNomeNoPerfil(perfil) !== false,
+    temNomeNegocio: temNomeNoPerfil(perfil) !== false,
   });
 }
 
@@ -111,22 +112,35 @@ export function reiniciarEntradaConferida() {
   entradaConferida = false;
 }
 
-/** @returns {Promise<'Entrada'|'ProfileSetup'|false>} rota a abrir por cima da Home, ou false. */
-export async function deveAbrirEntradaNaHome() {
-  if (entradaConferida) return false;
-  entradaConferida = true;
-  try {
-    const { getDatabase } = require('../database/database');
-    const db = await getDatabase();
-    // Tour 10 (C01b): sem nome do negócio vai para "Seu negócio" (registrada
-    // sempre no RootStack), que segue sozinha para a Entrada. Antes a Home ia
-    // direto à Entrada e a conta nova que abria pelas abas (prazo de 5 s da
-    // rota inicial no cold start / troca de conta) pulava essa tela.
-    const r = await rotaPeloPerfil(db);
-    return r === 'Entrada' || r === 'ProfileSetup' ? r : false;
-  } catch (_) {
-    return false;
-  }
+let conferindoEntrada = null;
+
+/**
+ * @returns {Promise<'Entrada'|'ProfileSetup'|false>} rota a abrir por cima da Home, ou false.
+ * Uma conferência por vez: quem chama durante outra recebe false (a primeira navega).
+ */
+export function deveAbrirEntradaNaHome() {
+  if (entradaConferida) return Promise.resolve(false);
+  if (conferindoEntrada) return conferindoEntrada.then(() => false, () => false);
+  conferindoEntrada = (async () => {
+    let r = null;
+    try {
+      const { getDatabase } = require('../database/database');
+      const db = await getDatabase();
+      // Tour 10 (C01b): sem nome do negócio vai para "Seu negócio" (registrada
+      // sempre no RootStack), que segue sozinha para a Entrada. Antes a Home ia
+      // direto à Entrada e a conta nova que abria pelas abas (prazo de 5 s da
+      // rota inicial no cold start / troca de conta) pulava essa tela.
+      r = await rotaPeloPerfil(db);
+    } catch (_) {
+      r = null;
+    }
+    const { conferida, rota } = resultadoConferenciaEntrada(r);
+    // A Entrada pode ter aberto no meio (marcarEntradaConferida): não navega de novo.
+    if (entradaConferida) return false;
+    if (conferida) entradaConferida = true;
+    return rota;
+  })().finally(() => { conferindoEntrada = null; });
+  return conferindoEntrada;
 }
 
 /**
