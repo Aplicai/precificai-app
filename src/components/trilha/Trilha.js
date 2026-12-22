@@ -1,9 +1,11 @@
 /**
  * Trilha da Home, com a Precí como guia (.specs/plans/trilha-home.design.md).
  *
- * Topo da Home para todas as contas: o mapa (trecho atual ou a trilha
- * inteira), o cartão da parada da vez e, do dia 1º até concluir, o cartão do
- * fechamento do mês. Substitui a Jornada na Home.
+ * Topo da Home para todas as contas (22/12/2026): a faixa baixa com a etapa
+ * atual (TrilhaFaixa) e o cartão da parada da vez; do dia 1º até concluir, o
+ * cartão do fechamento do mês; trilha completa, só o cartão "Tudo em dia".
+ * "Ver a trilha inteira" abre o mapa completo (TrilhaMapa). Substitui a
+ * Jornada na Home.
  *
  * Lê em cada volta à Home e quando os dados mudam (dataSync, status do
  * Financeiro, gravações da trilha). Leitura com erro mostra o último estado
@@ -17,12 +19,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { trilhaCores, fontFamily } from '../../utils/theme';
 import { subscribeDataChanged } from '../../utils/dataSync';
 import { assinarStatusFinanceiro } from '../../utils/financeiroStatus';
-import { mudancaDaTrilha, nomeDoMes, chaveMes } from '../../utils/trilha';
+import { mudancaDaTrilha, modoNaHome, faixaDaTrilha } from '../../utils/trilha';
 import {
-  carregarTrilha, assinarTrilha, pularParada, marcarRankingVisto, marcarItemFechamento, concluirMissaoDaTrilha,
+  carregarTrilha, lerTrilhaGuardada, tomarTrilhaAntecipada, assinarTrilha, pularParada, marcarRankingVisto, marcarItemFechamento, concluirMissaoDaTrilha,
 } from '../../services/trilha';
 import { fala } from '../../data/preciFalas';
 import TrilhaMapa from './TrilhaMapa';
+import TrilhaFaixa from './TrilhaFaixa';
 import Comemoracao from '../onboarding/Comemoracao';
 import { TrilhaCartao, TrilhaEmDia, TrilhaFechamento } from './TrilhaCartao';
 
@@ -61,14 +64,22 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   const animSeq = useRef(0);
   const onEstadoRef = useRef(onEstado);
   onEstadoRef.current = onEstado;
+  // Trilha na tela agora (o cache da abertura só entra se nada chegou antes).
+  const trilhaRef = useRef(trilha);
+  trilhaRef.current = trilha;
 
   const carregar = useCallback(async () => {
     const seq = ++seqRef.current;
     const uid = uidRef.current;
     let res = null;
     try {
-      const db = await getDatabase();
-      res = await carregarTrilha({ uid, db });
+      // Abertura (22/12/2026): a leitura que a Home começou junto com a dela.
+      const antecipada = tomarTrilhaAntecipada(uid);
+      res = antecipada ? await antecipada : null;
+      if (!res || !res.trilha) {
+        const db = await getDatabase();
+        res = await carregarTrilha({ uid, db });
+      }
     } catch (_) { res = null; }
     if (seq !== seqRef.current || uid !== uidRef.current || !res || !res.trilha) return;
     const nova = res.trilha;
@@ -79,12 +90,24 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
       animSeq.current += 1;
       setAnim({ seq: animSeq.current, concluiu: mud.concluiu, fechouEtapa: mud.fechouEtapa });
     }
+    trilhaRef.current = nova;
     setTrilha(nova);
     try { onEstadoRef.current && onEstadoRef.current(nova); } catch (_) {}
   }, []);
 
   useEffect(() => {
-    if (trilha) { try { onEstadoRef.current && onEstadoRef.current(trilha); } catch (_) {} }
+    if (trilha) { try { onEstadoRef.current && onEstadoRef.current(trilha); } catch (_) {} return; }
+    // Abertura (22/12/2026): sem nada nesta sessão, desenha na hora o último
+    // estado bom guardado desta conta; a leitura nova troca sem aviso. Não
+    // entra em `ultimoVisto` (a Precí não comemora a diferença entre a
+    // sessão passada e esta) e nunca passa por cima de uma leitura que já chegou.
+    const uid = uidRef.current;
+    lerTrilhaGuardada(uid).then((guardada) => {
+      if (!guardada || uid !== uidRef.current || trilhaRef.current) return;
+      trilhaRef.current = guardada;
+      setTrilha((atual) => atual || guardada);
+      try { onEstadoRef.current && onEstadoRef.current(guardada); } catch (_) {}
+    }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -143,20 +166,34 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   const paradaAtual = trilha.atual
     ? trilha.etapas[trilha.atual.etapa].paradas.find((p) => p.key === trilha.atual.parada)
     : null;
-  const noFechamento = trilha.foco === 'fechamento';
-  const proximoMes = nomeDoMes(chaveMes(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)));
+  // Na Home (22/12/2026): a faixa baixa com a etapa atual; do dia 1º até
+  // concluir, o cartão do fechamento; trilha completa, o "Tudo em dia".
+  // "Ver a trilha inteira" abre o mapa completo por cima do cartão.
+  const modo = modoNaHome(trilha);
+  const noFechamento = modo === 'fechamento';
+  const pose = anim?.fechouEtapa ? 'comemorando' : anim?.concluiu ? 'pulando' : 'acenando';
+  const gatilho = anim?.seq ? `a${anim.seq}` : `v${visita}`;
+  const alternar = () => setAberta((a) => !a);
+  const tocarParada = (key) => {
+    const p = trilha.etapas.flatMap((e) => e.paradas).find((x) => x.key === key);
+    if (p && p.acao) abrir(p.acao);
+  };
 
   return (
     <View style={s.caixa}>
-      <TrilhaMapa
-        trilha={trilha}
-        aberta={aberta}
-        cores={cores}
-        visita={visita}
-        anim={anim}
-        comPreci={!noFechamento}
-        onParada={(p) => abrir(p.acao || null)}
-      />
+      {aberta ? (
+        <TrilhaMapa
+          trilha={trilha}
+          aberta
+          cores={cores}
+          visita={visita}
+          anim={anim}
+          comPreci={!noFechamento}
+          onParada={(p) => abrir(p.acao || null)}
+        />
+      ) : modo === 'faixa' ? (
+        <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} />
+      ) : null}
       {noFechamento ? (
         <TrilhaFechamento
           fechamento={trilha.fechamento}
@@ -165,8 +202,16 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           gatilho={visita}
           onItem={(it) => { marcarItemFechamento(it.key); abrir(it.acao); }}
         />
-      ) : trilha.foco === 'em_dia' ? (
-        <TrilhaEmDia fala={fala('trilha.em_dia', SEMENTE)} proximoMes={proximoMes} cores={cores} />
+      ) : modo === 'em_dia' ? (
+        <TrilhaEmDia
+          fala={fala('trilha.completa', SEMENTE)}
+          cores={cores}
+          gatilho={visita}
+          pendente={paradaAtual && paradaAtual.acao ? paradaAtual : null}
+          onPendente={paradaAtual && paradaAtual.acao ? () => abrir(paradaAtual.acao) : null}
+          onVerTrilha={alternar}
+          aberta={aberta}
+        />
       ) : paradaAtual ? (
         <TrilhaCartao
           parada={paradaAtual}
@@ -176,10 +221,12 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           onPular={paradaAtual.podePular ? () => pularParada(paradaAtual.key) : null}
         />
       ) : null}
-      <Pressable onPress={() => setAberta((a) => !a)} style={s.ver} hitSlop={8} accessibilityRole="button"
-        accessibilityLabel={aberta ? 'Ver só o trecho atual da trilha' : 'Ver a trilha inteira'}>
-        <Text style={[s.verTexto, { color: cores.link }]}>{aberta ? 'Ver só o trecho atual' : 'Ver a trilha inteira'}</Text>
-      </Pressable>
+      {modo !== 'em_dia' ? (
+        <Pressable onPress={alternar} style={s.ver} hitSlop={8} accessibilityRole="button"
+          accessibilityLabel={aberta ? 'Fechar a trilha inteira' : 'Ver a trilha inteira'}>
+          <Text style={[s.verTexto, { color: cores.link }]}>{aberta ? 'Fechar a trilha inteira' : 'Ver a trilha inteira'}</Text>
+        </Pressable>
+      ) : null}
       {/* Parada concluída: o confete de sempre junto do pulinho da Precí (etapa
           fechada: ela comemora). Nada com "reduzir movimento" (Comemoracao). */}
       {anim?.concluiu ? (
@@ -193,8 +240,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
 
 const s = StyleSheet.create({
   caixa: { width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 8, marginBottom: 8 },
-  esqueleto: { height: 520, borderRadius: 22, opacity: 0.6 },
+  // Do tamanho da faixa + cartão (a Home não pula quando a trilha chega).
+  esqueleto: { height: 300, borderRadius: 22, opacity: 0.6 },
   confete: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', borderRadius: 22 },
-  ver: { alignSelf: 'center', paddingVertical: 10, marginTop: 2 },
+  ver: { alignSelf: 'center', paddingVertical: 8, marginTop: 2 },
   verTexto: { fontFamily: fontFamily.semiBold, fontSize: 13, textDecorationLine: 'underline' },
 });

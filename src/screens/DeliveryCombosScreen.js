@@ -11,6 +11,8 @@ import { serializarSalvamento, aguardarSalvamento, excluirPaiPrimeiro } from '..
 import FAB from '../components/FAB';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
+import PreciFaixa from '../components/preci/PreciFaixa';
+import { dicaDaTela, faixaVisivel, resumoCombos } from '../components/preci/faixa';
 import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import Icon from '../components/Icon';
@@ -414,6 +416,17 @@ export default function DeliveryCombosScreen() {
     ? combos.filter(c => normalizeSearch(c.nome).includes(normalizeSearch(busca)))
     : combos
   ).filter(c => !undoDelete.hiddenIds.has(c.id));
+
+  // Faixa com dica da Precí no topo da lista (src/components/preci/faixa.js).
+  // Antes do 1º carregamento a lista está vazia: a faixa espera (vazio).
+  const faixaPreci = (
+    <PreciFaixa
+      tela="combos"
+      visivel={faixaVisivel({ erro: !!loadError || !!saveError, buscando: !!busca.trim(), vazio: combosFiltrados.length === 0 })}
+      dica={dicaDaTela('combos', resumoCombos(combosFiltrados))}
+      style={isDesktop ? { marginTop: 0, marginHorizontal: 0 } : { marginTop: 0 }}
+    />
+  );
 
   // Open modal for creating
   async function abrirCriarCombo() {
@@ -1228,6 +1241,8 @@ export default function DeliveryCombosScreen() {
               comPreci={busca.trim() ? null : 'combos'}
             />
           ) : (
+            <>
+            {faixaPreci}
             <View style={styles.gridContainer}>
               {combosFiltrados.map((combo, index) => (
                 <React.Fragment key={combo.id}>
@@ -1235,6 +1250,7 @@ export default function DeliveryCombosScreen() {
                 </React.Fragment>
               ))}
             </View>
+            </>
           )}
           <View style={{ height: 20 }} />
         </ScrollView>
@@ -1244,6 +1260,7 @@ export default function DeliveryCombosScreen() {
           keyExtractor={(item) => String(item.id)}
           renderItem={renderComboCard}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={faixaPreci}
           ListEmptyComponent={loadError ? null : (
             <EmptyState
               icon={busca.trim() ? 'search' : 'layers'}

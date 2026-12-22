@@ -58,15 +58,16 @@ test('telas vazias principais e comemorações têm fala', () => {
 
 test('as chaves seguem os contextos da spec', () => {
   for (const [chave] of todas()) {
-    assert.match(chave, /^(entrada\.(receita|custos|vendas)\.\w+|jornada\.\w+|trilha\.\w+|vazio\.\w+|comemora\.\w+|fraco\.\w+|lembrete\.\w+)$/, chave);
+    assert.match(chave, /^(entrada\.(receita|custos|vendas)\.\w+|jornada\.\w+|trilha\.\w+|vazio\.\w+|comemora\.\w+|fraco\.\w+|lembrete\.\w+|dica\.\w+)$/, chave);
   }
 });
 
 // ── Regras da voz ────────────────────────────────────────────────────────
 
-test('2 ou 3 variações por fala, sem repetir', () => {
+test('2 ou 3 variações por fala (dica.*: 2 a 4), sem repetir', () => {
   for (const [chave, lista] of todas()) {
-    assert.ok(Array.isArray(lista) && lista.length >= 2 && lista.length <= 3, `${chave}: ${lista.length} variações`);
+    const max = chave.startsWith('dica.') ? 4 : 3;
+    assert.ok(Array.isArray(lista) && lista.length >= 2 && lista.length <= max, `${chave}: ${lista.length} variações`);
     assert.equal(new Set(lista).size, lista.length, `${chave}: variação repetida`);
   }
 });
@@ -103,7 +104,7 @@ test('"Opa, prejuízo!" só no título do balão de alerta; o antigo "TÔ FRACO!
 });
 
 test('falas com valor: só fraco.* e lembrete.* têm {chave}, e com o valor cabem no balão', () => {
-  const valores = { produto: 'x'.repeat(F.NOME_MAX_FALA), qtd: '999 ingredientes' };
+  const valores = { produto: 'x'.repeat(F.NOME_MAX_FALA), qtd: '999 ingredientes', dias: '999' };
   for (const [chave, lista] of todas()) {
     for (const t of lista) {
       const tem = /\{\w+\}/.test(t);
@@ -191,7 +192,7 @@ test('Precí fora de pagamento e de erro técnico', () => {
   const proibidas = /(Paywall|Assinatura|Checkout|Upgrade|Pagamento|Plano)\w*\.js$/;
   for (const [p, t] of codigo) {
     if (!proibidas.test(p)) continue;
-    assert.ok(!/Preci(Svg|Inline|Balao|ToFraco|Companheira)|comPreci/.test(t), `${p} tem a Precí`);
+    assert.ok(!/Preci(Svg|Inline|Balao|ToFraco|Companheira|Faixa)|comPreci/.test(t), `${p} tem a Precí`);
   }
   // O "Sem conexão agora" de Atualizar preços é erro técnico: sem a Precí.
   const ap = codigo.find(([p]) => p.endsWith('AtualizarPrecosScreen.js'))[1];

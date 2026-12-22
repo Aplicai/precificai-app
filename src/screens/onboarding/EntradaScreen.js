@@ -111,6 +111,8 @@ import {
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
+import ValorPercentualEditavel from '../../components/ValorPercentualEditavel';
+import { fmtPercEditavel, passoPerc } from '../../utils/percentualEditavel';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
 // Receitas base que a pessoa citou no 1º preço (#8), para montar depois na aba Receitas.
@@ -403,14 +405,20 @@ function PassosAnimados() {
   );
 }
 
-/** −  valor  + (taxas, quantidades pequenas). */
-function Ajuste({ rotulo, valor, onMenos, onMais, desligado, nomeMenos, nomeMais }) {
+/**
+ * −  valor  + (taxas, quantidades pequenas). Com `perc` ({ valor, onValor,
+ * max }), o número do meio é um campo: toca e digita qualquer taxa (3,79%);
+ * o − e o + continuam como atalhos (teste da v4 no Android, 12/2026).
+ */
+function Ajuste({ rotulo, valor, onMenos, onMais, desligado, nomeMenos, nomeMais, perc }) {
   return (
     <View style={[s.ajuste, desligado && { opacity: 0.45 }]}>
       <Text style={s.ajusteRotulo}>{rotulo}</Text>
       <View style={s.ajusteCaixa}>
         <Pressable style={s.ajusteBtn} onPress={onMenos} disabled={desligado} accessibilityRole="button" accessibilityLabel={nomeMenos || `Diminuir ${rotulo}`}><Text style={s.ajusteSinal}>−</Text></Pressable>
-        <Text style={s.ajusteValor}>{valor}</Text>
+        {perc ? (
+          <ValorPercentualEditavel valor={perc.valor} onValor={perc.onValor} max={perc.max} rotulo={rotulo} desligado={desligado} style={s.ajusteValor} />
+        ) : <Text style={s.ajusteValor}>{valor}</Text>}
         <Pressable style={s.ajusteBtn} onPress={onMais} disabled={desligado} accessibilityRole="button" accessibilityLabel={nomeMais || `Aumentar ${rotulo}`}><Text style={s.ajusteSinal}>+</Text></Pressable>
       </View>
     </View>
@@ -3160,7 +3168,6 @@ export default function EntradaScreen({ navigation, route }) {
     const pag = edit?.pag || base;
     // A35/A36: sair de "Tudo no Pix" (ou ir para tudo no cartão) zera a taxa do Pix antiga.
     const mudar = (patch) => setEdit({ pag: pagamentoAoMudar(pag, patch) });
-    const r3 = (x) => Math.round(x * 1000) / 1000;
     const pct = Math.round(pag.cartao * 100);
     // A46: Continuar só depois de a pessoa escolher (ou já ter respondido antes);
     // em "Tudo no Pix", também a pergunta da taxa do Pix.
@@ -3190,7 +3197,7 @@ export default function EntradaScreen({ navigation, route }) {
                 <ChipToque key={v} texto={v === 0 ? 'Tudo no Pix' : v === 1 ? 'Tudo no cartão' : `${Math.round(v * 100)}%`} ativo={Math.abs(pag.cartao - v) < 1e-9} onPress={() => mudar({ cartao: v })} />
               ))}
             </View>
-            <Ajuste rotulo="No cartão" valor={`${pct}%`} onMenos={() => mudar({ cartao: Math.max(0, r3(pag.cartao - 0.05)) })} onMais={() => mudar({ cartao: Math.min(1, r3(pag.cartao + 0.05)) })} nomeMenos="Menos vendas no cartão" nomeMais="Mais vendas no cartão" />
+            <Ajuste rotulo="No cartão" perc={{ valor: pag.cartao, max: 1, onValor: (x) => mudar({ cartao: x }) }} onMenos={() => mudar({ cartao: passoPerc(pag.cartao, -0.05) })} onMais={() => mudar({ cartao: passoPerc(pag.cartao, 0.05) })} nomeMenos="Menos vendas no cartão" nomeMais="Mais vendas no cartão" />
           </View>
           {pag.cartao === 0 ? (
             <>
@@ -3201,7 +3208,7 @@ export default function EntradaScreen({ navigation, route }) {
               </View>
               {pixRespondido && pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
-                  <Ajuste rotulo="Taxa no Pix" valor={fmtPerc(pag.taxaPix)} onMenos={() => mudar({ taxaPix: Math.max(0, r3(pag.taxaPix - 0.005)) })} onMais={() => mudar({ taxaPix: Math.min(0.05, r3(pag.taxaPix + 0.005)) })} />
+                  <Ajuste rotulo="Taxa no Pix" perc={{ valor: pag.taxaPix, max: 0.05, onValor: (x) => mudar({ taxaPix: x }) }} onMenos={() => mudar({ taxaPix: passoPerc(pag.taxaPix, -0.005, { max: 0.05 }) })} onMais={() => mudar({ taxaPix: passoPerc(pag.taxaPix, 0.005, { max: 0.05 }) })} />
                 </View>
               ) : null}
             </>
@@ -3225,7 +3232,6 @@ export default function EntradaScreen({ navigation, route }) {
     const { base } = pagamentoAtual();
     const pag = edit?.pag || base;
     const mudar = (patch) => setEdit({ pag: { ...pag, ...patch } });
-    const r3 = (x) => Math.round(x * 1000) / 1000;
     const temPix = pag.cartao > 0 && pag.cartao < 1;
     const media = taxaEfetiva(pagamentoParaGravar(pag));
     const pct = Math.round(pag.cartao * 100);
@@ -3243,7 +3249,7 @@ export default function EntradaScreen({ navigation, route }) {
         <>
           <Pergunta titulo="Quanto a maquininha cobra, em média?" sub={`Pense numa média entre crédito e débito, de todas as maquininhas que você usa; se não souber, 3,5% é o comum. Vale para os ${pct}% das vendas que vêm no cartão.`} />
           <View style={s.cartaoPeq}>
-            <Ajuste rotulo="Taxa da maquininha" valor={fmtPerc(pag.taxaCartao)} onMenos={() => mudar({ taxaCartao: Math.max(0, r3(pag.taxaCartao - 0.005)) })} onMais={() => mudar({ taxaCartao: Math.min(0.15, r3(pag.taxaCartao + 0.005)) })} />
+            <Ajuste rotulo="Taxa da maquininha" perc={{ valor: pag.taxaCartao, max: 0.15, onValor: (x) => mudar({ taxaCartao: x }) }} onMenos={() => mudar({ taxaCartao: passoPerc(pag.taxaCartao, -0.005, { max: 0.15 }) })} onMais={() => mudar({ taxaCartao: passoPerc(pag.taxaCartao, 0.005, { max: 0.15 }) })} />
           </View>
           {temPix ? (
             <>
@@ -3254,7 +3260,7 @@ export default function EntradaScreen({ navigation, route }) {
               </View>
               {pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
-                  <Ajuste rotulo="Taxa no Pix" valor={fmtPerc(pag.taxaPix)} onMenos={() => mudar({ taxaPix: Math.max(0, r3(pag.taxaPix - 0.005)) })} onMais={() => mudar({ taxaPix: Math.min(0.05, r3(pag.taxaPix + 0.005)) })} />
+                  <Ajuste rotulo="Taxa no Pix" perc={{ valor: pag.taxaPix, max: 0.05, onValor: (x) => mudar({ taxaPix: x }) }} onMenos={() => mudar({ taxaPix: passoPerc(pag.taxaPix, -0.005, { max: 0.05 }) })} onMais={() => mudar({ taxaPix: passoPerc(pag.taxaPix, 0.005, { max: 0.05 }) })} />
                   {/* A49: a taxa veio de uma resposta anterior (ex.: "Tudo no Pix"); fica à vista e já está no preço. */}
                   {!edit?.pag ? <Text style={[s.dica, { marginTop: 8 }]}>Você marcou essa taxa antes e ela já está no preço; se o seu banco não cobra Pix, toque em Não cobra.</Text> : null}
                 </View>
@@ -3263,7 +3269,7 @@ export default function EntradaScreen({ navigation, route }) {
           ) : null}
           <View style={[s.infoCartao, { marginTop: 18 }]}>
             <Icon name="percent" size={16} color={VERDE} duotone={false} />
-            <Text style={s.infoCartaoTexto}>{temPix ? `Somando cartão e Pix, você paga em média ${fmtPerc(media)} de taxa em cada venda.` : `Você paga ${fmtPerc(media)} de taxa em cada venda.`}</Text>
+            <Text style={s.infoCartaoTexto}>{temPix ? `Somando cartão e Pix, você paga em média ${fmtPercEditavel(media, { sufixo: true })} de taxa em cada venda.` : `Você paga ${fmtPercEditavel(media, { sufixo: true })} de taxa em cada venda.`}</Text>
           </View>
         </>
       ),

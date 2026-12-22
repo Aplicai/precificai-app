@@ -32,3 +32,13 @@ export function lerCacheHome(raw, userId) {
     return null;
   }
 }
+
+/**
+ * Abertura do app (22/12/2026): a Home desenha a última carga boa desta conta
+ * na hora (em vez do esqueleto até a carga terminar) e troca sem aviso quando
+ * a carga nova chega. Só se nenhuma carga desta abertura já foi aplicada
+ * (`aplicadoSeq` 0) e o cache tem os números (`d`).
+ */
+export function usarCacheNaAbertura(payload, aplicadoSeq) {
+  return !!(payload && payload.d && typeof payload.d === 'object') && !(aplicadoSeq > 0);
+}

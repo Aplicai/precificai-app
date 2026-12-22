@@ -1,6 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Modal, TextInput, Switch, RefreshControl, Platform } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
+import ValorPercentualEditavel from '../components/ValorPercentualEditavel';
+import { fmtPercEditavel, passoPerc } from '../utils/percentualEditavel';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import CurrencyInputModal from '../components/CurrencyInputModal';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
@@ -1782,7 +1784,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   function resumoPagamento() {
     const p = partes?.pagamento;
     if (!p) return 'Toque para responder';
-    const media = formatPercentBR(taxaEfetiva(p) * 100, 1);
+    const media = fmtPercEditavel(taxaEfetiva(p), { sufixo: true });
     if (p.cartao >= 1) return `Tudo no cartão · ${media} por venda`;
     if (p.cartao <= 0) return taxaEfetiva(p) > 0 ? `Tudo no Pix · ${media} por venda` : 'Tudo no Pix · sem taxa';
     return `Cartão ${Math.round(p.cartao * 100)}% · na média ${media} por venda`;
@@ -1865,15 +1867,16 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   function renderPagamentoBody() {
     const base = partes?.pagamento || { cartao: 0.6, taxaCartao: TAXA_CARTAO_PADRAO, taxaPix: 0 };
     const p = edPag || base;
-    const r3 = (x) => Math.round(x * 1000) / 1000;
     const mudar = (patch) => setEdPag({ ...p, ...patch });
     const mudou = !!edPag && (Math.abs(edPag.cartao - base.cartao) > 1e-9 || Math.abs(edPag.taxaCartao - base.taxaCartao) > 1e-9 || Math.abs(edPag.taxaPix - base.taxaPix) > 1e-9 || !partes?.pagamento);
-    const ajuste = (rotulo, valor, menos, mais, desligado) => (
+    // −  valor  +: o número do meio também é um campo (toca e digita 3,79%);
+    // o − e o + somam o passo ao valor atual (teste da v4 no Android, 12/2026).
+    const ajuste = (rotulo, campo, passo, max, desligado) => (
       <View style={[s.ajusteLinha, desligado && { opacity: 0.45 }]}>
         <Text style={s.ajusteRotulo}>{rotulo}</Text>
-        <TouchableOpacity style={s.ajusteBtn} onPress={menos} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Diminuir ${rotulo}`}><Text style={s.ajusteSinal}>−</Text></TouchableOpacity>
-        <Text style={s.ajusteValor}>{valor}</Text>
-        <TouchableOpacity style={s.ajusteBtn} onPress={mais} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Aumentar ${rotulo}`}><Text style={s.ajusteSinal}>+</Text></TouchableOpacity>
+        <TouchableOpacity style={s.ajusteBtn} onPress={() => mudar({ [campo]: passoPerc(p[campo], -passo, { max }) })} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Diminuir ${rotulo}`}><Text style={s.ajusteSinal}>−</Text></TouchableOpacity>
+        <ValorPercentualEditavel valor={p[campo]} onValor={(x) => mudar({ [campo]: x })} max={max} rotulo={rotulo} desligado={desligado} style={s.ajusteValor} />
+        <TouchableOpacity style={s.ajusteBtn} onPress={() => mudar({ [campo]: passoPerc(p[campo], passo, { max }) })} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Aumentar ${rotulo}`}><Text style={s.ajusteSinal}>+</Text></TouchableOpacity>
       </View>
     );
     return (
@@ -1893,13 +1896,13 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             </TouchableOpacity>
           ))}
         </View>
-        {ajuste('No cartão', `${Math.round(p.cartao * 100)}%`, () => mudar({ cartao: Math.max(0, r3(p.cartao - 0.05)) }), () => mudar({ cartao: Math.min(1, r3(p.cartao + 0.05)) }))}
+        {ajuste('No cartão', 'cartao', 0.05, 1)}
         <View style={s.parteDivisor} />
         <Text style={s.parteTitulo}>Taxas</Text>
         <Text style={s.opcaoSub}>A da maquininha é uma média de crédito, débito e das maquininhas que você usa.</Text>
-        {ajuste('Maquininha (média)', formatPercentBR(p.taxaCartao * 100, 1), () => mudar({ taxaCartao: Math.max(0, r3(p.taxaCartao - 0.005)) }), () => mudar({ taxaCartao: Math.min(0.15, r3(p.taxaCartao + 0.005)) }), p.cartao === 0)}
-        {ajuste('Pix', formatPercentBR(p.taxaPix * 100, 1), () => mudar({ taxaPix: Math.max(0, r3(p.taxaPix - 0.005)) }), () => mudar({ taxaPix: Math.min(0.05, r3(p.taxaPix + 0.005)) }), p.cartao === 1)}
-        <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>Somando cartão e Pix, sai {formatPercentBR(taxaEfetiva(p) * 100, 1)} de taxa em cada venda, e é isso que entra no preço.</Text>
+        {ajuste('Maquininha (média)', 'taxaCartao', 0.005, 0.15, p.cartao === 0)}
+        {ajuste('Pix', 'taxaPix', 0.005, 0.05, p.cartao === 1)}
+        <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>Somando cartão e Pix, sai {fmtPercEditavel(taxaEfetiva(p), { sufixo: true })} de taxa em cada venda, e é isso que entra no preço.</Text>
         {mudou ? (
           <TouchableOpacity
             style={s.salvarSecaoBtn}

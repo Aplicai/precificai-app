@@ -10,7 +10,9 @@ import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, 
 import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { reaisDeCem } from '../utils/relatorios';
-import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome } from '../utils/cacheHome';
+import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome, usarCacheNaAbertura } from '../utils/cacheHome';
+import { liberarSplash } from '../utils/splashApp';
+import { anteciparTrilha } from '../services/trilha';
 import { categoriaFixa } from '../utils/onboardingV2';
 import { saudacaoHome, saudacaoPorHora } from '../utils/saudacao';
 import { montarStatusFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
@@ -32,7 +34,6 @@ import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
 import Trilha from '../components/trilha/Trilha';
 import { textoDoTopo } from '../utils/trilha';
 import HomeInstallBanner from '../components/HomeInstallBanner';
-import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useFeatureFlag from '../hooks/useFeatureFlag';
@@ -219,6 +220,11 @@ export default function HomeScreen({ navigation }) {
     let p = null;
     try { p = lerCacheHome(await AsyncStorage.getItem(CHAVE_CACHE_HOME), userIdRef.current); } catch (_) { p = null; }
     if (!p || !p.d || aplicadoSeqRef.current > 0 || seq !== loadSeqRef.current) return;
+    aplicarCacheHome(p);
+  }
+  // Última Home boa desta conta na tela (cache). Como a de uma carga boa
+  // (carregouOk), porque veio de uma: o mesmo que já valia sem internet.
+  function aplicarCacheHome(p) {
     setD((prev) => ({ ...prev, ...p.d }));
     if (p.finStatus) setFinStatus(p.finStatus);
     if (p.setupStatus) setSetupStatus(p.setupStatus);
@@ -286,7 +292,14 @@ export default function HomeScreen({ navigation }) {
       const conferenciaP = conferenciaRef.current || conferirEntrada();
       const jornadaP = AsyncStorage.getItem('onboarding_done').catch(() => null)
         .then((feito) => (feito === 'true' ? false : conferenciaP))
-        .then((vaiAbrir) => (vaiAbrir || !vivoRef.current ? null : anteciparJornada(userIdRef.current)));
+        .then((vaiAbrir) => {
+          if (vaiAbrir || !vivoRef.current) return null;
+          // Abertura (22/12/2026): a leitura da trilha também sai junto com a
+          // da Home (antes só começava quando a Home saía do esqueleto e a
+          // Trilha montava). Mesma regra: conta nova indo para a Entrada não lê.
+          anteciparTrilha(userIdRef.current, getDatabase);
+          return anteciparJornada(userIdRef.current);
+        });
       // Lentidão da Home (17/12/2026): a sincronização baixa as tabelas
       // inteiras de receitas base e ingredientes e disputava a rede com a 1ª
       // carga. Agora roda DEPOIS dela, em segundo plano.
@@ -313,16 +326,28 @@ export default function HomeScreen({ navigation }) {
   // Tour 16 (rodada 17): começa com o nome já conhecido nesta abertura ("Seu
   // negócio" acabou de gravar) ou com o da última Home guardada desta conta.
   const [nomeNegocio, setNomeNegocio] = useState(() => nomeNegocioSessao(user?.id));
+  // Abertura do app (22/12/2026): a última Home boa DESTA conta aparece na
+  // hora (antes: esqueleto até as 13 leituras do loadAll voltarem) e a carga
+  // nova troca sem aviso. Nunca passa por cima de uma carga desta abertura
+  // (usarCacheNaAbertura); a conferência da Entrada e os fluxos de conta nova
+  // não dependem destes números.
+  const [cacheLido, setCacheLido] = useState(false);
   useEffect(() => {
-    if (nomeNegocioRef.current) return;
     const dono = userIdRef.current;
     AsyncStorage.getItem(CHAVE_CACHE_HOME).then((raw) => {
       // Tour 20 (rodada 21): só com a conta logada ainda igual à dona do cache.
+      if (!vivoRef.current) return;
       if (!dadoEhDaContaAtual(dono, userIdRef.current)) return;
       const p = lerCacheHome(raw, dono);
-      if (p && p.nomeNegocio) setNomeNegocio((atual) => atual || p.nomeNegocio);
-    }).catch(() => {});
+      if (p && p.nomeNegocio && !nomeNegocioRef.current) setNomeNegocio((atual) => atual || p.nomeNegocio);
+      if (usarCacheNaAbertura(p, aplicadoSeqRef.current)) aplicarCacheHome(p);
+    }).catch(() => {}).finally(() => { if (vivoRef.current) setCacheLido(true); });
   }, []);
+  // A abertura nativa sai quando a Home desenhou (com o cache ou com a carga);
+  // sem cache (1ª abertura no aparelho), quando o esqueleto está pronto.
+  useEffect(() => {
+    if (!loading || cacheLido) liberarSplash();
+  }, [loading, cacheLido]);
   // Olho do resumo (padrão de banco): esconde os valores; lembra a escolha.
   const [ocultarValores, setOcultarValores] = useState(false);
   useEffect(() => {

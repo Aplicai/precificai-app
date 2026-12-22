@@ -1,0 +1,113 @@
+/**
+ * PreciFaixa: a faixa com dica no topo das listas (Ingredientes, Receitas
+ * base, Produtos, Embalagens, Combos, Lista de compras). Decisão de 22/12/2026:
+ * a Precí sempre presente nas telas principais. .specs/plans/preci-interacoes.md
+ *
+ * - A Precí pequena + UMA linha (dicaDaTela em ./faixa.js decide qual) e no
+ *   máximo um link, quando ele leva ao conserto.
+ * - Fica no conteúdo (cabeçalho da lista), nunca por cima de botão ou campo.
+ * - Minimizável: vira o rostinho, que reabre a faixa. Lembrado por tela no
+ *   aparelho (AsyncStorage), lido uma vez por sessão (não pisca ao voltar).
+ * - Quando aparece (faixaVisivel) é a tela quem diz: `visivel`.
+ * - Parada (animar=false): fica no topo de listas que re-renderizam muito.
+ * - Falha no desenho: fica só o balão.
+ */
+import React, { useEffect, useState } from 'react';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import PreciSvg, { PreciRosto, PreciSegura } from './PreciSvg';
+import PreciBalao from './PreciBalao';
+import { falaCom, fala } from '../../data/preciFalas';
+import { lerFaixaMinimizada, salvarFaixaMinimizada, ROTULO_ACAO } from './faixa';
+import { spacing } from '../../utils/theme';
+
+// Minimizada por tela, lida uma vez por sessão do app.
+const cache = new Map();
+const ouvintes = new Map();
+function avisar(tela) {
+  (ouvintes.get(tela) || new Set()).forEach((fn) => fn(cache.get(tela)));
+}
+function definir(tela, v) {
+  cache.set(tela, !!v);
+  avisar(tela);
+  salvarFaixaMinimizada(AsyncStorage, tela, !!v);
+}
+function useMinimizada(tela) {
+  const [v, setV] = useState(cache.has(tela) ? cache.get(tela) : null);
+  useEffect(() => {
+    if (!ouvintes.has(tela)) ouvintes.set(tela, new Set());
+    ouvintes.get(tela).add(setV);
+    if (!cache.has(tela)) {
+      lerFaixaMinimizada(AsyncStorage, tela).then((lido) => {
+        if (!cache.has(tela)) cache.set(tela, lido);
+        avisar(tela);
+      });
+    } else setV(cache.get(tela));
+    return () => { ouvintes.get(tela)?.delete(setV); };
+  }, [tela]);
+  return v;
+}
+
+/**
+ * @param {object} props
+ * @param {string} props.tela  uma de TELAS_FAIXA (chave da minimizada)
+ * @param {boolean} props.visivel  faixaVisivel(...) da tela
+ * @param {{ chave: string, valores?: object, acao?: string|null }|null} props.dica  dicaDaTela(...)
+ * @param {Record<string, () => void>} [props.acoes]  handler de cada acao (sem handler: sem link)
+ * @param {object} [props.style]
+ */
+export default function PreciFaixa({ tela, visivel, dica, acoes = {}, style }) {
+  const minimizada = useMinimizada(tela);
+  const focada = useIsFocused();
+  // A dica varia a cada volta à tela (as abas ficam montadas).
+  const [semente, setSemente] = useState(() => Math.floor(Math.random() * 1000));
+  useEffect(() => { if (focada) setSemente((x) => x + 1); }, [focada]);
+
+  if (!visivel || !dica || minimizada == null) return null;
+  const texto = falaCom(dica.chave, semente, dica.valores || {}) || fala(`dica.${tela}`, semente);
+  if (!texto) return null;
+
+  if (minimizada) {
+    return (
+      <View style={[s.caixa, s.caixaRosto, style]}>
+        <Pressable
+          onPress={() => definir(tela, false)}
+          hitSlop={10}
+          style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir a dica da Precí"
+        >
+          <PreciSegura>
+            <PreciRosto tamanho={32} />
+          </PreciSegura>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const onAcao = dica.acao ? acoes[dica.acao] : null;
+  const botao = onAcao && ROTULO_ACAO[dica.acao] ? { texto: ROTULO_ACAO[dica.acao], onPress: onAcao } : undefined;
+  return (
+    <View style={[s.caixa, style]}>
+      <View style={s.linha}>
+        <PreciSegura>
+          {/* Espelhada: olha para o balão. Decorativa (o balão é o que se lê). */}
+          <PreciSvg tamanho={44} pose={dica.chave.startsWith('lembrete.') ? 'falando' : 'parada'} animar={false} style={s.espelho} />
+        </PreciSegura>
+        <PreciBalao texto={texto} compacto botao={botao} onMinimizar={() => definir(tela, true)} style={s.balao} />
+      </View>
+    </View>
+  );
+}
+
+/** Só para testes / troca de conta. */
+export function _zerarFaixas() { cache.clear(); }
+
+const s = StyleSheet.create({
+  caixa: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },
+  caixaRosto: { alignItems: 'flex-start' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 720 },
+  espelho: { transform: [{ scaleX: -1 }], marginLeft: -4 },
+  balao: { flex: 1 },
+});

@@ -39,7 +39,16 @@
           "cameraPermission": "O Precificaí usa a câmera para fotografar o cardápio ou a nota de compra."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ]
     ],
     "scheme": "precificai",
     "extra": {

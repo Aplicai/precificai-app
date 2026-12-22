@@ -19,7 +19,8 @@ import { lerJornada, atualizarDadosDaLinha, concluirMissao } from './jornada';
 import {
   montarTrilha, juntarRetrato, retratoUtil, chaveMes, chaveMesAnterior, comPulo, comItemFechamento,
 } from '../utils/trilha';
-import { notifyDataChanged } from '../utils/dataSync';
+import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
+import { trilhaDoCache } from '../utils/trilhaCache';
 
 export const CHAVE_CACHE_TRILHA = 'trilha_ultima_v1';
 
@@ -31,6 +32,7 @@ export function assinarTrilha(fn) {
   return () => { assinantes.delete(fn); };
 }
 export function avisarTrilha() {
+  antecipada = null;
   for (const fn of [...assinantes]) {
     try { fn(); } catch (_) { /* um assinante quebrado não derruba os outros */ }
   }
@@ -42,6 +44,7 @@ let memoria = null; // { u, retrato, jornada: { concluidas: [], dados } }
 
 export function descartarTrilha() {
   memoria = null;
+  antecipada = null;
 }
 
 function jornadaParaGuardar(j) {
@@ -180,6 +183,46 @@ export async function carregarTrilha({ uid, db, hoje = new Date() } = {}) {
   }
   return { trilha, deCache: !leituraBoa, erro: !trilha };
 }
+
+// ── Abertura do app (22/12/2026) ─────────────────────────────────────────
+
+/**
+ * Trilha montada do último estado bom guardado desta conta (memória ou
+ * aparelho), para desenhar na hora. → trilha ou null. Nada aqui lê o servidor.
+ */
+export async function lerTrilhaGuardada(uid, hoje = new Date()) {
+  try { return trilhaDoCache(await lerCache(uid), uid, hoje); } catch (_) { return null; }
+}
+
+// Leitura que a Home começa junto com a dela (como anteciparJornada): quando
+// a Trilha monta, a carga já está correndo. Vale 10 s e só para a mesma conta;
+// qualquer gravação no meio a descarta (a Trilha lê de novo).
+const VALIDADE_ANTECIPADA_MS = 10000;
+let antecipada = null; // { u, em, promessa }
+
+/** obterDb: () => Promise<db> (a Home passa getDatabase). → promessa de { trilha, ... } ou null. */
+export function anteciparTrilha(uid, obterDb) {
+  if (!uid || typeof obterDb !== 'function') return null;
+  if (antecipada && antecipada.u === uid && Date.now() - antecipada.em <= VALIDADE_ANTECIPADA_MS) return antecipada.promessa;
+  const promessa = Promise.resolve()
+    .then(() => obterDb())
+    .then((db) => carregarTrilha({ uid, db }))
+    .catch(() => null);
+  antecipada = { u: uid, em: Date.now(), promessa };
+  return promessa;
+}
+
+/** A leitura antecipada ainda válida desta conta (e a esquece), ou null. */
+export function tomarTrilhaAntecipada(uid) {
+  const a = antecipada;
+  antecipada = null;
+  if (!a || !uid || a.u !== uid || Date.now() - a.em > VALIDADE_ANTECIPADA_MS) return null;
+  return a.promessa;
+}
+
+try {
+  subscribeDataChanged(() => { antecipada = null; });
+} catch (_) { /* sem dataSync (testes) */ }
 
 // ── Gravações ────────────────────────────────────────────────────────────
 

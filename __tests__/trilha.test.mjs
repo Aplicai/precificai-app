@@ -325,6 +325,67 @@ test('ciclo do mês: depois da etapa 6, ranking e fechamento voltam todo mês', 
   assert.equal(t.etapas[6].resumo, 'Todo mês · 2 de 3');
 });
 
+// ── Na Home: faixa baixa, fechamento e "Tudo em dia" (22/12/2026) ─────────
+
+test('Home: faixa baixa só com a etapa atual, as paradas dela e a parada da vez', () => {
+  const t = montar(retratoNovo({ faturamento: FIN.faturamento }));
+  assert.equal(T.modoNaHome(t), 'faixa');
+  assert.equal(t.completa, false);
+  const f = T.faixaDaTrilha(t);
+  assert.deepEqual(f.etapa, { n: 1, titulo: 'Seu Financeiro' });
+  assert.equal(f.rotulo, 'Etapa 1 de 6');
+  assert.equal(f.progresso, '1 de 5 paradas');
+  assert.deepEqual(f.paradas.map((p) => p.estado), ['done', 'cur', 'lock', 'lock', 'lock']);
+  assert.equal(f.atual.key, 'contas');
+  assert.equal(f.atual.botao, 'Colocar minhas contas', 'o cartão da parada da vez continua o mesmo');
+  // Etapa 0 (conta sem o 1º preço): uma parada só.
+  const zero = T.faixaDaTrilha(montar(retratoNovo({ produtos: [] }), jornada({ concluidas: [] })));
+  assert.equal(zero.rotulo, 'O começo de tudo');
+  assert.equal(zero.progresso, '0 de 1 parada');
+  assert.equal(zero.atual.key, 'primeiro_preco');
+  assert.equal(T.faixaDaTrilha(null), null);
+  assert.equal(T.modoNaHome(null), null);
+});
+
+test('Home: etapa 6 ainda andando continua na faixa (a trilha só sai depois do 1º fechamento)', () => {
+  const t = montar(retratoCompleto(), jornadaCompleta());
+  assert.equal(t.atual.parada, 'vendas');
+  assert.equal(t.completa, false);
+  assert.equal(T.modoNaHome(t), 'faixa');
+  assert.equal(T.faixaDaTrilha(t).progresso, '0 de 3 paradas');
+});
+
+test('Home: trilha completa sai da Home ("Tudo em dia"); no dia 1º o fechamento fura a fila', () => {
+  const r = retratoCompleto({ vendasMesFechado: 50 });
+  const dados = { trilha: { ...marcasTudo.trilha, ranking: '2026-12' }, fechamento: { ultimo: '2026-12' } };
+  let t = montar(r, jornadaCompleta(dados), DEZ22);
+  assert.equal(t.completa, true);
+  assert.equal(T.modoNaHome(t), 'em_dia');
+  // 1º de janeiro: o fechamento de dezembro aparece como sempre.
+  t = montar(r, jornadaCompleta(dados), JAN01);
+  assert.equal(t.completa, true);
+  assert.equal(T.modoNaHome(t), 'fechamento');
+  // Fechou janeiro, ranking do mês ainda não visto: continua fora da Home
+  // (o ranking do mês fica como link no cartão "Tudo em dia").
+  t = montar(r, jornadaCompleta({ ...dados, fechamento: { ultimo: '2027-01' } }), JAN15);
+  assert.equal(t.atual.parada, 'ranking');
+  assert.equal(T.modoNaHome(t), 'em_dia');
+  // Fechamento furando a fila antes de completar a trilha: não é "completa".
+  const meio = montar(retratoNovo(FIN), jornada({ dados: { trilha: { inicio: '2026-12' } } }), JAN01);
+  assert.equal(meio.completa, false);
+  assert.equal(T.modoNaHome(meio), 'fechamento');
+});
+
+test('abas e menu do computador seguem a ordem da trilha', () => {
+  const nav = readFileSync(new URL('../src/navigation/AppNavigator.js', import.meta.url), 'utf8');
+  const abas = [...nav.matchAll(/<Tab\.Screen name="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(abas, ['Início', 'Insumos', 'Preparos', 'Embalagens', 'Produtos', 'Mais']);
+  const side = readFileSync(new URL('../src/components/web/Sidebar.js', import.meta.url), 'utf8');
+  const cadastro = side.slice(side.indexOf("label: 'Cadastro'"), side.indexOf("label: 'Análises'"));
+  const itens = [...cadastro.matchAll(/label: '([^']+)', icon/g)].map((m) => m[1]);
+  assert.deepEqual(itens, ['Painel geral', 'Ingredientes', 'Receitas base', 'Embalagens', 'Produtos', 'Combos / Kits']);
+});
+
 // ── Leitura com erro ─────────────────────────────────────────────────────
 
 test('leitura com erro: jornada com erro ou retrato sem o essencial → null (mostra o guardado)', () => {

@@ -114,5 +114,6 @@ test('guardas: topo bloqueado, base da retomada e carregando neutro', () => {
   assert.match(ent, /precoTelaRef\.current = precoDeRetomada\(pilhaSegura\(eR\)\)/);
   assert.doesNotMatch(ent, /pilhaSegura\(r\.estado\)\.preco/);
   const nav = src('src/navigation/AppNavigator.js');
-  assert.match(nav, /if \(!initialRoute\) \{[\s\S]{0,300}return <ScreenFallback barraEscura \/>;/);
+  // Abertura (22/12/2026): a mesma cara da abertura nativa (TelaAbertura).
+  assert.match(nav, /if \(!initialRoute\) \{[\s\S]{0,500}return <TelaAbertura \/>;/);
 });

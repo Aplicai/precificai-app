@@ -227,7 +227,8 @@ test('#1 leitura antecipada: usada uma vez, dentro da validade, e descartável',
 test('#1 Home começa a Jornada junto (1ª vez), sincroniza as receitas base depois; nome sai na hora', () => {
   const h = src('src/screens/HomeScreen.js');
   // Rodada 18: a antecipação e a sincronização esperam a conferência do onboarding.
-  assert.match(h, /: anteciparJornada\(userIdRef\.current\)\)\);/);
+  // Abertura (22/12/2026): a trilha é antecipada na mesma regra, junto com a Jornada.
+  assert.match(h, /if \(vaiAbrir \|\| !vivoRef\.current\) return null;[\s\S]{0,600}anteciparTrilha\(userIdRef\.current, getDatabase\);\n\s+return anteciparJornada\(userIdRef\.current\);/);
   assert.match(h, /await primeiraCarga;\n\s+await Promise\.resolve\(jornadaP\)\.catch\(\(\) => null\);/);
   assert.match(h, /const custos = await sincronizarCustosPreparos/);
   assert.match(h, /useState\(\(\) => nomeNegocioSessao\(user\?\.id\)\)/);

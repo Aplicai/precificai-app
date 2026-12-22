@@ -441,7 +441,7 @@ export function avaliarParadas(r, jornada, hoje, { ciclo = false } = {}) {
  *   atual: { etapa, parada } | null,   (a parada da vez no mapa)
  *   fechamento: { devido, mes, mesPassado, nomeMes, itens, feitos, completo },
  *   foco: 'fechamento' | 'parada' | 'em_dia',
- *   ciclo, etapaAtual, total: TOTAL_ETAPAS, progresso: { feitas, total },
+ *   ciclo, completa, etapaAtual, total: TOTAL_ETAPAS, progresso: { feitas, total },
  * }
  */
 export function montarTrilha({ retrato, jornada, hoje = new Date() } = {}) {
@@ -530,6 +530,9 @@ export function montarTrilha({ retrato, jornada, hoje = new Date() } = {}) {
     },
     foco: devido ? 'fechamento' : atualKey ? 'parada' : 'em_dia',
     ciclo,
+    // Trilha percorrida inteira uma vez (etapas 0 a 5 e o 1º fechamento): sai
+    // da Home e vira o cartão "Tudo em dia" (decisão de 22/12/2026).
+    completa: ciclo,
     etapaAtual: ciclo ? 6 : (etapaDoAtual ?? 6),
     total: TOTAL_ETAPAS,
     progresso: prog,
@@ -557,13 +560,48 @@ export function linhasDoMapa(trilha, { aberta = false } = {}) {
   return out;
 }
 
+/**
+ * O que a Home mostra da trilha (decisão de 22/12/2026, o mapa inteiro tomava
+ * a tela):
+ * - 'fechamento': do dia 1º até concluir, o cartão do fechamento fura a fila;
+ * - 'em_dia': trilha completa, só o cartão pequeno "Tudo em dia";
+ * - 'faixa': a faixa baixa com a etapa atual e o cartão da parada da vez.
+ */
+export function modoNaHome(trilha) {
+  if (!trilha) return null;
+  if (trilha.foco === 'fechamento') return 'fechamento';
+  if (trilha.completa || !trilha.atual) return 'em_dia';
+  return 'faixa';
+}
+
+/**
+ * A faixa baixa da Home: só a etapa atual, as paradas dela (discos na
+ * estradinha) e a parada da vez.
+ * → { etapa: { n, titulo }, rotulo: 'Etapa 1 de 6', progresso: '2 de 5 paradas',
+ *     paradas: [{ key, titulo, icon, estado }], atual: parada | null } | null
+ */
+export function faixaDaTrilha(trilha) {
+  if (!trilha || !Array.isArray(trilha.etapas)) return null;
+  const e = trilha.etapas.find((x) => x.n === trilha.etapaAtual) || trilha.etapas[trilha.etapas.length - 1];
+  if (!e) return null;
+  const paradas = e.paradas.map((p) => ({ key: p.key, titulo: p.titulo, icon: p.icon, estado: p.estado }));
+  const atual = trilha.atual && trilha.atual.etapa === e.n ? e.paradas.find((p) => p.key === trilha.atual.parada) || null : null;
+  return {
+    etapa: { n: e.n, titulo: e.titulo },
+    rotulo: e.n === 0 ? 'O começo de tudo' : `Etapa ${e.n} de ${trilha.total}`,
+    progresso: `${e.feitas} de ${e.total} ${e.total === 1 ? 'parada' : 'paradas'}`,
+    paradas,
+    atual,
+  };
+}
+
 /** Texto do topo: "Sua trilha, etapa 1 de 6" / "Seu mês, fechamento de novembro". */
 export function textoDoTopo(trilha) {
   if (!trilha) return '';
   if (trilha.ciclo) {
     if (trilha.foco === 'fechamento') return `Seu mês, fechamento de ${trilha.fechamento.nomeMes}`;
-    if (trilha.foco === 'em_dia') return 'Seu mês está em dia';
-    return 'Seu mês, acompanhando as vendas';
+    // Trilha completa: fora do dia do fechamento, a Home mostra "Tudo em dia".
+    return 'Seu mês está em dia';
   }
   return `Sua trilha, etapa ${Math.max(1, trilha.etapaAtual)} de ${trilha.total}`;
 }

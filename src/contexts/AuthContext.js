@@ -8,7 +8,8 @@ import { captureException, addBreadcrumb, setUser as reportSetUser } from '../ut
 import { getAttribution, trackRegistrationOnce, syncMarketingForUser, checkActivation, checkPrimeiroPreco, trackEvent, aoResponderCookies } from '../utils/marketing';
 import { subscribeDataChanged } from '../utils/dataSync';
 import { iniciarRegistroAberturas } from '../utils/aberturas';
-import { migrarRendimentoKit } from '../services/migracaoRendimentoKit';
+// migracaoRendimentoKit puxa src/data/templates.js (209 KB): carregado só no
+// setTimeout da migração (abaixo), não na abertura do app.
 import { showToast } from '../utils/toastBus';
 import { timeoutInatividade, ehCelular } from '../utils/sessaoTimeout';
 import { clearLocalAccountData, contaMudou } from '../utils/logoutCleanup';
@@ -269,6 +270,7 @@ export function AuthProvider({ children }) {
     if (!userId) return undefined;
     const t = setTimeout(async () => {
       try {
+        const { migrarRendimentoKit } = require('../services/migracaoRendimentoKit');
         const db = await getDatabase();
         await migrarRendimentoKit({ db, user, supabase, avisar: (msg) => showToast(msg, 'info', 8000) });
       } catch (e) {

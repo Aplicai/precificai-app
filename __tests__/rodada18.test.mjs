@@ -59,7 +59,7 @@ test('#3 cargas de fundo da Home só com a Home viva, em foco e sem onboarding p
   assert.equal(podeRodarCargaDeFundo(), false);
   const h = src('src/screens/HomeScreen.js');
   assert.match(h, /const conferenciaP = conferenciaRef\.current \|\| conferirEntrada\(\);/);
-  assert.match(h, /\(vaiAbrir \|\| !vivoRef\.current \? null : anteciparJornada\(userIdRef\.current\)\)/);
+  assert.match(h, /if \(vaiAbrir \|\| !vivoRef\.current\) return null;[\s\S]{0,600}return anteciparJornada\(userIdRef\.current\);/);
   assert.match(h, /if \(!podeRodarCargaDeFundo\(\{ vivo: vivoRef\.current, focada, abreOnboarding: vaiAbrir \}\)\) \{\n\s+\/\/[^\n]*\n\s+syncPreparosFeitoRef\.current = false;/);
   // conferirEntrada devolve se vai abrir o onboarding.
   assert.match(h, /if \(!acao\) return false;/);

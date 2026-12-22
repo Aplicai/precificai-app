@@ -6,7 +6,9 @@
  * pra forçar o user a colocar os preços REAIS antes de confiar nas margens).
  *
  * Comportamento:
- *  - Hoje só na lista de Ingredientes (MateriasPrimasScreen), na voz da Precí
+ *  - Na voz da Precí. Desde 22/12/2026 a lista de Ingredientes usa a faixa com
+ *    dica (src/components/preci/PreciFaixa.js), com a mesma fala: este aviso
+ *    não está em uso em nenhuma tela (não empilhar os dois).
  *  - Re-checa a cada `useFocusEffect` (mudança de tela)
  *  - Botão opcional (onAcao): a tela decide (Ingredientes filtra "Só estimados")
  *  - User pode dispensar via X (preferência salva em AsyncStorage por 24h)

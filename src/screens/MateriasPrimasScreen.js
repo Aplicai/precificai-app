@@ -39,7 +39,8 @@ function StatusTag({ item }) {
   return null;
 }
 import SearchBar from '../components/SearchBar';
-import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
+import PreciFaixa from '../components/preci/PreciFaixa';
+import { dicaDaTela, faixaVisivel, resumoIngredientes } from '../components/preci/faixa';
 import EmptyState from '../components/EmptyState';
 import Skeleton from '../components/Skeleton';
 import UndoToast from '../components/UndoToast';
@@ -156,6 +157,8 @@ export default function MateriasPrimasScreen({ navigation }) {
   // UX audit 09/09 (item 12): filtro "Só estimados (N)"
   const [soEstimados, setSoEstimados] = useState(false);
   const [estimadosCount, setEstimadosCount] = useState(0);
+  // Faixa com dica da Precí (src/components/preci/faixa.js): contagens da lista inteira.
+  const [resumoPreci, setResumoPreci] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   // Mapa de cores por categoria ID
   const [catColorMap, setCatColorMap] = useState({});
@@ -345,6 +348,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       }
       setTotalInsumos(materias.length);
       setEstimadosCount(materias.filter(m => isMarcaEstimada(m.marca)).length);
+      setResumoPreci(resumoIngredientes(materias));
 
       let materiasFiltradas = materias;
       if (soEstimados) {
@@ -853,13 +857,27 @@ export default function MateriasPrimasScreen({ navigation }) {
     </View>
   ) : null;
 
+  // Faixa com dica da Precí no topo (no lugar do antigo PrecosZeradosBanner, que
+  // era a mesma fala "N ingredientes sem o seu preço": uma faixa só, sem empilhar).
+  const faixaPreci = (
+    <PreciFaixa
+      tela="ingredientes"
+      visivel={faixaVisivel({
+        carregando: loading, erro: !!loadError, buscando: buscaAtiva,
+        filtrando: filtroCategoria !== null || soEstimados, selecionando: bulk.active, vazio: totalInsumos === 0,
+      })}
+      dica={dicaDaTela('ingredientes', resumoPreci || {})}
+      acoes={{ so_estimados: () => setSoEstimados(true), importar_nota: abrirImportarNota }}
+    />
+  );
+
   return (
     <View style={styles.container}>
       {/* Desktop: aviso, categorias, busca e nota fiscal ficam fixos no topo.
           Celular (11/12/2026): só a busca + ordenação ficam fixas; o resto rola
           junto com a lista (ListHeaderComponent) — antes a lista começava na
           metade de baixo da tela e sobravam ~5 linhas para rolar. */}
-      {isDesktop && <PrecosZeradosBanner onAcao={estimadosCount > 0 && !soEstimados ? () => setSoEstimados(true) : null} />}
+      {isDesktop && faixaPreci}
 
       {/* Busca + Filtrar (o resto fica no painel recolhido) */}
       <View style={styles.headerBar}>
@@ -1004,7 +1022,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           stickySectionHeadersEnabled={true}
           ListHeaderComponent={
             <View style={styles.cabecalhoRolavel}>
-              <PrecosZeradosBanner onAcao={estimadosCount > 0 && !soEstimados ? () => setSoEstimados(true) : null} />
+              {faixaPreci}
             </View>
           }
           refreshControl={

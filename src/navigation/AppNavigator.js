@@ -25,39 +25,26 @@ import { codificarAbaSalva, abaParaRestaurar } from '../utils/abaSalva';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import TelaAbertura from '../components/TelaAbertura';
+import { liberarSplash } from '../utils/splashApp';
 
 import LoginScreen from '../screens/LoginScreen';
-import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 // Sessão 28.8 — LandingScreen NÃO é importada porque a landing fica em
 // projeto Vercel separado (`precificai-site` em precificaiapp.com).
 // Este app vive em app.precificaiapp.com e abre direto em Login/Register.
 import HomeScreen from '../screens/HomeScreen';
-import OnboardingScreen from '../screens/OnboardingScreen';
-import FinanceiroConfigScreen from '../screens/FinanceiroConfigScreen';
-import ConfiguracoesScreen from '../screens/ConfiguracoesScreen';
 import MateriasPrimasScreen from '../screens/MateriasPrimasScreen';
 import MateriaPrimaFormScreen from '../screens/MateriaPrimaFormScreen';
 import EmbalagensScreen from '../screens/EmbalagensScreen';
 import EmbalagemFormScreen from '../screens/EmbalagemFormScreen';
 import PreparosScreen from '../screens/PreparosScreen';
-import PreparoFormScreen from '../screens/PreparoFormScreen';
 import ProdutosListScreen from '../screens/ProdutosListScreen';
-import ProdutoFormScreen from '../screens/ProdutoFormScreen';
-import MatrizBCGScreen from '../screens/MatrizBCGScreen';
-import DeliveryHubScreen from '../screens/DeliveryHubScreen';
-import DeliveryPlataformasScreen from '../screens/DeliveryPlataformasScreen';
-import DeliveryPrecosScreen from '../screens/DeliveryPrecosScreen';
-import DeliveryProdutosScreen from '../screens/DeliveryProdutosScreen';
 import MaisScreen from '../screens/MaisScreen';
-import AtualizarPrecosScreen from '../screens/AtualizarPrecosScreen';
 // APP-28: simulador em lote (todos produtos × todas plataformas em uma tela)
 // Sessão 28.40: RelatorioSimples e RelatorioInsumos foram unificados em RelatoriosHub.
 // Imports legados removidos — RelatoriosHubScreen importa os dois internamente.
-import ListaComprasScreen from '../screens/ListaComprasScreen';
-import ContaSegurancaScreen from '../screens/ContaSegurancaScreen';
 import PerfilScreen from '../screens/PerfilScreen';
-import MargemBaixaScreen from '../screens/MargemBaixaScreen';
 // Feature beta — só visível pra emails com whitelist + toggle ativo (ver useFeatureFlags).
 
 
@@ -71,11 +58,13 @@ import MargemBaixaScreen from '../screens/MargemBaixaScreen';
 // `semCabecalho`: tela cheia sem a barra verde (fundo claro). Enquanto o
 // chunk carrega, os ícones da barra de status ficam escuros (I03); nas telas
 // com cabeçalho verde o spinner fica embaixo da barra e os ícones seguem claros.
-function lazyScreen(factory, { semCabecalho = false } = {}) {
+// `transparente`: modal transparente (formulário por cima da lista): enquanto
+// carrega, nada cobre a tela de baixo.
+function lazyScreen(factory, { semCabecalho = false, transparente = false } = {}) {
   const LazyComp = React.lazy(factory);
   return function LazyScreenWrapper(props) {
     return (
-      <React.Suspense fallback={<ScreenFallback barraEscura={semCabecalho} />}>
+      <React.Suspense fallback={transparente ? <View style={{ flex: 1 }} /> : <ScreenFallback barraEscura={semCabecalho} />}>
         <LazyComp {...props} />
       </React.Suspense>
     );
@@ -117,6 +106,26 @@ const PrecosPlataformaScreen = lazyScreen(() => import('../screens/PrecosPlatafo
 const NotificacoesScreen = lazyScreen(() => import('../screens/NotificacoesScreen'));
 const AjusteEstoqueScreen = lazyScreen(() => import('../screens/AjusteEstoqueScreen'));
 const EntradaEstoqueScreen = lazyScreen(() => import('../screens/EntradaEstoqueScreen'));
+// Abertura do app no Android (22/12/2026): telas de pilha que não são raiz de
+// aba nem rota inicial também ficam para depois (o módulo só é avaliado na 1ª
+// visita). Ficam diretas: Login, ResetPassword (rota inicial da recuperação),
+// Home, raízes das abas, Mais, Perfil (rota inicial "Seu negócio") e
+// MateriaPrimaForm/EmbalagemForm (o EntityCreateModal da Home já as importa).
+const ForgotPasswordScreen = lazyScreen(() => import('../screens/ForgotPasswordScreen'), { semCabecalho: true });
+const OnboardingScreen = lazyScreen(() => import('../screens/OnboardingScreen'));
+const FinanceiroConfigScreen = lazyScreen(() => import('../screens/FinanceiroConfigScreen'));
+const ConfiguracoesScreen = lazyScreen(() => import('../screens/ConfiguracoesScreen'));
+const PreparoFormScreen = lazyScreen(() => import('../screens/PreparoFormScreen'), { transparente: true });
+const ProdutoFormScreen = lazyScreen(() => import('../screens/ProdutoFormScreen'));
+const MatrizBCGScreen = lazyScreen(() => import('../screens/MatrizBCGScreen'));
+const DeliveryHubScreen = lazyScreen(() => import('../screens/DeliveryHubScreen'));
+const DeliveryPlataformasScreen = lazyScreen(() => import('../screens/DeliveryPlataformasScreen'));
+const DeliveryPrecosScreen = lazyScreen(() => import('../screens/DeliveryPrecosScreen'));
+const DeliveryProdutosScreen = lazyScreen(() => import('../screens/DeliveryProdutosScreen'));
+const AtualizarPrecosScreen = lazyScreen(() => import('../screens/AtualizarPrecosScreen'));
+const ListaComprasScreen = lazyScreen(() => import('../screens/ListaComprasScreen'));
+const ContaSegurancaScreen = lazyScreen(() => import('../screens/ContaSegurancaScreen'));
+const MargemBaixaScreen = lazyScreen(() => import('../screens/MargemBaixaScreen'));
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -669,20 +678,20 @@ function MainTabs({ route, navigation: rootNavigation }) {
       })}
     >
       {/*
-        Ordem das abas (22/12/2026): Início, Produtos, Receitas, Ingredientes,
-        Mais — o que a pessoa mais abre vem primeiro. Embalagens fica depois de
-        Ingredientes no computador e some da barra no celular (vai para o Mais).
-        Nada depende do índice da aba (a última aba é salva pelo nome).
+        Ordem das abas (22/12/2026, decisão do Erick): a mesma da trilha da
+        Home. Início, Ingredientes, Receitas, Produtos, Mais. Embalagens fica
+        depois das Receitas no computador e some da barra no celular (vai para
+        o Mais). Nada depende do índice da aba (a última aba é salva pelo nome).
       */}
       <Tab.Screen name="Início" component={HomeStack} />
-      <Tab.Screen name="Produtos" component={ProdutosStack} />
-      {/* UX audit 09/09 — rótulos de balcão; route names ficam (persistência/hrefs). */}
-      <Tab.Screen name="Preparos" component={PreparosStack} options={{ tabBarLabel: !isDesktop ? 'Receitas' : 'Receitas base' }} />
       {/* Com 5 abas, a 360dp cada uma tem 72dp e "Ingredientes" (10/600, ~58dp) cabe;
           abaixo de 340dp volta a "Ingred.". */}
       <Tab.Screen name="Insumos" component={InsumosStack} options={{ tabBarLabel: !isDesktop && width < 340 ? 'Ingred.' : 'Ingredientes' }} />
+      {/* UX audit 09/09 — rótulos de balcão; route names ficam (persistência/hrefs). */}
+      <Tab.Screen name="Preparos" component={PreparosStack} options={{ tabBarLabel: !isDesktop ? 'Receitas' : 'Receitas base' }} />
       {/* 16/12/2026: no celular a aba some da barra (vai para o Mais); a rota fica para os links. */}
       <Tab.Screen name="Embalagens" component={EmbalagensStack} options={{ tabBarLabel: 'Embalagens', ...(!isDesktop ? { tabBarButton: () => null, tabBarItemStyle: { display: 'none' } } : {}) }} />
+      <Tab.Screen name="Produtos" component={ProdutosStack} />
       {/* Sprint 1 Q3 — tabBarLabel "Ferramentas" sem renomear route name (quebraria persistência). */}
       {/* Sessão 28 — Em mobile volta para "Mais" para evitar truncamento de "Ferramentas". */}
       <Tab.Screen name="Mais" component={MaisStack} options={{ tabBarLabel: !isDesktop ? 'Mais' : 'Ferramentas' }} />
@@ -797,7 +806,7 @@ function AppContent() {
   // que aparecia quando getSetupStatus falhava silenciosamente.
   if (routeError) {
     return (
-      <View style={{
+      <View onLayout={() => liberarSplash()} style={{
         flex: 1, backgroundColor: colors.background,
         justifyContent: 'center', alignItems: 'center', padding: 24,
       }}>
@@ -836,10 +845,19 @@ function AppContent() {
     // Tour 21 (rodada 22): conta nova por link mágico a frio ficava ~3,7 s
     // nesta tela bege vazia (parecia travado). Mesmo carregando neutro, sem
     // nada da conta.
-    return <ScreenFallback barraEscura />;
+    // Abertura (22/12/2026): a mesma cara da abertura nativa, que continua
+    // por cima até a 1ª tela de verdade desenhar.
+    return <TelaAbertura />;
   }
 
+  // A Home (MainTabs) esconde a abertura sozinha quando desenha (com o cache
+  // ou a carga). As outras rotas iniciais (Entrada, "Seu negócio", tour)
+  // escondem quando o layout da pilha termina; a Entrada é carregada sob
+  // demanda, por isso um respiro curto antes.
+  const aoDesenharRaiz = initialRoute === 'MainTabs' ? undefined : () => liberarSplash({ atrasoMs: 120 });
+
   return (
+    <View style={{ flex: 1 }} onLayout={aoDesenharRaiz}>
     <RootStack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
       {initialRoute === 'WelcomeTour' && (
         <RootStack.Screen name="WelcomeTour" component={WelcomeTourScreen} />
@@ -868,6 +886,7 @@ function AppContent() {
       <RootStack.Screen name="ImportarNota" component={ImportarNotaScreen} options={{ headerShown: false, title: 'Importar nota' }} />
       <RootStack.Screen name="MainTabs" component={MainTabs} initialParams={{ initialTab: savedTab }} />
     </RootStack.Navigator>
+    </View>
   );
 }
 
@@ -924,11 +943,9 @@ export default function AppNavigator() {
   }, [user]);
 
   if (loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#fff" />
-      </View>
-    );
+    // Abertura (22/12/2026): era uma tela verde com spinner entre a abertura
+    // e a 1ª tela. Agora é a mesma cara da abertura nativa (fica por baixo dela).
+    return <TelaAbertura />;
   }
 
   // Sessão 28.9 — APP-01: durante recovery de senha, força AuthNavigator
@@ -953,6 +970,8 @@ export default function AppNavigator() {
       // para ela, em vez de herdar a aba/tela da sessão anterior (o container
       // guarda o estado e o reaproveitaria num navigator remontado).
       key={user?.id || 'sem-conta'}
+      // Login/recuperação: a 1ª tela já está pronta → esconde a abertura nativa.
+      onReady={isAuthRoutes ? () => liberarSplash() : undefined}
       linking={isAuthRoutes && !recovering ? linking : undefined}
       // UX walkthrough: sem formatter, o React Navigation usa `options.title ?? route.name`
       // e a aba do browser mostrava "HomeMain" após o voltar do header.

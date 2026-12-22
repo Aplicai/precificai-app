@@ -6,6 +6,8 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, converterParaBase, safeNum, getTipoUnidade } from '../utils/calculations';
 import EmptyState from '../components/EmptyState';
+import PreciFaixa from '../components/preci/PreciFaixa';
+import { dicaDaTela, faixaVisivel } from '../components/preci/faixa';
 import InfoToast from '../components/InfoToast';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
@@ -512,6 +514,10 @@ export default function ListaComprasScreen({ navigation }) {
 
   const temProdutosSelecionados = Object.values(quantidades).some(v => parseInt(v) > 0);
 
+  const faixaPreciVisivel = faixaVisivel({
+    carregando: loading, erro: !!loadError || !!gerarError, buscando: !!String(busca || '').trim(), vazio: produtos.length === 0,
+  });
+
   return (
     <View style={styles.container}>
       <TelaComTeclado>
@@ -547,7 +553,13 @@ export default function ListaComprasScreen({ navigation }) {
           </View>
         ) : null}
         {/* Info */}
-        {/* Rodada 5 (H35): o título já está na barra; aqui só a explicação. */}
+        {/* Rodada 5 (H35): o título já está na barra; aqui só a explicação.
+            Com produtos na tela, a explicação vira a faixa com dica da Precí
+            (src/components/preci/faixa.js); carregando, com erro, buscando ou
+            sem produto (o vazio já tem a Precí), fica o cartão de antes. */}
+        {faixaPreciVisivel ? (
+          <PreciFaixa tela="lista_compras" visivel dica={dicaDaTela('lista_compras')} style={{ marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm }} />
+        ) : (
         <View style={styles.infoCard}>
           <Icon name="shopping-cart" size={16} color={colors.primary} />
           <View style={{ flex: 1, marginLeft: 8 }}>
@@ -556,6 +568,7 @@ export default function ListaComprasScreen({ navigation }) {
             </Text>
           </View>
         </View>
+        )}
 
         {/* Product quantity inputs */}
         <View style={styles.card}>

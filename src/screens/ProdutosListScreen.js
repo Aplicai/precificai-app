@@ -53,6 +53,8 @@ import { contagem } from '../utils/plural';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import PreciToFraco from '../components/preci/PreciToFraco';
+import PreciFaixa from '../components/preci/PreciFaixa';
+import { dicaDaTela, faixaVisivel } from '../components/preci/faixa';
 import { toFracoAgora, toFracoJaMostrado, marcarToFracoMostrado, produtoNoPrejuizo } from '../components/preci/regras';
 import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { CHAVE_CACHE_PRODUTOS, TEXTO_PRODUTOS_OFFLINE, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
@@ -1050,6 +1052,28 @@ export default function ProdutosListScreen({ navigation, route }) {
       onFechar={() => setToFraco(null)}
     />
   ) : null;
+  // Faixa com dica da Precí (src/components/preci/faixa.js). Com o "Opa, prejuízo!"
+  // aberto ela não aparece (um aviso da Precí por vez; o alerta tem prioridade).
+  // "Falta a receita" já tem o chip da lista: a faixa não repete.
+  const todosProdutos = sections.flatMap((sec) => sec.data || []);
+  const resumoPreci = {
+    abaixo: todosProdutos.filter((x) => !x.semReceita && x.precoVenda > 0 && getMargemClass(x.margemParaMeta ?? x.margem, config.margemMeta) === 'abaixo').length,
+    semPreco: todosProdutos.filter((x) => !x.semReceita && !(x.precoVenda > 0)).length,
+    podeFiltrar: config.margemMeta != null,
+  };
+  const faixaPreci = (
+    <PreciFaixa
+      tela="produtos"
+      visivel={faixaVisivel({
+        carregando: loading, erro: !!loadError, offline: mostrandoCache, buscando: !!busca.trim(),
+        filtrando: !!filtroLucro || filtroCategoria !== null, selecionando: bulk.active,
+        vazio: totalProdutos === 0, outroAviso: !!alertaFraco,
+      })}
+      dica={dicaDaTela('produtos', resumoPreci)}
+      acoes={{ filtro_abaixo: () => setFiltroLucro('abaixo'), filtro_sem_preco: () => setFiltroLucro('sem_preco') }}
+      style={styles.faixaPreci}
+    />
+  );
   // Simplificação 12/2026: a faixa de números (Produtos / Margem média /
   // Lucro/un. total) saiu do celular. Conteúdo primeiro; os números por
   // produto estão na própria linha e no detalhe.
@@ -1348,6 +1372,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               ) : (
                 <>
                   {alertaFraco}
+                  {faixaPreci}
                   {renderDesktopGrid()}
                 </>
               )}
@@ -1363,7 +1388,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={<>{linhaFiltroMobile}{botaoOrganizar}{alertaFraco}</>}
+          ListHeaderComponent={<>{faixaPreci}{linhaFiltroMobile}{botaoOrganizar}{alertaFraco}</>}
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1833,6 +1858,8 @@ const styles = StyleSheet.create({
   // Lista
   // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
   list: { padding: spacing.md, paddingHorizontal: layout.screenX, paddingBottom: 96 },
+  // A lista já tem o recuo lateral: a faixa da Precí só ganha espaço embaixo.
+  faixaPreci: { marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm },
 
   // Seção header
   sectionHeader: {

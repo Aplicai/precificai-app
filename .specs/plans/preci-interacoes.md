@@ -18,6 +18,7 @@ Regras de presença: dentro do conteúdo (nunca cobre botão nem campo); decorat
 | Jornada (cartão de missão) | inline | acenando / comemorando + confete | `jornada.<missao>` | existe no código, mas a Home usa só `Jornada linhas soFila` (a trilha substituiu). Confete agora respeita "reduzir movimento" |
 | Produtos, produto no prejuízo | **alerta "Opa, prejuízo!"** (cabeçalho da lista) | fraco | `fraco.produto` + título `TITULO_FRACO` | **novo (fase B)** |
 | Ingredientes, preços faltando/estimados | lembrete inline (antes faixa amarela) | falando (parada) | `lembrete.precos` | **novo (fase B)** |
+| Ingredientes, Receitas base, Produtos, Embalagens, Combos, Lista de compras: topo da lista | **faixa com dica** (`PreciFaixa`): Precí 44 px + 1 linha + link opcional; minimiza para o rostinho | falando (lembrete) / parada (dica) | `lembrete.*` da tela ou `dica.<tela>` | **novo (22/12)**; em Ingredientes substitui o lembrete acima (mesma fala) |
 
 ## Telas vazias (EmptyState `comPreci`)
 
@@ -51,8 +52,39 @@ Regras de presença: dentro do conteúdo (nunca cobre botão nem campo); decorat
 
 ## Lembrete de atualizar preços (fase B)
 
+> 22/12/2026: na lista de Ingredientes o lembrete virou a 1ª linha da faixa com dica (ver acima). O texto abaixo é o histórico da fase B.
+
 - A faixa amarela "N ingredientes sem o seu preço" (`PrecosZeradosBanner`) só aparece na lista de Ingredientes e virou fala da Precí. Botão "Ver quais são" liga o filtro "Só estimados" (antes o toque levava para a própria tela). Dispensa por 24 h mantida.
 - Não duplica a trilha: as paradas "Conferir preços" e "Ingredientes sem preço" falam na Home; o lembrete fica na tela onde se resolve. Na Home não há outro aviso de preço velho (o import do banner na Home não é usado).
+
+## Faixa com dica no topo das listas (22/12/2026)
+
+Decisão do Erick: a Precí sempre presente nas telas principais, não só na tela vazia. Regras puras em `src/components/preci/faixa.js` (testes em `__tests__/preciFaixa.test.mjs`), componente `src/components/preci/PreciFaixa.js`.
+
+- **Forma:** Precí pequena (44 px, parada: `animar={false}`, a lista re-renderiza muito) + balão compacto com UMA linha (até `MAX_FAIXA` = 72 caracteres com os valores, ~2 linhas num celular de 360 px) + no máximo um link, só quando leva ao conserto. Fica no cabeçalho rolável da lista (celular) ou no topo do conteúdo (computador): nunca por cima de botão ou campo. Largura máxima 720 no computador.
+- **Minimizar:** a seta do balão vira o rostinho (`PreciRosto` 32 px); tocar no rostinho reabre. Lembrado **por tela** no aparelho (`preci_faixa_minimizada_<tela>`, AsyncStorage), lido uma vez por sessão (não pisca ao voltar). Não mistura com a minimizada da companheira da Entrada.
+- **Quando some** (`faixaVisivel`): carregando, erro de carga ou lista do cache (sem conexão), busca, filtro (categoria, faixa de lucro, "Só estimados"), seleção em massa, tela vazia (o EmptyState já tem a Precí) e outro aviso da Precí na mesma tela.
+- **Dica:** varia a cada volta à tela (as abas ficam montadas; a semente muda no foco).
+
+| Tela | Linha (a 1ª que valer) | Link |
+|---|---|---|
+| Ingredientes | 1. "N ingredientes sem o seu preço" (sem preço ou estimado do kit: `lembrete.precos`) 2. último preço mexido há 30+ dias (`lembrete.preco_velho`, {dias}) 3. `dica.ingredientes` | 1: "Ver quais são" (liga "Só estimados", só se há estimado) · 2: "Subir uma nota" (Importar nota) |
+| Produtos | 1. "N produtos com o preço abaixo do certo" (faixa vermelha de lucro, prejuízo incluído) 2. "N produtos sem preço de venda" 3. `dica.produtos`. "Falta a receita" não entra: a lista já tem o chip | "Ver quais são" liga o filtro da faixa de lucro (só com meta de lucro) |
+| Receitas base | 1. "N receitas base sem rendimento" 2. "N receitas base com custo zerado" 3. `dica.receitas` | sem link (não há filtro para isso) |
+| Embalagens | 1. "N embalagens sem preço" 2. `dica.embalagens` | sem link |
+| Combos | 1. "N combos com o preço abaixo do custo dos itens" 2. "N combos sem preço" (com itens) 3. `dica.combos` | sem link |
+| Lista de compras | `dica.lista_compras` (no lugar do cartão de explicação; buscando/carregando/erro/sem produto volta o cartão) | sem link |
+
+**Sem empilhar:**
+- Ingredientes: o `PrecosZeradosBanner` saiu da tela; a faixa diz a mesma coisa (mesma chave `lembrete.precos`, mesmo botão). A dispensa de 24 h virou o minimizar. O componente ficou sem uso.
+- Produtos: com o "Opa, prejuízo!" aberto, a faixa não aparece (`outroAviso`); fechou o alerta, a faixa volta (com "N produtos com o preço abaixo do certo").
+- Combos: com o aviso de erro de gravação na tela, a faixa some.
+
+**Fora, de propósito:**
+- Delivery (hub): já tem o aviso do plano Pro e um cartão de explicação por aba (com a data das taxas de referência); uma terceira faixa empilharia.
+- Relatórios (hub): cada aba é um relatório com os próprios números e telas vazias com a Precí; a dica ali seria ruído.
+- Financeiro: é formulário (campos de valor); a faixa ficaria entre campos. A trilha da Home já guia o Financeiro.
+- Home: a Precí já guia a trilha.
 
 ## Conferido (item 7)
 

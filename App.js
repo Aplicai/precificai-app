@@ -1,16 +1,21 @@
 import React from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import AppNavigator from './src/navigation/AppNavigator';
 import { AuthProvider } from './src/contexts/AuthContext';
-import { colors } from './src/utils/theme';
 import { initErrorReporter, wrap as wrapWithSentry } from './src/utils/errorReporter';
 import GlobalToastHost from './src/components/GlobalToastHost';
 import TutorialVideoHost from './src/components/TutorialVideoHost';
 import InstalarAppHost from './src/components/InstalarAppHost';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import TelaAbertura from './src/components/TelaAbertura';
+import { segurarSplash } from './src/utils/splashApp';
+
+// Abertura (22/12/2026): a abertura nativa fica até a 1ª tela de verdade
+// desenhar (liberarSplash na Home, Login, Entrada...), com prazo de 6 s.
+segurarSplash();
 
 // Inicializa o reporter de erros (P0-01). No-op se DSN ausente.
 initErrorReporter();
@@ -47,11 +52,8 @@ function App() {
   });
 
   if (!fontsLoaded) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: 16, color: colors.textSecondary }}>Carregando...</Text>
-      </View>
-    );
+    // Mesma cara da abertura nativa (fica por baixo dela no caminho normal).
+    return <TelaAbertura />;
   }
 
   return (

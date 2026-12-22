@@ -4,7 +4,7 @@
  * - TrilhaCartao: a fala da Precí sobre a parada da vez (negrito), o porquê
  *   em uma linha e UM botão com a ação específica ("Definir meu salário").
  *   Parada que pode ser pulada ganha o "Não uso isso".
- * - TrilhaEmDia: o mês está em dia (ciclo mensal sem nada pendente).
+ * - TrilhaEmDia: a trilha completa sai da Home e vira este cartão pequeno.
  * - TrilhaFechamento: o cartão grande do dia 1º, "Fechamento de <mês>", com a
  *   Precí e a lista de 4 itens; cada item abre a sua tela.
  *
@@ -39,11 +39,32 @@ export function TrilhaCartao({ parada, fala, cores, onAcao, onPular }) {
   );
 }
 
-export function TrilhaEmDia({ fala, proximoMes, cores }) {
+/**
+ * Trilha completa (22/12/2026): ela sai da Home e fica este cartão pequeno, com
+ * a Precí, uma linha e o link "Ver a trilha". Parada do mês ainda aberta
+ * (vendas ou ranking): o link dela vem antes.
+ */
+export function TrilhaEmDia({ fala, cores, gatilho, pendente, onPendente, onVerTrilha, aberta = false }) {
   return (
-    <View style={[s.cartao, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
-      <Text style={[s.fala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala}`}>{fala}</Text>
-      <Text style={[s.porque, { color: cores.textoSecundario }]}>{`O fechamento de ${proximoMes} chega no dia 1º.`}</Text>
+    <View style={[s.cartao, s.emDia, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
+      <PreciSegura>
+        <PreciSvg tamanho={48} pose="parada" gatilho={gatilho} fundoEscuro={!!cores.escuro} sombra={false} style={s.preciEspelho} />
+      </PreciSegura>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.emDiaFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala}`}>{fala}</Text>
+        <View style={s.emDiaLinks}>
+          {pendente && onPendente ? (
+            <Pressable onPress={onPendente} hitSlop={8} accessibilityRole="button" accessibilityLabel={pendente.botao}>
+              <Text style={[s.emDiaLink, { color: cores.link }]}>{pendente.botao}</Text>
+            </Pressable>
+          ) : null}
+          {onVerTrilha ? (
+            <Pressable onPress={onVerTrilha} hitSlop={8} accessibilityRole="button" accessibilityLabel={aberta ? 'Fechar a trilha' : 'Ver a trilha'}>
+              <Text style={[s.emDiaLink, { color: cores.link }]}>{aberta ? 'Fechar a trilha' : 'Ver a trilha'}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
     </View>
   );
 }
@@ -97,6 +118,10 @@ const s = StyleSheet.create({
   pular: { alignSelf: 'center', marginTop: 10, paddingVertical: 4 },
   pularTexto: { fontFamily: fontFamily.medium, fontSize: 13, textDecorationLine: 'underline' },
   fechamento: { paddingTop: 12 },
+  emDia: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
+  emDiaFala: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 19 },
+  emDiaLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 3 },
+  emDiaLink: { fontFamily: fontFamily.semiBold, fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   fechTopo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Espelhada: olha para o texto.
   preciEspelho: { transform: [{ scaleX: -1 }] },

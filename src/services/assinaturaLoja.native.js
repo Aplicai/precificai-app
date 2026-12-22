@@ -15,7 +15,6 @@
  * aparelho.
  */
 import { Linking, Platform } from 'react-native';
-import Purchases from 'react-native-purchases';
 import { supabase } from '../config/supabase';
 import { planosDaOferta, lerErroDaLoja, urlAssinaturasPlay, erroAoCarregarPlanos } from '../utils/lojaRegras';
 
@@ -23,6 +22,18 @@ export const ENTITLEMENT_PRO = 'pro';
 
 const CHAVE_ANDROID = String(process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || '').trim();
 const PACOTE_APP = 'com.precificaiapp.app';
+
+// Abertura do app (22/12/2026): o SDK do RevenueCat (~1 MB) era carregado em
+// toda abertura, mesmo sem ninguém abrir a tela de planos. Agora só entra na
+// 1ª chamada que precisa dele.
+let _purchases = null;
+function purchases() {
+  if (!_purchases) {
+    const mod = require('react-native-purchases');
+    _purchases = (mod && mod.default) || mod;
+  }
+  return _purchases;
+}
 
 let _configurada = false;
 let _usuario = null;
@@ -40,11 +51,11 @@ async function prepararLoja() {
   if (!uid) return { ok: false, erro: 'Entre na sua conta para assinar.' };
   try {
     if (!_configurada) {
-      Purchases.configure({ apiKey: CHAVE_ANDROID, appUserID: uid });
+      purchases().configure({ apiKey: CHAVE_ANDROID, appUserID: uid });
       _configurada = true;
       _usuario = uid;
     } else if (_usuario !== uid) {
-      await Purchases.logIn(uid);
+      await purchases().logIn(uid);
       _usuario = uid;
     }
     return { ok: true, uid };
@@ -58,7 +69,7 @@ export async function buscarPlanosDaLoja() {
   const pronto = await prepararLoja();
   if (!pronto.ok) return pronto;
   try {
-    const ofertas = await Purchases.getOfferings();
+    const ofertas = await purchases().getOfferings();
     const planos = planosDaOferta(ofertas?.current?.availablePackages);
     if (!planos.mensal && !planos.anual) {
       return { ok: false, erro: erroAoCarregarPlanos(null) };
@@ -92,7 +103,7 @@ export async function comprarNaLoja(pacote) {
   if (!pronto.ok) return pronto;
   if (!pacote) return { ok: false, erro: 'Escolha um plano.' };
   try {
-    const { customerInfo } = await Purchases.purchasePackage(pacote);
+    const { customerInfo } = await purchases().purchasePackage(pacote);
     const ativo = !!customerInfo?.entitlements?.active?.[ENTITLEMENT_PRO];
     await sincronizarAssinaturaDaLoja();
     return { ok: true, ativo };
@@ -107,7 +118,7 @@ export async function restaurarCompras() {
   const pronto = await prepararLoja();
   if (!pronto.ok) return pronto;
   try {
-    const info = await Purchases.restorePurchases();
+    const info = await purchases().restorePurchases();
     const ativo = !!info?.entitlements?.active?.[ENTITLEMENT_PRO];
     await sincronizarAssinaturaDaLoja();
     return { ok: true, ativo };
@@ -132,7 +143,7 @@ try {
   supabase.auth.onAuthStateChange((event) => {
     if (event !== 'SIGNED_OUT' || !_configurada || !_usuario) return;
     _usuario = null;
-    Purchases.logOut().catch(() => {});
+    purchases().logOut().catch(() => {});
   });
 } catch {
   // sem auth (testes): nada a fazer

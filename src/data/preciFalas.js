@@ -6,8 +6,10 @@
  * passos de src/screens/onboarding/entradaHelpers.js), `entrada.<fase>.geral`
  * (passo sem fala própria), `jornada.<missao>`, `trilha.<parada>` (trilha da Home,
  * .specs/plans/trilha-home.design.md), `vazio.<tela>`, `comemora.*`,
- * `fraco.*` (fase B: o alerta "Opa, prejuízo!", com {produto}) e `lembrete.*`
- * (fase B: avisos na voz dela, com {qtd}). 2 ou 3 variações cada.
+ * `fraco.*` (fase B: o alerta "Opa, prejuízo!", com {produto}), `lembrete.*`
+ * (fase B e faixa com dica: avisos na voz dela, com {qtd}/{dias}) e `dica.<tela>`
+ * (faixa com dica no topo das listas, src/components/preci/faixa.js).
+ * 2 ou 3 variações cada (dica.*: 2 a 4).
  *
  * Voz: comadre do ramo, "você", frases curtas, sem travessão, sem jargão
  * (nunca CMV, markup, margem). Se tiver escândalo, é contra o preço, nunca
@@ -267,6 +269,10 @@ export const FALAS = {
     'Etapa fechada! Bora para a próxima?',
     'Isso aí! Mais uma etapa pronta.',
   ],
+  'trilha.completa': [
+    'Tudo em dia! No dia 1º eu volto com o fechamento.',
+    'Tudo em dia por aqui. No dia 1º a gente fecha o mês.',
+  ],
 
   // ── Telas vazias ─────────────────────────────────────────────────────
   'vazio.ingredientes': [
@@ -355,8 +361,76 @@ export const FALAS = {
   // ── Fase B: lembretes na voz dela ────────────────────────────────────
   // {qtd} = "1 ingrediente" ou "N ingredientes".
   'lembrete.precos': [
-    '{qtd} sem o seu preço. Coloque o que você paga e o custo fica certo.',
-    '{qtd} sem o seu preço. Comece pelos do produto que mais vende.',
+    '{qtd} sem o seu preço. Coloque quanto você paga.',
+    '{qtd} sem o seu preço. Comece pelos do que mais vende.',
+  ],
+  // Faixa com dica (src/components/preci/faixa.js): a linha que sai dos dados
+  // da tela. {qtd} = "1 produto"/"N produtos" etc.; {dias} = número de dias.
+  'lembrete.preco_velho': [
+    'Nenhum preço muda há {dias} dias. Bora conferir com a última nota?',
+    'Faz {dias} dias que os preços não mudam. O mercado mudou?',
+  ],
+  'lembrete.produtos_abaixo': [
+    '{qtd} com o preço abaixo do certo. Bora acertar?',
+    '{qtd} com o preço baixo demais. Cada venda rende menos.',
+  ],
+  'lembrete.produtos_sem_preco': [
+    '{qtd} sem preço de venda. Sem ele não dá para ver o lucro.',
+    '{qtd} ainda sem preço. Coloque e eu mostro quanto sobra.',
+  ],
+  'lembrete.receitas_sem_rendimento': [
+    '{qtd} sem rendimento. Sem ele o custo não divide certo.',
+    '{qtd} sem rendimento. Quanto sai de cada receita?',
+  ],
+  'lembrete.receitas_sem_custo': [
+    '{qtd} com custo zerado. Confira os ingredientes.',
+    '{qtd} sem custo. Falta ingrediente com preço.',
+  ],
+  'lembrete.embalagens_sem_preco': [
+    '{qtd} sem preço. Embalagem também entra no custo.',
+    '{qtd} sem preço. Coloque quanto você paga no pacote.',
+  ],
+  'lembrete.combos_abaixo_custo': [
+    '{qtd} com o preço abaixo do custo dos itens. Bora rever?',
+    '{qtd} vendendo por menos do que custa. Esse preço tá baixo!',
+  ],
+  'lembrete.combos_sem_preco': [
+    '{qtd} sem preço. Coloque o preço do kit e eu faço a conta.',
+    '{qtd} ainda sem preço de venda. Bora colocar?',
+  ],
+
+  // ── Faixa com dica: a dica da tela quando não há nada a resolver ─────
+  // 2 a 4 por tela; uma por visita (varia ao voltar para a tela).
+  'dica.ingredientes': [
+    'Comprou mais caro? Mude o preço aqui e tudo se ajusta.',
+    'Coloque o preço do pacote. Eu calculo quanto custa cada grama.',
+    'Tem nota de compra? Ela atualiza vários preços de uma vez.',
+    'Segure um ingrediente para escolher vários de uma vez.',
+  ],
+  'dica.receitas': [
+    'Massa, recheio, calda... Cadastre uma vez e use em vários produtos.',
+    'Mudou um ingrediente? A receita base e os produtos se ajustam.',
+    'Conte o rendimento do jeito que você usa, em gramas ou unidades.',
+  ],
+  'dica.produtos': [
+    'Toque no produto para ver quanto sobra em cada venda.',
+    'Preço em vermelho é prejuízo. Toque nele para acertar.',
+    'Segure um produto para mudar o preço de vários de uma vez.',
+  ],
+  'dica.embalagens': [
+    'Compra em pacote? Coloque o preço e a quantidade que eu divido.',
+    'Até a fita e o adesivo entram no preço. Não esqueça deles.',
+    'Caixinha, pote, sacola... Embalagem também é custo.',
+  ],
+  'dica.combos': [
+    'Kit bem montado vende mais. Eu mostro se o preço fecha.',
+    'O cliente gosta de economizar no kit. Eu mostro quanto.',
+    'Seus combos aparecem também nos preços do delivery.',
+  ],
+  'dica.lista_compras': [
+    'Diga quanto vai produzir e eu monto a lista do mercado.',
+    'As receitas base entram na lista, ingrediente por ingrediente.',
+    'Gere a lista antes de ir ao mercado e não esqueça nada.',
   ],
 
   // ── Comemorações ─────────────────────────────────────────────────────

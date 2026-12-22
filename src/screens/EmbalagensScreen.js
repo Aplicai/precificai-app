@@ -13,6 +13,8 @@ import { formatCurrency, formatCurrencyUnit, normalizeSearch } from '../utils/ca
 import { subscribeDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
+import PreciFaixa from '../components/preci/PreciFaixa';
+import { dicaDaTela, faixaVisivel, resumoEmbalagens } from '../components/preci/faixa';
 import Skeleton from '../components/Skeleton';
 import UndoToast from '../components/UndoToast';
 import SortMenu from '../components/SortMenu';
@@ -739,6 +741,19 @@ export default function EmbalagensScreen({ navigation }) {
     </View>
   ) : null;
 
+  // Faixa com dica da Precí no topo da lista (src/components/preci/faixa.js).
+  const faixaPreci = (
+    <PreciFaixa
+      tela="embalagens"
+      visivel={faixaVisivel({
+        carregando: loading, erro: !!loadError, buscando: !!busca.trim(),
+        filtrando: filtroCategoria !== null, selecionando: bulk.active, vazio: totalEmbalagens === 0,
+      })}
+      dica={dicaDaTela('embalagens', resumoEmbalagens(sections.flatMap((sec) => sec.data || [])))}
+      style={styles.faixaPreci}
+    />
+  );
+
   return (
     <View style={styles.container}>
       {loadError && (
@@ -774,6 +789,8 @@ export default function EmbalagensScreen({ navigation }) {
               ) : visibleSections.length === 0 ? (
                 loadError ? null : <View><EmptyState {...emptyProps} />{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
               ) : (
+                <>
+                {faixaPreci}
                 <View style={styles.desktopGrid}>
                   {visibleSections.map((section, catIdx) => (
                     <View key={section.catId} style={{ marginBottom: spacing.md }}>
@@ -855,6 +872,7 @@ export default function EmbalagensScreen({ navigation }) {
                     </View>
                   ))}
                 </View>
+                </>
               )}
             </View>
           </View>
@@ -868,6 +886,7 @@ export default function EmbalagensScreen({ navigation }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
+          ListHeaderComponent={faixaPreci}
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1174,6 +1193,8 @@ const styles = StyleSheet.create({
   // Lista
   // Auditoria Play 12/2026: ≥ 96 para a última linha não ficar sob o FAB.
   list: { padding: spacing.md, paddingHorizontal: layout.screenX, paddingBottom: 96 },
+  // A lista já tem o recuo lateral: a faixa da Precí só ganha espaço embaixo.
+  faixaPreci: { marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm },
 
   // Seção header
   sectionHeader: {
