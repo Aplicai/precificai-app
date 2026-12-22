@@ -692,6 +692,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           description: 'Anote o que você compra e quanto pagou.',
           ctaLabel: 'Cadastre seu primeiro ingrediente',
           onPress: novoIngrediente,
+          comPreci: 'ingredientes',
         }
       : {
           icon: 'filter',

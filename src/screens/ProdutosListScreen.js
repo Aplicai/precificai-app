@@ -995,6 +995,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           description: 'Cadastre o que você vende e veja quanto você lucra em cada venda.',
           ctaLabel: 'Criar produto',
           onPress: () => abrirCriacao(),
+          comPreci: 'produtos',
         }
       : {
           icon: 'filter',

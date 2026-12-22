@@ -1,0 +1,162 @@
+/**
+ * PreciCompanheira: a Precí no canto, só na Entrada (até o 1º preço).
+ * .specs/plans/preci-no-app.design.md
+ *
+ * - Recebe a fase e o passo e escolhe a fala (src/data/preciFalas.js).
+ *   Trocou o passo: vira a cabeça e troca o balão; se o preço mudou (uma
+ *   camada entrou na pilha), dá um pulinho. No resultado, comemora.
+ * - Minimizável: vira o rostinho, que reabre o balão. Fica salvo no aparelho.
+ * - Teclado aberto ou tela baixa: encolhe para o rostinho.
+ * - Celular: uma faixa no fluxo da tela, logo acima do rodapé (nunca por cima
+ *   de botão ou campo). Computador largo: na sobra ao lado do formulário.
+ *   A Entrada desenha as duas (`onde`); cada uma só aparece no seu lugar.
+ * - Falha no desenho: fica só o balão. A Precí nunca trava a Entrada.
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import PreciSvg, { PreciRosto, PreciSegura } from './PreciSvg';
+import PreciBalao from './PreciBalao';
+import { falaDaEntrada } from '../../data/preciFalas';
+import {
+  formaDaCompanheira, lugarDaCompanheira, poseDaEntrada, deuPulinho, lerMinimizada, salvarMinimizada,
+  LARGURA_LATERAL,
+} from './regras';
+
+// Minimizado lido uma vez por sessão (as duas instâncias da Entrada e as
+// próximas montagens já começam certas, sem piscar o balão).
+let minimizadaCache = null;
+const ouvintes = new Set();
+function definirMinimizada(v) {
+  minimizadaCache = !!v;
+  ouvintes.forEach((fn) => fn(minimizadaCache));
+  salvarMinimizada(AsyncStorage, minimizadaCache);
+}
+
+function useMinimizada() {
+  const [v, setV] = useState(minimizadaCache);
+  useEffect(() => {
+    ouvintes.add(setV);
+    if (minimizadaCache == null) {
+      lerMinimizada(AsyncStorage).then((lido) => {
+        if (minimizadaCache == null) minimizadaCache = lido;
+        ouvintes.forEach((fn) => fn(minimizadaCache));
+      });
+    }
+    return () => { ouvintes.delete(setV); };
+  }, []);
+  return v;
+}
+
+/**
+ * @param {object} props
+ * @param {'base'|'lado'} props.onde
+ * @param {string} props.fase  receita | custos | vendas
+ * @param {string} props.passo
+ * @param {number} [props.preco] preço da pilha agora (pulinho quando muda de um passo para outro)
+ * @param {boolean} [props.tecladoAberto]
+ * @param {number} [props.larguraColuna=520]
+ * @param {number} [props.topo=150] distância do topo no modo 'lado'
+ */
+export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, topo = 150 }) {
+  const { width, height } = useWindowDimensions();
+  const lugar = lugarDaCompanheira(width);
+  const minimizada = useMinimizada();
+  // Uma variação de fala por visita à Entrada.
+  const semente = useMemo(() => Math.floor(Math.random() * 1000), []);
+
+  // Pulinho: o preço de quando o passo anterior abriu × o de agora (a
+  // resposta do passo anterior mexe no preço enquanto a pessoa digita).
+  const precoEntradaRef = useRef(null);
+  const passoRef = useRef(null);
+  const [pulou, setPulou] = useState(false);
+  useEffect(() => {
+    if (passoRef.current === passo) return;
+    const antes = precoEntradaRef.current;
+    passoRef.current = passo;
+    setPulou(antes != null && deuPulinho(antes, preco));
+    precoEntradaRef.current = Number(preco) || 0;
+  }, [passo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (onde !== lugar) return null;
+  if (minimizada == null) return null; // ainda lendo do aparelho
+  const aoLado = lugar === 'lado';
+  const forma = formaDaCompanheira({ minimizada, tecladoAberto, alturaTela: height, aoLado });
+  const texto = falaDaEntrada(fase, passo, semente);
+  let pose = poseDaEntrada(passo);
+  if (pulou && pose === 'falando') pose = 'pulando';
+
+  if (aoLado) {
+    const sobra = (width - larguraColuna) / 2;
+    const left = Math.max(12, sobra - LARGURA_LATERAL - 24);
+    return (
+      <View style={[s.lado, { left, top: topo, width: LARGURA_LATERAL }]} pointerEvents="box-none">
+        {forma === 'balao' ? (
+          <>
+            <PreciBalao texto={texto} rabo="baixo" anunciar onMinimizar={() => definirMinimizada(true)} />
+            <View style={s.ladoPreci}>
+              <PreciSegura>
+                <PreciSvg tamanho={104} pose={pose} gatilho={passo} style={s.espelho} />
+              </PreciSegura>
+            </View>
+          </>
+        ) : (
+          <Rostinho onPress={() => definirMinimizada(false)} tamanho={48} style={{ alignSelf: 'flex-end' }} />
+        )}
+      </View>
+    );
+  }
+
+  if (forma === 'rostinho') {
+    // Teclado aberto: só o rosto, sem toque (reabrir com o teclado cobriria o campo).
+    const podeAbrir = minimizada && !tecladoAberto;
+    return (
+      <View style={[s.base, s.baseRostinho]}>
+        <View style={s.coluna}>
+          <Rostinho tamanho={tecladoAberto ? 28 : 34} onPress={podeAbrir ? () => definirMinimizada(false) : null} />
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.base}>
+      <View style={[s.coluna, s.baseLinha]}>
+        <PreciSegura>
+          <PreciSvg tamanho={60} pose={pose} gatilho={passo} style={s.espelho} />
+        </PreciSegura>
+        <PreciBalao texto={texto} anunciar onMinimizar={() => definirMinimizada(true)} compacto style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
+}
+
+function Rostinho({ tamanho, onPress, style }) {
+  const rosto = (
+    <PreciSegura>
+      <PreciRosto tamanho={tamanho} />
+    </PreciSegura>
+  );
+  if (!onPress) return <View style={style} accessible={false}>{rosto}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
+      accessibilityLabel="Abrir a dica da Precí"
+    >
+      {rosto}
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  base: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 6 },
+  baseRostinho: { paddingTop: 2, paddingBottom: 4 },
+  coluna: { width: '100%', maxWidth: 520, alignSelf: 'center' },
+  baseLinha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  espelho: { transform: [{ scaleX: -1 }] },
+  lado: { position: 'absolute', alignItems: 'stretch' },
+  ladoPreci: { alignItems: 'flex-end', marginTop: 4, marginRight: 8 },
+});

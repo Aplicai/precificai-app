@@ -30,6 +30,12 @@ import { pedirComemoracaoProduto } from './ComemoracaoProduto';
 import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import PreciInline from './preci/PreciInline';
+import { preciNaJornada } from './preci/regras';
+import { fala } from '../data/preciFalas';
+
+// Precí no cartão da missão (fase A): uma variação de fala por sessão do app.
+const SEMENTE_PRECI = Math.floor(Math.random() * 1000);
 
 // Tour 13 (A31a): o esqueleto do "Seu próximo passo" era ~45 px mais baixo
 // que o cartão real (o cartão do 1º acesso tem a faixa "Missão feita") e a
@@ -357,6 +363,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   const [celebracao, setCelebracao] = useState(null); // { chave, texto }
   // Tour 12 (A31/C18): leitura com erro e nada na tela: sem esqueleto (fica vazio).
   const [erroLeitura, setErroLeitura] = useState(false);
+  // Cada volta à Home: a Precí acena de novo no cartão.
+  const [visita, setVisita] = useState(0);
   const seqRef = useRef(0);
   // Tour 19 (rodada 20): a leitura antecipada só vale para a mesma conta.
   const { user: userJornada } = useAuth() || {};
@@ -446,7 +454,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
+  useFocusEffect(useCallback(() => { carregar(); setVisita((v) => v + 1); }, [carregar]));
   // Tour 10 (F12): a missão da Entrada pode terminar depois que a Home abriu.
   useEffect(() => subscribeDataChanged((t) => { if (t === 'jornada_missoes') carregar(); }), [carregar]);
 
@@ -535,6 +543,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   // Missão da vez: título, texto e um botão (o mesmo bloco da lista completa).
   const missaoAtual = (chave, { simples = false } = {}) => {
     const c = copyDa(chave, { precos: estado.precos });
+    // A Precí fala a missão (pula de alegria junto da comemoração); sem fala, o texto de sempre.
+    const falaPreci = preciNaJornada(chave) ? fala(`jornada.${chave}`, SEMENTE_PRECI) : '';
     return (
       <View key={chave} style={[styles.missao, styles.missaoAtual, simples && styles.semCaixa]}>
         <View style={styles.missaoLinha}>
@@ -543,7 +553,16 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
           </View>
           <Text style={[styles.missaoTitulo, { color: colors.primary }]}>{c.titulo}</Text>
         </View>
-        <Text style={styles.missaoTexto}>{c.texto}</Text>
+        {falaPreci ? (
+          <PreciInline
+            texto={falaPreci}
+            pose={celebracao ? 'comemorando' : 'acenando'}
+            gatilho={celebracao ? celebracao.chave : visita}
+            tamanho={52}
+            compacto
+            style={styles.preci}
+          />
+        ) : <Text style={styles.missaoTexto}>{c.texto}</Text>}
         <TouchableOpacity
           style={styles.botao}
           onPress={() => irPara(chave)}
@@ -702,6 +721,7 @@ const styles = StyleSheet.create({
   missaoTitulo: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
   missaoTituloFeita: { color: colors.textSecondary },
   selo: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.success, marginTop: 1 },
+  preci: { marginTop: 6, marginBottom: 10 },
   missaoTexto: {
     fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary,
     marginTop: 4, marginBottom: 8,

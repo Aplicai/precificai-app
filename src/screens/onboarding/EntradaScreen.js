@@ -77,8 +77,10 @@ import { lerAjustes, salvarAjustes } from '../../services/ajustesPreco';
 import { SALARIO_MINIMO_ANO } from '../../config/financeiro';
 import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro, estadoDoFinanceiro } from '../../services/onboardingV2Service';
 import {
-  lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto,
+  lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto, missoesDerivadas,
 } from '../../services/jornada';
+import PreciCompanheira from '../../components/preci/PreciCompanheira';
+import { companheiraVisivel, entradaFeita as entradaFeitaDe } from '../../components/preci/regras';
 import { salvarProdutosDoCardapio, lerProdutosSemReceita } from '../../services/produtosCardapioService';
 import { chamarFuncaoIA } from '../../services/arquivoIA';
 import { escolherCardapio, salvarBasesEIngredientesDoCardapio } from '../../services/cardapioService';
@@ -712,6 +714,9 @@ export default function EntradaScreen({ navigation, route }) {
   const saindoRef = useRef(false);
   // Só leitura (teste acabou / pagamento vencido): mostra o cartão de assinar.
   const [leitura, setLeitura] = useState(false);
+  // Precí no canto (fase A): só enquanto a conta não tem o 1º preço.
+  // null = ainda não sabe (não aparece).
+  const [preciEntradaFeita, setPreciEntradaFeita] = useState(null);
   // Gravações do progresso em fila: chegam na ordem em que foram feitas.
   const filaRef = useRef(Promise.resolve());
   // Rascunho do produto do cardápio ainda não gravado (só o mais novo vale).
@@ -777,6 +782,17 @@ export default function EntradaScreen({ navigation, route }) {
         db ? db.getAllAsync('SELECT valor FROM faturamento_mensal').then(semErro).catch(() => null) : null,
       ]);
       if (!vivo) return;
+      // Precí: missão 'entrada' gravada; senão o que os dados provam (contas
+      // antigas), lido por trás sem atrasar a Entrada.
+      {
+        const feita = entradaFeitaDe(jornada, null);
+        if (feita !== false) setPreciEntradaFeita(feita);
+        else if (db) {
+          missoesDerivadas(db)
+            .then((der) => { if (vivo) setPreciEntradaFeita(entradaFeitaDe(jornada, der)); })
+            .catch(() => {});
+        }
+      }
       // Conta só para leitura: nem começa as 5 fases (exigirEscrita abre a assinatura).
       if (!exigirEscrita()) {
         terminouRef.current = true;
@@ -3579,6 +3595,10 @@ export default function EntradaScreen({ navigation, route }) {
         : (TELAS[passo] || telaPedido)();
   const numFase = numeroDaFase(fase);
   const tituloFase = FASES_ENTRADA[numFase - 1]?.titulo;
+  const comPreci = companheiraVisivel({
+    pronto, leitura, modo, entradaFeita: preciEntradaFeita, cardapio: !!cardapio, base: !!base,
+  });
+  const propsPreci = { fase, passo, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto };
 
   return (
     // Tour 11 (A07/A08): no Android, depois de o teclado abrir e fechar na
@@ -3668,6 +3688,9 @@ export default function EntradaScreen({ navigation, route }) {
         ) : null}
       </View>
 
+      {/* Precí no celular: faixa no fluxo, acima do rodapé (não cobre botão nem campo). */}
+      {comPreci ? <PreciCompanheira onde="base" {...propsPreci} /> : null}
+
       {/* A09: digitando outro ingrediente, a pergunta "Parece com a sua receita?" sai e sobra espaço para a lista. */}
       {tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null) ? (
         <View style={[s.rodape, { paddingBottom: tecladoCobreTela ? 10 : Math.max(16, insets.bottom + 8) }]}>
@@ -3686,6 +3709,9 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
         </View>
       ) : null}
+
+      {/* Precí no computador largo: na sobra ao lado do formulário. */}
+      {comPreci ? <PreciCompanheira onde="lado" {...propsPreci} topo={insets.top + 150} /> : null}
 
       {ehResultado && !festaFechada ? <Comemoracao key={resultado?.produtoId || 'festa'} queda={0.28} onFim={() => setFestaFechada(true)} /> : null}
       {passo === 'receitaPronta' ? <Comemoracao key="receita" pecas={30} /> : null}

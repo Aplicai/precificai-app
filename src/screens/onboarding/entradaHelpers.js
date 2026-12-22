@@ -47,6 +47,9 @@ const FASE_DO_PASSO = {
   resultado: 'vendas',
 };
 
+/** Todos os passos da Entrada (falas da Precí: __tests__/preci.test.mjs). */
+export const PASSOS_ENTRADA = Object.keys(FASE_DO_PASSO);
+
 /** Fases antigas (5) gravadas no progresso → passo onde retomar. */
 const PASSO_DA_FASE_ANTIGA = { salario: 'salario', contas: 'aluguel', vendas: 'faturamento', lucro: 'perdas' };
 
