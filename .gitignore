@@ -60,3 +60,11 @@ yarn-error.*
 /logo-test.html
 supabase/.temp/
 .env*
+
+# video production (local tooling and renders)
+video/.venv*/
+video/**/node_modules/
+video/**/out/
+video/**/voz/referencia/
+video/backup-conta-teste/
+video/voz-uso.csv

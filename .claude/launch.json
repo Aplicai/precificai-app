@@ -4,52 +4,168 @@
     {
       "name": "precifica-dev",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8084", "--clear"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8084",
+        "--clear"
+      ],
       "port": 8084
+    },
+    {
+      "name": "e2e-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8083"
+      ],
+      "port": 8083
     },
     {
       "name": "expo-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8081", "--clear"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081",
+        "--clear"
+      ],
       "port": 8081,
       "cwd": "PrecificaApp"
     },
     {
       "name": "expo-dev",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--port", "8081"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--port",
+        "8081"
+      ],
       "port": 8081
     },
     {
       "name": "landing-page",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["serve", "../../Landing Page", "-l", "3000"],
+      "runtimeArgs": [
+        "serve",
+        "../../Landing Page",
+        "-l",
+        "3000"
+      ],
       "port": 3000
     },
     {
       "name": "landing-site",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["serve", "/Users/erick/Documents/precificai-site", "-l", "4599"],
+      "runtimeArgs": [
+        "serve",
+        "/Users/erick/Documents/precificai-site",
+        "-l",
+        "4599"
+      ],
       "port": 4599
+    },
+    {
+      "name": "wt-native-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /private/tmp/claude-501/s/124618717735/scratchpad/wt-native && EXPO_OFFLINE=1 CI=1 npx expo start --web --port 8084"
+      ],
+      "port": 8084,
+      "autoPort": false
+    },
+    {
+      "name": "wt-bisect-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /private/tmp/claude-501/s/124618717735/scratchpad/wt-bisect && EXPO_OFFLINE=1 CI=1 npx expo start --web --port 8095"
+      ],
+      "port": 8095,
+      "autoPort": false
+    },
+    {
+      "name": "store-public",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /private/tmp/claude-501/s/124618717735/scratchpad/wt-store/public && python3 -m http.server 4620"
+      ],
+      "port": 4620,
+      "autoPort": false
+    },
+    {
+      "name": "landing-scratch",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /private/tmp/claude-501/s/124618717735/scratchpad/landing && python3 -m http.server 4598"
+      ],
+      "port": 4598
     },
     {
       "name": "bcg-preview",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["serve", "/tmp/bcg-preview", "-l", "4601"],
+      "runtimeArgs": [
+        "serve",
+        "/tmp/bcg-preview",
+        "-l",
+        "4601"
+      ],
       "port": 4601
     },
     {
       "name": "dist-runtime-test",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["serve", "/tmp/dist-verified", "-l", "4602", "-s"],
+      "runtimeArgs": [
+        "serve",
+        "/tmp/dist-verified",
+        "-l",
+        "4602",
+        "-s"
+      ],
       "port": 4602
     },
     {
       "name": "dist-prod",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["serve", "dist", "-l", "4173", "-s"],
+      "runtimeArgs": [
+        "serve",
+        "dist",
+        "-l",
+        "4173",
+        "-s"
+      ],
       "port": 4173,
       "cwd": "."
+    },
+    {
+      "name": "pa2-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd ../PrecificaApp-pa2 && npx expo start --web --port 8084 --clear"
+      ],
+      "port": 8084
+    },
+    {
+      "name": "wt-ux-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /private/tmp/claude-501/s/124618717735/scratchpad/wt-ux && EXPO_OFFLINE=1 CI=1 npx expo start --web --port 8084"
+      ],
+      "port": 8084,
+      "autoPort": false
     }
   ]
 }
