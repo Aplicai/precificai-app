@@ -95,10 +95,10 @@ test('fala com "você", nunca "tu"/"vocês"/"senhor"', () => {
   }
 });
 
-test('"TÔ FRACO!" só no título do balão de alerta, nunca dentro de uma fala', () => {
-  assert.equal(F.TITULO_FRACO, 'TÔ FRACO!');
+test('"Opa, prejuízo!" só no título do balão de alerta; o antigo "TÔ FRACO!" não volta', () => {
+  assert.equal(F.TITULO_FRACO, 'Opa, prejuízo!');
   for (const [chave, lista] of todas()) {
-    for (const t of lista) assert.ok(!/t[oô] fraco/i.test(t), `${chave}: "${t}"`);
+    for (const t of lista) assert.ok(!/t[oô] fraco|opa, preju/i.test(t), `${chave}: "${t}"`);
   }
 });
 

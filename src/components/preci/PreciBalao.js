@@ -16,9 +16,9 @@ export const BALAO = { fundo: '#FBF3DE', borda: '#EBDDB4' };
  * @param {{ texto: string, onPress: () => void }} [props.botao]
  * @param {() => void} [props.onMinimizar] mostra o botão de minimizar (seta para baixo)
  * @param {boolean} [props.anunciar] lê de novo quando o texto muda (companheira)
- * @param {string} [props.titulo] linha forte acima do texto (o "TÔ FRACO!")
+ * @param {string} [props.titulo] linha forte acima do texto (o "Opa, prejuízo!")
  * @param {'normal'|'alerta'} [props.tom='normal'] alerta = borda e título em
- *   vermelho. Só o TÔ FRACO! usa (vermelho no app = prejuízo).
+ *   vermelho. Só o "Opa, prejuízo!" usa (vermelho no app = prejuízo).
  * @param {() => void} [props.onFechar] mostra o X (fecha o aviso)
  */
 export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, onFechar, anunciar = false, compacto = false, titulo, tom = 'normal', style }) {

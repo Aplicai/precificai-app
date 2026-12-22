@@ -31,7 +31,7 @@ Recusado: trocar as cores (crista e bico coral, papo amarelo).
 - Nada no pescoço: só do ponto em que o corpo abre para baixo.
 - Folga da borda: nenhuma pinta vaza nem encosta no contorno, em nenhuma pose ou vista.
 - Nenhuma encostada no brilho verde-claro nem nas asinhas.
-- Nenhuma pintinha solta lá embaixo perto dos pés, nem voando fora do corpo (nem no TÔ FRACO!).
+- Nenhuma pintinha solta lá embaixo perto dos pés, nem voando fora do corpo (nem no "Opa, prejuízo!").
 
 ## Arquivos
 - Gerador: `cabaca.py` (`python3 cabaca.py` = acento; `python3 cabaca.py bolinhas`).
@@ -44,7 +44,7 @@ Recusado: trocar as cores (crista e bico coral, papo amarelo).
 | `preci-frente-falando` | falando (balão da companheira) |
 | `preci-frente-pensa` | pensando (passo de conta, dúvida) |
 | `preci-frente-feliz` | comemorando (preço certo, missão concluída) |
-| `preci-frente-fraco` | TÔ FRACO! (só fase B) |
+| `preci-frente-fraco` | "Opa, prejuízo!" (só fase B) |
 | `preci-tres-quartos` | companheira no canto, virada para o conteúdo |
 | `preci-lado`, `preci-lado-falando` | vídeos e anúncios |
 

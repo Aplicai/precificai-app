@@ -94,7 +94,7 @@ export async function salvarMinimizada(storage, valor) {
   } catch (_) { /* fica só nesta sessão */ }
 }
 
-// ── Fase B: "TÔ FRACO!" (produto no prejuízo) ──────────────────────────
+// ── Fase B: "Opa, prejuízo!" (produto no prejuízo) ──────────────────────────
 // .specs/plans/preci-interacoes.md. No máximo 1 vez por sessão do app (o
 // flag é do módulo: volta a valer quando o app abre de novo). Só na lista de
 // Produtos, sem a pessoa no meio de uma tarefa.
@@ -131,7 +131,7 @@ export function produtoMaisFraco(produtos) {
 }
 
 /**
- * Mostra o TÔ FRACO! agora? Devolve o produto ({ id, nome, lucro }) ou null.
+ * Mostra o "Opa, prejuízo!" agora? Devolve o produto ({ id, nome, lucro }) ou null.
  * Nunca: já mostrou nesta sessão, carregando, erro de carga ou lista do cache
  * (sem conexão: erro técnico), selecionando em massa, buscando ou filtrando
  * (a pessoa está no meio de uma tarefa), ou conta só leitura.

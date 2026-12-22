@@ -1,5 +1,5 @@
 /**
- * PreciToFraco: o alerta "TÔ FRACO!" da fase B (comadre que reage).
+ * PreciToFraco: o alerta "Opa, prejuízo!" da fase B (comadre que reage).
  * .specs/plans/preci-interacoes.md e .specs/plans/mascote-preci.design.md
  *
  * Um produto no prejuízo: a Precí na pose 'fraco' e o balão com borda e

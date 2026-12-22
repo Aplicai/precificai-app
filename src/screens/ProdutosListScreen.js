@@ -194,7 +194,7 @@ export default function ProdutosListScreen({ navigation, route }) {
     setShowCreateModal(true);
   }
   function abrirEdicao(id) { setEditingId(id); setShowCreateModal(true); }
-  // Fase B da Precí (.specs/plans/preci-interacoes.md): "TÔ FRACO!" no produto
+  // Fase B da Precí (.specs/plans/preci-interacoes.md): "Opa, prejuízo!" no produto
   // que mais perde por venda. 1 vez por sessão do app, só com a lista pronta
   // (sem erro/cache, sem busca, filtro ou seleção em massa). Some ao sair da tela.
   const [toFraco, setToFraco] = useState(null);
@@ -1041,7 +1041,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   );
 
   const visibleItems = visibleSections.flatMap((s) => s.data);
-  // TÔ FRACO!: some se o preço já foi acertado (a lista recarregou sem prejuízo).
+  // "Opa, prejuízo!": some se o preço já foi acertado (a lista recarregou sem prejuízo).
   const itemFraco = toFraco ? sections.flatMap((sec) => sec.data || []).find((x) => x.id === toFraco.id) : null;
   const alertaFraco = itemFraco && produtoNoPrejuizo(itemFraco) && !bulk.active ? (
     <PreciToFraco

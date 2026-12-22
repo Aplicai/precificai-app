@@ -161,9 +161,9 @@ def frente(pose='comadre', dark=False, size=320):
         e = 'susto'; b = 'aberto'; wings = wing('d', 'cima') + wing('e', 'cima'); dy = -8
         ex = (
               f'<path d="M96 16 l-8 -10 M120 4 v-12 M146 16 l8 -10" stroke="{FR}" stroke-width="3.5" stroke-linecap="round"/>'
-              f'<g transform="translate(150 -24) rotate(5)"><rect x="0" y="0" width="128" height="40" rx="14" fill="#fff" '
-              f'stroke="{FR}" stroke-width="3"/><text x="64" y="27" font-family="DM Sans, sans-serif" font-weight="800" '
-              f'font-size="19" fill="{FR}" text-anchor="middle">TÔ FRACO!</text></g>')
+              f'<g transform="translate(138 -28) rotate(3)"><rect x="0" y="0" width="136" height="32" rx="12" fill="#fff" '
+              f'stroke="{FR}" stroke-width="3"/><text x="68" y="21.5" font-family="DM Sans, sans-serif" font-weight="800" '
+              f'font-size="15" fill="{FR}" text-anchor="middle">OPA, PREJUÍZO!</text></g>')
     elif pose == 'feliz':
         e = 'feliz'; wings = wing('e', 'baixa') + wing('d', 'tag')
         ex = (f'<ellipse cx="98" cy="84" rx="7" ry="4" fill="{RED}" opacity=".4"/>'
@@ -238,7 +238,7 @@ if __name__ == '__main__':
         return (f'<div style="background:{bg};border-radius:14px;padding:20px;display:flex;flex-direction:column;'
                 f'align-items:center;gap:8px"><div style="height:330px;display:flex;align-items:center">{svg_}</div>'
                 f'<p style="margin:0;font:600 15px DM Sans,sans-serif;color:{fg}">{label}</p></div>')
-    poses=[('comadre','Comadre'),('acena','Oi! (acenando)'),('falando','Falando'),('pensa','Pensando'),('fraco','TÔ FRACO!'),('feliz','Preço certo')]
+    poses=[('comadre','Comadre'),('acena','Oi! (acenando)'),('falando','Falando'),('pensa','Pensando'),('fraco','Opa, prejuízo!'),('feliz','Preço certo')]
     out=''
     for bg,dark,fg in (('#fff',False,INK),('#000',True,'#fff')):
         out+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">'+''.join(cell(frente(p,dark,330),bg,l,fg) for p,l in poses)+'</div>'

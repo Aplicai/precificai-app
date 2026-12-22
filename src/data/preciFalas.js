@@ -6,12 +6,12 @@
  * passos de src/screens/onboarding/entradaHelpers.js), `entrada.<fase>.geral`
  * (passo sem fala própria), `jornada.<missao>`, `trilha.<parada>` (trilha da Home,
  * .specs/plans/trilha-home.design.md), `vazio.<tela>`, `comemora.*`,
- * `fraco.*` (fase B: o alerta TÔ FRACO!, com {produto}) e `lembrete.*`
+ * `fraco.*` (fase B: o alerta "Opa, prejuízo!", com {produto}) e `lembrete.*`
  * (fase B: avisos na voz dela, com {qtd}). 2 ou 3 variações cada.
  *
  * Voz: comadre do ramo, "você", frases curtas, sem travessão, sem jargão
  * (nunca CMV, markup, margem). Se tiver escândalo, é contra o preço, nunca
- * contra a pessoa. O "TÔ FRACO!" é o título do balão de alerta (TITULO_FRACO),
+ * contra a pessoa. O "Opa, prejuízo!" é o título do balão de alerta (TITULO_FRACO),
  * nunca vai dentro de uma fala.
  * Regras conferidas em __tests__/preci.test.mjs.
  */
@@ -20,7 +20,7 @@
 export const MAX_BALAO = 96;
 
 /** Título do balão de alerta (fase B). Vermelho só nele. */
-export const TITULO_FRACO = 'TÔ FRACO!';
+export const TITULO_FRACO = 'Opa, prejuízo!';
 
 /** Nome de produto mais longo que isso vai cortado com "…" na fala. */
 export const NOME_MAX_FALA = 28;
@@ -344,11 +344,11 @@ export const FALAS = {
     'Com um produto com preço, você testa mudanças antes de mexer de verdade.',
   ],
 
-  // ── Fase B: TÔ FRACO! (produto no prejuízo) ──────────────────────────
+  // ── Fase B: "Opa, prejuízo!" (produto no prejuízo) ──────────────────────────
   // O alvo é o preço, nunca a pessoa. {produto} = nome (até NOME_MAX_FALA).
   'fraco.produto': [
     'Com esse preço, {produto} tá te custando dinheiro. Bora acertar?',
-    'Cada venda de {produto} sai do seu bolso. Esse preço tá fraco!',
+    'Cada venda de {produto} sai do seu bolso. Esse preço tá baixo!',
     'O preço de {produto} não paga o que custa. Vamos subir?',
   ],
 

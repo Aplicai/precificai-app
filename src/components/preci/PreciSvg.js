@@ -5,8 +5,8 @@
  * Formas, cores e pintas: docs/marketing/mascote/cabaca.py (crista de acento)
  * e os SVGs de cabaca-svg/ (regras em PRECI-CABACA.md). Pose do app → SVG:
  * parada = comadre, acenando = acena, falando = falando, pensando = pensa,
- * comemorando = feliz, fraco = fraco (TÔ FRACO!), pulando = comadre com pulinho.
- * As plaquinhas com texto dos SVGs (R$?, R$ 1,49, TÔ FRACO!) ficam de fora:
+ * comemorando = feliz, fraco = fraco ("Opa, prejuízo!"), pulando = comadre com pulinho.
+ * As plaquinhas com texto dos SVGs (R$?, R$ 1,49, "Opa, prejuízo!") ficam de fora:
  * no app a fala vai no balão ao lado (e a Precí pode estar espelhada).
  *
  * Cada parte que mexe é uma camada (Svg do mesmo viewBox) dentro de um
@@ -347,7 +347,7 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
     const balancaCrista = () => withRepeat(withSequence(
       withTiming(-12, { duration: 140 }), withTiming(9, { duration: 160 }), withTiming(0, { duration: 120 }),
     ), 2, false);
-    // Asinhas agitadas, rapidinho (TÔ FRACO!).
+    // Asinhas agitadas, rapidinho ("Opa, prejuízo!").
     const agita = () => withSequence(
       withRepeat(withSequence(withTiming(-12, { duration: 80 }), withTiming(6, { duration: 80 })), 5, false),
       withTiming(0, { duration: 100 }),

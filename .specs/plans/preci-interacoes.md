@@ -1,7 +1,7 @@
 # Precí no app: inventário das interações (22/12/2026, versão da Play Store)
 
 Base: `mascote-preci.design.md`, `preci-no-app.design.md`, `trilha-home.design.md`.
-Regras de presença: dentro do conteúdo (nunca cobre botão nem campo); decorativa para o leitor de tela (lê só o balão); "reduzir movimento" = parada e sem confete; fora de pagamento/assinatura e de erro técnico; vermelho só no balão do TÔ FRACO!.
+Regras de presença: dentro do conteúdo (nunca cobre botão nem campo); decorativa para o leitor de tela (lê só o balão); "reduzir movimento" = parada e sem confete; fora de pagamento/assinatura e de erro técnico; vermelho só no balão do "Opa, prejuízo!".
 
 ## Onde ela aparece
 
@@ -16,7 +16,7 @@ Regras de presença: dentro do conteúdo (nunca cobre botão nem campo); decorat
 | Home, mês em dia | no mapa | parada | `trilha.em_dia` | já existia |
 | 2º e 3º preço (ComemoracaoProduto) | comemoração em tela cheia + confete | comemorando (parada se o produto ficou no prejuízo) | (textos próprios da tela) | **novo: a Precí no lugar do selo** |
 | Jornada (cartão de missão) | inline | acenando / comemorando + confete | `jornada.<missao>` | existe no código, mas a Home usa só `Jornada linhas soFila` (a trilha substituiu). Confete agora respeita "reduzir movimento" |
-| Produtos, produto no prejuízo | **alerta TÔ FRACO!** (cabeçalho da lista) | fraco | `fraco.produto` + título `TITULO_FRACO` | **novo (fase B)** |
+| Produtos, produto no prejuízo | **alerta "Opa, prejuízo!"** (cabeçalho da lista) | fraco | `fraco.produto` + título `TITULO_FRACO` | **novo (fase B)** |
 | Ingredientes, preços faltando/estimados | lembrete inline (antes faixa amarela) | falando (parada) | `lembrete.precos` | **novo (fase B)** |
 
 ## Telas vazias (EmptyState `comPreci`)
@@ -42,12 +42,12 @@ Regras de presença: dentro do conteúdo (nunca cobre botão nem campo); decorat
 - Estados vazios compactos dentro de modais (itens do produto, combo vazio, item de delivery): pouco espaço e a pessoa está no meio do cadastro.
 - Paywall, assinatura, plano vencendo, checkout: telas de pagamento.
 
-## TÔ FRACO! (fase B)
+## "Opa, prejuízo!" (fase B)
 
 - **Regra** (`toFracoAgora` em `src/components/preci/regras.js`): produto com receita, com preço e lucro por venda abaixo de -R$ 0,005 (o mesmo da linha vermelha "Prejuízo de" da lista); mostra o que mais perde. Nunca: já mostrou nesta sessão (flag do módulo), carregando, erro de carga, lista do cache (sem conexão), seleção em massa, busca, filtro, conta só leitura.
 - **Onde: lista de Produtos** (cabeçalho rolável, acima dos itens). Por quê lá e não na Home: a Home já tem a Precí guiando a trilha (duas Precís na mesma tela e o alerta brigaria com a parada da vez); em Produtos a pessoa está olhando os preços, sem tarefa aberta, e o produto em vermelho aparece logo abaixo.
 - **Botão único**: "Acertar o preço" abre o produto (celular: ficha; computador: edição). X fecha. Some ao sair da tela ou quando o preço deixa de dar prejuízo.
-- **Vermelho**: borda e título "TÔ FRACO!" do balão (`tom="alerta"`, só usado em `PreciToFraco`, conferido em teste).
+- **Vermelho**: borda e título "Opa, prejuízo!" do balão (`tom="alerta"`, só usado em `PreciToFraco`, conferido em teste).
 
 ## Lembrete de atualizar preços (fase B)
 
