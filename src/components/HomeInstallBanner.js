@@ -21,7 +21,8 @@
  * Toda a lógica de prompt/estado vive em `src/utils/pwaInstall.js`.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Platform, Modal, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, Modal, ScrollView, Linking } from 'react-native';
+import { URL_APP_GOOGLE_PLAY } from '../utils/lojaRegras';
 import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -97,7 +98,14 @@ export default function HomeInstallBanner() {
     setDismissed(true);
   };
 
+  // Android no navegador: o app de verdade está no Google Play.
+  const noAndroid = isMobile && platform === 'android';
+
   const handleInstall = async () => {
+    if (noAndroid) {
+      Linking.openURL(URL_APP_GOOGLE_PLAY).catch(() => {});
+      return;
+    }
     const outcome = await promptInstall();
     if (outcome === 'accepted') {
       setInstalled(true);
@@ -106,7 +114,9 @@ export default function HomeInstallBanner() {
     if (outcome === 'unavailable') setShowHowTo(true);
   };
 
-  const ctaLabel = installable
+  const ctaLabel = noAndroid
+    ? 'Baixar no Google Play'
+    : installable
     ? 'Instalar agora'
     : 'Ver como instalar';
 
@@ -121,7 +131,7 @@ export default function HomeInstallBanner() {
             {isNewUser && (
               <Text style={styles.eyebrow}>Bem-vindo ao Precificaí</Text>
             )}
-            <Text style={styles.title}>{isMobile ? 'Use no celular como app' : 'Instale como app no computador'}</Text>
+            <Text style={styles.title}>{noAndroid ? 'Tem app para Android' : isMobile ? 'Use no celular como app' : 'Instale como app no computador'}</Text>
           </View>
           <TouchableOpacity
             onPress={handleDismiss}
@@ -135,7 +145,9 @@ export default function HomeInstallBanner() {
         </View>
 
         <Text style={styles.desc}>
-          {isMobile
+          {noAndroid
+            ? 'Baixe o Precificaí no Google Play e entre com a mesma conta. Seus dados continuam lá.'
+            : isMobile
             ? 'Abre mais rápido, em tela cheia e sem precisar do navegador.'
             : 'Fica na sua barra de tarefas e abre em janela própria, sem abas.'}
         </Text>

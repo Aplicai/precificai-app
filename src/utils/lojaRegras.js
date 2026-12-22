@@ -97,6 +97,9 @@ export function erroAoCarregarPlanos(e) {
   return 'A assinatura funciona no app baixado da Play Store. Se você instalou por lá, confira a internet e tente de novo.';
 }
 
+/** Página do app no Google Play (Android). iPhone: ainda não tem app. */
+export const URL_APP_GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.precificaiapp.app';
+
 /** Link da Play Store para a pessoa ver ou cancelar a assinatura. */
 export function urlAssinaturasPlay(pacoteApp, produto = 'pro') {
   const base = 'https://play.google.com/store/account/subscriptions';

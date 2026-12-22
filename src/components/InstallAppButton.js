@@ -18,7 +18,8 @@
  * Toda a lógica de prompt/estado vive em `src/utils/pwaInstall.js`.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, Platform, Linking } from 'react-native';
+import { URL_APP_GOOGLE_PLAY } from '../utils/lojaRegras';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { canInstall, isInstalled, promptInstall, subscribe, detectPlatform } from '../utils/pwaInstall';
@@ -65,12 +66,25 @@ export default function InstallAppButton() {
             <Text style={styles.desc}>
               {installed
                 ? 'Você está usando o Precificaí instalado.'
-                : 'Instale o Precificaí na tela inicial ou área de trabalho.'}
+                : platform === 'android'
+                  ? 'O app para Android está no Google Play. Entre com a mesma conta.'
+                  : 'Instale o Precificaí na tela inicial ou área de trabalho.'}
             </Text>
           </View>
         </View>
 
-        {installed ? (
+        {platform === 'android' && !installed ? (
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => Linking.openURL(URL_APP_GOOGLE_PLAY).catch(() => {})}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Baixar no Google Play"
+          >
+            <Icon name="download" size={16} color="#fff" style={{ marginRight: 8 }} />
+            <Text style={styles.primaryBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Baixar no Google Play</Text>
+          </TouchableOpacity>
+        ) : installed ? (
           <>
             <View style={styles.installedBox}>
               <Icon name="check-circle" size={16} color={colors.success} style={{ marginRight: 6 }} />
