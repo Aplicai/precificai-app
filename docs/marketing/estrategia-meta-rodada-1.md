@@ -142,3 +142,34 @@ left join subscriptions s on s.user_id = p.user_id
 group by 1
 order by contas desc;
 ```
+
+## 8. Estrutura final decidida (14/10/2026)
+
+Orçamento total R$ 566,99 em 10 dias (orçamento total da campanha, com datas fixas). Com vídeos de confeitaria prontos (11 a 16), a estrutura virou:
+
+- 1 campanha, orçamento TOTAL da campanha R$ 566,99 de 15/10 a 25/10, otimizando `CompleteRegistration`.
+- Conjunto "Lanches e delivery": anúncios 02, 03, 04, 07, 08, 09, 10.
+- Conjunto "Confeitaria": anúncios 11 a 16.
+- Mesmo público fechado nos dois, com exclusão de cadastrados e compradores.
+- Gasto mínimo de R$ 200 por conjunto no período, para os dois nichos receberem teste mesmo se o Meta preferir um cedo.
+
+Por que 2 e não 13 conjuntos: com R$ 57/dia, cada conjunto extra divide a verba e nenhum aprende. Separar por nicho garante que confeitaria não fique sem entrega só porque os vídeos de lanche ganharam as primeiras horas. Dentro de cada conjunto, o Meta escolhe o melhor vídeo.
+
+## 9. Resultados da rodada 1 (fechamento 25/10/2026)
+
+Período 14/10 14:40 a 24/10. Detalhe completo em `acompanhamento-r1.md` (seção "FECHAMENTO DA RODADA 1").
+
+| | Gasto | Cadastros | Custo/cad. | CTR link | CPM | Freq. |
+|---|---|---|---|---|---|---|
+| Campanha | R$ 500,75 de R$ 566,99 | 178 | R$ 2,81 | 3,10% | R$ 17,06 | 1,53 |
+| Confeitaria | R$ 312,28 | 108 | R$ 2,89 | 3,16% | R$ 16,60 | 1,57 |
+| Lanches e delivery | R$ 188,47 | 70 | R$ 2,69 | 3,00% | R$ 17,88 | 1,43 |
+
+- A campanha parou no fim de 23/10 por saldo pré-pago zerado (R$ 66,24 não gastos); Lanches ficou abaixo do mínimo de R$ 200.
+- Pixel no período: CompleteRegistration 272 (178 atribuídos), PrimeiroPreco 60, **Ativacao 9, InitiateCheckout 0, Purchase 0**. Custo por ativação ≈ R$ 56 (teto); custo por assinante indefinido (sem venda).
+- **Veredito por nicho:** os dois aprovados em custo por cadastro (9× abaixo do teto de R$ 25). Confeitaria é o nicho de volume (62% da verba, mesmo custo); Lanches converte melhor por clique (22% contra 18%) e custa 7% menos, mas precisa de verba mínima garantida. A diferença real só aparece no custo por assinante, que ainda não existe.
+- **Criativos:** curiosidade/quiz venceu (07, 17, 18: R$ 2,49) e o 11 ("quanto cobrar no bolo") é o campeão de volume (74 cadastros, R$ 2,58). Perderam: kit (14, R$ 8,94), cento (13, R$ 3,45, retém mas não clica) e o formato filmado na mão (20/21, retenção 26%/14%). Nove vídeos não receberam verba (< R$ 4): com R$ 30/dia por conjunto, mais de 4 anúncios não testa nada.
+- **Evolução do evento (seção 5):** continua na fase 1 (`CompleteRegistration`). Ativacao está em ≈ 6/semana, longe dos ~30. PrimeiroPreco (≈ 42/semana) é o próximo candidato a observar na R2.
+- **Remarketing (seção 4, campanha B):** o público "vídeo 50%" já tem tamanho para o B1 com verba pequena (R$ 10/dia). O B2 (cadastrou e não comprou, 272 pessoas) fica na régua de e-mail.
+- **Rodada 2 proposta:** manter 11, 07, 17, 18 (+ 04 como terceiro de Lanches); produzir 3 quizzes (bolo, hambúrguer/pizza, "chocolate subiu"); R$ 980 em 14 dias (Confeitaria 50%, Lanches 35%, remarketing 15%, mínimo R$ 300 por conjunto) ou R$ 560 enxuta se a ativação do produto não melhorar antes; recarregar saldo pré-pago e resolver a verificação da conta; criar os públicos e excluir cadastrados/compradores desde o dia 1; corrigir `value/currency`, correspondência avançada e domínio no pixel.
+- **Lição principal:** o gargalo não é a mídia (R$ 2,81 por cadastro), é o pós-cadastro: 272 cadastros → 60 primeiro preço → 9 ativações → 0 checkout. Escalar verba antes de arrumar isso só encarece o assinante.
