@@ -168,7 +168,7 @@ def frente(pose='comadre', dark=False, size=320):
         e = 'feliz'; wings = wing('e', 'baixa') + wing('d', 'tag')
         ex = (f'<ellipse cx="98" cy="84" rx="7" ry="4" fill="{RED}" opacity=".4"/>'
               f'<ellipse cx="142" cy="84" rx="7" ry="4" fill="{RED}" opacity=".4"/>'
-              f'<g transform="translate(214 130) rotate(-10)"><path d="M10 0 h52 a7 7 0 0 1 7 7 v26 a7 7 0 0 1 -7 7 h-52 '
+              f'<g transform="translate(200 132) rotate(-10)"><path d="M10 0 h52 a7 7 0 0 1 7 7 v26 a7 7 0 0 1 -7 7 h-52 '
               f'l-14 -20 Z" fill="{C}" stroke="#003833" stroke-width="3" stroke-linejoin="round"/>'
               f'<circle cx="8" cy="20" r="3" fill="#003833"/><text x="38" y="26" font-family="DM Sans, sans-serif" '
               f'font-weight="800" font-size="13" fill="#2E7D32" text-anchor="middle">R$ 1,49</text></g>'
