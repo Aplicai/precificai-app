@@ -35,6 +35,7 @@ import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
+import useAvatar from '../hooks/useAvatar';
 import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
 import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
@@ -108,6 +109,10 @@ const inicioStyles = StyleSheet.create({
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth() || {};
+  // Foto do Perfil no topo (store compartilhado com PerfilScreen).
+  const avatarUri = useAvatar(user?.id);
+  // URI que falhou ao carregar (arquivo apagado etc.) → mostra a inicial.
+  const [avatarFalhou, setAvatarFalhou] = useState(null);
   const { isDesktop, isMobile, width } = useResponsiveLayout();
   // Quem não respondeu o aviso de cookies no cadastro vê de novo aqui (some ao
   // responder). No celular fica acima da barra de abas.
@@ -1077,13 +1082,21 @@ export default function HomeScreen({ navigation }) {
   // discreto em cima. O número de lucro saiu da faixa verde e virou um cartão
   // branco menor logo abaixo. Aparece já no 1º quadro, com ou sem dados.
   const inicialNegocio = (nomeNegocio || '').trim().charAt(0).toUpperCase();
+  const mostrarFoto = !!avatarUri && avatarFalhou !== avatarUri;
   const topo = !isDesktop ? (
     <View style={[topoStyles.topo, { paddingTop: insets.top + 12 }]}>
       <StatusBarDaTela />
       <Image source={require('../../assets/images/logo-header-green.png')} style={topoStyles.logo} resizeMode="contain" accessibilityLabel="Precificaí" />
       <View style={topoStyles.linha}>
         <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={topoStyles.avatar} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
-          {inicialNegocio
+          {mostrarFoto ? (
+            <Image
+              source={{ uri: avatarUri }}
+              style={topoStyles.avatarFoto}
+              onError={() => setAvatarFalhou(avatarUri)}
+              accessibilityIgnoresInvertColors
+            />
+          ) : inicialNegocio
             ? <Text style={topoStyles.avatarLetra}>{inicialNegocio}</Text>
             : <Icon name="user" size={18} color={colors.primary} duotone={false} />}
         </TouchableOpacity>
@@ -1232,7 +1245,7 @@ export default function HomeScreen({ navigation }) {
       {/* Setup progress banner */}
       {/* Só depois da Jornada: enquanto ela estiver na tela, é a única lista de passos. */}
       {emSetup && setupStatus && dadosOk && setupLiberado && !financeiroNaFrente && (
-        <TouchableOpacity style={styles.setupBanner} activeOpacity={0.7} onPress={() => nav('Onboarding')}>
+        <TouchableOpacity style={styles.setupBanner} activeOpacity={0.7} onPress={() => nav(setupStatus.proximaEtapa?.key === 'financeiro' ? 'Financeiro' : 'Onboarding')}>
           <View style={styles.setupBannerTop}>
             <View style={styles.setupBannerLeft}>
               <View style={styles.setupIconCircle}>
@@ -1483,8 +1496,10 @@ const topoStyles = StyleSheet.create({
   // Logo discreto: pequeno, em cima, longe do avatar (não parece a foto dela).
   logo: { width: 80, height: 19, marginBottom: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarLetra: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.primary },
+  // Foto do Perfil dentro do círculo (36×36); se não carregar, volta a inicial.
+  avatarFoto: { width: 36, height: 36, borderRadius: 18 },
   ola: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },
   nome: { fontSize: compact.screenTitle - 2, lineHeight: 23, fontFamily: fontFamily.bold, color: colors.text },
 });

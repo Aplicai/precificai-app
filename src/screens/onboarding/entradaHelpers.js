@@ -11,6 +11,7 @@
 
 import { SALARIO_MINIMO_VIGENTE } from '../../config/financeiro';
 import { calcLucroPorVenda } from '../../utils/breakeven';
+import { parseMoneyBR } from '../../utils/calculations';
 import { normTexto } from '../../utils/montarReceita';
 
 /**
@@ -85,7 +86,9 @@ export function numeroDaFase(chave) {
  */
 export function passosDoFluxo(estado, modo) {
   const ui = estado?._ui || {};
-  const receita = ['pedido', ui.semReceita ? 'custo' : 'receita', 'rende', 'precos'];
+  // 22/12/2026: o rendimento fica no topo da tela da receita (receitaComRende);
+  // a tela própria 'rende' só para quem digita o custo da receita inteira.
+  const receita = ui.semReceita ? ['pedido', 'custo', 'rende', 'precos'] : ['pedido', 'receita', 'precos'];
   if (modo === 'proximo') return [...receita, 'resultado'];
   const custos = ['salario', 'local'];
   if (estado?.local !== 'casa') custos.push('aluguel');
@@ -1019,6 +1022,8 @@ export function retomada(entrada) {
   const validos = passosDoFluxo(e, 'completo');
   // Imposto de empresa agora fica na mesma tela do MEI.
   if (passo === 'imposto') passo = 'mei';
+  // Parou na tela antiga do rendimento: ele agora está na tela da receita.
+  if (passo === 'rende' && !validos.includes('rende')) passo = 'receita';
   if (!validos.includes(passo) || passo === 'resultado') {
     let fase = entrada.fase;
     if (typeof fase === 'number') fase = FASES_ENTRADA[fase - 1]?.chave;
@@ -1050,6 +1055,7 @@ export function retomada(entrada) {
  */
 export function retomadaDoProduto(rascunho, modo = 'completo') {
   const r = retomada(rascunho);
+  // (o 'rende' antigo já vem como 'receita' de retomada, quando há receita montada)
   if (!r || r.passo === 'pedido' || r.passo === 'inicio') return null;
   if (!(r.estado?.receita?.ingredientes || []).length && !r.estado?._ui?.semReceita) return null;
   if (modo === 'proximo') {
@@ -1157,6 +1163,19 @@ export function avisoBloqueioDoTopo(pilha) {
 }
 
 // ── "Quanto você cobra hoje?" (resultado, rodada 3) ────────────────────
+
+/**
+ * Preço que fica gravado no produto ao sair do resultado (decisão do dono,
+ * 22/12/2026): o que a pessoa cobra hoje, quando ela digitou um valor válido;
+ * senão o preço calculado. O calculado continua na tela como recomendação.
+ * @returns {number|null} em reais, arredondado no centavo
+ */
+export function precoParaGravarNaEntrada({ digitado, calculado } = {}) {
+  const d = parseMoneyBR(digitado);
+  if (Number.isFinite(d) && d > 0) return Math.round(d * 100) / 100;
+  const c = Number(calculado);
+  return Number.isFinite(c) && c > 0 ? c : null;
+}
 
 /**
  * Lucro (ou prejuízo) cobrando `cobrado` por unidade, com a MESMA conta da

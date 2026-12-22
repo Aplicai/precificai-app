@@ -225,7 +225,10 @@ test('#7 nome do ingrediente na tabela: 2 linhas por palavra, sem hifenização'
   assert.equal(NOME_DUAS_LINHAS.ellipsizeMode, 'tail');
   const f = src('src/screens/ProdutoFormScreen.js');
   // Rodada 21: as mesmas props, com 3 linhas na fonte grande (propsNomeIngrediente).
-  assert.match(f, /<Text style=\{styles\.tableCell\} \{\.\.\.propsNome\}>\{ing\.mp_nome\}<\/Text>/);
+  // 22/12/2026: no modo empilhado (celular) somam-se as de NOME_EMPILHADO (propsNomeItem).
+  assert.match(f, /const propsNome = propsNomeIngrediente\(escalaFonte\);/);
+  assert.match(f, /const propsNomeItem = empilharItens \? \{ \.\.\.propsNome, \.\.\.NOME_EMPILHADO \} : propsNome;/);
+  assert.match(f, /<Text style=\{styles\.tableCell\} \{\.\.\.propsNomeItem\}>\{ing\.mp_nome\}<\/Text>/);
 });
 
 test('#8 aviso offline de Produtos curto e sem corte de linhas', () => {

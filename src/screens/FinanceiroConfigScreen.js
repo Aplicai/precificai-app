@@ -197,7 +197,15 @@ export default function FinanceiroConfigScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
-      return () => setConfirmDelete(null);
+      // Ao sair da tela (outra aba, voltar), o wizard antigo ("Passo X de 4")
+      // não pode ficar montado: o banner global/Home reabriam o Financeiro
+      // ainda no modo passo a passo. Volta sempre para o formulário completo.
+      return () => {
+        setConfirmDelete(null);
+        setWizardMode(null);
+        setWizardTentativa(null);
+        setWizardErro('');
+      };
     }, [])
   );
 

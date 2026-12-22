@@ -267,7 +267,8 @@ test('#3 rascunho do produto: grava, volta igual (receita, 5 porções, item do 
   const r = J.rascunhoDoProduto(j, 42);
   assert.equal(r.deEntrada, false);
   const ret = retomadaDoProduto(r, 'completo');
-  assert.equal(ret.passo, 'rende');
+  // 22/12/2026: parou no rendimento antigo → a tela da receita (o rendimento está nela).
+  assert.equal(ret.passo, 'receita');
   assert.equal(ret.estado.receita.rende, 5);
   assert.equal(ret.estado.receita.ingredientes.length, 1);
   assert.equal(ret.estado._ui.itemCardapio.preco, 12, '"No cardápio: R$ 12,00" volta junto');
@@ -291,7 +292,7 @@ test('#3 rascunho sem receita montada começa de novo; modo próximo só nas tel
   assert.equal(retomadaDoProduto({ estado: vazio }), null);
   const nasContas = { ...estadoTcho(), _ui: { ...estadoTcho()._ui, passo: 'contas' } };
   assert.equal(retomadaDoProduto({ estado: nasContas }, 'proximo').passo, 'precos');
-  assert.equal(retomadaDoProduto({ estado: estadoTcho() }, 'proximo').passo, 'rende');
+  assert.equal(retomadaDoProduto({ estado: estadoTcho() }, 'proximo').passo, 'receita');
 });
 
 test('#3 para onde vai o progresso: rascunho só fora da 1ª entrada e com produto do cardápio', () => {

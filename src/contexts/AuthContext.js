@@ -62,6 +62,8 @@ async function limparDadosLocaisDaConta() {
   try { clearMemoryCaches.push((await import('../utils/nomeNegocioSessao')).limparNomeNegocioSessao); } catch {}
   try { clearMemoryCaches.push((await import('../components/Jornada')).descartarJornadaAntecipada); } catch {}
   try { clearMemoryCaches.push((await import('../utils/initialRoute')).reiniciarEntradaConferida); } catch {}
+  // Foto do Perfil em memória (Home/Perfil): a próxima conta não vê a da anterior.
+  try { clearMemoryCaches.push((await import('../hooks/useAvatar')).limparAvatarSessao); } catch {}
   try { storage = require('@react-native-async-storage/async-storage').default; } catch {}
   await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearMemoryCaches });
 }
