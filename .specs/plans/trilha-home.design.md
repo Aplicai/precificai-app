@@ -57,7 +57,7 @@ A Precí passa a ser a personagem do app. A fase A (guia até o 1º preço) já 
 - no **fechamento do mês**, ela abre o cartão do dia 1º.
 
 Próximas fases (fora do vc4):
-- **B, comadre que reage:** "TÔ FRACO!" no prejuízo (no máximo 1 vez por sessão, vermelho só nesse balão) e lembrete de atualizar preços.
+- **B, comadre que reage:** "Opa, prejuízo!" no prejuízo (no máximo 1 vez por sessão, vermelho só nesse balão) e lembrete de atualizar preços.
 - **B2:** e-mail do fechamento no dia 1º, pela régua `email-ciclo-vida`.
 - **C:** "Pergunte à Precí", com IA.
 
