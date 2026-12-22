@@ -1,0 +1,190 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../preci3d_lib/node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+
+const W = +(new URLSearchParams(location.search).get('s') || 1080);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, W);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+
+// --- cores da marca ---
+const COL = { green: 0x004d47, greenEdge: 0x1d716a, mint: 0xbfeee9, yellow: 0xe3b842, cream: 0xF6F5F1, ink: 0x1B2A27, coral: 0xe3704d };
+const vinyl = (c, extra = {}) => new THREE.MeshPhysicalMaterial({ color: c, emissive: c, emissiveIntensity: .22, roughness: .38, metalness: 0, clearcoat: .55, clearcoatRoughness: .25, ...extra });
+
+// mapeamento do desenho aprovado (SVG 270x270) para o mundo: cabeça (84,84) r27 -> (-0.95,1.85) r0.45
+const S = 0.45 / 27;
+const wx = sx => -0.95 + (sx - 84) * S;
+const wy = sy => 1.85 - (sy - 84) * S;
+
+const preci = new THREE.Group();
+scene.add(preci);
+
+// ---- corpo: elipsoide principal + peito que sobe até a cabeça ----
+const BODY = { cx: wx(162), cy: wy(163), a: 93 * S, b: 72 * S, c: 1.08 };
+function ellipsoid(cx, cy, a, b, c, mat) {
+  const g = new THREE.SphereGeometry(1, 96, 64);
+  const m = new THREE.Mesh(g, mat);
+  m.scale.set(a, b, c); m.position.set(cx, cy, 0);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+const green = vinyl(COL.green);
+preci.add(ellipsoid(BODY.cx, BODY.cy, BODY.a, BODY.b, BODY.c, green));
+const CHEST = { cx: wx(102), cy: wy(132), a: 0.4, b: 0.66, c: 0.5 };
+preci.add(ellipsoid(CHEST.cx, CHEST.cy, CHEST.a, CHEST.b, CHEST.c, green));
+
+// superfície do corpo (para apoiar pintas e asa)
+function bodyZ(x, y) {
+  const u = 1 - ((x - BODY.cx) / BODY.a) ** 2 - ((y - BODY.cy) / BODY.b) ** 2;
+  return u > 0 ? BODY.c * Math.sqrt(u) : null;
+}
+
+// ---- asa 3+5: contorno em relevo nos dois lados ----
+const LEQUE = [[130,148],[140,132],[160,124],[184,124],[204,130],[214,136],[226,142],[233,152],[233,160],[227,166],[221,166],[217,162],[215,172],[207,176],[201,172],[197,182],[187,184],[181,178],[171,184],[151,180],[141,170],[133,164],[129,156]];
+const wingPts2D = LEQUE.map(([sx, sy]) => [wx(sx), wy(sy)]);
+const edgeMat = vinyl(COL.greenEdge, { roughness: .45 });
+for (const side of [1, -1]) {
+  const pts = wingPts2D.map(([x, y]) => new THREE.Vector3(x, y, side * ((bodyZ(x, y) ?? 0.3) + 0.012)));
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.028, 10, true), edgeMat);
+  tube.castShadow = true;
+  preci.add(tube);
+}
+function nearWing(x, y, r) {
+  for (let i = 0; i < wingPts2D.length; i++) {
+    const [x1, y1] = wingPts2D[i], [x2, y2] = wingPts2D[(i + 1) % wingPts2D.length];
+    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L));
+    if (Math.hypot(x - x1 - t * dx, y - y1 - t * dy) < r + 0.06) return true;
+  }
+  return false;
+}
+
+// ---- pintas: bolinhas creme espalhadas pela superfície ----
+const dotMat = vinyl(COL.cream, { roughness: .3, emissiveIntensity: .45 });
+const dotGeo = new THREE.SphereGeometry(1, 20, 14);
+const dots = [];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const N = 120, golden = Math.PI * (3 - Math.sqrt(5));
+for (let i = 0; i < N; i++) {
+  const yN = 1 - (i / (N - 1)) * 2, rr = Math.sqrt(1 - yN * yN), th = golden * i;
+  const nx = Math.cos(th) * rr, nz = Math.sin(th) * rr;
+  if (yN < -0.55) continue;                       // barriga sem pintas
+  const x = BODY.cx + nx * BODY.a, y = BODY.cy + yN * BODY.b, z = nz * BODY.c;
+  if (x < wx(104) && y > wy(150)) continue;        // perto do pescoço
+  if (Math.abs(z) > 0.35 && nearWing(x, y, 0.05)) continue;
+  const r = 0.07 + rnd() * 0.025;
+  dots.push([x, y, z, r]);
+}
+const inst = new THREE.InstancedMesh(dotGeo, dotMat, dots.length);
+const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+dots.forEach(([x, y, z, r], i) => {
+  const n = new THREE.Vector3((x - BODY.cx) / BODY.a ** 2, (y - BODY.cy) / BODY.b ** 2, z / BODY.c ** 2).normalize();
+  q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+  sc.set(r, r * 0.9, r * 0.45);
+  m4.compose(new THREE.Vector3(x, y, z).addScaledVector(n, r * 0.05), q, sc);
+  inst.setMatrixAt(i, m4);
+});
+inst.castShadow = true;
+preci.add(inst);
+
+// ---- cabeça verde-água ----
+const HEAD = new THREE.Vector3(wx(84), wy(84), 0);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 64, 48), vinyl(COL.mint, { roughness: .32, emissiveIntensity: .4 }));
+head.scale.set(1.02, 1.06, 0.9);
+head.position.copy(HEAD);
+// pescoço afinando do peito até a cabeça
+{ const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 16, 32), green); neck.position.set(HEAD.x + 0.1, HEAD.y - 0.5, 0); neck.rotation.z = -0.22; neck.scale.set(1, 1, 0.82); neck.castShadow = true; preci.add(neck); } head.castShadow = true; preci.add(head);
+
+// olhos (um de cada lado), com brilho
+const white = vinyl(0xffffff, { roughness: .2, emissiveIntensity: .5 }), ink = vinyl(COL.ink, { roughness: .15, clearcoat: 1, emissiveIntensity: 0 });
+for (const side of [1, -1]) {
+  const dir = new THREE.Vector3(-0.5, 0.16, side * 0.85).normalize();
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 24), white);
+  eye.position.copy(HEAD).addScaledVector(dir, 0.375); eye.scale.set(1, 1.12, 0.5);
+  eye.lookAt(eye.position.clone().add(dir)); preci.add(eye);
+  const pdir = new THREE.Vector3(-0.6, 0.15, side * 0.78).normalize();
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 18), ink);
+  pupil.position.copy(HEAD).addScaledVector(pdir, 0.425); pupil.scale.set(0.95, 1.08, 0.45);
+  pupil.lookAt(pupil.position.clone().add(pdir)); preci.add(pupil);
+  const glint = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  glint.position.copy(HEAD).addScaledVector(new THREE.Vector3(-0.55, 0.26, side * 0.79).normalize(), 0.46); glint.scale.setScalar(0.8); preci.add(glint);
+  // bochecha corada
+  const bdir = new THREE.Vector3(-0.55, -0.34, side * 0.76).normalize();
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 12), new THREE.MeshStandardMaterial({ color: COL.coral, transparent: true, opacity: .5, roughness: 1 }));
+  blush.position.copy(HEAD).addScaledVector(bdir, 0.41); blush.scale.set(1, .58, .25);
+  blush.lookAt(blush.position.clone().add(bdir)); preci.add(blush);
+}
+
+// bico (cone amarelo para a frente) e barbela
+const yellow = vinyl(COL.yellow, { roughness: .35, emissiveIntensity: .38 });
+const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 32), yellow);
+beak.rotation.z = Math.PI / 2 + 0.12; beak.position.set(HEAD.x - 0.56, HEAD.y - 0.06, 0); beak.scale.set(1, 1, .8);
+beak.castShadow = true; preci.add(beak);
+const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), yellow);
+wattle.scale.set(0.75, 1.4, 0.75); wattle.position.set(HEAD.x - 0.38, HEAD.y - 0.32, 0); preci.add(wattle);
+
+// crista = acento da logo, extrudado
+const A = [[70,62],[68,55,71,50,78,48],[104,40],[107,39,109,42,107,45],[100,56],[97,60,93,62,88,63],[75,66],[72,66,71,65,70,62]];
+const shape = new THREE.Shape();
+const sx = v => (v - 88) * 0.0145, sy = v => -(v - 54) * 0.0145;
+shape.moveTo(sx(70), sy(62));
+for (const p of A.slice(1)) {
+  if (p.length === 2) shape.lineTo(sx(p[0]), sy(p[1]));
+  else shape.bezierCurveTo(sx(p[0]), sy(p[1]), sx(p[2]), sy(p[3]), sx(p[4]), sy(p[5]));
+}
+const crestGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 6, curveSegments: 24 });
+crestGeo.translate(0, 0, -0.05);
+const crest = new THREE.Mesh(crestGeo, yellow);
+crest.position.set(HEAD.x + 0.04, HEAD.y + 0.5, 0); crest.rotation.z = 0.08; crest.castShadow = true;
+preci.add(crest);
+
+// pernas e pés
+for (const lz of [0.22, -0.22]) for (const [lx] of [[wx(152)]]) {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 20), yellow);
+  leg.position.set(lx + (lz > 0 ? -0.15 : 0.15), -0.72, lz); leg.castShadow = true; preci.add(leg);
+  for (const [ang, len] of [[0, 0.2], [0.55, 0.17], [-0.55, 0.17]]) {
+    const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, len, 8, 16), yellow);
+    toe.rotation.z = Math.PI / 2; toe.rotation.y = ang;
+    toe.position.set(leg.position.x - Math.cos(ang) * len * 0.55, -0.95, lz + Math.sin(ang) * len * 0.55);
+    toe.castShadow = true; preci.add(toe);
+  }
+}
+
+// ---- luz e chão ----
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3b6e69, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.7);
+key.position.set(-2, 8, 3); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 8;
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xbff5ee, 0.9); rim.position.set(4, 3, -4); scene.add(rim);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.16 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -1.0; ground.receiveShadow = true; scene.add(ground);
+
+// ---- câmera: azimute 0 = de lado (como o desenho aprovado) ----
+const target = new THREE.Vector3(0.05, 0.55, 0);
+window.view = (azDeg, elDeg = 8, dist = 9.2) => {
+  const az = THREE.MathUtils.degToRad(azDeg), el = THREE.MathUtils.degToRad(elDeg);
+  camera.position.set(target.x + dist * Math.cos(el) * Math.sin(az), target.y + dist * Math.sin(el), target.z + dist * Math.cos(el) * Math.cos(az));
+  camera.lookAt(target);
+  renderer.render(scene, camera);
+  return true;
+};
+window.pose = (o = {}) => { preci.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); preci.position.y = o.y || 0; head.rotation.z = o.headTilt || 0; return true; };
+window.view(0);
+window.ready = true;
+</script>
+</body></html>

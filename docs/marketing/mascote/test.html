@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;display:flex;flex-wrap:wrap;gap:0;font-family:sans-serif}
+.p{width:420px;height:420px;display:flex;align-items:center;justify-content:center}
+.c{background:#F6F5F1}.d{background:#004d47}.k{background:#000}
+</style></head><body>
+<div class="p c" id="a"></div><div class="p c" id="b"></div><div class="p c" id="f"></div>
+<div class="p d" id="a2"></div><div class="p k" id="b2"></div><div class="p d" id="f2"></div>
+<script>
+const dots = [[118,112,4.5],[142,101,5],[168,99,4],[194,108,5],[214,126,4],[104,136,4],[128,132,3.5],[100,162,5],[124,176,4.5],[92,190,3.5],[118,204,5],[146,212,4],[176,214,4.5],[204,204,4],[226,170,4.5],[156,118,3],[182,122,3.5]];
+const wingDots=[[152,146,3.5],[174,140,4],[198,148,3.5],[164,162,3],[188,166,3.5],[208,160,3]];
+function preci(pose, dark){
+  const G='#004d47', GD='#003833', Y='#e3b842', C='#F6F5F1', FACE='#bfeee9', INK='#1B2A27';
+  const outline = dark ? `stroke="#39948d" stroke-width="4"` : '';
+  const d = dots.map(([x,y,r],i)=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.88}" transform="rotate(${(i*37)%60-30} ${x} ${y})" fill="${C}"/>`).join('');
+  const wd = wingDots.map(([x,y,r],i)=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.85}" transform="rotate(${(i*41)%60-30} ${x} ${y})" fill="${C}"/>`).join('');
+  let wing, eyes, beak, extra='', extraBack='';
+  if(pose==='fraco'){
+    wing = `<path d="M150 140 C152 112 166 86 188 66 L196 60 L200 70 L210 62 L212 74 L222 70 C218 98 200 124 178 150 Z" fill="${GD}" stroke="${GD}" stroke-width="4" stroke-linejoin="round"/>`;
+    eyes = `<circle cx="88" cy="80" r="11" fill="#fff"/><circle cx="89" cy="80" r="3.4" fill="${INK}"/><path d="M76 62 L98 68" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
+    beak = `<path d="M60 84 L38 80 L58 92 Z" fill="${Y}" stroke="${Y}" stroke-width="3" stroke-linejoin="round"/><path d="M58 96 L40 104 L60 100 Z" fill="${Y}" stroke="${Y}" stroke-width="3" stroke-linejoin="round"/><path d="M58 92 L44 96 L58 97Z" fill="#7a2c1d"/>`;
+    extraBack = `<ellipse cx="236" cy="96" rx="4.5" ry="4" fill="${C}"/><ellipse cx="248" cy="122" rx="3.5" ry="3" fill="${C}"/><ellipse cx="232" cy="70" rx="3" ry="2.6" fill="${C}"/><path d="M242 80 l8 -6 M252 104 l8 -2" stroke="${dark?C:G}" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>`;
+    extra = `<path d="M108 50 C104 58 104 64 108 66 C112 64 112 58 108 50 Z" fill="#72dbd3"/>`;
+  } else if(pose==='feliz'){
+    wing = `<path d="M134 134 C160 110 200 104 226 120 C220 156 184 176 148 166 Z" fill="${GD}"/>`;
+    eyes = `<path d="M80 82 C84 74 94 74 98 82" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    beak = `<path d="M60 84 L40 88 L60 96 Z" fill="${Y}" stroke="${Y}" stroke-width="3" stroke-linejoin="round"/>`;
+    extra = `<g transform="rotate(-12 236 120)"><path d="M214 104 h40 a6 6 0 0 1 6 6 v24 a6 6 0 0 1 -6 6 h-40 l-12 -18 Z" fill="${C}" stroke="${GD}" stroke-width="3" stroke-linejoin="round"/><circle cx="212" cy="122" r="3" fill="${GD}"/><text x="238" y="127" font-family="DM Sans, sans-serif" font-weight="800" font-size="12" fill="#2E7D32" text-anchor="middle">R$ 1,49</text></g>
+      <path d="M40 52 l-6 -8 M30 66 l-10 -2 M52 44 l0 -10" stroke="${Y}" stroke-width="3" stroke-linecap="round"/>`;
+  } else {
+    wing = `<path d="M134 134 C160 116 204 116 224 142 C214 176 176 186 146 170 Z" fill="${GD}"/>`;
+    eyes = `<circle cx="88" cy="80" r="9.5" fill="#fff"/><circle cx="90" cy="81" r="5.2" fill="${INK}"/><circle cx="92" cy="78.5" r="1.8" fill="#fff"/>`;
+    beak = `<path d="M60 84 L42 90 L60 96 Z" fill="${Y}" stroke="${Y}" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  return `<svg viewBox="0 0 270 270" width="360" height="360">
+  <ellipse cx="148" cy="252" rx="66" ry="6" fill="${dark?'#000':'#004d47'}" opacity="${dark?.35:.12}"/>
+  <path d="M132 226 L130 248 M162 226 L164 248 M124 248 h14 M158 248 h14" stroke="${Y}" stroke-width="5" stroke-linecap="round"/>
+  ${extraBack}
+  <path d="M76 140 C70 112 72 100 80 92 L106 102 C100 116 100 128 106 140 Z" fill="${G}" ${outline}/>
+  <path d="M76 156 C76 112 118 90 164 92 C212 94 248 126 254 166 C258 198 236 226 192 232 C146 238 100 230 86 204 C79 190 76 172 76 156 Z" fill="${G}" ${outline}/>
+  <path d="M156 102 C184 100 210 112 224 132" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".35"/>
+  <circle cx="230" cy="146" r="3" fill="#fff" opacity=".35"/><path d="M80 120 C80 108 82 100 86 96 L104 104 C100 114 100 124 104 134 L84 140 Z" fill="${G}"/>
+  ${d}
+  ${wing}${wd}
+  <circle cx="84" cy="84" r="27" fill="${FACE}"/>
+  <ellipse cx="74" cy="96" rx="6" ry="3.5" fill="#e3704d" opacity=".35"/>
+  ${eyes}
+  ${beak}
+  <path d="M62 102 C58 110 60 116 66 116 C70 112 68 106 62 102 Z" fill="${Y}" opacity=".85"/>
+  <path d="M70 62 C68 55 71 50 78 48 L104 40 C107 39 109 42 107 45 L100 56 C97 60 93 62 88 63 L75 66 C72 66 71 65 70 62 Z" fill="${Y}"/>
+  ${extra}
+  </svg>`;
+}
+a.innerHTML=preci('comadre');b.innerHTML=preci('fraco');f.innerHTML=preci('feliz');
+a2.innerHTML=preci('comadre',1);b2.innerHTML=preci('fraco',1);f2.innerHTML=preci('feliz',1);
+</script></body></html>
