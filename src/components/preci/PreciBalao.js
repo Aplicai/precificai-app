@@ -64,7 +64,9 @@ const s = StyleSheet.create({
   },
   compacto: { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 12 },
   linha: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  texto: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.medium, color: colors.text },
+  // flexGrow/flexShrink com base automática (não `flex: 1`): no Android um balão
+  // sem largura definida (estado vazio centralizado) ficava com o texto de largura 0.
+  texto: { flexGrow: 1, flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.medium, color: colors.text },
   textoCompacto: { fontSize: 13, lineHeight: 18 },
   // Quadrado girado, com a borda só nos dois lados de fora.
   rabo: {

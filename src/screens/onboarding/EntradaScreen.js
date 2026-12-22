@@ -3598,6 +3598,7 @@ export default function EntradaScreen({ navigation, route }) {
   const comPreci = companheiraVisivel({
     pronto, leitura, modo, entradaFeita: preciEntradaFeita, cardapio: !!cardapio, base: !!base,
   });
+  const temRodape = !!tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null);
   const propsPreci = { fase, passo, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto };
 
   return (
@@ -3689,10 +3690,11 @@ export default function EntradaScreen({ navigation, route }) {
       </View>
 
       {/* Precí no celular: faixa no fluxo, acima do rodapé (não cobre botão nem campo). */}
-      {comPreci ? <PreciCompanheira onde="base" {...propsPreci} /> : null}
+      {/* Tela sem rodapé (só opções, ex.: salário): a faixa fica acima da barra de gestos do sistema. */}
+      {comPreci ? <PreciCompanheira onde="base" {...propsPreci} margemBaixo={temRodape || tecladoCobreTela ? 0 : insets.bottom} /> : null}
 
       {/* A09: digitando outro ingrediente, a pergunta "Parece com a sua receita?" sai e sobra espaço para a lista. */}
-      {tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null) ? (
+      {temRodape ? (
         <View style={[s.rodape, { paddingBottom: tecladoCobreTela ? 10 : Math.max(16, insets.bottom + 8) }]}>
           <View style={s.coluna}>{tela.rodape}</View>
         </View>

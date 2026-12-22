@@ -57,8 +57,10 @@ function useMinimizada() {
  * @param {boolean} [props.tecladoAberto]
  * @param {number} [props.larguraColuna=520]
  * @param {number} [props.topo=150] distância do topo no modo 'lado'
+ * @param {number} [props.margemBaixo=0] espaço extra embaixo no modo 'base' (tela sem rodapé:
+ *   a barra de gestos do Android/iPhone não pode ficar por cima do balão)
  */
-export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, topo = 150 }) {
+export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, topo = 150, margemBaixo = 0 }) {
   const { width, height } = useWindowDimensions();
   const lugar = lugarDaCompanheira(width);
   const minimizada = useMinimizada();
@@ -111,7 +113,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
     // Teclado aberto: só o rosto, sem toque (reabrir com o teclado cobriria o campo).
     const podeAbrir = minimizada && !tecladoAberto;
     return (
-      <View style={[s.base, s.baseRostinho]}>
+      <View style={[s.base, s.baseRostinho, margemBaixo ? { paddingBottom: 4 + margemBaixo } : null]}>
         <View style={s.coluna}>
           <Rostinho tamanho={tecladoAberto ? 28 : 34} onPress={podeAbrir ? () => definirMinimizada(false) : null} />
         </View>
@@ -120,7 +122,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   }
 
   return (
-    <View style={s.base}>
+    <View style={[s.base, margemBaixo ? { paddingBottom: 6 + margemBaixo } : null]}>
       <View style={[s.coluna, s.baseLinha]}>
         <PreciSegura>
           <PreciSvg tamanho={60} pose={pose} gatilho={passo} style={s.espelho} />

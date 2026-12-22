@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   preci: { marginBottom: 4 },
-  balao: { maxWidth: 320, marginBottom: 16 },
+  balao: { width: '100%', maxWidth: 320, marginBottom: 16 },
   // UX audit 09/09: escala tipográfica — título 16 semibold, descrição 14
   title: {
     fontSize: ct.sectionTitle,
