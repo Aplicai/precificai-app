@@ -14,9 +14,10 @@ import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compa
  *  - compact: para usar dentro de modais/cards onde o espaço é limitado
  *    (icone menor, padding reduzido, sem círculo gigante)
  *
- * `comPreci="<tela>"` (ingredientes, receitas, embalagens, produtos): a Precí
- * no lugar do ícone e a fala dela (src/data/preciFalas.js, `vazio.<tela>`) no
- * lugar da descrição. Sem fala para a tela: o estado vazio normal.
+ * `comPreci="<tela>"` (lista em TELAS_VAZIAS de src/data/preciFalas.js): a
+ * Precí no lugar do ícone e a fala dela (`vazio.<tela>`) no lugar da
+ * descrição. Sem fala para a tela: o estado vazio normal. Nunca em busca sem
+ * resultado, filtro vazio, erro técnico ou pagamento (.specs/plans/preci-interacoes.md).
  */
 // Uma variação por sessão do app (não troca a cada render da lista).
 const SEMENTE_VAZIO = Math.floor(Math.random() * 1000);

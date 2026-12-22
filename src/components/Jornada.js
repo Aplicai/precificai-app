@@ -27,6 +27,7 @@ import { criarLeituraAntecipada } from '../utils/leituraAntecipada';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
 import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
+import { useReduzirMovimento } from './onboarding/Comemoracao';
 import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -231,6 +232,8 @@ const CORES_CONFETE = [colors.primary, colors.success, colors.yellow, colors.cor
 
 /** Confete leve (Animated, sem lib), uma rajada de ~1,6 s. */
 function Confete({ chave }) {
+  // Com "reduzir movimento" (ou ainda sem saber): sem confete.
+  const reduzir = useReduzirMovimento();
   const pecas = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
     x: Math.random(),
     atraso: Math.random() * 250,
@@ -241,6 +244,7 @@ function Confete({ chave }) {
   })), [chave]);
   const [visivel, setVisivel] = useState(true);
   useEffect(() => {
+    if (reduzir !== false) return;
     setVisivel(true);
     Animated.parallel(pecas.map((p) => Animated.timing(p.anim, {
       toValue: 1,
@@ -249,8 +253,8 @@ function Confete({ chave }) {
       easing: Easing.out(Easing.quad),
       useNativeDriver: USA_DRIVER_NATIVO,
     }))).start(() => setVisivel(false));
-  }, [pecas]);
-  if (!visivel) return null;
+  }, [pecas, reduzir]);
+  if (!visivel || reduzir !== false) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {pecas.map((p, i) => (

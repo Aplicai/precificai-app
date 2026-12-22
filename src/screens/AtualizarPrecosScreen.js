@@ -545,6 +545,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       : (activeTab === 'combos'
                         ? 'Combos são pacotes de produtos vendidos juntos (combo executivo, kit lanche, café da manhã).'
                         : `Cadastre itens em ${nomeDaAba(activeTab)} para atualizar os preços aqui.`)}
+                    comPreci={busca.trim() ? null : (activeTab === 'combos' ? 'combos' : 'atualizar_precos')}
                   />
                   {/* Sessão 28.8 — CTA criar combo direto da tab */}
                   {!busca.trim() && activeTab === 'combos' && navigation && (
@@ -583,6 +584,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                   : (activeTab === 'combos'
                     ? 'Combos são pacotes de produtos vendidos juntos (combo executivo, kit lanche, café da manhã).'
                     : `Cadastre itens em ${nomeDaAba(activeTab)} para atualizar os preços aqui.`)}
+                comPreci={busca.trim() ? null : (activeTab === 'combos' ? 'combos' : 'atualizar_precos')}
               />
               {/* Sessão 28.8 — CTA criar combo direto da tab */}
               {!busca.trim() && activeTab === 'combos' && navigation && (

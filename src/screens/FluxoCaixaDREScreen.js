@@ -870,6 +870,7 @@ function FluxoTab({ loading, movimentos, resumo, onAdd, onEdit, onDelete, isDesk
           description="Toque em + Adicionar para registrar uma entrada ou saída do seu caixa."
           ctaLabel="+ Adicionar"
           onPress={onAdd}
+          comPreci="caixa"
         />
       ) : (
         <View style={styles.timeline}>

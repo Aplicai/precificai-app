@@ -16,21 +16,39 @@ export const BALAO = { fundo: '#FBF3DE', borda: '#EBDDB4' };
  * @param {{ texto: string, onPress: () => void }} [props.botao]
  * @param {() => void} [props.onMinimizar] mostra o botão de minimizar (seta para baixo)
  * @param {boolean} [props.anunciar] lê de novo quando o texto muda (companheira)
+ * @param {string} [props.titulo] linha forte acima do texto (o "TÔ FRACO!")
+ * @param {'normal'|'alerta'} [props.tom='normal'] alerta = borda e título em
+ *   vermelho. Só o TÔ FRACO! usa (vermelho no app = prejuízo).
+ * @param {() => void} [props.onFechar] mostra o X (fecha o aviso)
  */
-export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, anunciar = false, compacto = false, style }) {
+export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, onFechar, anunciar = false, compacto = false, titulo, tom = 'normal', style }) {
   if (!texto) return null;
+  const alerta = tom === 'alerta';
+  const borda = alerta ? colors.error : BALAO.borda;
   return (
-    <View style={[s.balao, compacto && s.compacto, style]}>
-      {rabo === 'esquerda' ? <View style={[s.rabo, s.raboEsquerda]} /> : null}
-      {rabo === 'baixo' ? <View style={[s.rabo, s.raboBaixo]} /> : null}
+    <View style={[s.balao, compacto && s.compacto, alerta && s.balaoAlerta, style]}>
+      {rabo === 'esquerda' ? <View style={[s.rabo, s.raboEsquerda, { borderColor: borda }]} /> : null}
+      {rabo === 'baixo' ? <View style={[s.rabo, s.raboBaixo, { borderColor: borda }]} /> : null}
       <View style={s.linha}>
         <Text
           style={[s.texto, compacto && s.textoCompacto]}
           accessibilityLiveRegion={anunciar ? 'polite' : undefined}
-          accessibilityLabel={`Precí: ${texto}`}
+          accessibilityLabel={`Precí: ${titulo ? `${titulo} ` : ''}${texto}`}
         >
+          {titulo ? <Text style={[s.titulo, alerta && s.tituloAlerta]}>{`${titulo}\n`}</Text> : null}
           {texto}
         </Text>
+        {onFechar ? (
+          <Pressable
+            onPress={onFechar}
+            hitSlop={12}
+            style={({ pressed }) => [s.minimizar, { borderColor: borda }, pressed && { opacity: 0.5 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Fechar o aviso da Precí"
+          >
+            <Icon name="x" size={12} color={alerta ? colors.error : colors.primary} duotone={false} />
+          </Pressable>
+        ) : null}
         {onMinimizar ? (
           <Pressable
             onPress={onMinimizar}
@@ -44,7 +62,7 @@ export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimiza
         ) : null}
       </View>
       {botao ? (
-        <Pressable onPress={botao.onPress} style={({ pressed }) => [s.botao, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={botao.texto}>
+        <Pressable onPress={botao.onPress} hitSlop={8} style={({ pressed }) => [s.botao, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={botao.texto}>
           <Text style={s.botaoTexto}>{botao.texto}</Text>
         </Pressable>
       ) : null}
@@ -63,6 +81,9 @@ const s = StyleSheet.create({
     flexShrink: 1,
   },
   compacto: { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 12 },
+  balaoAlerta: { borderColor: colors.error, borderWidth: 1.5 },
+  titulo: { fontFamily: fontFamily.extraBold, fontSize: 15, lineHeight: 20, color: colors.text, letterSpacing: 0.3 },
+  tituloAlerta: { color: colors.error },
   linha: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   // flexGrow/flexShrink com base automática (não `flex: 1`): no Android um balão
   // sem largura definida (estado vazio centralizado) ficava com o texto de largura 0.

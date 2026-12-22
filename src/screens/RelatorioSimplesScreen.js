@@ -725,6 +725,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           description={categoriaAtivaNome
             ? 'Limpe o filtro para ver o relatório completo, ou cadastre produtos nessa categoria.'
             : 'Cadastre seus produtos para ver o relatório simplificado.'}
+          comPreci={categoriaAtivaNome ? null : 'relatorio'}
         />
         {categoriaAtivaNome && (
           <TouchableOpacity
@@ -832,6 +833,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           description={data.produtosComPreco === 0
             ? 'Coloque o preço de venda em pelo menos um produto para ver o relatório.'
             : 'Preencha quanto você vende por mês no Financeiro para ver o relatório.'}
+          comPreci={data.produtosComPreco === 0 ? 'relatorio_sem_preco' : 'relatorio_sem_vendas'}
         />
       )}
 

@@ -23,6 +23,7 @@ import {
 } from '../../services/trilha';
 import { fala } from '../../data/preciFalas';
 import TrilhaMapa from './TrilhaMapa';
+import Comemoracao from '../onboarding/Comemoracao';
 import { TrilhaCartao, TrilhaEmDia, TrilhaFechamento } from './TrilhaCartao';
 
 // Uma variação de fala por sessão do app (a fala não troca a cada render).
@@ -179,6 +180,13 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
         accessibilityLabel={aberta ? 'Ver só o trecho atual da trilha' : 'Ver a trilha inteira'}>
         <Text style={[s.verTexto, { color: cores.link }]}>{aberta ? 'Ver só o trecho atual' : 'Ver a trilha inteira'}</Text>
       </Pressable>
+      {/* Parada concluída: o confete de sempre junto do pulinho da Precí (etapa
+          fechada: ela comemora). Nada com "reduzir movimento" (Comemoracao). */}
+      {anim?.concluiu ? (
+        <View pointerEvents="none" style={s.confete}>
+          <Comemoracao key={`trilha-${anim.seq}`} pecas={anim.fechouEtapa ? 32 : 20} queda={0.5} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -186,6 +194,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
 const s = StyleSheet.create({
   caixa: { width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 8, marginBottom: 8 },
   esqueleto: { height: 520, borderRadius: 22, opacity: 0.6 },
+  confete: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', borderRadius: 22 },
   ver: { alignSelf: 'center', paddingVertical: 10, marginTop: 2 },
   verTexto: { fontFamily: fontFamily.semiBold, fontSize: 13, textDecorationLine: 'underline' },
 });

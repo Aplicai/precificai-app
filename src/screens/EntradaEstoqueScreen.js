@@ -157,6 +157,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
           icon="package"
           title="Nenhum item cadastrado"
           description="Cadastre ingredientes ou embalagens primeiro para registrar uma entrada."
+          comPreci="estoque"
         />
       </ModalFormWrapper>
     );

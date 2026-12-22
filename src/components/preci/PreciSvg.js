@@ -1,79 +1,273 @@
 /**
- * PreciSvg: a Precí 2D aprovada (21-22/12/2026), em partes animáveis.
+ * PreciSvg: a Precí "cabaça" (aprovada em 22/12/2026), de frente, em partes
+ * animáveis.
  *
- * Formas e cores: docs/marketing/mascote/gen.py (pose comadre) e asa "3 + 5"
- * (asa.py / asas_opcoes.py), no recorte em partes de
- * video/anuncio-22-preci/preci_svg.py (viewBox 0 0 270 270). Animações como os
- * helpers PR.* de video/anuncio-22-preci/cena.js: piscada, respiração, aceno,
- * pulinho, bico falando, cabeça que vira.
+ * Formas, cores e pintas: docs/marketing/mascote/cabaca.py (crista de acento)
+ * e os SVGs de cabaca-svg/ (regras em PRECI-CABACA.md). Pose do app → SVG:
+ * parada = comadre, acenando = acena, falando = falando, pensando = pensa,
+ * comemorando = feliz, fraco = fraco (TÔ FRACO!), pulando = comadre com pulinho.
+ * As plaquinhas com texto dos SVGs (R$?, R$ 1,49, TÔ FRACO!) ficam de fora:
+ * no app a fala vai no balão ao lado (e a Precí pode estar espelhada).
  *
  * Cada parte que mexe é uma camada (Svg do mesmo viewBox) dentro de um
  * Animated.View do reanimated com o `transformOrigin` no ponto de giro do
- * desenho. Assim a mesma animação roda no app e no navegador.
+ * desenho: pupilas (piscar e olhar), bico (falar), asinhas (acenar, comemorar,
+ * se agitar), crista (balançar no pulinho) e o corpo inteiro (pulinho,
+ * respiração e a inclinadinha quando o passo muda).
  *
  * Decorativa: o leitor de tela não lê a Precí (só o balão ao lado).
  * Com "reduzir movimento" ligado, ela fica parada na pose.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Svg, { Path, Circle, Ellipse, G } from 'react-native-svg';
+import Svg, { Path, Circle, Ellipse, G, Rect } from 'react-native-svg';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, withRepeat, withSequence, withDelay,
   cancelAnimation, Easing, useReducedMotion,
 } from 'react-native-reanimated';
 
-// Cores aprovadas (mascote-preci.design.md).
+// Cores fixas (PRECI-CABACA.md).
 export const PRECI_CORES = {
   corpo: '#004d47',
   asa: '#1d716a',
   amarelo: '#e3b842',
   amareloEscuro: '#c99a2a',
   pinta: '#F6F5F1',
-  rosto: '#bfeee9',
   tinta: '#1B2A27',
   bochecha: '#e3704d',
+  papo: '#e3704d',
+  bocaDentro: '#7a2c1d',
+  alerta: '#c74040',
   contornoEscuro: '#39948d',
 };
 const C = PRECI_CORES;
-const VB = 270;
 
-const CORPO = 'M76 160 C74 140 67 120 69 100 L99 97 C101 108 109 108 124 99 C138 92 150 91 164 92 C212 94 248 126 254 166 C258 198 236 226 192 232 C146 238 100 230 86 204 C79 190 76 174 76 160 Z';
-const CRISTA = 'M70 62 C68 55 71 50 78 48 L104 40 C107 39 109 42 107 45 L100 56 C97 60 93 62 88 63 L75 66 C72 66 71 65 70 62 Z';
-const LEQUE = 'M130 148 C140 128 180 120 214 136 C226 142 233 152 233 160 C227 166 221 166 217 162 C215 172 207 176 201 172 C197 182 187 184 181 178 C171 184 151 180 141 170 C133 164 128 156 130 148 Z';
-const PES = 'M136 226 L134 248 M170 226 L172 248 M128 248 h14 M166 248 h14';
-// [x, y, raio] das pintas (preci_parts.json).
-const PINTAS = [[118, 112, 4.5], [142, 101, 5], [168, 99, 4], [194, 108, 5], [214, 126, 4], [104, 136, 4], [128, 132, 3.5], [100, 162, 5], [124, 176, 4.5], [92, 190, 3.5], [118, 204, 5], [146, 212, 4], [176, 214, 4.5], [204, 204, 4], [226, 170, 4.5], [156, 118, 3], [152, 146, 3.5], [174, 140, 4], [198, 148, 3.5], [164, 162, 3], [188, 166, 3.5], [208, 160, 3], [242, 178, 4], [230, 204, 4], [236, 146, 3.5]];
+// Quadrado que enquadra a Precí inteira (crista, asinhas erguidas, sinais em
+// volta e os pés com a sombra). Desenho nas coordenadas do cabaca.py.
+const VB_X = -40;
+const VB_Y = -10;
+const VB = 320;
+const VIEWBOX = `${VB_X} ${VB_Y} ${VB} ${VB}`;
 
-// Pontos de giro (unidades do viewBox), os mesmos svgOrigin do cena.js.
+const CORPO = 'M120 44 C138 44 145 62 145 88 C145 112 150 128 174 146 '
+  + 'C199 165 208 186 208 216 C208 266 170 294 120 294 '
+  + 'C70 294 32 266 32 216 C32 186 41 165 66 146 '
+  + 'C90 128 95 112 95 88 C95 62 102 44 120 44 Z';
+const CRISTA = 'M70 62 C68 55 71 50 78 48 L104 40 C107 39 109 42 107 45 L100 56 '
+  + 'C97 60 93 62 88 63 L75 66 C72 66 71 65 70 62 Z';
+const ASA = 'M0 0 C14 -6 34 -2 40 14 C42 22 36 26 30 22 C30 30 22 32 18 26 '
+  + 'C16 32 8 32 6 26 C-2 24 -4 8 0 0 Z';
+// Asinha direita (do desenho): [x, y, giro] da raiz. A esquerda é o espelho em x = 120.
+const ASA_POS = {
+  baixa: [176, 196, 20],
+  acena: [186, 170, -58],
+  cima: [182, 166, -80],
+  tag: [184, 186, -24],
+};
+// [x, y, raio, giro] das pintas (cabaca.py, seed 11): as mesmas em todas as
+// poses. Fora do pescoço, longe do contorno, do brilho e das asinhas.
+const PINTAS = [
+  [111.8, 209.2, 4, -15], [142.3, 253.1, 4, -10], [146.5, 219.7, 4.5, -21], [109.8, 262.4, 4, -18],
+  [120.0, 228.5, 4, -21], [112.7, 156.3, 4, -24], [165.8, 179.3, 5, 30], [130.2, 188.1, 4, -18],
+  [86.3, 270.4, 4.5, 17], [70.2, 178.1, 4, 13], [97.9, 189.2, 4, -11], [75.0, 236.5, 4.5, 27],
+  [136.6, 159.2, 5, 7], [160.8, 236.3, 4.5, 24], [94.5, 232.8, 5, -2], [154.1, 197.5, 4.5, 19],
+  [162.1, 261.6, 4.5, 9], [90.0, 207.1, 4.5, 18], [89.4, 152.8, 4.5, -13], [59.9, 248.8, 3.5, 25],
+  [176.4, 248.3, 3.5, 27], [113.4, 176.7, 4, 19],
+];
+const OLHOS = [106, 134];
+const OLHO_Y = 62;
+
+/**
+ * Como cada pose fica parada (o SVG de referência).
+ * olho: 'olha' | 'pensa' | 'feliz' | 'susto'; bico: 'fechado' | 'falando' | 'aberto'.
+ */
+const VISUAL = {
+  parada: { olho: 'olha', bico: 'fechado', asaE: 'baixa', asaD: 'baixa' },
+  pulando: { olho: 'olha', bico: 'fechado', asaE: 'baixa', asaD: 'baixa' },
+  acenando: { olho: 'olha', bico: 'falando', asaE: 'baixa', asaD: 'acena' },
+  falando: { olho: 'olha', bico: 'falando', asaE: 'baixa', asaD: 'baixa' },
+  pensando: { olho: 'pensa', bico: 'fechado', asaE: 'baixa', asaD: 'baixa' },
+  comemorando: { olho: 'feliz', bico: 'fechado', asaE: 'baixa', asaD: 'tag' },
+  fraco: { olho: 'susto', bico: 'aberto', asaE: 'cima', asaD: 'cima', peDy: -8 },
+};
+
+// Pontos de giro (unidades do viewBox).
 const GIRO = {
-  tudo: [160, 250],
-  asa: [140, 150],
-  cabeca: [92, 112],
-  olho: [88, 80],
-  bico: [60, 90],
+  tudo: [120, 300],
+  crista: [120, 46],
+  olhos: [120, OLHO_Y],
 };
 // transformOrigin em % do quadrado (não é texto de tela).
-const pct = (v) => Math.round((v / VB) * 10000) / 100;
-const origem = ([x, y]) => `${pct(x)}% ${pct(y)}%`;
+const pct = (v, o) => Math.round(((v - o) / VB) * 10000) / 100;
+const origem = ([x, y]) => `${pct(x, VB_X)}% ${pct(y, VB_Y)}%`;
+const raizAsa = (lado, nome) => {
+  const [x, y] = ASA_POS[nome];
+  return lado === 'e' ? [240 - x, y] : [x, y];
+};
 
 function Camada({ tamanho, children }) {
   return (
-    <Svg width={tamanho} height={tamanho} viewBox={`0 0 ${VB} ${VB}`} style={StyleSheet.absoluteFill}>
+    <Svg width={tamanho} height={tamanho} viewBox={VIEWBOX} style={StyleSheet.absoluteFill}>
       {children}
     </Svg>
   );
 }
 
-const pintas = PINTAS.map(([x, y, r], i) => (
-  <Ellipse key={i} cx={x} cy={y} rx={r} ry={Math.round(r * 0.88 * 100) / 100} rotation={(i * 37) % 60 - 30} origin={`${x}, ${y}`} fill={C.pinta} />
+const pintas = PINTAS.map(([x, y, r, g], i) => (
+  <Ellipse key={i} cx={x} cy={y} rx={r} ry={Math.round(r * 0.88 * 100) / 100} transform={`rotate(${g} ${x} ${y})`} fill={C.pinta} />
 ));
+
+function Pes({ dy = 0 }) {
+  return (
+    <G>
+      {[[92, 0], [148, dy]].map(([x, d]) => (
+        <G key={x}>
+          <Path d={`M${x - 15} ${296 + d} C${x - 15} ${284 + d} ${x + 15} ${284 + d} ${x + 15} ${296 + d} C${x + 15} ${304 + d} ${x - 15} ${304 + d} ${x - 15} ${296 + d} Z`} fill={C.amarelo} />
+          <Path d={`M${x - 5} ${292 + d} v10 M${x + 5} ${292 + d} v10`} stroke={C.amareloEscuro} strokeWidth={2} strokeLinecap="round" />
+        </G>
+      ))}
+    </G>
+  );
+}
+
+function Corpo({ fundoEscuro }) {
+  return (
+    <G>
+      <Path d={CORPO} fill={C.corpo} stroke={fundoEscuro ? C.contornoEscuro : 'none'} strokeWidth={fundoEscuro ? 4 : 0} />
+      <Path d="M160 156 C186 172 198 194 198 214" stroke="#fff" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.25} />
+      <Path d="M136 60 C139 70 140 80 140 92" stroke="#fff" strokeWidth={5} strokeLinecap="round" fill="none" opacity={0.22} />
+    </G>
+  );
+}
+
+function Crista() {
+  return <Path transform="translate(120 40) rotate(-62) scale(1.25) translate(-88 -56)" d={CRISTA} fill={C.amarelo} />;
+}
+
+function Asa({ lado, nome }) {
+  const [x, y, g] = ASA_POS[nome];
+  const asa = <Path transform={`translate(${x} ${y}) rotate(${g})`} d={ASA} fill={C.corpo} stroke={C.asa} strokeWidth={3} strokeLinejoin="round" />;
+  return lado === 'e' ? <G transform="translate(240 0) scale(-1 1)">{asa}</G> : asa;
+}
+
+// Branco dos olhos (e o desenho do olho fechado de feliz).
+function OlhosBranco({ olho }) {
+  return (
+    <G>
+      {OLHOS.map((x) => (
+        <G key={x}>
+          <Circle cx={x} cy={OLHO_Y} r={15} fill="#fff" stroke={C.tinta} strokeWidth={1.5} />
+          {olho === 'feliz' ? (
+            <Path d={`M${x - 8} ${OLHO_Y + 3} Q${x} ${OLHO_Y - 8} ${x + 8} ${OLHO_Y + 3}`} stroke={C.tinta} strokeWidth={4} fill="none" strokeLinecap="round" />
+          ) : null}
+        </G>
+      ))}
+    </G>
+  );
+}
+
+// Pupilas (com o brilho). 'olha': para o meio; 'pensa': para cima, de lado.
+function Pupilas({ olho }) {
+  if (olho === 'feliz') return null;
+  if (olho === 'susto') return <G>{OLHOS.map((x) => <Circle key={x} cx={x} cy={OLHO_Y} r={3.6} fill={C.tinta} />)}</G>;
+  const dx = olho === 'pensa' ? [6, 6] : [3, -3];
+  const py = olho === 'pensa' ? -4 : 2;
+  return (
+    <G>
+      {OLHOS.map((x, i) => (
+        <G key={x}>
+          <Circle cx={x + dx[i]} cy={OLHO_Y + py} r={7} fill={C.tinta} />
+          <Circle cx={x + dx[i] + 2} cy={OLHO_Y + py - 3} r={2.2} fill="#fff" />
+        </G>
+      ))}
+    </G>
+  );
+}
+
+// Pálpebra meio baixada de quem pensa.
+function Palpebras() {
+  return (
+    <G>
+      {OLHOS.map((x) => <Path key={x} d={`M${x - 15} ${OLHO_Y - 2} Q${x} ${OLHO_Y - 17} ${x + 15} ${OLHO_Y - 2} Z`} fill={C.corpo} />)}
+    </G>
+  );
+}
+
+function Papo({ y }) {
+  const x = 120;
+  return <Path d={`M${x} ${y} C${x - 8} ${y + 4} ${x - 10} ${y + 16} ${x - 6} ${y + 20} C${x - 3} ${y + 16} ${x - 2} ${y + 12} ${x} ${y + 10} C${x + 2} ${y + 12} ${x + 3} ${y + 16} ${x + 6} ${y + 20} C${x + 10} ${y + 16} ${x + 8} ${y + 4} ${x} ${y} Z`} fill={C.papo} />;
+}
+
+// Bico + papo (o papo desce quando o bico abre).
+function Bico({ tipo }) {
+  const x = 120;
+  const y = 82;
+  if (tipo === 'aberto') {
+    return (
+      <G>
+        <Path d={`M${x - 11} ${y - 1} C${x - 11} ${y - 7} ${x + 11} ${y - 7} ${x + 11} ${y - 1} L${x} ${y + 6} Z`} fill={C.amarelo} />
+        <Ellipse cx={x} cy={y + 10} rx={7} ry={6} fill={C.bocaDentro} />
+        <Path d={`M${x - 8} ${y + 12} Q${x} ${y + 24} ${x + 8} ${y + 12} Z`} fill={C.amarelo} />
+        <Papo y={116} />
+      </G>
+    );
+  }
+  if (tipo === 'falando') {
+    return (
+      <G>
+        <Path d={`M${x - 10} ${y} C${x - 10} ${y - 6} ${x + 10} ${y - 6} ${x + 10} ${y} L${x} ${y + 9} Z`} fill={C.amarelo} />
+        <Path d={`M${x - 6} ${y + 9} Q${x} ${y + 17} ${x + 6} ${y + 9} Z`} fill={C.bocaDentro} />
+        <Path d={`M${x - 6} ${y + 11} Q${x} ${y + 18} ${x + 6} ${y + 11}`} stroke={C.amarelo} strokeWidth={3} fill="none" />
+        <Papo y={116} />
+      </G>
+    );
+  }
+  return (
+    <G>
+      <Path d={`M${x - 10} ${y} C${x - 10} ${y - 6} ${x + 10} ${y - 6} ${x + 10} ${y} C${x + 10} ${y + 6} ${x + 4} ${y + 14} ${x} ${y + 16} C${x - 4} ${y + 14} ${x - 10} ${y + 6} ${x - 10} ${y} Z`} fill={C.amarelo} />
+      <Papo y={100} />
+    </G>
+  );
+}
+
+// Sinais em volta que não são texto (as plaquinhas ficam no balão do app).
+function Sinais({ pose, fundoEscuro }) {
+  if (pose === 'fraco') {
+    return <Path d="M96 16 l-8 -10 M120 4 v-12 M146 16 l8 -10" stroke={C.alerta} strokeWidth={3.5} strokeLinecap="round" />;
+  }
+  if (pose === 'comemorando') {
+    return (
+      <G>
+        <Ellipse cx={98} cy={84} rx={7} ry={4} fill={C.bochecha} opacity={0.4} />
+        <Ellipse cx={142} cy={84} rx={7} ry={4} fill={C.bochecha} opacity={0.4} />
+        <Path d="M72 30 l-8 -8 M62 52 l-12 -2 M168 26 l8 -8" stroke={C.amarelo} strokeWidth={3} strokeLinecap="round" />
+      </G>
+    );
+  }
+  if (pose === 'acenando') {
+    return <Path d="M236 118 q8 8 4 18 M248 110 q12 12 6 28" stroke={fundoEscuro ? C.contornoEscuro : C.asa} strokeWidth={3} fill="none" strokeLinecap="round" />;
+  }
+  if (pose === 'pensando') {
+    // Bolinhas de pensamento subindo para um balãozinho vazio.
+    return (
+      <G>
+        <G fill={fundoEscuro ? C.pinta : C.corpo}>
+          <Circle cx={176} cy={34} r={5} />
+          <Circle cx={194} cy={14} r={7} />
+        </G>
+        <Rect x={206} y={-8} width={36} height={22} rx={11} fill="#fff" stroke={fundoEscuro ? C.contornoEscuro : C.corpo} strokeWidth={3} />
+      </G>
+    );
+  }
+  return null;
+}
 
 /**
  * @param {object} props
  * @param {number} [props.tamanho=72] lado do quadrado (px)
- * @param {'parada'|'acenando'|'pulando'|'comemorando'|'falando'} [props.pose='parada']
- * @param {any} [props.gatilho] mudou → repete o gesto da pose (vira a cabeça antes)
- * @param {boolean} [props.fundoEscuro] contorno #39948d na silhueta de fora
+ * @param {'parada'|'acenando'|'pulando'|'comemorando'|'falando'|'pensando'|'fraco'} [props.pose='parada']
+ * @param {any} [props.gatilho] mudou → repete o gesto da pose (inclina antes)
+ * @param {boolean} [props.fundoEscuro] contorno #39948d na silhueta
  * @param {boolean} [props.animar=true] false = parada (ex.: listas, prints)
  * @param {boolean} [props.sombra=true]
  */
@@ -81,90 +275,127 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
   const reduzir = useReducedMotion();
   const mexe = animar && !reduzir;
   const k = tamanho / VB;
+  const v = VISUAL[pose] || VISUAL.parada;
+  const falaParada = v.bico === 'falando' ? 1 : 0;
+  const pisca = v.olho !== 'feliz';
+  const olhaDeLado = v.olho === 'olha';
 
   const tudoY = useSharedValue(0);
   const tudoEsc = useSharedValue(1);
-  const asaGiro = useSharedValue(0);
-  const cabecaGiro = useSharedValue(0);
+  const tudoGiro = useSharedValue(0);
+  const asaE = useSharedValue(0);
+  const asaD = useSharedValue(0);
+  const cristaGiro = useSharedValue(0);
   const olhoEsc = useSharedValue(1);
-  const bicoGiro = useSharedValue(0);
+  const pupilaX = useSharedValue(0);
+  const boca = useSharedValue(falaParada);
 
-  // Asa erguida (preenchida) nas poses com gesto; parada, só o contorno.
-  const ergueParado = pose === 'acenando' || pose === 'comemorando';
-  const [asaErguida, setAsaErguida] = useState(ergueParado);
-  const timerRef = useRef(null);
   const primeiraRef = useRef(true);
   // Cada Precí pisca no seu ritmo (juntas pareciam robô).
   const ritmoRef = useRef(2600 + Math.floor(Math.random() * 1800));
 
-  // Loops leves: piscada e respiração.
+  // Loops leves: respiração, piscada e uma olhadinha de lado de vez em quando.
   useEffect(() => {
+    cancelAnimation(olhoEsc);
+    cancelAnimation(pupilaX);
+    olhoEsc.value = 1;
+    pupilaX.value = 0;
     if (!mexe) {
       tudoEsc.value = 1;
-      olhoEsc.value = 1;
       return undefined;
     }
     tudoEsc.value = withRepeat(withTiming(1.014, { duration: 1500, easing: Easing.inOut(Easing.sin) }), -1, true);
-    olhoEsc.value = withRepeat(withSequence(
-      withDelay(ritmoRef.current, withTiming(0.12, { duration: 60 })),
-      withTiming(1, { duration: 80 }),
-    ), -1, false);
-    return () => { cancelAnimation(tudoEsc); cancelAnimation(olhoEsc); };
-  }, [mexe]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (pisca) {
+      olhoEsc.value = withRepeat(withSequence(
+        withDelay(ritmoRef.current, withTiming(0.1, { duration: 60 })),
+        withTiming(1, { duration: 80 }),
+      ), -1, false);
+    }
+    if (olhaDeLado) {
+      const lento = { duration: 220, easing: Easing.inOut(Easing.quad) };
+      pupilaX.value = withRepeat(withSequence(
+        withDelay(ritmoRef.current + 1700, withTiming(-4, lento)),
+        withDelay(900, withTiming(4, lento)),
+        withDelay(700, withTiming(0, lento)),
+      ), -1, false);
+    }
+    return () => { cancelAnimation(tudoEsc); cancelAnimation(olhoEsc); cancelAnimation(pupilaX); };
+  }, [mexe, pisca, olhaDeLado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Gesto da pose (na montagem e a cada gatilho).
   useEffect(() => {
-    clearTimeout(timerRef.current);
     const virou = !primeiraRef.current;
     primeiraRef.current = false;
-    if (!mexe) {
-      tudoY.value = 0;
-      cabecaGiro.value = 0;
-      bicoGiro.value = 0;
-      asaGiro.value = pose === 'comemorando' ? -32 : pose === 'acenando' ? -40 : 0;
-      setAsaErguida(ergueParado);
-      return undefined;
-    }
-    // Trocou o passo: vira a cabeça antes do gesto.
+    tudoY.value = 0;
+    tudoGiro.value = 0;
+    asaE.value = 0;
+    asaD.value = 0;
+    cristaGiro.value = 0;
+    boca.value = falaParada;
+    if (!mexe) return undefined;
+
+    // Trocou o passo: inclina o corpo antes do gesto.
     if (virou) {
-      cabecaGiro.value = withSequence(withTiming(-9, { duration: 160 }), withTiming(0, { duration: 220 }));
+      tudoGiro.value = withSequence(withTiming(-5, { duration: 160 }), withTiming(0, { duration: 220 }));
     }
+    const atraso = virou ? 200 : 0;
     const pulo = (h) => withSequence(
       withTiming(-h, { duration: 220, easing: Easing.out(Easing.quad) }),
       withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) }),
     );
+    // A crista balança no ar e assenta no pouso.
+    const balancaCrista = () => withRepeat(withSequence(
+      withTiming(-12, { duration: 140 }), withTiming(9, { duration: 160 }), withTiming(0, { duration: 120 }),
+    ), 2, false);
+    // Asinhas agitadas, rapidinho (TÔ FRACO!).
+    const agita = () => withSequence(
+      withRepeat(withSequence(withTiming(-12, { duration: 80 }), withTiming(6, { duration: 80 })), 5, false),
+      withTiming(0, { duration: 100 }),
+    );
+    // Sobe no pulo e desce no pouso (comemorando).
+    const bate = (a) => withSequence(
+      withTiming(-a, { duration: 220 }), withTiming(-a * 0.2, { duration: 200 }),
+      withTiming(-a * 0.85, { duration: 220 }), withTiming(0, { duration: 220 }),
+    );
+    const suave = { duration: 180, easing: Easing.inOut(Easing.sin) };
+
     if (pose === 'acenando') {
-      setAsaErguida(true);
-      asaGiro.value = withSequence(
-        withRepeat(withSequence(withTiming(-48, { duration: 180, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 180, easing: Easing.inOut(Easing.sin) })), 3, false),
-      );
-      timerRef.current = setTimeout(() => setAsaErguida(false), 3 * 360 + 40);
+      // Abana a asinha erguida (gira em volta da raiz) e volta à pose.
+      asaD.value = withDelay(atraso, withSequence(
+        withRepeat(withSequence(withTiming(-22, suave), withTiming(8, suave)), 3, false),
+        withTiming(0, suave),
+      ));
     } else if (pose === 'comemorando') {
-      setAsaErguida(true);
-      asaGiro.value = withTiming(-32, { duration: 250, easing: Easing.out(Easing.back(2)) });
-      tudoY.value = withSequence(pulo(26), pulo(18));
+      tudoY.value = withDelay(atraso, withSequence(pulo(26), pulo(18)));
+      cristaGiro.value = withDelay(atraso, balancaCrista());
+      asaD.value = withDelay(atraso, bate(46));
+      asaE.value = withDelay(atraso, bate(60));
     } else if (pose === 'pulando') {
-      setAsaErguida(false);
-      asaGiro.value = 0;
-      tudoY.value = withSequence(pulo(22), pulo(14));
-    } else {
-      setAsaErguida(false);
-      asaGiro.value = 0;
+      tudoY.value = withDelay(atraso, withSequence(pulo(22), pulo(14)));
+      cristaGiro.value = withDelay(atraso, balancaCrista());
+    } else if (pose === 'fraco') {
+      asaD.value = withDelay(atraso, agita());
+      asaE.value = withDelay(atraso, agita());
     }
     if (pose === 'falando' || pose === 'acenando' || pose === 'comemorando') {
-      // Sem som no app: o bico abre e fecha um pouco, como quem fala a frase.
-      bicoGiro.value = withDelay(virou ? 200 : 0, withRepeat(withSequence(
-        withTiming(-16, { duration: 95 }), withTiming(0, { duration: 95 }),
+      // Sem som no app: o bico abre e fecha, como quem fala a frase, e
+      // termina na boca da pose.
+      const outra = 1 - falaParada;
+      boca.value = withDelay(atraso, withRepeat(withSequence(
+        withTiming(outra, { duration: 50 }), withDelay(70, withTiming(falaParada, { duration: 50 })), withDelay(70, withTiming(falaParada, { duration: 0 })),
       ), 5, false));
     }
-    return () => clearTimeout(timerRef.current);
+    return undefined;
   }, [pose, gatilho, mexe]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sTudo = useAnimatedStyle(() => ({ transform: [{ translateY: tudoY.value * k }, { scaleY: tudoEsc.value }] }));
-  const sAsa = useAnimatedStyle(() => ({ transform: [{ rotate: `${asaGiro.value}deg` }] }));
-  const sCabeca = useAnimatedStyle(() => ({ transform: [{ rotate: `${cabecaGiro.value}deg` }] }));
-  const sOlho = useAnimatedStyle(() => ({ transform: [{ scaleY: olhoEsc.value }] }));
-  const sBico = useAnimatedStyle(() => ({ transform: [{ rotate: `${bicoGiro.value}deg` }] }));
+  const sTudo = useAnimatedStyle(() => ({ transform: [{ translateY: tudoY.value * k }, { rotate: `${tudoGiro.value}deg` }, { scaleY: tudoEsc.value }] }));
+  const sAsaE = useAnimatedStyle(() => ({ transform: [{ rotate: `${-asaE.value}deg` }] }));
+  const sAsaD = useAnimatedStyle(() => ({ transform: [{ rotate: `${asaD.value}deg` }] }));
+  const sCrista = useAnimatedStyle(() => ({ transform: [{ rotate: `${cristaGiro.value}deg` }] }));
+  const sOlhos = useAnimatedStyle(() => ({ transform: [{ scaleY: olhoEsc.value }] }));
+  const sPupilas = useAnimatedStyle(() => ({ transform: [{ translateX: pupilaX.value * k }] }));
+  const sBicoParado = useAnimatedStyle(() => ({ opacity: 1 - boca.value }));
+  const sBicoFala = useAnimatedStyle(() => ({ opacity: boca.value }));
 
   const camada = (giro) => [StyleSheet.absoluteFill, { transformOrigin: origem(giro) }];
 
@@ -177,54 +408,36 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
       importantForAccessibility="no-hide-descendants"
     >
       {sombra ? (
-        <Camada tamanho={tamanho}><Ellipse cx={160} cy={252} rx={70} ry={6} fill={fundoEscuro ? '#000' : C.corpo} opacity={fundoEscuro ? 0.3 : 0.14} /></Camada>
+        <Camada tamanho={tamanho}><Ellipse cx={120} cy={304} rx={78} ry={6} fill={fundoEscuro ? '#000' : C.corpo} opacity={fundoEscuro ? 0.35 : 0.12} /></Camada>
       ) : null}
       <Animated.View style={[camada(GIRO.tudo), sTudo]}>
         <Camada tamanho={tamanho}>
-          <Path d={PES} stroke={C.amarelo} strokeWidth={5} strokeLinecap="round" fill="none" />
-          {fundoEscuro ? (
-            <G>
-              <Path d={CORPO} fill="none" stroke={C.contornoEscuro} strokeWidth={6} strokeLinejoin="round" />
-              <Circle cx={84} cy={84} r={27} fill="none" stroke={C.contornoEscuro} strokeWidth={6} />
-              <Path d={CRISTA} fill="none" stroke={C.contornoEscuro} strokeWidth={5} strokeLinejoin="round" />
-            </G>
-          ) : null}
-          <Path d={CORPO} fill={C.corpo} />
-          <Path d="M156 102 C184 100 210 112 224 132" stroke="#fff" strokeWidth={6} strokeLinecap="round" fill="none" opacity={0.35} />
-          <Circle cx={230} cy={146} r={3} fill="#fff" opacity={0.35} />
+          <Pes dy={v.peDy || 0} />
+          <Corpo fundoEscuro={fundoEscuro} />
           {pintas}
-          {!asaErguida ? <Path d={LEQUE} fill="none" stroke={C.asa} strokeWidth={3.5} strokeLinejoin="round" /> : null}
+          <Sinais pose={pose} fundoEscuro={fundoEscuro} />
         </Camada>
-        {asaErguida ? (
-          <Animated.View style={[camada(GIRO.asa), sAsa]}>
-            <Camada tamanho={tamanho}>
-              <Path d={LEQUE} fill={C.corpo} stroke={C.asa} strokeWidth={3.5} strokeLinejoin="round" />
-            </Camada>
+        <Animated.View style={[camada(raizAsa('e', v.asaE)), sAsaE]}>
+          <Camada tamanho={tamanho}><Asa lado="e" nome={v.asaE} /></Camada>
+        </Animated.View>
+        <Animated.View style={[camada(raizAsa('d', v.asaD)), sAsaD]}>
+          <Camada tamanho={tamanho}><Asa lado="d" nome={v.asaD} /></Camada>
+        </Animated.View>
+        <Animated.View style={[camada(GIRO.crista), sCrista]}>
+          <Camada tamanho={tamanho}><Crista /></Camada>
+        </Animated.View>
+        <Animated.View style={[camada(GIRO.olhos), sOlhos]}>
+          <Camada tamanho={tamanho}><OlhosBranco olho={v.olho} /></Camada>
+          <Animated.View style={[StyleSheet.absoluteFill, sPupilas]}>
+            <Camada tamanho={tamanho}><Pupilas olho={v.olho} /></Camada>
           </Animated.View>
-        ) : null}
-        <Animated.View style={[camada(GIRO.cabeca), sCabeca]}>
-          <Camada tamanho={tamanho}>
-            <Path d={CRISTA} fill={C.amarelo} />
-            <Circle cx={84} cy={84} r={27} fill={C.rosto} />
-            <Ellipse cx={74} cy={96} rx={6} ry={3.5} fill={C.bochecha} opacity={0.35} />
-            <Path d="M60 89 L47 90 L60 92 Z" fill="#6e2a1e" />
-            <Path d="M62 102 C58 110 60 116 66 116 C70 112 68 106 62 102 Z" fill={C.amarelo} opacity={0.85} />
-          </Camada>
-          <Animated.View style={[camada(GIRO.olho), sOlho]}>
-            <Camada tamanho={tamanho}>
-              <Circle cx={88} cy={80} r={9.5} fill="#fff" />
-              <Circle cx={90} cy={81} r={5.2} fill={C.tinta} />
-              <Circle cx={92} cy={78.5} r={1.8} fill="#fff" />
-            </Camada>
-          </Animated.View>
-          <Animated.View style={[camada(GIRO.bico), sBico]}>
-            <Camada tamanho={tamanho}>
-              <Path d="M60 90 L44 91 L60 96 Z" fill={C.amareloEscuro} stroke={C.amareloEscuro} strokeWidth={2.5} strokeLinejoin="round" />
-            </Camada>
-          </Animated.View>
-          <Camada tamanho={tamanho}>
-            <Path d="M60 84 L42 90 L60 90.5 Z" fill={C.amarelo} stroke={C.amarelo} strokeWidth={3} strokeLinejoin="round" />
-          </Camada>
+          {v.olho === 'pensa' ? <Camada tamanho={tamanho}><Palpebras /></Camada> : null}
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, sBicoParado]}>
+          <Camada tamanho={tamanho}><Bico tipo={v.bico === 'falando' ? 'fechado' : v.bico} /></Camada>
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, sBicoFala]}>
+          <Camada tamanho={tamanho}><Bico tipo="falando" /></Camada>
         </Animated.View>
       </Animated.View>
     </View>
@@ -232,28 +445,25 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
 }
 
 /**
- * Rostinho (companheira minimizada, teclado aberto): só a cabeça, num
- * círculo creme. Estático de propósito (é pequeno e fica perto do campo).
+ * Rostinho (companheira minimizada, teclado aberto): só a cabeça (olhos,
+ * crista, bico e papo), num círculo creme. Estático de propósito (é pequeno e
+ * fica perto do campo).
  */
 export function PreciRosto({ tamanho = 36, fundoEscuro = false }) {
   return (
     <View
-      style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: fundoEscuro ? C.corpo : '#fdf6e3', borderWidth: 1.5, borderColor: fundoEscuro ? C.contornoEscuro : '#ecdcb0', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: fundoEscuro ? '#0f1f1d' : '#fdf6e3', borderWidth: 1.5, borderColor: fundoEscuro ? C.contornoEscuro : '#ecdcb0', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
       pointerEvents="none"
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Svg width={tamanho * 0.92} height={tamanho * 0.92} viewBox="36 34 84 84">
-        <Path d={CRISTA} fill={C.amarelo} />
-        <Circle cx={84} cy={84} r={27} fill={C.rosto} />
-        <Ellipse cx={74} cy={96} rx={6} ry={3.5} fill={C.bochecha} opacity={0.35} />
-        <Circle cx={88} cy={80} r={9.5} fill="#fff" />
-        <Circle cx={90} cy={81} r={5.2} fill={C.tinta} />
-        <Circle cx={92} cy={78.5} r={1.8} fill="#fff" />
-        <Path d="M62 102 C58 110 60 116 66 116 C70 112 68 106 62 102 Z" fill={C.amarelo} opacity={0.85} />
-        <Path d="M60 90 L44 91 L60 96 Z" fill={C.amareloEscuro} stroke={C.amareloEscuro} strokeWidth={2.5} strokeLinejoin="round" />
-        <Path d="M60 84 L42 90 L60 90.5 Z" fill={C.amarelo} stroke={C.amarelo} strokeWidth={3} strokeLinejoin="round" />
+      <Svg width={tamanho} height={tamanho} viewBox="60 4 120 120">
+        <Path d={CORPO} fill={C.corpo} stroke={fundoEscuro ? C.contornoEscuro : 'none'} strokeWidth={fundoEscuro ? 4 : 0} />
+        <Crista />
+        <OlhosBranco olho="olha" />
+        <Pupilas olho="olha" />
+        <Bico tipo="fechado" />
       </Svg>
     </View>
   );

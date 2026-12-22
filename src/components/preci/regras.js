@@ -4,7 +4,7 @@
  * cada passo da Entrada e o pulinho. Sem React/RN: __tests__/preci.test.mjs.
  */
 
-export const POSES = ['parada', 'acenando', 'pulando', 'comemorando', 'falando'];
+export const POSES = ['parada', 'acenando', 'pulando', 'comemorando', 'falando', 'pensando', 'fraco'];
 
 /** Minimizado fica salvo no aparelho (AsyncStorage). */
 export const CHAVE_MINIMIZADA = 'preci_companheira_minimizada';
@@ -92,4 +92,54 @@ export async function salvarMinimizada(storage, valor) {
   try {
     if (storage) await storage.setItem(CHAVE_MINIMIZADA, valor ? '1' : '0');
   } catch (_) { /* fica só nesta sessão */ }
+}
+
+// ── Fase B: "TÔ FRACO!" (produto no prejuízo) ──────────────────────────
+// .specs/plans/preci-interacoes.md. No máximo 1 vez por sessão do app (o
+// flag é do módulo: volta a valer quando o app abre de novo). Só na lista de
+// Produtos, sem a pessoa no meio de uma tarefa.
+
+/** Prejuízo por venda abaixo disso (meio centavo) conta. Mesmo corte de relatorios.vendeNoPrejuizo. */
+export const PREJUIZO_MINIMO = -0.005;
+
+let toFracoMostrado = false;
+export function toFracoJaMostrado() { return toFracoMostrado; }
+export function marcarToFracoMostrado() { toFracoMostrado = true; }
+/** Só para testes. */
+export function _zerarToFraco() { toFracoMostrado = false; }
+
+/**
+ * Produto no prejuízo: tem receita, tem preço e o lucro por venda (tudo
+ * descontado, igual à linha vermelha "Prejuízo de" da lista) é negativo.
+ * Sem preço ou sem receita não é prejuízo: é pendência (outra fala).
+ */
+export function produtoNoPrejuizo(p) {
+  if (!p || p.semReceita) return false;
+  const preco = Number(p.precoVenda != null ? p.precoVenda : p.preco_venda);
+  const lucro = p.lucro == null ? NaN : Number(p.lucro);
+  return Number.isFinite(preco) && preco > 0 && Number.isFinite(lucro) && lucro < PREJUIZO_MINIMO;
+}
+
+/** O que mais perde por venda (empate: o primeiro da lista). null se nenhum. */
+export function produtoMaisFraco(produtos) {
+  let pior = null;
+  for (const p of Array.isArray(produtos) ? produtos : []) {
+    if (!produtoNoPrejuizo(p) || p.id == null || !String(p.nome || '').trim()) continue;
+    if (!pior || Number(p.lucro) < Number(pior.lucro)) pior = p;
+  }
+  return pior ? { id: pior.id, nome: String(pior.nome).trim(), lucro: Number(pior.lucro) } : null;
+}
+
+/**
+ * Mostra o TÔ FRACO! agora? Devolve o produto ({ id, nome, lucro }) ou null.
+ * Nunca: já mostrou nesta sessão, carregando, erro de carga ou lista do cache
+ * (sem conexão: erro técnico), selecionando em massa, buscando ou filtrando
+ * (a pessoa está no meio de uma tarefa), ou conta só leitura.
+ */
+export function toFracoAgora({
+  jaMostrou = false, produtos, carregando = false, erro = false, offline = false,
+  selecionando = false, buscando = false, filtrando = false, leitura = false,
+} = {}) {
+  if (jaMostrou || carregando || erro || offline || selecionando || buscando || filtrando || leitura) return null;
+  return produtoMaisFraco(produtos);
 }

@@ -5,20 +5,37 @@
  * Contextos: `entrada.<fase>.<passo>` (fase = receita | custos | vendas, os
  * passos de src/screens/onboarding/entradaHelpers.js), `entrada.<fase>.geral`
  * (passo sem fala própria), `jornada.<missao>`, `trilha.<parada>` (trilha da Home,
- * .specs/plans/trilha-home.design.md), `vazio.<tela>`, `comemora.*`.
- * 2 ou 3 variações cada.
+ * .specs/plans/trilha-home.design.md), `vazio.<tela>`, `comemora.*`,
+ * `fraco.*` (fase B: o alerta TÔ FRACO!, com {produto}) e `lembrete.*`
+ * (fase B: avisos na voz dela, com {qtd}). 2 ou 3 variações cada.
  *
  * Voz: comadre do ramo, "você", frases curtas, sem travessão, sem jargão
  * (nunca CMV, markup, margem). Se tiver escândalo, é contra o preço, nunca
- * contra a pessoa. O "TÔ FRACO" fica para a fase B.
+ * contra a pessoa. O "TÔ FRACO!" é o título do balão de alerta (TITULO_FRACO),
+ * nunca vai dentro de uma fala.
  * Regras conferidas em __tests__/preci.test.mjs.
  */
 
 /** Tamanho máximo de uma fala (cabe no balão em 3 linhas no celular). */
 export const MAX_BALAO = 96;
 
-/** Telas vazias com a Precí (EmptyState comPreci="<tela>"). */
-export const TELAS_VAZIAS = ['ingredientes', 'receitas', 'embalagens', 'produtos'];
+/** Título do balão de alerta (fase B). Vermelho só nele. */
+export const TITULO_FRACO = 'TÔ FRACO!';
+
+/** Nome de produto mais longo que isso vai cortado com "…" na fala. */
+export const NOME_MAX_FALA = 28;
+
+/**
+ * Telas vazias com a Precí (EmptyState comPreci="<tela>"). Fora: telas de
+ * pagamento/assinatura, erro técnico (sem conexão), busca sem resultado e
+ * filtro vazio (ver .specs/plans/preci-interacoes.md).
+ */
+export const TELAS_VAZIAS = [
+  'ingredientes', 'receitas', 'embalagens', 'produtos',
+  'atualizar_precos', 'combos', 'delivery_precos', 'delivery_produtos', 'plataformas', 'comparativo',
+  'estoque', 'caixa', 'fornecedores', 'lista_compras', 'relatorio', 'relatorio_sem_preco',
+  'relatorio_sem_vendas', 'simulador',
+];
 
 export const FALAS = {
   // ── Entrada, parte 1: a receita ──────────────────────────────────────
@@ -270,6 +287,78 @@ export const FALAS = {
     'Comece pelo produto que mais sai. Depois os outros vão rapidinho.',
   ],
 
+  'vazio.atualizar_precos': [
+    'Aqui você troca os preços de tudo de uma vez. Primeiro cadastre o que você compra.',
+    'Cadastre ingredientes e embalagens. Depois é só voltar aqui quando o mercado subir.',
+  ],
+  'vazio.combos': [
+    'Junte produtos num kit, tipo 4 brigadeiros e 2 beijinhos. Kit bem montado vende mais.',
+    'Que tal um combo? Eu mostro se o preço do kit fecha.',
+  ],
+  'vazio.delivery_precos': [
+    'Cadastre produtos ou combos e eu mostro o preço certo para cada app de entrega.',
+    'Com seus produtos aqui, eu calculo o preço que cobre a taxa do app.',
+  ],
+  'vazio.delivery_produtos': [
+    'Monte um produto só do delivery, com embalagem e extras. Eu calculo o preço.',
+    'No delivery vai caixinha, sachê, talher... Monte o produto de entrega aqui.',
+  ],
+  'vazio.plataformas': [
+    'Vende no iFood ou em outro app? Ative ele em Plataformas que eu faço a conta.',
+    'Ative pelo menos um app de entrega em Plataformas e eu comparo com o balcão.',
+  ],
+  'vazio.comparativo': [
+    'Cadastre produtos ou combos e eu mostro onde cada venda rende mais.',
+    'Com produtos cadastrados, eu comparo o balcão com os apps de entrega.',
+  ],
+  'vazio.estoque': [
+    'Cadastre ingredientes ou embalagens primeiro. Depois você anota as entradas aqui.',
+    'Sem ingrediente cadastrado não tem o que entrar no estoque. Bora cadastrar?',
+  ],
+  'vazio.caixa': [
+    'Anote o que entra e o que sai do caixa. Toque em Adicionar para começar.',
+    'Vendeu ou pagou uma conta? Anote aqui e o seu mês fica claro.',
+  ],
+  'vazio.fornecedores': [
+    'Cadastre o mesmo ingrediente com marcas diferentes e eu mostro qual sai mais barato.',
+    'Compra a mesma coisa em lugares diferentes? Cadastre as marcas que eu comparo.',
+  ],
+  'vazio.lista_compras': [
+    'Cadastre seus produtos com a receita e eu monto a lista do mercado.',
+    'Com a receita dos produtos, eu calculo quanto comprar de cada ingrediente.',
+  ],
+  'vazio.relatorio': [
+    'Cadastre seus produtos e eu monto o relatório do negócio.',
+    'Ainda sem produto. Cadastre o primeiro e o relatório aparece aqui.',
+  ],
+  'vazio.relatorio_sem_preco': [
+    'Coloque o preço de venda em pelo menos um produto e o relatório aparece.',
+    'Falta preço nos produtos. Com um preço já dá para ver o relatório.',
+  ],
+  'vazio.relatorio_sem_vendas': [
+    'Falta quanto você vende no mês. Coloque no Financeiro e o relatório sai.',
+    'Quanto você vende por mês? Coloque no Financeiro e o relatório fecha.',
+  ],
+  'vazio.simulador': [
+    'Coloque preço em um produto e simule: e se o ingrediente subir?',
+    'Com um produto com preço, você testa mudanças antes de mexer de verdade.',
+  ],
+
+  // ── Fase B: TÔ FRACO! (produto no prejuízo) ──────────────────────────
+  // O alvo é o preço, nunca a pessoa. {produto} = nome (até NOME_MAX_FALA).
+  'fraco.produto': [
+    'Com esse preço, {produto} tá te custando dinheiro. Bora acertar?',
+    'Cada venda de {produto} sai do seu bolso. Esse preço tá fraco!',
+    'O preço de {produto} não paga o que custa. Vamos subir?',
+  ],
+
+  // ── Fase B: lembretes na voz dela ────────────────────────────────────
+  // {qtd} = "1 ingrediente" ou "N ingredientes".
+  'lembrete.precos': [
+    '{qtd} sem o seu preço. Coloque o que você paga e o custo fica certo.',
+    '{qtd} sem o seu preço. Comece pelos do produto que mais vende.',
+  ],
+
   // ── Comemorações ─────────────────────────────────────────────────────
   'comemora.missao': [
     'Isso aí! Mais uma missão feita.',
@@ -297,6 +386,29 @@ export function fala(chave, semente = 0) {
   if (!lista || !lista.length) return '';
   const n = Number.isFinite(Number(semente)) ? Math.abs(Math.floor(Number(semente))) : 0;
   return lista[(hash(chave) + n) % lista.length];
+}
+
+/** Nome cortado para caber na fala ("Bolo de cenoura com cobertu…"). */
+export function nomeCurto(nome, max = NOME_MAX_FALA) {
+  const t = String(nome == null ? '' : nome).replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1).trimEnd()}…`;
+}
+
+/**
+ * Fala com valores: troca {chave} pelo valor (fraco.*, lembrete.*). Falta um
+ * valor → '' (nunca mostra "{produto}" cru).
+ */
+export function falaCom(chave, semente = 0, valores = {}) {
+  const t = fala(chave, semente);
+  if (!t) return '';
+  let faltou = false;
+  const r = t.replace(/\{(\w+)\}/g, (_, k) => {
+    const v = valores && valores[k];
+    if (v == null || String(v).trim() === '') { faltou = true; return ''; }
+    return String(v);
+  });
+  return faltou ? '' : r;
 }
 
 /** Fala do passo da Entrada; passo sem fala própria → a genérica da fase. */

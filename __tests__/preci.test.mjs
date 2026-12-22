@@ -58,7 +58,7 @@ test('telas vazias principais e comemorações têm fala', () => {
 
 test('as chaves seguem os contextos da spec', () => {
   for (const [chave] of todas()) {
-    assert.match(chave, /^(entrada\.(receita|custos|vendas)\.\w+|jornada\.\w+|trilha\.\w+|vazio\.\w+|comemora\.\w+)$/, chave);
+    assert.match(chave, /^(entrada\.(receita|custos|vendas)\.\w+|jornada\.\w+|trilha\.\w+|vazio\.\w+|comemora\.\w+|fraco\.\w+|lembrete\.\w+)$/, chave);
   }
 });
 
@@ -95,10 +95,108 @@ test('fala com "você", nunca "tu"/"vocês"/"senhor"', () => {
   }
 });
 
-test('"TÔ FRACO" não entra na fase A', () => {
+test('"TÔ FRACO!" só no título do balão de alerta, nunca dentro de uma fala', () => {
+  assert.equal(F.TITULO_FRACO, 'TÔ FRACO!');
   for (const [chave, lista] of todas()) {
     for (const t of lista) assert.ok(!/t[oô] fraco/i.test(t), `${chave}: "${t}"`);
   }
+});
+
+test('falas com valor: só fraco.* e lembrete.* têm {chave}, e com o valor cabem no balão', () => {
+  const valores = { produto: 'x'.repeat(F.NOME_MAX_FALA), qtd: '999 ingredientes' };
+  for (const [chave, lista] of todas()) {
+    for (const t of lista) {
+      const tem = /\{\w+\}/.test(t);
+      if (!chave.startsWith('fraco.') && !chave.startsWith('lembrete.')) {
+        assert.ok(!tem, `${chave}: valor solto em "${t}"`);
+        continue;
+      }
+      assert.ok(tem, `${chave}: fala sem o valor em "${t}"`);
+      const cheia = t.replace(/\{(\w+)\}/g, (_, k) => valores[k]);
+      assert.ok(!/\{/.test(cheia), `${chave}: valor desconhecido em "${t}"`);
+      assert.ok(cheia.length <= F.MAX_BALAO, `${chave}: ${cheia.length} caracteres com o valor`);
+    }
+  }
+});
+
+test('fraco.*: o alvo é o preço, nunca a pessoa', () => {
+  for (const t of F.FALAS['fraco.produto']) {
+    assert.match(t, /\{produto\}/);
+    assert.match(t, /pre[çc]o/i, `"${t}" fala do preço`);
+    assert.ok(!/voc[eê] (errou|erra|est[aá] errad)|culpa|burr/i.test(t), `"${t}" culpa a pessoa`);
+  }
+});
+
+test('falaCom troca os valores; faltou valor → fala vazia', () => {
+  const t = F.falaCom('fraco.produto', 1, { produto: 'Coxinha' });
+  assert.ok(t.includes('Coxinha') && !t.includes('{'));
+  assert.equal(F.falaCom('fraco.produto', 1, {}), '');
+  assert.equal(F.falaCom('fraco.produto', 1, { produto: '  ' }), '');
+  assert.equal(F.falaCom('nao.existe', 1, { produto: 'x' }), '');
+  const q = F.falaCom('lembrete.precos', 0, { qtd: '3 ingredientes' });
+  assert.ok(q.startsWith('3 ingredientes'));
+});
+
+test('nomeCurto corta nomes longos com reticências', () => {
+  assert.equal(F.nomeCurto('Bolo'), 'Bolo');
+  assert.equal(F.nomeCurto('  Bolo   de  pote '), 'Bolo de pote');
+  const longo = F.nomeCurto('Bolo de cenoura com cobertura de chocolate meio amargo');
+  assert.ok(longo.length <= F.NOME_MAX_FALA && longo.endsWith('…'));
+  assert.equal(F.nomeCurto(null), '');
+});
+
+// ── Chaves usadas no código ──────────────────────────────────────────────
+
+const fs = await import('node:fs');
+const path = await import('node:path');
+function arquivosJs(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...arquivosJs(p));
+    else if (/\.js$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+const codigo = arquivosJs('src').map((p) => [p, fs.readFileSync(p, 'utf8')]);
+
+test('toda chave literal de fala usada no código existe em preciFalas', () => {
+  const usadas = [];
+  const re = /\bfala(?:Com)?\(\s*'([\w.]+)'/g;
+  for (const [p, t] of codigo) {
+    let m;
+    while ((m = re.exec(t))) usadas.push([p, m[1]]);
+  }
+  assert.ok(usadas.length >= 4, 'achou as chamadas');
+  for (const [p, k] of usadas) assert.ok(F.FALAS[k], `${p}: chave ${k} não existe`);
+});
+
+test('todo comPreci do código é tela vazia com fala', () => {
+  const usadas = new Set();
+  const re = /comPreci(?:=|:\s*)(?:\{)?([^\n}]*)/g;
+  for (const [p, t] of codigo) {
+    if (p.endsWith('EmptyState.js') || p.includes(`${path.sep}trilha${path.sep}`) || p.endsWith('EntradaScreen.js')) continue;
+    let m;
+    while ((m = re.exec(t))) for (const q of m[1].matchAll(/'(\w+)'|"(\w+)"/g)) usadas.add(q[1] || q[2]);
+  }
+  assert.ok(usadas.size >= 15, `achou ${usadas.size} telas`);
+  for (const tela of usadas) {
+    assert.ok(F.TELAS_VAZIAS.includes(tela), `${tela} fora de TELAS_VAZIAS`);
+    assert.ok(F.FALAS[`vazio.${tela}`], `falta vazio.${tela}`);
+  }
+  for (const tela of F.TELAS_VAZIAS) assert.ok(usadas.has(tela), `TELAS_VAZIAS tem ${tela} sem uso`);
+});
+
+test('Precí fora de pagamento e de erro técnico', () => {
+  const proibidas = /(Paywall|Assinatura|Checkout|Upgrade|Pagamento|Plano)\w*\.js$/;
+  for (const [p, t] of codigo) {
+    if (!proibidas.test(p)) continue;
+    assert.ok(!/Preci(Svg|Inline|Balao|ToFraco|Companheira)|comPreci/.test(t), `${p} tem a Precí`);
+  }
+  // O "Sem conexão agora" de Atualizar preços é erro técnico: sem a Precí.
+  const ap = codigo.find(([p]) => p.endsWith('AtualizarPrecosScreen.js'))[1];
+  const semConexao = ap.slice(ap.indexOf('Sem conexão agora') - 200, ap.indexOf('Sem conexão agora') + 400);
+  assert.ok(!/comPreci/.test(semConexao));
 });
 
 test('cabe no balão: frases curtas', () => {
@@ -208,6 +306,22 @@ test('pose por passo da Entrada', () => {
   for (const p of PASSOS_ENTRADA) assert.ok(R.POSES.includes(R.poseDaEntrada(p)), p);
 });
 
+test('poses da Precí cabaça (22/12): as 5 da fase A + pensando e fraco, todas desenhadas', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const p of ['parada', 'acenando', 'pulando', 'comemorando', 'falando', 'pensando', 'fraco']) {
+    assert.ok(R.POSES.includes(p), p);
+  }
+  // Cada pose tem o visual parado no PreciSvg (sem cair na 'parada' por engano).
+  const svg = readFileSync(new URL('../src/components/preci/PreciSvg.js', import.meta.url), 'utf8');
+  const visual = svg.slice(svg.indexOf('const VISUAL = {'), svg.indexOf('};', svg.indexOf('const VISUAL = {')));
+  for (const p of R.POSES) assert.match(visual, new RegExp(`\\n  ${p}: \\{`), p);
+  // Pintas: nada no pescoço (só de y 142 para baixo) nem lá embaixo perto dos pés.
+  const pintas = svg.slice(svg.indexOf('const PINTAS = ['), svg.indexOf('];', svg.indexOf('const PINTAS = [')));
+  const ys = [...pintas.matchAll(/\[([\d.]+), ([\d.]+), [\d.]+, -?\d+\]/g)].map((m) => Number(m[2]));
+  assert.equal(ys.length, 22);
+  for (const y of ys) assert.ok(y >= 142 && y <= 275, String(y));
+});
+
 test('pulinho quando uma camada entra no preço', () => {
   assert.equal(R.deuPulinho(0, 4.2), true, 'primeira camada');
   assert.equal(R.deuPulinho(4.2, 5.1), true);
@@ -215,4 +329,61 @@ test('pulinho quando uma camada entra no preço', () => {
   assert.equal(R.deuPulinho(5.1, 5.101), false, 'menos de 1 centavo');
   assert.equal(R.deuPulinho(5, 0), false, 'preço bloqueado/zerado não comemora');
   assert.equal(R.deuPulinho(NaN, 3), false);
+});
+
+// ── Fase B: TÔ FRACO! ────────────────────────────────────────────────────
+
+const prod = (id, nome, lucro, extra = {}) => ({ id, nome, lucro, precoVenda: 10, semReceita: false, ...extra });
+
+test('prejuízo: com receita, com preço e lucro por venda negativo', () => {
+  assert.equal(R.produtoNoPrejuizo(prod(1, 'Bolo', -1)), true);
+  assert.equal(R.produtoNoPrejuizo(prod(1, 'Bolo', -0.004)), false, 'meio centavo não conta');
+  assert.equal(R.produtoNoPrejuizo(prod(1, 'Bolo', 2)), false);
+  assert.equal(R.produtoNoPrejuizo(prod(1, 'Bolo', -1, { precoVenda: 0 })), false, 'sem preço é pendência, não prejuízo');
+  assert.equal(R.produtoNoPrejuizo(prod(1, 'Bolo', null, { semReceita: true })), false, 'sem receita');
+  assert.equal(R.produtoNoPrejuizo({ id: 1, nome: 'x', preco_venda: 5, lucro: -2 }), true, 'aceita preco_venda');
+  assert.equal(R.produtoNoPrejuizo(null), false);
+});
+
+test('o mais fraco é o que mais perde por venda', () => {
+  const lista = [prod(1, 'Bolo', -1), prod(2, 'Coxinha', -3), prod(3, 'Pudim', 4), prod(4, '', -9)];
+  assert.deepEqual(R.produtoMaisFraco(lista), { id: 2, nome: 'Coxinha', lucro: -3 });
+  assert.equal(R.produtoMaisFraco([prod(3, 'Pudim', 4)]), null);
+  assert.equal(R.produtoMaisFraco(null), null);
+});
+
+test('TÔ FRACO! só com a lista pronta e a pessoa fora de uma tarefa', () => {
+  const produtos = [prod(1, 'Bolo', -1)];
+  assert.equal(R.toFracoAgora({ produtos }).id, 1);
+  for (const k of ['jaMostrou', 'carregando', 'erro', 'offline', 'selecionando', 'buscando', 'filtrando', 'leitura']) {
+    assert.equal(R.toFracoAgora({ produtos, [k]: true }), null, k);
+  }
+  assert.equal(R.toFracoAgora({ produtos: [prod(1, 'Bolo', 1)] }), null);
+  assert.equal(R.toFracoAgora(), null);
+});
+
+test('TÔ FRACO! no máximo 1 vez por sessão', () => {
+  R._zerarToFraco();
+  assert.equal(R.toFracoJaMostrado(), false);
+  R.marcarToFracoMostrado();
+  assert.equal(R.toFracoJaMostrado(), true);
+  assert.equal(R.toFracoAgora({ jaMostrou: R.toFracoJaMostrado(), produtos: [prod(1, 'Bolo', -1)] }), null);
+  R._zerarToFraco();
+});
+
+test('a lista de Produtos usa a regra e o marcador de sessão', async () => {
+  const fs2 = await import('node:fs');
+  const t = fs2.readFileSync('src/screens/ProdutosListScreen.js', 'utf8');
+  assert.match(t, /toFracoAgora\(/);
+  assert.match(t, /toFracoJaMostrado\(\)/);
+  assert.match(t, /marcarToFracoMostrado\(\)/);
+  assert.match(t, /<PreciToFraco/);
+  const c = fs2.readFileSync('src/components/preci/PreciToFraco.js', 'utf8');
+  assert.match(c, /pose="fraco"/);
+  assert.ok(R.POSES.includes('fraco'), 'pose fraco desenhada');
+  assert.match(c, /tom="alerta"/);
+  // Vermelho só no balão do alerta: nenhum outro uso de tom="alerta".
+  const outros = fs2.readdirSync('src', { recursive: true }).filter((f) => String(f).endsWith('.js'))
+    .filter((f) => !String(f).endsWith('PreciToFraco.js') && fs2.readFileSync(`src/${f}`, 'utf8').includes('tom="alerta"'));
+  assert.deepEqual(outros, []);
 });

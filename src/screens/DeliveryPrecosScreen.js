@@ -862,12 +862,14 @@ export default function DeliveryPrecosScreen() {
             icon="dollar-sign"
             title="Sem itens para precificar"
             description="Cadastre produtos ou combos para ver a precificação delivery."
+            comPreci="delivery_precos"
           />
         ) : plataformas.length === 0 ? (
           <EmptyState
             icon="smartphone"
             title="Nenhuma plataforma ativa"
             description="Ative pelo menos uma plataforma em Plataformas para ver os preços."
+            comPreci="plataformas"
           />
         ) : (
           <>

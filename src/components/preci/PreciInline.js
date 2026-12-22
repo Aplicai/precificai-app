@@ -8,13 +8,13 @@ import { View, StyleSheet } from 'react-native';
 import PreciSvg, { PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
 
-export default function PreciInline({ texto, pose = 'parada', gatilho, tamanho = 56, animar = true, botao, compacto = false, style }) {
+export default function PreciInline({ texto, pose = 'parada', gatilho, tamanho = 56, animar = true, botao, compacto = false, fundoEscuro = false, style }) {
   if (!texto) return null;
   return (
     <View style={[s.linha, style]}>
       <PreciSegura>
         {/* Espelhada: olha para o balão. */}
-        <PreciSvg tamanho={tamanho} pose={pose} gatilho={gatilho} animar={animar} style={s.espelho} />
+        <PreciSvg tamanho={tamanho} pose={pose} gatilho={gatilho} animar={animar} fundoEscuro={fundoEscuro} style={s.espelho} />
       </PreciSegura>
       <PreciBalao texto={texto} botao={botao} compacto={compacto} style={s.balao} />
     </View>
