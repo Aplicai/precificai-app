@@ -259,6 +259,7 @@ export default function FornecedoresScreen({ navigation }) {
             icon="search"
             title="Nenhuma comparação disponível"
             description="Cadastre o mesmo ingrediente com marcas diferentes para comparar preços entre fornecedores."
+            comPreci="fornecedores"
           />
         )}
 

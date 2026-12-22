@@ -1,0 +1,51 @@
+/**
+ * PreciToFraco: o alerta "TÔ FRACO!" da fase B (comadre que reage).
+ * .specs/plans/preci-interacoes.md e .specs/plans/mascote-preci.design.md
+ *
+ * Um produto no prejuízo: a Precí na pose 'fraco' e o balão com borda e
+ * título em vermelho (o único lugar com vermelho fora do corpo dela), uma
+ * fala contra o preço (nunca contra a pessoa) e UM botão que abre o produto.
+ * Quando e onde aparece: regras.toFracoAgora (1 vez por sessão, lista de
+ * Produtos). Fica no conteúdo (cabeçalho da lista): nunca cobre botão nem campo.
+ */
+import React, { useMemo } from 'react';
+import { View, StyleSheet } from 'react-native';
+import PreciSvg, { PreciSegura } from './PreciSvg';
+import PreciBalao from './PreciBalao';
+import { falaCom, nomeCurto, TITULO_FRACO } from '../../data/preciFalas';
+
+/**
+ * @param {object} props
+ * @param {{ id: any, nome: string }} props.produto
+ * @param {() => void} props.onAcertar abre o produto para acertar o preço
+ * @param {() => void} [props.onFechar]
+ */
+export default function PreciToFraco({ produto, onAcertar, onFechar, style }) {
+  const semente = useMemo(() => Math.floor(Math.random() * 1000), []);
+  if (!produto) return null;
+  const texto = falaCom('fraco.produto', semente, { produto: nomeCurto(produto.nome) });
+  if (!texto) return null;
+  return (
+    <View style={[s.linha, style]}>
+      <PreciSegura>
+        {/* Espelhada: olha para o balão. */}
+        <PreciSvg tamanho={64} pose="fraco" gatilho={produto.id} style={s.espelho} />
+      </PreciSegura>
+      <PreciBalao
+        titulo={TITULO_FRACO}
+        tom="alerta"
+        texto={texto}
+        anunciar
+        botao={{ texto: 'Acertar o preço', onPress: onAcertar }}
+        onFechar={onFechar}
+        style={s.balao}
+      />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  espelho: { transform: [{ scaleX: -1 }], marginLeft: -4 },
+  balao: { flex: 1 },
+});

@@ -13,7 +13,7 @@ import { reaisDeCem } from '../utils/relatorios';
 import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome } from '../utils/cacheHome';
 import { categoriaFixa } from '../utils/onboardingV2';
 import { saudacaoHome, saudacaoPorHora } from '../utils/saudacao';
-import { montarStatusFinanceiro, textoPendenciaFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
+import { montarStatusFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
 import { mostrarInicioSimples, CHAVE_PAINEL_ESCOLHIDO } from '../utils/escadaPrecos';
@@ -29,12 +29,15 @@ import { rowsOrThrow, countOrThrow, isErrorResult } from '../database/dbResult';
 import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
 import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
+import Trilha from '../components/trilha/Trilha';
+import { textoDoTopo } from '../utils/trilha';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PrecosZeradosBanner from '../components/PrecosZeradosBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useFeatureFlag from '../hooks/useFeatureFlag';
 import useListDensity from '../hooks/useListDensity';
+import useAvatar from '../hooks/useAvatar';
 import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
 import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
@@ -104,10 +107,15 @@ const inicioStyles = StyleSheet.create({
   ola: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.md },
   video: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md },
   manualTexto: { color: colors.textSecondary, fontSize: fonts.small, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
+  trilhaSub: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.medium, color: colors.textSecondary, marginTop: -spacing.sm, marginBottom: spacing.sm },
 });
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth() || {};
+  // Foto do Perfil no topo (store compartilhado com PerfilScreen).
+  const avatarUri = useAvatar(user?.id);
+  // URI que falhou ao carregar (arquivo apagado etc.) → mostra a inicial.
+  const [avatarFalhou, setAvatarFalhou] = useState(null);
   const { isDesktop, isMobile, width } = useResponsiveLayout();
   // Quem não respondeu o aviso de cookies no cadastro vê de novo aqui (some ao
   // responder). No celular fica acima da barra de abas.
@@ -223,18 +231,9 @@ export default function HomeScreen({ navigation }) {
   const [tentando, setTentando] = useState(false);
   // Escada dos 3 preços: tocou em "Ver painel completo" antes do 3º preço.
   const [escolheuPainel, setEscolheuPainel] = useState(false);
-  // Jornada (novo onboarding) ainda na tela? Enquanto estiver, nenhuma outra
-  // lista de passos aparece. Começa "não completa" para nada piscar.
-  // Leitura da jornada com erro (rede, tabela ainda não criada): o banner de
-  // configuração volta a aparecer em vez de sumir para sempre.
-  const [setupLiberado, setSetupLiberado] = useState(false);
-  // Início enxuto (16/12/2026): a Jornada compacta mostra UM próximo passo.
-  // Sem passo (jornada completa e nada sem receita), o cartão de status ocupa o lugar.
-  const [jornadaTemPasso, setJornadaTemPasso] = useState(null); // null = Jornada ainda lendo
-  const atualizarJornada = useCallback(({ completa, erro, temPasso }) => {
-    setSetupLiberado(!!completa || !!erro);
-    setJornadaTemPasso(!erro && !!temPasso);
-  }, []);
+  // Trilha da Home (22/12/2026): o topo diz "Sua trilha, etapa X de 6".
+  const [topoTrilha, setTopoTrilha] = useState('');
+  const aoMudarTrilha = useCallback((t) => setTopoTrilha(textoDoTopo(t)), []);
   // "Ver mais números": painel completo (saúde da precificação e análises), fechado por padrão.
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
@@ -562,46 +561,11 @@ export default function HomeScreen({ navigation }) {
         if (!seenNames.has(p.nome)) { seenNames.add(p.nome); uniqueProds.push(p); }
       });
 
-      // Check monthly billing reminder (first 7 days of month)
-      const hoje = new Date();
-      const diaDoMes = hoje.getDate();
-      const mesAnterior = hoje.getMonth(); // 0-indexed, so this is the previous month (Jan=0)
-      const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-      const mesAnteriorIdx = mesAnterior === 0 ? 11 : mesAnterior - 1;
-      const mesAnteriorNome = MESES[mesAnteriorIdx];
-      const fatMesAnterior = fat.find(f => f.mes === mesAnteriorNome);
-      const faturamentoMesAnteriorVazio = !fatMesAnterior || !fatMesAnterior.valor || fatMesAnterior.valor <= 0;
-      const mostrarLembreteMensal = diaDoMes <= 7 && faturamentoMesAnteriorVazio && finCompleto;
-
-      // Build unified pendências list
+      // Build unified pendências list.
+      // Trilha da Home (22/12/2026): o lembrete do faturamento do mês passado,
+      // a revisão das contas no começo do mês e o Financeiro incompleto viraram
+      // paradas da trilha e o fechamento do mês. Não se repetem aqui.
       const pendencias = [];
-      if (mostrarLembreteMensal) {
-        pendencias.push({
-          tipo: 'warning',
-          texto: `Atualize o faturamento de ${mesAnteriorNome}`,
-          descricao: `Novo mês! Informe quanto faturou em ${mesAnteriorNome} para manter seus cálculos precisos.`,
-          acao: 'Financeiro',
-        });
-      }
-      // Monthly reminder for fixed costs review (day 1-3 of month)
-      if (diaDoMes <= 3 && finCompleto && fixas.length > 0) {
-        pendencias.push({
-          tipo: 'info',
-          texto: 'Revise seus custos do mês',
-          descricao: 'Início do mês: verifique se houve alteração no aluguel, contas ou outros custos mensais.',
-          acao: 'Financeiro',
-        });
-      }
-      // Qualquer etapa do Financeiro pendente (custos inclusive) vira aviso,
-      // dizendo exatamente o que falta.
-      if (!status.completo) {
-        pendencias.push({
-          tipo: 'info',
-          texto: 'Complete o Financeiro para o preço sugerido ficar certo',
-          descricao: textoPendenciaFinanceiro(status),
-          acao: 'Financeiro',
-        });
-      }
       // M1-Estoque: alerta de estoque baixo/zerado.
       // Reintroduzido condicionalmente na Fase B3 (atrás de flag.modo_avancado_estoque).
       // Quando a flag estiver ativa, os alertas levarão à tab Insumos com saldo expandido.
@@ -779,10 +743,6 @@ export default function HomeScreen({ navigation }) {
   // Home simples (só saudação + Jornada) até 3 produtos com preço, a menos
   // que a pessoa tenha escolhido o painel completo.
   const modoComeco = mostrarInicioSimples({ dadosOk: dadosOkHome({ loading, carregouOk }), prodsComPreco: d.prodsComPreco, escolheuPainel });
-  // UX audit 09/09 (Fase B, item 16): banner "Configuração do app" só quando
-  // falta etapa de núcleo. Só opcionais (Delivery, Preparos, Embalagens)
-  // pendentes = sem banner, senão ele nunca chega a 100% pra quem não usa delivery.
-  const emSetup = setupStatus && !setupStatus.completo && !setupStatus.soFaltamOpcionais;
   // Com erro de carga os totais ficam em 0 por falta de dados, não por conta
   // nova: nenhum estado de "comece aqui" é mostrado enquanto houver loadError.
   // Tour 12 (H10i): com erro DEPOIS de uma carga boa, mantém o último conteúdo
@@ -852,7 +812,6 @@ export default function HomeScreen({ navigation }) {
   // Início enxuto: configuração pendente é sempre o próximo passo (sem Jornada
   // em cima). Fora isso, o status só vai para o topo quando a Jornada não tem passo.
   const statusCritico = statusKey === 'financeiro' || statusKey === 'base';
-  const statusNoTopo = statusCritico || jornadaTemPasso === false;
 
   // Insights: o de CMV nasce da mesma cor do card (meta editável no card).
   // Só com problema de verdade (cmvPesaNoLucro): ingrediente caro com o preço
@@ -1077,26 +1036,29 @@ export default function HomeScreen({ navigation }) {
   // discreto em cima. O número de lucro saiu da faixa verde e virou um cartão
   // branco menor logo abaixo. Aparece já no 1º quadro, com ou sem dados.
   const inicialNegocio = (nomeNegocio || '').trim().charAt(0).toUpperCase();
+  const mostrarFoto = !!avatarUri && avatarFalhou !== avatarUri;
   const topo = !isDesktop ? (
     <View style={[topoStyles.topo, { paddingTop: insets.top + 12 }]}>
       <StatusBarDaTela />
       <Image source={require('../../assets/images/logo-header-green.png')} style={topoStyles.logo} resizeMode="contain" accessibilityLabel="Precificaí" />
       <View style={topoStyles.linha}>
         <TouchableOpacity onPress={() => navigation.navigate('Perfil')} style={topoStyles.avatar} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Seu perfil">
-          {inicialNegocio
+          {mostrarFoto ? (
+            <Image
+              source={{ uri: avatarUri }}
+              style={topoStyles.avatarFoto}
+              onError={() => setAvatarFalhou(avatarUri)}
+              accessibilityIgnoresInvertColors
+            />
+          ) : inicialNegocio
             ? <Text style={topoStyles.avatarLetra}>{inicialNegocio}</Text>
             : <Icon name="user" size={18} color={colors.primary} duotone={false} />}
         </TouchableOpacity>
         <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate('Perfil')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={nomeNegocio ? `${nomeNegocio}. Abrir perfil` : 'Abrir perfil'}>
-          {/* Rodada 5: saudação do horário + nome do negócio (sem nome, só a saudação). */}
-          {nomeNegocio ? (
-            <>
-              <Text style={topoStyles.ola}>{getGreeting()}!</Text>
-              <Text style={topoStyles.nome} numberOfLines={1}>{nomeNegocio}</Text>
-            </>
-          ) : (
-            <Text style={topoStyles.nome}>{getGreeting()}!</Text>
-          )}
+          {/* Trilha da Home (mock aprovado 22/12/2026): "Bom dia, <negócio>" e,
+              embaixo, "Sua trilha, etapa X de 6". Sem nome, só a saudação. */}
+          <Text style={topoStyles.nome} numberOfLines={1}>{nomeNegocio ? `${getGreeting()}, ${nomeNegocio}` : `${getGreeting()}!`}</Text>
+          {topoTrilha ? <Text style={topoStyles.sub} numberOfLines={2}>{topoTrilha}</Text> : null}
         </TouchableOpacity>
         {!loading && (mostrarResumo || (modoComeco && seusProdutos)) ? (
           <TouchableOpacity onPress={alternarValores} style={[styles.headerIconBtn, styles.headerIconCirculo]} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={ocultarValores ? 'Mostrar valores' : 'Esconder valores'}>
@@ -1119,6 +1081,10 @@ export default function HomeScreen({ navigation }) {
       </View>
     </View>
   ) : null;
+
+  const trilhaEl = (
+    <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} />
+  );
 
   const bannerErro = (
         <View style={styles.errorBanner}>
@@ -1185,16 +1151,19 @@ export default function HomeScreen({ navigation }) {
       <PlanoVencendoBanner />
       {/* 17/12/2026: o teste grátis só avisa no último dia (faixa global). */}
 
-      {/* Home simples até 3 produtos com preço: saudação + Jornada (o único
-          "o que fazer agora"). Depois, ou se a pessoa escolher, a Home completa
-          com a Jornada no topo até ela terminar. */}
+      {/* Trilha da Home (22/12/2026, .specs/plans/trilha-home.design.md): o
+          topo da Home para todas as contas, logo abaixo da saudação. Substitui
+          a Jornada (lista/cartão de missões); dela fica só a linha "Falta a
+          receita" dos produtos do cardápio. */}
       {modoComeco ? (
         <View style={inicioStyles.caixa}>
           {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
+          {isDesktop && topoTrilha ? <Text style={inicioStyles.trilhaSub}>{topoTrilha}</Text> : null}
           {/* Tour 13 (Q02b): a Home simples não tinha o aviso — puxar para
               atualizar sem internet sumia em silêncio com os números velhos. */}
           {loadError ? bannerErro : null}
-          <Jornada compacto onEstado={atualizarJornada} />
+          {trilhaEl}
+          <Jornada linhas soFila />
           {resumo}
           {dadosOk ? atalhos : null}
           {seusProdutos}
@@ -1213,6 +1182,11 @@ export default function HomeScreen({ navigation }) {
       {/* HomeInstallBanner: movido pra depois de "Ações Rápidas" (UX walkthrough —
           no desktop ocupava o slot mais nobre, acima da saudação). */}
 
+      {/* Trilha no topo (22/12/2026). O aviso de erro do loadAll fica acima
+          dela (P1 da auditoria HomeScreen). */}
+      {loadError ? bannerErro : null}
+      {trilhaEl}
+
       {/* Sem produto ainda: o vídeo de primeiros passos ocupa o lugar do
           "Por onde começar?" (mesmo papel, agora mostrando em vez de listar). */}
       {/* Só decide depois de carregar, senão um pisca no lugar do outro. */}
@@ -1225,42 +1199,7 @@ export default function HomeScreen({ navigation }) {
       {/* Cartão branco do lucro (celular e computador), logo abaixo do topo. */}
       {resumo}
 
-      {/* Banner de erro do loadAll — antes era catch silencioso, agora superficie
-          a falha pra o usuário poder reagir (P1 da auditoria HomeScreen). */}
-      {loadError ? bannerErro : null}
-
-      {/* Setup progress banner */}
-      {/* Só depois da Jornada: enquanto ela estiver na tela, é a única lista de passos. */}
-      {emSetup && setupStatus && dadosOk && setupLiberado && !financeiroNaFrente && (
-        <TouchableOpacity style={styles.setupBanner} activeOpacity={0.7} onPress={() => nav('Onboarding')}>
-          <View style={styles.setupBannerTop}>
-            <View style={styles.setupBannerLeft}>
-              <View style={styles.setupIconCircle}>
-                <Icon name="zap" size={16} color={colors.primary} duotone={false} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.setupBannerTitle}>Configuração do app</Text>
-                <Text style={styles.setupBannerDetail}>
-                  {setupStatus.concluidas} de {setupStatus.total} etapas
-                  {setupStatus.proximaEtapa ? ` · Próxima: ${setupStatus.proximaEtapa.label}` : ''}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.setupBannerPct}>{Math.round(setupStatus.progresso * 100)}%</Text>
-          </View>
-          <View style={styles.setupBarBg}>
-            <View style={[styles.setupBarFill, { width: `${setupStatus.progresso * 100}%` }]} />
-          </View>
-          {!setupStatus.financeiroCompleto && (
-            <View style={styles.setupFinAlert}>
-              <Icon name="info" size={12} color={colors.primary} style={{ marginRight: 6 }} duotone={false} />
-              <Text style={styles.setupFinAlertText}>
-                Complete o Financeiro (margem, quanto vende por mês e seus custos) para o preço sugerido ficar certo
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      )}
+      {/* "Configuração do app" saiu (22/12/2026): a trilha mostra o que falta. */}
 
       {/* Seu próximo passo: UM só. Configuração pendente vem primeiro; senão a
           Jornada compacta (produto sem receita ou a missão da vez); sem passo
@@ -1272,7 +1211,8 @@ export default function HomeScreen({ navigation }) {
           produtos sem receita e o alerta da vez (Financeiro, sem preço, prejuízo). */}
       {dadosOk && (
         <View style={simplesStyles.linhas}>
-          {statusKey !== 'ok' ? (
+          {/* Financeiro e 1º produto são paradas da trilha: só os outros alertas. */}
+          {statusKey !== 'ok' && !statusCritico ? (
             <LinhaHome
               icone={statusCritico ? 'settings' : 'alert-triangle'}
               cor={statusCritico ? colors.primary : colors.coral}
@@ -1281,7 +1221,7 @@ export default function HomeScreen({ navigation }) {
               onPress={statusOnPress || (() => nav('Produtos'))}
             />
           ) : null}
-          {!statusCritico ? <Jornada linhas onEstado={atualizarJornada} /> : null}
+          <Jornada linhas soFila />
         </View>
       )}
 
@@ -1483,10 +1423,13 @@ const topoStyles = StyleSheet.create({
   // Logo discreto: pequeno, em cima, longe do avatar (não parece a foto dela).
   logo: { width: 80, height: 19, marginBottom: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceTint, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarLetra: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.primary },
+  // Foto do Perfil dentro do círculo (36×36); se não carregar, volta a inicial.
+  avatarFoto: { width: 36, height: 36, borderRadius: 18 },
   ola: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  nome: { fontSize: compact.screenTitle - 2, lineHeight: 23, fontFamily: fontFamily.bold, color: colors.text },
+  nome: { fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold, color: colors.text },
+  sub: { fontSize: 13, lineHeight: 17, fontFamily: fontFamily.medium, color: colors.textSecondary },
 });
 
 // Rodada 5 (regra nº 1): tudo menor na vertical. Cartão de resumo claro,

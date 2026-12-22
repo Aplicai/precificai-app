@@ -38,6 +38,8 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   // Tour 20 (rodada 21): Atualizar preços e Financeiro (cache offline, por conta).
   'precos_ultima_carga_v1',
   'financeiro_ultima_carga_v1',
+  // Trilha da Home (22/12/2026): último retrato bom da conta (por conta).
+  'trilha_ultima_v1',
 ]);
 
 /**

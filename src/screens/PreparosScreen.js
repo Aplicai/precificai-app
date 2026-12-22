@@ -822,6 +822,7 @@ export default function PreparosScreen({ navigation }) {
         description: 'Massas, recheios e caldas que entram nos seus produtos.',
         ctaLabel: 'Cadastre sua primeira receita base',
         onPress: () => abrirCriacao(),
+        comPreci: 'receitas',
       };
 
   // P3-B Stats summary — flatMap + reduces só recomputam quando visibleSections muda.

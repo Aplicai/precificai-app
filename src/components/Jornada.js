@@ -27,9 +27,16 @@ import { criarLeituraAntecipada } from '../utils/leituraAntecipada';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
 import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
+import { useReduzirMovimento } from './onboarding/Comemoracao';
 import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import PreciInline from './preci/PreciInline';
+import { preciNaJornada } from './preci/regras';
+import { fala } from '../data/preciFalas';
+
+// Precí no cartão da missão (fase A): uma variação de fala por sessão do app.
+const SEMENTE_PRECI = Math.floor(Math.random() * 1000);
 
 // Tour 13 (A31a): o esqueleto do "Seu próximo passo" era ~45 px mais baixo
 // que o cartão real (o cartão do 1º acesso tem a faixa "Missão feita") e a
@@ -225,6 +232,8 @@ const CORES_CONFETE = [colors.primary, colors.success, colors.yellow, colors.cor
 
 /** Confete leve (Animated, sem lib), uma rajada de ~1,6 s. */
 function Confete({ chave }) {
+  // Com "reduzir movimento" (ou ainda sem saber): sem confete.
+  const reduzir = useReduzirMovimento();
   const pecas = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
     x: Math.random(),
     atraso: Math.random() * 250,
@@ -235,6 +244,7 @@ function Confete({ chave }) {
   })), [chave]);
   const [visivel, setVisivel] = useState(true);
   useEffect(() => {
+    if (reduzir !== false) return;
     setVisivel(true);
     Animated.parallel(pecas.map((p) => Animated.timing(p.anim, {
       toValue: 1,
@@ -243,8 +253,8 @@ function Confete({ chave }) {
       easing: Easing.out(Easing.quad),
       useNativeDriver: USA_DRIVER_NATIVO,
     }))).start(() => setVisivel(false));
-  }, [pecas]);
-  if (!visivel) return null;
+  }, [pecas, reduzir]);
+  if (!visivel || reduzir !== false) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {pecas.map((p, i) => (
@@ -346,8 +356,9 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
 /**
  * @param {object} props
  * @param {(estado: { completa: boolean, feitas: number, total: number, erro: boolean }) => void} [props.onEstado]
+ * @param {boolean} [props.soFila] com `linhas`: só a linha "Falta a receita" (a trilha da Home faz o resto)
  */
-export default function Jornada({ onEstado, compacto = false, linhas = false }) {
+export default function Jornada({ onEstado, compacto = false, linhas = false, soFila = false }) {
   const navigation = useNavigation();
   // compacto (Início, 16/12/2026): só "Seu próximo passo" + uma linha de
   // progresso; "Ver todas" abre a lista das 6 missões.
@@ -357,6 +368,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   const [celebracao, setCelebracao] = useState(null); // { chave, texto }
   // Tour 12 (A31/C18): leitura com erro e nada na tela: sem esqueleto (fica vazio).
   const [erroLeitura, setErroLeitura] = useState(false);
+  // Cada volta à Home: a Precí acena de novo no cartão.
+  const [visita, setVisita] = useState(0);
   const seqRef = useRef(0);
   // Tour 19 (rodada 20): a leitura antecipada só vale para a mesma conta.
   const { user: userJornada } = useAuth() || {};
@@ -446,7 +459,7 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
+  useFocusEffect(useCallback(() => { carregar(); setVisita((v) => v + 1); }, [carregar]));
   // Tour 10 (F12): a missão da Entrada pode terminar depois que a Home abriu.
   useEffect(() => subscribeDataChanged((t) => { if (t === 'jornada_missoes') carregar(); }), [carregar]);
 
@@ -483,7 +496,9 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     const n = pendentesCardapio.length;
     return (
       <>
-        {proxima ? (
+        {/* soFila (trilha da Home, 22/12/2026): a missão da vez virou parada da
+            trilha; aqui fica só "Falta a receita" (produtos do cardápio). */}
+        {proxima && !soFila ? (
           <LinhaHome
             icone={COPY[proxima].icone}
             titulo={copyDa(proxima, { precos: estado.precos }).titulo}
@@ -535,6 +550,8 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
   // Missão da vez: título, texto e um botão (o mesmo bloco da lista completa).
   const missaoAtual = (chave, { simples = false } = {}) => {
     const c = copyDa(chave, { precos: estado.precos });
+    // A Precí fala a missão (pula de alegria junto da comemoração); sem fala, o texto de sempre.
+    const falaPreci = preciNaJornada(chave) ? fala(`jornada.${chave}`, SEMENTE_PRECI) : '';
     return (
       <View key={chave} style={[styles.missao, styles.missaoAtual, simples && styles.semCaixa]}>
         <View style={styles.missaoLinha}>
@@ -543,7 +560,16 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
           </View>
           <Text style={[styles.missaoTitulo, { color: colors.primary }]}>{c.titulo}</Text>
         </View>
-        <Text style={styles.missaoTexto}>{c.texto}</Text>
+        {falaPreci ? (
+          <PreciInline
+            texto={falaPreci}
+            pose={celebracao ? 'comemorando' : 'acenando'}
+            gatilho={celebracao ? celebracao.chave : visita}
+            tamanho={52}
+            compacto
+            style={styles.preci}
+          />
+        ) : <Text style={styles.missaoTexto}>{c.texto}</Text>}
         <TouchableOpacity
           style={styles.botao}
           onPress={() => irPara(chave)}
@@ -702,6 +728,7 @@ const styles = StyleSheet.create({
   missaoTitulo: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
   missaoTituloFeita: { color: colors.textSecondary },
   selo: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: colors.success, marginTop: 1 },
+  preci: { marginTop: 6, marginBottom: 10 },
   missaoTexto: {
     fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary,
     marginTop: 4, marginBottom: 8,

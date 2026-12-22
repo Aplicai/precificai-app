@@ -52,6 +52,9 @@ import { categoriaAutomaticaId } from '../services/montarReceitaService';
 import { contagem } from '../utils/plural';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
+import PreciToFraco from '../components/preci/PreciToFraco';
+import { toFracoAgora, toFracoJaMostrado, marcarToFracoMostrado, produtoNoPrejuizo } from '../components/preci/regras';
+import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { CHAVE_CACHE_PRODUTOS, TEXTO_PRODUTOS_OFFLINE, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
 
 // Cores para categorias
@@ -191,6 +194,10 @@ export default function ProdutosListScreen({ navigation, route }) {
     setShowCreateModal(true);
   }
   function abrirEdicao(id) { setEditingId(id); setShowCreateModal(true); }
+  // Fase B da Precí (.specs/plans/preci-interacoes.md): "TÔ FRACO!" no produto
+  // que mais perde por venda. 1 vez por sessão do app, só com a lista pronta
+  // (sem erro/cache, sem busca, filtro ou seleção em massa). Some ao sair da tela.
+  const [toFraco, setToFraco] = useState(null);
   // Cardápio com IA (docs/ia-importar/contrato.md): a Entrada abre já na escolha do arquivo.
   function importarCardapio() {
     if (!exigirEscrita()) return;
@@ -305,6 +312,18 @@ export default function ProdutosListScreen({ navigation, route }) {
       }
     };
   }, [navigation, checkReopenAndOpen, loadDataThrottled]);
+
+  useEffect(() => {
+    if (!isFocused || toFracoJaMostrado()) return;
+    const p = toFracoAgora({
+      produtos: sections.flatMap((sec) => sec.data || []),
+      carregando: loading, erro: !!loadError, offline: mostrandoCache, selecionando: bulk.active,
+      buscando: !!busca.trim(), filtrando: !!filtroLucro || filtroCategoria !== null,
+      leitura: estaSomenteLeitura(),
+    });
+    if (p) { marcarToFracoMostrado(); setToFraco(p); }
+  }, [isFocused, sections, loading, loadError, mostrandoCache, bulk.active, busca, filtroLucro, filtroCategoria]);
+  useEffect(() => { if (!isFocused) setToFraco(null); }, [isFocused]);
 
   useFocusEffect(useCallback(() => {
     loadDataThrottled();
@@ -995,6 +1014,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           description: 'Cadastre o que você vende e veja quanto você lucra em cada venda.',
           ctaLabel: 'Criar produto',
           onPress: () => abrirCriacao(),
+          comPreci: 'produtos',
         }
       : {
           icon: 'filter',
@@ -1021,6 +1041,15 @@ export default function ProdutosListScreen({ navigation, route }) {
   );
 
   const visibleItems = visibleSections.flatMap((s) => s.data);
+  // TÔ FRACO!: some se o preço já foi acertado (a lista recarregou sem prejuízo).
+  const itemFraco = toFraco ? sections.flatMap((sec) => sec.data || []).find((x) => x.id === toFraco.id) : null;
+  const alertaFraco = itemFraco && produtoNoPrejuizo(itemFraco) && !bulk.active ? (
+    <PreciToFraco
+      produto={toFraco}
+      onAcertar={() => { setToFraco(null); handleRowPress(itemFraco); }}
+      onFechar={() => setToFraco(null)}
+    />
+  ) : null;
   // Simplificação 12/2026: a faixa de números (Produtos / Margem média /
   // Lucro/un. total) saiu do celular. Conteúdo primeiro; os números por
   // produto estão na própria linha e no detalhe.
@@ -1317,7 +1346,10 @@ export default function ProdutosListScreen({ navigation, route }) {
                   </>
                 )
               ) : (
-                renderDesktopGrid()
+                <>
+                  {alertaFraco}
+                  {renderDesktopGrid()}
+                </>
               )}
             </View>
           </View>
@@ -1331,7 +1363,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={<>{linhaFiltroMobile}{botaoOrganizar}</>}
+          ListHeaderComponent={<>{linhaFiltroMobile}{botaoOrganizar}{alertaFraco}</>}
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl

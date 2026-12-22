@@ -46,7 +46,7 @@ test('rota: conta com ingrediente ou com a entrada feita → MainTabs (contas an
 
 test('fluxo completo: 3 partes na ordem; imposto na tela do MEI; em casa pula o aluguel', () => {
   const e = H.estadoInicial();
-  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['inicio', 'pedido', 'receita', 'rende', 'precos', 'receitaPronta', 'salario', 'local', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'maquininha', 'perdas', 'lucro', 'resultado']);
+  assert.deepEqual(H.passosDoFluxo(e, 'completo'), ['inicio', 'pedido', 'receita', 'precos', 'receitaPronta', 'salario', 'local', 'aluguel', 'contas', 'mei', 'faturamento', 'pagamento', 'maquininha', 'perdas', 'lucro', 'resultado']);
   const emp = { ...e, _ui: { ...e._ui, cnpj: 'empresa' } };
   assert.ok(!H.passosDoFluxo(emp, 'completo').includes('imposto'), 'o % da empresa fica na tela do MEI');
   const casa = { ...e, local: 'casa' };
@@ -60,14 +60,19 @@ test('fluxo completo: 3 partes na ordem; imposto na tela do MEI; em casa pula o 
 });
 
 test('fluxo próximo produto: só a receita e o resultado', () => {
-  assert.deepEqual(H.passosDoFluxo(H.estadoInicial(), 'proximo'), ['pedido', 'receita', 'rende', 'precos', 'resultado']);
+  assert.deepEqual(H.passosDoFluxo(H.estadoInicial(), 'proximo'), ['pedido', 'receita', 'precos', 'resultado']);
+  // 22/12/2026: o rendimento está no topo da tela da receita; sem tela 'rende'.
+  assert.equal(H.proximoPasso('receita', H.estadoInicial(), 'proximo'), 'precos');
+  assert.equal(H.passoAnterior('precos', H.estadoInicial(), 'completo'), 'receita');
   assert.equal(H.proximoPasso('precos', H.estadoInicial(), 'proximo'), 'resultado');
 });
 
 test('digitar o custo troca a tela da receita; buscando volta ao pedido', () => {
   const e = { ...H.estadoInicial(), _ui: { ...H.estadoInicial()._ui, semReceita: true } };
   assert.equal(H.proximoPasso('buscando', e, 'completo'), 'custo');
-  assert.equal(H.proximoPasso('custo', e, 'completo'), 'rende');
+  assert.equal(H.proximoPasso('custo', e, 'completo'), 'rende', 'custo da receita inteira ainda pergunta o rendimento');
+  assert.equal(H.proximoPasso('rende', e, 'completo'), 'precos');
+  assert.deepEqual(H.passosDoFluxo(e, 'proximo'), ['pedido', 'custo', 'rende', 'precos', 'resultado']);
   assert.equal(H.passoAnterior('buscando', e, 'completo'), 'pedido');
   assert.equal(H.passoAnterior('pedido', e, 'completo'), 'inicio');
   assert.equal(H.passoAnterior('inicio', e, 'completo'), null);
@@ -529,4 +534,15 @@ test('extrasPreenchidos: "Funcionários" com encargos e os nomes antigos caem ne
   assert.equal(l2.length, H.CONTAS_SUGERIDAS.length, 'não duplica com o nome da rodada 5');
   assert.equal(l.filter((x) => /ajudante/.test(x.descricao)).length, 0, 'não duplica com o nome antigo');
   assert.ok(l.some((x) => x.descricao === 'Aluguel da máquina' && !x.sugerida));
+});
+
+test('retomada parada na tela antiga do rendimento abre a tela da receita', () => {
+  const base = H.estadoInicial();
+  const receita = { rende: 4, ingredientes: [{ nome: 'Farinha', quantidade: 500, unidade: 'g' }], embalagem: null };
+  const r = H.retomada({ estado: { ...base, receita, _ui: { ...base._ui, passo: 'rende' } } });
+  assert.equal(r.passo, 'receita');
+  assert.equal(r.estado.receita.rende, 4);
+  // Quem digitou o custo da receita inteira continua na tela do rendimento.
+  const custo = H.retomada({ estado: { ...base, receita, _ui: { ...base._ui, passo: 'rende', semReceita: true } } });
+  assert.equal(custo.passo, 'rende');
 });

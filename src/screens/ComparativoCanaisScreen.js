@@ -269,12 +269,14 @@ export default function ComparativoCanaisScreen() {
             icon="dollar-sign"
             title="Sem itens para comparar"
             description="Cadastre produtos ou combos para ver o comparativo de canais."
+            comPreci="comparativo"
           />
         ) : !hasPlats ? (
           <EmptyState
             icon="smartphone"
             title="Nenhuma plataforma ativa"
             description="Ative pelo menos uma plataforma em Delivery > Plataformas para comparar com o balcão."
+            comPreci="plataformas"
           />
         ) : (
           <>

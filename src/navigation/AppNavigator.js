@@ -552,7 +552,7 @@ function MaisStack() {
 
 const LAST_TAB_KEY = 'precificai_last_tab';
 const LAST_MAIS_SCREEN_KEY = 'precificai_last_mais_screen';
-// Ordem segue o fluxo de composição (audit P1-08): Insumos→Preparos→Embalagens→Produtos.
+// Só validação por nome (a ordem da barra está no Tab.Navigator abaixo).
 const VALID_TABS = ['Início', 'Insumos', 'Preparos', 'Embalagens', 'Produtos', 'Mais'];
 
 function MainTabs({ route, navigation: rootNavigation }) {
@@ -669,21 +669,20 @@ function MainTabs({ route, navigation: rootNavigation }) {
       })}
     >
       {/*
-        Ordem das tabs reorganizada (audit P1-08):
-        Reflete o fluxo de composição do mais simples (insumo cru) ao mais
-        composto (produto vendável):
-          Insumos → Preparos (combina insumos) → Embalagens (wrapper) → Produtos (final)
-        Antes Embalagens vinha antes de Preparos, o que sugeria que se embala
-        um preparo — confundia o modelo mental do usuário.
+        Ordem das abas (22/12/2026): Início, Produtos, Receitas, Ingredientes,
+        Mais — o que a pessoa mais abre vem primeiro. Embalagens fica depois de
+        Ingredientes no computador e some da barra no celular (vai para o Mais).
+        Nada depende do índice da aba (a última aba é salva pelo nome).
       */}
       <Tab.Screen name="Início" component={HomeStack} />
+      <Tab.Screen name="Produtos" component={ProdutosStack} />
       {/* UX audit 09/09 — rótulos de balcão; route names ficam (persistência/hrefs). */}
-      <Tab.Screen name="Insumos" component={InsumosStack} options={{ tabBarLabel: !isDesktop ? 'Ingred.' : 'Ingredientes' }} />
       <Tab.Screen name="Preparos" component={PreparosStack} options={{ tabBarLabel: !isDesktop ? 'Receitas' : 'Receitas base' }} />
-      {/* Sessão UX — "Embalagens" tem 10 chars e trunca em telas estreitas; encurta para "Embal." em mobile. */}
+      {/* Com 5 abas, a 360dp cada uma tem 72dp e "Ingredientes" (10/600, ~58dp) cabe;
+          abaixo de 340dp volta a "Ingred.". */}
+      <Tab.Screen name="Insumos" component={InsumosStack} options={{ tabBarLabel: !isDesktop && width < 340 ? 'Ingred.' : 'Ingredientes' }} />
       {/* 16/12/2026: no celular a aba some da barra (vai para o Mais); a rota fica para os links. */}
       <Tab.Screen name="Embalagens" component={EmbalagensStack} options={{ tabBarLabel: 'Embalagens', ...(!isDesktop ? { tabBarButton: () => null, tabBarItemStyle: { display: 'none' } } : {}) }} />
-      <Tab.Screen name="Produtos" component={ProdutosStack} />
       {/* Sprint 1 Q3 — tabBarLabel "Ferramentas" sem renomear route name (quebraria persistência). */}
       {/* Sessão 28 — Em mobile volta para "Mais" para evitar truncamento de "Ferramentas". */}
       <Tab.Screen name="Mais" component={MaisStack} options={{ tabBarLabel: !isDesktop ? 'Mais' : 'Ferramentas' }} />

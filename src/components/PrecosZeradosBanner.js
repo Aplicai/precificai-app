@@ -6,24 +6,33 @@
  * pra forçar o user a colocar os preços REAIS antes de confiar nas margens).
  *
  * Comportamento:
- *  - Aparece em TODAS as telas (renderizado via StackWithBanner no AppNavigator)
+ *  - Hoje só na lista de Ingredientes (MateriasPrimasScreen), na voz da Precí
  *  - Re-checa a cada `useFocusEffect` (mudança de tela)
- *  - Click → leva pra tab Insumos pra atualizar
+ *  - Botão opcional (onAcao): a tela decide (Ingredientes filtra "Só estimados")
  *  - User pode dispensar via X (preferência salva em AsyncStorage por 24h)
  */
 
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
-import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { colors, spacing } from '../utils/theme';
 import { getDatabase } from '../database/database';
+import PreciInline from './preci/PreciInline';
+import { falaCom } from '../data/preciFalas';
+
+// Uma variação de fala por sessão do app (não troca a cada volta à tela).
+const SEMENTE = Math.floor(Math.random() * 1000);
 
 const DISMISS_KEY = 'precos_zerados_banner_dismiss_until';
 
-export default function PrecosZeradosBanner() {
-  const navigation = useNavigation();
+/**
+ * @param {object} [props]
+ * @param {() => void} [props.onAcao] botão do balão (ex.: filtrar "Só estimados"); sem ele, sem botão
+ * @param {string} [props.rotuloAcao='Ver quais são']
+ */
+export default function PrecosZeradosBanner({ onAcao = null, rotuloAcao = 'Ver quais são' } = {}) {
   const [info, setInfo] = useState(null); // { count, total }
   const [dismissed, setDismissed] = useState(false);
 
@@ -66,17 +75,6 @@ export default function PrecosZeradosBanner() {
 
   if (dismissed || !info || info.count === 0) return null;
 
-  function goToInsumos() {
-    try {
-      const parent = navigation.getParent();
-      const tabNav = parent?.getParent?.() || parent;
-      if (tabNav) tabNav.navigate('Insumos');
-      else navigation.navigate('Insumos');
-    } catch {
-      navigation.navigate('Insumos');
-    }
-  }
-
   async function dismiss(e) {
     e?.stopPropagation?.();
     const until = Date.now() + (24 * 60 * 60 * 1000); // 24h
@@ -84,44 +82,44 @@ export default function PrecosZeradosBanner() {
     setDismissed(true);
   }
 
+  // Fase B da Precí (.specs/plans/preci-interacoes.md): o aviso na voz dela.
+  // Só aparece na lista de Ingredientes (a trilha da Home fala das paradas
+  // "Conferir preços"/"Ingredientes sem preço" lá; aqui é onde se resolve).
+  const qtd = info.count === 1 ? '1 ingrediente' : `${info.count} ingredientes`;
+  const texto = falaCom('lembrete.precos', SEMENTE, { qtd })
+    || `${qtd} sem o seu preço. Coloque o que você paga.`;
+
   return (
-    <TouchableOpacity style={styles.banner} activeOpacity={0.85} onPress={goToInsumos}>
-      <Icon name="alert-circle" size={16} color="#B45309" style={{ marginRight: spacing.sm }} />
-      <View style={styles.body}>
-        {/* Revisão 16/12/2026: 1 linha de título + 1 curta (antes 4 linhas). */}
-        <Text style={styles.title}>
-          {info.total > 0 ? (info.count === 1 ? "1 ingrediente sem o seu preço" : `${info.count} ingredientes sem o seu preço`) : 'Confira os preços dos seus ingredientes'}
-        </Text>
-        <Text style={styles.desc}>Coloque o que você paga. Comece pelos do produto que mais vende.</Text>
-      </View>
+    <View style={styles.caixa}>
+      <PreciInline
+        texto={texto}
+        pose="falando"
+        tamanho={48}
+        compacto
+        animar={false}
+        botao={onAcao ? { texto: rotuloAcao, onPress: onAcao } : undefined}
+        style={{ flex: 1 }}
+      />
       <TouchableOpacity
         onPress={dismiss}
         style={styles.dismissBtn}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="button"
-        accessibilityLabel="Dispensar por 24h"
+        accessibilityLabel="Dispensar o aviso por 24 horas"
       >
-        <Icon name="x" size={14} color="#B45309" />
+        <Icon name="x" size={14} color={colors.textSecondary} duotone={false} />
       </TouchableOpacity>
-    </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: {
+  caixa: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1, borderColor: '#FCD34D',
-    borderRadius: borderRadius.sm,
-    padding: spacing.sm,
     marginHorizontal: spacing.md, marginTop: spacing.sm,
   },
-  body: { flex: 1 },
-  title: { fontSize: fonts.small, fontWeight: '700', color: '#B45309', marginBottom: 1 },
-  titleCount: { fontSize: fonts.tiny, fontFamily: fontFamily.medium, color: '#92400E' },
-  desc: { fontSize: fonts.tiny, color: '#92400E', lineHeight: 16 },
   dismissBtn: {
-    width: 24, height: 24,
+    width: 28, height: 28,
     alignItems: 'center', justifyContent: 'center',
     marginLeft: spacing.xs,
   },

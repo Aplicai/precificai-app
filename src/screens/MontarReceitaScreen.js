@@ -178,6 +178,17 @@ export default function MontarReceitaScreen({ navigation, route }) {
             </View>
           ) : (
             <>
+              {/* Feedback 22/12/2026: primeiro quanto a receita rende, logo abaixo a receita (antes o rendimento ficava no fim). */}
+              <View style={styles.rendeCaixa}>
+                <Text style={styles.rendeTitulo} accessibilityRole="header">Quanto essa receita rende?</Text>
+                <Text style={styles.rendeSub}>Quantas {porcoes} saem da receita inteira.</Text>
+                <View style={[styles.stepper, { maxWidth: 260 }]}>
+                  <TouchableOpacity style={styles.stepBotao} onPress={() => setRende((r) => Math.max(1, r - 1))} accessibilityRole="button" accessibilityLabel="Menos"><Text style={styles.stepSinal}>−</Text></TouchableOpacity>
+                  <CampoNumero style={styles.stepInput} valor={rende} fmt={(v) => String(v || '')} onValor={(x) => { const r = Math.round(x); if (r >= 1) setRende(Math.min(r, 1000)); }} keyboardType="number-pad" inputMode="numeric" accessibilityLabel={`Quantas ${porcoes} a receita rende`} />
+                  <Text style={styles.stepUn}>{porcoes}</Text>
+                  <TouchableOpacity style={styles.stepBotao} onPress={() => setRende((r) => Math.min(1000, r + 1))} accessibilityRole="button" accessibilityLabel="Mais"><Text style={styles.stepSinal}>+</Text></TouchableOpacity>
+                </View>
+              </View>
               {faltam.length ? (
                 <>
                   {sug.parecida && !n ? <Text style={styles.dica}>Não achei a receita exata de {nome}. Esta é a de {sug.parecida.toLowerCase()}: toque nos que você usa e ponha os outros em "+ Outro ingrediente".</Text> : null}
@@ -276,15 +287,6 @@ export default function MontarReceitaScreen({ navigation, route }) {
               {custo.semPreco > 0 ? <Text style={styles.semPreco}>{custo.semPreco === 1 ? '1 ingrediente sem preço' : `${custo.semPreco} ingredientes sem preço`}: toque nele para pôr quanto você paga.</Text> : null}
               {add.some((a) => a.estimado) ? <Text style={styles.legenda}><Text style={styles.ponto}>●</Text> preço médio do mercado. Troque pelo que você paga quando quiser.</Text> : null}
 
-              <View style={styles.rende}>
-                <Text style={styles.rendeTexto}>A receita inteira rende</Text>
-                <View style={[styles.stepper, { width: 190 }]}>
-                  <TouchableOpacity style={styles.stepBotao} onPress={() => setRende((r) => Math.max(1, r - 1))} accessibilityLabel="Menos"><Text style={styles.stepSinal}>−</Text></TouchableOpacity>
-                  <CampoNumero style={styles.stepInput} valor={rende} fmt={(v) => String(v || '')} onValor={(x) => { const r = Math.round(x); if (r >= 1) setRende(Math.min(r, 1000)); }} keyboardType="number-pad" inputMode="numeric" accessibilityLabel={`Quantas ${porcoes} a receita rende`} />
-                  <Text style={styles.stepUn}>{porcoes}</Text>
-                  <TouchableOpacity style={styles.stepBotao} onPress={() => setRende((r) => Math.min(1000, r + 1))} accessibilityLabel="Mais"><Text style={styles.stepSinal}>+</Text></TouchableOpacity>
-                </View>
-              </View>
             </>
           )}
         </View>
@@ -358,8 +360,9 @@ const styles = StyleSheet.create({
   pronto: { alignSelf: 'flex-end', backgroundColor: colors.primary, borderRadius: borderRadius.sm, minHeight: 40, paddingHorizontal: 18, justifyContent: 'center' },
   prontoTexto: { color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.small + 1 },
   legenda: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  rende: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  rendeTexto: { fontSize: fonts.regular, fontFamily: fontFamily.medium, color: colors.text },
+  rendeCaixa: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: 12, gap: 6 },
+  rendeTitulo: { fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text },
+  rendeSub: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: 2 },
   rodape: { backgroundColor: colors.surfaceTint, borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.sm + 4 },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, marginBottom: 6, textAlign: 'center' },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 52, maxWidth: 560, width: '100%', alignSelf: 'center' },

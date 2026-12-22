@@ -400,6 +400,7 @@ export default function DeliveryProdutosScreen() {
               description="Crie produtos exclusivos para delivery combinando itens existentes com embalagens e extras."
               ctaLabel="Criar Produto Delivery"
               onPress={abrirModalCriar}
+              comPreci="delivery_produtos"
             />
           ) : (
             <>

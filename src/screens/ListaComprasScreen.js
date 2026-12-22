@@ -588,6 +588,7 @@ export default function ListaComprasScreen({ navigation }) {
               description="A lista de compras parte dos produtos que você vai produzir. Cadastre seus produtos com a receita para gerar a lista de ingredientes."
               ctaLabel="Cadastrar produto"
               onPress={() => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openNovoProduto: true } })}
+              comPreci="lista_compras"
             />
           ) : (
             <View>

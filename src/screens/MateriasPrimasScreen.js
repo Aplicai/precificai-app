@@ -692,6 +692,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           description: 'Anote o que você compra e quanto pagou.',
           ctaLabel: 'Cadastre seu primeiro ingrediente',
           onPress: novoIngrediente,
+          comPreci: 'ingredientes',
         }
       : {
           icon: 'filter',
@@ -858,7 +859,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           Celular (11/12/2026): só a busca + ordenação ficam fixas; o resto rola
           junto com a lista (ListHeaderComponent) — antes a lista começava na
           metade de baixo da tela e sobravam ~5 linhas para rolar. */}
-      {isDesktop && <PrecosZeradosBanner />}
+      {isDesktop && <PrecosZeradosBanner onAcao={estimadosCount > 0 && !soEstimados ? () => setSoEstimados(true) : null} />}
 
       {/* Busca + Filtrar (o resto fica no painel recolhido) */}
       <View style={styles.headerBar}>
@@ -1003,7 +1004,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           stickySectionHeadersEnabled={true}
           ListHeaderComponent={
             <View style={styles.cabecalhoRolavel}>
-              <PrecosZeradosBanner />
+              <PrecosZeradosBanner onAcao={estimadosCount > 0 && !soEstimados ? () => setSoEstimados(true) : null} />
             </View>
           }
           refreshControl={

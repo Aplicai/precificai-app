@@ -1225,6 +1225,7 @@ export default function DeliveryCombosScreen() {
                 : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
               ctaLabel={!busca.trim() ? 'Criar primeiro combo' : undefined}
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
+              comPreci={busca.trim() ? null : 'combos'}
             />
           ) : (
             <View style={styles.gridContainer}>
@@ -1252,6 +1253,7 @@ export default function DeliveryCombosScreen() {
                 : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
               ctaLabel={!busca.trim() ? 'Criar primeiro combo' : undefined}
               onPress={!busca.trim() ? abrirCriarCombo : undefined}
+              comPreci={busca.trim() ? null : 'combos'}
             />
           )}
           ListFooterComponent={(

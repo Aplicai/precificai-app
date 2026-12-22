@@ -30,6 +30,7 @@ import { View, Text, Modal, TouchableOpacity, StyleSheet, Animated, Easing, Plat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
+import PreciSvg, { PreciSegura } from './preci/PreciSvg';
 import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
 import { textosComemoracaoProduto, pedidoNaTela, layoutCobreAJanela, PRAZO_LAYOUT_COMEMORACAO_MS } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
@@ -152,9 +153,10 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
         <Confete ativo={!!visible} />
         <View style={styles.meio}>
           <Animated.View style={[styles.icones, { transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }], opacity: entrada }]}>
-            <View style={[styles.circulo, styles.circuloAtual]}>
-              <Icon name="award" size={24} color="#fff" duotone={false} />
-            </View>
+            {/* A Precí comemora o preço (decorativa); sem o desenho, o selo de sempre. */}
+            <PreciSegura reserva={<View style={[styles.circulo, styles.circuloAtual]}><Icon name="award" size={24} color="#fff" duotone={false} /></View>}>
+              <PreciSvg tamanho={96} pose={t.valores && t.valores.prejuizo ? 'parada' : 'comemorando'} gatilho={numero} />
+            </PreciSegura>
           </Animated.View>
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
           {t.valores ? (

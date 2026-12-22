@@ -578,6 +578,7 @@ export default function SimuladorScreen({ navigation }) {
             icon="package"
             title="Nenhum produto com preço cadastrado"
             description="Cadastre produtos com preço de venda para usar o simulador 'E se?'."
+            comPreci="simulador"
           />
         )}
 

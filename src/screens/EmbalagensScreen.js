@@ -606,6 +606,7 @@ export default function EmbalagensScreen({ navigation }) {
         description: 'Caixas, potes e sacos que você usa para entregar.',
         ctaLabel: 'Cadastre sua primeira embalagem',
         onPress: novaEmbalagem,
+        comPreci: 'embalagens',
       };
 
   // P3-B Stats summary

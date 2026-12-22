@@ -20,15 +20,15 @@ import {
 } from '../utils/perfilSetup';
 import { rotaDepoisDoNegocio } from '../utils/initialRoute';
 import { supabase } from '../config/supabase';
+import useAvatar, { salvarAvatar, removerAvatar } from '../hooks/useAvatar';
 
 
-// Multi-tenant: cada usuário tem sua chave de avatar (mesmo padrão de
-// usePushPermissions). Sem userId, não persiste nada — evita vazamento entre contas.
-const AVATAR_KEY_PREFIX = 'avatar_uri_';
-const buildAvatarKey = (userId) => `${AVATAR_KEY_PREFIX}${userId}`;
+// Foto de perfil: store compartilhado com a Home (src/hooks/useAvatar.js), por
+// conta (`avatar_uri_<userId>`). No app instalado a foto é copiada para a pasta
+// de documentos. Sem userId, não persiste nada — evita vazamento entre contas.
 
 // Aceita apenas formatos comuns de imagem; tamanho máx 2MB (validação best-effort
-// via fileSize do ImagePicker quando disponível — sem expo-file-system no projeto).
+// via fileSize do ImagePicker quando disponível).
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME_PREFIX = 'image/';
 
@@ -260,7 +260,7 @@ function PerfilNormal({ navigation, route }) {
   // Setup (31/10/2026): chip "Outro" aberto mostra o campo de texto livre.
   const [outroAberto, setOutroAberto] = useState(false);
   // Avatar: uri local (file:// ou data:) persistida em AsyncStorage por usuário.
-  const [avatarUri, setAvatarUri] = useState(null);
+  const avatarUri = useAvatar(user?.id);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState(null);
   // Tour 7 (H72): "Seu nome" e "Cidade" da 1ª tela (NegocioSetup) ficam no
@@ -278,7 +278,6 @@ function PerfilNormal({ navigation, route }) {
   useFocusEffect(
     useCallback(() => {
       loadPerfil();
-      loadAvatar();
       loadPessoa();
       return () => {
         if (pessoaTimerRef.current) clearTimeout(pessoaTimerRef.current);
@@ -295,20 +294,6 @@ function PerfilNormal({ navigation, route }) {
       };
     }, [user?.id])
   );
-
-  async function loadAvatar() {
-    if (!user?.id) {
-      setAvatarUri(null);
-      return;
-    }
-    try {
-      const uri = await AsyncStorage.getItem(buildAvatarKey(user.id));
-      setAvatarUri(uri || null);
-    } catch (e) {
-      console.error('[Perfil.avatar]', e);
-      setAvatarUri(null);
-    }
-  }
 
   async function pickAvatar() {
     if (!user?.id) {
@@ -342,8 +327,7 @@ function PerfilNormal({ navigation, route }) {
         return;
       }
 
-      await AsyncStorage.setItem(buildAvatarKey(user.id), asset.uri);
-      setAvatarUri(asset.uri);
+      await salvarAvatar(user.id, asset.uri);
     } catch (e) {
       console.error('[Perfil.avatar]', e);
       setAvatarError('Não foi possível atualizar a foto. Tente de novo.');
@@ -357,8 +341,7 @@ function PerfilNormal({ navigation, route }) {
     setAvatarError(null);
     setAvatarBusy(true);
     try {
-      await AsyncStorage.removeItem(buildAvatarKey(user.id));
-      setAvatarUri(null);
+      await removerAvatar(user.id);
     } catch (e) {
       console.error('[Perfil.avatar]', e);
       setAvatarError('Falha ao remover a foto.');

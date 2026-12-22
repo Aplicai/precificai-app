@@ -109,7 +109,7 @@ function CampoAdicionar({ style, onFocus, onBlur, ...rest }) {
   );
 }
 
-export default function FinanceiroConfigScreen() {
+export default function FinanceiroConfigScreen({ route } = {}) {
   const { isDesktop } = useResponsiveLayout();
   const isFocused = useIsFocused();
   const navigation = useNavigation();
@@ -172,6 +172,15 @@ export default function FinanceiroConfigScreen() {
   const [resumoAberto, setResumoAberto] = useState(false);
   // Seções em acordeão (UX 17/12/2026): uma caixa aberta por vez.
   const [aberta, setAberta] = useState(null);
+  // Trilha da Home (22/12/2026): a parada abre a folha da seção certa
+  // (params.secao: vendas | custos | pagamento | lucro; params.k muda a cada toque).
+  const secaoPedida = route?.params?.secao || null;
+  const secaoPedidaK = route?.params?.k || null;
+  useEffect(() => {
+    if (!secaoPedida || !['vendas', 'custos', 'imposto', 'pagamento', 'outros', 'perdas', 'lucro'].includes(secaoPedida)) return;
+    setAberta(secaoPedida);
+    try { navigation.setParams({ secao: undefined, k: undefined }); } catch (_) { /* sem params */ }
+  }, [secaoPedida, secaoPedidaK]); // eslint-disable-line react-hooks/exhaustive-deps
   // Respostas do Financeiro no formato do onboarding (financeiroParaEstado) e
   // as partes guardadas (Pix × cartão, 2 perdas, regime), conferidas com os totais.
   const [finEstado, setFinEstado] = useState(null);
@@ -197,7 +206,15 @@ export default function FinanceiroConfigScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
-      return () => setConfirmDelete(null);
+      // Ao sair da tela (outra aba, voltar), o wizard antigo ("Passo X de 4")
+      // não pode ficar montado: o banner global/Home reabriam o Financeiro
+      // ainda no modo passo a passo. Volta sempre para o formulário completo.
+      return () => {
+        setConfirmDelete(null);
+        setWizardMode(null);
+        setWizardTentativa(null);
+        setWizardErro('');
+      };
     }, [])
   );
 

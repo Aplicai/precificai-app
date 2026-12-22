@@ -77,8 +77,10 @@ import { lerAjustes, salvarAjustes } from '../../services/ajustesPreco';
 import { SALARIO_MINIMO_ANO } from '../../config/financeiro';
 import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro, estadoDoFinanceiro } from '../../services/onboardingV2Service';
 import {
-  lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto,
+  lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto, missoesDerivadas,
 } from '../../services/jornada';
+import PreciCompanheira from '../../components/preci/PreciCompanheira';
+import { companheiraVisivel, entradaFeita as entradaFeitaDe } from '../../components/preci/regras';
 import { salvarProdutosDoCardapio, lerProdutosSemReceita } from '../../services/produtosCardapioService';
 import { chamarFuncaoIA } from '../../services/arquivoIA';
 import { escolherCardapio, salvarBasesEIngredientesDoCardapio } from '../../services/cardapioService';
@@ -95,7 +97,7 @@ import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
 import { SEGMENTOS, exemplosSemRepetir, segmentoPeloNicho, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
 import {
-  FASES_ENTRADA, CONTA_ALUGUEL, linhaEntrou, fmtReais2, lucroCobrando, textoCobrando, CONTAS_DO_MES, PADROES, SALARIO_MINIMO,
+  FASES_ENTRADA, CONTA_ALUGUEL, linhaEntrou, fmtReais2, lucroCobrando, textoCobrando, precoParaGravarNaEntrada, CONTAS_DO_MES, PADROES, SALARIO_MINIMO,
   contasPreenchidas, contasParaGravar, totalDasContas, valorSugeridoConta, rendePeloTamanho,
   faseDoPasso, numeroDaFase, proximoPasso, passoAnterior,
   receitaDaSugestao, ingredienteDeCusto, cartoesDePreco, pesoNoCusto,
@@ -107,6 +109,8 @@ import {
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
 } from './entradaHelpers';
+import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
+import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
 // Receitas base que a pessoa citou no 1º preço (#8), para montar depois na aba Receitas.
@@ -236,7 +240,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
       keyboardType="decimal-pad"
       inputMode="decimal"
       placeholderTextColor={colors.placeholder}
-      onFocus={() => { foco.current = true; if (onFoco) onFoco(true); }}
+      onFocus={(ev) => { foco.current = true; if (onFoco) onFoco(true); if (props.onFocus) props.onFocus(ev); }}
       onChangeText={(t) => {
         setTexto(t);
         if (onTexto) onTexto(t);
@@ -251,7 +255,7 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
 }
 
 // A30/A33: borda verde só no campo em foco (antes todo campo preenchido parecia "em edição").
-function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = false, campoRef }) {
+function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = false, campoRef, selecionarTudo = false }) {
   const [foco, setFoco] = useState(false);
   // Tour 12 (A14b/A14c): mesma dica do ingrediente — "2500" sem vírgula mostra
   // "Entendi R$ 2.500,00. Se foi R$ 25,00, escreva 25,00." (com e sem teclado),
@@ -265,7 +269,7 @@ function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = fal
   const campo = (
     <View style={[s.campoDin, foco && s.campoFoco, encolhe && s.campoDinBaixo]}>
       <Text style={s.campoDinRS}>R$</Text>
-      <CampoNumero campoRef={campoRef} valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} onFoco={setFoco} onTexto={setDigitado} />
+      <CampoNumero campoRef={campoRef} valor={valor} onValor={onValor} fmt={fmtDin} ler={lerDin} style={encolhe ? s.campoDinInputFlex : s.campoDinInput} placeholder="0,00" accessibilityLabel={label} autoFocus={autoFocus} {...(selecionarTudo ? selecionarTudoAoFocarProps(Platform.OS) : {})} onFoco={setFoco} onTexto={setDigitado} />
       {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
     </View>
   );
@@ -319,18 +323,23 @@ function Pergunta({ titulo, sub }) {
   );
 }
 
-function Botao({ texto, onPress, tipo = 'pri', disabled, icone, carregando }) {
+// quebra (feedback 22/12/2026): par de botões lado a lado com a MESMA letra.
+// O adjustsFontSizeToFit encolhia só o "Pago isso mesmo" (tem ícone; no
+// Android o minimumFontScale é ignorado): agora quebra em 2 linhas sem encolher.
+function Botao({ texto, onPress, tipo = 'pri', disabled, icone, carregando, quebra = false }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || carregando}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!(disabled || carregando) }}
-      style={({ pressed }) => [s.btn, tipo === 'sec' && s.btnSec, s[`btn_${tipo}`], (disabled || carregando) && s.btnOff, pressed && { transform: [{ scale: 0.98 }] }]}
+      style={({ pressed }) => [s.btn, tipo === 'sec' && s.btnSec, s[`btn_${tipo}`], quebra && s.btnQuebra, (disabled || carregando) && s.btnOff, pressed && { transform: [{ scale: 0.98 }] }]}
     >
       {carregando ? <ActivityIndicator color={tipo === 'pri' ? '#fff' : VERDE} /> : (
         <>
-          <Text style={[s.btnTexto, s[`btnTexto_${tipo}`], { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{texto}</Text>
+          {quebra
+            ? <Text style={[s.btnTexto, s[`btnTexto_${tipo}`], s.btnTextoQuebra, { flexShrink: 1 }]} numberOfLines={2}>{texto}</Text>
+            : <Text style={[s.btnTexto, s[`btnTexto_${tipo}`], { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{texto}</Text>}
           {icone ? <Icon name={icone} size={16} color={tipo === 'pri' ? '#fff' : VERDE} /> : null}
         </>
       )}
@@ -712,6 +721,9 @@ export default function EntradaScreen({ navigation, route }) {
   const saindoRef = useRef(false);
   // Só leitura (teste acabou / pagamento vencido): mostra o cartão de assinar.
   const [leitura, setLeitura] = useState(false);
+  // Precí no canto (fase A): só enquanto a conta não tem o 1º preço.
+  // null = ainda não sabe (não aparece).
+  const [preciEntradaFeita, setPreciEntradaFeita] = useState(null);
   // Gravações do progresso em fila: chegam na ordem em que foram feitas.
   const filaRef = useRef(Promise.resolve());
   // Rascunho do produto do cardápio ainda não gravado (só o mais novo vale).
@@ -777,6 +789,17 @@ export default function EntradaScreen({ navigation, route }) {
         db ? db.getAllAsync('SELECT valor FROM faturamento_mensal').then(semErro).catch(() => null) : null,
       ]);
       if (!vivo) return;
+      // Precí: missão 'entrada' gravada; senão o que os dados provam (contas
+      // antigas), lido por trás sem atrasar a Entrada.
+      {
+        const feita = entradaFeitaDe(jornada, null);
+        if (feita !== false) setPreciEntradaFeita(feita);
+        else if (db) {
+          missoesDerivadas(db)
+            .then((der) => { if (vivo) setPreciEntradaFeita(entradaFeitaDe(jornada, der)); })
+            .catch(() => {});
+        }
+      }
       // Conta só para leitura: nem começa as 5 fases (exigirEscrita abre a assinatura).
       if (!exigirEscrita()) {
         terminouRef.current = true;
@@ -1088,7 +1111,8 @@ export default function EntradaScreen({ navigation, route }) {
     // A39: a pergunta do salário volta para a explicação da parte 2.
     if (passo === 'salario' && ui.viuPorqueCustos && estado.salario == null) { setEstado((e) => ({ ...e, _ui: { ...e._ui, viuPorqueCustos: false } })); return; }
     if (passo === 'buscando') { buscaRef.current += 1; setIntencao(null); }
-    const ant = passoAnterior(passo, estado, modo);
+    // Feedback 22/12/2026: o rendimento está na tela da receita; o ‹ dos preços volta para ela.
+    const ant = anteriorSemRende(passoAnterior(passo, estado, modo), ui);
     if (ant === 'precos') {
       // #3: depois de "Não uso" a embalagem volta para a pessoa decidir de novo (nada de tela vazia).
       const tirada = ui.embalagemTirada;
@@ -1519,6 +1543,10 @@ export default function EntradaScreen({ navigation, route }) {
       const outros = await salvarBasesEIngredientesDoCardapio(db, { bases: grupos.bases, ingredientes: grupos.ingredientes });
       const descricoes = new Map(grupos.produtos.map((it) => [it.id, it.descricao || null]));
       try { clearQueryCache(); } catch (_) {}
+      // Trilha da Home: "Importar o cardápio pela foto" feito (evidência gravada).
+      if (salvos.length || grupos.bases.length || grupos.ingredientes.length) {
+        import('../../services/trilha').then((m) => m.marcarNaTrilha('cardapio')).catch(() => {});
+      }
       ['produtos', 'categorias_produtos', 'preparos', 'materias_primas'].forEach((t) => notifyDataChanged(t));
       // Quais ainda estão sem receita (um nome repetido pode ser produto que já tinha receita).
       let semReceita = null;
@@ -1578,6 +1606,35 @@ export default function EntradaScreen({ navigation, route }) {
     }
   }
 
+  /**
+   * Resultado (22/12/2026, decisão do dono): ao sair, o produto fica com o
+   * preço que a pessoa cobra hoje (o digitado), não o calculado — o calculado
+   * segue na tela como recomendação. true = pode seguir.
+   */
+  async function gravarPrecoDeHoje(valor) {
+    const r = resultado;
+    if (!r?.produtoId || !(valor > 0)) return true;
+    const atual = Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco;
+    if (Math.abs(atual - valor) < 0.005) return true;
+    if (salvandoPrecoRef.current) return false;
+    if (!exigirEscrita()) { setLeitura(true); return false; }
+    salvandoPrecoRef.current = true;
+    try {
+      const db = dbRef.current || await getDatabase();
+      dbRef.current = db;
+      await db.runAsync('UPDATE produtos SET preco_venda = ? WHERE id = ?', [valor, r.produtoId]);
+      try { clearQueryCache(); } catch (_) {}
+      notifyDataChanged('produtos');
+      setResultado((x) => (x ? { ...x, precoGravado: valor } : x));
+      return true;
+    } catch (err) {
+      setErro(mensagemErroSalvar(err, 'Não consegui gravar o preço que você cobra. Tente de novo.'));
+      return false;
+    } finally {
+      salvandoPrecoRef.current = false;
+    }
+  }
+
   function mudarIngrediente(i, patch) {
     setEstado((e) => {
       const ingredientes = e.receita.ingredientes.map((x, j) => (j === i ? { ...x, ...patch } : x));
@@ -1612,7 +1669,8 @@ export default function EntradaScreen({ navigation, route }) {
       irPara(prox, e3, 'precos');
       return;
     }
-    irPara('precos', e2, 'rende');
+    // Origem = a tela de onde veio (a receita, que agora tem o rendimento, ou o 'rende' de quem digitou o custo).
+    irPara('precos', e2, passo);
   }
 
   /** Confirma o cartão de preço atual e passa ao próximo. */
@@ -2252,17 +2310,24 @@ export default function EntradaScreen({ navigation, route }) {
       : fonte === 'nicho' || fonte === 'falhou' ? 'Ajuste a lista do jeito que você faz, mudando as quantidades ou tirando o que não usa.'
         : `Montamos uma receita de ${nomeMinusculo(estado.produto)} para você começar, e dá para mudar as quantidades ou tirar o que não usa.`;
     const ajustando = !!edit?.ajustar;
+    // Feedback 22/12/2026: o rendimento fica no topo desta tela (antes era a
+    // tela seguinte). Segue direto para os preços com o rendimento mostrado
+    // (o pelo tamanho acompanha as quantidades, se a pessoa não mexeu nele).
     const seguir = () => {
-      const receita = { ...estado.receita, ingredientes: ings.filter((x) => Number(x.quantidade) > 0) };
-      // Mudou as quantidades: o rendimento pelo tamanho acompanha (se a pessoa não mexeu nele).
-      const peloTamanho = ui.rendeManual ? null : rendePeloTamanho(receita, ui.porcaoPedido);
-      avancar({ receita: peloTamanho ? { ...receita, rende: peloTamanho } : receita });
+      const { receita, ok } = receitaParaSeguir(estado.receita, ui);
+      if (!ok) return;
+      irParaPrecos({ ...estado, receita });
     };
     const temQtd = ings.some((x) => Number(x.quantidade) > 0);
+    const rendeTopo = blocoRende({ noTopo: true });
     return {
       corpo: (
         <>
-          <Pergunta titulo={titulo} sub={sub} />
+          {rendeTopo.jsx}
+          <View style={{ marginTop: 22 }}>
+            <Text style={s.h2Receita} accessibilityRole="header">{titulo}</Text>
+            {sub ? <Text style={[s.sub, { marginBottom: 12 }]}>{sub}</Text> : null}
+          </View>
           {fonte === 'ia' ? <View style={s.selo}><Icon name="zap" size={12} color={VERDE} /><Text style={s.seloTexto}>Montada pela IA</Text></View> : null}
           <View style={s.lista}>
             {/* Tour 8 (A07): a contagem diz o que é (a embalagem é uma linha à parte). */}
@@ -2346,9 +2411,15 @@ export default function EntradaScreen({ navigation, route }) {
     };
   }
 
-  function telaRende() {
-    const rende = Math.max(1, Math.round(Number(estado.receita.rende) || 1));
-    const setRende = (r) => setEstado((e) => ({ ...e, receita: { ...e.receita, rende: Math.min(1000, Math.max(1, Math.round(r))) }, _ui: { ...(e._ui || {}), rendeManual: true } }));
+  /**
+   * Pergunta do rendimento (contador + peso de cada porção + "Usar N" pelo
+   * tamanho do pedido). Feedback 22/12/2026: vai no TOPO da tela da receita
+   * (noTopo) e a lista vem logo abaixo; a tela própria (telaRende) fica para
+   * quem digitou o custo da receita inteira e para retomadas antigas.
+   */
+  function blocoRende({ noTopo = false } = {}) {
+    const rende = noTopo ? rendeDaReceita(estado.receita, ui) : rendeSeguro(estado.receita.rende);
+    const setRende = (r) => setEstado((e) => ({ ...e, receita: { ...e.receita, rende: rendeSeguro(r) }, _ui: { ...(e._ui || {}), rendeManual: true } }));
     const peso = pesoDaPorcao(estado.receita, rende);
     const pedida = ui.porcaoPedido;
     // Rendimento pelo tamanho do pedido: já é o valor inicial; só sugere de novo se a pessoa mudou bastante.
@@ -2356,9 +2427,10 @@ export default function EntradaScreen({ navigation, route }) {
     const noTamanho = peloTamanho != null && Math.abs(peloTamanho - rende) / rende <= 0.15;
     const sugestao = peloTamanho != null && !noTamanho ? peloTamanho : null;
     return {
-      corpo: (
+      rende,
+      jsx: (
         <>
-          <Pergunta titulo="Quanto a receita rende?" sub={`Quantas ${porcoes} saem da receita inteira, do jeito que você vende.`} />
+          <Pergunta titulo={noTopo ? 'Quantos essa receita rende?' : 'Quanto a receita rende?'} sub={`Quantas ${porcoes} saem da receita inteira, do jeito que você vende.`} />
           <View style={s.contador}>
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende - 1)} accessibilityRole="button" accessibilityLabel="Menos um"><Text style={s.contadorSinal}>−</Text></Pressable>
             <View style={{ alignItems: 'center', minWidth: 96 }}>
@@ -2378,6 +2450,13 @@ export default function EntradaScreen({ navigation, route }) {
           ) : null}
         </>
       ),
+    };
+  }
+
+  function telaRende() {
+    const { rende, jsx } = blocoRende();
+    return {
+      corpo: jsx,
       rodape: <Botao texto="Isso mesmo" icone="check" onPress={() => irParaPrecos({ ...estado, receita: { ...estado.receita, rende } })} />,
     };
   }
@@ -2514,12 +2593,21 @@ export default function EntradaScreen({ navigation, route }) {
             {linhaQtd}
             {!editando ? (
               <View style={[s.cartaoLinha, { alignItems: 'flex-start' }]}>
-                <Text style={[s.cartaoLinhaT, { marginTop: 2 }]}>Você paga</Text>
+                <Text style={[s.cartaoLinhaT, { marginTop: 10 }]}>Você paga</Text>
                 <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                  {/* Feedback 22/12/2026: a caixa do preço é tocável. Abre o campo já
+                      com o preço mostrado (selecionado: digitar troca) e o teclado. */}
+                  <Pressable
+                    onPress={() => setEdit(edicaoDoPrecoMostrado({ emb, precoAtual, qtdPacote, opcoesUn }))}
+                    style={({ pressed }) => [s.caixaPreco, pressed && { borderColor: VERDE }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mudar quanto você paga em ${item.nome}: ${formatCurrency(precoAtual)}`}
+                    accessibilityHint="Abre o campo do preço com o teclado"
+                  >
                     <Text style={s.precoMedio}>{formatCurrency(precoAtual)}</Text>
-                    <Text style={s.precoMedioQ}>{emb ? (qtdPacote > 1 ? `o pacote com ${fmtNum(qtdPacote)}` : 'cada uma') : `o ${rotuloCompra(item.unidade)}`}</Text>
-                  </View>
+                    <Text style={[s.precoMedioQ, { flexShrink: 1 }]}>{emb ? (qtdPacote > 1 ? `o pacote com ${fmtNum(qtdPacote)}` : 'cada uma') : `o ${rotuloCompra(item.unidade)}`}</Text>
+                    <Icon name="edit-2" size={15} color={VERDE} />
+                  </Pressable>
                   <View style={s.seloAm}><Text style={s.seloAmTexto}>{emb && qtdPacote > 1 ? `${fmtReais2(cadaEmb)} cada · ${selo.toLowerCase()}` : selo}</Text></View>
                 </View>
               </View>
@@ -2531,7 +2619,7 @@ export default function EntradaScreen({ navigation, route }) {
                   {/* Tour 6 (A09/A09b): o campo do R$ ocupa o espaço que sobra na linha
                       (antes encolhia até o mínimo e o "18,99" vazava sobre o "por"). */}
                   <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-                    <CampoDinheiro encolhe campoRef={precoCartaoRef} valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x, conferirAlto: null })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} />
+                    <CampoDinheiro encolhe campoRef={precoCartaoRef} valor={ed.preco} onValor={(x) => setEdit({ ...ed, preco: x, conferirAlto: null })} label={`Preço de ${item.nome}`} autoFocus={!semPreco} selecionarTudo={!!ed.selecionar} />
                   </View>
                   <Text style={s.porTexto}>{emb ? 'com' : 'por'}</Text>
                   <CampoNumero style={[s.porInput, s.porInputBaixo]} valor={ed.qtd} ler={lerQtd} onValor={(x) => setEdit({ ...ed, qtd: x, conferirAlto: null })} accessibilityLabel="Quantidade que vem nesse preço" />
@@ -2604,24 +2692,24 @@ export default function EntradaScreen({ navigation, route }) {
       rodape: edit?.outraEmb || edit?.nomeEmb !== undefined ? null : !editando ? (
         <View style={{ gap: 8 }}>
           {/* A12: no ingrediente os dois ficam lado a lado (menos altura). */}
-          {emb ? <Botao texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} /> : (
+          {emb ? <Botao quebra texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} /> : (
             <View style={s.botoesLado}>
-              <View style={{ flex: 1 }}><Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: 1, un: opcoesUn[0] })} /></View>
-              <View style={{ flex: 1 }}><Botao texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} /></View>
+              <View style={{ flex: 1 }}><Botao quebra texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: 1, un: opcoesUn[0] })} /></View>
+              <View style={{ flex: 1 }}><Botao quebra texto="Pago isso mesmo" icone="check" onPress={() => confirmarCartao()} /></View>
             </View>
           )}
           {emb ? (
             <View style={s.botoesLado}>
-              <View style={{ flex: 1 }}><Botao texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: qtdPacote, un: 'un' })} /></View>
-              <View style={{ flex: 1 }}><Botao texto="Não uso" tipo="sec" onPress={() => confirmarCartao({ ...estado, receita: { ...estado.receita, embalagem: null }, _ui: { ...ui, embalagemTirada: item } })} /></View>
+              <View style={{ flex: 1 }}><Botao quebra texto="Pago outro valor" tipo="sec" onPress={() => setEdit({ preco: null, qtd: qtdPacote, un: 'un' })} /></View>
+              <View style={{ flex: 1 }}><Botao quebra texto="Não uso" tipo="sec" onPress={() => confirmarCartao({ ...estado, receita: { ...estado.receita, embalagem: null }, _ui: { ...ui, embalagemTirada: item } })} /></View>
             </View>
           ) : null}
         </View>
       ) : (
         <View style={s.botoesLado}>
-          <View style={{ flex: 1 }}><Botao texto="Confirmar" icone="check" disabled={!(Number(ed.preco) > 0 && Number(ed.qtd) > 0)} onPress={gravarEdicao} /></View>
-          {semPreco ? <View style={{ flex: 1 }}><Botao texto={emb ? 'Não uso' : 'Não sei agora'} tipo="sec" onPress={() => confirmarCartao(emb ? { ...estado, receita: { ...estado.receita, embalagem: null }, _ui: { ...ui, embalagemTirada: item } } : undefined)} /></View>
-            : <View style={{ flex: 1 }}><Botao texto="Preço médio" tipo="sec" onPress={() => setEdit(null)} /></View>}
+          <View style={{ flex: 1 }}><Botao quebra texto="Confirmar" icone="check" disabled={!(Number(ed.preco) > 0 && Number(ed.qtd) > 0)} onPress={gravarEdicao} /></View>
+          {semPreco ? <View style={{ flex: 1 }}><Botao quebra texto={emb ? 'Não uso' : 'Não sei agora'} tipo="sec" onPress={() => confirmarCartao(emb ? { ...estado, receita: { ...estado.receita, embalagem: null }, _ui: { ...ui, embalagemTirada: item } } : undefined)} /></View>
+            : <View style={{ flex: 1 }}><Botao quebra texto={ed.selecionar ? 'Cancelar' : 'Preço médio'} tipo="sec" onPress={() => setEdit(null)} /></View>}
         </View>
       ),
     };
@@ -3307,8 +3395,8 @@ export default function EntradaScreen({ navigation, route }) {
     // produtos do cardápio" (com ✓ nos que já têm preço) para seguir com os outros.
     const anterioresCardapio = cardapioSalvosRef.current?.produtos || listaCardapioParam || [];
     const doCardapio = !!ui.itemCardapio?.produtoId && (faltam > 0 || anterioresCardapio.length > 1);
-    const voltarParaLista = () => {
-      const precoFicou = Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco;
+    const voltarParaLista = (precoFinal) => {
+      const precoFicou = Number(precoFinal) > 0 ? Number(precoFinal) : Number(r.precoGravado) > 0 ? Number(r.precoGravado) : r.preco;
       const lista = listaDoCardapioDepois({
         anteriores: anterioresCardapio,
         semReceita: r.semReceitaLista || [],
@@ -3334,10 +3422,16 @@ export default function EntradaScreen({ navigation, route }) {
     const podeEntrar = !pedeCobra || Number(precoHoje) > 0;
     // A49: só sai para o app com o resultado de verdade na tela (ver podeSairDoResultado).
     const podeSair = () => podeSairDoResultado({ passo: passoRef.current, contaAberta: verContaRef.current, fechouContaEm: contaFechadaEmRef.current, mudando: mudandoRef.current });
-    const entrar = (acao) => {
+    const entrar = async (acao) => {
       if (!podeSair()) return;
       if (Number(precoHoje) > 0 && cobrando) trackEvent('EntradaCobraHoje', { content_name: cobrando.ganha ? 'ganha' : cobrando.empata ? 'empata' : 'perde', value: precoHoje, currency: 'BRL' });
-      acao();
+      // O produto fica com o preço de hoje (digitado); vazio/inválido → o calculado.
+      let precoFinal;
+      if (pedeCobra) {
+        precoFinal = precoParaGravarNaEntrada({ digitado: precoHoje, calculado: r.preco });
+        if (!(await gravarPrecoDeHoje(precoFinal))) return;
+      }
+      acao(precoFinal);
     };
     const comp = comparacao;
     const perde = comp?.tipo === 'perde';
@@ -3579,6 +3673,11 @@ export default function EntradaScreen({ navigation, route }) {
         : (TELAS[passo] || telaPedido)();
   const numFase = numeroDaFase(fase);
   const tituloFase = FASES_ENTRADA[numFase - 1]?.titulo;
+  const comPreci = companheiraVisivel({
+    pronto, leitura, modo, entradaFeita: preciEntradaFeita, cardapio: !!cardapio, base: !!base,
+  });
+  const temRodape = !!tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null);
+  const propsPreci = { fase, passo, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto };
 
   return (
     // Tour 11 (A07/A08): no Android, depois de o teclado abrir e fechar na
@@ -3668,8 +3767,12 @@ export default function EntradaScreen({ navigation, route }) {
         ) : null}
       </View>
 
+      {/* Precí no celular: faixa no fluxo, acima do rodapé (não cobre botão nem campo). */}
+      {/* Tela sem rodapé (só opções, ex.: salário): a faixa fica acima da barra de gestos do sistema. */}
+      {comPreci ? <PreciCompanheira onde="base" {...propsPreci} margemBaixo={temRodape || tecladoCobreTela ? 0 : insets.bottom} /> : null}
+
       {/* A09: digitando outro ingrediente, a pergunta "Parece com a sua receita?" sai e sobra espaço para a lista. */}
-      {tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null) ? (
+      {temRodape ? (
         <View style={[s.rodape, { paddingBottom: tecladoCobreTela ? 10 : Math.max(16, insets.bottom + 8) }]}>
           <View style={s.coluna}>{tela.rodape}</View>
         </View>
@@ -3686,6 +3789,9 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
         </View>
       ) : null}
+
+      {/* Precí no computador largo: na sobra ao lado do formulário. */}
+      {comPreci ? <PreciCompanheira onde="lado" {...propsPreci} topo={insets.top + 150} /> : null}
 
       {ehResultado && !festaFechada ? <Comemoracao key={resultado?.produtoId || 'festa'} queda={0.28} onFim={() => setFestaFechada(true)} /> : null}
       {passo === 'receitaPronta' ? <Comemoracao key="receita" pecas={30} /> : null}
@@ -3798,6 +3904,10 @@ const s = StyleSheet.create({
   btnTexto_pri: { color: '#fff' },
   btnTexto_sec: { color: VERDE, fontSize: 13 },
   btnTexto_link: { color: VERDE, textDecorationLine: 'underline' },
+  h2Receita: { fontSize: 17, lineHeight: 23, fontFamily: fontFamily.bold, color: VERDE_ESC, marginBottom: 4 },
+  caixaPreco: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
+  btnQuebra: { minHeight: 44, paddingVertical: 6, paddingHorizontal: 10, gap: 6 },
+  btnTextoQuebra: { fontSize: 14, lineHeight: 18, textAlign: 'center' },
   link: { minHeight: 36, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 8, marginTop: 4 },
   linkIcone: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   linkTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, color: VERDE, textDecorationLine: 'underline' },

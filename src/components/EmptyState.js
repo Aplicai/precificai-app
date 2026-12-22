@@ -1,6 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Icon from './Icon';
+import PreciSvg, { PreciSegura } from './preci/PreciSvg';
+import PreciBalao from './preci/PreciBalao';
+import { fala } from '../data/preciFalas';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact as ct } from '../utils/theme';
 
 /**
@@ -10,8 +13,17 @@ import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compa
  *  - default (full): para telas inteiras vazias (icone grande + descrição + CTA opcional)
  *  - compact: para usar dentro de modais/cards onde o espaço é limitado
  *    (icone menor, padding reduzido, sem círculo gigante)
+ *
+ * `comPreci="<tela>"` (lista em TELAS_VAZIAS de src/data/preciFalas.js): a
+ * Precí no lugar do ícone e a fala dela (`vazio.<tela>`) no lugar da
+ * descrição. Sem fala para a tela: o estado vazio normal. Nunca em busca sem
+ * resultado, filtro vazio, erro técnico ou pagamento (.specs/plans/preci-interacoes.md).
  */
-export default function EmptyState({ icon = 'inbox', title, description, ctaLabel, ctaIcon = 'plus', onPress, compact = false }) {
+// Uma variação por sessão do app (não troca a cada render da lista).
+const SEMENTE_VAZIO = Math.floor(Math.random() * 1000);
+
+export default function EmptyState({ icon = 'inbox', title, description, ctaLabel, ctaIcon = 'plus', onPress, compact = false, comPreci = null }) {
+  const falaPreci = !compact && comPreci ? fala(`vazio.${comPreci}`, SEMENTE_VAZIO) : '';
   if (compact) {
     return (
       <View style={styles.compactContainer}>
@@ -23,11 +35,19 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
   }
   return (
     <View style={styles.container}>
-      <View style={styles.iconCircle}>
-        <Icon name={icon} size={ct.illustrationIcon - 6} color={colors.primary} />
-      </View>
+      {falaPreci ? (
+        <PreciSegura reserva={<View style={styles.iconCircle}><Icon name={icon} size={ct.illustrationIcon - 6} color={colors.primary} /></View>}>
+          <PreciSvg tamanho={92} pose="acenando" style={styles.preci} />
+        </PreciSegura>
+      ) : (
+        <View style={styles.iconCircle}>
+          <Icon name={icon} size={ct.illustrationIcon - 6} color={colors.primary} />
+        </View>
+      )}
       <Text style={styles.title}>{title || 'Nenhum item'}</Text>
-      {description && <Text style={styles.description}>{description}</Text>}
+      {falaPreci ? (
+        <PreciBalao texto={falaPreci} rabo="nenhum" style={styles.balao} />
+      ) : description ? <Text style={styles.description}>{description}</Text> : null}
       {ctaLabel && onPress && (
         <TouchableOpacity style={styles.cta} activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={ctaLabel}>
           {ctaIcon ? <Icon name={ctaIcon} size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} /> : null}
@@ -55,6 +75,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
+  preci: { marginBottom: 4 },
+  balao: { width: '100%', maxWidth: 320, marginBottom: 16 },
   // UX audit 09/09: escala tipográfica — título 16 semibold, descrição 14
   title: {
     fontSize: ct.sectionTitle,
