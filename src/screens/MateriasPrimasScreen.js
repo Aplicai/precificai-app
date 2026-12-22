@@ -152,6 +152,10 @@ export default function MateriasPrimasScreen({ navigation }) {
   const [filtroCategoria, setFiltroCategoria] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [novaCategoria, setNovaCategoria] = useState('');
+  // Tour v5 (prints 151/152): fechar o "Nova categoria" sem salvar deixava o
+  // texto guardado, e ele se juntava ao da vez seguinte ("LaticiniosLaticinios").
+  // Fechou (cancelar, fundo, voltar do Android ou salvar) → campo limpo.
+  useEffect(() => { if (!modalVisible) setNovaCategoria(''); }, [modalVisible]);
   const [novoIcone, setNovoIcone] = useState('tag');
   const [busca, setBusca] = useState('');
   // UX audit 09/09 (item 12): filtro "Só estimados (N)"

@@ -24,7 +24,7 @@ import {
   WIZARD_STEPS, SUGESTOES_LUCRO, wizardProgressLabel,
   passoConcluido, primeiroPassoPendente, validarLucroInput, validarFaturamentoInput,
   formatMarkup, exemploMargemEmReais, MARKUP_NAO_FECHA,
-  mensagemPendenteWizard,
+  mensagemPendenteWizard, valorContaConfirmado, motivoContinuarDesligado, faltaImpostoAoCompletar,
 } from '../components/financeiro/wizardSteps';
 // APP-30/33/34 — config centralizada de constantes financeiras
 import {
@@ -33,7 +33,7 @@ import {
 // Rodada de UX 17/12/2026: imposto, Pix × cartão e perdas em 2 partes (as
 // mesmas perguntas do onboarding), gravados pelas mesmas regras da entrada.
 import { financeiroParaEstado, categoriaFixa, categoriaVariavel, taxaEfetiva, combinarPerdas } from '../utils/onboardingV2';
-import { partesConferidas, partesParaGuardar } from '../utils/ajustesPreco';
+import { partesConferidas, partesParaGuardar, respostaPendenteDaFolha } from '../utils/ajustesPreco';
 import { lerAjustes, salvarAjustes } from '../services/ajustesPreco';
 import { gravarRespostasFinanceiro } from '../services/onboardingV2Service';
 import { saudeCustosDoMes } from '../utils/saudeCustos';
@@ -1154,8 +1154,12 @@ export default function FinanceiroConfigScreen({ route } = {}) {
 
         {isResumo ? (
           <View>
-            <Text style={s.wizardTitle}>Tudo pronto</Text>
-            <Text style={s.wizardHelp}>Esses números guiam o preço de cada produto. Ajuste quando quiser.</Text>
+            <Text style={s.wizardTitle}>{faltaImpostoAoCompletar(finStatus, regimeAtual()) ? 'Quase pronto' : 'Tudo pronto'}</Text>
+            <Text style={s.wizardHelp}>
+              {faltaImpostoAoCompletar(finStatus, regimeAtual())
+                ? 'Falta só dizer como você paga imposto: toque em Concluir e escolha em "Como você paga imposto".'
+                : 'Esses números guiam o preço de cada produto. Ajuste quando quiser.'}
+            </Text>
             {SummaryPanel({ fullWidth: true })}
             <TouchableOpacity
               style={s.wizardPrimaryBtn}
@@ -1241,6 +1245,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           </View>
         )}
 
+        {/* Tour v5: o Continuar ficava cinza sem dizer por quê. */}
+        {!isResumo && !wizardErro && !mensagemPendenteWizard(finStatus, step.key, wizardTentativa) && motivoContinuarDesligado(step.key, podeContinuar) ? (
+          <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]} accessibilityLiveRegion="polite">{motivoContinuarDesligado(step.key, podeContinuar)}</Text>
+        ) : null}
         {!isResumo && (wizardErro || mensagemPendenteWizard(finStatus, step.key, wizardTentativa)) ? (
           <View style={s.wizardPendente} accessibilityRole="alert" accessibilityLiveRegion="polite">
             <Icon name="alert-circle" size={14} color={colors.error} style={{ marginRight: 6, marginTop: 1 }} />
@@ -1295,8 +1303,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       placeholder: conta.chave === 'salario' ? String(SALARIO_MINIMO_VIGENTE).replace('.', ',') : '0,00',
       onConfirm: async (val) => {
         try {
-          const parsed = parseMoney(val);
-          const v = Number.isFinite(parsed) ? parsed : 0;
+          // Tour v5: OK com o salário vazio usa a sugestão em cinza (antes gravava R$ 0,00).
+          const v = valorContaConfirmado(val, { sugestao: conta.chave === 'salario' ? SALARIO_MINIMO_VIGENTE : null });
           const db = await getDatabase();
           if (conta.despesa) {
             await db.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?', [v, conta.despesa.id]);
@@ -1732,9 +1740,25 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     );
   }
 
+  const PAG_PADRAO = { cartao: 0.6, taxaCartao: TAXA_CARTAO_PADRAO, taxaPix: 0 };
+  /** O que mudou na folha aberta e ainda não foi salvo (null = nada). */
+  function pendenteDaFolha(chave) {
+    return respostaPendenteDaFolha(chave, {
+      edPag, basePag: partes?.pagamento || PAG_PADRAO, temPag: !!partes?.pagamento,
+      edPerdas, basePerdas: { producao: partes?.perdasProducao ?? 0, depois: partes?.perdasDepois ?? 0 }, temPerdas: partes?.perdasProducao != null,
+    });
+  }
+
   function renderFolhaSecao() {
     const atual = aberta ? corposSecao[aberta] : null;
-    const fechar = () => { setAberta(null); setEdPag(null); setEdPerdas(null); };
+    // Tour v5: fechar (X, Fechar, fora, voltar do Android) com o Pix/perdas
+    // mudados e sem tocar em "Salvar" salva, em vez de jogar fora.
+    const fechar = () => {
+      const pend = pendenteDaFolha(aberta);
+      const secaoAberta = aberta;
+      setAberta(null); setEdPag(null); setEdPerdas(null);
+      if (pend) salvarRespostas(pend, secaoAberta === 'perdas' ? 'Perdas salvas' : 'Pagamento salvo');
+    };
     return (
       <Modal visible={!!atual} transparent animationType="slide" onRequestClose={fechar}>
         <TecladoNoModal>
@@ -1865,10 +1889,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   }
 
   function renderPagamentoBody() {
-    const base = partes?.pagamento || { cartao: 0.6, taxaCartao: TAXA_CARTAO_PADRAO, taxaPix: 0 };
+    const base = partes?.pagamento || PAG_PADRAO;
     const p = edPag || base;
     const mudar = (patch) => setEdPag({ ...p, ...patch });
-    const mudou = !!edPag && (Math.abs(edPag.cartao - base.cartao) > 1e-9 || Math.abs(edPag.taxaCartao - base.taxaCartao) > 1e-9 || Math.abs(edPag.taxaPix - base.taxaPix) > 1e-9 || !partes?.pagamento);
+    const mudou = !!pendenteDaFolha('pagamento');
     // −  valor  +: o número do meio também é um campo (toca e digita 3,79%);
     // o − e o + somam o passo ao valor atual (teste da v4 no Android, 12/2026).
     const ajuste = (rotulo, campo, passo, max, desligado) => (
@@ -1919,7 +1943,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   function renderPerdasBody() {
     const base = { producao: partes?.perdasProducao ?? 0, depois: partes?.perdasDepois ?? 0 };
     const v = edPerdas || base;
-    const mudou = !!edPerdas && (Math.abs(edPerdas.producao - base.producao) > 1e-9 || Math.abs(edPerdas.depois - base.depois) > 1e-9 || partes?.perdasProducao == null);
+    const mudou = !!pendenteDaFolha('perdas');
     // Rodada 6 (H08): opções como botões de verdade (borda, fundo cheio quando
     // escolhida, com check), numa linha só, e textos mais curtos.
     const OPS = [{ v: 0, t: 'Quase nada' }, { v: 0.05, t: '5%' }, { v: 0.1, t: '10%' }];
@@ -2038,7 +2062,24 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             </View>
           </View>
         )}
-        {finStatus && finStatus.completo && mostrarCompleto && (
+        {/* Tour v5: o guiado não pergunta o imposto; sem ele, nada de "Configuração completa!". */}
+        {finStatus && finStatus.completo && mostrarCompleto && faltaImpostoAoCompletar(finStatus, regimeAtual()) && (
+          <View style={s.progressSection}>
+            <Text style={s.progressLabel}>Falta só uma coisa</Text>
+            <Text style={{ fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>
+              Diga como você paga imposto (MEI, empresa ou sem CNPJ) para o preço sair certo.
+            </Text>
+            <TouchableOpacity
+              style={{ marginTop: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.sm, alignItems: 'center' }}
+              onPress={() => setAberta('imposto')}
+              accessibilityRole="button"
+              accessibilityLabel="Escolher como você paga imposto"
+            >
+              <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: fonts.small }}>Escolher como pago imposto</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {finStatus && finStatus.completo && mostrarCompleto && !faltaImpostoAoCompletar(finStatus, regimeAtual()) && (
           <View style={[s.progressSection, { backgroundColor: colors.success + '10', borderColor: colors.success + '30' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <Icon name="check-circle" size={20} color={colors.success} />
@@ -2213,7 +2254,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           </View>
         ))}
 
-        {secao('imposto', { icone: 'file-text', cor: colors.primary, titulo: 'Como você paga imposto', resumo: resumoImposto(), pendente: pendCPV.imposto }, renderImpostoBody)}
+        {secao('imposto', { icone: 'file-text', cor: colors.primary, titulo: 'Como você paga imposto', resumo: resumoImposto(), pendente: pendCPV.imposto || faltaImpostoAoCompletar(finStatus, regimeAtual()) }, renderImpostoBody)}
 
         {secao('pagamento', { icone: 'credit-card', cor: colors.purple, titulo: 'Como seus clientes pagam', resumo: resumoPagamento(), pendente: pendCPV.pagamento }, renderPagamentoBody)}
 

@@ -1309,6 +1309,21 @@ export function dicaDoPagamento(pag, { pixRespondido = false } = {}) {
   return 'Na próxima tela você diz quanto a maquininha cobra e se a sua conta cobra taxa no Pix.';
 }
 
+/**
+ * Tour v5 (22/12/2026): a resposta do imposto que vai para o estado. Sempre
+ * os 3 campos (mei, das, impostoPerc): a última escolha vale e limpa a do
+ * outro regime (empresa 10% → MEI tirava só o DAS de dentro da tela, e um
+ * 10% que já tinha seguido ficava no estado). Conta que já era MEI: o
+ * imposto % fica null (a gravação não mexe nas linhas que existirem).
+ * @returns {{ patch, ui: { cnpj } } | null} null = ainda não dá para seguir
+ */
+export function respostaDoImposto(cnpj, { das, perc, contaEraMei = false } = {}) {
+  if (!impostoPodeSeguir(cnpj, { das, perc })) return null;
+  if (cnpj === 'mei') return { patch: { mei: true, das: Number(das), impostoPerc: contaEraMei ? null : 0 }, ui: { cnpj } };
+  if (cnpj === 'empresa') return { patch: { mei: false, das: null, impostoPerc: Number(perc) }, ui: { cnpj } };
+  return { patch: { mei: false, das: null, impostoPerc: 0 }, ui: { cnpj } };
+}
+
 export function impostoPodeSeguir(cnpj, { das, perc } = {}) {
   if (cnpj === 'mei') return Number(das) > 0;
   if (cnpj === 'empresa') return perc != null && Number(perc) > 0 && Number(perc) < 0.5;

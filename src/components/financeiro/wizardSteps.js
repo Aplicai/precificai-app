@@ -145,3 +145,32 @@ export function fracaoParaInputPercentual(fracao) {
   const pct = Math.round(fracao * 1000) / 10;
   return String(pct).replace('.', ',');
 }
+
+// ── Tour v5 (22/12/2026), Financeiro guiado em conta nova ──
+
+/**
+ * Valor de uma conta do mês confirmado no OK. O salário abre com o salário
+ * mínimo em cinza (sugestão); OK com o campo vazio gravava R$ 0,00. Agora o
+ * vazio aceita a sugestão mostrada. Texto inválido → 0 (como antes).
+ */
+export function valorContaConfirmado(texto, { sugestao = null } = {}) {
+  if (!String(texto ?? '').trim()) return Number(sugestao) > 0 ? Number(sugestao) : 0;
+  const v = parseMoneyBR(texto);
+  return Number.isFinite(v) && v >= 0 ? v : 0;
+}
+
+/** Por que o "Continuar" está desligado (texto à vista, sem precisar tocar). '' = ligado. */
+export function motivoContinuarDesligado(stepKey, podeContinuar) {
+  if (podeContinuar) return '';
+  const step = WIZARD_STEPS.find((s) => s.key === stepKey);
+  return step ? step.pendente : '';
+}
+
+/**
+ * Os 4 passos prontos, mas a pessoa ainda não disse como paga imposto (o
+ * guiado não pergunta): não dá para dizer "Configuração completa!".
+ * @param regime 'mei' | 'empresa' | 'nenhum' | null
+ */
+export function faltaImpostoAoCompletar(status, regime) {
+  return !!status && status.completo === true && !regime;
+}

@@ -62,6 +62,20 @@ export async function requestAndRegisterPush(userId) {
 }
 
 /**
+ * Tour v5 (184): lê a permissão SEM pedir (para o app explicar antes).
+ * @returns {Promise<{ status: string|null, canAskAgain: boolean }>}
+ */
+export async function lerPermissaoPush() {
+  if (!isPushSupported()) return { status: null, canAskAgain: false };
+  try {
+    const r = await Notifications.getPermissionsAsync();
+    return { status: r?.status || null, canAskAgain: r?.canAskAgain !== false };
+  } catch {
+    return { status: null, canAskAgain: false };
+  }
+}
+
+/**
  * Configura o canal padrão (Android exige).
  */
 export async function setupChannels() {

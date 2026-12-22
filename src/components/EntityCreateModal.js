@@ -189,7 +189,7 @@ export default function EntityCreateModal({
   const navigation = useNavigation();
   const isProduto = mode === 'produto';
   // R1 — pedido de permissão de push em "earned moment" (após 1º produto salvo).
-  const { askIfNotAsked } = usePushPermissions();
+  const { convidarDepois } = usePushPermissions();
   const isEditing = !!editId;
 
   // Form state
@@ -2100,10 +2100,11 @@ export default function EntityCreateModal({
         if (aviso) { try { showToast(aviso, 'info', 5000); } catch (_) {} }
       }
       if (isProduto && savedId) {
-        // R1 — earned moment: pede permissão de push após o 1º produto salvo.
-        // askIfNotAsked self-limita por reasonKey (só pede uma vez na vida) e
-        // é no-op em plataforma sem suporte. Fire-and-forget pra não travar o close.
-        try { askIfNotAsked('primeiro_produto'); } catch (_) {}
+        // R1 — earned moment após o 1º produto salvo. Tour v5 (184): antes o
+        // pedido do sistema abria no meio do salvar, sem explicação. Agora o
+        // app explica primeiro, depois que a tela fecha (convidarDepois:
+        // uma vez na vida por reasonKey; no-op sem suporte).
+        try { convidarDepois('primeiro_produto'); } catch (_) {}
       }
       onSaved && onSaved(savedId);
       onClose && onClose();

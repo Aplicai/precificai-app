@@ -6,6 +6,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
+import { PDF_DEMOROU, mensagemErroPdf } from '../utils/pdfNativo';
 import { getDatabase } from '../database/database';
 import { converterParaBase, formatCurrency, formatPercent, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, getTipoVenda, calcCMVPercentual, calcMarkup, calcPrecoSugerido, calcCustoPorKgPreparo, formatRendimentoPreparo, normalizarUnidade, roundMoney, calcCustoListaPreparo, getTipoUnidade, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
@@ -290,8 +291,9 @@ export default function ExportPDFScreen({ navigation }) {
       // Audit P0: alert exibia stack trace para usuário final. Agora msg amigável + log.
       console.error('[ExportPDF.handleExportPreparos]', e);
       if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
-      setExportError('Não foi possível exportar o PDF. Verifique sua conexão e tente novamente.');
-      setTimeout(() => setExportError(null), 4000);
+      // Tour v5: prazo esgotado (WebView do PDF caiu) tem mensagem própria.
+      setExportError(e && e.code === PDF_DEMOROU ? mensagemErroPdf(e) : 'Não foi possível exportar o PDF. Verifique sua conexão e tente novamente.');
+      setTimeout(() => setExportError(null), 7000);
     } finally {
       setExporting(false);
     }
@@ -527,8 +529,9 @@ export default function ExportPDFScreen({ navigation }) {
       // Audit P0: alert com e.message não é amigável.
       console.error('[ExportPDF.handleExport]', e);
       if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
-      setExportError('Não foi possível exportar o PDF. Verifique sua conexão e tente novamente.');
-      setTimeout(() => setExportError(null), 4000);
+      // Tour v5: prazo esgotado (WebView do PDF caiu) tem mensagem própria.
+      setExportError(e && e.code === PDF_DEMOROU ? mensagemErroPdf(e) : 'Não foi possível exportar o PDF. Verifique sua conexão e tente novamente.');
+      setTimeout(() => setExportError(null), 7000);
     } finally {
       setExporting(false);
     }

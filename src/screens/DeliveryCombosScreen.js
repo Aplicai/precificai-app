@@ -16,6 +16,7 @@ import { dicaDaTela, faixaVisivel, resumoCombos } from '../components/preci/faix
 import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import Icon from '../components/Icon';
+import { showToast } from '../utils/toastBus';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
@@ -126,13 +127,12 @@ export default function DeliveryCombosScreen() {
     saveErrorTimerRef.current = setTimeout(() => setSaveError(null), 4000);
   }
 
-  // APP-38 — toast de sucesso (verde) usando o mesmo banner do erro mas com cor diferente
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState(null);
-  const saveSuccessTimerRef = useRef(null);
+  // APP-38 — aviso de sucesso. Tour v5 (print 265): era uma faixa NO MEIO da
+  // lista que sumia em 2,5 s e puxava os cartões para cima; o toque na lixeira
+  // do cartão caía no corpo do cartão (que abre a edição). Agora é o toast
+  // global, flutuante: a lista não se mexe.
   function showSaveSuccess(msg) {
-    setSaveSuccessMsg(msg);
-    if (saveSuccessTimerRef.current) clearTimeout(saveSuccessTimerRef.current);
-    saveSuccessTimerRef.current = setTimeout(() => setSaveSuccessMsg(null), 2500);
+    showToast(msg, 'check-circle');
   }
 
   // Modal state
@@ -1215,17 +1215,6 @@ export default function DeliveryCombosScreen() {
           <Text style={styles.errorBannerText}>{saveError}</Text>
         </View>
       )}
-      {/* APP-38 — toast de sucesso */}
-      {saveSuccessMsg && (
-        <View
-          style={[styles.errorBanner, styles.successBanner]}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          <Text style={[styles.errorBannerText, { color: '#15803d' }]}>✓ {saveSuccessMsg}</Text>
-        </View>
-      )}
-
       {/* Combo list */}
       {isDesktop ? (
         <ScrollView contentContainerStyle={[styles.list, { maxWidth: 1200, alignSelf: 'center', width: '100%', paddingHorizontal: spacing.md }]}>

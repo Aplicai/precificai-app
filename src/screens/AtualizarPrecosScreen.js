@@ -10,7 +10,7 @@ import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR }
 import { firstOrThrow, rowsOrThrow } from '../database/dbResult';
 import { formatInsumoNome } from '../utils/insumoDisplay';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
-import { tabelaDaAba, createLatestOnly } from '../utils/atualizarPrecos';
+import { tabelaDaAba, createLatestOnly, tomVariacaoPreco } from '../utils/atualizarPrecos';
 import { rotuloDoPreco, erroDoNovoPreco } from '../utils/rotuloPrecoCompra';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { notifyDataChanged } from '../utils/dataSync';
@@ -657,7 +657,9 @@ export default function AtualizarPrecosScreen({ navigation }) {
               if (Math.abs(delta) < 0.005) return null;
               const isUp = delta > 0;
               const isDramatic = Math.abs(deltaPerc) >= 30;
-              const cor = isDramatic ? '#dc2626' : (isUp ? '#16a34a' : '#dc2626');
+              // Tour v5 (247): aumento de CUSTO não é verde (tomVariacaoPreco).
+              const tom = tomVariacaoPreco(activeTab, delta, deltaPerc);
+              const cor = tom === 'perigo' ? colors.error : tom === 'alerta' ? colors.warning : colors.success;
               const sinal = isUp ? '+' : '−';
               const valorAbs = Math.abs(delta);
               const percAbs = Math.abs(deltaPerc);

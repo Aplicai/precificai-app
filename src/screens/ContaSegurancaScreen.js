@@ -21,7 +21,7 @@ import { assinaturaDaLoja } from '../utils/lojaRegras';
 import { abrirAssinaturasDaLoja } from '../services/assinaturaLoja';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
 import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
-import { contaTemSenha, sessaoRecente } from '../utils/contaProvedor';
+import { pedeSenhaAtual, contaSoGoogle, sessaoRecente } from '../utils/contaProvedor';
 
 // Mapeia mensagens cruas do Supabase auth para textos amigáveis (sem expor stack/tokens)
 function mapAuthError(rawMsg) {
@@ -62,11 +62,16 @@ function formatDiaMes(d) {
 const CICLO_LABELS = { mensal: 'Mensal', anual: 'Anual' };
 
 export default function ContaSegurancaScreen({ navigation }) {
-  const { user, signOut } = useAuth();
-  // Conta criada só com o Google não tem senha: "Alterar senha" vira explicação
-  // e a exclusão confirma com EXCLUIR + login recente (exigência da Play: excluir
-  // a conta tem que ser possível dentro do app).
-  const temSenha = contaTemSenha(user);
+  const { user, session, signOut } = useAuth();
+  // Conta criada só com o Google não tem senha: a exclusão confirma com
+  // EXCLUIR + login recente (exigência da Play: excluir a conta tem que ser
+  // possível dentro do app).
+  // Tour v5 (print 296): quem entrou pelo link do e-mail também não tem senha
+  // (a identidade é "email", igual a quem tem). Vale o jeito do login DESTA
+  // sessão (amr do token): só quem entrou com senha digita a "Senha atual";
+  // os outros veem "Criar senha" e definem direto (supabase.auth.updateUser).
+  const temSenha = pedeSenhaAtual(user, session?.access_token);
+  const soGoogle = contaSoGoogle(user);
   const { plano, pago, planStatus, planExpiresAt, planCiclo, planOrigem, acesso } = usePlan();
   // Relê o plano ao abrir a tela (a internet pode ter voltado desde a última leitura).
   useEffect(() => { syncPlanFromServer().catch(() => {}); }, []);
@@ -160,23 +165,30 @@ export default function ContaSegurancaScreen({ navigation }) {
       Alert.alert(t.alertAttention, t.validation.passwordMismatch);
       return;
     }
+    if (temSenha && !currentPass) {
+      Alert.alert(t.alertAttention, 'Digite a sua senha atual.');
+      return;
+    }
     setLoading(true);
     try {
-      // Verify current password first
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: currentPass,
-      });
-      if (signInError) {
-        Alert.alert(t.alertAttention, 'Senha atual incorreta.');
-        setLoading(false);
-        return;
+      // Verify current password first (só quem entrou com senha nesta sessão;
+      // link do e-mail/Google já provou que a pessoa é dona do e-mail).
+      if (temSenha) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: currentPass,
+        });
+        if (signInError) {
+          Alert.alert(t.alertAttention, 'Senha atual incorreta.');
+          setLoading(false);
+          return;
+        }
       }
       const { error } = await supabase.auth.updateUser({ password: newPass });
       if (error) throw error;
       // Sprint 1 Q9 — notifySuccess garante reset dos campos no web.
       // APP-13: após salvar, voltar pra Configurações pra usuário não ficar perdido.
-      notifySuccess(t.alertSuccess, t.auth.passwordChanged, () => {
+      notifySuccess(t.alertSuccess, temSenha ? t.auth.passwordChanged : 'Senha criada. Agora você também pode entrar com o seu e-mail e essa senha.', () => {
         setCurrentPass('');
         setNewPass('');
         setConfirmPass('');
@@ -269,7 +281,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           setDeleteConfirmText('');
           Alert.alert(
             'Entre de novo para confirmar',
-            'Por segurança, para excluir a conta você precisa ter entrado há poucos minutos. Toque em “Sair agora”, entre de novo com o Google e volte aqui em Configurações > Senha, plano e excluir conta.',
+            `Por segurança, para excluir a conta você precisa ter entrado há poucos minutos. Toque em “Sair agora”, entre de novo ${soGoogle ? 'com o Google' : '(pelo link do e-mail ou com o Google)'} e volte aqui em Configurações > Senha, plano e excluir conta.`,
             [
               { text: 'Agora não', style: 'cancel' },
               { text: 'Sair agora', onPress: () => { Promise.resolve(signOut && signOut()).catch(() => {}); } },
@@ -542,35 +554,27 @@ export default function ContaSegurancaScreen({ navigation }) {
       {/* Sessão 28.50: "Alterar E-mail" REMOVIDO a pedido do user.
           Somente "E-mail atual" (read-only acima) + "Alterar senha" abaixo. */}
 
-      {/* Conta só Google: não há senha para trocar. */}
-      {!temSenha && (
-        <View style={styles.infoCard}>
-          <Icon name="key" size={18} color={colors.textSecondary} />
-          <View style={{ marginLeft: spacing.sm, flex: 1 }}>
-            <Text style={styles.infoLabel}>Senha</Text>
-            <Text style={styles.infoText}>Você entra com o Google, então não há senha para trocar aqui.</Text>
-          </View>
-        </View>
-      )}
-
-      {/* Change Password */}
-      {temSenha && (
+      {/* Change Password — Tour v5: quem entrou sem senha (link do e-mail ou
+          Google) vê "Criar senha", sem o campo "Senha atual". */}
       <TouchableOpacity
         style={[styles.optionCard, section === 'senha' && styles.optionCardActive]}
         activeOpacity={0.7}
         onPress={() => setSection(section === 'senha' ? null : 'senha')}
+        accessibilityRole="button"
+        accessibilityLabel={temSenha ? 'Alterar senha' : 'Criar senha'}
       >
         <View style={styles.optionHeader}>
           <View style={[styles.iconBox, { width: 24, height: 24 }]}>
             <Icon name="key" size={18} color={colors.primary} />
           </View>
-          <Text style={styles.optionTitle}>Alterar senha</Text>
+          <Text style={styles.optionTitle}>{temSenha ? 'Alterar senha' : 'Criar senha'}</Text>
           <Icon name={section === 'senha' ? 'chevron-up' : 'chevron-down'} size={18} color={colors.disabled} />
         </View>
       </TouchableOpacity>
-      )}
-      {temSenha && section === 'senha' && (
+      {section === 'senha' && (
         <View style={styles.formCard}>
+          {temSenha ? (
+          <>
           <Text style={styles.fieldLabel}>Senha atual</Text>
           <View style={styles.passRow}>
             <TextInput
@@ -591,6 +595,14 @@ export default function ContaSegurancaScreen({ navigation }) {
               <Icon name={showCurrentPass ? 'eye-off' : 'eye'} size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
+          </>
+          ) : (
+            <Text style={[styles.hint, { marginTop: 0, marginBottom: spacing.sm, fontSize: 13, lineHeight: 18 }]}>
+              {soGoogle
+                ? 'Você entra com o Google. Crie uma senha para entrar também com o seu e-mail e senha.'
+                : 'Você entrou pelo link do e-mail, então não precisa da senha atual. Crie uma senha para entrar também com o seu e-mail e senha.'}
+            </Text>
+          )}
 
           <Text style={styles.fieldLabel}>Nova senha</Text>
           <View style={styles.passRow}>
@@ -645,7 +657,7 @@ export default function ContaSegurancaScreen({ navigation }) {
             {loading ? <ActivityIndicator size="small" color="#fff" /> : (
               <>
                 <Icon name="check" size={16} color="#fff" />
-                <Text style={styles.saveBtnText}>Alterar senha</Text>
+                <Text style={styles.saveBtnText}>{temSenha ? 'Alterar senha' : 'Criar senha'}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -724,7 +736,7 @@ export default function ContaSegurancaScreen({ navigation }) {
                 Conta só Google: sem senha; a confirmação usa o login recente. */}
             {!temSenha && (
               <Text style={[styles.deleteModalDesc, { marginTop: -4 }]}>
-                Você entra com o Google, então não pedimos senha. Se você entrou há mais de 10 minutos, vamos pedir para sair e entrar de novo antes de excluir.
+                {soGoogle ? 'Você entra com o Google' : 'Você entrou sem senha'}, então não pedimos senha. Se você entrou há mais de 10 minutos, vamos pedir para sair e entrar de novo antes de excluir.
               </Text>
             )}
             {temSenha && (

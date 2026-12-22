@@ -148,7 +148,7 @@ export async function suggestPrice(input) {
 
   // Validações
   if (cmv <= 0) {
-    throw new Error('Adicione o custo do produto (CMV) antes de calcular a sugestão.');
+    throw new Error('Adicione os ingredientes do produto antes de calcular a sugestão.');
   }
 
   // Mesma conta do app: calcMarkup devolve 0 quando gastos + taxas + lucro
@@ -201,13 +201,13 @@ export async function suggestPrice(input) {
   // "Margem baixa" = abaixo da meta da conta (fonte única: utils/margemMeta).
   if (isMargemBaixa(margemFinal, input?.margem_meta)) {
     alertas.push(
-      `Margem real de ${pct(margemFinal)}: pouca folga pra imprevistos. ` +
-      `Considere subir a margem alvo ou reduzir custos.`,
+      `Lucro de ${pct(margemFinal)} por venda: pouca folga pra imprevistos. ` +
+      'Considere subir o lucro desejado no Financeiro ou reduzir custos.',
     );
   }
   if (margemAlvo > 0.5) {
     alertas.push(
-      `Margem alvo alta (${pct(margemAlvo)}). Confirme se o mercado aceita esse preço.`,
+      `Lucro desejado alto (${pct(margemAlvo)}). Confirme se os clientes aceitam esse preço.`,
     );
   }
   if (precoMedioCat > 0) {
@@ -292,20 +292,35 @@ function psyco(preco) {
   return Math.round(melhor * 100) / 100;
 }
 
+// Tour v5 (print 190): a explicação falava "CMV", "despesas variáveis",
+// "despesas fixas" e "margem alvo". Agora com as palavras do resto do app
+// (Relatórios: "Ingredientes e embalagens", "Contas do mês e seu salário",
+// "Imposto e taxas da venda", "Lucro do negócio").
 function montarRacional({ nome, categoria, cmv, despVar, despFix, margemAlvo, margemSeg = 0, precoSugerido, margemFinal }) {
   const partes = [];
   partes.push(
-    `Pra ${nome}${categoria ? ` (${categoria})` : ''} com custo de ${formatBRL(cmv)}, ` +
-    `o preço sugerido é ${formatBRL(precoSugerido)}.`,
+    `Pra ${nome}${categoria ? ` (${categoria})` : ''} com custo de ${formatBRL(cmv)} ` +
+    `(ingredientes e embalagem), o preço sugerido é ${formatBRL(precoSugerido)}.`,
   );
   partes.push(
-    (margemSeg > 0 ? `Cálculo: CMV + ${pct(margemSeg)} de perdas, ` : 'Cálculo: CMV ') +
-    `÷ (1 − despesas variáveis ${pct(despVar)} − ` +
-    `despesas fixas ${pct(despFix)} − margem alvo ${pct(margemAlvo)}).`,
+    (margemSeg > 0 ? `A conta: o custo mais ${pct(margemSeg)} de perdas, ` : 'A conta: o custo ') +
+    'dividido pelo que sobra do preço depois de ' +
+    `imposto e taxas da venda (${pct(despVar)}), ` +
+    `contas do mês e seu salário (${pct(despFix)}) e o seu lucro (${pct(margemAlvo)}).`,
   );
   partes.push(
-    `Resultado: lucro real de ${pct(margemFinal)} sobre o preço de venda, ` +
-    `cobrindo todas as despesas operacionais.`,
+    `Resultado: lucro de ${pct(margemFinal)} sobre o preço de venda, ` +
+    'com tudo isso já pago.',
   );
   return partes.join(' ');
+}
+
+/**
+ * Tour v5 (print 190): "Usar psicológico (R$ 1,99)" aparecia igual ao
+ * "Aplicar R$ 1,99". O botão só aparece quando o preço psicológico é outro.
+ */
+export function mostrarBotaoPsicologico(result) {
+  const psico = Number(result?.preco_psicologico) || 0;
+  const sug = Number(result?.preco_sugerido) || 0;
+  return psico > 0 && Math.abs(psico - sug) >= 0.005;
 }

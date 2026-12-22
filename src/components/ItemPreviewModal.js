@@ -15,7 +15,8 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
  *  - subtitle?: string                — categoria, marca, etc.
  *  - icon?: Feather name (default 'eye')
  *  - iconColor?: string
- *  - fields: Array<{ label: string, value: string|number, accent?: boolean }>
+ *  - fields: Array<{ label: string, value: string|number, accent?: boolean, color?: string }>
+ *    (color: cor do valor, ex.: colors.error para prejuízo — Tour v5, print 207)
  *  - meta?: string                    — texto auxiliar abaixo do subtítulo (ex.: "Editado há 3 dias")
  *  - favorito?: 0|1                   — se definido, renderiza botão de estrela no header
  *  - onToggleFavorite?: () => void    — chamado quando o usuário tap na estrela (P3-H)
@@ -78,7 +79,7 @@ export default function ItemPreviewModal({
             {fields.map((f, idx) => (
               <View key={idx} style={[styles.field, idx < fields.length - 1 && styles.fieldBorder]}>
                 <Text style={styles.fieldLabel}>{f.label}</Text>
-                <Text style={[styles.fieldValue, f.accent && { color: iconColor, fontFamily: fontFamily.bold }]} numberOfLines={2}>
+                <Text style={[styles.fieldValue, f.accent && { color: iconColor, fontFamily: fontFamily.bold }, f.color && { color: f.color }]} numberOfLines={2}>
                   {f.value === null || f.value === undefined || f.value === '' ? '—' : String(f.value)}
                 </Text>
               </View>
@@ -108,8 +109,10 @@ export default function ItemPreviewModal({
             <TouchableOpacity style={styles.btnSecondary} onPress={onClose}>
               <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Fechar</Text>
             </TouchableOpacity>
+            {/* Tour v5 (207): Editar sempre na cor principal do tema (antes herdava
+                o iconColor e saía num verde que não é o do app). */}
             {onEdit ? (
-              <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: iconColor }]} onPress={onEdit}>
+              <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: colors.primary }]} onPress={onEdit}>
                 <Icon name="edit-2" size={14} color="#fff" style={{ marginRight: 6 }} />
                 <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Editar</Text>
               </TouchableOpacity>

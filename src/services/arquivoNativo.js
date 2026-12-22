@@ -12,6 +12,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { nomeArquivoSeguro } from '../utils/nomeArquivo';
+import { comPrazoPdf, prepararHtmlPdfNativo } from '../utils/pdfNativo';
 
 // A4 em pontos (72 por polegada).
 const A4 = { width: 595, height: 842 };
@@ -33,7 +34,13 @@ function comNome(uriOrigem, nome) {
  * @returns {Promise<boolean>} true se o PDF foi gerado
  */
 export async function compartilharPDF(html, nome = 'documento') {
-  const { uri } = await Print.printToFileAsync({ html: String(html || ''), ...A4 });
+  // Tour v5: o WebView do expo-print pode cair e a promessa não termina nunca.
+  // Com prazo, quem chama recebe erro (code PDF_DEMOROU) e libera o botão. Se o
+  // PDF ficar pronto depois do prazo, o resultado é descartado (nada de
+  // compartilhar aparecendo do nada mais tarde).
+  const { uri } = await comPrazoPdf(
+    Print.printToFileAsync({ html: prepararHtmlPdfNativo(html), ...A4 }),
+  );
   const arquivo = nomeArquivoSeguro(nome, 'pdf');
   const final = comNome(uri, arquivo);
   if (await Sharing.isAvailableAsync()) {

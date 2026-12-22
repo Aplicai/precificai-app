@@ -9,6 +9,7 @@ import { markErrorResult, isErrorResult, getErrorInfo, unwrapErrorResult } from 
 import { isPlanRejection, planRejectionError } from '../utils/planGate';
 import { erroSeSomenteLeitura } from '../utils/somenteLeitura';
 import { chaveDaConsulta } from './chaveConsulta';
+import { avisarEscrita, podeReaproveitarLeitura } from './frescorLeitura';
 
 let currentUserId = null;
 
@@ -159,8 +160,10 @@ export function createSupabaseDb(userId) {
       const key = getCacheKey(userId, sql, params);
       const cached = getCached(key);
       if (cached) return Promise.resolve(cached);
+      // Tour v5: só junta com a leitura em voo que começou DEPOIS da última
+      // gravação (antes, quem lia logo após salvar recebia a resposta velha).
       const pending = inflight.get(key);
-      if (pending) return pending;
+      if (podeReaproveitarLeitura(pending, writeVersion)) return pending.promise;
       const versionAtStart = writeVersion;
       const promise = executeQuery(sql, params, 'all').then(result => {
         // Erro do Supabase: NÃO cacheia (a próxima leitura recupera), mas também
@@ -179,8 +182,8 @@ export function createSupabaseDb(userId) {
         // virava "0 cadastrados" nas telas e o cliente via o app zerado.
         reportDbError('getAllAsync', sql, params, err);
         return markErrorResult([], safeDbErrInfo(err));
-      }).finally(() => { if (inflight.get(key) === promise) inflight.delete(key); });
-      inflight.set(key, promise);
+      }).finally(() => { if (inflight.get(key)?.promise === promise) inflight.delete(key); });
+      inflight.set(key, { promise, version: versionAtStart });
       return promise;
     },
     getFirstAsync: (sql, params = []) => {
@@ -222,8 +225,18 @@ export function createSupabaseDb(userId) {
       if (bloqueio) return Promise.reject(bloqueio);
       // Extract table name for targeted cache invalidation
       const tblMatch = sql.match(/(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(\w+)/i);
-      invalidateCache(tblMatch ? tblMatch[1] : null);
-      return executeRun(sql, params).catch(err => {
+      const tabela = tblMatch ? tblMatch[1] : null;
+      invalidateCache(tabela);
+      // Tour v5 (Home desatualizada depois do Financeiro): limpa de novo quando
+      // a gravação TERMINA — uma leitura que saiu entre o início e o fim dela
+      // voltava com o dado velho e ficava no cache — e avisa quem assina
+      // (a Home relê o "Seu negócio no mês").
+      return executeRun(sql, params).then((r) => {
+        invalidateCache(tabela);
+        avisarEscrita(tabela);
+        return r;
+      }, (err) => {
+        invalidateCache(tabela);
         reportDbError('runAsync', sql, params, err);
         throw err;
       });
@@ -236,8 +249,14 @@ export function createSupabaseDb(userId) {
       const bloqueio = erroSeSomenteLeitura(sql);
       if (bloqueio) return Promise.reject(bloqueio);
       const tblMatch = sql.match(/INSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)/i);
-      invalidateCache(tblMatch ? tblMatch[1] : null);
-      return executeInsertMany(sql, listaParams).catch(err => {
+      const tabela = tblMatch ? tblMatch[1] : null;
+      invalidateCache(tabela);
+      return executeInsertMany(sql, listaParams).then((r) => {
+        invalidateCache(tabela);
+        avisarEscrita(tabela);
+        return r;
+      }, (err) => {
+        invalidateCache(tabela);
         reportDbError('insertManyAsync', sql, [], err);
         throw err;
       });

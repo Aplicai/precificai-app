@@ -18,7 +18,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PROPS_ARRASTE_ROLA_PAGINA, useSoltarAoFecharTeclado } from './CampoNumero';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
-import { fmtPercEditavel, lerPercDigitado, percIncompleto } from '../utils/percentualEditavel';
+import { fmtPercEditavel, lerPercDigitado, valorParaAvisarAoDigitar } from '../utils/percentualEditavel';
 import { colors } from '../utils/theme';
 
 export default function ValorPercentualEditavel({
@@ -43,10 +43,11 @@ export default function ValorPercentualEditavel({
   const avisar = (n) => {
     if (n !== null && Math.abs(n - (Number(valor) || 0)) > 1e-9) onValor(n);
   };
+  // Tour v5: "0" no meio da digitação (1ª tecla de "0,99") não vai para o
+  // pai; só vale ao sair do campo (senão o Pix zerava e o campo sumia).
   const mudarTexto = (t) => {
     setTexto(t);
-    if (percIncompleto(t)) return;
-    avisar(lerPercDigitado(t, { min, max }));
+    avisar(valorParaAvisarAoDigitar(t, { min, max }));
   };
   const confirmar = () => {
     const atual = textoRef.current;

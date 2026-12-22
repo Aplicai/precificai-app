@@ -17,7 +17,10 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
     if (visible) {
       setInputValue(value || '');
       setSaving(false);
-      setTimeout(() => inputRef.current?.focus(), 200);
+      // Tour v5: se a pessoa já tocou no campo (e talvez já digitou), não foca
+      // de novo: com "selecionar tudo ao focar", o foco atrasado selecionava o
+      // que já estava digitado e a tecla seguinte trocava tudo ("3,79" → ",79").
+      setTimeout(() => { const el = inputRef.current; if (el && !(el.isFocused && el.isFocused())) el.focus(); }, 200);
     }
   }, [visible, value]);
 

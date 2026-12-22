@@ -44,7 +44,8 @@ import Skeleton from '../components/Skeleton';
 import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { subscribeDataChanged, notifyDataChanged } from '../utils/dataSync';
-import { homeRecarregaAoMudar, releJornadaAoReconectar } from '../utils/recargaHome';
+import { homeRecarregaAoMudar, releJornadaAoReconectar, resumoDesatualizado, TABELAS_QUE_MUDAM_A_HOME } from '../utils/recargaHome';
+import { assinarEscritas, versaoEscritas } from '../database/frescorLeitura';
 import { StatusBarDaTela } from '../components/TelaSemCabecalho';
 
 const GAP = spacing.sm;
@@ -203,6 +204,14 @@ export default function HomeScreen({ navigation }) {
   // certo, e nada de "conta nova" é decidido sem uma carga boa (carregouOk).
   // O último conteúdo bom continua na tela.
   const [carregouOk, setCarregouOk] = useState(false);
+  // Tour v5 (prints 239/312): depois de mudar o Financeiro o "Seu negócio no
+  // mês" ficava com os números velhos. Versão das gravações (concluídas) nas
+  // tabelas que mudam a Home: a carga guarda a versão de quando começou; se
+  // algo foi gravado depois, ou se a tela veio da Home guardada no aparelho,
+  // o cartão diz "Atualizando…" até a carga nova chegar.
+  const [versaoEscritasAtual, setVersaoEscritasAtual] = useState(() => versaoEscritas(TABELAS_QUE_MUDAM_A_HOME));
+  const [versaoAplicada, setVersaoAplicada] = useState(() => versaoEscritas(TABELAS_QUE_MUDAM_A_HOME));
+  const [veioDoCache, setVeioDoCache] = useState(false);
   // Tour 14: última Home boa desta conta (AsyncStorage), usada só quando a
   // carga falha (abrir o app sem internet). Ver src/utils/cacheHome.js.
   const userIdRef = useRef(user?.id || null);
@@ -231,6 +240,7 @@ export default function HomeScreen({ navigation }) {
     if (Array.isArray(p.alertas)) setAlertas(p.alertas);
     setEscolheuPainel(!!p.escolheuPainel);
     if (p.nomeNegocio) setNomeNegocio((atual) => atual || p.nomeNegocio);
+    setVeioDoCache(true);
     setCarregouOk(true);
     setLoading(false);
   }
@@ -390,14 +400,22 @@ export default function HomeScreen({ navigation }) {
   // saída do produto termina depois do foco): relê, juntando avisos seguidos.
   useEffect(() => {
     let t = null;
-    const sair = subscribeDataChanged((tabela) => {
+    const agendar = (tabela) => {
       let focada = false;
       try { focada = navigation.isFocused ? navigation.isFocused() : false; } catch (_) { focada = false; }
       if (!homeRecarregaAoMudar(tabela, { focada })) return;
       if (t) clearTimeout(t);
       t = setTimeout(() => { t = null; if (vivoRef.current) { try { loadAllRef.current && loadAllRef.current(); } catch (_) {} } }, 250);
+    };
+    const sair = subscribeDataChanged((tabela) => { agendar(tabela); });
+    // Tour v5: gravação CONCLUÍDA no banco (o Financeiro não avisa o dataSync;
+    // a gravação de saída dele termina depois que a Home já releu).
+    const sairEscritas = assinarEscritas((tabela) => {
+      if (!TABELAS_QUE_MUDAM_A_HOME.includes(tabela)) return;
+      if (vivoRef.current) setVersaoEscritasAtual(versaoEscritas(TABELAS_QUE_MUDAM_A_HOME));
+      agendar(tabela);
     });
-    return () => { if (t) clearTimeout(t); sair(); };
+    return () => { if (t) clearTimeout(t); sair(); sairEscritas(); };
   }, [navigation]);
   // Tour 20 (rodada 21): voltou a conexão com a Home na tela → relê a Jornada
   // ("Seu próximo passo" sumia até a próxima visita).
@@ -433,6 +451,7 @@ export default function HomeScreen({ navigation }) {
     // Foco + recarga pós-sincronização podem rodar juntos: só o load mais
     // novo aplica resultado (um load antigo terminando depois traria custos velhos).
     const seq = ++loadSeqRef.current;
+    const versaoInicio = versaoEscritas(TABELAS_QUE_MUDAM_A_HOME);
     // Tour 12 (H10g): esqueleto por mais de ~10 s = servidor fora ou muito
     // lento. Mostra o aviso de conexão (com "Tentar de novo") sem cancelar a carga.
     const avisoDemora = setTimeout(() => {
@@ -684,6 +703,8 @@ export default function HomeScreen({ navigation }) {
       // quem instala volta 4x mais (Rodada 1: 38% contra 10%).
       if (prodsComPreco >= 1) liberarAvisoInstalar();
       setLoadError(null);
+      setVersaoAplicada(versaoInicio);
+      setVeioDoCache(false);
       setCarregouOk(true);
       setEscolheuPainel(painelEscolhido);
       // Conferência que ficou sem resposta (offline): refaz agora (no-op se já feita).
@@ -932,6 +953,10 @@ export default function HomeScreen({ navigation }) {
   // hoje (margem real 14,8%, não os 15 inteiros do "De cada R$ 100"): as duas
   // telas usam calcSobraMes, a mesma conta.
   const lucroMes = d.resultadoFinanceiro || 0;
+  // Tour v5: números sabidamente velhos (Home guardada no aparelho ou gravação
+  // depois da carga na tela) aparecem esmaecidos com "Atualizando…". Sem
+  // conexão a faixa de cima já explica; aqui não fica "atualizando" para sempre.
+  const resumoAtualizando = !loadError && resumoDesatualizado({ versaoAtual: versaoEscritasAtual, versaoAplicada, veioDoCache });
   const resumoNumeros = [
     {
       k: 'lucro', icon: 'trending-up', fundo: colors.primary + '14',
@@ -967,13 +992,20 @@ export default function HomeScreen({ navigation }) {
       activeOpacity={0.8}
       onPress={() => abrirFerramenta('Relatorios')}
       accessibilityRole="button"
-      accessibilityLabel={ocultarValores ? 'Resumo do mês com valores escondidos. Ver relatórios' : `Resumo do mês: ${resumoNumeros.map((n) => `${n.a11y} ${n.valor}`).join(', ')}${d.temSalario ? ', depois do seu salário e das contas' : ''}. Ver relatórios`}
+      accessibilityLabel={resumoAtualizando ? 'Resumo do mês atualizando. Ver relatórios' : ocultarValores ? 'Resumo do mês com valores escondidos. Ver relatórios' : `Resumo do mês: ${resumoNumeros.map((n) => `${n.a11y} ${n.valor}`).join(', ')}${d.temSalario ? ', depois do seu salário e das contas' : ''}. Ver relatórios`}
     >
       <View style={simplesStyles.resumoTopo}>
         <Text style={simplesStyles.resumoRotulo}>Seu negócio no mês</Text>
-        <Icon name="chevron-right" size={16} color={colors.textSecondary} />
+        {resumoAtualizando ? (
+          <View style={simplesStyles.resumoAtualizando} accessibilityLiveRegion="polite">
+            <ActivityIndicator size="small" color={colors.textSecondary} />
+            <Text style={simplesStyles.resumoAtualizandoTexto}>Atualizando…</Text>
+          </View>
+        ) : (
+          <Icon name="chevron-right" size={16} color={colors.textSecondary} />
+        )}
       </View>
-      <View style={simplesStyles.resumoNumeros}>
+      <View style={[simplesStyles.resumoNumeros, resumoAtualizando && { opacity: 0.45 }]}>
         {resumoNumeros.map((n) => (
           <View key={n.k} style={[simplesStyles.resumoNumero, { backgroundColor: n.fundo }]}>
             {/* Sem numberOfLines: com fonte grande o rótulo cresce em altura
@@ -1467,6 +1499,8 @@ const simplesStyles = StyleSheet.create({
   resumoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   resumoRotulo: { flexShrink: 1, color: colors.text, fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   resumoNumeros: { flexDirection: 'row', gap: 8 },
+  resumoAtualizando: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  resumoAtualizandoTexto: { color: colors.textSecondary, fontSize: 12, fontFamily: fontFamily.medium },
   // Tour 8 (D01): rótulos no mesmo tamanho (antes "Lucro a cada R$ 100"
   // encolhia para caber numa linha); o que não cabe vai para 2 linhas e o
   // valor fica no pé da caixa, alinhado com os vizinhos.

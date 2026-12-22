@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TextInput, Keyboard, Pressable, TouchableOpacity, Image, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput, Keyboard, Pressable, TouchableOpacity, Image, Platform, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
@@ -19,6 +19,7 @@ import {
   negocioSetupValido,
 } from '../utils/perfilSetup';
 import { rotaDepoisDoNegocio } from '../utils/initialRoute';
+import { estadoFormPerfil } from '../utils/perfilCarga';
 import { supabase } from '../config/supabase';
 import useAvatar, { salvarAvatar, removerAvatar } from '../hooks/useAvatar';
 
@@ -508,6 +509,11 @@ function PerfilNormal({ navigation, route }) {
   // Sem nome do negócio: ícone neutro (antes aparecia um "N" ao lado de "Seu Negócio").
   const nomeNegocio = String(perfil.nome_negocio || '').trim();
   const inicial = nomeNegocio ? nomeNegocio.charAt(0).toUpperCase() : null;
+  // Tour v5 (prints 310/311): aberto pelo avatar, o Perfil mostrava 2–3 s de
+  // campos VAZIOS com o selo "Salvo automaticamente" (e o que se digitava ali
+  // nunca era gravado). Agora: "Carregando…" até a leitura voltar; com erro,
+  // só a faixa de tentar de novo; campos e autosave só com os dados na tela.
+  const estadoForm = estadoFormPerfil({ loaded, loadError });
 
   return (
     <TelaComTeclado>
@@ -521,7 +527,7 @@ function PerfilNormal({ navigation, route }) {
           600ms) mas não tinha nem botão "Salvar" nem indicação disso pro
           usuário; ele achava que precisava de um botão. Legenda no mesmo
           estilo usado no Financeiro. */}
-      {!isSetup && (
+      {!isSetup && estadoForm === 'pronto' && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm, paddingHorizontal: 4 }}>
           <Icon name="check-circle" size={13} color={colors.success} />
           <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary }}>
@@ -565,7 +571,7 @@ function PerfilNormal({ navigation, route }) {
               : <Icon name="briefcase" size={30} color={colors.primary} />}
           </View>
         )}
-        <Text style={styles.avatarName}>{perfil.nome_negocio || 'Seu negócio'}</Text>
+        <Text style={styles.avatarName}>{estadoForm === 'pronto' ? (perfil.nome_negocio || 'Seu negócio') : ' '}</Text>
         {perfil.segmento ? <Text style={styles.avatarSub}>{perfil.segmento}</Text> : null}
 
         <View style={styles.avatarActions}>
@@ -601,6 +607,12 @@ function PerfilNormal({ navigation, route }) {
       )}
 
       {/* Form */}
+      {estadoForm === 'carregando' ? (
+        <View style={[styles.card, styles.carregandoCard]} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.carregandoTexto}>Carregando seus dados…</Text>
+        </View>
+      ) : estadoForm === 'pronto' ? (
       <View style={styles.card}>
         {isSetup ? (
           <View style={styles.field}>
@@ -709,6 +721,7 @@ function PerfilNormal({ navigation, route }) {
           </View>
         )}
       </View>
+      ) : null}
 
       {/* TODO: hidden feature — reativar quando user pedir explicitamente.
           Componente e service (useLojas, lojaContext) preservados para uso futuro. */}
@@ -768,6 +781,11 @@ function PerfilNormal({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  carregandoCard: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    paddingVertical: spacing.xl,
+  },
+  carregandoTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.textSecondary },
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, maxWidth: 520, alignSelf: 'center', width: '100%' },
 

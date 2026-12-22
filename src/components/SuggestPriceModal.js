@@ -29,6 +29,7 @@ import {
 } from 'react-native';
 import Icon from './Icon';
 import { formatPercentBR } from '../utils/calculations';
+import { mostrarBotaoPsicologico } from '../services/aiPricing';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 function formatBRL(v) {
@@ -93,7 +94,7 @@ export default function SuggestPriceModal({
               <Icon name="alert-octagon" size={32} color={colors.error || '#c0392b'} />
               <Text style={styles.errorTitle}>Não foi possível calcular um preço válido</Text>
               <Text style={styles.errorText}>
-                Verifique se: o produto tem ingredientes/receitas base cadastradas, a soma de despesas variáveis + fixas + margem alvo está abaixo de 100%, e a configuração financeira foi concluída.
+                Verifique se: o produto tem ingredientes ou receitas base, se imposto e taxas da venda, contas do mês e o seu lucro somam menos de 100% do preço, e se o Financeiro está completo.
               </Text>
               <TouchableOpacity style={styles.retryBtn} onPress={onClose} activeOpacity={0.8}>
                 <Icon name="settings" size={16} color="#fff" />
@@ -107,9 +108,9 @@ export default function SuggestPriceModal({
               <View style={styles.precoCard}>
                 <Text style={styles.precoLabel}>Preço sugerido</Text>
                 <Text style={styles.precoValor}>{formatBRL(result.preco_sugerido)}</Text>
-                {result.preco_psicologico && result.preco_psicologico !== result.preco_sugerido && (
+                {mostrarBotaoPsicologico(result) && (
                   <Text style={styles.precoPsico}>
-                    Psicológico: <Text style={{ fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary }}>
+                    Ou arredondado: <Text style={{ fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary }}>
                       {formatBRL(result.preco_psicologico)}
                     </Text>
                   </Text>
@@ -145,19 +146,19 @@ export default function SuggestPriceModal({
                   </View>
                   {Number(result.despesas_variaveis_pct) > 0 && (
                     <View style={styles.breakdownRow}>
-                      <Text style={styles.breakdownLabel}>Despesas variáveis</Text>
+                      <Text style={styles.breakdownLabel}>Imposto e taxas da venda</Text>
                       <Text style={styles.breakdownValue}>{formatPercentBR(Number(result.despesas_variaveis_pct) * 100, 1)}</Text>
                     </View>
                   )}
                   {Number(result.despesas_fixas_pct) > 0 && (
                     <View style={styles.breakdownRow}>
-                      <Text style={styles.breakdownLabel}>Despesas fixas</Text>
+                      <Text style={styles.breakdownLabel}>Contas do mês e seu salário</Text>
                       <Text style={styles.breakdownValue}>{formatPercentBR(Number(result.despesas_fixas_pct) * 100, 1)}</Text>
                     </View>
                   )}
                   {Number(result.margem_alvo_pct) > 0 && (
                     <View style={styles.breakdownRow}>
-                      <Text style={styles.breakdownLabel}>Margem alvo</Text>
+                      <Text style={styles.breakdownLabel}>Seu lucro (meta)</Text>
                       <Text style={styles.breakdownValue}>{formatPercentBR(Number(result.margem_alvo_pct) * 100, 1)}</Text>
                     </View>
                   )}
@@ -184,15 +185,19 @@ export default function SuggestPriceModal({
               )}
 
               <View style={styles.actionsRow}>
+                {/* Tour v5 (print 190): "Usar psicológico (R$ 1,99)" igual ao
+                    "Aplicar R$ 1,99" — só aparece quando é outro preço. */}
+                {mostrarBotaoPsicologico(result) && (
                 <TouchableOpacity
                   style={styles.applySecondaryBtn}
-                  onPress={() => onApply(result.preco_psicologico || result.preco_sugerido)}
+                  onPress={() => onApply(result.preco_psicologico)}
                   activeOpacity={0.8}
                 >
                   <Text style={styles.applySecondaryText}>
-                    Usar psicológico ({formatBRL(result.preco_psicologico || result.preco_sugerido)})
+                    Usar {formatBRL(result.preco_psicologico)}
                   </Text>
                 </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                   style={styles.applyBtn}

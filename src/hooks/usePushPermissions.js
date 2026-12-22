@@ -15,9 +15,12 @@
  *   await askIfNotAsked('first_sale');
  */
 import { useCallback } from 'react';
+import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
-import { requestAndRegisterPush, isPushSupported } from '../services/push';
+import { requestAndRegisterPush, isPushSupported, lerPermissaoPush } from '../services/push';
+import { decidirConvitePush, CONVITE_NOTIFICACOES, ATRASO_CONVITE_PUSH_MS } from '../utils/pushConvite';
+import { comemoracaoEmAndamento } from '../components/ComemoracaoProduto';
 
 const STORAGE_KEY_PREFIX = 'push_perm_asked_';
 
@@ -55,5 +58,48 @@ export default function usePushPermissions() {
     }
   }, [user?.id]);
 
-  return { askIfNotAsked };
+  /**
+   * Tour v5 (184): convite com explicação ANTES do pedido do sistema, num
+   * momento calmo (depois do salvar, com a tela já fechada). Fire-and-forget.
+   * "Agora não" também conta como perguntado (não insiste).
+   */
+  const convidarDepois = useCallback((reasonKey) => {
+    if (!isPushSupported() || !user?.id) return;
+    const userId = user.id;
+    const storageKey = buildStorageKey(userId);
+    setTimeout(async () => {
+      try {
+        const raw = await AsyncStorage.getItem(storageKey);
+        const map = raw ? JSON.parse(raw) : {};
+        const { status, canAskAgain } = await lerPermissaoPush();
+        const decisao = decidirConvitePush({
+          jaPerguntado: !!map[reasonKey], status, canAskAgain, ocupado: comemoracaoEmAndamento(),
+        });
+        const marcar = async (dados) => {
+          map[reasonKey] = { askedAt: Date.now(), ...dados };
+          try { await AsyncStorage.setItem(storageKey, JSON.stringify(map)); } catch (_) {}
+        };
+        if (decisao === 'registrar') {
+          const res = await requestAndRegisterPush(userId);
+          await marcar({ granted: !!res.granted });
+          return;
+        }
+        if (decisao !== 'convidar') return;
+        Alert.alert(CONVITE_NOTIFICACOES.titulo, CONVITE_NOTIFICACOES.mensagem, [
+          { text: CONVITE_NOTIFICACOES.nao, style: 'cancel', onPress: () => { marcar({ granted: false, recusouConvite: true }); } },
+          {
+            text: CONVITE_NOTIFICACOES.sim,
+            onPress: async () => {
+              const res = await requestAndRegisterPush(userId);
+              await marcar({ granted: !!res.granted });
+            },
+          },
+        ], { cancelable: true, onDismiss: () => { marcar({ granted: false, recusouConvite: true }); } });
+      } catch (e) {
+        if (typeof console !== 'undefined' && console.error) console.error('[usePushPermissions.convidarDepois]', e);
+      }
+    }, ATRASO_CONVITE_PUSH_MS);
+  }, [user?.id]);
+
+  return { askIfNotAsked, convidarDepois };
 }

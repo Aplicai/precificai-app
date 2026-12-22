@@ -31,3 +31,18 @@ export function createLatestOnly() {
     isLatest(token) { return token === atual; },
   };
 }
+
+/**
+ * Tour v5 (247): tom da "Variação" no modal de Atualizar preço. Antes o aumento
+ * do custo de um ingrediente saía verde. Custo (ingredientes, embalagens) que
+ * sobe é alerta e que cai é bom; preço de venda (produtos, combos) ao contrário.
+ * Variação de 30% ou mais é perigo (confira antes de salvar).
+ * @returns {'bom'|'alerta'|'perigo'}
+ */
+export function tomVariacaoPreco(aba, delta, deltaPerc) {
+  if (Math.abs(Number(deltaPerc) || 0) >= 30) return 'perigo';
+  const sobe = Number(delta) > 0;
+  const ehCusto = aba === 'insumos' || aba === 'embalagens';
+  if (ehCusto) return sobe ? 'alerta' : 'bom';
+  return sobe ? 'bom' : 'alerta';
+}

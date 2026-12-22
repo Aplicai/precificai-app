@@ -16,7 +16,8 @@ import { normTexto } from './montarReceita';
 // onboardingV2). Só o rótulo padrão muda; o nome gravado de cada conta fica como está.
 export const CONTAS_COMUNS = [
   { chave: 'salario', rotulo: 'Seu salário', re: /^salario$|seu salario|meu salario|salario (da|do) (dona|dono|propriet)|pro ?labore|retirada/ },
-  { chave: 'aluguel', rotulo: 'Aluguel', re: /aluguel|condominio/ },
+  // Tour v5: "Aluguel da maquina de cartao" não é o aluguel do espaço (mesma regra de onboardingV2).
+  { chave: 'aluguel', rotulo: 'Aluguel', re: /^(?!.*maquin).*(aluguel|condominio)/ },
   { chave: 'energia', rotulo: 'Energia', re: /energia|\bluz\b/ },
   { chave: 'agua', rotulo: 'Água', re: /\bagua\b/ },
   { chave: 'gas', rotulo: 'Gás', re: /\bgas\b|botijao/ },

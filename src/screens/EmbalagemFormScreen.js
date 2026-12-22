@@ -72,6 +72,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const [catPickerVisible, setCatPickerVisible] = useState(false);
   const [novaCatMode, setNovaCatMode] = useState(false);
   const [novaCatNome, setNovaCatNome] = useState('');
+  // Tour v5 (prints 151/152): saiu do "Nova categoria" sem salvar → campo limpo
+  // (o texto velho se juntava ao novo na vez seguinte).
+  useEffect(() => { if (!novaCatMode) setNovaCatNome(''); }, [novaCatMode]);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [errors, setErrors] = useState({});
   const [historicoPrecos, setHistoricoPrecos] = useState([]);

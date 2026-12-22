@@ -166,6 +166,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   const [catPickerVisible, setCatPickerVisible] = useState(false);
   const [novaCatMode, setNovaCatMode] = useState(false);
   const [novaCatNome, setNovaCatNome] = useState('');
+  // Tour v5 (prints 151/152): saiu do "Nova categoria" sem salvar → campo limpo
+  // (o texto velho se juntava ao novo na vez seguinte).
+  useEffect(() => { if (!novaCatMode) setNovaCatNome(''); }, [novaCatMode]);
   const [novaCatIcone, setNovaCatIcone] = useState('tag');
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [errors, setErrors] = useState({});
@@ -1895,7 +1898,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     <Text style={styles.modalCancelText}>Voltar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.modalSaveBtn} onPress={async () => {
-                    if (!novaCatNome.trim()) return Alert.alert(t.alertAttention, t.validation.requiredSubcategoryName);
+                    if (!novaCatNome.trim()) return Alert.alert(t.alertAttention, t.validation.requiredCategoryName);
                     const db = await getDatabase();
                     const result = await db.runAsync('INSERT INTO categorias_insumos (nome, icone) VALUES (?, ?)', [novaCatNome.trim(), novaCatIcone]);
                     const newId = result.lastInsertRowId;

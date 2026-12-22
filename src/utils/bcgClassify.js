@@ -24,6 +24,19 @@ export function median(arr) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+// Tour v5 (285): produto com PREJUÍZO real não pode cair num grupo positivo
+// ("Mina de ouro"/"Estrela"/"Apostas"). O eixo de margem é RELATIVO (mediana),
+// então o Brigadeiro com ingredientes = 97% do preço virava "Mina de ouro"
+// só por vender muito. Prejuízo = lucro por venda (`margemVenda`, depois de
+// contas, taxas e perdas) <= 0; sem essa informação, margem bruta <= 0.
+export function temPrejuizoBCG(p) {
+  if (!p || !(p.precoVenda > 0)) return false;
+  const mv = p.margemVenda;
+  if (mv != null && Number.isFinite(Number(mv))) return Number(mv) <= 0;
+  const m = Number(p.margemPerc);
+  return !Number.isFinite(m) || m <= 0;
+}
+
 // Recebe a lista de produtos/combos já com custo, margem e quantidade vendida no
 // mês de referência. Devolve a MESMA lista com `classificacao` preenchida.
 export function classificarMatrizBCG(items) {
@@ -32,7 +45,9 @@ export function classificarMatrizBCG(items) {
 
   // Menos de 2 produtos válidos: não há base para mediana/quadrantes.
   if (validItems.length < 2) {
-    return list.map((p) => ({ ...p, classificacao: 'Quebra-Cabeça' }));
+    return list.map((p) => (temPrejuizoBCG(p)
+      ? { ...p, classificacao: 'Abacaxi', prejuizo: true }
+      : { ...p, classificacao: 'Quebra-Cabeça' }));
   }
 
   // Sessão 28.25: produto SEM venda não pode virar Estrela/Cavalo. Só entram na
@@ -47,6 +62,7 @@ export function classificarMatrizBCG(items) {
   const medianaMargem = medianaMargemBCG(list);
 
   return list.map((p) => {
+    if (temPrejuizoBCG(p)) return { ...p, classificacao: 'Abacaxi', prejuizo: true };
     // Tour 11 (H33): empate pela MESMA conta do texto (% arredondado). 79,1% e
     // 78,9% são "igual à média (21%)" no texto, então contam como margem boa;
     // antes um décimo de diferença dava "sobra pouco" e "Tente reduzir custos".
@@ -98,6 +114,8 @@ export const ACOMPANHAR = 'Acompanhar';
 /** Classe mostrada na tela: produto com preço e sem venda anotada fica fora dos 4 grupos. */
 export function classeExibidaBCG(item) {
   if (!item) return SEM_VENDAS;
+  // Tour v5 (285): prejuízo aparece em "Repensar" mesmo sem venda anotada.
+  if (item.prejuizo) return 'Abacaxi';
   if (item.precoVenda > 0 && !(Number(item.qtdVendida) > 0)) return SEM_VENDAS;
   if (item.suavizado) return ACOMPANHAR;
   return item.classificacao;
@@ -123,6 +141,11 @@ export function explicarItemBCG(item, medianaMargem) {
   const vendas = Number(item && item.qtdVendida) || 0;
   const m = Math.round(Number(item && item.margemPerc) || 0);
   const t = Math.round(Number(medianaMargem) || 0);
+  if (item && item.prejuizo) {
+    const leva0 = `ingredientes e embalagem levam ${Math.max(0, 100 - m)}% do preço`;
+    const abre = vendas > 0 ? `Vendeu ${vendas} un no mês anterior, mas cada venda dá prejuízo` : 'Cada venda dá prejuízo';
+    return `${abre}: ${leva0} e não sobra para pagar as contas. Suba o preço ou ajuste a receita antes de vender mais.`;
+  }
   if (classeExibidaBCG(item) === SEM_VENDAS) {
     return 'Nenhuma venda anotada no mês anterior. Anote quantas unidades vendeu para o ranking dizer o que fazer com ele.';
   }
@@ -177,6 +200,8 @@ export function suavizarRankingBCG(items) {
   const todosIguais = vendidos.length >= 2 && vendidos.length < MIN_PRODUTOS_RANKING
     && Math.max(...margens) - Math.min(...margens) <= 1;
   return list.map((p) => {
+    // Tour v5 (285): prejuízo nunca é suavizado para "Acompanhar".
+    if (p.prejuizo) return p;
     const vendeu = p.precoVenda > 0 && Number(p.qtdVendida) > 0;
     if (todosIguais && vendeu) return { ...p, suavizado: true };
     const ehRepensar = p.classificacao === 'Abacaxi' && classeExibidaBCG({ ...p, suavizado: false }) === 'Abacaxi';

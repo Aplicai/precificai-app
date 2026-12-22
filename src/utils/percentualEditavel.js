@@ -66,3 +66,18 @@ export function passoPerc(fracao, delta, { min = 0, max = 1 } = {}) {
   const base = Number.isFinite(atual) ? atual : 0;
   return arredondarFracaoPerc(limitar(base + Number(delta || 0), min, max));
 }
+
+/**
+ * Tour v5 (22/12/2026): o valor que vai para o pai ENQUANTO a pessoa digita.
+ * O campo abre com o número selecionado, então a 1ª tecla troca tudo: para
+ * digitar "0,99" no Pix o texto passa por "0". Avisar 0 no meio da digitação
+ * zerava a taxa e a tela escondia o campo do Pix ("Não cobra"), engolindo o
+ * resto. Agora 0 (e texto incompleto) só vale ao sair do campo / tocar em OK.
+ * @returns fração ou null (= não avisa agora)
+ */
+export function valorParaAvisarAoDigitar(texto, { min = 0, max = 1 } = {}) {
+  if (percIncompleto(texto)) return null;
+  const n = lerPercDigitado(texto, { min, max });
+  if (n === null || !(n > 0)) return null;
+  return n;
+}

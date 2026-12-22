@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { formatReaisCompacto } from '../utils/valorCompacto';
 import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, calcFaturamentoParaLucro } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -416,7 +417,7 @@ export default function SimuladorScreen({ navigation }) {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.produtoNome} numberOfLines={1}>{r.nome}</Text>
                     <Text style={styles.produtoDetalhe}>
-                      CMV: {formatCurrency(r.custoAtual)} → {formatCurrency(r.custoNovo)}
+                      Custo: {formatCurrency(r.custoAtual)} → {formatCurrency(r.custoNovo)}
                       {'  '}({r.impacto >= 0 ? '+' : ''}{formatCurrency(r.impacto)})
                     </Text>
                   </View>
@@ -467,7 +468,7 @@ export default function SimuladorScreen({ navigation }) {
                 Faturamento mínimo para cobrir todos os custos (lucro zero)
               </Text>
               <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{formatCurrency(pe)}<Text style={{ fontSize: 11, color: colors.textSecondary }}>/mês</Text></Text>
-              <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>{formatCurrency(pe / 30)}/dia · ingredientes em média {formatPercent(metaCmvPercent)} + {formatPercent(totalVarDecimal)} por venda + {formatCurrency(custoFixoMensal)} mensais</Text>
+              <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>{formatCurrency(pe / 30)}/dia · ingredientes em média {formatPercent(metaCmvPercent)} + imposto e taxas {formatPercent(totalVarDecimal)} por venda + {formatCurrency(custoFixoMensal)} de contas do mês</Text>
             </View>
           );
         })()}
@@ -500,9 +501,12 @@ export default function SimuladorScreen({ navigation }) {
                 key={v}
                 style={[styles.quickBtn, metaLucro === String(v) && styles.quickBtnActive]}
                 onPress={() => onQuickValue(v)}
+                accessibilityRole="button"
+                accessibilityLabel={`Meta de ${formatCurrency(v)} por mês`}
               >
-                <Text style={[styles.quickBtnText, metaLucro === String(v) && styles.quickBtnTextActive]}>
-                  {formatCurrency(v)}
+                {/* Tour v5 (print 194): "R$ 3.000,00" quebrava em duas linhas em 360 dp. */}
+                <Text style={[styles.quickBtnText, metaLucro === String(v) && styles.quickBtnTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                  {formatReaisCompacto(v)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -517,7 +521,7 @@ export default function SimuladorScreen({ navigation }) {
               <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.error }}>Modelo financeiro inviável</Text>
             </View>
             <Text style={{ fontSize: 12, color: colors.text, fontFamily: fontFamily.regular }}>
-              Seus custos variáveis (CMV {formatPercent(metaCmvPercent)} + variáveis {formatPercent(totalVarDecimal)}) somam ≥ 100% do faturamento. Não há margem para lucro com a estrutura atual. Reduza CMV/variáveis em Configurações antes de definir uma meta.
+              Ingredientes e embalagens (em média {formatPercent(metaCmvPercent)} do preço) mais imposto e taxas da venda ({formatPercent(totalVarDecimal)}) já levam 100% ou mais do que você vende. Assim não sobra lucro. Revise os preços dos produtos ou as taxas no Financeiro antes de definir uma meta.
             </Text>
           </View>
         )}
@@ -544,11 +548,11 @@ export default function SimuladorScreen({ navigation }) {
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(metaResultado.cmvValor)}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Custos variáveis ({formatPercent(totalVarDecimal)})</Text>
+                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Imposto e taxas da venda ({formatPercent(totalVarDecimal)})</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(metaResultado.varValor)}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Custos fixos mensais</Text>
+                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Contas do mês e seu salário</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(custoFixoMensal)}</Text>
               </View>
 
@@ -758,8 +762,11 @@ const styles = StyleSheet.create({
 
   customRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   customLabel: { fontSize: fonts.small, color: colors.textSecondary },
+  // Tour v5 (print 191): no Android o TextInput tem padding vertical próprio e,
+  // com 36 de altura, o número saía cortado em cima.
   customInput: {
-    width: 60, height: 36, borderWidth: 1, borderColor: colors.border,
+    width: 64, height: 40, paddingVertical: 0, paddingHorizontal: 6, textAlignVertical: 'center', includeFontPadding: false,
+    borderWidth: 1, borderColor: colors.border,
     borderRadius: borderRadius.sm, textAlign: 'center', fontSize: fonts.regular,
     fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
   },
@@ -906,7 +913,7 @@ const styles = StyleSheet.create({
   },
   quickBtn: {
     flex: 1,
-    minWidth: 80,
+    minWidth: 64,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
     borderRadius: borderRadius.md,

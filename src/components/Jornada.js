@@ -27,6 +27,7 @@ import { criarLeituraAntecipada } from '../utils/leituraAntecipada';
 import { lerProdutosSemReceita, migrarFilaCardapio } from '../services/produtosCardapioService';
 import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
+import { escolherComemoracao } from '../utils/comemoracaoProduto';
 import { useReduzirMovimento } from './onboarding/Comemoracao';
 import { lucroPorVendaDoProduto } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -399,21 +400,30 @@ export default function Jornada({ onEstado, compacto = false, linhas = false, so
     if (contagem.precos != null) {
       const antes = precosNaSessao;
       precosNaSessao = contagem.precos;
-      if (antes != null && contagem.precos > antes && (contagem.precos === 2 || contagem.precos === 3)) {
-        const numero = contagem.precos;
+      // Tour v5 (198): conta só produto com "preço certo" (sem prejuízo) e
+      // não comemora se o último salvo dá prejuízo (escolherComemoracao). Com
+      // mais de 3 preços pode haver 3 certos e 1 com prejuízo: lê até 6.
+      if (antes != null && contagem.precos > antes && contagem.precos >= 2 && contagem.precos <= 6) {
         (async () => {
-          let produto = null;
+          let escolha = null;
           try {
             const db = await getDatabase();
-            const r = await db.getFirstAsync('SELECT id, nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT 1');
-            if (r && r.nome) {
+            const rows = await db.getAllAsync('SELECT id, nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT 6');
+            const produtos = [];
+            for (const r of (Array.isArray(rows) ? rows : [])) {
+              if (!r || !r.nome) continue;
               // Lucro por unidade junto do preço (mesma conta da Home).
               let lucro = null;
               try { lucro = await lucroPorVendaDoProduto(db, r.id); } catch (_) { lucro = null; }
-              produto = { nome: r.nome, preco: Number(r.preco_venda) || 0, lucro };
+              produtos.push({ id: r.id, nome: r.nome, preco: Number(r.preco_venda) || 0, lucro });
             }
-          } catch (_) { /* comemora sem o detalhe */ }
-          pedirComemoracaoProduto({ numero, produto });
+            escolha = escolherComemoracao(produtos);
+          } catch (_) { escolha = null; }
+          // Tour v5 (198): a festa abria atrasada, por cima do toque no sino
+          // (outra tela). Só mostra se a Home ainda está na frente.
+          let naFrente = true;
+          try { naFrente = !navigation || typeof navigation.isFocused !== 'function' || navigation.isFocused(); } catch (_) { naFrente = true; }
+          if (escolha && naFrente) pedirComemoracaoProduto(escolha);
         })();
       }
     }

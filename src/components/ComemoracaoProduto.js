@@ -32,7 +32,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
 import PreciSvg, { PreciSegura } from './preci/PreciSvg';
 import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
-import { textosComemoracaoProduto, pedidoNaTela, layoutCobreAJanela, PRAZO_LAYOUT_COMEMORACAO_MS } from '../utils/comemoracaoProduto';
+import { textosComemoracaoProduto, pedidoNaTela, layoutCobreAJanela, PRAZO_LAYOUT_COMEMORACAO_MS, produtoComPrecoCerto } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
@@ -43,10 +43,17 @@ const CHAVE_VISTAS = 'comemoracao_produto_vistas'; // JSON [2, 3]
 let pendente = null;
 const ouvintes = new Set();
 
+/** Há comemoração pedida/aberta agora? (outros convites esperam a vez) */
+export function comemoracaoEmAndamento() {
+  return !!pendente;
+}
+
 export function pedirComemoracaoProduto(dados) {
   const numero = Math.floor(Number(dados && dados.numero) || 0);
   if (numero !== 2 && numero !== 3) return false;
   let produto = (dados && dados.produto) || null;
+  // Tour v5 (198): produto com prejuízo não é "preço certo": sem festa.
+  if (produto && produto.lucro != null && Number(produto.preco) > 0 && !produtoComPrecoCerto(produto)) return false;
   // O fim da Entrada pede com o lucro; logo depois a Jornada da Home vê o
   // novo preço e pede de novo, só com nome e preço. Não perde o lucro.
   const semLucro = !produto || !Number.isFinite(Number(produto.lucro)) || produto.lucro === null;

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { Animated, View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { recuoFlutuante } from '../utils/recuoFlutuante';
+import { dividirAcoesBulk } from '../utils/bulkBarLayout';
 
 /**
  * BulkActionBar — barra flutuante de ações em massa (audit P1-21).
@@ -31,6 +32,7 @@ export default function BulkActionBar({
   actions = [],
 }) {
   const { isMobile } = useResponsiveLayout();
+  const { width: larguraTela } = useWindowDimensions();
   // Sessão 28.6 — densidade aplicada ao padding/altura visual da bar.
   const { isCompact, cardPadding } = useListDensity();
   const barPadV = isCompact ? 6 : 10;
@@ -58,47 +60,92 @@ export default function BulkActionBar({
 
   const showSelectAll = onSelectAll && totalVisible && count < totalVisible;
 
+  // Tour v5 (Android, 360 dp): numa linha só, "Duplicar" saía cortado e
+  // "Favoritar", "Reajustar" e "Excluir" ficavam fora da tela. Em tela estreita
+  // a 1ª linha tem fechar, contagem, "Todos" e "Excluir"; as outras ações vão
+  // em linhas de botões iguais (ícone em cima, nome embaixo) que sempre cabem.
+  const linhas = dividirAcoesBulk(actions.length, { largura: larguraTela });
+  const empilhada = linhas.length > 1 || (linhas.length === 1 && larguraTela < 600);
+  const iconSize = isCompact ? 13 : 15;
+  const botaoExcluir = onDelete ? (
+    <TouchableOpacity
+      onPress={onDelete}
+      style={[styles.actionBtn, styles.deleteBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}
+      accessibilityRole="button"
+      accessibilityLabel={`Excluir ${count} ${count === 1 ? 'selecionado' : 'selecionados'}`}
+    >
+      <Icon name="trash-2" size={iconSize} color="#fff" />
+      <Text style={[styles.actionText, { color: '#fff' }]}>Excluir</Text>
+    </TouchableOpacity>
+  ) : null;
+  const botaoTodos = showSelectAll ? (
+    <TouchableOpacity onPress={onSelectAll} style={[styles.actionBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]} accessibilityRole="button" accessibilityLabel="Selecionar todos">
+      <Icon name="check-square" size={iconSize} color={colors.textPrimary} />
+      <Text style={styles.actionText}>Todos</Text>
+    </TouchableOpacity>
+  ) : null;
+  const topo = (
+    <>
+      <TouchableOpacity onPress={onCancel} style={styles.cancelBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Cancelar seleção">
+        <Icon name="x" size={isCompact ? 16 : 18} color={colors.textPrimary} />
+      </TouchableOpacity>
+      <Text style={styles.countText} numberOfLines={1}>
+        {count} {count === 1 ? 'selecionado' : 'selecionados'}
+      </Text>
+      <View style={{ flex: 1 }} />
+      {botaoTodos}
+    </>
+  );
+
+  let inicio = 0;
+  const grade = empilhada ? linhas.map((n, li) => {
+    const daLinha = actions.slice(inicio, inicio + n);
+    inicio += n;
+    return (
+      <View key={li} style={styles.gradeLinha}>
+        {daLinha.map((a, i) => (
+          <TouchableOpacity
+            key={i}
+            onPress={a.onPress}
+            style={[styles.gradeBtn, { paddingVertical: actionPadV }]}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+          >
+            <Icon name={a.icon} size={isCompact ? 15 : 17} color={a.color || colors.textPrimary} />
+            <Text style={[styles.gradeText, a.color && { color: a.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{a.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  }) : null;
+
   return (
     <Animated.View
       pointerEvents={visible ? 'auto' : 'none'}
       style={[styles.wrap, { bottom: recuoFlutuante({ plataforma: Platform.OS, isMobile, folga: 16, folgaWebCelular: 84 }), opacity, transform: [{ translateY }] }]}
     >
-      <View style={[styles.bar, { paddingVertical: barPadV, paddingLeft: barPadH, paddingRight: barPadH * 0.5 }]}>
-        {/* Contagem + Cancelar */}
-        <TouchableOpacity onPress={onCancel} style={styles.cancelBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Icon name="x" size={isCompact ? 16 : 18} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.countText}>
-          {count} {count === 1 ? 'selecionado' : 'selecionados'}
-        </Text>
-
-        {/* Spacer */}
-        <View style={{ flex: 1 }} />
-
-        {/* Selecionar todos (opcional) */}
-        {showSelectAll && (
-          <TouchableOpacity onPress={onSelectAll} style={[styles.actionBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}>
-            <Icon name="check-square" size={isCompact ? 13 : 15} color={colors.textPrimary} />
-            <Text style={styles.actionText}>Todos</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Ações extras */}
-        {actions.map((a, i) => (
-          <TouchableOpacity key={i} onPress={a.onPress} style={[styles.actionBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}>
-            <Icon name={a.icon} size={isCompact ? 13 : 15} color={a.color || colors.textPrimary} />
-            <Text style={[styles.actionText, a.color && { color: a.color }]}>{a.label}</Text>
-          </TouchableOpacity>
-        ))}
-
-        {/* Excluir */}
-        {onDelete && (
-          <TouchableOpacity onPress={onDelete} style={[styles.actionBtn, styles.deleteBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]}>
-            <Icon name="trash-2" size={isCompact ? 13 : 15} color="#fff" />
-            <Text style={[styles.actionText, { color: '#fff' }]}>Excluir</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      {empilhada ? (
+        <View style={[styles.bar, styles.barEmpilhada, { paddingVertical: barPadV, paddingHorizontal: barPadH }]}>
+          <View style={styles.topoLinha}>
+            {topo}
+            {botaoExcluir}
+          </View>
+          <View style={styles.divisor} />
+          {grade}
+        </View>
+      ) : (
+        <View style={[styles.bar, { paddingVertical: barPadV, paddingLeft: barPadH, paddingRight: barPadH * 0.5 }]}>
+          {topo}
+          {/* Ações extras */}
+          {actions.map((a, i) => (
+            <TouchableOpacity key={i} onPress={a.onPress} style={[styles.actionBtn, { paddingHorizontal: actionPadH, paddingVertical: actionPadV }]} accessibilityRole="button" accessibilityLabel={a.label}>
+              <Icon name={a.icon} size={iconSize} color={a.color || colors.textPrimary} />
+              <Text style={[styles.actionText, a.color && { color: a.color }]}>{a.label}</Text>
+            </TouchableOpacity>
+          ))}
+          {botaoExcluir}
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -159,5 +206,38 @@ const styles = StyleSheet.create({
   },
   deleteBtn: {
     backgroundColor: colors.error,
+  },
+  barEmpilhada: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  topoLinha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  divisor: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  gradeLinha: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  gradeBtn: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingHorizontal: 4,
+    borderRadius: borderRadius.sm,
+  },
+  gradeText: {
+    fontSize: fonts.tiny,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
 });

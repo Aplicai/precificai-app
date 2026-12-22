@@ -166,6 +166,10 @@ export default function PreparosScreen({ navigation }) {
   const [loadError, setLoadError] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [novaCategoria, setNovaCategoria] = useState('');
+  // Tour v5 (prints 151/152): fechar o "Nova categoria" sem salvar deixava o
+  // texto guardado, e ele se juntava ao da vez seguinte ("LaticiniosLaticinios").
+  // Fechou (cancelar, fundo, voltar do Android ou salvar) → campo limpo.
+  useEffect(() => { if (!modalVisible) setNovaCategoria(''); }, [modalVisible]);
   const [novoIcone, setNovoIcone] = useState('tag');
   const [busca, setBusca] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);

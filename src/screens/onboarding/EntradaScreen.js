@@ -106,7 +106,7 @@ import {
   financeiroTemRespostas, estadoParaProximo, outrosDoFinanceiro, camadasDoPreco, opcoesComAtual,
   faturamentoSazonal, contaCombinada, taxasDuplicadas, textoTaxasDuplicadas,
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
-  somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
+  somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
@@ -3045,13 +3045,18 @@ export default function EntradaScreen({ navigation, route }) {
     const op = (k, titulo, subtitulo, icone) => (
       <CartaoEscolha titulo={titulo} subtitulo={subtitulo} destaque={seuMei === k ? 'Seu valor atual' : null} icone={icone} selecionado={cnpj === k} onPress={() => escolher(k)} />
     );
+    // Tour v5: a última escolha vale e limpa a do outro regime (respostaDoImposto).
+    const seguir = (k, extra) => {
+      const r = respostaDoImposto(k, { das, perc: extra?.perc, contaEraMei: !!atual?.mei });
+      if (r) avancar(r.patch, r.ui);
+    };
     let rodape = null;
-    if (cnpj === 'mei') rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!impostoPodeSeguir('mei', { das })} onPress={() => avancar({ mei: true, das: Number(das), impostoPerc: atual?.mei ? null : 0 }, { cnpj: 'mei' })} />;
+    if (cnpj === 'mei') rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!impostoPodeSeguir('mei', { das })} onPress={() => seguir('mei')} />;
     else if (cnpj === 'empresa') {
       const perc = emOutro ? percOutro : percAtual;
-      rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!impostoPodeSeguir('empresa', { perc })} onPress={() => avancar({ mei: false, das: null, impostoPerc: perc }, { cnpj: 'empresa' })} />;
+      rodape = <Botao texto="Continuar" icone="arrow-right" disabled={!impostoPodeSeguir('empresa', { perc })} onPress={() => seguir('empresa', { perc })} />;
       if (!edit?.telaEmpresa) rodape = <Botao texto="Continuar" icone="arrow-right" onPress={() => setEdit({ cnpj: 'empresa', das, perc: percAtual, telaEmpresa: true })} />;
-    } else if (cnpj === 'nenhum') rodape = <Botao texto="Continuar" icone="arrow-right" onPress={() => avancar({ mei: false, das: null, impostoPerc: 0 }, { cnpj: 'nenhum' })} />;
+    } else if (cnpj === 'nenhum') rodape = <Botao texto="Continuar" icone="arrow-right" onPress={() => seguir('nenhum')} />;
     if (cnpj === 'empresa' && edit?.telaEmpresa) {
       return {
         corpo: (
@@ -3067,6 +3072,11 @@ export default function EntradaScreen({ navigation, route }) {
                 <Text style={s.campoDinRS}>%</Text>
               </View>
             ) : null}
+            {/* Tour v5: as outras opções (MEI, sem CNPJ) ficavam escondidas; um
+                toque onde estava "Sou MEI" caía no chip de 10%. */}
+            <Pressable onPress={() => setEdit({ cnpj: 'empresa', das, perc: percAtual, telaEmpresa: false })} accessibilityRole="button" hitSlop={8} style={{ marginTop: 22, alignSelf: 'flex-start' }}>
+              <Text style={s.linkTexto}>Sou MEI ou ainda não tenho CNPJ</Text>
+            </Pressable>
           </>
         ),
         rodape,

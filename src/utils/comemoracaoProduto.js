@@ -81,3 +81,32 @@ export function layoutCobreAJanela(alturaLayout, alturaJanela) {
   if (!(j > 0)) return true; // sem a janela para comparar: mostra
   return a >= j * 0.9;
 }
+
+/**
+ * Tour v5 (198): "preço certo" = tem preço e NÃO dá prejuízo. Lucro por
+ * unidade <= 0 (ou que arredonda para R$ 0,00) não conta. Lucro desconhecido
+ * (null) conta: sem a conta não há como dizer que está errado.
+ */
+export function produtoComPrecoCerto(p) {
+  if (!p || !(Number(p.preco) > 0)) return false;
+  if (p.lucro == null || p.lucro === '') return true;
+  const l = Number(p.lucro);
+  if (!Number.isFinite(l)) return true;
+  return l >= 0.005;
+}
+
+/**
+ * Tour v5 (198): decide a comemoração a partir dos produtos com preço (o
+ * último salvo = maior id). Só comemora se o último salvo tem preço certo, e o
+ * número é o de produtos com preço certo (2 ou 3). Senão, null.
+ * @param {Array<{ id:number, nome:string, preco:number, lucro:number|null }>} produtos
+ */
+export function escolherComemoracao(produtos) {
+  const lista = (produtos || []).filter((p) => p && Number(p.preco) > 0);
+  if (lista.length === 0) return null;
+  const ultimo = lista.reduce((a, b) => (Number(b.id) > Number(a.id) ? b : a));
+  if (!produtoComPrecoCerto(ultimo)) return null;
+  const numero = lista.filter(produtoComPrecoCerto).length;
+  if (numero !== 2 && numero !== 3) return null;
+  return { numero, produto: { nome: ultimo.nome, preco: Number(ultimo.preco) || 0, lucro: ultimo.lucro == null ? null : Number(ultimo.lucro) } };
+}

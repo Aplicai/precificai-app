@@ -102,6 +102,9 @@ export default function PreparoFormScreen({ route, navigation }) {
   const [catPickerVisible, setCatPickerVisible] = useState(false);
   const [novaCatMode, setNovaCatMode] = useState(false);
   const [novaCatNome, setNovaCatNome] = useState('');
+  // Tour v5 (prints 151/152): saiu do "Nova categoria" sem salvar → campo limpo
+  // (o texto velho se juntava ao novo na vez seguinte).
+  useEffect(() => { if (!novaCatMode) setNovaCatNome(''); }, [novaCatMode]);
   const [novaCatIcone, setNovaCatIcone] = useState('tag');
   const [confirmDelete, setConfirmDelete] = useState(null);
   // Evita toque duplo no "Salvar Preparo" (criava preparo duplicado).
@@ -1371,7 +1374,7 @@ export default function PreparoFormScreen({ route, navigation }) {
 
             {!novaCatMode ? (
               <>
-                <Text style={styles.modalTitle}>Subcategoria</Text>
+                <Text style={styles.modalTitle}>Categoria</Text>
 
                 <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => {
@@ -1395,7 +1398,7 @@ export default function PreparoFormScreen({ route, navigation }) {
 
                 <TouchableOpacity style={styles.novaCatBtn} onPress={() => setNovaCatMode(true)}>
                   <Icon name="plus" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.novaCatBtnText}>Criar nova subcategoria</Text>
+                  <Text style={styles.novaCatBtnText}>Criar nova categoria</Text>
                 </TouchableOpacity>
 
                 {form.categoria_id && (
@@ -1403,13 +1406,13 @@ export default function PreparoFormScreen({ route, navigation }) {
                     style={styles.limparBtn}
                     onPress={() => { setForm(p => ({ ...p, categoria_id: null })); setCatPickerVisible(false); }}
                   >
-                    <Text style={styles.limparBtnText}>Remover subcategoria</Text>
+                    <Text style={styles.limparBtnText}>Remover categoria</Text>
                   </TouchableOpacity>
                 )}
               </>
             ) : (
               <>
-                <Text style={styles.modalTitle}>Nova Subcategoria</Text>
+                <Text style={styles.modalTitle}>Nova categoria</Text>
 
                 <Text style={styles.modalLabel}>Nome</Text>
                 <TextInput
@@ -1426,7 +1429,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                     <Text style={styles.modalCancelText}>Voltar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.modalSaveBtn} onPress={async () => {
-                    if (!novaCatNome.trim()) return Alert.alert(t.alertAttention, t.validation.requiredSubcategoryName);
+                    if (!novaCatNome.trim()) return Alert.alert(t.alertAttention, t.validation.requiredCategoryName);
                     const db = await getDatabase();
                     const result = await db.runAsync('INSERT INTO categorias_preparos (nome, icone) VALUES (?, ?)', [novaCatNome.trim(), 'tag']);
                     const newId = result.lastInsertRowId;

@@ -113,3 +113,26 @@ export function partesParaGuardar(estado) {
   else if (e.mei === true) out.regime = 'mei';
   return out;
 }
+
+/**
+ * Tour v5 (22/12/2026): Financeiro › "Como seus clientes pagam" / "Perdas".
+ * A pessoa digitava a taxa do Pix, tocava no ✓ do teclado e fechava a folha;
+ * o "Salvar" ficava escondido atrás do teclado e a mudança se perdia. Agora,
+ * ao fechar, o que mudou e não foi salvo vira resposta (salva igual ao botão).
+ * @param secao chave da folha ('pagamento' | 'perdas' | outra)
+ * @returns estado para salvarRespostas, ou null (nada pendente)
+ */
+export function respostaPendenteDaFolha(secao, { edPag, basePag, temPag, edPerdas, basePerdas, temPerdas } = {}) {
+  const dif = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) > 1e-9;
+  if (secao === 'pagamento' && edPag) {
+    const b = basePag || {};
+    const mudou = !temPag || dif(edPag.cartao, b.cartao) || dif(edPag.taxaCartao, b.taxaCartao) || dif(edPag.taxaPix, b.taxaPix);
+    return mudou ? { pagamento: edPag, taxaCartao: taxaEfetiva(edPag) } : null;
+  }
+  if (secao === 'perdas' && edPerdas) {
+    const b = basePerdas || {};
+    const mudou = !temPerdas || dif(edPerdas.producao, b.producao) || dif(edPerdas.depois, b.depois);
+    return mudou ? { perdasProducao: edPerdas.producao, perdasDepois: edPerdas.depois, perdas: combinarPerdas(edPerdas.producao, edPerdas.depois) } : null;
+  }
+  return null;
+}

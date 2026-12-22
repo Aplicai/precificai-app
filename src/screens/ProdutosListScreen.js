@@ -142,6 +142,10 @@ export default function ProdutosListScreen({ navigation, route }) {
   const [filtroCategoria, setFiltroCategoria] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [novaCategoria, setNovaCategoria] = useState('');
+  // Tour v5 (prints 151/152): fechar o "Nova categoria" sem salvar deixava o
+  // texto guardado, e ele se juntava ao da vez seguinte ("LaticiniosLaticinios").
+  // Fechou (cancelar, fundo, voltar do Android ou salvar) → campo limpo.
+  useEffect(() => { if (!modalVisible) setNovaCategoria(''); }, [modalVisible]);
   const [busca, setBusca] = useState('');
   // margemMeta null até a config chegar: os chips de filtro não mostram um
   // "Lucro ≥15%" provisório que depois vira 20%.
@@ -1610,8 +1614,9 @@ export default function ProdutosListScreen({ navigation, route }) {
           { label: 'Categoria', value: previewItem.categoria_nome || previewItem.categoria || 'Sem categoria' },
           { label: 'Preço de venda', value: formatCurrency(previewItem.preco_venda) },
           { label: 'Custo dos itens', value: formatCurrency(previewItem.custoTotal) },
-          { label: 'Lucro por venda', value: previewItem.semReceita ? 'Falta a receita' : formatCurrency(previewItem.lucro) },
-          { label: 'Lucro (%)', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatMargem(previewItem.margem) : '-', accent: true },
+          // Tour v5 (207): prejuízo na cor de perigo do tema (antes -63,1% saía verde).
+          { label: 'Lucro por venda', value: previewItem.semReceita ? 'Falta a receita' : formatCurrency(previewItem.lucro), color: !previewItem.semReceita && Number(previewItem.lucro) < 0 ? colors.error : undefined },
+          { label: 'Lucro (%)', value: previewItem.margem === -2 ? 'Falta a receita' : previewItem.margem === -1 ? 'Sem preço' : typeof previewItem.margem === 'number' ? formatMargem(previewItem.margem) : '-', accent: true, color: typeof previewItem.margem === 'number' && previewItem.margem < 0 && previewItem.margem !== -1 && previewItem.margem !== -2 ? colors.error : undefined },
         ] : []}
         onEdit={() => {
           const id = previewItem?.id;

@@ -52,3 +52,59 @@ export function sessaoRecente(user, agoraMs = Date.now(), limiteMs = SESSAO_RECE
   // Tolera relógio do aparelho um pouco adiantado/atrasado (até 2 min no futuro).
   return idade <= limiteMs && idade >= -2 * 60 * 1000;
 }
+
+/**
+ * Tour v5 (print 296): quem entrou pelo link mágico também tem a identidade
+ * "email" (igual a quem tem senha), e "Alterar senha" pedia uma "Senha atual"
+ * que a pessoa nunca criou. O jeito do login DESTA sessão vem no token
+ * (`amr`, do Supabase): password, otp/magiclink (link do e-mail), oauth
+ * (Google), recovery (link de nova senha)...
+ */
+function base64UrlParaTexto(b64url) {
+  const b64 = String(b64url).replace(/-/g, '+').replace(/_/g, '/');
+  const completo = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  if (typeof globalThis.atob === 'function') {
+    const bin = globalThis.atob(completo);
+    try {
+      // UTF-8 (nomes com acento no token não quebram a leitura).
+      return decodeURIComponent(Array.from(bin, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''));
+    } catch (_) {
+      return bin;
+    }
+  }
+  if (typeof Buffer !== 'undefined') return Buffer.from(completo, 'base64').toString('utf8');
+  throw new Error('sem decodificador base64');
+}
+
+/** Método do login mais recente da sessão (amr do access_token), ou null. */
+export function metodoLoginDaSessao(accessToken) {
+  if (!accessToken || typeof accessToken !== 'string') return null;
+  const partes = accessToken.split('.');
+  if (partes.length < 2) return null;
+  try {
+    const payload = JSON.parse(base64UrlParaTexto(partes[1]));
+    const amr = Array.isArray(payload?.amr) ? payload.amr : [];
+    let melhor = null;
+    for (const a of amr) {
+      const metodo = typeof a === 'string' ? a : a?.method;
+      if (!metodo) continue;
+      const ts = Number(a?.timestamp) || 0;
+      if (!melhor || ts >= melhor.ts) melhor = { metodo: String(metodo).toLowerCase(), ts };
+    }
+    return melhor ? melhor.metodo : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * "Alterar senha" pede a senha atual? Só quando esta sessão entrou COM senha.
+ * Link do e-mail, Google ou link de nova senha já provam que a pessoa é dona
+ * do e-mail: ela cria a senha direto (supabase.auth.updateUser). Sem o token,
+ * vale a regra antiga (identidade e-mail = tem senha).
+ */
+export function pedeSenhaAtual(user, accessToken) {
+  const metodo = metodoLoginDaSessao(accessToken);
+  if (metodo) return metodo === 'password';
+  return contaTemSenha(user);
+}
