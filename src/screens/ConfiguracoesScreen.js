@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Constants from 'expo-constants';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, Switch } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, Switch, Linking } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -21,10 +21,22 @@ const APP_VERSION = Constants?.expoConfig?.version || Constants?.manifest?.versi
 
 // Sessão 28.48: removido mapBackupError (helper só do JSON backup, agora extinto).
 
+const INSTAGRAM_URL = 'https://www.instagram.com/precificai.app/';
+
+// External links: new tab on web (same pattern as TermosScreen), Linking elsewhere.
+function abrirLinkExterno(url) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  Linking.openURL(url).catch(() => {});
+}
+
 const OPCOES = [
   { key: 'perfil', icon: 'user', label: 'Perfil do Negócio', desc: 'Nome, segmento e telefone', screen: 'Perfil', color: colors.primary },
   { key: 'conta', icon: 'lock', label: 'Conta e Segurança', desc: 'Alterar senha', screen: 'ContaSeguranca', color: colors.blue },
   { key: 'kitinicio', icon: 'gift', label: 'Carregar kit de início rápido', desc: 'Ingredientes, embalagens e produtos de exemplo do seu segmento (opcional)', screen: 'KitInicio', color: colors.coral },
+  { key: 'instagram', icon: 'instagram', label: 'Dicas de preço no Instagram', desc: '@precificai.app', url: INSTAGRAM_URL, color: colors.coral },
   { key: 'sobre', icon: 'info', label: 'Sobre o App', desc: 'Versão e informações', screen: 'Sobre', color: colors.accent },
   { key: 'termos', icon: 'file-text', label: 'Termos de Uso', desc: 'Condições de uso do aplicativo', screen: 'Termos', color: colors.primary },
   { key: 'privacidade', icon: 'shield', label: 'Política de Privacidade', desc: 'Como tratamos seus dados (LGPD)', screen: 'Privacidade', color: colors.accent },
@@ -154,7 +166,9 @@ export default function ConfiguracoesScreen({ navigation }) {
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           onPress={() => {
-            if (op.screen) {
+            if (op.url) {
+              abrirLinkExterno(op.url);
+            } else if (op.screen) {
               navigation.navigate(op.screen);
             } else {
               Alert.alert(op.label, 'Em breve!');
