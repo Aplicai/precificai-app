@@ -14,7 +14,7 @@ export const BALAO = { fundo: '#FBF3DE', borda: '#EBDDB4' };
  * @param {string} props.texto
  * @param {'esquerda'|'baixo'|'nenhum'} [props.rabo='esquerda'] de que lado está a Precí
  * @param {{ texto: string, onPress: () => void }} [props.botao]
- * @param {() => void} [props.onMinimizar] mostra o "–" de minimizar
+ * @param {() => void} [props.onMinimizar] mostra o botão de minimizar (seta para baixo)
  * @param {boolean} [props.anunciar] lê de novo quando o texto muda (companheira)
  */
 export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, anunciar = false, compacto = false, style }) {
@@ -34,12 +34,12 @@ export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimiza
         {onMinimizar ? (
           <Pressable
             onPress={onMinimizar}
-            hitSlop={10}
+            hitSlop={12}
             style={({ pressed }) => [s.minimizar, pressed && { opacity: 0.5 }]}
             accessibilityRole="button"
             accessibilityLabel="Minimizar a Precí"
           >
-            <Icon name="minus" size={14} color={colors.textSecondary} duotone={false} />
+            <Icon name="chevron-down" size={14} color={colors.primary} duotone={false} />
           </Pressable>
         ) : null}
       </View>
@@ -77,7 +77,11 @@ const s = StyleSheet.create({
   },
   raboEsquerda: { left: -6.5, top: 16, borderLeftWidth: 1, borderBottomWidth: 1 },
   raboBaixo: { bottom: -6.5, right: 34, borderRightWidth: 1, borderBottomWidth: 1 },
-  minimizar: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: -1, marginRight: -4 },
+  // Botão redondo separado do texto (o "–" solto parecia travessão na frase).
+  minimizar: {
+    width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#ffffff', borderWidth: 1, borderColor: BALAO.borda, marginLeft: 4, marginRight: -4, marginTop: -2,
+  },
   botao: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 4 },
   botaoTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary, textDecorationLine: 'underline' },
 });
