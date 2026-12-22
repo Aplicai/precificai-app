@@ -307,7 +307,7 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
               <View style={{ width: faixa }}>
                 <View style={{ marginLeft: x - largDisco / 2 }}><Disco parada={p} cores={cores} /></View>
               </View>
-              <View style={[s.texto, atual && comPreci ? { paddingRight: Math.round(preciTam * 0.86) } : null]}>
+              <View style={[s.texto, atual && comPreci ? { paddingRight: preciTam + 6 } : null]}>
                 <Text style={[atual ? s.paradaTituloAtual : s.paradaTitulo, { color: p.estado === 'lock' ? cores.textoFuturo : cores.texto }]}>{p.titulo}</Text>
                 {p.resumo && !atual ? <Text style={[s.paradaResumo, { color: cores.textoSecundario }]}>{p.resumo}</Text> : null}
               </View>
