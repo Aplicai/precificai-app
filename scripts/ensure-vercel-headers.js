@@ -11,39 +11,19 @@
  * segurança esteja presente no config.json antes de cada deploy. Chamado pelo
  * scripts/deploy-web.sh.
  *
- * Mantenha a CSP em sync com `vercel.json` (fonte de referência humana).
+ * Os headers vêm do `vercel.json` (fonte única) — ver scripts/lib/cspHeaders.js.
  */
 const fs = require('fs');
 const path = require('path');
 
 const CONFIG = path.join(__dirname, '..', '.vercel', 'output', 'config.json');
 
-const SECURITY_HEADERS = {
-  'X-Frame-Options': 'DENY',
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
-  'Content-Security-Policy': [
-    "default-src 'self'",
-    // connect.facebook.net / www.facebook.com: Meta Pixel (public/pcf-tracking.js),
-    // carregado só depois do aceite de cookies.
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://browser.sentry-cdn.com https://connect.facebook.net",
-    "connect-src 'self' https://*.supabase.co https://*.sentry.io wss://*.supabase.co https://www.facebook.com https://connect.facebook.net",
-    "img-src 'self' data: blob: https:",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    // SEC F-3 (28.35): permitir iframe blob: para o exportador de PDF
-    // (openPrintableHTML.js usa iframe oculto + sandbox sem allow-same-origin
-    // → origem opaca, sem risco XSS). Sem isso o frame-src cai no default-src
-    // 'self' e bloqueia o iframe → diálogo de impressão NUNCA abre.
-    // youtube-nocookie: player do vídeo tutorial (TutorialVideoHost). Só o
-    // domínio sem cookie; youtube.com fica de fora.
-    "frame-src 'self' blob: https://www.youtube-nocookie.com",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "object-src 'none'",
-  ].join('; ') + ';',
-};
+// Recheck 22/12: os headers (CSP estrita + HSTS) vêm do vercel.json, que é a
+// fonte única; os hashes do script-src são recalculados a partir do
+// dist/index.html (o script inline boot-watchdog muda entre builds).
+const { headersDeSeguranca } = require('./lib/cspHeaders');
+const VERCEL_JSON = path.join(__dirname, '..', 'vercel.json');
+const DIST_HTML = path.join(__dirname, '..', 'dist', 'index.html');
 
 // CAMADA 1 — Cache imutável: os assets em /_expo/static/** têm hash de conteúdo no
 // nome (mudou o conteúdo → mudou o nome). São IMUTÁVEIS → cacheia 1 ano sem
@@ -90,6 +70,10 @@ function main() {
   // CAMADA 1 — header routes no TOPO (antes do handle:filesystem), com continue:true
   // pra empilhar com o filesystem. Ordem: segurança (todos) → cache imutável (assets).
   cfg.routes.unshift(ASSET_IMMUTABLE_ROUTE);
+  const SECURITY_HEADERS = headersDeSeguranca(
+    JSON.parse(fs.readFileSync(VERCEL_JSON, 'utf8')),
+    fs.readFileSync(DIST_HTML, 'utf8'),
+  );
   cfg.routes.unshift({ src: '/(.*)', headers: SECURITY_HEADERS, continue: true });
 
   fs.writeFileSync(CONFIG, JSON.stringify(cfg, null, 2) + '\n');
