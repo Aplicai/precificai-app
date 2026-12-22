@@ -391,8 +391,9 @@ export function fala(chave, semente = 0) {
 /** Nome cortado para caber na fala ("Bolo de cenoura com cobertu…"). */
 export function nomeCurto(nome, max = NOME_MAX_FALA) {
   const t = String(nome == null ? '' : nome).replace(/\s+/g, ' ').trim();
-  if (t.length <= max) return t;
-  return `${t.slice(0, max - 1).trimEnd()}…`;
+  const curto = t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
+  // "25 g" não quebra na linha do balão (fica "25" numa e "g" na outra).
+  return curto.replace(/(\d) (?=(g|kg|ml|l|un|cm)\b)/gi, '$1\u00a0');
 }
 
 /**
