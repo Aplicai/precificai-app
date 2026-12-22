@@ -1543,6 +1543,10 @@ export default function EntradaScreen({ navigation, route }) {
       const outros = await salvarBasesEIngredientesDoCardapio(db, { bases: grupos.bases, ingredientes: grupos.ingredientes });
       const descricoes = new Map(grupos.produtos.map((it) => [it.id, it.descricao || null]));
       try { clearQueryCache(); } catch (_) {}
+      // Trilha da Home: "Importar o cardápio pela foto" feito (evidência gravada).
+      if (salvos.length || grupos.bases.length || grupos.ingredientes.length) {
+        import('../../services/trilha').then((m) => m.marcarNaTrilha('cardapio')).catch(() => {});
+      }
       ['produtos', 'categorias_produtos', 'preparos', 'materias_primas'].forEach((t) => notifyDataChanged(t));
       // Quais ainda estão sem receita (um nome repetido pode ser produto que já tinha receita).
       let semReceita = null;

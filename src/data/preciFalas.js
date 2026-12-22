@@ -4,7 +4,8 @@
  *
  * Contextos: `entrada.<fase>.<passo>` (fase = receita | custos | vendas, os
  * passos de src/screens/onboarding/entradaHelpers.js), `entrada.<fase>.geral`
- * (passo sem fala própria), `jornada.<missao>`, `vazio.<tela>`, `comemora.*`.
+ * (passo sem fala própria), `jornada.<missao>`, `trilha.<parada>` (trilha da Home,
+ * .specs/plans/trilha-home.design.md), `vazio.<tela>`, `comemora.*`.
  * 2 ou 3 variações cada.
  *
  * Voz: comadre do ramo, "você", frases curtas, sem travessão, sem jargão
@@ -155,6 +156,99 @@ export const FALAS = {
   'jornada.lista_compras': [
     'Veja quanto comprar de cada ingrediente e quanto vai gastar.',
     'Com a lista pronta, você não esquece nada no mercado.',
+  ],
+
+  // ── Home, trilha (fase A2): a fala da parada da vez ──────────────────
+  'trilha.primeiro_preco': [
+    'Vamos começar pelo seu primeiro preço? Eu vou junto.',
+    'Escreva o que você mais vende e o preço sai com tudo dentro.',
+  ],
+  'trilha.faturamento': [
+    'Quanto o seu negócio vende num mês normal?',
+    'Primeiro as vendas do mês. Um valor aproximado já serve.',
+    'Pense num mês comum. Quanto entra de vendas?',
+  ],
+  'trilha.contas': [
+    'Agora as contas fixas. Aluguel, luz, gás... O que você paga todo mês?',
+    'Quais contas chegam todo mês? Coloque a parte do negócio.',
+  ],
+  'trilha.salario': [
+    'Agora o seu salário. Quanto você quer tirar por mês?',
+    'Seu trabalho também tem preço. Quanto você quer ganhar no mês?',
+    'Sem o seu salário no preço, você trabalha de graça. Quanto vai ser?',
+  ],
+  'trilha.taxas': [
+    'Maquininha, imposto, app... Quanto sai de cada venda?',
+    'Seus clientes pagam no cartão? Bora ver as taxas.',
+  ],
+  'trilha.lucro': [
+    'Quanto de lucro você quer além do seu salário?',
+    'Lucro é o que deixa o negócio de pé. Quanto você quer?',
+  ],
+  'trilha.conferir': [
+    'Alguns preços vieram da média do mercado. Bora pôr o que você paga?',
+    'Pegue a última nota e confira os preços do seu primeiro produto.',
+  ],
+  'trilha.sem_preco': [
+    'Tem ingrediente sem preço. Assim o custo fica menor do que é.',
+    'Faltam uns preços de ingrediente. Vamos completar?',
+  ],
+  'trilha.nota': [
+    'Tem uma nota de compra aí? Ela atualiza vários preços de uma vez.',
+    'Suba a foto da nota e eu acerto os preços para você.',
+  ],
+  'trilha.receita_base': [
+    'Faz massa, recheio ou calda? Cadastre uma vez e use em tudo.',
+    'Receita base é aquela que entra em vários produtos. Bora criar a primeira?',
+  ],
+  'trilha.cardapio': [
+    'Tem cardápio? Tire uma foto e eu cadastro seus produtos.',
+    'Com a foto do cardápio, seus produtos entram todos de uma vez.',
+  ],
+  'trilha.tres_precos': [
+    'Mais preços prontos e sua tabela para o WhatsApp fica completa.',
+    'Bora para o próximo produto? Agora vai mais rápido.',
+  ],
+  'trilha.embalagens': [
+    'Caixinha, pote, sacola... Embalagem também entra no preço.',
+    'Quanto você paga nas embalagens? Eu calculo cada uma.',
+  ],
+  'trilha.delivery': [
+    'Vende por app de entrega? O preço lá precisa cobrir a taxa.',
+    'No iFood o preço é outro. Vamos acertar o seu?',
+  ],
+  'trilha.whatsapp': [
+    'Coloque o nome do negócio e o WhatsApp. A tabela sai com o seu nome.',
+    'Sua tabela de preços fica mais bonita com o seu nome nela.',
+  ],
+  'trilha.combos': [
+    'Que tal um combo? Kit bem montado vende mais.',
+    'Junte produtos num kit e veja se o preço fecha.',
+  ],
+  'trilha.lista_compras': [
+    'Veja quanto comprar de cada ingrediente e quanto vai gastar.',
+    'Com a lista pronta, você não esquece nada no mercado.',
+  ],
+  'trilha.vendas': [
+    'Quanto saiu de cada produto no mês passado? Anote comigo.',
+    'Anote as vendas do mês que fechou. Eu monto o ranking.',
+  ],
+  'trilha.ranking': [
+    'Bora ver qual produto dá mais lucro?',
+    'O ranking mostra o que vale empurrar e o que vale rever.',
+  ],
+  'trilha.fechamento': [
+    'Mês novo! Bora fechar o mês que passou? São 4 coisinhas.',
+    'Dia de fechamento. Confira comigo e seus preços ficam certos.',
+    'Virou o mês! Vamos conferir os números antes de seguir?',
+  ],
+  'trilha.em_dia': [
+    'Tudo em dia! No dia 1º eu volto com o fechamento.',
+    'Seu mês está em ordem. Bom trabalho!',
+  ],
+  'trilha.etapa': [
+    'Etapa fechada! Bora para a próxima?',
+    'Isso aí! Mais uma etapa pronta.',
   ],
 
   // ── Telas vazias ─────────────────────────────────────────────────────

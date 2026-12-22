@@ -61,6 +61,8 @@ async function limparDadosLocaisDaConta() {
   // Tour 19 (rodada 20): caches de memória da sessão, por conta.
   try { clearMemoryCaches.push((await import('../utils/nomeNegocioSessao')).limparNomeNegocioSessao); } catch {}
   try { clearMemoryCaches.push((await import('../components/Jornada')).descartarJornadaAntecipada); } catch {}
+  // Trilha da Home: último estado por conta (memória).
+  try { clearMemoryCaches.push((await import('../services/trilha')).descartarTrilha); } catch {}
   try { clearMemoryCaches.push((await import('../utils/initialRoute')).reiniciarEntradaConferida); } catch {}
   // Foto do Perfil em memória (Home/Perfil): a próxima conta não vê a da anterior.
   try { clearMemoryCaches.push((await import('../hooks/useAvatar')).limparAvatarSessao); } catch {}

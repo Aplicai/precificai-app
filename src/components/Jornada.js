@@ -352,8 +352,9 @@ function FilaCardapio({ pendentes, onCalcular, onVerTodos, sozinha, destaque }) 
 /**
  * @param {object} props
  * @param {(estado: { completa: boolean, feitas: number, total: number, erro: boolean }) => void} [props.onEstado]
+ * @param {boolean} [props.soFila] com `linhas`: só a linha "Falta a receita" (a trilha da Home faz o resto)
  */
-export default function Jornada({ onEstado, compacto = false, linhas = false }) {
+export default function Jornada({ onEstado, compacto = false, linhas = false, soFila = false }) {
   const navigation = useNavigation();
   // compacto (Início, 16/12/2026): só "Seu próximo passo" + uma linha de
   // progresso; "Ver todas" abre a lista das 6 missões.
@@ -491,7 +492,9 @@ export default function Jornada({ onEstado, compacto = false, linhas = false }) 
     const n = pendentesCardapio.length;
     return (
       <>
-        {proxima ? (
+        {/* soFila (trilha da Home, 22/12/2026): a missão da vez virou parada da
+            trilha; aqui fica só "Falta a receita" (produtos do cardápio). */}
+        {proxima && !soFila ? (
           <LinhaHome
             icone={COPY[proxima].icone}
             titulo={copyDa(proxima, { precos: estado.precos }).titulo}

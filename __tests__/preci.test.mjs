@@ -10,6 +10,7 @@ const F = await import('../src/data/preciFalas.js');
 const R = await import('../src/components/preci/regras.js');
 const { PASSOS_ENTRADA, faseDoPasso, FASES_ENTRADA } = await import('../src/screens/onboarding/entradaHelpers.js');
 const { MISSOES } = await import('../src/services/jornada.js');
+const { ORDEM: PARADAS_TRILHA } = await import('../src/utils/trilha.js');
 
 const todas = () => Object.entries(F.FALAS);
 
@@ -35,6 +36,19 @@ test('toda missão da Jornada tem fala', () => {
   for (const m of MISSOES) assert.ok(F.FALAS[`jornada.${m}`], `falta jornada.${m}`);
 });
 
+test('toda parada da trilha da Home tem fala, e o fechamento e o "em dia" também', () => {
+  assert.ok(PARADAS_TRILHA.length >= 20, 'lista de paradas exportada');
+  for (const p of PARADAS_TRILHA) assert.ok(F.FALAS[`trilha.${p}`], `falta trilha.${p}`);
+  for (const k of ['trilha.fechamento', 'trilha.em_dia', 'trilha.etapa']) assert.ok(F.FALAS[k], `falta ${k}`);
+});
+
+test('falas da trilha não usam "te"/"tu" e falam com a pessoa', () => {
+  for (const [chave, lista] of todas()) {
+    if (!chave.startsWith('trilha.')) continue;
+    for (const t of lista) assert.ok(!/\b(te|ti|contigo)\b/i.test(t), `${chave}: "${t}"`);
+  }
+});
+
 test('telas vazias principais e comemorações têm fala', () => {
   for (const tela of F.TELAS_VAZIAS) assert.ok(F.FALAS[`vazio.${tela}`], `falta vazio.${tela}`);
   for (const t of ['ingredientes', 'receitas', 'embalagens', 'produtos']) assert.ok(F.TELAS_VAZIAS.includes(t));
@@ -44,7 +58,7 @@ test('telas vazias principais e comemorações têm fala', () => {
 
 test('as chaves seguem os contextos da spec', () => {
   for (const [chave] of todas()) {
-    assert.match(chave, /^(entrada\.(receita|custos|vendas)\.\w+|jornada\.\w+|vazio\.\w+|comemora\.\w+)$/, chave);
+    assert.match(chave, /^(entrada\.(receita|custos|vendas)\.\w+|jornada\.\w+|trilha\.\w+|vazio\.\w+|comemora\.\w+)$/, chave);
   }
 });
 

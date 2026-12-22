@@ -140,6 +140,26 @@ export async function concluirMissao(chave, extra) {
 }
 
 /**
+ * Linhas de apoio que NÃO são missões (trilha da Home: 'trilha', 'fechamento').
+ * `mudar(dadosAtuais)` devolve os dados novos; a linha nunca recebe
+ * `concluida_em` (não conta no progresso das missões). → true se gravou.
+ */
+export const LINHAS_DE_APOIO = ['trilha', 'fechamento'];
+export async function atualizarDadosDaLinha(missao, mudar) {
+  try {
+    if (!LINHAS_DE_APOIO.includes(missao) || typeof mudar !== 'function') return false;
+    const uid = await usuarioId();
+    if (!uid) return false;
+    const atual = await lerLinha(uid, missao);
+    const dados = objeto(mudar(objeto(atual?.dados)));
+    await gravar(uid, missao, { dados });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
  * Confete já mostrado para estas missões (uma vez por missão, em qualquer
  * aparelho). Missão derivada dos dados e sem linha ainda: grava a linha já
  * concluída, com `dados.celebrada_em`.

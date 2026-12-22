@@ -333,6 +333,10 @@ export default function ImportarNotaScreen({ navigation }) {
         notifyDataChanged('materias_primas');
         notifyDataChanged('embalagens');
       } catch (_) {}
+      // Trilha da Home: "Subir uma nota fiscal" feito (evidência gravada).
+      if (atualizados + criados > 0) {
+        import('../services/trilha').then((m) => m.marcarNaTrilha('nota')).catch(() => {});
+      }
 
       // Mesmo recálculo do Atualizar Preços: preparos → combos, em segundo plano.
       if (mudouCusto) {
