@@ -76,13 +76,68 @@ function base64UrlParaTexto(b64url) {
   throw new Error('sem decodificador base64');
 }
 
-/** Método do login mais recente da sessão (amr do access_token), ou null. */
-export function metodoLoginDaSessao(accessToken) {
+/** Payload do JWT (sem conferir assinatura: só para decidir a interface), ou null. */
+export function payloadDoJwt(accessToken) {
   if (!accessToken || typeof accessToken !== 'string') return null;
   const partes = accessToken.split('.');
   if (partes.length < 2) return null;
   try {
-    const payload = JSON.parse(base64UrlParaTexto(partes[1]));
+    const p = JSON.parse(base64UrlParaTexto(partes[1]));
+    return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Hora (ms) do login mais recente DESTA sessão: maior `amr[].timestamp`
+ * (segundos, do Supabase). Sem timestamp válido → null.
+ */
+export function ultimoLoginDaSessaoMs(payload) {
+  const amr = Array.isArray(payload?.amr) ? payload.amr : [];
+  let maior = null;
+  for (const a of amr) {
+    const ts = Number(a?.timestamp);
+    if (!Number.isFinite(ts) || ts <= 0) continue;
+    if (maior === null || ts > maior) maior = ts;
+  }
+  return maior === null ? null : maior * 1000;
+}
+
+/**
+ * Auditoria diff v5 (B1/B2): ações sem senha ("Criar senha", "Excluir conta")
+ * exigem que ESTA sessão tenha entrado há no máximo `janelaMs`. O
+ * `last_sign_in_at` é da conta inteira (muda com login em qualquer aparelho)
+ * e não serve. Sem como ler → false (pede para entrar de novo).
+ */
+export function loginRecenteDaSessao(payload, agoraMs = Date.now(), janelaMs = SESSAO_RECENTE_MS) {
+  const t = ultimoLoginDaSessaoMs(payload);
+  if (t === null) return false;
+  const idade = agoraMs - t;
+  // Tolera relógio do aparelho um pouco atrasado (até 2 min "no futuro").
+  return idade <= janelaMs && idade >= -2 * 60 * 1000;
+}
+
+/** Erro do Supabase que pede reautenticação (sessão antiga para trocar senha). */
+export function ehErroReautenticacao(err) {
+  if (!err) return false;
+  const code = String(err.code || '').toLowerCase();
+  if (code.startsWith('reauthentication')) return true;
+  return String(err.message || '').toLowerCase().includes('reauthentication');
+}
+
+/** Texto do aviso "entre de novo" (acao: 'senha' | 'trocar' | 'excluir'). */
+export function textoEntrarDeNovo(acao, soGoogle) {
+  const oQue = acao === 'excluir' ? 'excluir a conta' : (acao === 'trocar' ? 'trocar a senha' : 'criar a senha');
+  const como = soGoogle ? 'com o Google' : '(pelo link do e-mail ou com o Google)';
+  return `Por segurança, para ${oQue} você precisa ter entrado há poucos minutos. Toque em “Sair agora”, entre de novo ${como} e volte aqui em Configurações > Senha, plano e excluir conta.`;
+}
+
+/** Método do login mais recente da sessão (amr do access_token), ou null. */
+export function metodoLoginDaSessao(accessToken) {
+  const payload = payloadDoJwt(accessToken);
+  if (!payload) return null;
+  try {
     const amr = Array.isArray(payload?.amr) ? payload.amr : [];
     let melhor = null;
     for (const a of amr) {

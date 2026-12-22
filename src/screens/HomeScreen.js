@@ -589,7 +589,10 @@ export default function HomeScreen({ navigation }) {
       const margemMedia = prodsComPreco > 0 ? somaMargens / prodsComPreco : 0;
       // Tour v5b (print 047): média de custo pesada pelas vendas; sem vendas,
       // produto que custa mais que o preço não arrasta a média (utils/mixDeCusto).
-      const mix = mixDeCusto(itensMix, vendasPorProduto(vendasRows));
+      // Auditoria diff v5 (B3): [] do wrapper pode ser ERRO. Não derruba a
+      // Home (vendas é opcional), mas registra e cai explícito no "sem vendas".
+      if (isErrorResult(vendasRows)) console.warn('[HomeScreen.loadAll] leitura de vendas falhou; média sem pesos de venda');
+      const mix = mixDeCusto(itensMix, vendasPorProduto(isErrorResult(vendasRows) ? [] : vendasRows));
       const cmvPercent = mix.perc;
       // Tour 14: "De cada R$ 100" pela MESMA conta dos Relatórios (reaisDeCem:
       // Σ custo com perdas / Σ preço, maior resto). Antes era a média simples

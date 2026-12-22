@@ -21,7 +21,9 @@ import { assinaturaDaLoja } from '../utils/lojaRegras';
 import { abrirAssinaturasDaLoja } from '../services/assinaturaLoja';
 import { podeVenderNoApp } from '../utils/vendaNoApp';
 import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
-import { pedeSenhaAtual, contaSoGoogle, sessaoRecente } from '../utils/contaProvedor';
+import {
+  pedeSenhaAtual, contaSoGoogle, payloadDoJwt, loginRecenteDaSessao, ehErroReautenticacao, textoEntrarDeNovo,
+} from '../utils/contaProvedor';
 
 // Mapeia mensagens cruas do Supabase auth para textos amigáveis (sem expor stack/tokens)
 function mapAuthError(rawMsg) {
@@ -154,6 +156,29 @@ export default function ContaSegurancaScreen({ navigation }) {
     }
   }
 
+  // Auditoria diff v5 (B1/B2): sem senha, a prova é ESTA sessão ter entrado há
+  // poucos minutos (amr do token), não o último login da conta em qualquer
+  // aparelho. Token fresco do cliente; sem token legível → pede para entrar de novo.
+  async function sessaoEntrouAgora() {
+    let token = session?.access_token;
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.access_token) token = data.session.access_token;
+    } catch (_) {}
+    return loginRecenteDaSessao(payloadDoJwt(token));
+  }
+
+  function avisarEntrarDeNovo(acao) {
+    Alert.alert(
+      'Entre de novo para confirmar',
+      textoEntrarDeNovo(acao, soGoogle),
+      [
+        { text: 'Agora não', style: 'cancel' },
+        { text: 'Sair agora', onPress: () => { Promise.resolve(signOut && signOut()).catch(() => {}); } },
+      ],
+    );
+  }
+
   async function handleUpdatePassword() {
     // Audit M3: mesma política do cadastro (passwordPolicy.js), não uma cópia divergente.
     const policy = validatePassword(newPass);
@@ -183,6 +208,10 @@ export default function ContaSegurancaScreen({ navigation }) {
           setLoading(false);
           return;
         }
+      } else if (!(await sessaoEntrouAgora())) {
+        setLoading(false);
+        avisarEntrarDeNovo('senha');
+        return;
       }
       const { error } = await supabase.auth.updateUser({ password: newPass });
       if (error) throw error;
@@ -197,7 +226,9 @@ export default function ContaSegurancaScreen({ navigation }) {
       });
     } catch (err) {
       console.error('[ContaSegurancaScreen.handleUpdatePassword]', err);
-      Alert.alert(t.alertError, mapAuthError(err?.message));
+      // Supabase pede reautenticação (sessão antiga): explica o que fazer.
+      if (ehErroReautenticacao(err)) avisarEntrarDeNovo(temSenha ? 'trocar' : 'senha');
+      else Alert.alert(t.alertError, mapAuthError(err?.message));
     } finally {
       setLoading(false);
     }
@@ -268,27 +299,13 @@ export default function ContaSegurancaScreen({ navigation }) {
           setDeleting(false);
           return;
         }
-      } else {
-        // Dados frescos do servidor (last_sign_in_at só muda quando a pessoa entra).
-        let atual = user;
-        try {
-          const { data } = await supabase.auth.getUser();
-          if (data?.user) atual = data.user;
-        } catch (_) {}
-        if (!sessaoRecente(atual)) {
-          setDeleting(false);
-          setShowDeleteModal(false);
-          setDeleteConfirmText('');
-          Alert.alert(
-            'Entre de novo para confirmar',
-            `Por segurança, para excluir a conta você precisa ter entrado há poucos minutos. Toque em “Sair agora”, entre de novo ${soGoogle ? 'com o Google' : '(pelo link do e-mail ou com o Google)'} e volte aqui em Configurações > Senha, plano e excluir conta.`,
-            [
-              { text: 'Agora não', style: 'cancel' },
-              { text: 'Sair agora', onPress: () => { Promise.resolve(signOut && signOut()).catch(() => {}); } },
-            ],
-          );
-          return;
-        }
+      } else if (!(await sessaoEntrouAgora())) {
+        // Login desta sessão (amr do token), não o last_sign_in_at da conta.
+        setDeleting(false);
+        setShowDeleteModal(false);
+        setDeleteConfirmText('');
+        avisarEntrarDeNovo('excluir');
+        return;
       }
       // Sprint 2 S14 — LGPD-compliant: marca a SOLICITAÇÃO de exclusão (não deleta agora).
       // O hard-delete real deve rodar em job server-side após 30 dias (TODO: criar Edge Function
@@ -601,6 +618,7 @@ export default function ContaSegurancaScreen({ navigation }) {
               {soGoogle
                 ? 'Você entra com o Google. Crie uma senha para entrar também com o seu e-mail e senha.'
                 : 'Você entrou pelo link do e-mail, então não precisa da senha atual. Crie uma senha para entrar também com o seu e-mail e senha.'}
+              {' Se você entrou há mais de 10 minutos, vamos pedir para sair e entrar de novo antes.'}
             </Text>
           )}
 
