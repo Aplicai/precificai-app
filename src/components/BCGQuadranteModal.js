@@ -99,7 +99,7 @@ const QUADRANTES = {
     bg: '#FFEBEE',
     border: '#F44336',
     significado:
-      'Vendem pouco e dão pouco lucro. Ocupam espaço no cardápio, no estoque e na operação sem retorno proporcional.',
+      'Dão prejuízo ou vendem pouco com pouco lucro. Ocupam espaço no cardápio, no estoque e na operação sem retorno proporcional.',
     dicas: [
       'Considere descontinuar: cardápio enxuto vende mais e simplifica a cozinha.',
       'OU reformule a receita para reduzir custo e aumentar margem.',

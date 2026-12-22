@@ -5,6 +5,7 @@ import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import { formatCurrency, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
+import { mixDeCusto, vendasPorProduto } from '../utils/mixDeCusto';
 import {
   calcTendenciaFaturamento, indiceDoMes, precoSugeridoProduto,
   selecionarAtencao, vendeNoPrejuizo, deveSugerirAumento, textoAtencao, frasePoucaMargem, aplicarCustoAtualPreparos, reaisDeCem,
@@ -137,7 +138,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
       // Custo das receitas base refeito dos preços atuais (o gravado pode estar
       // velho), igual à tela do produto. Falha → null → usa o custo gravado.
-      const [fixas, variaveis, fat, configRows, prods, allIngs, allEmbs, allPrepsGravados, cats, custosPreparos] = await Promise.all([
+      const [fixas, variaveis, fat, configRows, prods, allIngs, allEmbs, allPrepsGravados, cats, custosPreparos, vendasRows] = await Promise.all([
         db.getAllAsync('SELECT * FROM despesas_fixas'),
         db.getAllAsync('SELECT * FROM despesas_variaveis'),
         db.getAllAsync('SELECT * FROM faturamento_mensal'),
@@ -148,6 +149,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         db.getAllAsync('SELECT pp.produto_id, pp.preparo_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
         db.getAllAsync('SELECT * FROM categorias_produtos ORDER BY nome'),
         sincronizarCustosPreparos(db).catch(() => null),
+        // Tour v5b: pesa a média de custo pelas vendas (utils/mixDeCusto).
+        Promise.resolve(db.getAllAsync('SELECT produto_id, quantidade FROM vendas')).catch(() => []),
       ]);
       const allPreps = aplicarCustoAtualPreparos(allPrepsGravados, custosPreparos);
       setCategorias(cats || []);
@@ -253,17 +256,22 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
       // Build insights
       const produtosComPreco = produtos.filter(p => p.precoVenda > 0);
+      // Tour v5b (prints 047, 065): média de custo pesada pelas vendas; sem
+      // vendas, produto que custa mais que o preço não arrasta a média
+      // (a MESMA conta da Home e da Meta do Simulador).
+      const mix = mixDeCusto(
+        produtosComPreco.map((p) => ({ id: p.id, nome: p.nome, custo: p.custoUn, preco: p.precoVenda })),
+        vendasPorProduto(vendasRows),
+      );
 
       // --- Resumo Geral (para cada R$10) ---
       // CMV: média ponderada pelo preço de venda de cada produto
       // Fixas e Variáveis: dados financeiros reais configurados pelo usuário
       let resumo = null;
       if (fatMedio > 0 && produtosComPreco.length > 0) {
-        const totalReceita = produtosComPreco.reduce((a, p) => a + p.precoVenda, 0);
         // Ingredientes com as perdas (o que estraga também sai do caixa): o
         // lucro daqui fecha com o "Sobra" da Home e da lista de produtos.
-        const totalCustoIng = produtosComPreco.reduce((a, p) => a + p.custoUn + p.perdasVal, 0);
-        const percIng = totalReceita > 0 ? totalCustoIng / totalReceita : 0;
+        const percIng = mix.perc * (1 + perdasPerc);
         const percFixas = dfPerc;
         const percVar = totalVar;
         const percLucro = 1 - percIng - percFixas - percVar;
@@ -290,7 +298,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           // (calcSobraMes: vendas − contas − taxas − ingredientes com perdas).
           lucroMes: calcSobraMes({
             faturamento: fatMedio, fixas: totalFixas, variaveisPerc: totalVar,
-            cmvPerc: totalReceita > 0 ? produtosComPreco.reduce((a, p) => a + p.custoUn, 0) / totalReceita : 0,
+            cmvPerc: mix.perc,
             perdasPerc, temProdutos: true,
           }).sobra,
         };
@@ -313,10 +321,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       // com CMV médio = Σ custo / Σ preço dos produtos com preço (calcCMVPercentual).
       let pontoEquilibrio = null;
       if (totalFixas > 0 && produtosComPreco.length > 0) {
-        const cmvPercPE = calcCMVPercentual(
-          produtosComPreco.reduce((a, p) => a + p.custoUn, 0),
-          produtosComPreco.reduce((a, p) => a + p.precoVenda, 0),
-        );
+        const cmvPercPE = mix.perc;
         const peMensal = calcPontoEquilibrio({ fixas: totalFixas, variaveisPerc: totalVar, cmvPerc: cmvPercPE, perdasPerc });
         if (peMensal > 0) {
           const peDiario = peMensal / 30;

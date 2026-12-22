@@ -294,6 +294,10 @@ function ProdutosStack() {
         <Stack.Screen name="ProdutosList" component={ProdutosListScreen} options={({ navigation }) => ({ title: 'Produtos', ...backToHomeOption(navigation) })} />
         <Stack.Screen name="ProdutoForm" component={ProdutoFormScreen} options={{ title: 'Ficha técnica' }} />
         <Stack.Screen name="CombosScreen" component={DeliveryCombosScreen} options={{ title: 'Combos' }} />
+        {/* Tour v5b (print 066): o Simulador aberto pela ficha fica na pilha de
+            Produtos; antes ia para a pilha do Mais e o voltar caía na última tela
+            de lá (ex.: Conta e segurança). */}
+        <Stack.Screen name="Simulador" component={SimuladorScreen} options={{ title: 'Simulador: e se?' }} />
         <Stack.Screen name="MateriaPrimaForm" component={MateriaPrimaFormScreen} options={{ title: 'Novo ingrediente', presentation: 'transparentModal', headerShown: false }} />
         <Stack.Screen name="PreparoForm" component={PreparoFormScreen} options={{ title: 'Nova receita base', presentation: 'transparentModal', headerShown: false }} />
         <Stack.Screen name="EmbalagemForm" component={EmbalagemFormScreen} options={{ title: 'Nova embalagem', presentation: 'transparentModal', headerShown: false }} />

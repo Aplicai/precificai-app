@@ -1650,10 +1650,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   {custoUnitario <= 0 ? 'Sugerir preço (adicione custos)' : 'Sugerir preço'}
                 </Text>
               </TouchableOpacity>
-              {/* Sessão 26: Simulador como ação contextual da Ficha técnica */}
+              {/* Sessão 26: Simulador como ação contextual da Ficha técnica.
+                  Tour v5b: abre na pilha atual (Produtos, Início ou Mais têm o
+                  Simulador), para o voltar voltar à ficha. */}
               <TouchableOpacity
                 style={styles.simuladorBtn}
-                onPress={() => navigation.getParent()?.navigate('Mais', { screen: 'Simulador', initial: false })}
+                onPress={() => navigation.navigate('Simulador')}
                 activeOpacity={0.7}
               >
                 <Icon name="zap" size={14} color={colors.primary} style={{ marginRight: 6 }} />

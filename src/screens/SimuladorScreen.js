@@ -7,6 +7,7 @@ import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatReaisCompacto } from '../utils/valorCompacto';
 import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum, formatMargem } from '../utils/calculations';
+import { mixDeCusto, vendasPorProduto } from '../utils/mixDeCusto';
 import { calcLucroVendaConfig, calcFaturamentoParaLucro } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
@@ -58,6 +59,7 @@ export default function SimuladorScreen({ navigation }) {
   const [mesAtual, setMesAtual] = useState(''); // 'YYYY-MM' do mês de referência
   // Meta de margem da conta (lucro_desejado; 15% se vazio) — fonte única em utils/margemMeta.
   const [margemMeta, setMargemMeta] = useState(resolverMargemMeta(null));
+  const [metaForaDaMedia, setMetaForaDaMedia] = useState([]);
 
   // Audit P0 (Fase 2 - Fix #7): race-guard contra setState após unmount
   // (loadData/simular podem terminar depois que usuário trocou de tela).
@@ -130,8 +132,7 @@ export default function SimuladorScreen({ navigation }) {
       // CMV médio para a Meta de faturamento e o ponto de equilíbrio: a MESMA
       // conta da Home (Σ custo ÷ Σ preço dos produtos com receita e preço).
       // Antes: média simples dos CMV% e produto sem receita (custo 0) entrando.
-      let somaCustos = 0;
-      let somaPrecos = 0;
+      const itensMix = [];
       for (const p of prodsR) {
         const temReceita = (ingsByProd[p.id] || []).length || (prepsByProd[p.id] || []).length || (embsByProd[p.id] || []).length;
         if (!temReceita) continue;
@@ -142,11 +143,14 @@ export default function SimuladorScreen({ navigation }) {
         const divisor = getDivisorRendimento(p);
         const custoUnit = divisor > 0 ? (custoIng + custoPr + custoEmb) / divisor : (custoIng + custoPr + custoEmb);
         if (p.preco_venda > 0 && Number.isFinite(custoUnit)) {
-          somaCustos += custoUnit;
-          somaPrecos += safeNum(p.preco_venda);
+          itensMix.push({ id: p.id, nome: p.nome, custo: custoUnit, preco: safeNum(p.preco_venda) });
         }
       }
-      const cmvMedioPerc = calcCMVPercentual(somaCustos, somaPrecos);
+      // Tour v5b (print 065): pesado pelas vendas; sem vendas, produto que custa
+      // mais que o preço não arrasta a média (utils/mixDeCusto, igual à Home).
+      const mix = mixDeCusto(itensMix, vendasPorProduto(todasVendas));
+      const cmvMedioPerc = mix.perc;
+      setMetaForaDaMedia(mix.foraDaMedia);
       setMetaCmvPercent(cmvMedioPerc);
       setMetaProdutos(prodsR); // keep only for empty state check
 
@@ -524,6 +528,13 @@ export default function SimuladorScreen({ navigation }) {
               Ingredientes e embalagens (em média {formatPercent(metaCmvPercent)} do preço) mais imposto e taxas da venda ({formatPercent(totalVarDecimal)}) já levam 100% ou mais do que você vende. Assim não sobra lucro. Revise os preços dos produtos ou as taxas no Financeiro antes de definir uma meta.
             </Text>
           </View>
+        )}
+
+        {/* Tour v5b: avisa quem ficou fora da média (custa mais do que o preço). */}
+        {metaResultado && metaForaDaMedia.length > 0 && (
+          <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: spacing.sm }}>
+            Fora da média: {metaForaDaMedia.join(', ')} (custa mais do que o preço de venda). Corrija o preço para entrar na conta.
+          </Text>
         )}
 
         {/* Resultado */}

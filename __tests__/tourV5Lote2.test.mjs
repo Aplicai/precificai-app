@@ -177,7 +177,7 @@ test('Sugerir preço: explicação sem "CMV" nem "despesas variáveis"', async (
 
 test('"Usar psicológico" só quando difere do sugerido', () => {
   assert.equal(mostrarBotaoPsicologico({ preco_sugerido: 1.99, preco_psicologico: 1.99 }), false);
-  assert.equal(mostrarBotaoPsicologico({ preco_sugerido: 2.05, preco_psicologico: 1.99 }), true);
+  assert.equal(mostrarBotaoPsicologico({ preco_sugerido: 2.05, preco_psicologico: 2.49 }), true);
   assert.equal(mostrarBotaoPsicologico({ preco_sugerido: 2.05, preco_psicologico: 0 }), false);
   assert.equal(mostrarBotaoPsicologico(null), false);
 });

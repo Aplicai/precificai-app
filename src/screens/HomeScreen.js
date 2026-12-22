@@ -47,6 +47,7 @@ import { subscribeDataChanged, notifyDataChanged } from '../utils/dataSync';
 import { homeRecarregaAoMudar, releJornadaAoReconectar, resumoDesatualizado, TABELAS_QUE_MUDAM_A_HOME } from '../utils/recargaHome';
 import { assinarEscritas, versaoEscritas } from '../database/frescorLeitura';
 import { StatusBarDaTela } from '../components/TelaSemCabecalho';
+import { mixDeCusto, vendasPorProduto } from '../utils/mixDeCusto';
 
 const GAP = spacing.sm;
 
@@ -466,7 +467,7 @@ export default function HomeScreen({ navigation }) {
       // Load ALL data in a single parallel batch.
       // Audit perf: contadores usam COUNT(*) (head request) em vez de baixar a
       // tabela inteira só p/ `.length` — com 2.400 insumos isso era MBs por load.
-      const [insumosN, embsN, prepsN, prodsR, delProdsN, combosN, fixas, variaveis, fat, allProdIngs, allProdEmbs, allProdPreps, configs] = await Promise.all([
+      const [insumosN, embsN, prepsN, prodsR, delProdsN, combosN, fixas, variaveis, fat, allProdIngs, allProdEmbs, allProdPreps, configs, vendasRows] = await Promise.all([
         countOrThrow(db, 'SELECT COUNT(*) as n FROM materias_primas'),
         countOrThrow(db, 'SELECT COUNT(*) as n FROM embalagens'),
         countOrThrow(db, 'SELECT COUNT(*) as n FROM preparos'),
@@ -480,6 +481,9 @@ export default function HomeScreen({ navigation }) {
         db.getAllAsync('SELECT pe.produto_id, pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id'),
         db.getAllAsync('SELECT pp.produto_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
         db.getAllAsync('SELECT * FROM configuracao'),
+        // Tour v5b: pesa a média de custo pelo que cada produto vendeu (mixDeCusto).
+        // Sem vendas ou erro de leitura: cai na conta do cardápio (nunca quebra a Home).
+        Promise.resolve(db.getAllAsync('SELECT produto_id, quantidade FROM vendas')).catch(() => []),
       ]);
       // Falha de leitura vira erro (banner "Tentar de novo"), nunca "conta vazia".
       [prodsR, fixas, variaveis, fat, allProdIngs, allProdEmbs, allProdPreps, configs].forEach(rowsOrThrow);
@@ -543,6 +547,7 @@ export default function HomeScreen({ navigation }) {
       let somaMargens = 0, somaCustos = 0, somaPrecos = 0, prodsComPreco = 0;
       const produtosMargBaixa = [];
       const produtosSemPreco = [];
+      const itensMix = []; // custo e preço de cada produto com receita e preço (mixDeCusto)
       const listaProdutos = []; // "Seus produtos" da Home: preço e lucro por venda
 
       for (const p of prodsR) {
@@ -568,6 +573,7 @@ export default function HomeScreen({ navigation }) {
           // então produtos a R$0 (típico do Kit) inflavam o CMV (ex.: 244%).
           somaCustos += custoUnit;
           somaPrecos += p.preco_venda;
+          itensMix.push({ id: p.id, nome: p.nome, custo: custoUnit, preco: p.preco_venda });
           // Lucro da venda com TUDO tirado (ingredientes, embalagem, perdas,
           // salário e contas, taxas): breakeven.calcLucroPorVenda.
           const { lucro, margem, margemParaMeta } = lucroDe(p.preco_venda, custoUnit);
@@ -581,12 +587,15 @@ export default function HomeScreen({ navigation }) {
       }
 
       const margemMedia = prodsComPreco > 0 ? somaMargens / prodsComPreco : 0;
-      const cmvPercent = calcCMVPercentual(somaCustos, somaPrecos);
+      // Tour v5b (print 047): média de custo pesada pelas vendas; sem vendas,
+      // produto que custa mais que o preço não arrasta a média (utils/mixDeCusto).
+      const mix = mixDeCusto(itensMix, vendasPorProduto(vendasRows));
+      const cmvPercent = mix.perc;
       // Tour 14: "De cada R$ 100" pela MESMA conta dos Relatórios (reaisDeCem:
       // Σ custo com perdas / Σ preço, maior resto). Antes era a média simples
       // das margens arredondada sozinha: R$ 16 aqui, R$ 17 nos Relatórios.
-      const lucroDe100 = somaPrecos > 0
-        ? reaisDeCem({ ingredientes: (somaCustos * (1 + perdasPerc)) / somaPrecos, fixas: dfPerc, variaveis: totalVar }).lucro
+      const lucroDe100 = mix.preco > 0
+        ? reaisDeCem({ ingredientes: cmvPercent * (1 + perdasPerc), fixas: dfPerc, variaveis: totalVar }).lucro
         : 0;
       const denominador = 1 - cmvPercent * (1 + perdasPerc) - totalVar;
       const pontoEquilibrio = denominador > 0 ? totalFixas / denominador : 0;

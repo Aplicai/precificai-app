@@ -172,8 +172,8 @@ export async function suggestPrice(input) {
   // Arredondamento — teto no centavo (o mesmo sugerido da ficha e da Entrada)
   precoSugerido = arredondarPrecoSugerido(precoSugerido);
 
-  // Preço psicológico — vai pro ,90 ou ,99 mais próximo
-  const precoPsicologico = psyco(precoSugerido);
+  // Preço arredondado — próximo ,49/,90/,99 acima (nunca abaixo do sugerido)
+  const precoPsicologico = precoArredondado(precoSugerido);
 
   // Faixa recomendada — ±10% do sugerido
   const faixaMin = Math.round(precoSugerido * 0.9 * 100) / 100;
@@ -267,29 +267,23 @@ function formatBRL(n) {
 }
 
 /**
- * Arredonda preço pro ,90 ou ,99 mais próximo abaixo (psicológico).
- * Ex: 12.34 → 11.99 ; 12.85 → 12.90 ; 13.05 → 12.99
+ * Preço "arredondado" (psicológico): o próximo final ,49 / ,90 / ,99 IGUAL OU
+ * ACIMA do sugerido. Tour v5b (print 060): antes ia ao mais próximo, inclusive
+ * para baixo (sugerido R$ 1,34 → "R$ 0,99", 26% abaixo, sem pagar as contas).
+ * Ex.: 1,34 → 1,49 ; 12,85 → 12,90 ; 13,05 → 13,49 ; 1,99 → 1,99.
  */
-function psyco(preco) {
-  if (preco <= 0) return 0;
-  if (preco < 1) return Math.max(0.99, Math.round(preco * 100) / 100);
-  const inteiro = Math.floor(preco);
-  const candidatos = [
-    inteiro - 0.01, // X,99 abaixo
-    inteiro - 0.10, // X,90 abaixo
-    inteiro + 0.90, // X,90 acima
-    inteiro + 0.99, // X,99 acima
-  ].filter((c) => c > 0);
-  let melhor = candidatos[0];
-  let menorDist = Math.abs(preco - melhor);
-  for (const c of candidatos) {
-    const d = Math.abs(preco - c);
-    if (d < menorDist) {
-      menorDist = d;
-      melhor = c;
+export function precoArredondado(preco) {
+  const p = Number(preco);
+  if (!(p > 0)) return 0;
+  const centavos = Math.round(p * 100);
+  const inteiro = Math.floor(centavos / 100);
+  for (const base of [inteiro, inteiro + 1]) {
+    for (const fim of [49, 90, 99]) {
+      const c = base * 100 + fim;
+      if (c >= centavos) return c / 100;
     }
   }
-  return Math.round(melhor * 100) / 100;
+  return centavos / 100;
 }
 
 // Tour v5 (print 190): a explicação falava "CMV", "despesas variáveis",
@@ -322,5 +316,6 @@ function montarRacional({ nome, categoria, cmv, despVar, despFix, margemAlvo, ma
 export function mostrarBotaoPsicologico(result) {
   const psico = Number(result?.preco_psicologico) || 0;
   const sug = Number(result?.preco_sugerido) || 0;
-  return psico > 0 && Math.abs(psico - sug) >= 0.005;
+  // Tour v5b: nunca oferece um "arredondado" abaixo do sugerido.
+  return psico > 0 && psico - sug >= 0.005;
 }

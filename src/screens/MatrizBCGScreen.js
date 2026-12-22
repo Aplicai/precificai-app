@@ -53,7 +53,7 @@ const CLASSIFICATIONS = {
   'Abacaxi': {
     icon: 'alert-triangle', label: 'Repensar', emoji: '',
     bg: '#FFFFFF', border: '#C62828', color: '#C62828',
-    desc: 'Vendem pouco e dão pouco lucro. Hora de decidir: reformular a receita, subir o preço ou tirar do cardápio.',
+    desc: 'Dão prejuízo, ou vendem pouco e dão pouco lucro. Hora de decidir: reformular a receita, subir o preço ou tirar do cardápio.',
     acao: 'Reformular ou retirar',
     short: 'Repensar',
   },
@@ -563,7 +563,7 @@ export default function MatrizBCGScreen({ navigation }) {
           </Text>
           <InfoTooltip
             title="Como funciona?"
-            text={'Separa seus produtos em grupos olhando duas coisas: quanto cada um vendeu no mês passado e quanto sobra dele depois de pagar os ingredientes e a embalagem, comparado com os outros produtos seus.\n\nEstrelas vendem muito e sobram bem; Mina de ouro vende muito mas sobra pouco; Apostas sobram bem mas vendem pouco; Repensar vende pouco e sobra pouco.'}
+            text={'Separa seus produtos em grupos olhando duas coisas: quanto cada um vendeu no mês passado e quanto sobra dele depois de pagar os ingredientes e a embalagem, comparado com os outros produtos seus.\n\nEstrelas vendem muito e sobram bem; Mina de ouro vende muito mas sobra pouco; Apostas sobram bem mas vendem pouco; Repensar dá prejuízo, ou vende pouco e sobra pouco.'}
           />
         </View>
       </View>
