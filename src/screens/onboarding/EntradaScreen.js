@@ -96,7 +96,7 @@ import PilhaDoPreco, { TelaDaConta } from '../../components/onboarding/PilhaDoPr
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
 import Comemoracao from '../../components/onboarding/Comemoracao';
 import { pedirComemoracaoProduto, comemoracaoJaVista } from '../../components/ComemoracaoProduto';
-import { produtoComPrecoCerto } from '../../utils/comemoracaoProduto';
+import { escolherComemoracao } from '../../utils/comemoracaoProduto';
 import { produtosComPrecoEConta } from '../../services/lucroProduto';
 import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
@@ -1892,7 +1892,9 @@ export default function EntradaScreen({ navigation, route }) {
       if (modo === 'proximo' && (comPreco === 2 || comPreco === 3) && !manter.precoManter && !proximoCardapio) {
         try {
           const lista = await produtosComPrecoEConta(db, comPreco);
-          todosCertos = lista.length === comPreco && lista.every(produtoComPrecoCerto);
+          // Tour v6 (conf 024): festa = "N preços prontos" quando o produto que acabou
+          // de sair está com o preço certo (mesma regra da Jornada).
+          todosCertos = lista.length === comPreco && !!escolherComemoracao(lista);
         } catch (_) { todosCertos = false; }
       }
       if (todosCertos) {

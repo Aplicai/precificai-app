@@ -25,13 +25,15 @@ test('o último produto com prejuízo: sem comemoração', () => {
   assert.equal(r, null);
 });
 
-test('número conta só os produtos com preço certo', () => {
+// Tour v6 (conf 024): o número é o da missão "Faça 3 preços" (produtos com preço);
+// só o último salvo precisa estar certo para a festa abrir.
+test('número conta os preços prontos; festeja se o último está certo', () => {
   const r = escolherComemoracao([
     { id: 1, nome: 'Brigadeiro', preco: 0.5, lucro: -0.32 },
     { id: 2, nome: 'Bolo', preco: 40, lucro: 6 },
     { id: 3, nome: 'Pudim', preco: 10, lucro: 2 },
   ]);
-  assert.equal(r.numero, 2);
+  assert.equal(r.numero, 3);
   assert.equal(r.produto.nome, 'Pudim');
 });
 
@@ -45,8 +47,9 @@ test('3 produtos com lucro: comemora o 3º com o último salvo', () => {
   assert.equal(r.produto.nome, 'Torta');
 });
 
-test('só 1 produto com preço certo: nada (o 1º é do fim da Entrada)', () => {
-  assert.equal(escolherComemoracao([{ id: 1, nome: 'A', preco: 1, lucro: -1 }, { id: 2, nome: 'B', preco: 2, lucro: 1 }]), null);
+test('último salvo no prejuízo: nada; só 1 preço: nada (o 1º é do fim da Entrada)', () => {
+  assert.equal(escolherComemoracao([{ id: 1, nome: 'A', preco: 1, lucro: 1 }, { id: 2, nome: 'B', preco: 2, lucro: -1 }]), null);
+  assert.equal(escolherComemoracao([{ id: 1, nome: 'A', preco: 1, lucro: 1 }]), null);
   assert.equal(escolherComemoracao([]), null);
 });
 
@@ -66,10 +69,11 @@ test('preço abaixo do sugerido não é preço certo (mesmo com lucro)', () => {
   assert.equal(produtoComPrecoCerto({ preco: 10, lucro: 1, sugerido: null }), true);
 });
 
-test('escolherComemoracao não conta o Pudim abaixo do sugerido', () => {
+test('escolherComemoracao: último abaixo do sugerido não festeja; os anteriores contam como preço pronto', () => {
   const pudim = { id: 1, nome: 'Pudim', preco: 10, lucro: 1, sugerido: 14 };
   const bolo = { id: 2, nome: 'Bolo de pote', preco: 14.29, lucro: 2.15, sugerido: 14.29 };
-  assert.equal(escolherComemoracao([pudim, bolo]), null);
+  assert.equal(escolherComemoracao([pudim, bolo]).numero, 2);
   const torta = { id: 3, nome: 'Torta', preco: 20, lucro: 4, sugerido: 20 };
-  assert.equal(escolherComemoracao([pudim, bolo, torta]).numero, 2);
+  assert.equal(escolherComemoracao([bolo, { ...pudim, id: 9 }]), null);
+  assert.equal(escolherComemoracao([pudim, bolo, torta]).numero, 3);
 });

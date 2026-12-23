@@ -73,7 +73,7 @@ function plural(n, um, varios) {
 export function listaCurta(nomes, max = 3) {
   const limpos = (nomes || []).map((s) => String(s || '').trim()).filter(Boolean);
   if (!limpos.length) return '';
-  const mostra = limpos.slice(0, max).map((s, i) => (i === 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s.charAt(0).toLowerCase() + s.slice(1)));
+  const mostra = limpos.slice(0, max).map((s, i) => (i === 0 ? s.charAt(0).toUpperCase() + s.slice(1) : (/^[A-ZÀ-Ú]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))));
   const resto = limpos.length - mostra.length;
   return resto > 0 ? `${mostra.join(', ')} e mais ${resto}` : mostra.join(', ');
 }

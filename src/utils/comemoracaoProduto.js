@@ -17,7 +17,7 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
   const n = Math.max(1, Math.floor(Number(numero) || 1));
   const total = META_PRODUTOS;
   const completou = n >= total;
-  const titulo = n === 1 ? 'Seu primeiro preço está pronto!' : `${n} produtos com preço certo!`;
+  const titulo = n === 1 ? 'Seu primeiro preço está pronto!' : `${n} preços prontos!`;
   let detalhe = '';
   const nome = String((produto && produto.nome) || '').trim();
   const preco = Number(produto && produto.preco);
@@ -43,9 +43,9 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
   const ordinal = `${Math.min(n + 1, total)}º`;
   // Tour v5 (198): a Precí felicita, na voz dela (uma frase, sem jargão).
   const fala = completou
-    ? 'Três preços certinhos e sua tabela do WhatsApp já pode sair, parabéns!'
+    ? 'Três preços prontos e sua tabela do WhatsApp já pode sair, parabéns!'
     : n === 2
-      ? 'Dois preços certinhos, falta só mais um para a sua tabela ficar completa!'
+      ? 'Dois preços prontos, falta só mais um para a sua tabela ficar completa!'
       : 'Seu primeiro preço saiu certinho, bora para o próximo?';
   return {
     titulo,
@@ -117,7 +117,9 @@ export function escolherComemoracao(produtos) {
   if (lista.length === 0) return null;
   const ultimo = lista.reduce((a, b) => (Number(b.id) > Number(a.id) ? b : a));
   if (!produtoComPrecoCerto(ultimo)) return null;
-  const numero = lista.filter(produtoComPrecoCerto).length;
+  // Tour v6 (conf 024): a contagem é a da missão "Faça 3 preços" (produtos com
+  // preço), a mesma que a Entrada mostra; só o ÚLTIMO precisa estar certo para festejar.
+  const numero = lista.length;
   if (numero !== 2 && numero !== 3) return null;
   return { numero, produto: { nome: ultimo.nome, preco: Number(ultimo.preco) || 0, lucro: ultimo.lucro == null ? null : Number(ultimo.lucro) } };
 }

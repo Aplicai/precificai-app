@@ -4,7 +4,7 @@ import { textosComemoracaoProduto } from '../src/utils/comemoracaoProduto.js';
 
 test('2º produto: título, preço/lucro e convite para o 3º', () => {
   const t = textosComemoracaoProduto({ numero: 2, produto: { nome: 'Beijinho', preco: 2.65, lucro: 0.4 } });
-  assert.equal(t.titulo, '2 produtos com preço certo!');
+  assert.equal(t.titulo, '2 preços prontos!');
   assert.match(t.detalhe, /^Beijinho: R\$\s?2,65, com R\$\s?0,40 de lucro em cada\.$/);
   assert.equal(t.progresso, 2);
   assert.equal(t.total, 3);
@@ -15,7 +15,7 @@ test('2º produto: título, preço/lucro e convite para o 3º', () => {
 
 test('3º produto: completa a meta e sem botão de próximo', () => {
   const t = textosComemoracaoProduto({ numero: 3, produto: { nome: 'Bolo', preco: 40, lucro: 6 } });
-  assert.equal(t.titulo, '3 produtos com preço certo!');
+  assert.equal(t.titulo, '3 preços prontos!');
   assert.equal(t.progresso, 3);
   assert.equal(t.completou, true);
   assert.equal(t.botaoProximo, null);
