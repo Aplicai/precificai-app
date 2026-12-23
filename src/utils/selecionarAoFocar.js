@@ -63,3 +63,14 @@ export function selecionarTudoNoFocoAndroid(e) {
   if (!alvo || typeof alvo.setSelection !== 'function') return;
   try { alvo.setSelection(0, 1000000); } catch (_) { /* segue sem selecionar */ }
 }
+
+/**
+ * Tour v7 mobile (053): o campo de unidades mostra "0"; no Android a seleção
+ * do foco pode ser descartada (tecla antes do comando) e o "5" virava "05".
+ * Só dígitos, sem zero à esquerda: "05" → "5", "00" → "0", "" → "".
+ */
+export function quantidadeDigitada(v) {
+  const d = String(v ?? '').replace(/[^0-9]/g, '');
+  if (!d) return '';
+  return d.replace(/^0+(?=\d)/, '');
+}

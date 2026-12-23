@@ -26,3 +26,16 @@ test('app instalado soma o recuo do sistema quando informado', () => {
 test('listas com FAB guardam espaço para o botão', () => {
   assert.ok(RESPIRO_LISTA_COM_FAB >= 96);
 });
+
+import { recuoBarraFixa } from '../src/utils/recuoFlutuante.js';
+
+test('barra fixa no app instalado fica colada na barra de abas (tour v7)', () => {
+  assert.equal(recuoBarraFixa({ plataforma: 'android', isMobile: true }), 0);
+  assert.equal(recuoBarraFixa({ plataforma: 'ios', isMobile: true, folga: 16 }), 0);
+  assert.equal(recuoBarraFixa({ plataforma: 'android', isMobile: true, insetBaixo: 24 }), 24);
+});
+
+test('barra fixa no web segue o recuo flutuante', () => {
+  assert.equal(recuoBarraFixa({ plataforma: 'web', isMobile: true }), 86);
+  assert.equal(recuoBarraFixa({ plataforma: 'web', isMobile: false }), 16);
+});

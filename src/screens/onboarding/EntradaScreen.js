@@ -3271,6 +3271,13 @@ export default function EntradaScreen({ navigation, route }) {
     // em "Tudo no Pix", também a pergunta da taxa do Pix.
     const { escolheu, pixRespondido, podeSeguir } = pagamentoPodeSeguir(pag, { editado: !!edit?.pag, respondidoAntes: !!(estado.pagamento || seu) });
     const seguir = () => {
+      // Tour v7 mobile: igual ao passo de Perdas — Continuar sem a resposta do Pix
+      // diz o que falta embaixo da pergunta e rola até ela.
+      if (!podeSeguir) {
+        setEdit({ ...(edit || {}), faltouPix: true });
+        try { scrollRef.current?.scrollToEnd?.({ animated: true }); } catch (_) {}
+        return;
+      }
       const p = pagamentoParaGravar(pag);
       avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) });
     };
@@ -3304,6 +3311,9 @@ export default function EntradaScreen({ navigation, route }) {
                 <ChipToque texto="Não cobra" ativo={pixRespondido && !(pag.taxaPix > 0)} onPress={() => mudar({ taxaPix: 0, pixOk: true })} />
                 <ChipToque texto="Cobra" ativo={pixRespondido && pag.taxaPix > 0} onPress={() => mudar({ taxaPix: pag.taxaPix > 0 ? pag.taxaPix : 0.01, pixOk: true })} />
               </View>
+              {edit?.faltouPix && !pixRespondido ? (
+                <Text style={s.perdaFalta} accessibilityRole="alert" accessibilityLiveRegion="polite">Escolha se a sua conta cobra taxa no Pix para continuar.</Text>
+              ) : null}
               {pixRespondido && pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
                   <Ajuste rotulo="Taxa no Pix" perc={{ valor: pag.taxaPix, max: 0.05, onValor: (x) => mudar({ taxaPix: x }) }} onMenos={() => mudar({ taxaPix: passoPerc(pag.taxaPix, -0.005, { max: 0.05 }) })} onMais={() => mudar({ taxaPix: passoPerc(pag.taxaPix, 0.005, { max: 0.05 }) })} />
@@ -3317,7 +3327,7 @@ export default function EntradaScreen({ navigation, route }) {
           </Text>
         </>
       ),
-      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!podeSeguir} onPress={seguir} />,
+      rodape: <Botao texto="Continuar" icone="arrow-right" onPress={seguir} />,
     };
   }
 
@@ -3339,6 +3349,13 @@ export default function EntradaScreen({ navigation, route }) {
     // desta tela, do Financeiro ou uma taxa do Pix já marcada).
     const pixRespondido = !temPix || !!(pag.pixOk || pag.taxaPix > 0 || ui.pixMaqOk || atual?.partes?.pagamento);
     const seguir = () => {
+      // Tour v7 mobile: Continuar cinza sem dizer o porquê. Agora, sem a resposta
+      // do Pix, avisa embaixo da pergunta e rola até ela (como em Perdas).
+      if (!pixRespondido) {
+        setEdit({ ...(edit || {}), faltouPix: true });
+        try { scrollRef.current?.scrollToEnd?.({ animated: true }); } catch (_) {}
+        return;
+      }
       const p = pagamentoParaGravar({ ...pag, taxaPix: temPix ? pag.taxaPix : 0 });
       avancar({ pagamento: p, taxaCartao: taxaEfetiva(p) }, temPix ? { pixMaqOk: true } : {});
     };
@@ -3356,6 +3373,9 @@ export default function EntradaScreen({ navigation, route }) {
                 <ChipToque texto="Não cobra" ativo={pixRespondido && !(pag.taxaPix > 0)} onPress={() => mudar({ taxaPix: 0, pixOk: true })} />
                 <ChipToque texto="Cobra" ativo={pag.taxaPix > 0} onPress={() => mudar({ taxaPix: pag.taxaPix > 0 ? pag.taxaPix : 0.01, pixOk: true })} />
               </View>
+              {edit?.faltouPix && !pixRespondido ? (
+                <Text style={s.perdaFalta} accessibilityRole="alert" accessibilityLiveRegion="polite">Escolha se a sua conta cobra taxa no Pix para continuar.</Text>
+              ) : null}
               {pag.taxaPix > 0 ? (
                 <View style={[s.cartaoPeq, { marginTop: 12 }]}>
                   <Ajuste rotulo="Taxa no Pix" perc={{ valor: pag.taxaPix, max: 0.05, onValor: (x) => mudar({ taxaPix: x }) }} onMenos={() => mudar({ taxaPix: passoPerc(pag.taxaPix, -0.005, { max: 0.05 }) })} onMais={() => mudar({ taxaPix: passoPerc(pag.taxaPix, 0.005, { max: 0.05 }) })} />
@@ -3371,7 +3391,7 @@ export default function EntradaScreen({ navigation, route }) {
           </View>
         </>
       ),
-      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!pixRespondido} onPress={seguir} />,
+      rodape: <Botao texto="Continuar" icone="arrow-right" onPress={seguir} />,
     };
   }
 
@@ -4188,10 +4208,11 @@ const s = StyleSheet.create({
   contaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   contaIcone: { width: 40, height: 40, borderRadius: 12, backgroundColor: MENTA_CL, alignItems: 'center', justifyContent: 'center' },
   contaNome: { fontSize: 14, fontFamily: fontFamily.bold, color: colors.text },
-  contaCampo: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 108, minHeight: 36, borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 10, paddingHorizontal: 8, backgroundColor: '#fff' },
+  // Tour v7 mobile: 108 cortava "R$ 5.000,00" (".000,00"); 124 + fonte 13,5 cabe até 99.999,99.
+  contaCampo: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 124, minHeight: 36, borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 10, paddingHorizontal: 8, backgroundColor: '#fff' },
   contaCampoOff: { borderColor: '#e2e8e6', opacity: 0.6 },
   contaRS: { fontSize: 13, fontFamily: fontFamily.bold, color: '#8a929c' },
-  contaInput: { flex: 1, minWidth: 0, fontSize: 14, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'right', paddingVertical: 2, ...Platform.select({ web: { outlineStyle: 'none' } }) },
+  contaInput: { flex: 1, minWidth: 0, fontSize: 13.5, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'right', paddingVertical: 2, paddingHorizontal: 0, ...Platform.select({ web: { outlineStyle: 'none' } }) },
   contaRodape: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 50 },
   contaNota: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
   contaNao: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#cfdcd8', backgroundColor: '#fff' },

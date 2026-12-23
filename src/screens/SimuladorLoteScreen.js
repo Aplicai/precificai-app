@@ -23,7 +23,7 @@ import {
   formatCurrency, calcCustoIngrediente, calcCustoPreparo,
   getDivisorRendimento, safeNum, formatPercentBR,
 } from '../utils/calculations';
-import { calcPrecoMinimoDelivery, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao, situacaoDoMeuPrecoDelivery } from '../utils/deliveryPricing';
+import { calcPrecoMinimoDelivery, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao, situacaoDoMeuPrecoDelivery, fraseDaPlataformaSemMesmoLucro } from '../utils/deliveryPricing';
 import { calcularPrecoBalcao } from '../utils/precificacao';
 import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo } from '../utils/deliveryAdapter';
@@ -404,7 +404,7 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
               )}
               <View style={styles.cardMobile}>
                 <Text style={styles.cardMobileNome} numberOfLines={2}>{linha.prod.nome}</Text>
-                {linha.plataformaCells.map(({ plat, sugMantemMargem }) => {
+                {linha.plataformaCells.map(({ plat, minimo, sugMantemMargem }) => {
                   const okMantem = sugMantemMargem?.validacao?.ok && Number.isFinite(sugMantemMargem?.preco) && sugMantemMargem.preco > 0;
                   const meuPreco = precosCadastrados[`${linha.prod.id}-${plat.id}`] || 0;
                   const balcaoTxt = linha.prod.precoVendaBalcao > 0 ? formatCurrency(linha.prod.precoVendaBalcao) : 'sem preço';
@@ -429,11 +429,17 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                         ) : (
                           // Tour 8 (H29): sem preço sugerido a linha não dizia de
                           // qual plataforma era (ex.: Keeta sem comissão).
-                          <Text>
-                            {comissaoPendente(plat)
-                              ? ` · No ${plat.plataforma}: falta a comissão`
-                              : ` · No ${plat.plataforma}`}
-                          </Text>
+                          // Tour v7 mobile: em prejuízo no balcão mostra o mínimo,
+                          // como a aba Plataformas.
+                          (() => {
+                            const f = fraseDaPlataformaSemMesmoLucro({ plataforma: plat.plataforma, pendente: comissaoPendente(plat), minimo });
+                            return (
+                              <Text>
+                                {f.texto}
+                                {f.preco != null ? <Text style={styles.cardMobilePrecoInline}>{formatCurrency(f.preco)}</Text> : null}
+                              </Text>
+                            );
+                          })()
                         )}
                         {verboDoAparelho(linha.prod.tipo === 'combo'
                           ? '\nToque para ajustar o preço do combo em Combos'

@@ -779,3 +779,17 @@ export function dicaPrecoNaPlataforma({ precoBalcao, cmvBalcao, cmvDelivery, pla
   const min = calcPrecoMinimoDelivery({ cmv, plat, contexto, precoBalcao });
   return min.ok ? { tipo: 'minimo', preco: min.preco } : { tipo: null, preco: null };
 }
+
+/**
+ * Tour v7 mobile: na Visão geral (celular), sem o preço de "mesmo lucro" (ex.:
+ * produto em prejuízo no balcão) a linha dizia só "No iFood Entrega", enquanto a
+ * aba Plataformas mostra "sem prejuízo a partir de R$ X". Agora as duas dizem o
+ * mesmo. Retorna o texto antes do preço e o preço (null = sem valor).
+ */
+export function fraseDaPlataformaSemMesmoLucro({ plataforma, pendente = false, minimo } = {}) {
+  const nome = String(plataforma || '').trim() || 'delivery';
+  if (pendente) return { texto: ` · No ${nome}: falta a comissão`, preco: null };
+  const p = Number(minimo?.preco);
+  if (minimo?.ok && Number.isFinite(p) && p > 0) return { texto: ` · No ${nome}, sem prejuízo a partir de `, preco: p };
+  return { texto: ` · No ${nome}`, preco: null };
+}

@@ -17,9 +17,9 @@ import { openPrintableHTML } from '../utils/openPrintableHTML';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
-import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
+import { selecionarTudoAoFocarProps, quantidadeDigitada } from '../utils/selecionarAoFocar';
 import { formatQtdLista, contagemDaLista, linhaDeCompraIngrediente, linhaDeCompraEmbalagem } from '../utils/listaComprasFormat';
-import { recuoFlutuante } from '../utils/recuoFlutuante';
+import { recuoBarraFixa } from '../utils/recuoFlutuante';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
@@ -57,8 +57,9 @@ export default function ListaComprasScreen({ navigation }) {
   const { isCompact, rowMinHeight, titleFontSize, listItemSubtitleFontSize, cardPadding } = useListDensity();
   // Sessão 28.55: BottomTab no mobile ocupa ~86px (com safe-area no iPhone).
   // Garante folga pro sticky footer não sobrepor a tab. Desktop sem tab → 16px.
-  // App instalado: a tela já termina acima da tab bar — só a folga normal.
-  const bottomOffset = recuoFlutuante({ plataforma: Platform.OS, isMobile, folga: 16 });
+  // App instalado: a tela já termina acima da tab bar — a barra fica colada
+  // nela (tour v7: com folga de 16 a lista aparecia por baixo, entre as duas).
+  const bottomOffset = recuoBarraFixa({ plataforma: Platform.OS, isMobile, folga: 16 });
   const [produtos, setProdutos] = useState([]);
   const [quantidades, setQuantidades] = useState({});
   const [lista, setLista] = useState(null);
@@ -652,7 +653,7 @@ export default function ListaComprasScreen({ navigation }) {
                             <TextInput
                               style={isDesktop ? styles.qtyInputSm : styles.qtyInput}
                               value={quantidades[p.id] || '0'}
-                              onChangeText={v => setQtd(p.id, v.replace(/[^0-9]/g, ''))}
+                              onChangeText={v => setQtd(p.id, quantidadeDigitada(v))}
                               keyboardType="numeric"
                               {...selecionarTudoAoFocarProps(Platform.OS)}
                               accessibilityLabel={`Unidades de ${p.nome}`}
