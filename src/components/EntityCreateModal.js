@@ -21,13 +21,15 @@
  *   defaultCategoriaId: number | null
  */
 
-import React, { useEffect, useLayoutEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, Platform, Switch, Alert, ActivityIndicator, Keyboard } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
 import Icon from './Icon';
+import { paraOndeVaiPreco } from '../utils/paraOndeVaiPreco';
+import UndoToast from './UndoToast';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import PreciDica from './preci/PreciDica';
 import { falaFormProduto, falaFormReceitaBase } from './preci/formularios';
@@ -188,11 +190,34 @@ export default function EntityCreateModal({
   // R1 — pedido de permissão de push em "earned moment" (após 1º produto salvo).
   const { convidarDepois } = usePushPermissions();
   const isEditing = !!editId;
+  // Tour desktop v6 (019): "Novo produto" abria já rolado (herdava a rolagem
+  // do modal anterior, quando reaberto durante a animação de saída). Sempre
+  // abre no topo. (Não reage ao editId: o produto novo ganha id ao salvar e a
+  // tela não deve pular para o topo nessa hora.)
+  const corpoRef = useRef(null);
+  useEffect(() => {
+    setTrocaPreco(null);
+    if (!visible) return undefined;
+    const topo = () => { try { corpoRef.current?.scrollTo?.({ y: 0, animated: false }); } catch (_) { /* sem rolagem */ } };
+    topo();
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(topo) : null;
+    const t = setTimeout(topo, 60);
+    return () => { if (raf != null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [visible, mode]);
+  // Tour desktop v6 (014): no computador, ao rolar o formulário a metade da
+  // direita (Adicionar) ficava vazia. Ela acompanha a rolagem (sticky) com a
+  // altura do corpo, rolando por dentro quando a lista é longa.
+  const [alturaCorpo, setAlturaCorpo] = useState(0);
 
   // Form state
   const [nome, setNome] = useState('');
   const [categoriaId, setCategoriaId] = useState(defaultCategoriaId);
   const [precoVenda, setPrecoVenda] = useState('');
+  // Tour desktop v6 (015): "Usar sugerido" trocava o preço calado. Agora um
+  // aviso curto "Preço trocado para R$ X" com Desfazer (volta o valor anterior).
+  const [trocaPreco, setTrocaPreco] = useState(null);
+  // Estável: o UndoToast reinicia o tempo quando onTimeout muda.
+  const fimTrocaPreco = useCallback(() => setTrocaPreco(null), []);
   // margem_lucro_produto do produto em edição (só leitura aqui; o campo fica
   // na ficha completa). 0/vazio = margem do Financeiro (utils/margemMeta.js).
   const [margemProdutoSalva, setMargemProdutoSalva] = useState(null);
@@ -1439,31 +1464,57 @@ export default function EntityCreateModal({
                 {/* Rodada 5 (E09): resumo como lista simples, lido num olhar:
                     Ingredientes / Contas do mês / Taxas / Perdas / Lucro = Preço.
                     Sem "sobra líquida", "lucro bruto" nem "margem". */}
-                {pricingPronto && precoEfetivo > 0 ? (
-                  <View style={styles.analiseBox}>
-                    {[
-                      { k: 'ing', rotulo: custoEmbalagens > 0 ? 'Ingredientes e embalagem' : 'Ingredientes', valor: cmvUnitario },
-                      { k: 'fix', rotulo: 'Contas do mês e seu salário', valor: despFixasValor },
-                      { k: 'var', rotulo: 'Taxas', valor: despVarValor },
-                      { k: 'per', rotulo: 'Perdas', valor: perdasValor },
-                    ].filter((l) => l.k === 'ing' || l.valor > 0).map((l) => (
-                      <View key={l.k} style={styles.analiseLinha}>
-                        <Text style={styles.analiseLabel}>{l.rotulo}</Text>
-                        <Text style={styles.analiseValor}>{formatCurrency(l.valor)}</Text>
-                      </View>
-                    ))}
-                    <View style={styles.analiseLinha}>
-                      <Text style={styles.analiseLabel}>{lucroLiquido >= 0 ? 'Lucro' : 'Prejuízo'}</Text>
-                      <Text style={[styles.analiseValor, { color: lucroLiquido >= 0 ? colors.success : colors.error, fontWeight: '700' }]}>
-                        {formatCurrency(Math.abs(lucroLiquido))}
-                      </Text>
+                {pricingPronto && precoEfetivo > 0 ? (() => {
+                  // Tour desktop v6 (014): com prejuízo, o prejuízo não é mais
+                  // uma fatia do preço. As partes somam o custo e, à parte,
+                  // quanto o preço não cobre (src/utils/paraOndeVaiPreco.js).
+                  const conta = paraOndeVaiPreco({
+                    ingredientes: cmvUnitario, contas: despFixasValor, taxas: despVarValor,
+                    perdas: perdasValor, lucro: lucroLiquido, preco: precoEfetivo, temEmbalagem: custoEmbalagens > 0,
+                  });
+                  const rotuloPreco = `Preço${usandoSugerido ? ' sugerido' : ''}`;
+                  return (
+                    <View style={styles.analiseBox}>
+                      {conta.partes.map((l) => (
+                        <View key={l.k} style={styles.analiseLinha}>
+                          <Text style={styles.analiseLabel}>{l.rotulo}</Text>
+                          <Text style={styles.analiseValor}>{formatCurrency(l.valor)}</Text>
+                        </View>
+                      ))}
+                      {conta.prejuizo ? (
+                        <>
+                          <View style={[styles.analiseLinha, styles.analiseLinhaTotal]}>
+                            <Text style={[styles.analiseLabel, styles.analiseLabelTotal]}>= Custo de cada venda</Text>
+                            <Text style={[styles.analiseValor, { color: colors.text, fontWeight: '700' }]}>{formatCurrency(conta.custoTotal)}</Text>
+                          </View>
+                          <View style={styles.analiseLinha}>
+                            <Text style={styles.analiseLabel}>{rotuloPreco}</Text>
+                            <Text style={styles.analiseValor}>{formatCurrency(conta.preco)}</Text>
+                          </View>
+                          <Text
+                            style={[styles.analiseLabel, { color: colors.error, fontWeight: '700', marginTop: 4 }]}
+                            accessibilityLabel={`O preço de ${formatCurrency(conta.preco)} não cobre o custo: faltam ${formatCurrency(conta.falta)} em cada venda`}
+                          >
+                            {`O preço de ${formatCurrency(conta.preco)} não cobre: faltam ${formatCurrency(conta.falta)} em cada venda`}
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <View style={styles.analiseLinha}>
+                            <Text style={styles.analiseLabel}>Lucro</Text>
+                            <Text style={[styles.analiseValor, { color: colors.success, fontWeight: '700' }]}>
+                              {formatCurrency(conta.lucro)}
+                            </Text>
+                          </View>
+                          <View style={[styles.analiseLinha, styles.analiseLinhaTotal]}>
+                            <Text style={[styles.analiseLabel, styles.analiseLabelTotal]}>= {rotuloPreco}</Text>
+                            <Text style={[styles.analiseValor, { color: colors.text, fontWeight: '700' }]}>{formatCurrency(conta.preco)}</Text>
+                          </View>
+                        </>
+                      )}
                     </View>
-                    <View style={[styles.analiseLinha, styles.analiseLinhaTotal]}>
-                      <Text style={[styles.analiseLabel, styles.analiseLabelTotal]}>= Preço{usandoSugerido ? ' sugerido' : ''}</Text>
-                      <Text style={[styles.analiseValor, { color: colors.text, fontWeight: '700' }]}>{formatCurrency(precoEfetivo)}</Text>
-                    </View>
-                  </View>
-                ) : (
+                  );
+                })() : (
                   <View style={styles.analiseBox}>
                     <View style={styles.analiseLinha}>
                       <Text style={styles.analiseLabel}>Custo {tipoVenda === 'unidade' ? 'de cada unidade' : `do ${tipoVenda === 'kg' ? 'kg' : 'litro'}`}</Text>
@@ -2427,6 +2478,8 @@ export default function EntityCreateModal({
               touchpads Windows o gesto de dois dedos só funciona quando o browser
               registra que existe scrollbar visível. */}
           <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
+            ref={corpoRef}
+            onLayout={isDesktop && Platform.OS === 'web' ? (e) => setAlturaCorpo(e?.nativeEvent?.layout?.height || 0) : undefined}
             style={styles.body}
             contentContainerStyle={[
               { paddingBottom: spacing.md },
@@ -2577,7 +2630,10 @@ export default function EntityCreateModal({
                       do sugerido" já conta). Só aparece para subir até o sugerido. */}
                   {precoSugerido > 0 && precoSugerido - precoVendaNum > 0.005 && (
                     <TouchableOpacity
-                      onPress={() => setPrecoVenda(precoSugerido.toFixed(2).replace('.', ','))}
+                      onPress={() => {
+                        setTrocaPreco({ anterior: precoVenda, novo: precoSugerido, n: Date.now() });
+                        setPrecoVenda(precoSugerido.toFixed(2).replace('.', ','));
+                      }}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-end', paddingVertical: 4 }}
                       accessibilityRole="button"
                       accessibilityLabel={`Usar o preço sugerido de ${formatCurrency(precoSugerido)}`}
@@ -2648,7 +2704,9 @@ export default function EntityCreateModal({
             </View>
 
             {/* Coluna direita — Picker */}
-            <View style={isDesktop ? styles.colRight : null}>
+            <View style={isDesktop ? [styles.colRight, Platform.OS === 'web' && alturaCorpo > 0 && {
+              position: 'sticky', top: 0, maxHeight: Math.max(240, alturaCorpo - spacing.sm), overflowY: 'auto',
+            }] : null}>
               <Text style={styles.subtitle}>Adicionar</Text>
               {/* Sessão 28.32: botões pra CADASTRAR novo item (insumo, preparo, embalagem)
                   diretamente daqui. Antes user só podia escolher itens já cadastrados;
@@ -2853,6 +2911,16 @@ export default function EntityCreateModal({
             </TouchableOpacity>
           </View>
           )}
+          <UndoToast
+            key={trocaPreco?.n || 0}
+            visible={!!trocaPreco && visible}
+            icon="zap"
+            message={trocaPreco ? `Preço trocado para ${formatCurrency(trocaPreco.novo)}` : ''}
+            onUndo={() => { if (trocaPreco) setPrecoVenda(trocaPreco.anterior); setTrocaPreco(null); }}
+            onTimeout={fimTrocaPreco}
+            durationMs={5000}
+            style={styles.trocaPrecoToast}
+          />
         </TouchableOpacity>
       </TouchableOpacity>
 

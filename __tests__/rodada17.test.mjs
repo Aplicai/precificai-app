@@ -153,7 +153,7 @@ test('#4 os 6 campos de várias linhas usam o ajuste sem quebra', () => {
   assert.match(cn, /const ajuste = rest\.multiline && rest\.numberOfLines === 1 \? estiloQtdSemQuebra\(campo\.value, rest\.style\) : null;/);
   const pf = src('src/screens/ProdutoFormScreen.js');
   assert.equal((pf.match(/\{\.\.\.PROPS_ARRASTE_ROLA_PAGINA\}/g) || []).length, 3, '3 CampoNumero (ajuste automático)');
-  assert.match(pf, /colQtd: \{ width: 56, flex: 0 \}/);
+  assert.match(pf, /colQtd: \{ width: 56, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' \}/);
   const ecm = src('src/components/EntityCreateModal.js');
   assert.equal((ecm.match(/\{\.\.\.PROPS_ARRASTE_ROLA_PAGINA\}/g) || []).length, 3);
   assert.equal((ecm.match(/estiloQtdSemQuebra\(/g) || []).length, 3);

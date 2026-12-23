@@ -15,11 +15,12 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import usePlan from '../hooks/usePlan';
+import { recuoDaCalha } from '../components/web/BotoesRolagem';
 
 import RelatorioSimplesScreen from './RelatorioSimplesScreen';
 import RelatorioInsumosScreen from './RelatorioInsumosScreen';
@@ -37,6 +38,11 @@ export default function RelatoriosHubScreen({ navigation }) {
   const { hasFeature } = usePlan();
   const initialTab = route?.params?.aba === 'insumos' ? 'insumos' : 'geral';
   const [activeTab, setActiveTab] = useState(initialTab);
+  // Tour desktop v6 (052): no computador a lista dos relatórios tem a calha das
+  // setas + o sulco da barra à direita (sempre reservados, sem pulo). As abas,
+  // fora da lista, ganham o mesmo recuo para ficarem alinhadas ao conteúdo.
+  const { width } = useWindowDimensions();
+  const recuo = recuoDaCalha(width);
 
   // Permite que outras telas naveguem pra cá com `aba: 'insumos'` e a tab certa abra.
   useEffect(() => {
@@ -56,7 +62,7 @@ export default function RelatoriosHubScreen({ navigation }) {
 
         {/* Tabs — tour desktop v6 (#012): mesma largura do conteúdo dos
             relatórios (960 com 24 de margem), antes eram mais largas. */}
-        <View style={styles.tabsFaixa}>
+        <View style={[styles.tabsFaixa, recuo > 0 && { paddingRight: layout.screenX + recuo }]}>
         <View style={styles.tabsRow}>
           {TABS.map(tab => {
             const isActive = activeTab === tab.key;

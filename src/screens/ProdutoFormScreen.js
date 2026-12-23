@@ -2025,6 +2025,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
               </View>
             </View>
           )}
+          {/* Tour desktop v6 (008): produto sem embalagem e o app não avisava.
+              A página já tem a Precí no topo (uma por tela): aqui é só um
+              lembrete em texto, sem bloquear quem vende sem embalagem. */}
+          {produtoEmbalagens.length === 0 && (ingredientes.length > 0 || produtoPreparos.length > 0) && !somenteLeitura ? (
+            <View style={styles.semEmbalagemNota} accessibilityRole="text">
+              <Icon name="info" size={13} color={colors.textSecondary} />
+              <Text style={styles.semEmbalagemTexto}>
+                Sem embalagem? Se você vende embalado (pote, caixinha, saquinho), inclua a embalagem para ela entrar no custo.
+              </Text>
+            </View>
+          ) : null}
 
           {/* Autocomplete search to add */}
           <View style={styles.searchAddInput}>
@@ -2923,13 +2934,18 @@ const styles = StyleSheet.create({
   // flex 2/1/0,8/1,2 o nome ficava estreito e quebrava ("Leite / condensado").
   colNome: { flex: 1, minWidth: 0, paddingRight: 4 },
   // Tour 16 (rodada 17): 46 → 56 (a largura do próprio campo): "0,395" cabe numa linha com fonte grande.
-  colQtd: { width: 56, flex: 0 },
+  // Tour desktop v6 (008): `flex: 0` vira `flex: 0 1 0%` no navegador e a
+  // largura era ignorada: Qtd/Un/Custo ficavam com 0 px (sem unidade, sem custo,
+  // sem cabeçalho). Largura fixa de verdade: sem crescer, sem encolher, base auto.
+  colQtd: { width: 56, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   // Tour 17 (rodada 18): com fonte grande "Un" quebrava ("U/n"), "kg" vazava
   // até o custo ("kgR$ 6,49") e "R$ 444,42" ia para 2 linhas. Células de uma
   // linha (CELULA_UMA_LINHA: a fonte diminui para caber), Un mais larga e
   // respiro antes do custo.
-  colUn: { width: 28, flex: 0 },
-  colCusto: { width: 92, flex: 0, marginLeft: 2 },
+  semEmbalagemNota: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: spacing.sm },
+  semEmbalagemTexto: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  colUn: { width: 28, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  colCusto: { width: 92, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginLeft: 2 },
   custoTexto: { flexShrink: 1, textAlign: 'right' },
   custoCelula: { flex: 1.2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   // Rodada 19: gap entre rótulo e valor ("Total dos ingredientesR$ 453,75"

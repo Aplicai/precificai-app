@@ -77,6 +77,8 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   colLeft: { flex: 1, minWidth: 0 },
+  // Aviso "Preço trocado para R$ X" acima do rodapé (Excluir/Cancelar/Salvar).
+  trocaPrecoToast: { bottom: 84 },
   colRight: { flex: 1, minWidth: 0 },
 
   // Rodada 5: mesmo rótulo do InputField (13/600) para alinhar campos lado a lado.

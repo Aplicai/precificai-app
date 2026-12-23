@@ -704,6 +704,16 @@ export default function EntradaScreen({ navigation, route }) {
   const [msg, setMsg] = useState(null);
   // Cardápio no passo 'pedido': { etapa: 'escolher'|'lendo'|'lista'|'salvos', itens, marcados: { [id]: true }, produtos }.
   const [cardapio, setCardapio] = useState(null);
+  // Tour desktop v6 (025): com o cardápio aberto, o cabeçalho (e a aba do
+  // navegador) dizia "Novo produto". O título acompanha o que está na tela.
+  const cardapioNaTela = !!cardapio;
+  useEffect(() => {
+    if (!pedidoProximo) return;
+    // Pediu o cardápio e ele ainda vai abrir (carregando): já é "Importar cardápio".
+    const esperado = cardapioNaTela || (abrirCardapioParam && !autoRef.current);
+    if (route?.params?.cardapioAberto === esperado) return;
+    try { navigation?.setParams?.({ cardapioAberto: esperado }); } catch (_) { /* fora de um navegador */ }
+  }, [cardapioNaTela, pedidoProximo, route?.params?.cardapioAberto]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fonteCardapio, setFonteCardapio] = useState(false); // janela câmera / galeria / arquivo
   const leituraRef = useRef(0);
   // C04: erro da leitura do cardápio no topo, com "Tentar de novo" (mesmo arquivo).

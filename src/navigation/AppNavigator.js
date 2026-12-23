@@ -111,9 +111,17 @@ const PrecoRapidoScreen = lazyScreen(() => import('../screens/PrecoRapidoScreen'
 const TabelaPrecosScreen = comCascaDesktop(lazyScreen(() => import('../screens/TabelaPrecosScreen'), { semCabecalho: true }), () => 'Tabela de preços');
 const PrimeiroPrecoScreen = lazyScreen(() => import('../screens/PrimeiroPrecoScreen'), { semCabecalho: true });
 const MontarReceitaScreen = comCascaDesktop(lazyScreen(() => import('../screens/MontarReceitaScreen'), { semCabecalho: true }), () => 'Montar a receita');
+// Tour desktop v6 (025): "Importar cardápio" enquanto o cardápio está aberto
+// (a tela avisa por params.cardapioAberto; o pedido inicial vem em abrirCardapio).
+function tituloDaEntrada(route) {
+  const p = route?.params || {};
+  if (p.modo !== 'proximo') return 'Seu primeiro preço';
+  const cardapio = p.cardapioAberto != null ? p.cardapioAberto : !!p.abrirCardapio;
+  return cardapio ? 'Importar cardápio' : 'Novo produto';
+}
 const EntradaScreen = comCascaDesktop(
   lazyScreen(() => import('../screens/onboarding/EntradaScreen'), { semCabecalho: true }),
-  (route) => (route?.params?.modo === 'proximo' ? 'Novo produto' : 'Seu primeiro preço'),
+  (route) => tituloDaEntrada(route),
 );
 // Tour desktop v6 (033, 048, 052, 109, 112): a aba do navegador dizia "Editar
 // ingrediente" num cadastro novo, "Seu primeiro preço" no Novo produto e
@@ -123,7 +131,7 @@ const EntradaScreen = comCascaDesktop(
 const ROTAS_COM_TITULO_DA_TELA = new Set(['MateriaPrimaForm', 'MateriasPrimasForm', 'EmbalagemForm', 'PreparoForm']);
 function tituloDaAbaDoNavegador(options, route) {
   const nome = route?.name;
-  if (nome === 'Entrada') return route?.params?.modo === 'proximo' ? 'Novo produto' : 'Seu primeiro preço';
+  if (nome === 'Entrada') return tituloDaEntrada(route);
   if (nome && ROTAS_COM_TITULO_DA_TELA.has(nome) && options?.title) return options.title;
   const pedida = route?.params?.screen;
   if (nome === 'Mais' && pedida && ROUTE_TITLES[pedida]) return ROUTE_TITLES[pedida];

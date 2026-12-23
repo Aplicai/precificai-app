@@ -96,8 +96,9 @@ test('#5 células Un/Custo numa linha, com espaço entre a unidade e o custo', (
   assert.match(t, /\{\.\.\.CELULA_UMA_LINHA\}>\{unidade\}<\/Text>/);
   assert.match(t, /\{\.\.\.CUSTO_UMA_LINHA\}>\{formatCurrency\(custoIng\(ing\)\)\}<\/Text>/); // rodada 19: custo encolhe até 85%
   assert.match(t, /\{\.\.\.CUSTO_UMA_LINHA\}>\{formatCurrency\(custoPreparo\(pp\)\)\}<\/Text>/);
-  assert.match(t, /colUn: \{ width: 28, flex: 0 \}/);
-  assert.match(t, /colCusto: \{ width: 92, flex: 0, marginLeft: 2 \}/); // rodada 19: 80 → 92
+  // Tour desktop v6 (008): `flex: 0` virava `0 1 0%` no navegador (coluna com 0 px).
+  assert.match(t, /colUn: \{ width: 28, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' \}/);
+  assert.match(t, /colCusto: \{ width: 92, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginLeft: 2 \}/); // rodada 19: 80 → 92
 });
 
 // ---------- #6: lucro da porção com uma fonte só ----------

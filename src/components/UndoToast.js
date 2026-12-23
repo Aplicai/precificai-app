@@ -19,6 +19,8 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
  *  - onDismiss?: () => void — chamado quando usuário fecha manualmente sem desfazer
  *  - durationMs?: number  (default: 5000)
  *  - actionLabel?: string  (default: 'Desfazer')
+ *  - icon?: string  (default: 'trash-2'; ex.: 'zap' para "Preço trocado")
+ *  - style?: estilo extra do contêiner (ex.: `bottom` acima do rodapé de um modal)
  *
  * Uso:
  *   const [pending, setPending] = useState(null);
@@ -38,6 +40,8 @@ export default function UndoToast({
   onDismiss,
   durationMs = 5000,
   actionLabel = 'Desfazer',
+  icon = 'trash-2',
+  style,
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(20)).current;
@@ -84,11 +88,12 @@ export default function UndoToast({
       pointerEvents="box-none"
       style={[
         styles.wrap,
+        style,
         { opacity, transform: [{ translateY }] },
       ]}
     >
       <View style={styles.toast}>
-        <Icon name="trash-2" size={16} color="#fff" style={{ marginRight: spacing.sm }} />
+        <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />
         <Text style={styles.message} numberOfLines={3}>{message}</Text>
         <TouchableOpacity onPress={onUndo} style={styles.undoBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
           <Text style={styles.undoText}>{actionLabel}</Text>

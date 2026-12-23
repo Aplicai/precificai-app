@@ -114,12 +114,13 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
           {/* Espelhada: olha para o balão. Decorativa (o balão é o que se lê). */}
           <PreciReacao
             mostrar={aparece}
+            recolher={isDesktop ? 10 : 8}
             tamanho={tamanhoPreci(56, isDesktop, 'faixa')}
             espelhar
             reacao={reacaoDe(reacao || (dica.chave.startsWith('lembrete.') ? 'lembrete' : (generica && daVez?.reacao) || 'dica'))}
           />
         </PreciSegura>
-        <PreciBalao texto={texto} compacto grande={isDesktop} botao={botao} onMinimizar={() => definir(tela, true)} style={s.balao} />
+        <PreciBalao texto={texto} compacto grande={isDesktop} botao={botao} rabo={aparece ? 'esquerda' : 'nenhum'} onMinimizar={() => definir(tela, true)} style={s.balao} />
       </View>
     </View>
   );

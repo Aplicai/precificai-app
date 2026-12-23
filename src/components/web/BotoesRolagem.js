@@ -33,6 +33,30 @@ const BOTAO_DESKTOP = 34;
 const MARGEM_DESKTOP = 10;
 export const CALHA_DESKTOP = BOTAO_DESKTOP + MARGEM_DESKTOP + 8;
 
+/**
+ * Largura do sulco da barra de rolagem do navegador (0 com barras sobrepostas
+ * do macOS, ~10–17 px no Windows). Para alinhar o que fica FORA da lista
+ * (abas do Relatórios) com o conteúdo de dentro, que perde a calha + o sulco.
+ */
+let barraCache = null;
+export function larguraBarraRolagem() {
+  if (!NO_WEB || typeof document === 'undefined' || !document.body) return 0;
+  if (barraCache != null) return barraCache;
+  try {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll;';
+    document.body.appendChild(d);
+    barraCache = Math.max(0, d.offsetWidth - d.clientWidth);
+    document.body.removeChild(d);
+  } catch (_) { barraCache = 0; }
+  return barraCache;
+}
+
+/** Recuo à direita que a lista com calha ganha no computador (calha + sulco). */
+export function recuoDaCalha(width) {
+  return NO_WEB && width >= DESKTOP_MIN ? CALHA_DESKTOP + larguraBarraRolagem() : 0;
+}
+
 function noScrollavel(lista) {
   if (!lista) return null;
   try {
@@ -60,16 +84,29 @@ export function useRolagemWeb(refExterno) {
   // 089, 099): ligar a calha (e a barra de rolagem) só quando a lista passava
   // da tela fazia o conteúdo pular ~25 px para a esquerda ao abrir uma seção.
   // No computador a calha e o sulco da barra ficam SEMPRE reservados.
-  useEffect(() => {
-    if (!NO_WEB) return undefined;
+  // Tour desktop v6 (052): telas que mostram "carregando" antes da lista
+  // (Relatórios) montam o ScrollView depois do efeito: a calha só entrava
+  // quando a lista passava da tela e o conteúdo pulava ~25 px. Agora ela é
+  // aplicada também no onLayout da lista (idempotente).
+  const desktopRef = useRef(desktop);
+  desktopRef.current = desktop;
+  const aplicarCalha = useCallback(() => {
+    if (!NO_WEB) return null;
     const no = noScrollavel(ref.current);
-    if (!no || !no.style) return undefined;
-    no.style.paddingRight = desktop ? `${CALHA_DESKTOP}px` : '';
-    no.style.boxSizing = desktop ? 'border-box' : '';
-    no.style.scrollbarGutter = desktop ? 'stable' : '';
+    if (!no || !no.style) return null;
+    const d = desktopRef.current;
+    const pr = d ? `${CALHA_DESKTOP}px` : '';
+    if (no.style.paddingRight !== pr) no.style.paddingRight = pr;
+    if (no.style.boxSizing !== (d ? 'border-box' : '')) no.style.boxSizing = d ? 'border-box' : '';
+    if (no.style.scrollbarGutter !== (d ? 'stable' : '')) no.style.scrollbarGutter = d ? 'stable' : '';
+    return no;
+  }, [ref]);
+  useEffect(() => {
+    const no = aplicarCalha();
+    if (!no) return undefined;
     return () => { try { no.style.paddingRight = ''; no.style.scrollbarGutter = ''; } catch (_) { /* desmontou */ } };
     // transborda: reaplica quando a lista aparece depois (carregando → lista).
-  }, [ref, desktop, estado.transborda]);
+  }, [aplicarCalha, desktop, estado.transborda]);
 
   const atualizar = useCallback(() => {
     const novo = estadoRolagem(medidas.current);
@@ -82,6 +119,7 @@ export function useRolagemWeb(refExterno) {
       ...extra,
       scrollEventThrottle: extra.scrollEventThrottle || 32,
       onLayout: (e) => {
+        aplicarCalha();
         medidas.current.altura = e?.nativeEvent?.layout?.height || 0;
         atualizar();
         extra.onLayout?.(e);
@@ -100,7 +138,7 @@ export function useRolagemWeb(refExterno) {
         extra.onScroll?.(e);
       },
     };
-  }, [atualizar]);
+  }, [atualizar, aplicarCalha]);
 
   const rolar = useCallback((direcao) => {
     const y = proximoOffset({ ...medidas.current, direcao });

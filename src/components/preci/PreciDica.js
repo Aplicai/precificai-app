@@ -54,8 +54,10 @@ export default function PreciDica({ texto, reacao = 'dica', titulo, layout = 'la
   }
   return (
     <View style={[s.linha, isDesktop && s.linhaDesktop, longo && s.linhaLonga, style]}>
-      <PreciReacao reacao={k} mostrar={aparece} tamanho={longo && isDesktop ? Math.max(tamanhoPreci(tamanho || 56, true, 'dica'), PRECI_DICA_LONGA) : tamanhoPreci(tamanho || 56, isDesktop, 'dica')} fundoEscuro={fundoEscuro} espelhar />
-      <PreciBalao texto={texto} titulo={titulo} botao={botao} tom={tom} compacto grande={isDesktop} style={s.balao} />
+      {/* Escondida (diálogo com Precí por cima): recolhe a largura e o balão
+          ocupa a linha, sem vão à esquerda (tour desktop v6: 016, 033, 041). */}
+      <PreciReacao reacao={k} mostrar={aparece} recolher={isDesktop ? 10 : 6} tamanho={longo && isDesktop ? Math.max(tamanhoPreci(tamanho || 56, true, 'dica'), PRECI_DICA_LONGA) : tamanhoPreci(tamanho || 56, isDesktop, 'dica')} fundoEscuro={fundoEscuro} espelhar />
+      <PreciBalao texto={texto} titulo={titulo} botao={botao} tom={tom} compacto grande={isDesktop} rabo={aparece ? 'esquerda' : 'nenhum'} style={s.balao} />
     </View>
   );
 }

@@ -755,8 +755,9 @@ export default function ExportPDFScreen({ navigation }) {
               <>
                 <Icon name="printer" size={18} color="#fff" />
                 <Text style={styles.exportBtnText}>
+                  {/* Tour desktop v6 (056): desabilitado sem dizer por quê. */}
                   {selectedCount === 0
-                    ? 'Exportar PDF'
+                    ? `Marque ${activeTab === 'produtos' ? 'um produto' : 'uma receita base'} para exportar`
                     : `Exportar PDF (${selectedCount} ${activeTab === 'produtos' ? (selectedCount === 1 ? 'produto' : 'produtos') : (selectedCount === 1 ? 'receita base' : 'receitas base')})`}
                 </Text>
               </>

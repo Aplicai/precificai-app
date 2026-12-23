@@ -539,3 +539,13 @@ test('posicaoDaParada: "Etapa 2, seus ingredientes · faltam 2 paradas"', () => 
   assert.equal(T.posicaoDaParada(zero).texto, 'O começo de tudo');
   assert.equal(T.posicaoDaParada(null), null);
 });
+
+test('tour desktop v6 (004): etapa de uma parada só, feita, diz "1 de 1 parada" (não "Feito")', () => {
+  const t = montar(retratoCompleto(), jornadaCompleta());
+  const feitasDeUma = t.etapas.filter((e) => e.n !== 0 && e.estado === 'done' && e.total === 1);
+  assert.ok(feitasDeUma.length > 0, 'espera ao menos uma etapa de uma parada feita');
+  for (const e of feitasDeUma) assert.equal(e.resumo, '1 de 1 parada');
+  for (const e of t.etapas.filter((x) => x.n !== 0 && x.estado === 'done' && x.total > 1 && !/^Todo mês/.test(x.resumo))) {
+    assert.equal(e.resumo, `${e.total} de ${e.total} paradas`);
+  }
+});

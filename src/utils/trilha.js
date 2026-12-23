@@ -538,7 +538,8 @@ export function montarTrilha({ retrato, jornada, hoje = new Date() } = {}) {
     let resumo;
     if (e.n === 0 && estado === 'done') resumo = av.primeiro_preco.resumo || 'Feito';
     else if (e.n === 6 && ciclo) resumo = `Todo mês · ${feitas} de ${total}`;
-    else if (estado === 'done') resumo = total === 1 ? 'Feito' : `${total} de ${total} paradas`;
+    // Tour desktop v6 (004): "Feito" destoava das outras ("4 de 4 paradas").
+    else if (estado === 'done') resumo = `${total} de ${total} ${total === 1 ? 'parada' : 'paradas'}`;
     else if (estado === 'cur' || estado === 'andamento') resumo = `${feitas} de ${total} ${total === 1 ? 'parada' : 'paradas'}`;
     else resumo = e.comeca;
     return { n: e.n, key: e.key, titulo: e.titulo, oQue: e.oQue, estado, feitas, total, resumo, paradas };
