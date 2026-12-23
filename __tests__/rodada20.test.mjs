@@ -248,8 +248,9 @@ test('#9 Financeiro vazio, Ingredientes e Editar receita base leem em paralelo',
   assert.match(e, /const \[rows, ingsRaw, embsRaw, subsRaw\] = await Promise\.all\(\[/);
   assert.match(e, /const \[rows, ingsRaw, prepsRaw, embsRaw\] = await Promise\.all\(\[/);
   assert.match(e, /const \[materias, preparosGravados, embalagens, catsLidas\] = await Promise\.all\(\[/);
+  // Tour v6 (Frente A, item 1): PreparoForm só abre o EntityCreateModal (um editor só).
   const p = src('src/screens/PreparoFormScreen.js');
-  assert.match(p, /const \[item, ings, embOk, subsRaw\] = await Promise\.all\(\[/);
+  assert.match(p, /<EntityCreateModal[\s\S]*mode="preparo"/);
 });
 
 test('#10 descartar a lista lida volta ao topo', () => {

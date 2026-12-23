@@ -58,7 +58,7 @@ test('#6 selo (A63): cada passo com o seu nome; vender mais baixa o preço com "
   const e = brigadeiroRef();
   const agora = V2.pilhaDoPreco(e).preco;
   assert.match(H.seloDoPasso('perdas', e, V2.pilhaDoPreco, agora - 0.1).texto, /com as perdas\)$/);
-  assert.match(H.seloDoPasso('maquininha', e, V2.pilhaDoPreco, agora - 0.1).texto, /com a taxa da maquininha\)$/);
+  assert.match(H.seloDoPasso('maquininha', e, V2.pilhaDoPreco, agora - 0.1).texto, /com as taxas de pagamento\)$/);
   assert.match(H.seloDoPasso('pagamento', e, V2.pilhaDoPreco, agora - 0.1).texto, /com a forma de pagamento\)$/);
   const mais = H.seloDoPasso('faturamento', e, V2.pilhaDoPreco, agora + 0.3);
   assert.equal(mais.sinal, -1);

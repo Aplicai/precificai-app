@@ -1112,8 +1112,9 @@ export default function HomeScreen({ navigation, route }) {
         { label: 'Relatórios', a11y: 'Relatórios', icon: 'bar-chart-2', onPress: () => abrirFerramenta('Relatorios') },
       ]).map((a) => (
         <TouchableOpacity key={a.label} style={simplesStyles.atalho} onPress={a.onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={a.a11y}>
-          <View style={[simplesStyles.atalhoCirculo, a.fundo ? { backgroundColor: a.fundo } : null]}>
-            <Icon name={a.icon} size={20} color={a.cor || colors.primary} duotone={!a.fundo} />
+          {/* Tour v6 (B1): no computador o ícone de 20 px sumia no círculo claro. */}
+          <View style={[simplesStyles.atalhoCirculo, isDesktop && simplesStyles.atalhoCirculoDesktop, a.fundo ? { backgroundColor: a.fundo } : null]}>
+            <Icon name={a.icon} size={isDesktop ? 28 : 20} color={a.cor || colors.primary} duotone={!a.fundo} />
           </View>
           {/* Tour 9 (L09): sem encolher — com fonte grande quebra em 2 linhas,
               no mesmo tamanho dos vizinhos (largura igual: flex 1). Teto de
@@ -1569,6 +1570,7 @@ const simplesStyles = StyleSheet.create({
   atalhos: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10 },
   atalho: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
   atalhoCirculo: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  atalhoCirculoDesktop: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primaryPale + '33' },
   atalhoTexto: { fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 2 },
   secao: { marginBottom: 12 },
   secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, paddingBottom: 6 },

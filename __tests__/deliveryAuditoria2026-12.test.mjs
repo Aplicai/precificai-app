@@ -150,7 +150,8 @@ test('Hub: não sobrou conta antiga (calcResultadoDelivery / sugerirPrecoDeliver
   assert.ok(!/calcResultadoDelivery\(|sugerirPrecoDelivery\(/.test(hub));
   assert.ok(!/\|\|\s*30\b/.test(hub), 'margem 30% escondida');
   assert.ok(!/margemDesejada/.test(hub));
-  assert.match(hub, /calcPrecoMesmoLucroDoBalcao\(\{/);
+  // Tour v6 (item 10): dicaPrecoNaPlataforma chama calcPrecoMesmoLucroDoBalcao (e o mínimo no prejuízo).
+  assert.match(hub, /(calcPrecoMesmoLucroDoBalcao|dicaPrecoNaPlataforma)\(\{/);
 });
 
 test('Preços do Delivery: "Sugerido" usa a conta única com o custo do balcão no lucro do balcão', () => {

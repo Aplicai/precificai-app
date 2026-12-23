@@ -23,6 +23,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useState, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, Platform, Switch, Alert, ActivityIndicator, Keyboard } from 'react-native';
+import { refTituloWeb } from '../utils/tituloWeb';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
@@ -72,6 +73,12 @@ import EmbalagemFormScreen from '../screens/EmbalagemFormScreen';
 // Design embalagem-delivery-no-produto (2026-09-09)
 import { custoDelivery, embalagensDeliveryDoProduto, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from './TecladoNoModal';
+import TrocaUnidadeModal from './TrocaUnidadeModal';
+import { fatorTrocaUnidade, converterUsosDoPreparo, contarReceitasDoPreparo, trocaPrecisaAviso, mensagemTrocaFamilia, unidadeCanonica } from '../utils/conversaoUnidadeUso';
+import { composicaoMudou, itensDoSnapshot } from '../utils/composicaoMudou';
+import { inserirVarios } from '../database/inserirVarios';
+import useSegmentoDaConta from '../hooks/useSegmentoDaConta';
+import { exemploDoCadastro } from '../utils/exemplosCadastro';
 
 // Qtd da embalagem de delivery (tour 16, rodada 17: estilo fixo para o ajuste sem quebra de linha).
 const ESTILO_QTD_DELIVERY = {
@@ -235,6 +242,16 @@ export default function EntityCreateModal({
   const [erroNomePrep, setErroNomePrep] = useState(false);
   const rendePrepRef = useRef(null);
   const [unidadeMedidaPrep, setUnidadeMedidaPrep] = useState('g');
+  // Tour v6 (Frente A, item 1): este modal é o ÚNICO editor de receita base
+  // (a tela cheia PreparoForm agora só o abre). Por isso a ficha técnica
+  // (modo de preparo, validade, como guardar) e a troca de unidade com
+  // conversão dos usos vieram para cá.
+  const FICHA_PREP_VAZIA = { modo_preparo: '', observacoes: '', validade_dias: '', temp_congelado: '', tempo_congelado: '', temp_refrigerado: '', tempo_refrigerado: '', temp_ambiente: '', tempo_ambiente: '' };
+  const [fichaPrep, setFichaPrep] = useState(FICHA_PREP_VAZIA);
+  const [fichaPrepAberta, setFichaPrepAberta] = useState(false);
+  const unidadeSalvaPrepRef = useRef(null);
+  const [avisoTrocaPrep, setAvisoTrocaPrep] = useState(null); // { unidade, mensagem }
+  const segmentoConta = useSegmentoDaConta(!!visible);
   // Itens
   const [itens, setItens] = useState([]);
   // Design embalagem-delivery-no-produto (2026-09-09) — seção "Delivery" do produto.
@@ -453,6 +470,7 @@ export default function EntityCreateModal({
         id: it.id,
         quantidade: normStr(it.quantidade).trim(),
       })),
+      fichaPrep: isProduto ? null : Object.keys(FICHA_PREP_VAZIA).map((k) => normStr(fichaPrep[k]).trim()),
       deliveryOn: isProduto ? !!deliveryOn : null,
       embalagensDelivery: isProduto && deliveryOn
         ? (embalagensDelivery || []).map(e => ({ id: e.id, quantidade: normStr(e.quantidade).trim() }))
@@ -473,6 +491,7 @@ export default function EntityCreateModal({
     setRendimentoTotalProd('');
     setRendimentoTotalPrep(''); setErroRendimentoPrep(false); setErroNomePrep(false);
     setUnidadeMedidaPrep('g');
+    setFichaPrep(FICHA_PREP_VAZIA); setFichaPrepAberta(false); unidadeSalvaPrepRef.current = null; setAvisoTrocaPrep(null);
     setItens([]);
     // Default de "Vende no delivery?" é corrigido em loadPickerAndCategorias
     // assim que soubermos se a conta tem alguma plataforma ativa.
@@ -639,7 +658,7 @@ export default function EntityCreateModal({
       }
     }, 0);
     return () => clearTimeout(handle);
-  }, [visible, loading, nome, categoriaId, precoVenda, tipoVenda, rendimentoUnidades, rendimentoTotalProd, rendimentoTotalPrep, unidadeMedidaPrep, itens]);
+  }, [visible, loading, nome, categoriaId, precoVenda, tipoVenda, rendimentoUnidades, rendimentoTotalProd, rendimentoTotalPrep, unidadeMedidaPrep, itens, fichaPrep]);
 
   // Reconciliação de custo dos itens (insumos/preparos) contra allMaterias/allPreparos.
   // Corrige DOIS cenários:
@@ -953,6 +972,16 @@ export default function EntityCreateModal({
         setCategoriaId(p.categoria_id || null);
         setRendimentoTotalPrep(p.rendimento_total != null ? String(p.rendimento_total).replace('.', ',') : '');
         setUnidadeMedidaPrep(shortUnidade(p.unidade_medida, 'preparo'));
+        unidadeSalvaPrepRef.current = p.unidade_medida || 'g';
+        const fichaCarregada = {
+          modo_preparo: p.modo_preparo || '', observacoes: p.observacoes || '',
+          validade_dias: Number(p.validade_dias) > 0 ? String(p.validade_dias) : '',
+          temp_congelado: p.temp_congelado || '', tempo_congelado: p.tempo_congelado || '',
+          temp_refrigerado: p.temp_refrigerado || '', tempo_refrigerado: p.tempo_refrigerado || '',
+          temp_ambiente: p.temp_ambiente || '', tempo_ambiente: p.tempo_ambiente || '',
+        };
+        setFichaPrep(fichaCarregada);
+        setFichaPrepAberta(Object.values(fichaCarregada).some((v) => String(v || '').trim()));
         const ings = rowsOrThrow(ingsRaw);
         // Embalagens/sub-preparos: falha de leitura não derruba a tela, mas
         // mantém o salvar bloqueado (o salvar regrava essas tabelas também).
@@ -1212,6 +1241,59 @@ export default function EntityCreateModal({
   // no desktop é chamado dentro da coluna esquerda; no mobile, é
   // renderizado depois da coluna "Adicionar" pra ordem ficar:
   // form → adicionar → lista de itens → resumo.
+  // Ficha técnica da receita base (recolhida): antes só existia na tela
+  // cheia PreparoForm, que agora apenas abre este modal.
+  const CONSERV_INPUT = {
+    flex: 1, minWidth: 0, height: 36, paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
+    borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.sm, paddingHorizontal: 8,
+    fontSize: 13, fontFamily: fontFamily.regular, color: colors.text, backgroundColor: colors.background,
+  };
+  function renderFichaPrep() {
+    return (
+      <View style={{ marginTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.xs }}>
+        <TouchableOpacity
+          onPress={() => setFichaPrepAberta((v) => !v)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: fichaPrepAberta }}
+          accessibilityLabel="Ficha técnica: modo de preparo, validade e como guardar"
+        >
+          <Icon name="file-text" size={14} color={colors.primary} duotone={false} />
+          <Text style={{ flex: 1, minWidth: 0, color: colors.text, fontFamily: fontFamily.semiBold, fontSize: 14 }} numberOfLines={1}>
+            Ficha técnica <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.regular, fontSize: 12 }}>(preparo, validade, como guardar)</Text>
+          </Text>
+          <Icon name={fichaPrepAberta ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+        {fichaPrepAberta ? (
+          <View>
+            <InputField label="Modo de preparo" value={fichaPrep.modo_preparo} onChangeText={setFicha('modo_preparo')}
+              placeholder="Descreva o passo a passo" multiline numberOfLines={4} style={{ minHeight: 80, textAlignVertical: 'top' }} />
+            <InputField label="Observações" value={fichaPrep.observacoes} onChangeText={setFicha('observacoes')}
+              placeholder="Dicas, variações, alérgenos" multiline numberOfLines={3} style={{ minHeight: 60, textAlignVertical: 'top' }} />
+            <View style={{ width: isMobile ? '100%' : 160 }}>
+              <InputField label="Validade (dias)" value={fichaPrep.validade_dias} onChangeText={setFicha('validade_dias')} keyboardType="numeric" placeholder="Ex: 7" />
+            </View>
+            <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text, marginTop: spacing.xs, marginBottom: 4 }}>Como guardar</Text>
+            {[
+              { key: 'congelado', icon: 'box', label: 'Congelado', tempKey: 'temp_congelado', tempoKey: 'tempo_congelado' },
+              { key: 'refrigerado', icon: 'thermometer', label: 'Na geladeira', tempKey: 'temp_refrigerado', tempoKey: 'tempo_refrigerado' },
+              { key: 'ambiente', icon: 'sun', label: 'Fora da geladeira', tempKey: 'temp_ambiente', tempoKey: 'tempo_ambiente' },
+            ].map((c) => (
+              <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <Icon name={c.icon} size={13} color={colors.textSecondary} />
+                <Text style={{ fontSize: 12, fontFamily: fontFamily.medium, color: colors.text, width: 104 }} numberOfLines={2}>{c.label}</Text>
+                <TextInput style={CONSERV_INPUT} value={fichaPrep[c.tempKey]} onChangeText={setFicha(c.tempKey)}
+                  placeholder="Temperatura" placeholderTextColor={colors.placeholder} accessibilityLabel={`${c.label}: temperatura`} />
+                <TextInput style={CONSERV_INPUT} value={fichaPrep[c.tempoKey]} onChangeText={setFicha(c.tempoKey)}
+                  placeholder="Quanto tempo" placeholderTextColor={colors.placeholder} accessibilityLabel={`${c.label}: quanto tempo dura`} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
   function renderItensEResumoBlock() {
     // Walkthrough 2026-10: na edição, a composição leva alguns segundos pra
     // chegar e o modal mostrava "Ingredientes (0)" + "Sem ingredientes".
@@ -1342,6 +1424,8 @@ export default function EntityCreateModal({
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Editar ${it.nome}`}
+                  accessibilityHint="Abre o cadastro deste item"
+                  ref={refTituloWeb(`Editar ${it.nome}`)}
                   activeOpacity={0.6}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -2033,17 +2117,53 @@ export default function EntityCreateModal({
         // = preparo_ingredientes (rollback aborta). embalagens e subpreparos são
         // opcionais/silenciosas (schema legado): falha nelas NÃO aborta nem dá rollback.
         let oldIngIds = [], oldEmbIds = [], oldSubIds = [];
+        let unidadeMudouPrep = false;
+        // Ficha técnica (antes só na tela cheia PreparoForm).
+        const fp = fichaPrep || {};
+        const validadePrep = (() => { const n = parseDecimalBROrZero(fp.validade_dias); return n > 0 ? Math.round(n) : 0; })();
+        const fichaVals = [fp.modo_preparo || '', fp.observacoes || '', validadePrep,
+          fp.temp_congelado || '', fp.tempo_congelado || '', fp.temp_refrigerado || '', fp.tempo_refrigerado || '', fp.temp_ambiente || '', fp.tempo_ambiente || ''];
+        // Tour v6 (item 2): mesma composição de quando abriu → não regrava as
+        // linhas (cada linha era uma ida à rede no web).
+        const itensAntes = isEditing ? itensDoSnapshot(initialSnapshotRef.current) : null;
+        const regravarComposicao = !isEditing || composicaoMudou(itensAntes, (itens || []).map((it) => ({ tipo: it.tipo, id: it.id, quantidade: it.quantidade })));
         if (isEditing) {
-          await db.runAsync(
-            `UPDATE preparos SET nome=?, categoria_id=?, rendimento_total=?, unidade_medida=?, custo_total=?, custo_por_kg=? WHERE id=?`,
-            [nome.trim(), categoriaId, rend, unidadeMedidaPrep, custoTotal, custoPorKg, editId]
-          );
+          // Troca g↔kg / mL↔L converte as quantidades desta receita base nos
+          // produtos, outras receitas e delivery (mesma regra do PreparoForm).
+          let unidadeAntes = unidadeSalvaPrepRef.current;
+          try {
+            const atual = await db.getFirstAsync('SELECT unidade_medida FROM preparos WHERE id = ?', [editId]);
+            if (atual?.unidade_medida) unidadeAntes = atual.unidade_medida;
+          } catch (_) { /* fica a unidade da carga */ }
+          unidadeMudouPrep = unidadeCanonica(unidadeAntes) !== unidadeCanonica(unidadeMedidaPrep);
+          const fatorUso = fatorTrocaUnidade(unidadeAntes, unidadeMedidaPrep);
+          let conversao = null;
+          if (fatorUso && fatorUso !== 1) conversao = await converterUsosDoPreparo(db, editId, fatorUso);
+          try {
+            await db.runAsync(
+              `UPDATE preparos SET nome=?, categoria_id=?, rendimento_total=?, unidade_medida=?, custo_total=?, custo_por_kg=?,
+               modo_preparo=?, observacoes=?, validade_dias=?, temp_congelado=?, tempo_congelado=?, temp_refrigerado=?, tempo_refrigerado=?, temp_ambiente=?, tempo_ambiente=? WHERE id=?`,
+              [nome.trim(), categoriaId, rend, unidadeMedidaPrep, custoTotal, custoPorKg, ...fichaVals, editId]
+            );
+          } catch (e) {
+            if (conversao) await conversao.reverter();
+            throw e;
+          }
+          unidadeSalvaPrepRef.current = unidadeMedidaPrep;
           savedId = editId;
           // Captura ids das linhas ANTIGAS (NÃO deleta ainda). Erro de leitura
-          // aborta antes dos INSERTs (ver produto acima).
-          oldIngIds = rowsOrThrow(await db.getAllAsync('SELECT id FROM preparo_ingredientes WHERE preparo_id = ?', [editId]));
-          oldEmbIds = rowsOrThrow(await db.getAllAsync('SELECT id FROM preparo_embalagens WHERE preparo_id = ?', [editId]));
-          oldSubIds = rowsOrThrow(await db.getAllAsync('SELECT id FROM preparo_subpreparos WHERE preparo_id = ?', [editId]));
+          // aborta antes dos INSERTs (ver produto acima). As três leituras são
+          // independentes: vão juntas.
+          if (regravarComposicao) {
+            const [ri, re, rs] = await Promise.all([
+              db.getAllAsync('SELECT id FROM preparo_ingredientes WHERE preparo_id = ?', [editId]),
+              db.getAllAsync('SELECT id FROM preparo_embalagens WHERE preparo_id = ?', [editId]),
+              db.getAllAsync('SELECT id FROM preparo_subpreparos WHERE preparo_id = ?', [editId]),
+            ]);
+            oldIngIds = rowsOrThrow(ri);
+            oldEmbIds = rowsOrThrow(re);
+            oldSubIds = rowsOrThrow(rs);
+          }
         } else {
           // Bug tutorial 05 (defesa): só grava categoria que existe em
           // categorias_preparos — senão a FK recusa o INSERT inteiro.
@@ -2051,16 +2171,19 @@ export default function EntityCreateModal({
             (id) => db.getFirstAsync('SELECT id FROM categorias_preparos WHERE id = ?', [id]));
           const result = await db.runAsync(
             `INSERT INTO preparos (nome, categoria_id, rendimento_total, unidade_medida, custo_total, custo_por_kg,
-             modo_preparo, observacoes, validade_dias) VALUES (?,?,?,?,?,?,?,?,?)`,
-            [nome.trim(), categoriaPreparoId, rend, unidadeMedidaPrep, custoTotal, custoPorKg, '', '', 0]
+             modo_preparo, observacoes, validade_dias, temp_congelado, tempo_congelado, temp_refrigerado, tempo_refrigerado, temp_ambiente, tempo_ambiente) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            [nome.trim(), categoriaPreparoId, rend, unidadeMedidaPrep, custoTotal, custoPorKg, ...fichaVals]
           );
           savedId = result.lastInsertRowId;
         }
-        // Insere as linhas NOVAS. Só a junction PRINCIPAL (preparo_ingredientes)
-        // entra em insertedRows e pode abortar/rollback. embalagens e subpreparos
-        // mantêm o try/catch silencioso (opcionais; schema legado pode não ter).
-        const insertedRows = [];
-        try {
+        if (regravarComposicao) {
+          // Insere as linhas NOVAS. Só a junction PRINCIPAL (preparo_ingredientes)
+          // entra em insertedRows e pode abortar/rollback. embalagens e subpreparos
+          // mantêm o try/catch silencioso (opcionais; schema legado pode não ter).
+          // Tour v6 (item 2): cada tabela vai num lote só (inserirVarios usa o
+          // insertManyAsync do wrapper no web), em vez de uma ida por linha.
+          const insertedRows = [];
+          const linhasIng = [], linhasEmb = [], linhasSub = [];
           for (const it of itens) {
             // Sessão 28.37: bloqueio anti-ciclo direto (CHECK do banco também bloqueia,
             // mas damos feedback antes de mandar). Edição que tenta adicionar A→A.
@@ -2068,53 +2191,60 @@ export default function EntityCreateModal({
               try { showToast('Uma receita base não pode usar ela mesma como ingrediente', 'alert-circle', 3500); } catch (_) {}
               continue;
             }
-            if (it.tipo === 'materia_prima') {
-              const cIng = safeNum(it.custoUnit) * parseQuantidadeBROrZero(it.quantidade);
-              const r = await db.runAsync('INSERT INTO preparo_ingredientes (preparo_id, materia_prima_id, quantidade_utilizada, custo) VALUES (?,?,?,?)',
-                [savedId, it.id, parseQuantidadeBROrZero(it.quantidade), cIng]);
-              insertedRows.push({ tabela: 'preparo_ingredientes', id: r.lastInsertRowId });
-            } else if (it.tipo === 'embalagem') {
-              // D-20: salva embalagens do preparo (silencioso se schema não existir)
-              try {
-                await db.runAsync('INSERT INTO preparo_embalagens (preparo_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)',
-                  [savedId, it.id, parseQuantidadeBROrZero(it.quantidade)]);
-              } catch (e) {
-                if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_embalagens]', e?.message || e);
-              }
-            } else if (it.tipo === 'preparo') {
-              // Sessão 28.37: sub-preparo (preparo dentro de preparo).
-              try {
-                const cSub = safeNum(it.custoUnit) * parseQuantidadeBROrZero(it.quantidade);
-                await db.runAsync('INSERT INTO preparo_subpreparos (preparo_id, sub_preparo_id, quantidade_utilizada, custo) VALUES (?,?,?,?)',
-                  [savedId, it.id, parseQuantidadeBROrZero(it.quantidade), cSub]);
-              } catch (e) {
-                if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_subpreparos]', e?.message || e);
-              }
-            }
+            const q = parseQuantidadeBROrZero(it.quantidade);
+            if (it.tipo === 'materia_prima') linhasIng.push([savedId, it.id, q, safeNum(it.custoUnit) * q]);
+            else if (it.tipo === 'embalagem') linhasEmb.push([savedId, it.id, q]);
+            else if (it.tipo === 'preparo') linhasSub.push([savedId, it.id, q, safeNum(it.custoUnit) * q]);
           }
-        } catch (insErr) {
-          if (isEditing) {
-            // ROLLBACK: apaga as linhas NOVAS (só a junction principal foi rastreada).
-            // As ANTIGAS continuam intactas. Não fecha o modal.
-            for (const r of insertedRows) {
-              try { await db.runAsync(`DELETE FROM ${r.tabela} WHERE id = ?`, [r.id]); } catch (_) {}
+          try {
+            const rs = await inserirVarios(db, 'INSERT INTO preparo_ingredientes (preparo_id, materia_prima_id, quantidade_utilizada, custo) VALUES (?,?,?,?)', linhasIng);
+            (rs || []).forEach((r) => { if (r?.lastInsertRowId != null) insertedRows.push({ tabela: 'preparo_ingredientes', id: r.lastInsertRowId }); });
+          } catch (insErr) {
+            if (isEditing) {
+              // ROLLBACK: apaga as linhas NOVAS (só a junction principal foi rastreada).
+              // As ANTIGAS continuam intactas. Não fecha o modal.
+              await Promise.all(insertedRows.map((r) => db.runAsync(`DELETE FROM ${r.tabela} WHERE id = ?`, [r.id]).catch(() => {})));
+              setSaving(false);
+              setErro('Não foi possível salvar. Sua receita anterior foi mantida — tente de novo.');
+              return;
             }
-            setSaving(false);
-            setErro('Não foi possível salvar. Sua receita anterior foi mantida — tente de novo.');
-            return;
+            // Criação: sem receita antiga a proteger; deixa o catch externo tratar.
+            throw insErr;
           }
-          // Criação: sem receita antiga a proteger; deixa o catch externo tratar.
-          throw insErr;
-        }
+          // D-20 / Sessão 28.37: embalagens e sub-receitas (silencioso se o schema não tiver).
+          await Promise.all([
+            inserirVarios(db, 'INSERT INTO preparo_embalagens (preparo_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)', linhasEmb)
+              .catch((e) => { if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_embalagens]', e?.message || e); }),
+            inserirVarios(db, 'INSERT INTO preparo_subpreparos (preparo_id, sub_preparo_id, quantidade_utilizada, custo) VALUES (?,?,?,?)', linhasSub)
+              .catch((e) => { if (typeof console !== 'undefined') console.warn('[EntityCreateModal preparo_subpreparos]', e?.message || e); }),
+          ]);
 
-        // Todos os inserts da junction principal deram certo → só agora apaga as
-        // antigas (uma a uma, sem WHERE IN). Só no modo edição. embalagens/subpreparos
-        // são silenciosas (schema legado pode não ter a tabela).
-        if (isEditing) {
-          for (const r of oldIngIds) await db.runAsync('DELETE FROM preparo_ingredientes WHERE id = ?', [r.id]);
-          for (const r of oldEmbIds) { try { await db.runAsync('DELETE FROM preparo_embalagens WHERE id = ?', [r.id]); } catch (e) {} }
-          for (const r of oldSubIds) { try { await db.runAsync('DELETE FROM preparo_subpreparos WHERE id = ?', [r.id]); } catch (e) {} }
+          // Todos os inserts da junction principal deram certo → só agora apaga as
+          // antigas (sem WHERE IN; uma por id, todas juntas). Só no modo edição.
+          // embalagens/subpreparos são silenciosas (schema legado pode não ter a tabela).
+          if (isEditing) {
+            await Promise.all([
+              ...oldIngIds.map((r) => db.runAsync('DELETE FROM preparo_ingredientes WHERE id = ?', [r.id])),
+              ...oldEmbIds.map((r) => db.runAsync('DELETE FROM preparo_embalagens WHERE id = ?', [r.id]).catch(() => {})),
+              ...oldSubIds.map((r) => db.runAsync('DELETE FROM preparo_subpreparos WHERE id = ?', [r.id]).catch(() => {})),
+            ]);
+          }
         }
+        // Unidade trocada: recalcula esta receita, as que a usam e os combos.
+        if (unidadeMudouPrep) {
+          try {
+            const { cascadeFromPreparo } = await import('../services/cascadeRecalc');
+            await cascadeFromPreparo(db, editId);
+          } catch (e) { if (typeof console !== 'undefined') console.warn('[EntityCreateModal.cascadeUnidade]', e?.message || e); }
+        }
+        // Outras telas (Produtos, Home, Combos) releem o custo.
+        try {
+          const { clearQueryCache } = await import('../database/supabaseDb');
+          clearQueryCache?.();
+          const { notifyDataChanged } = await import('../utils/dataSync');
+          notifyDataChanged('preparos');
+          notifyDataChanged('produtos');
+        } catch (_) {}
       }
 
       setSaving(false);
@@ -2282,6 +2412,13 @@ export default function EntityCreateModal({
   // D-20 (sessão 28.13): embalagens disponíveis em produto E preparo (preparos que precisam armazenar — pote, saco, etc)
   const filteredEmbalagens = (tipoOn('embalagem')) ? allEmbalagens.filter(e => !termo || _normalize(e.nome).includes(termo)) : [];
 
+  // Tour v6 (020): preço com a unidade ("R$ 4,99/kg", "R$ 0,63/un") e nome
+  // longo com dica (title) no navegador.
+  function sufixoPrecoBase(tipo, item) {
+    if (tipo === 'embalagem') return '/un';
+    const t = getTipoUnidade(item?.unidade_medida || 'g');
+    return t === 'peso' ? '/kg' : t === 'volume' ? '/L' : '/un';
+  }
   function renderRow(item, key, tipo, custoFn) {
     const custo = custoFn ? custoFn(item) : 0;
     return (
@@ -2294,9 +2431,9 @@ export default function EntityCreateModal({
         accessibilityLabel={`Adicionar ${item.nome}`}
       >
         {/* Rodada 5 (G04): sem selo de tipo; a lista já está agrupada por tipo. */}
-        <Text style={styles.addItemName} numberOfLines={1}>{item.nome}</Text>
+        <Text style={styles.addItemName} numberOfLines={1} ref={refTituloWeb(item.nome)}>{item.nome}</Text>
         {custo > 0 && (
-          <Text style={styles.addItemCusto}>{formatCurrency(custo)}</Text>
+          <Text style={styles.addItemCusto}>{formatCurrency(custo)}{sufixoPrecoBase(tipo, item)}</Text>
         )}
         <View style={styles.addItemPlusBtn}>
           <Icon name="plus" size={12} color={colors.primary} duotone={false} />
@@ -2400,6 +2537,22 @@ export default function EntityCreateModal({
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   // Ação depois de descartar (ex.: abrir a ficha completa); null = só fechar.
   const descarteDepoisRef = useRef(null);
+  // Troca de unidade do rendimento numa receita base JÁ salva: mesma família
+  // (g↔kg) converte os usos ao salvar; famílias diferentes (g↔ml↔un) avisam
+  // quantas receitas usam essa receita base antes de trocar.
+  const escolherUnidadePrep = async (u) => {
+    const salva = unidadeSalvaPrepRef.current;
+    if (isEditing && editId && salva && unidadeCanonica(u) !== unidadeCanonica(unidadeMedidaPrep) && trocaPrecisaAviso(salva, u)) {
+      let n = null;
+      try { n = await contarReceitasDoPreparo(await getDatabase(), editId); } catch (_) { n = null; }
+      if (n !== 0) {
+        setAvisoTrocaPrep({ unidade: u, mensagem: mensagemTrocaFamilia(n, salva, u, 'Essa receita base') });
+        return;
+      }
+    }
+    setUnidadeMedidaPrep(u);
+  };
+  const setFicha = (k) => (v) => setFichaPrep((f) => ({ ...f, [k]: v }));
   const abrirFichaCompleta = () => {
     const ir = () => {
       try { onClose && onClose(); } catch {}
@@ -2531,7 +2684,7 @@ export default function EntityCreateModal({
                 value={nome}
                 onChangeText={(v) => { setNome(v); if (erroNomePrep) setErroNomePrep(false); }}
                 error={!isProduto && erroNomePrep}
-                placeholder={isProduto ? 'Ex: Bolo de chocolate' : 'Ex: Massa de pizza'}
+                placeholder={exemploDoCadastro(isProduto ? 'produto' : 'receitaBase', segmentoConta)}
               />
 
               {/* Categoria — Sessão 28.37: mostra dot colorido pra padronizar com MateriaPrimaForm */}
@@ -2663,7 +2816,8 @@ export default function EntityCreateModal({
                         value={rendimentoTotalPrep}
                         onChangeText={(v) => { setRendimentoTotalPrep(v); if (erroRendimentoPrep) setErroRendimentoPrep(false); }}
                         keyboardType="decimal-pad"
-                        placeholder="0"
+                        // Tour v6 (item 8): começa vazio; "0" parecia um valor já preenchido.
+                        placeholder=""
                         error={erroRendimentoPrep}
                         style={{ marginBottom: 0 }}
                         inputStyle={{ textAlign: 'center' }}
@@ -2673,13 +2827,13 @@ export default function EntityCreateModal({
                     {[{ k: 'g', l: 'g', label: 'Unidade gramas' }, { k: 'ml', l: 'ml', label: 'Unidade mililitros' }, { k: 'un', l: 'un', label: 'Unidade unidades' }].map(u => (
                       <TouchableOpacity
                         key={u.k}
-                        style={[styles.unidadeChip, { flex: 0, minWidth: 44, paddingHorizontal: 8 }, unidadeMedidaPrep === u.k && styles.unidadeChipActive]}
-                        onPress={() => setUnidadeMedidaPrep(u.k)}
+                        style={[styles.unidadeChip, { flex: 0, minWidth: 44, paddingHorizontal: 8 }, unidadeCanonica(unidadeMedidaPrep) === unidadeCanonica(u.k) && styles.unidadeChipActive]}
+                        onPress={() => escolherUnidadePrep(u.k)}
                         accessibilityRole="button"
                         accessibilityLabel={u.label}
-                        accessibilityState={{ selected: unidadeMedidaPrep === u.k }}
+                        accessibilityState={{ selected: unidadeCanonica(unidadeMedidaPrep) === unidadeCanonica(u.k) }}
                       >
-                        <Text style={[styles.unidadeChipText, unidadeMedidaPrep === u.k && styles.unidadeChipTextActive]}>{u.l}</Text>
+                        <Text style={[styles.unidadeChipText, unidadeCanonica(unidadeMedidaPrep) === unidadeCanonica(u.k) && styles.unidadeChipTextActive]}>{u.l}</Text>
                       </TouchableOpacity>
                     ))}
                     {erroRendimentoPrep ? (
@@ -2701,6 +2855,7 @@ export default function EntityCreateModal({
                   "Adicionar" (coluna direita), pra ordem ficar: form → adicionar → lista.
                   Aqui só renderiza no desktop. O bloco mobile fica no final. */}
               {!isMobile && renderItensEResumoBlock()}
+              {!isMobile && !isProduto && renderFichaPrep()}
             </View>
 
             {/* Coluna direita — Picker */}
@@ -2825,10 +2980,11 @@ export default function EntityCreateModal({
             {/* Área 4 (mobile): lista de itens + resumo vai aqui no fim pra
                 seguir ordem: form → adicionar → lista. */}
             {isMobile && renderItensEResumoBlock()}
+            {isMobile && !isProduto && renderFichaPrep()}
             </>)}
           </ScrollView>
 
-          {isEditing && editId && navigation && (
+          {isProduto && isEditing && editId && navigation && (
             <TouchableOpacity
               onPress={abrirFichaCompleta}
               disabled={saving}
@@ -3067,7 +3223,7 @@ export default function EntityCreateModal({
         aviso={confirmDeleteCat && confirmDeleteCat.count > 0
           ? `${confirmDeleteCat.count} ${confirmDeleteCat.count === 1 ? (isProduto ? 'produto continua salvo' : 'receita base continua salva') : (isProduto ? 'produtos continuam salvos' : 'receitas base continuam salvas')}, só fica${confirmDeleteCat.count === 1 ? '' : 'm'} sem categoria.`
           : null}
-        confirmLabel="Remover"
+        confirmLabel="Excluir"
         onConfirm={confirmarExclusaoCategoria}
         onCancel={() => setConfirmDeleteCat(null)}
       />
@@ -3221,6 +3377,12 @@ export default function EntityCreateModal({
             } catch (e) { console.warn('[EntityCreateModal.nestedPreparo.onSaved]', e); }
           }}
         />
+
+      <TrocaUnidadeModal
+        mensagem={avisoTrocaPrep?.mensagem}
+        onCancelar={() => setAvisoTrocaPrep(null)}
+        onConfirmar={() => { const v = avisoTrocaPrep?.unidade; setAvisoTrocaPrep(null); if (v) setUnidadeMedidaPrep(v); }}
+      />
 
       {/* Sessão 28.71: cascata empilhada pra insumo e embalagem. Os formulários
           COMPLETOS (MateriaPrimaFormScreen / EmbalagemFormScreen) são renderizados

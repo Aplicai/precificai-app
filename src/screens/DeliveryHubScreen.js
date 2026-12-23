@@ -15,7 +15,7 @@ import PreciDica from '../components/preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR } from '../utils/calculations';
 // Conta única do "mesmo lucro do balcão" (mesma da Visão geral e de Preços do Delivery).
-import { calcPrecoMesmoLucroDoBalcao } from '../utils/deliveryPricing';
+import { dicaPrecoNaPlataforma } from '../utils/deliveryPricing';
 import { lerTaxaDigitada, textoDaTaxa } from '../utils/deliveryTaxasPlataforma';
 // Sessão 28.12 (D-22b): adapter pra extrair imposto% das despesas variáveis
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
@@ -33,6 +33,7 @@ import {
 import { custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { juntarPorId } from '../utils/juntarLinhas';
 
 // Whitelist de campos numéricos editáveis em delivery_config (defesa contra SQL injection no UPDATE dinâmico)
 const PLAT_NUMERIC_FIELDS = Object.freeze([
@@ -211,9 +212,13 @@ function PrecosNaPlataforma({ plat, produtosComCusto, contexto, bloqueado, onErr
         const prod = produtosComCusto.find((x) => x.id === p.id);
         const custoNoDelivery = prod ? (Number.isFinite(prod.custoDelivery) ? prod.custoDelivery : prod.custoUnit) : null;
         // "Mesmo lucro": mesma conta da Visão geral e de Preços do Delivery.
-        const sugerido = prod
-          ? calcPrecoMesmoLucroDoBalcao({ precoBalcao: balcao, cmvBalcao: prod.custoUnit, cmvDelivery: custoNoDelivery, plat, contexto }).preco
-          : null;
+        // Tour v6 (item 10): em prejuízo no balcão não há lucro para igualar;
+        // a dica vira o mínimo (paga todos os custos no delivery).
+        const dica = prod
+          ? dicaPrecoNaPlataforma({ precoBalcao: balcao, cmvBalcao: prod.custoUnit, cmvDelivery: custoNoDelivery, plat, contexto })
+          : { tipo: null, preco: null };
+        const sugerido = dica.preco;
+        const ehMinimo = dica.tipo === 'minimo';
         const texto = valores[p.id] || '';
         const num = parseMoneyBR(texto);
         const tem = Number.isFinite(num) && num > 0;
@@ -226,13 +231,15 @@ function PrecosNaPlataforma({ plat, produtosComCusto, contexto, bloqueado, onErr
               <Text style={styles.precoNome} numberOfLines={1}>{p.nome}</Text>
               {abaixo ? (
                 <Text style={[styles.precoSub, { color: colors.warningDark }]} numberOfLines={2}>
-                  Abaixo de {formatCurrency(sugerido)} você ganha menos que no balcão
+                  {ehMinimo
+                    ? `Abaixo de ${formatCurrency(sugerido)} cada venda dá prejuízo`
+                    : `Abaixo de ${formatCurrency(sugerido)} você ganha menos que no balcão`}
                 </Text>
               ) : (
                 <Text style={styles.precoSub} numberOfLines={2}>
                   {balcao > 0 ? `Balcão ${formatCurrency(balcao)}` : 'Sem preço no balcão'}
                   {sugerido != null ? (
-                    <Text>{' · ganha o mesmo com '}<Text style={styles.precoSugerido}>{formatCurrency(sugerido)}</Text></Text>
+                    <Text>{ehMinimo ? `${balcao > 0 ? ' dá prejuízo' : ''} · sem prejuízo a partir de ` : ' · ganha o mesmo com '}<Text style={styles.precoSugerido}>{formatCurrency(sugerido)}</Text></Text>
                   ) : null}
                 </Text>
               )}
@@ -254,7 +261,7 @@ function PrecosNaPlataforma({ plat, produtosComCusto, contexto, bloqueado, onErr
               keyboardType="decimal-pad"
               placeholder="0,00"
               placeholderTextColor={colors.placeholder}
-              accessibilityLabel={`Quanto você cobra de ${p.nome} no ${plat.plataforma}${sugerido != null ? `, para ganhar o mesmo do balcão: ${formatCurrency(sugerido)}` : ''}`}
+              accessibilityLabel={`Quanto você cobra de ${p.nome} no ${plat.plataforma}${sugerido != null ? (ehMinimo ? `, para não ter prejuízo: ${formatCurrency(sugerido)}` : `, para ganhar o mesmo do balcão: ${formatCurrency(sugerido)}`) : ''}`}
             />
           </View>
         );
@@ -356,19 +363,27 @@ export default function DeliveryHubScreen({ navigation }) {
     setLoadError(null);
     try {
     const db = await getDatabase();
-    const [plats, prods, allIngs, allPreps, allEmbs, embsAll, cfgRows, fixasRows, varsRows, fatRows] = await Promise.all([
+    // Tour v6 (Frente A, item 2): sem JOIN no SQL. No web cada JOIN eram 2
+    // idas em fila (principal, depois a juntada); as tabelas inteiras vão
+    // todas juntas e a junção é feita aqui (juntarPorId = INNER JOIN).
+    const [plats, prods, piRows, ppRows, peRows, embsAll, cfgRows, fixasRows, varsRows, fatRows, mpRows, prRows] = await Promise.all([
       db.getAllAsync('SELECT * FROM delivery_config ORDER BY id'),
       db.getAllAsync('SELECT * FROM produtos WHERE preco_venda > 0 ORDER BY nome'),
-      db.getAllAsync('SELECT pi.produto_id, pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id'),
-      db.getAllAsync('SELECT pp.produto_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
-      db.getAllAsync('SELECT pe.produto_id, pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id'),
+      db.getAllAsync('SELECT produto_id, materia_prima_id, quantidade_utilizada FROM produto_ingredientes'),
+      db.getAllAsync('SELECT produto_id, preparo_id, quantidade_utilizada FROM produto_preparos'),
+      db.getAllAsync('SELECT produto_id, embalagem_id, quantidade_utilizada FROM produto_embalagens'),
       db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens'),
       // Sessão 28.12 (D-22b): contexto financeiro — mesma fonte usada no balcão
       db.getAllAsync('SELECT * FROM configuracao'),
       db.getAllAsync('SELECT valor FROM despesas_fixas'),
       db.getAllAsync('SELECT descricao, percentual FROM despesas_variaveis'),
       db.getAllAsync('SELECT valor FROM faturamento_mensal WHERE valor > 0'),
+      db.getAllAsync('SELECT id, preco_por_kg, unidade_medida FROM materias_primas'),
+      db.getAllAsync('SELECT id, custo_por_kg, unidade_medida FROM preparos'),
     ]);
+    const allIngs = juntarPorId(piRows, 'materia_prima_id', mpRows, { preco_por_kg: 'preco_por_kg', unidade_medida: 'unidade_medida' });
+    const allPreps = juntarPorId(ppRows, 'preparo_id', prRows, { custo_por_kg: 'custo_por_kg', unidade_medida: 'unidade_medida' });
+    const allEmbs = juntarPorId(peRows, 'embalagem_id', embsAll, { preco_unitario: 'preco_unitario' });
 
     setPlataformas(plats);
 

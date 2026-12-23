@@ -162,7 +162,8 @@ export default function ContaSegurancaScreen({ navigation }) {
       });
     } catch (err) {
       console.error('[ContaSegurancaScreen.handleUpdateEmail]', err);
-      Alert.alert(t.alertError, mapAuthError(err?.message));
+      // Tour v6 (303): erro do servidor na mesma janela da Precí (não o Alert nativo).
+      avisar(mapAuthError(err?.message));
     } finally {
       setLoading(false);
     }
@@ -240,7 +241,7 @@ export default function ContaSegurancaScreen({ navigation }) {
       console.error('[ContaSegurancaScreen.handleUpdatePassword]', err);
       // Supabase pede reautenticação (sessão antiga): explica o que fazer.
       if (ehErroReautenticacao(err)) avisarEntrarDeNovo(temSenha ? 'trocar' : 'senha');
-      else Alert.alert(t.alertError, mapAuthError(err?.message));
+      else avisar(mapAuthError(err?.message));
     } finally {
       setLoading(false);
     }

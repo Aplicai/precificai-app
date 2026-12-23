@@ -112,7 +112,7 @@ export default {
     { texto: 'Cesta de Natal é um combo também e pode ter preço especial.', reacao: 'natal' },
     { texto: 'Combo vermelho é preço abaixo do custo dos itens, toque nele para ajustar.', reacao: 'preocupa' },
     { texto: 'Mudou o preço de um produto e o combo recalcula o custo sozinho.', reacao: 'calcula' },
-    { texto: 'Combo de marmita com bebida e sobremesa aumenta o valor de cada pedido.', reacao: 'marmita' },
+    { texto: 'Combo com bebida e sobremesa aumenta o valor de cada pedido.', reacao: 'presente' },
     { texto: 'Um combo com nome bonito chama mais atenção no cardápio.', reacao: 'anuncia' },
     { texto: 'Kit de aniversário com bolo e docinhos facilita a vida da freguesia.', reacao: 'balao' },
     { texto: 'Combo é bom para o cliente experimentar um sabor novo junto com o favorito.', reacao: 'favorita' },

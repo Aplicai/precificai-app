@@ -77,6 +77,8 @@ const SCREEN_TO_KEY = {
   ProdutosList: 'produtos',
   ProdutosMain: 'produtos',
   ProdutoForm: 'produtos',
+  // Tour v6: a ficha aberta pela Home/trilha também marca Produtos.
+  ProdutoFormHome: 'produtos',
   CombosScreen: 'combos',
   DeliveryCombosScreen: 'combos',
   // Ferramentas
@@ -110,7 +112,7 @@ const SCREEN_TO_KEY = {
 };
 
 // Item padrão da tab quando a tela focada não está em SCREEN_TO_KEY
-// (ex.: MaisMain, ProdutoFormHome, MargemBaixa).
+// (ex.: MaisMain, MargemBaixa).
 const TAB_DEFAULT_KEY = {
   'Início': 'home',
   Insumos: 'insumos',

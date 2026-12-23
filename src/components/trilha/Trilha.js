@@ -177,7 +177,12 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           const r = no.getBoundingClientRect();
           const alto = typeof window !== 'undefined' ? window.innerHeight : 0;
           // Só rola se o topo da trilha não está à vista.
-          if (r.top < 64 || (alto && r.top > alto - 120)) no.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          // Tour v6 (B1): a barra verde do topo fica por cima da página; sem a
+          // margem o topo do balão da Precí ficava ~40 px embaixo dela.
+          if (r.top < 64 || (alto && r.top > alto - 120)) {
+            if (no.style) no.style.scrollMarginTop = '84px';
+            no.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         }
       } catch (_) { /* sem DOM: fica onde está */ }
     }, 60);
@@ -293,7 +298,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           aberta={aberta}
           semPreci={lado}
         />
-      ) : paradaAtual ? (
+      ) : paradaAtual && !(lado && aberta) ? (
+        // Tour v6 (B1): no computador, com o mapa aberto, a parada da vez já
+        // aparece nele (amarela, clicável): o cartão não se repete embaixo.
         <TrilhaCartao
           parada={paradaAtual}
           fala={fala(`trilha.${paradaAtual.key}`, SEMENTE)}

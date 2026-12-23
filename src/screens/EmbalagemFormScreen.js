@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciDica from '../components/preci/PreciDica';
 import { falaFormEmbalagem } from '../components/preci/formularios';
 import PreciReacao from '../components/preci/PreciReacao';
+import { reacaoDe } from '../components/preci/reacoes';
 import SaveStatus from '../components/SaveStatus';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
@@ -1030,7 +1031,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao={editId ? 'ops' : reacaoDe('descartar')} tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
             {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>

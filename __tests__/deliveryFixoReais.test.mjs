@@ -121,5 +121,5 @@ test('telas passam o preço do balcão (contas do mês em R$) para as contas do 
   assert.match(precos, /calcPrecoMesmoLucroReais\(\{[^}]*lucroAlvoReais: 0[^}]*precoBalcao: precoVenda/);
   assert.match(fonte('src/screens/RelatorioSimplesScreen.js'), /precoBalcao: p\.precoVenda/);
   // Hub ("Quanto cobro") usa a função única, que já passa o preço do balcão
-  assert.match(fonte('src/screens/DeliveryHubScreen.js'), /calcPrecoMesmoLucroDoBalcao\(\{\s*precoBalcao: balcao/);
+  assert.match(fonte('src/screens/DeliveryHubScreen.js'), /(calcPrecoMesmoLucroDoBalcao|dicaPrecoNaPlataforma)\(\{\s*precoBalcao: balcao/);
 });

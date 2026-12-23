@@ -610,6 +610,9 @@ export default function ExportPDFScreen({ navigation }) {
       </View>
 
       {/* Select all */}
+      {/* Tour v6 (B7, conf-desktop 055 / 332): "Marcar todos 0 de 0" e a busca
+          só aparecem quando a aba tem o que marcar (nem carregando, nem vazia). */}
+      {!carregandoAba && currentItems.length > 0 && (<>
       <TouchableOpacity style={styles.selectAllRow} onPress={toggleAll} activeOpacity={0.6}>
         <View style={[styles.checkbox, allSelected && styles.checkboxActive]}>
           {allSelected && <Icon name="check" size={14} color="#fff" />}
@@ -634,6 +637,7 @@ export default function ExportPDFScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
+      </>)}
 
       {/* Item list */}
       {carregandoAba ? (

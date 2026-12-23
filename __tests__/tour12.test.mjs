@@ -163,8 +163,9 @@ test('C16b: selo do rendimento fala das porções', () => {
   assert.match(l.texto, /com 5 porções\)$/);
   const um = H.seloDoPasso('rende', { receita: { rende: 1 }, _ui: { porcao: ['unidade', 'unidades'] } }, () => ({ preco: 20 }), 10);
   assert.match(um.texto, /com 1 unidade\)$/);
-  // Outros passos da receita seguem iguais.
-  assert.match(H.seloDoPasso('receita', estado, () => ({ preco: 15.9 }), 19.87).texto, /com os ingredientes\)$/);
+  // Tour v6 (mobile 036): na tela da receita (com o rende no topo) o delta fala da receita.
+  assert.match(H.seloDoPasso('receita', estado, () => ({ preco: 15.9 }), 19.87).texto, /com as mudanças na receita\)$/);
+  assert.match(H.seloDoPasso('custo', estado, () => ({ preco: 15.9 }), 19.87).texto, /com os ingredientes\)$/);
 });
 
 // ── D06 ────────────────────────────────────────────────────────────────

@@ -101,7 +101,15 @@ export default function InputField({
           // Tour v6 (198, 200, 264): no Android o campo de uma linha mostrava o
           // FIM do texto longo ("alda de caramelo…"). Fora do foco, cursor no início.
           selection={!foco && !multiline && Platform.OS === 'android' ? INICIO_DO_TEXTO : undefined}
-          onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
+          onBlur={(e) => {
+            setFoco(false);
+            // Tour v6 (198, 200, 264): no navegador o campo também ficava rolado
+            // no fim do texto longo depois de sair dele; volta para o início.
+            if (Platform.OS === 'web' && !multiline) {
+              try { const el = e?.target || e?.nativeEvent?.target; if (el && typeof el.scrollLeft === 'number') el.scrollLeft = 0; } catch (_) {}
+            }
+            if (onBlur) onBlur(e);
+          }}
           onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
           testID={testID}
         />

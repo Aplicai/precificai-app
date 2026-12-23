@@ -1,0 +1,120 @@
+/**
+ * navegacaoPersistida — no navegador, F5 volta para a tela em que a pessoa
+ * estava (Tour v6, Frente B item 8).
+ *
+ * Antes a URL era sempre "/" e o recarregar abria no Financeiro / Início.
+ * Segue o padrão oficial do React Navigation (state persistence:
+ * `initialState` + `onStateChange` no NavigationContainer), com três cuidados:
+ *  - só no web e em sessionStorage (some ao fechar a aba);
+ *  - só com conta logada e só para a MESMA conta (o estado guarda o id);
+ *  - estado inválido ou fora das abas (Entrada, tour, login) é ignorado.
+ * O "Sair" e qualquer saída de conta apagam a chave (logoutCleanup).
+ *
+ * Funções puras + acesso ao sessionStorage isolado (testável em Node).
+ */
+
+export const CHAVE_NAVEGACAO = 'precificai_nav_v1';
+// A raiz restaurável: só as abas. As outras rotas da raiz (Entrada, "Seu
+// negócio", tour, importar nota) são fluxos que a abertura decide sozinha.
+export const RAIZ_RESTAURAVEL = 'MainTabs';
+const PROFUNDIDADE_MAX = 8;
+// Janelas por cima da tela (formulários em modal): o F5 volta para a tela de
+// baixo, sem reabrir um formulário vazio ou pela metade.
+export const ROTAS_NAO_RESTAURAVEIS = Object.freeze([
+  'MateriaPrimaForm', 'PreparoForm', 'EmbalagemForm',
+]);
+
+/** Tira das pilhas as rotas que não voltam no F5 (mantém ao menos uma por pilha). */
+export function podarRotas(estado, pular = ROTAS_NAO_RESTAURAVEIS) {
+  if (!estado || !Array.isArray(estado.routes)) return estado;
+  const fora = new Set(pular);
+  let routes = estado.routes.map((r) => (r && r.state ? { ...r, state: podarRotas(r.state, pular) } : r));
+  const atual = Number.isInteger(estado.index) ? estado.index : routes.length - 1;
+  let index = atual;
+  // Só pilhas: em abas (type 'tab') a rota é a própria aba, não uma janela.
+  if (estado.type !== 'tab') {
+    const mantidas = routes.filter((r) => !fora.has(r?.name));
+    if (mantidas.length && mantidas.length !== routes.length) {
+      const atualFica = !fora.has(routes[atual]?.name);
+      const novoIndice = atualFica
+        ? mantidas.indexOf(routes[atual])
+        : mantidas.indexOf(routes.slice(0, atual).reverse().find((r) => !fora.has(r?.name))) ;
+      routes = mantidas;
+      index = novoIndice >= 0 ? novoIndice : mantidas.length - 1;
+    }
+  }
+  return { ...estado, routes, index };
+}
+
+/** Estado de navegação bem formado (rotas com nome, índice dentro da lista). */
+export function estadoValido(estado, nivel = 0) {
+  if (!estado || typeof estado !== 'object' || nivel > PROFUNDIDADE_MAX) return false;
+  const { routes, index } = estado;
+  if (!Array.isArray(routes) || routes.length === 0) return false;
+  if (index !== undefined && (!Number.isInteger(index) || index < 0 || index >= routes.length)) return false;
+  for (const r of routes) {
+    if (!r || typeof r !== 'object' || typeof r.name !== 'string' || !r.name) return false;
+    if (r.state !== undefined && !estadoValido(r.state, nivel + 1)) return false;
+  }
+  return true;
+}
+
+function rotaAtual(estado) {
+  if (!estado?.routes?.length) return null;
+  const i = Number.isInteger(estado.index) ? estado.index : estado.routes.length - 1;
+  return estado.routes[i] || null;
+}
+
+/** Texto a gravar, ou null quando não há o que guardar (sem conta, fora das abas). */
+export function serializarNavegacao(userId, estado) {
+  if (!userId || !estadoValido(estado)) return null;
+  const raiz = rotaAtual(estado);
+  if (raiz?.name !== RAIZ_RESTAURAVEL) return null;
+  try {
+    // Só a rota atual da raiz: o que estava por baixo (tour, Entrada) não volta.
+    const s = podarRotas({ ...estado, index: 0, routes: [raiz] });
+    return JSON.stringify({ u: String(userId), s });
+  } catch {
+    return null;
+  }
+}
+
+/** Estado para `initialState`, ou undefined (conta diferente, inválido, outro formato). */
+export function lerNavegacao(texto, userId) {
+  if (!texto || !userId || typeof texto !== 'string') return undefined;
+  let dado;
+  try { dado = JSON.parse(texto); } catch { return undefined; }
+  if (!dado || dado.u !== String(userId)) return undefined;
+  const estado = dado.s;
+  if (!estadoValido(estado)) return undefined;
+  if (rotaAtual(estado)?.name !== RAIZ_RESTAURAVEL) return undefined;
+  return estado;
+}
+
+function sessao(win) {
+  try {
+    const w = win || (typeof window !== 'undefined' ? window : undefined);
+    return w?.sessionStorage || null;
+  } catch {
+    return null;
+  }
+}
+
+export function lerNavegacaoDoNavegador(userId, win) {
+  try { return lerNavegacao(sessao(win)?.getItem(CHAVE_NAVEGACAO), userId); } catch { return undefined; }
+}
+
+export function gravarNavegacaoNoNavegador(userId, estado, win) {
+  const s = sessao(win);
+  if (!s) return;
+  const texto = serializarNavegacao(userId, estado);
+  try {
+    if (texto) s.setItem(CHAVE_NAVEGACAO, texto);
+    // Saiu das abas (Entrada, tour): o F5 deixa a abertura decidir.
+    else if (estado) s.removeItem(CHAVE_NAVEGACAO);
+  } catch { /* cota cheia / modo privado: segue sem guardar */ }
+}
+
+export function esquecerNavegacao(win) {
+  try { sessao(win)?.removeItem(CHAVE_NAVEGACAO); } catch {}
+}

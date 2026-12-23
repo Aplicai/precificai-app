@@ -11,6 +11,7 @@ import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
 import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, formatCurrencyUnit, normalizeSearch } from '../utils/calculations';
+import { refTituloWeb } from '../utils/tituloWeb';
 import { subscribeDataChanged } from '../utils/dataSync';
 import { inserirLinhaNaSecao } from '../utils/secoesOtimistas';
 import SearchBar from '../components/SearchBar';
@@ -233,8 +234,12 @@ export default function EmbalagensScreen({ navigation }) {
     return () => setConfirmDelete(null);
   }, [filtroCategoria, busca, sortBy, checkReopenFlag]));
 
+  // Tour v6 (Frente A, item 2): o esqueleto só na 1ª carga. Voltar para a
+  // tela, buscar ou trocar a ordem relê por trás com a lista na tela (antes
+  // cada foco/tecla trocava tudo pelo esqueleto por ~3 s).
+  const carregouRef = useRef(false);
   async function loadData() {
-    setLoading(true);
+    if (!carregouRef.current) setLoading(true);
     setLoadError(false);
     try {
     const db = await getDatabase();
@@ -315,6 +320,7 @@ export default function EmbalagensScreen({ navigation }) {
     }
 
     setSections(secs);
+    carregouRef.current = true;
     } catch (e) {
       console.error('[EmbalagensScreen.loadData]', e);
       // Tour v6 (316/318): sem internet vira a Precí esperando, não o vermelho.
@@ -844,7 +850,7 @@ export default function EmbalagensScreen({ navigation }) {
                                   {selected && <Icon name="check" size={12} color="#fff" />}
                                 </View>
                               )}
-                              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }} {...(Platform.OS === 'web' ? { title: item.nome + (item.marca ? ' (' + item.marca + ')' : '') } : {})}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }} ref={refTituloWeb(item.nome + (item.marca ? ' (' + item.marca + ')' : ''))}>
                                 {Number(item.favorito) === 1 && (
                                   <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
                                 )}
@@ -856,7 +862,7 @@ export default function EmbalagensScreen({ navigation }) {
                                 desktop, como em Preparos/Produtos — antes não havia como excluir
                                 uma embalagem direto da tela no desktop. */}
                             <View style={styles.gridCardBottom}>
-                              <Text style={styles.gridCardPrice}>{formatCurrencyUnit(item.preco_unitario)}</Text>
+                              <Text style={styles.gridCardPrice}>{formatCurrencyUnit(item.preco_unitario)}/{getUnidadeInfo(item.unidade_medida).label}</Text>
                               {!bulk.active && (
                                 <View style={[{ flexDirection: 'row', alignItems: 'center', marginLeft: 6, gap: 2 }, !showActions && { opacity: 0 }]}>
                                   <TouchableOpacity

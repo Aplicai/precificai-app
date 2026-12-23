@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
-import { AuthTela, LinkAbaixo, authStyles } from '../components/AuthLayout';
+import { AuthTela, AuthLogo, LinkAbaixo, authStyles } from '../components/AuthLayout';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
@@ -166,18 +166,21 @@ export default function LoginScreen({ navigation }) {
     }
   };
   const googleDisabled = googleLoading || loading;
-  // Tour desktop v6 (106): no computador a Precí de 52 px ficava minúscula ao lado do título.
+  // Pedido do Erick (23/12/2026): a Precí sobe para o topo verde, no lugar da
+  // logo, e a logo desce para o quadro, no lugar da Precí. Uma Precí só.
   const { width: larguraTela } = useWindowDimensions();
-  const tamanhoPreciLogin = larguraTela >= 1024 ? 88 : 52;
+  const tamanhoPreciLogin = larguraTela >= 1024 ? 108 : 100;
 
   return (
-    <AuthTela rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.navigate('Register')} />}>
-        {/* Tour v5 (#001): quadro mais enxuto e a Precí acenando ao lado do título. */}
+    <AuthTela
+      rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.navigate('Register')} />}
+      preci={<PreciReacao reacao={reacaoDe('login')} tamanho={tamanhoPreciLogin} fundoEscuro />}
+      preciCompacta={<PreciReacao reacao={reacaoDe('login')} tamanho={40} fundoEscuro />}
+    >
+        {/* Tour v5 (#001): quadro mais enxuto; a logo em cima do título. */}
         <View style={[authStyles.card, styles.cardEnxuto]}>
-          <View style={styles.tituloLinha}>
-            <PreciReacao reacao={reacaoDe('login')} tamanho={tamanhoPreciLogin} />
-            <Text style={[authStyles.titulo, styles.tituloEnxuto]}>Que bom te ver!</Text>
-          </View>
+          <AuthLogo />
+          <Text style={[authStyles.titulo, styles.tituloEnxuto, { marginTop: 10 }]}>Que bom te ver!</Text>
 
           {error ? (
             <View style={styles.errorBox}>

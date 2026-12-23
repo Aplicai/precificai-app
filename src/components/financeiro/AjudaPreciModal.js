@@ -20,8 +20,12 @@ export default function AjudaPreciModal({ ajuda, onFechar }) {
   const temDetalhes = !!(ajuda?.detalhes && ajuda.detalhes.length);
   return (
     <Modal visible={!!ajuda} transparent animationType="fade" onRequestClose={onFechar}>
-      <Pressable style={s.overlay} onPress={onFechar} accessibilityLabel="Fechar">
-        <Pressable style={s.caixa} onPress={() => {}}>
+      {/* Tour v6 (B3/041): o fundo não escurecia no computador (o Pressable de
+          fora não esticava) e o "Seu resumo" ficava claro por cima. Mesmo
+          padrão das folhas do Financeiro: View escura + toque fora fecha. */}
+      <View style={s.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onFechar} accessibilityLabel="Fechar" />
+        <View style={s.caixa}>
           <View style={s.topo}>
             <Text style={s.titulo} numberOfLines={2}>{ajuda?.titulo}</Text>
             <TouchableOpacity
@@ -56,14 +60,14 @@ export default function AjudaPreciModal({ ajuda, onFechar }) {
               ))}
             </View>
           ) : null}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
   caixa: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.lg,
     width: '100%', maxWidth: 440,

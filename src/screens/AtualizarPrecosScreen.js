@@ -27,7 +27,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_PRECOS, serializarCachePrecos, listaDoCachePrecos } from '../utils/cacheTelas';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { corDaCategoria } from '../utils/corCategoria';
-import { contaDoProduto } from '../services/lucroProduto';
+import { contaDoProduto, contaDeTodosOsProdutos, lucroComPreco } from '../services/lucroProduto';
+import { classificarMargem, resolverMargemMeta } from '../utils/margemMeta';
+import { ordenarSecoesCategoria } from '../utils/ordenarPorNome';
 
 
 const TABS = [
@@ -59,6 +61,9 @@ export default function AtualizarPrecosScreen({ navigation }) {
   const { isCompact, rowMinHeight, titleFontSize, listItemFontSize } = useListDensity();
   const [activeTab, setActiveTab] = useState('insumos');
   const [items, setItems] = useState([]);
+  // Tour v6 (item 11): custo de cada produto + config do Financeiro, para o
+  // lucro por item (a mesma conta da lista de Produtos). null = sem a conta.
+  const [contaProdutos, setContaProdutos] = useState(null);
   // Audit P1: persistir busca entre navegações (padrão da casa).
   const [busca, setBusca] = usePersistedState('atualizarPrecos.busca', '');
   // Audit P0: estados de loading/erro (era silent + sem feedback).
@@ -124,6 +129,10 @@ export default function AtualizarPrecosScreen({ navigation }) {
         rows = rows.map(r => ({ ...r, displayName: formatInsumoNome(r.nome, r.marca), priceField: 'preco_embalagem', price: safeNum(r.preco_embalagem), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
       } else if (aba === 'produtos') {
         rows = rowsOrThrow(await db.getAllAsync('SELECT id, nome, preco_venda, categoria_id FROM produtos ORDER BY nome'));
+        // O lucro por item não bloqueia a lista: chega quando chegar.
+        contaDeTodosOsProdutos(db)
+          .then((c) => { if (loadSeqRef.current.isLatest(token)) setContaProdutos(c); })
+          .catch(() => {});
         const cats = rowsOrThrow(await db.getAllAsync('SELECT id, nome FROM categorias_produtos'));
         const catMap = Object.fromEntries(cats.map(c => [c.id, c.nome]));
         rows = rows.map(r => ({ ...r, priceField: 'preco_venda', price: safeNum(r.preco_venda), categoria: catMap[r.categoria_id] || 'Sem categoria' }));
@@ -341,6 +350,23 @@ export default function AtualizarPrecosScreen({ navigation }) {
 
   const isWeb = Platform.OS === 'web';
 
+  // Tour v6 (item 11): lucro do produto como na lista de Produtos ("lucro 15%",
+  // verde/amarelo/vermelho pela meta do Financeiro). Recalcula com o preço da
+  // linha, então muda na hora depois de salvar.
+  function renderLucroProduto(item) {
+    if (item.aba !== 'produtos' || !contaProdutos?.custos) return null;
+    const r = lucroComPreco(item.price, contaProdutos.custos[item.id], contaProdutos.pc);
+    if (!r) return null;
+    const faixa = classificarMargem(Math.round(r.margemParaMeta * 1000) / 1000, resolverMargemMeta(contaProdutos.lucroDesejado));
+    const cor = faixa === 'acima' ? colors.success : faixa === 'medio' ? '#E6A800' : colors.error;
+    const texto = r.lucro < 0
+      ? `prejuízo de ${formatCurrency(Math.abs(r.lucro))} por venda`
+      : `lucro ${Math.round(r.margem * 100)}% · ${formatCurrency(r.lucro)} por venda`;
+    return (
+      <Text style={[styles.rowSub, { color: cor, fontFamily: fontFamily.semiBold }]} numberOfLines={1}>{texto}</Text>
+    );
+  }
+
   function renderItem({ item, index }) {
     const isSaved = recentSaved[item.id];
 
@@ -365,7 +391,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
             </Text>
             {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
               <Text style={styles.rowSub} numberOfLines={1}>{getPriceLabel(item)}</Text>
-            ) : null}
+            ) : renderLucroProduto(item)}
           </View>
           <View style={styles.rowRight}>
             {isSaved && (
@@ -404,7 +430,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
             if (!grouped[cat]) grouped[cat] = [];
             grouped[cat].push(item);
           });
-          return Object.entries(grouped).map(([cat, catItems], catIdx) => (
+          return ordenarSecoesCategoria(Object.entries(grouped)).map(([cat, catItems], catIdx) => (
             <View key={cat} style={{ marginBottom: spacing.md }}>
               <TouchableOpacity
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6, marginTop: catIdx > 0 ? 16 : 0 }}
@@ -428,7 +454,10 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       {/* Revisão desktop (23/12/2026): 2 colunas, nome inteiro à
                           esquerda e "Valor pago por kg  R$ 4,99" à direita (com 4
                           colunas o nome cortava e o rótulo colava no preço). */}
-                      <Text style={styles.gridCardName} numberOfLines={2}>{item.displayName || item.nome}</Text>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.gridCardName, { flex: 0 }]} numberOfLines={2}>{item.displayName || item.nome}</Text>
+                        {renderLucroProduto(item)}
+                      </View>
                       <View style={styles.gridCardValor}>
                         {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
                           <Text style={styles.gridCardRotulo} numberOfLines={1}>{getPriceLabel(item)}</Text>

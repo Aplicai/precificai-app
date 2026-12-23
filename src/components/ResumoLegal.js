@@ -15,7 +15,29 @@ export function partesSemQuebrarHifen(texto) {
     .map((p) => ({ texto: p, inteiro: /[0-9A-Za-zÀ-ÿ]-[0-9A-Za-zÀ-ÿ]/.test(p) && !/\s/.test(p) }));
 }
 
-export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirCompleto, rodape }) {
+/**
+ * Botão "Ler … completos" + rodapé. Exportado para as janelas do cadastro, que
+ * o fixam fora da rolagem (Tour v6, conf-mobile 003: ficava abaixo da dobra).
+ */
+export function BotaoVersaoCompleta({ rotuloBotao, a11yBotao, onAbrirCompleto, rodape, style }) {
+  return (
+    <View style={style}>
+      <TouchableOpacity
+        style={[styles.btn, style && { marginTop: 0 }]}
+        onPress={onAbrirCompleto}
+        activeOpacity={0.8}
+        accessibilityRole="link"
+        accessibilityLabel={a11yBotao || rotuloBotao}
+      >
+        <Icon name="external-link" size={15} color="#fff" duotone={false} />
+        <Text style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{rotuloBotao}</Text>
+      </TouchableOpacity>
+      {!!rodape && <Text style={[styles.footer, style && { marginTop: 6 }]}>{rodape}</Text>}
+    </View>
+  );
+}
+
+export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirCompleto, rodape, semBotao = false }) {
   return (
     <View>
       <Text style={styles.intro}>Os pontos principais, em poucas palavras:</Text>
@@ -32,17 +54,9 @@ export default function ResumoLegal({ itens, rotuloBotao, a11yBotao, onAbrirComp
           </View>
         ))}
       </View>
-      <TouchableOpacity
-        style={styles.btn}
-        onPress={onAbrirCompleto}
-        activeOpacity={0.8}
-        accessibilityRole="link"
-        accessibilityLabel={a11yBotao || rotuloBotao}
-      >
-        <Icon name="external-link" size={15} color="#fff" duotone={false} />
-        <Text style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{rotuloBotao}</Text>
-      </TouchableOpacity>
-      {!!rodape && <Text style={styles.footer}>{rodape}</Text>}
+      {!semBotao && (
+        <BotaoVersaoCompleta rotuloBotao={rotuloBotao} a11yBotao={a11yBotao} onAbrirCompleto={onAbrirCompleto} rodape={rodape} />
+      )}
     </View>
   );
 }

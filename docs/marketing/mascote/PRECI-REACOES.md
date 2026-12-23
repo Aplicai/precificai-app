@@ -47,7 +47,8 @@ São **80 reações**: 24 da primeira leva, 50 da segunda e as 6 que o app já u
 | `desconfia` | Hum, sei não | Valor estranho: preço muito baixo ou muito alto, rendimento fora do comum | desconfia | fechado | quadril / quadril | sim |
 | `preocupa` | Fiquei preocupada | Lucro apertado, preço abaixo do certo (antes de virar prejuízo) | preocupa | o | baixa / baixa | sim |
 | `ops` | Ops! | Faltou preencher algo, desfazer | esquerda | falando | baixa / acena | sim |
-| `triste` | Que pena | Despedida: apagar produto ou conta, mês no vermelho | triste | fechado | baixa / baixa | sim |
+| `triste` | Que pena | Despedida: apagar produto, mês no vermelho | triste | fechado | baixa / baixa | sim |
+| `chorando` | Chorando | Despedida pesada: excluir a conta (desenhada em 23/12, `reacoes_chorando.py`) | chorando | aberto | baixa / baixa | sim |
 | `sono` | Soninho | Nada para fazer agora, notificações pausadas, faz dias que não abre | dorme | fechado | baixa / baixa | não |
 
 ## Segunda leva (50)
@@ -135,7 +136,7 @@ São **80 reações**: 24 da primeira leva, 50 da segunda e as 6 que o app já u
 ## Como escolher
 - **Prejuízo de verdade é só `fraco`.** Lucro apertado é `preocupa`. Valor estranho digitado é `desconfia`.
 - **Tamanho da comemoração:** salvou, `certo`; bateu meta ou etapa, `trofeu`; 1º preço ou trilha completa, `festa`. Se tudo for festa, nada é.
-- **`triste` é para despedida e mês no vermelho.** Nunca culpa a pessoa: o escândalo é contra o preço.
+- **`triste` é para despedida e mês no vermelho; `chorando` só para excluir a conta.** Nunca culpa a pessoa: o escândalo é contra o preço.
 - **Abaixo de uns 72 px** (faixa de 44 px, rostinho) os objetos ficam miúdos. Prefira as que funcionam só com o rosto: `pisca`, `amor`, `uau`, `desconfia`, `preocupa`, `triste`, `bora` e, das 50, quase todo o grupo Emoções (menos `obrigada`).
 - Uma Precí por tela, e uma reação por momento.
 - **Parecidas, mas não iguais:** `dica` ensina e `lembrete` cobra; `atencao` pede para conferir e `desconfia` estranha um valor; `medalha` é conquista da pessoa e `trofeu` é meta batida; `calendario` é data e `espera` é o app trabalhando.

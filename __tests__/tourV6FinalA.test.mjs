@@ -57,11 +57,10 @@ test('linha nova entra na hora na seção da categoria (ou "Sem categoria")', as
 });
 
 // 088: a nota do "Quanto cada resposta somou" era um parágrafo técnico. Uma frase simples.
-test('nota do "Quanto cada resposta somou" é uma frase curta, com os dois números do lucro', async () => {
+test('nota do "Quanto cada resposta somou" é uma frase curta e diz o que muda', async () => {
   const { notaDoQuantoSomou } = await import('../src/screens/onboarding/entradaHelpers.js');
   const t = notaDoQuantoSomou([{ chave: 'lucro', valor: 8.33 }], [{ chave: 'receita', valor: 18.91 }, { chave: 'lucro', valor: 16.08 }]);
-  assert.match(t, /16,08/);
-  assert.match(t, /8,33/);
+  assert.match(t, /o lucro muda/);
   assert.ok(t.length <= 140, `curta: ${t.length}`);
   assert.equal((t.match(/\./g) || []).length, 1, 'uma frase');
   const s = notaDoQuantoSomou([{ chave: 'lucro', valor: 2 }], [{ chave: 'receita', valor: 1 }, { chave: 'lucro', valor: 2 }]);

@@ -180,11 +180,11 @@ export const entityCreateModalStyles = StyleSheet.create({
     gap: 4,
     marginBottom: 6,
   },
+  // Tour v6: sem caixa alta decorativa ("PARA ONDE VAI O PREÇO").
   resumoTitle: {
-    fontSize: fonts.tiny,
+    fontSize: 13,
     fontFamily: fontFamily.semiBold,
     color: colors.text,
-    textTransform: 'uppercase',
   },
   // Fix walkthrough #2 — destaque da "Sobra líquida" (lucro real, após
   // despesas fixas/variáveis), pra não competir/confundir com o lucro bruto
@@ -199,7 +199,6 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontSize: 11,
     color: colors.textSecondary,
     fontFamily: fontFamily.medium,
-    textTransform: 'uppercase',
   },
   resumoDestaqueValue: {
     fontSize: 18,
@@ -262,7 +261,6 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontSize: 11,
     fontFamily: fontFamily.semiBold,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
     marginBottom: 6,
   },
   analiseLinha: {

@@ -13,6 +13,7 @@ import Card from '../components/Card';
 import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciReacao from '../components/preci/PreciReacao';
+import { reacaoDe } from '../components/preci/reacoes';
 import SaveStatus from '../components/SaveStatus';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { corDaCategoria } from '../utils/corCategoria';
@@ -1352,6 +1353,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           }}
           placeholder="Ex: Farinha de trigo"
           error={errors.nome}
+          errorText="Escreva o nome do ingrediente"
           style={styles.fieldCompact}
         />
 
@@ -2085,7 +2087,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao={editId ? 'ops' : reacaoDe('descartar')} tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
             {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>

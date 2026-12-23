@@ -20,6 +20,7 @@ import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
 import Icon from '../components/Icon';
 import { showToast } from '../utils/toastBus';
+import { ordenarPorNome } from '../utils/ordenarPorNome';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
@@ -56,6 +57,8 @@ import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import useSegmentoDaConta from '../hooks/useSegmentoDaConta';
+import { exemploDoCadastro } from '../utils/exemplosCadastro';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -103,6 +106,8 @@ function rotuloCustoUnitCombo(custoUnit, qtd, totalLinha) {
 }
 
 export default function DeliveryCombosScreen() {
+  // Tour v6 (item 8): exemplo do nome pelo ramo da conta.
+  const segmentoConta = useSegmentoDaConta();
   const isFocused = useIsFocused();
   const { isDesktop } = useResponsiveLayout();
   // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
@@ -139,8 +144,10 @@ export default function DeliveryCombosScreen() {
   // lista que sumia em 2,5 s e puxava os cartões para cima; o toque na lixeira
   // do cartão caía no corpo do cartão (que abre a edição). Agora é o toast
   // global, flutuante: a lista não se mexe.
+  // Tour v6 (conf-mobile 057): no celular o toast ficava em cima do "+"
+  // (FAB); `alto` o leva para cima do botão.
   function showSaveSuccess(msg) {
-    showToast(msg, 'check-circle');
+    showToast(msg, 'check-circle', undefined, { alto: true });
   }
 
   // Modal state
@@ -426,10 +433,12 @@ export default function DeliveryCombosScreen() {
   }
 
   // Filtered combos for search (também esconde itens com exclusão pendente de undo)
-  const combosFiltrados = (busca.trim()
+  // Tour v6 (item 9): ordem alfabética no cliente; o combo recém-salvo já
+  // aparece no lugar certo e não pula quando o recarregamento chega.
+  const combosFiltrados = ordenarPorNome((busca.trim()
     ? combos.filter(c => normalizeSearch(c.nome).includes(normalizeSearch(busca)))
     : combos
-  ).filter(c => !undoDelete.hiddenIds.has(c.id));
+  ).filter(c => !undoDelete.hiddenIds.has(c.id)));
 
   // Faixa com dica da Precí no topo da lista (src/components/preci/faixa.js).
   // Antes do 1º carregamento a lista está vazia: a faixa espera (vazio).
@@ -1420,7 +1429,7 @@ export default function DeliveryCombosScreen() {
                   persistDraftCombo(updated);
                   return updated;
                 })}
-                placeholder="Ex: Combo Festa"
+                placeholder={exemploDoCadastro('combo', segmentoConta)}
               />
 
               <InputField

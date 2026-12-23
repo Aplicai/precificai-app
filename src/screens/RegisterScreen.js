@@ -9,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import useListDensity from '../hooks/useListDensity';
 import useRateLimit from '../hooks/useRateLimit';
 import { mapAuthError, mapGoogleAuthError } from '../utils/authErrors';
-import ResumoLegal from '../components/ResumoLegal';
+import ResumoLegal, { BotaoVersaoCompleta } from '../components/ResumoLegal';
 import PreciDica from '../components/preci/PreciDica';
 import { RESUMO_TERMOS, RESUMO_PRIVACIDADE, abrirTermosCompletos, abrirPoliticaCompleta } from '../config/textosLegais';
 import { parseRateLimitSeconds } from '../utils/parseRateLimit';
@@ -435,13 +435,20 @@ export default function RegisterScreen({ navigation }) {
               <ResumoLegal
                 itens={RESUMO_TERMOS}
                 rotuloBotao="Ler os termos completos"
-                a11yBotao="Ler os termos de uso completos"
-                onAbrirCompleto={abrirTermosCompletos}
-                rodape="A versão completa é a que vale."
+                semBotao
               />
             </ScrollView>
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowTerms(false)} activeOpacity={0.8}>
-              <Text style={styles.modalCloseBtnText}>Fechar</Text>
+            {/* Tour v6 (conf-mobile 003): a versão completa fica fixa embaixo,
+                visível sem rolar; "Fechar" vira o botão secundário. */}
+            <BotaoVersaoCompleta
+              rotuloBotao="Ler os termos completos"
+              a11yBotao="Ler os termos de uso completos"
+              onAbrirCompleto={abrirTermosCompletos}
+              rodape="A versão completa é a que vale."
+              style={{ marginBottom: spacing.sm }}
+            />
+            <TouchableOpacity style={styles.modalCloseBtnSec} onPress={() => setShowTerms(false)} activeOpacity={0.8} accessibilityRole="button">
+              <Text style={styles.modalCloseBtnSecText}>Fechar</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -464,13 +471,20 @@ export default function RegisterScreen({ navigation }) {
               <ResumoLegal
                 itens={RESUMO_PRIVACIDADE}
                 rotuloBotao="Ler a política completa"
-                a11yBotao="Ler a política de privacidade completa"
-                onAbrirCompleto={abrirPoliticaCompleta}
-                rodape="A versão completa, com bases legais (LGPD), prazos e seus direitos, é a que vale."
+                semBotao
               />
             </ScrollView>
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowPrivacy(false)} activeOpacity={0.8}>
-              <Text style={styles.modalCloseBtnText}>Fechar</Text>
+            {/* Tour v6 (conf-mobile 003): a versão completa fica fixa embaixo,
+                visível sem rolar; "Fechar" vira o botão secundário. */}
+            <BotaoVersaoCompleta
+              rotuloBotao="Ler a política completa"
+              a11yBotao="Ler a política de privacidade completa"
+              onAbrirCompleto={abrirPoliticaCompleta}
+              rodape="A versão completa, com bases legais (LGPD), prazos e seus direitos, é a que vale."
+              style={{ marginBottom: spacing.sm }}
+            />
+            <TouchableOpacity style={styles.modalCloseBtnSec} onPress={() => setShowPrivacy(false)} activeOpacity={0.8} accessibilityRole="button">
+              <Text style={styles.modalCloseBtnSecText}>Fechar</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -602,9 +616,11 @@ const styles = StyleSheet.create({
   modalContent: { backgroundColor: '#fff', borderRadius: borderRadius.xl, padding: spacing.lg, maxWidth: 500, width: '100%', maxHeight: '80%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 18, fontWeight: '700', fontFamily: fontFamily.bold, color: colors.text },
-  modalScroll: { marginBottom: 16 },
+  modalScroll: { marginBottom: 12 },
   modalCloseBtn: { backgroundColor: colors.primary, borderRadius: borderRadius.md, paddingVertical: 12, alignItems: 'center' },
   modalCloseBtnText: { color: '#fff', fontSize: 15, fontWeight: '600', fontFamily: fontFamily.semiBold },
+  modalCloseBtnSec: { borderRadius: borderRadius.md, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff' },
+  modalCloseBtnSecText: { color: colors.primary, fontSize: 15, fontWeight: '600', fontFamily: fontFamily.semiBold },
 
   // Botão "Continuar com Google" — pattern visual recomendado pelo Google
   // (fundo branco, borda cinza clara, texto cor #3c4043, ícone à esquerda).

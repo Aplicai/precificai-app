@@ -81,6 +81,8 @@ async function limparDadosLocaisDaConta() {
   await limpar(() => import('../components/ComemoracaoProduto'), 'descartarComemoracaoPendente');
   await limpar(() => import('../components/AvisoMargemHost'), 'descartarAvisoMargem');
   await limpar(() => import('../utils/dataSync'), 'esquecerLinhasRecentes');
+  // Tour v6 (B8): tela salva para o F5 no navegador é da conta que saiu.
+  await limpar(() => import('../utils/navegacaoPersistida'), 'esquecerNavegacao');
   let clearPersistedAccountPrefs;
   try {
     const [{ voltarPreferenciasAoPadrao }, { PREFS_DA_CONTA }] = await Promise.all([

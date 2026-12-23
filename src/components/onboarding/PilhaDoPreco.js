@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { fontFamily } from '../../utils/theme';
 import { formatCurrency } from '../../utils/calculations';
-import { notaDoQuantoSomou } from '../../screens/onboarding/entradaHelpers';
+import { notaDoQuantoSomou, faixaSemRepetirPreco } from '../../screens/onboarding/entradaHelpers';
 import PreciDica from '../preci/PreciDica';
 
 const NATIVO = Platform.OS !== 'web';
@@ -208,7 +208,7 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
  * props: pilha, produto, vazio (antes da receita), entrou ({ id, texto, sinal: 1 | -1 } | null).
  * bloqueio: texto do aviso quando a conta não fecha (avisoBloqueioDoTopo) | null.
  */
-export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, somou, bloqueio = null }) {
+export default function PilhaDoPreco({ pilha, produto, porcao = null, vazio = false, entrou, somou, bloqueio = null }) {
   const [conta, setConta] = useState(false);
   const camadas = Array.isArray(pilha?.camadas) ? pilha.camadas : [];
   const preco = num(pilha?.preco);
@@ -220,8 +220,10 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, so
     // A linha NÃO some sozinha: se sumisse no meio da tela, tudo subiria e o
     // toque cairia na opção de baixo (bug 17/12). Ela troca quando a pessoa
     // responde outra tela.
-    if (!entrou?.texto) { setTexto(null); return undefined; }
-    setTexto(entrou.texto);
+    // Print 033 (23/12): o preço já está grande logo acima; a faixa diz só o que mudou.
+    const curto = faixaSemRepetirPreco(entrou?.texto);
+    if (!curto) { setTexto(null); return undefined; }
+    setTexto(curto);
     v.setValue(0);
     const anim = Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.4)), useNativeDriver: NATIVO });
     anim.start();
@@ -240,13 +242,13 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, so
       ) : null}
       {algo ? (
       <Text style={styles.rotulo} numberOfLines={1}>
-        {nome ? `Preço de ${nome} até agora` : 'Seu preço até agora'}
+        {nome ? `${nome}, preço até agora` : 'Seu preço até agora'}
       </Text>
       ) : null}
       {algo ? (
       <View style={styles.linhaPreco}>
         {/* Rodada 22: bloqueada (salário e contas ≥ vendas), nada de "R$ 0,00" mudo. */}
-        {bloqueio ? <Text style={styles.precoBloqueado}>A conta não fecha</Text> : <PrecoContando valor={preco} style={styles.preco} />}
+        {bloqueio ? <Text style={styles.precoBloqueado}>A conta não fecha</Text> : <View style={styles.precoComPorcao}><PrecoContando valor={preco} style={styles.preco} />{porcao ? <Text style={styles.porPorcao}>{` por ${porcao}`}</Text> : null}</View>}
         <Pressable onPress={() => setConta(true)} style={styles.verConta} accessibilityRole="button" accessibilityLabel="Ver a conta do preço" hitSlop={8}>
           <Text style={styles.verContaTexto}>Ver a conta</Text>
           <Icon name="chevron-right" size={16} color="#004d47" />
@@ -278,6 +280,8 @@ const styles = StyleSheet.create({
   rotulo: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673' },
   linhaPreco: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
   preco: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#003833', fontVariant: ['tabular-nums'] },
+  precoComPorcao: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 1 },
+  porPorcao: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#3d5a56' },
   verConta: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32, paddingLeft: 8 },
   verContaTexto: { fontSize: 13, fontFamily: fontFamily.bold, color: '#004d47' },
   entrou: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#e3f8f4', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },

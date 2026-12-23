@@ -159,7 +159,8 @@ const SELO_COM = {
   mei: 'o imposto',
   faturamento: 'as vendas do mês',
   pagamento: 'a forma de pagamento',
-  maquininha: 'a taxa da maquininha',
+  // Tour v6 conf (006): a tela tem a taxa do cartão e a do Pix; "a taxa da maquininha" errava quando a mudança vinha do Pix.
+  maquininha: 'as taxas de pagamento',
   perdas: 'as perdas',
   lucro: 'o lucro',
 };
@@ -190,6 +191,10 @@ export function seloDoPasso(passo, estado, pilhaFn, precoAntes = 0) {
       com = `${n} ${n === 1 ? sing : plur}`;
     }
   }
+  // Tour v6 (mobile 036): o rendimento agora fica no topo da tela da receita;
+  // mudar o rende dava "−R$ 0,17 com os ingredientes e a embalagem". Depois
+  // do 1º preço, nesta tela o que mudou foi a receita (ingrediente ou rende).
+  if (passo === 'receita' && com && Number(precoAntes) >= 0.01) com = 'as mudanças na receita';
   if (!com || typeof pilhaFn !== 'function') return null;
   let p = null;
   try { p = pilhaFn(estado); } catch (_) { return null; }
@@ -1450,14 +1455,30 @@ export function estadoComPrevia(passo, estado, edit) {
  */
 // Tour v6 final (088): era um parágrafo técnico. Agora uma frase simples.
 const NOTA_SOMOU = 'É quanto o preço subiu a cada resposta que você deu.';
+// Tour v6 conf (015): "Seu salário +R$ 8,88" aqui x R$ 13,86 na composição
+// sem explicação. Os dois estão certos e têm bases diferentes: aqui é quanto
+// o PREÇO subiu na hora da resposta; lá em cima é a parte de cada um no preço
+// FINAL (salário e contas são uma porcentagem do preço e crescem com ele; o
+// lucro levou junto taxas e perdas). Uma frase só, nomeando o que mudou.
+const NOME_NA_NOTA = { salario: 'o salário', contas: 'as contas', perdas: 'as perdas', lucro: 'o lucro' };
 export function notaDoQuantoSomou(camadas, somou) {
-  const lucroCamada = (Array.isArray(camadas) ? camadas : []).find((c) => c && c.chave === 'lucro');
-  const lucroSomou = (Array.isArray(somou) ? somou : []).find((l) => l && l.chave === 'lucro');
-  const a = Math.round((Number(lucroCamada?.valor) || 0) * 100);
-  const b = Math.round((Number(lucroSomou?.valor) || 0) * 100);
-  if (!(a > 0) || !(b > 0) || a === b) return NOTA_SOMOU;
-  const fmt = (c) => `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
-  return `O lucro subiu o preço em ${fmt(b)} porque as taxas e as perdas sobem junto, mas para o negócio ficam ${fmt(a)}.`;
+  const cs = Array.isArray(camadas) ? camadas : [];
+  const ss = Array.isArray(somou) ? somou : [];
+  const cent = (v) => Math.round((Number(v) || 0) * 100);
+  const diferentes = Object.keys(NOME_NA_NOTA).filter((k) => {
+    const c = cs.find((x) => x && x.chave === k);
+    const l = ss.find((x) => x && x.chave === k);
+    if (!c || !l) return false;
+    const a = cent(c.valor);
+    const b = cent(l.valor);
+    return a > 0 && b !== 0 && a !== b;
+  });
+  if (!diferentes.length) return NOTA_SOMOU;
+  const nomes = diferentes.map((k) => NOME_NA_NOTA[k]);
+  const quem = nomes.length === 1 ? `${nomes[0]} muda`
+    : nomes.length === 2 ? `${nomes[0]} e ${nomes[1]} mudam`
+      : 'os valores mudam';
+  return `Aqui é quanto o preço subiu na hora de cada resposta, e lá em cima é a parte de cada um no preço final, por isso ${quem}.`;
 }
 
 /**
@@ -1477,4 +1498,51 @@ export function regimeDoFinanceiro(fin, partes) {
 export function subtituloProximoProduto({ regime } = {}) {
   if (!regime) return 'Agora falta só a receita deste produto. O imposto você completa depois, no Financeiro.';
   return 'Suas contas já estão salvas, então agora falta só a receita deste produto.';
+}
+
+/**
+ * Tour v6 conf-desktop (021): a faixa "Seu preço vai se montar aqui" ficava
+ * 48 px mais estreita que o conteúdo no computador. O conteúdo é
+ * min(área − 2·recuo, coluna); a faixa fica dentro de min(área, coluna) e
+ * precisa de recuo lateral = metade da diferença para ter a mesma largura.
+ * → recuo horizontal (px) de cada lado.
+ */
+export function recuoDaFaixaDoTopo(larguraArea, maxColuna, recuo = 24) {
+  const area = Number(larguraArea) || 0;
+  const max = Number(maxColuna) || 0;
+  if (!(area > 0) || !(max > 0)) return recuo;
+  const externa = Math.min(area, max);
+  const conteudo = Math.max(0, Math.min(area - 2 * recuo, max));
+  return Math.max(0, Math.min(recuo, (externa - conteudo) / 2));
+}
+
+/**
+ * Feedback do Erick (23/12, print 033): o cartão do topo já mostra o preço
+ * grande; a faixa verde repetia "Preço agora R$ 2,79, só com…". Aqui a faixa
+ * fica só com o que mudou: "+R$ 0,31 com o lucro", "Igual ao de antes",
+ * "Por enquanto, só os ingredientes e a embalagem". Sem nada além do preço → null.
+ */
+export function faixaSemRepetirPreco(texto) {
+  const t = String(texto || '').trim();
+  const m = t.match(/^Preço agora R\$\s?[\d.,]+\s*(.*)$/s);
+  if (!m) return t || null;
+  let resto = m[1].trim();
+  if (!resto) return null;
+  if (resto.startsWith('(') && resto.endsWith(')')) resto = resto.slice(1, -1).trim();
+  if (resto.startsWith(',')) resto = resto.slice(1).trim();
+  const so = resto.match(/^só com (.+)$/s);
+  if (so) return `Por enquanto, só ${so[1]}`;
+  return resto ? resto.charAt(0).toUpperCase() + resto.slice(1) : null;
+}
+
+/**
+ * Sub do "Quantos essa receita rende?" (print 033): pergunta curta, com o
+ * gênero da porção ("Em quantas fatias você corta?", "Quantos potes saem?").
+ */
+export function perguntaDoRende(porcoes) {
+  const p = String(porcoes || '').trim() || 'unidades';
+  if (/^fatias?$/i.test(p)) return 'Em quantas fatias você corta a receita?';
+  if (/^peda[cç]os?$/i.test(p)) return 'Em quantos pedaços você corta a receita?';
+  const fem = /(a|as|ão|ões|ade|ades)$/i.test(p);
+  return `${fem ? 'Quantas' : 'Quantos'} ${p} saem da receita?`;
 }

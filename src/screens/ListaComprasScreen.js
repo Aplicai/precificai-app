@@ -577,6 +577,11 @@ export default function ListaComprasScreen({ navigation }) {
         {/* Product quantity inputs */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Produção planejada</Text>
+          {/* Tour v6 (B6): "2" o quê? A conta é por unidade do produto
+              (a receita é dividida pelo rendimento). */}
+          {!loading && produtos.length > 0 && (
+            <Text style={styles.cardSubtitulo}>Quantas unidades de cada produto você vai fazer</Text>
+          )}
           {!loading && produtos.length > 0 && (
             <View style={styles.searchRow}>
               <Icon name="search" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
@@ -638,25 +643,34 @@ export default function ListaComprasScreen({ navigation }) {
                             <Text style={isDesktop ? styles.gridCardName : styles.produtoNome} numberOfLines={1}>{p.nome}</Text>
                           )}
                           <View style={styles.qtyGroup}>
-                            <TouchableOpacity
-                              style={isDesktop ? styles.qtyBtnSm : styles.qtyBtn}
-                              hitSlop={QTY_HIT_SLOP}
-                              onPress={() => {
-                                const cur = parseInt(quantidades[p.id]) || 0;
-                                if (cur > 0) setQtd(p.id, String(cur - 1));
-                              }}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Diminuir quantidade de ${p.nome}`}
-                            >
-                              <Icon name="minus" size={isDesktop ? 12 : 14} color={colors.textSecondary} />
-                            </TouchableOpacity>
+                            {(() => {
+                              // Tour v6 (B6, 087/088): o "−" tinha cara de desabilitado
+                              // mesmo com 2. Agora só fica apagado no 0 (nada a tirar).
+                              const podeTirar = (parseInt(quantidades[p.id]) || 0) > 0;
+                              return (
+                                <TouchableOpacity
+                                  style={[isDesktop ? styles.qtyBtnSm : styles.qtyBtn, podeTirar ? styles.qtyBtnAtivo : styles.qtyBtnApagado]}
+                                  hitSlop={QTY_HIT_SLOP}
+                                  disabled={!podeTirar}
+                                  onPress={() => {
+                                    const cur = parseInt(quantidades[p.id]) || 0;
+                                    if (cur > 0) setQtd(p.id, String(cur - 1));
+                                  }}
+                                  accessibilityRole="button"
+                                  accessibilityState={{ disabled: !podeTirar }}
+                                  accessibilityLabel={`Diminuir unidades de ${p.nome}`}
+                                >
+                                  <Icon name="minus" size={isDesktop ? 12 : 14} color={podeTirar ? colors.primary : colors.textSecondary} />
+                                </TouchableOpacity>
+                              );
+                            })()}
                             <TextInput
                               style={isDesktop ? styles.qtyInputSm : styles.qtyInput}
                               value={quantidades[p.id] || '0'}
                               onChangeText={v => setQtd(p.id, v.replace(/[^0-9]/g, ''))}
                               keyboardType="numeric"
                               {...selecionarTudoAoFocarProps(Platform.OS)}
-                              accessibilityLabel={`Quantidade de ${p.nome}`}
+                              accessibilityLabel={`Unidades de ${p.nome}`}
                             />
                             <TouchableOpacity
                               style={isDesktop ? styles.qtyBtnSm : styles.qtyBtn}
@@ -666,7 +680,7 @@ export default function ListaComprasScreen({ navigation }) {
                                 setQtd(p.id, String(cur + 1));
                               }}
                               accessibilityRole="button"
-                              accessibilityLabel={`Aumentar quantidade de ${p.nome}`}
+                              accessibilityLabel={`Aumentar unidades de ${p.nome}`}
                             >
                               <Icon name="plus" size={isDesktop ? 12 : 14} color={colors.primary} />
                             </TouchableOpacity>
@@ -752,6 +766,9 @@ export default function ListaComprasScreen({ navigation }) {
       <BotoesRolagem rolagem={rolagem} baixo={bottomOffset + 80} />
 
       {/* Sticky bottom CTA — Gerar lista */}
+      {/* Tour v6 (B6, conf-mobile 032): sem produtos não há o que gerar; o
+          vazio já tem o "Cadastrar produto". */}
+      {(loading || produtos.length > 0 || !!lista) && (
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">
         <View style={[styles.rodapeLinha, isDesktop && styles.gerarBtnDesktop]}>
         {lista ? (
@@ -784,6 +801,7 @@ export default function ListaComprasScreen({ navigation }) {
         </TouchableOpacity>
         </View>
       </View>
+      )}
       {/* Sessão 28.53 — feedback toast (gerar lista / exportar PDF) */}
       <InfoToast
         visible={!!toast}
@@ -871,6 +889,9 @@ const styles = StyleSheet.create({
   // Auditoria Play 12/2026: +/− de 32 era pequeno para o dedo — 40 visível + hitSlop vertical (48).
   // Rodada 5 (H35): botões de 32 (o hitSlop leva o toque a 48) e campo de 32.
   qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 120 },
+  qtyBtnAtivo: { borderColor: colors.primary + '66', backgroundColor: colors.surface },
+  qtyBtnApagado: { opacity: 0.5 },
+  cardSubtitulo: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: -4, marginBottom: spacing.sm },
   qtyBtn: {
     width: 30, height: 30, borderRadius: 15,
     backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,

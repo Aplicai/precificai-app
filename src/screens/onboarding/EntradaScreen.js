@@ -76,7 +76,7 @@ import { entenderPedido, valoresPadrao, pilhaDoPreco, taxaEfetiva, combinarPerda
 import { partesConferidas, partesParaGuardar } from '../../utils/ajustesPreco';
 import { lerAjustes, salvarAjustes } from '../../services/ajustesPreco';
 import { SALARIO_MINIMO_ANO } from '../../config/financeiro';
-import { salvarEntrada, financeiroCompleto, lerEstadoFinanceiro, estadoDoFinanceiro } from '../../services/onboardingV2Service';
+import { salvarEntrada, lerEstadoFinanceiro, estadoDoFinanceiro, lerFinanceiroDaEntrada } from '../../services/onboardingV2Service';
 import {
   lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto, missoesDerivadas,
 } from '../../services/jornada';
@@ -113,7 +113,8 @@ import {
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento, estadoComPrevia,
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
-  rotasAoSairDaEntrada, regimeDoFinanceiro, subtituloProximoProduto,
+  rotasAoSairDaEntrada, regimeDoFinanceiro, subtituloProximoProduto, recuoDaFaixaDoTopo,
+  perguntaDoRende,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
@@ -820,19 +821,21 @@ export default function EntradaScreen({ navigation, route }) {
       try { db = await getDatabase(); } catch (_) { /* segue: a gravação tenta de novo */ }
       dbRef.current = db;
       const semErro = (r) => (Array.isArray(r) && !isErrorResult(r) ? r : null);
-      const [, perfilRows, ps, jornada, completo, fin0, ajustes, meses] = await Promise.all([
+      const [, perfilRows, ps, jornada, finLido, ajustes] = await Promise.all([
         planoP,
         db ? db.getAllAsync('SELECT segmento, nome_negocio FROM perfil LIMIT 1').then(semErro).catch(() => null) : null,
         db ? db.getAllAsync('SELECT nome FROM produtos').then(semErro).catch(() => null) : null,
         lerJornada().catch(() => null),
         // Financeiro da conta: completo = 2º produto (só a receita); com
         // linhas = fluxo completo, mas cada cartão já mostra o valor dela.
-        db ? financeiroCompleto(db).then((c) => !!c).catch(() => false) : false,
-        db ? lerEstadoFinanceiro(db).catch(() => null) : null,
-        lerAjustes().catch(() => null),
         // Valores de cada mês: vendas diferentes por mês (sazonal) mudam a nota da Fase 4.
-        db ? db.getAllAsync('SELECT valor FROM faturamento_mensal').then(semErro).catch(() => null) : null,
+        // Tour v6 (item 2): as 4 tabelas lidas UMA vez (eram 9 idas para o mesmo dado).
+        db ? lerFinanceiroDaEntrada(db).catch(() => null) : null,
+        lerAjustes().catch(() => null),
       ]);
+      const completo = !!finLido?.completo;
+      const fin0 = finLido ? finLido.estado : null;
+      const meses = finLido ? finLido.meses : null;
       if (!vivo) return;
       // Precí: missão 'entrada' gravada; senão o que os dados provam (contas
       // antigas), lido por trás sem atrasar a Entrada.
@@ -2012,7 +2015,9 @@ export default function EntradaScreen({ navigation, route }) {
           {msg ? <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text> : null}
           <Text style={s.rotuloPeq}>{verboDoAparelho('Ou toque num exemplo')}</Text>
           <View style={s.chips}>
-            {(primeiro ? exemplos.slice(0, 3) : exemplos).map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
+            {/* Tour v6 conf-desktop (021): o exemplo preenche o campo para a pessoa
+                revisar (tamanho, sabor); a IA só roda no "Montar a receita". */}
+            {(primeiro ? exemplos.slice(0, 3) : exemplos).map((x) => <ChipToque key={x} texto={x} ativo={texto.trim() === x} onPress={() => setTexto(x)} />)}
           </View>
           {primeiro ? (
             <View style={{ marginTop: 18 }}>
@@ -2413,7 +2418,7 @@ export default function EntradaScreen({ navigation, route }) {
     const sub = ui.parecida ? `É a de ${String(ui.parecida).toLowerCase()}. Ajuste o que precisar.`
       : manual ? 'Toque em Outro ingrediente e coloque o que vai na receita inteira, com as quantidades, por exemplo 500 g de picanha.'
       : fonte === 'nicho' || fonte === 'falhou' ? 'Ajuste a lista do jeito que você faz, mudando as quantidades ou tirando o que não usa.'
-        : `Montamos uma receita de ${nomeMinusculo(estado.produto)} para você começar, e dá para mudar as quantidades ou tirar o que não usa.`;
+        : 'Uma receita para começar. Mude as quantidades e tire o que você não usa.';
     const ajustando = !!edit?.ajustar;
     // Feedback 22/12/2026: o rendimento fica no topo desta tela (antes era a
     // tela seguinte). Segue direto para os preços com o rendimento mostrado
@@ -2436,7 +2441,7 @@ export default function EntradaScreen({ navigation, route }) {
           {fonte === 'ia' ? <View style={s.selo}><Icon name="zap" size={12} color={VERDE} /><Text style={s.seloTexto}>Montada pela IA</Text></View> : null}
           <View style={s.lista}>
             {/* Tour 8 (A07): a contagem diz o que é (a embalagem é uma linha à parte). */}
-            <Text style={s.listaTitulo}>{`RECEITA INTEIRA · ${ings.length} ${ings.length === 1 ? 'INGREDIENTE' : 'INGREDIENTES'}${estado.receita.embalagem ? ' E A EMBALAGEM' : ''}`}</Text>
+            <Text style={s.listaTitulo}>{`Receita inteira · ${ings.length} ${ings.length === 1 ? 'ingrediente' : 'ingredientes'}${estado.receita.embalagem ? ' e a embalagem' : ''}`}</Text>
             {ings.map((it, i) => (
               <View key={`${it.nome}-${i}`} style={s.item}>
                 <Text style={s.itemNome} numberOfLines={2}>{it.nome}</Text>
@@ -2535,7 +2540,7 @@ export default function EntradaScreen({ navigation, route }) {
       rende,
       jsx: (
         <>
-          <Pergunta titulo={noTopo ? 'Quantos essa receita rende?' : 'Quanto a receita rende?'} sub={`Quantas ${porcoes} saem da receita inteira, do jeito que você vende.`} />
+          <Pergunta titulo={noTopo ? 'Quantos essa receita rende?' : 'Quanto a receita rende?'} sub={perguntaDoRende(porcoes)} />
           <View style={s.contador}>
             <Pressable style={s.contadorBtn} onPress={() => setRende(rende - 1)} accessibilityRole="button" accessibilityLabel="Menos um"><Text style={s.contadorSinal}>−</Text></Pressable>
             <View style={{ alignItems: 'center', minWidth: 96 }}>
@@ -3863,8 +3868,8 @@ export default function EntradaScreen({ navigation, route }) {
               sobra área para o campo (o rodapé continua acima do teclado). */}
           {/* Tour v5 (#031): no 1º passo do 1º preço o "Seu preço vai se montar aqui" (R$ 0,00) só pesava. */}
           {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) && !tecladoCobreTela && !(passo === 'pedido' && modo !== 'proximo') ? (
-            <View style={{ paddingHorizontal: 24, paddingTop: 6 }}>
-              <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrouAgora} somou={linhasQuantoSomou(precoTelaRef.current > 0 && !pilha.bloqueado ? somarPasso(ui.somas, passo, deltaDoPasso(precoTelaRef.current, pilha.preco)) : ui.somas, pilha.preco)} vazio={passo === 'pedido' || passo === 'buscando'} bloqueio={avisoBloqueioDoTopo(pilha)} />
+            <View style={{ paddingHorizontal: recuoDaFaixaDoTopo(larguraArea, COLUNA(520)), paddingTop: 6 }}>
+              <PilhaDoPreco pilha={pilha} produto={estado.produto} porcao={estado.produto ? porcao : null} entrou={entrouAgora} somou={linhasQuantoSomou(precoTelaRef.current > 0 && !pilha.bloqueado ? somarPasso(ui.somas, passo, deltaDoPasso(precoTelaRef.current, pilha.preco)) : ui.somas, pilha.preco)} vazio={passo === 'pedido' || passo === 'buscando'} bloqueio={avisoBloqueioDoTopo(pilha)} />
             </View>
           ) : null}
         </View>
@@ -4091,7 +4096,7 @@ const s = StyleSheet.create({
   selo: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, backgroundColor: MENTA_CL, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 10, marginTop: -6 },
   seloTexto: { fontSize: 12, fontFamily: fontFamily.bold, color: VERDE },
   lista: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8e6', overflow: 'hidden' },
-  listaTitulo: { fontSize: 11.5, fontFamily: fontFamily.bold, color: '#8a929c', letterSpacing: 0.6, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  listaTitulo: { fontSize: 12.5, fontFamily: fontFamily.bold, color: '#5d6673', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 4, paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#eef2f0', minHeight: 48 },
   itemNome: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, color: colors.text },
   itemSub: { fontSize: 12, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 1 },

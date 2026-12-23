@@ -54,7 +54,7 @@ const QUADRANTES = {
     dicas: [
       'Mantenha a qualidade e o padrão: nunca quebre a expectativa do cliente.',
       'Não baixe o preço para “vender mais”: o item já vende, foque em proteger o que sobra dele.',
-      'Destaque no cardápio (foto, posição, descrição) e treine a equipe para sugerir.',
+      'Destaque no cardápio (foto, posição, descrição) e ofereça ao cliente na hora do pedido.',
       'Acompanhe a concorrência para garantir que continua competitivo.',
     ],
     exemplo:
@@ -72,7 +72,7 @@ const QUADRANTES = {
     dicas: [
       'Crie combos juntando esses itens com produtos populares.',
       'Reposicione no cardápio (topo da seção, foto destacada, “sugestão do chef”).',
-      'Treine a equipe para sugerir ativamente no balcão e no delivery.',
+      'Ofereça ao cliente na hora do pedido, no balcão, no WhatsApp e no delivery.',
       'Teste promoções pontuais para gerar experimentação.',
     ],
     exemplo:
@@ -160,7 +160,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
                 <Text style={[styles.title, { color: data.color }]}>{data.titulo}</Text>
                 <Text style={styles.subtitle}>O que fazer com esse grupo</Text>
               </View>
-              <Icon name={data.icon} size={22} color={data.color} />
+              {/* Tour v6 (B5): só o X no canto (o ícone do grupo disputava o espaço). */}
             </View>
             <TouchableOpacity
               onPress={onClose}

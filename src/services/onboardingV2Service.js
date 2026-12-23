@@ -149,11 +149,12 @@ export async function gravarFinanceiro(db, estado, { sobrescrever = false, aoCon
 }
 
 /** perfil.segmento do ramo, só se estiver vazio. Falha não derruba o preço. */
-async function gravarSegmento(db, nicho) {
+async function gravarSegmento(db, nicho, perfilLido = null) {
   const segmento = segmentoDoNicho(nicho);
   if (!segmento) return;
   try {
-    const perfis = await ler(db, 'SELECT * FROM perfil LIMIT 1');
+    // Tour v6 (item 2): a leitura pode ter começado junto com as do Financeiro.
+    const perfis = perfilLido ? await perfilLido : await ler(db, 'SELECT * FROM perfil LIMIT 1');
     const p = perfis[0];
     if (p && String(p.segmento || '').trim()) return;
     if (p) await db.runAsync('UPDATE perfil SET segmento = ? WHERE id = ?', [segmento, p.id]);
@@ -212,9 +213,13 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
   // não dependem do Financeiro: são lidos junto com a gravação dele (uma ida
   // ao servidor a menos em cada uma, no caminho do "Montando seu preço…").
   const contaLida = carregarPrecosConta(db, { estrito: true });
-  const categoriasLidas = Promise.resolve(db.getAllAsync('SELECT id, nome FROM categorias_produtos'))
+  // Tour v6 (item 2): produto que já existe não escolhe categoria (uma ida a menos).
+  const categoriasLidas = Number(produtoId) > 0 ? Promise.resolve(null) : Promise.resolve(db.getAllAsync('SELECT id, nome FROM categorias_produtos'))
     .then((r) => (Array.isArray(r) && !isErrorResult(r) ? r : null))
     .catch(() => null);
+  // O perfil (segmento) também é lido agora; só é gravado depois do preço conferido.
+  const perfilLido = !financeiroJaFeito && segmentoDoNicho(e.nicho) ? ler(db, 'SELECT * FROM perfil LIMIT 1') : null;
+  if (perfilLido) perfilLido.catch(() => {});
   contaLida.catch(() => {}); // o erro aparece quando salvarPrecoMontado espera por ela
   // Produto que já existe (cardápio, ou o mesmo refeito em "Mudar o lucro"): lido junto.
   const existenteLido = Number(produtoId) > 0 ? lerProdutoExistente(db, Number(produtoId)) : null;
@@ -255,7 +260,7 @@ export async function salvarEntrada(db, estado, { financeiroJaFeito = false, sob
     produtoId,
     substituirReceita,
     precoVenda,
-  }, { contaLida, categoriasLidas, categoriaPronta, financeiroPronto: !!finalGravado && completo, existenteLido }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho)]);
+  }, { contaLida, categoriasLidas, categoriaPronta, financeiroPronto: !!finalGravado && completo, existenteLido }), financeiroJaFeito ? null : gravarSegmento(db, e.nicho, perfilLido)]);
   // Tour 15 (rodada 16): o Financeiro como ficou gravado vai junto (o
   // resultado da Entrada não precisa reler as 4 tabelas). Só quando completo:
   // senão o garantirFinanceiro pode ter criado linhas que o plano não tem.
@@ -281,6 +286,28 @@ export async function financeiroCompleto(db) {
     fixasOk: fixas.length > 0,
     variaveisOk: vars.length > 0,
   }).completo;
+}
+
+/** Mesma regra de financeiroCompleto, a partir das linhas já lidas. */
+export function completoDasLinhas({ cfgs = [], fat = [], fixas = [], vars = [] } = {}) {
+  return montarStatusFinanceiro({
+    lucroOk: cfgs[0] != null && safeNum(cfgs[0].lucro_desejado) > 0,
+    faturamentoOk: fat.some((f) => safeNum(f.valor) > 0),
+    fixasOk: fixas.length > 0,
+    variaveisOk: vars.length > 0,
+  }).completo;
+}
+
+/**
+ * Tour v6 (Frente A, item 2): a abertura da Entrada (e do Importar cardápio)
+ * lia as 4 tabelas do Financeiro duas vezes (financeiroCompleto +
+ * lerEstadoFinanceiro) e o faturamento uma 3ª vez: 9 idas ao servidor para o
+ * mesmo dado. Agora uma leitura só (4 idas, juntas).
+ * → { completo, estado, meses } | lança se alguma leitura falhar.
+ */
+export async function lerFinanceiroDaEntrada(db) {
+  const linhas = await lerFinanceiro(db);
+  return { completo: !!completoDasLinhas(linhas), estado: estadoDoFinanceiro(linhas), meses: linhas.fat.map((f) => ({ valor: f.valor })) };
 }
 
 /**

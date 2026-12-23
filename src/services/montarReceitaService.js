@@ -28,6 +28,7 @@ import { converterParaBase, converterDeBase } from '../utils/calculations';
 import { arredondarPrecoSugerido } from '../utils/breakeven';
 import { emParalelo } from '../utils/emParalelo';
 import { inserirVarios } from '../database/inserirVarios';
+import { composicaoMudou } from '../utils/composicaoMudou';
 import { categoriaPorNome, categoriaExistente } from '../utils/categoriaAutomatica';
 
 /**
@@ -373,12 +374,42 @@ export async function ingredientesParaReceitaBase(db, itens, nomeBase = '') {
  * → { produtoId, preco (calculado), precoGravado, ingredientesNovos }
  */
 /** O produto e as ligações dele (para completar/substituir a receita). Não lança: rowsOrThrow decide. */
+/**
+ * Tour v6 (item 2): a receita que o produto já tem (linhas lidas) é a mesma
+ * que vai ser gravada (ligações do plano)? Item novo ou receita base no
+ * produto = mudou. Puro (testado em __tests__/montarReceitaSemMudanca.test.mjs).
+ */
+export function receitaIgual(anterior, ligacoes) {
+  if (!anterior || !Array.isArray(ligacoes)) return false;
+  if ((anterior.preps || []).length) return false;
+  if (ligacoes.some((l) => l.id == null)) return false;
+  const antes = [
+    ...(anterior.ings || []).map((r) => ({ tipo: 'mp', id: r.materia_prima_id, quantidade: r.quantidade_utilizada })),
+    ...(anterior.embs || []).map((r) => ({ tipo: 'emb', id: r.embalagem_id, quantidade: r.quantidade_utilizada })),
+  ];
+  if (antes.some((x) => x.id == null)) return false;
+  return !composicaoMudou(antes, ligacoes.map((l) => ({ tipo: l.tipo, id: l.id, quantidade: l.q })));
+}
+
+/** Linha do produto já tem esses valores (nada a gravar no UPDATE). */
+export function produtoSemMudanca(anterior, { nome, rende, precoGravado }) {
+  if (!anterior) return false;
+  const n = (v) => Number(v) || 0;
+  return String(anterior.nome || '') === String(nome || '')
+    && n(anterior.rendimento_total) === 1
+    && String(anterior.unidade_rendimento || '') === 'por_unidade'
+    && n(anterior.rendimento_unidades) === n(rende)
+    && Math.abs(n(anterior.preco_venda) - n(precoGravado)) < 0.005;
+}
+
 export function lerProdutoExistente(db, id) {
   return Promise.all([
     db.getAllAsync('SELECT * FROM produtos WHERE id = ?', [id]),
-    db.getAllAsync('SELECT id FROM produto_ingredientes WHERE produto_id = ?', [id]),
+    // Tour v6 (item 2): com a quantidade, para "Mudar o lucro" sem mexer na
+    // receita não apagar e regravar as mesmas linhas.
+    db.getAllAsync('SELECT id, materia_prima_id, quantidade_utilizada FROM produto_ingredientes WHERE produto_id = ?', [id]),
     db.getAllAsync('SELECT id FROM produto_preparos WHERE produto_id = ?', [id]),
-    db.getAllAsync('SELECT id FROM produto_embalagens WHERE produto_id = ?', [id]),
+    db.getAllAsync('SELECT id, embalagem_id, quantidade_utilizada FROM produto_embalagens WHERE produto_id = ?', [id]),
   ]);
 }
 
@@ -396,6 +427,9 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
 
   // Produto do cardápio: tem que existir e estar sem receita. Leitura com erro lança.
   let anterior = null;
+  // Receita que o produto já tinha (só quando é para trocar): apagada junto
+  // com a gravação do produto (passo 2), ou mantida se ficou igual.
+  let receitaAnterior = null;
   if (produtoExistente) {
     // Tour 12 (A27c): pode vir lido antes (salvarEntrada lê junto com o Financeiro).
     const [linhas, ings, preps, embs] = await (existenteLido || lerProdutoExistente(db, produtoExistente));
@@ -406,12 +440,7 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
       // Rodada 4: "Ajustar quanto vendo por mês" no resultado recalcula o MESMO
       // produto que esta entrada acabou de gravar: troca a receita dele.
       if (!entrada?.substituirReceita) throw new Error('Esse produto já tem receita. Abra o produto para editar.');
-      // Tour 12 (A27c): as 3 juntas (eram 3 idas ao servidor, uma atrás da outra).
-      await Promise.all([
-        db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]),
-        db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]),
-        db.runAsync('DELETE FROM produto_preparos WHERE produto_id = ?', [produtoExistente]),
-      ]);
+      receitaAnterior = { ings, preps, embs };
     }
   }
 
@@ -457,7 +486,7 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
   // Todas juntas; o mesmo item duas vezes fica com o último preço (como na fila de antes).
   const ultimoPorItemDe = (lista) => new Map(lista.map((p) => [`${p.c.tabela}:${p.c.id}`, p]));
   let precosGravando = Promise.resolve();
-  const criados = { materias: [], embalagens: [], produto: null, produtoAtualizado: null };
+  const criados = { materias: [], embalagens: [], produto: null, produtoAtualizado: null, mexeuNaReceita: !receitaAnterior };
   try {
     // 1. Plano (sem banco): item da conta ou item novo, sem repetir nome.
     // `novos` = um INSERT por item novo; a ligação aponta para ele pelo índice.
@@ -498,9 +527,26 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
       ligacoes.push({ tipo: 'mp', ...alvo, q: Math.round(q * 100000) / 100000 });
     }
 
-    // 2. Itens novos e o produto ao mesmo tempo (não dependem um do outro).
+    // Tour v6 (item 2): "Mudar o lucro" sem mexer na receita regravava tudo
+    // (apagar 3 tabelas e inserir as linhas de novo). Mesma receita e mesmo
+    // produto: nada disso vai ao servidor.
+    const mesmaReceita = !!receitaAnterior && receitaIgual(receitaAnterior, ligacoes);
+    if (!mesmaReceita) criados.mexeuNaReceita = true;
+    const apagarReceitaAnterior = receitaAnterior && !mesmaReceita ? async () => {
+      // Tour 12 (A27c): as 3 juntas (eram 3 idas ao servidor, uma atrás da outra).
+      await Promise.all([
+        db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [produtoExistente]),
+        db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [produtoExistente]),
+        db.runAsync('DELETE FROM produto_preparos WHERE produto_id = ?', [produtoExistente]),
+      ]);
+    } : null;
+    const produtoIgual = !!anterior && produtoSemMudanca(anterior, { nome, rende, precoGravado });
+
+    // 2. Itens novos, o produto e a limpeza da receita antiga ao mesmo tempo
+    // (não dependem um do outro; as ligações novas só vão no passo 3).
     const gravarProduto = async () => {
       if (produtoExistente) {
+        if (produtoIgual) { criados.produtoAtualizado = produtoExistente; return produtoExistente; }
         await db.runAsync(
           'UPDATE produtos SET nome = ?, rendimento_total = ?, unidade_rendimento = ?, rendimento_unidades = ?, preco_venda = ? WHERE id = ?',
           [nome, 1, 'por_unidade', rende, precoGravado, produtoExistente]
@@ -546,7 +592,7 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
         (novos[i].tipo === 'emb' ? criados.embalagens : criados.materias).push(id);
       });
     };
-    await emParalelo([gravarProduto, ...[...gruposNovos.values()].map(gravarGrupo)]);
+    await emParalelo([gravarProduto, ...(apagarReceitaAnterior ? [apagarReceitaAnterior] : []), ...[...gruposNovos.values()].map(gravarGrupo)]);
     const idProduto = produtoExistente || criados.produto;
 
     // 3. Ligações: ingredientes numa fila e embalagens noutra, as duas juntas.
@@ -561,17 +607,21 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
     // numa ida ao servidor só deles depois. Produto já salvo (passo 2).
     precosGravando = Promise.all([...ultimoPorItemDe(precosParaGravar).values()]
       .map((p) => gravarPreco(p).catch(() => { /* produto já salvo; o preço a pessoa ajusta depois */ })));
-    await emParalelo([
-      fila('mp', 'INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)'),
-      fila('emb', 'INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)'),
-    ]);
+    if (!mesmaReceita) {
+      await emParalelo([
+        fila('mp', 'INSERT INTO produto_ingredientes (produto_id, materia_prima_id, quantidade_utilizada) VALUES (?,?,?)'),
+        fila('emb', 'INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)'),
+      ]);
+    }
   } catch (e) {
     if (criados.produto) { try { await db.runAsync('DELETE FROM produtos WHERE id = ?', [criados.produto]); } catch (_) {} }
     // Produto do cardápio: tira as ligações desta gravação (ele não tinha
     // nenhuma) e volta o que estava no produto.
     if (criados.produtoAtualizado && anterior) {
-      try { await db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [criados.produtoAtualizado]); } catch (_) {}
-      try { await db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [criados.produtoAtualizado]); } catch (_) {}
+      if (criados.mexeuNaReceita) {
+        try { await db.runAsync('DELETE FROM produto_ingredientes WHERE produto_id = ?', [criados.produtoAtualizado]); } catch (_) {}
+        try { await db.runAsync('DELETE FROM produto_embalagens WHERE produto_id = ?', [criados.produtoAtualizado]); } catch (_) {}
+      }
       try {
         await db.runAsync(
           'UPDATE produtos SET nome = ?, rendimento_total = ?, unidade_rendimento = ?, rendimento_unidades = ?, preco_venda = ? WHERE id = ?',

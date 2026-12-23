@@ -14,6 +14,7 @@ import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
 import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcPrecoBase } from '../utils/calculations';
+import { refTituloWeb } from '../utils/tituloWeb';
 import { subscribeDataChanged, aplicarLinhasRecentes } from '../utils/dataSync';
 
 // APP-14: marcador interno do Kit pra valor pré-preenchido (não exibir como marca).
@@ -982,7 +983,7 @@ export default function MateriasPrimasScreen({ navigation }) {
                                   {selected && <Icon name="check" size={12} color="#fff" />}
                                 </View>
                               )}
-                              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }} {...(Platform.OS === 'web' ? { title: item.nome + (marcaVisivel(item.marca) ? ' (' + marcaVisivel(item.marca) + ')' : '') } : {})}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }} ref={refTituloWeb(item.nome + (marcaVisivel(item.marca) ? ' (' + marcaVisivel(item.marca) + ')' : ''))}>
                                 {Number(item.favorito) === 1 && (
                                   <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} style={{ marginRight: 4 }} />
                                 )}

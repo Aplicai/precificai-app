@@ -9,7 +9,7 @@ import { REACOES } from './reacoesSvg';
 export const SEM_ESPELHO = new Set(['lucro', 'certo', 'lista', 'grafico', 'sono', 'maquininha', 'cofrinho']);
 
 /** Abaixo de ~72 px os objetos somem: estas funcionam só com o rosto. */
-export const SO_ROSTO = new Set(['pisca', 'amor', 'uau', 'desconfia', 'preocupa', 'triste', 'bora',
+export const SO_ROSTO = new Set(['pisca', 'amor', 'uau', 'desconfia', 'preocupa', 'triste', 'chorando', 'bora',
   'feliz', 'rindo', 'tonta', 'timida', 'sapeca', 'emocionada', 'aliviada', 'assustada', 'brava',
   'curiosa', 'entediada', 'cansada', 'beijo', 'nao', 'estilosa']);
 
@@ -61,7 +61,7 @@ export const REACAO_DO_MOMENTO = {
   validacao: 'atencao', valorEstranho: 'desconfia', apertado: 'preocupa', prejuizo: 'fraco',
   semResultado: 'ops', erroCamera: 'ops',
   // Despedidas e exclusões
-  excluir: 'triste', descartar: 'triste', sair: 'acena', excluirConta: 'triste',
+  excluir: 'triste', descartar: 'triste', sair: 'acena', excluirConta: 'chorando',
   // Comemorações
   salvou: 'certo', etapa: 'trofeu', festa: 'festa', meta: 'meta',
   // Assuntos

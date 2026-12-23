@@ -46,13 +46,13 @@ test('088 a nota do "Quanto cada resposta somou" explica a diferença do lucro',
   const camadas = [{ chave: 'ingredientes', valor: 18 }, { chave: 'lucro', valor: 5.52 }];
   const somou = [{ chave: 'receita', valor: 28.93 }, { chave: 'lucro', valor: 7.86 }];
   const t = notaDoQuantoSomou(camadas, somou);
-  assert.match(t, /R\$\s?7,86/);
-  assert.match(t, /R\$\s?5,52/);
+  assert.match(t, /o lucro muda/);
+  assert.match(t, /preço final/);
 });
 
 test('088 sem diferença no lucro a nota fica a de sempre', () => {
   const t = notaDoQuantoSomou([{ chave: 'lucro', valor: 2 }], [{ chave: 'receita', valor: 1 }, { chave: 'lucro', valor: 2 }]);
-  assert.doesNotMatch(t, /lucro que fica/);
+  assert.equal(t, 'É quanto o preço subiu a cada resposta que você deu.');
 });
 
 // 093: a parada 0 mostrava o preço que a pessoa COBRA (R$ 30,00, gravado no

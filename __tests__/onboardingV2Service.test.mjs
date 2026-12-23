@@ -494,3 +494,20 @@ test('tour 11: com insertManyAsync, linhas novas da mesma tabela vão num INSERT
     .map((l) => bd.t.materias_primas.find((m) => m.id === l.materia_prima_id).nome);
   assert.deepEqual(nomes(db, b.produtoId), nomes(rapido, a.produtoId));
 });
+
+// Tour v6 (Frente A, item 2): abertura da Entrada lê o Financeiro uma vez só.
+test('lerFinanceiroDaEntrada: 4 leituras, mesmo resultado de financeiroCompleto + lerEstadoFinanceiro', async () => {
+  const { lerFinanceiroDaEntrada } = await import('../src/services/onboardingV2Service.js');
+  const db = bancoFalso({});
+  await salvarEntrada(db, estadoBase(), {});
+  let leituras = 0;
+  const contar = { ...db, getAllAsync: (sql, p) => { leituras += 1; return db.getAllAsync(sql, p); } };
+  const r = await lerFinanceiroDaEntrada(contar);
+  assert.equal(leituras, 4);
+  assert.equal(r.completo, await financeiroCompleto(db));
+  assert.deepEqual(r.estado, await lerEstadoFinanceiro(db));
+  assert.equal(r.meses.length, db.t.faturamento_mensal.length);
+  const vazio = await lerFinanceiroDaEntrada(bancoFalso({}));
+  assert.equal(vazio.completo, false);
+  await assert.rejects(() => lerFinanceiroDaEntrada(bancoFalso({}, { erroLeitura: /despesas_fixas/ })));
+});

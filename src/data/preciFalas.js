@@ -58,7 +58,7 @@ export const FALAS = {
     'Já já a receita aparece, e depois você ajeita do seu jeito.',
   ],
   'entrada.receita.receita': [
-    'Rende é quantos você vende dessa receita, contando em unidade, fatia ou pote.',
+    'Rende é quantos você vende de uma receita inteira.',
     'Tire o que você não usa e ponha o que falta, que a receita fica igual à sua.',
     'Confira as quantidades, que um ovo a mais já muda o custo de cada um.',
   ],
@@ -67,7 +67,7 @@ export const FALAS = {
     'Um valor aproximado já ajuda, e depois você acerta com calma.',
   ],
   'entrada.receita.rende': [
-    'Conte quantos saem dessa receita do jeito que você vende, em unidade, fatia ou pote.',
+    'Conte quantos você vende de uma receita inteira.',
     'Se você vende por fatia, conte as fatias, e se vende inteiro, rende 1.',
     'Quanto mais rende, menos custa cada um, então conte direitinho.',
   ],

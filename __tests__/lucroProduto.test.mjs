@@ -92,3 +92,22 @@ test('tour desktop v6 (080): contaDasLinhas dá o lucro de qualquer preço e o s
   assert.ok(c.lucroCom(c.sugerido) >= 0);
   assert.equal(contaDasLinhas({ ...l, ings: [], embs: [] }), null);
 });
+
+// Tour v6 (item 11): Atualizar preços mostra o lucro de cada produto.
+import { custosPorProduto, lucroComPreco } from '../src/services/lucroProduto.js';
+import { buildPricingConfig as _bpc } from '../src/utils/calculations.js';
+
+test('custosPorProduto + lucroComPreco = o mesmo lucro da conta de um produto', () => {
+  const l = linhasBrigadeiro(3.27);
+  const custos = custosPorProduto({
+    produtos: [l.produto, { id: 2, nome: 'Sem receita', preco_venda: 5 }],
+    ings: l.ings.map((i) => ({ ...i, produto_id: 1 })),
+    embs: l.embs.map((e) => ({ ...e, produto_id: 1 })),
+  });
+  assert.equal(custos[2], null);
+  const pc = _bpc({ cfgs: l.cfgs, fixas: l.fixas, vars: l.vars, fat: l.fat });
+  const r = lucroComPreco(3.27, custos[1], pc);
+  perto(r.lucro, lucroDasLinhas(l), 1e-12);
+  assert.equal(lucroComPreco(0, custos[1], pc), null);
+  assert.equal(lucroComPreco(5, null, pc), null);
+});

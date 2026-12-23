@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import TelaAbertura from '../components/TelaAbertura';
 import { liberarSplash } from '../utils/splashApp';
+import { lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador } from '../utils/navegacaoPersistida';
 
 import LoginScreen from '../screens/LoginScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
@@ -129,9 +130,19 @@ const EntradaScreen = comCascaDesktop(
 // título que a própria tela põe (Novo/Editar); a Entrada, o do modo; a aba
 // "Mais" ainda sem estado, o da tela pedida.
 const ROTAS_COM_TITULO_DA_TELA = new Set(['MateriaPrimaForm', 'MateriasPrimasForm', 'EmbalagemForm', 'PreparoForm']);
+// Tour v6 (B9): rotas fora do WebHeader.ROUTE_TITLES (entrar/criar conta e a
+// raiz) caíam no "Precificaí" genérico.
+const TITULOS_FORA_DO_CABECALHO = {
+  Login: 'Entrar no Precificaí',
+  Register: 'Criar conta no Precificaí',
+  ForgotPassword: 'Esqueci a senha',
+  ResetPassword: 'Nova senha',
+  WelcomeTour: 'Boas-vindas',
+};
 function tituloDaAbaDoNavegador(options, route) {
   const nome = route?.name;
   if (nome === 'Entrada') return tituloDaEntrada(route);
+  if (nome && TITULOS_FORA_DO_CABECALHO[nome]) return TITULOS_FORA_DO_CABECALHO[nome];
   if (nome && ROTAS_COM_TITULO_DA_TELA.has(nome) && options?.title) return options.title;
   const pedida = route?.params?.screen;
   if (nome === 'Mais' && pedida && ROUTE_TITLES[pedida]) return ROUTE_TITLES[pedida];
@@ -656,7 +667,12 @@ function MainTabs({ route, navigation: rootNavigation }) {
     getFinanceiroStatusRecente().then(s => setFinPendente(!s.completo)).catch(() => {});
   }, []);
 
-  const initialTabName = savedTab && VALID_TABS.includes(savedTab) ? savedTab : 'Início';
+  // Tour v6 (B8): estado restaurado no F5 (web) já traz a aba; o 1º frame do
+  // desktop (WebHeader/Sidebar) usa ela em vez de cair em "Painel geral".
+  const abaRestaurada = route.state?.routes?.[route.state.index ?? 0]?.name;
+  const initialTabName = abaRestaurada && VALID_TABS.includes(abaRestaurada)
+    ? abaRestaurada
+    : (savedTab && VALID_TABS.includes(savedTab) ? savedTab : 'Início');
   const tabNavigator = (
     <Tab.Navigator
       initialRouteName={initialTabName}
@@ -788,7 +804,7 @@ function AuthNavigator({ initialRouteName = 'Login' }) {
   );
 }
 
-function AppContent() {
+function AppContent({ navegacaoRestaurada = false, aoRotaInicialFora }) {
   const { user: userAtual } = useAuth() || {};
   const userIdAtual = userAtual?.id || null;
   const [initialRoute, setInitialRoute] = useState(null);
@@ -840,7 +856,10 @@ function AppContent() {
     // 17/12/2026: só no navegador e só quando o app reabre JÁ na aba Mais
     // (F5 numa ferramenta). Antes, abrindo no Início, o 1º toque em "Mais"
     // reabria a última ferramenta (Financeiro/Delivery) em vez da lista.
-    Promise.all([
+    // Tour v6 (B8): no navegador o estado inteiro da navegação já voltou
+    // (initialState do NavigationContainer); a aba/ferramenta salvas ficam
+    // para o app instalado e para a 1ª abertura da aba do navegador.
+    if (!navegacaoRestaurada) Promise.all([
       AsyncStorage.getItem(LAST_TAB_KEY).catch(() => null),
       AsyncStorage.getItem(LAST_MAIS_SCREEN_KEY).catch(() => null),
     ]).then(([raw, screen]) => {
@@ -854,6 +873,17 @@ function AppContent() {
     }).catch(() => {});
     return () => { cancelled = true; clearTimeout(timeout); };
   }, [attempt]);
+
+  // Tour v6 (B8): o F5 restaurou as abas, mas a abertura pede outro fluxo
+  // (Entrada, "Seu negócio", tour): esse fluxo vence. Roda depois que a
+  // pilha raiz montou (antes disso só existe a tela de abertura).
+  const rotaForaAplicada = useRef(false);
+  useEffect(() => {
+    if (!navegacaoRestaurada || rotaForaAplicada.current) return;
+    if (!initialRoute || initialRoute === 'MainTabs') return;
+    rotaForaAplicada.current = true;
+    aoRotaInicialFora?.(initialRoute);
+  }, [initialRoute, navegacaoRestaurada, aoRotaInicialFora]);
 
   // F1-J1-03: tela de erro com retry. Substitui o "splash em branco" antigo
   // que aparecia quando getSetupStatus falhava silenciosamente.
@@ -964,6 +994,17 @@ const linking = {
 
 export default function AppNavigator() {
   const { user, loading, passwordRecovery } = useAuth();
+  const navRef = useRef(null);
+  const persistirWeb = Platform.OS === 'web' && !!user?.id && !passwordRecovery;
+  // Lido uma vez por conta (o container remonta pelo `key` quando a conta muda).
+  const estadoInicialWeb = React.useMemo(
+    () => (persistirWeb ? lerNavegacaoDoNavegador(user.id) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user?.id, persistirWeb],
+  );
+  const aoRotaInicialFora = useCallback((rota) => {
+    try { navRef.current?.resetRoot({ index: 0, routes: [{ name: rota }] }); } catch {}
+  }, []);
 
   // Volta do checkout do Asaas (callback.successUrl = /?assinatura=ok).
   //
@@ -1019,6 +1060,12 @@ export default function AppNavigator() {
 
   return (
     <NavigationContainer
+      ref={navRef}
+      // Tour v6 (B8): F5 no navegador volta para a tela em que a pessoa estava
+      // (padrão do React Navigation: initialState + onStateChange), só logada,
+      // só a mesma conta, em sessionStorage. Ver utils/navegacaoPersistida.js.
+      initialState={estadoInicialWeb}
+      onStateChange={persistirWeb ? (st) => gravarNavegacaoNoNavegador(user.id, st) : undefined}
       // C01/I01: `key` pela conta. Outra conta entrando (com ou sem passar
       // pelo login) recomeça a navegação do zero, pela rota inicial calculada
       // para ela, em vez de herdar a aba/tela da sessão anterior (o container
@@ -1035,7 +1082,7 @@ export default function AppNavigator() {
     >
       {isAuthRoutes
         ? <AuthNavigator key={recovering ? 'recovery' : 'auth'} initialRouteName={recovering ? 'ResetPassword' : 'Login'} />
-        : <AppContent />}
+        : <AppContent navegacaoRestaurada={!!estadoInicialWeb} aoRotaInicialFora={aoRotaInicialFora} />}
     </NavigationContainer>
   );
 }

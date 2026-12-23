@@ -206,7 +206,7 @@ function NegocioSetup({ navigation }) {
                 maxLength={60}
               />
             ))}
-            {campo('Seu nome', true, (
+            {campo('Seu nome', false, (
               <CampoSetup
                 value={dono}
                 onChangeText={setDono}
@@ -217,7 +217,7 @@ function NegocioSetup({ navigation }) {
                 maxLength={60}
               />
             ))}
-            {campo('WhatsApp', true, (
+            {campo('WhatsApp', false, (
               <CampoSetup
                 erro={telInvalido}
                 value={tel}
@@ -230,7 +230,7 @@ function NegocioSetup({ navigation }) {
               />
             ))}
             {telInvalido ? <Text style={setupStyles.erroCampo}>Confira o número: DDD e mais 8 ou 9 dígitos.</Text> : null}
-            {campo('Cidade e estado', true, (
+            {campo('Cidade e estado', false, (
               <CampoSetup
                 value={cidade}
                 onChangeText={setCidade}
@@ -247,7 +247,7 @@ function NegocioSetup({ navigation }) {
         {/* Tour v5 (#026): a explicação é a Precí falando, no mesmo lugar da Entrada (acima do rodapé). */}
         {!teclado ? (
           <View style={setupStyles.preci}>
-            <PreciDica reacao="perfil" texto="O nome do negócio aparece no app e nas fichas que você mandar, e o resto é opcional." />
+            <PreciDica reacao="perfil" texto="O nome do negócio aparece no app e nas fichas que você mandar." />
           </View>
         ) : null}
         <View style={[setupStyles.rodape, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
@@ -697,7 +697,7 @@ function PerfilNormal({ navigation, route }) {
         <View style={styles.field}>
           <Text style={styles.label}>
             {isSetup ? 'Nome do negócio ' : 'Nome do negócio'}
-            {isSetup ? <Text style={styles.optionalHint}>(opcional)</Text> : null}
+
           </Text>
           <TextInput
             style={styles.input}

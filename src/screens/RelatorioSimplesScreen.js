@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform, Share } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform, Share, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
@@ -17,6 +17,7 @@ import { calcPontoEquilibrio, calcLucroVendaConfig, calcMinimoPorDia, calcSobraM
 import { piorProdutoNoDelivery } from '../utils/deliveryPricing';
 import { custoDelivery, embalagemDeliveryDoProduto, extrairImpostoPercentual } from '../utils/deliveryAdapter';
 import EmptyState from '../components/EmptyState';
+import { rotuloTaxasDaVenda } from '../utils/onboardingV2';
 import PreciDica from '../components/preci/PreciDica';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { veredictoDoMes } from '../utils/preciRelatorios';
@@ -141,14 +142,34 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       // Sessão 28.47 — bug #13: nome_negocio vive na tabela `perfil`, não em
       // `configuracao`. Antes lia de configuracao (campo inexistente) → caía
       // sempre no fallback "Meu Negócio" no PDF, mesmo com perfil cadastrado.
-      try {
-        const perfil = await db.getAllAsync('SELECT * FROM perfil');
+      // Tour v6 (B4, ~10 s): antes eram 4 levas em fila (perfil → base →
+      // combos → delivery), cada SQL uma ida ao servidor. Agora tudo sai numa
+      // leva só; as leituras com o MESMO texto da sincronização das receitas
+      // base (embalagens, ingredientes, receitas) dividem a ida em voo.
+      const perfilP = Promise.resolve(db.getAllAsync('SELECT * FROM perfil')).then((perfil) => {
         if (perfil && perfil[0] && perfil[0].nome_negocio) setPerfilNome(perfil[0].nome_negocio);
         else setPerfilNome('Meu negócio');
-      } catch (e) {
+      }).catch((e) => {
         console.warn('[RelatorioSimples.perfilNome]', e);
         setPerfilNome('Meu negócio');
-      }
+      });
+      const combosP = filtroCategoria === 'todas'
+        ? Promise.all([
+          db.getAllAsync('SELECT * FROM delivery_combos'),
+          db.getAllAsync('SELECT * FROM delivery_combo_itens'),
+          Promise.resolve(db.getAllAsync('SELECT * FROM embalagens')).catch(() => []),
+          Promise.resolve(db.getAllAsync('SELECT * FROM materias_primas')).catch(() => []),
+          Promise.resolve(db.getAllAsync('SELECT * FROM preparos')).catch(() => []),
+          Promise.resolve(db.getAllAsync('SELECT * FROM delivery_produtos')).catch(() => []),
+          Promise.resolve(db.getAllAsync('SELECT * FROM delivery_produto_itens')).catch(() => []),
+          Promise.resolve(db.getAllAsync('SELECT id, custo FROM delivery_adicionais')).catch(() => []),
+        ]).catch(() => null)
+        : Promise.resolve(null);
+      const deliveryP = Promise.all([
+        db.getAllAsync('SELECT produto_id, plataforma_id, preco_venda FROM produto_preco_delivery'),
+        db.getAllAsync('SELECT * FROM delivery_config WHERE ativo = 1'),
+        db.getAllAsync('SELECT * FROM embalagens'),
+      ]).catch(() => null);
 
       // Custo das receitas base refeito dos preços atuais (o gravado pode estar
       // velho), igual à tela do produto. Falha → null → usa o custo gravado.
@@ -165,6 +186,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         sincronizarCustosPreparos(db).catch(() => null),
         // Tour v5b: pesa a média de custo pelas vendas (utils/mixDeCusto).
         Promise.resolve(db.getAllAsync('SELECT produto_id, quantidade FROM vendas')).catch(() => []),
+        perfilP,
       ]);
       const allPreps = aplicarCustoAtualPreparos(allPrepsGravados, custosPreparos);
       setCategorias(cats || []);
@@ -234,16 +256,15 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       let linhasCombos = [];
       if (filtroCategoria === 'todas') {
         try {
-          const [combos, comboItens, embs, mps, preps, dps, dpItens, adds] = await Promise.all([
-            db.getAllAsync('SELECT * FROM delivery_combos'),
-            db.getAllAsync('SELECT * FROM delivery_combo_itens'),
-            db.getAllAsync('SELECT id, preco_unitario FROM embalagens').catch(() => []),
-            db.getAllAsync('SELECT id, preco_por_kg, unidade_medida FROM materias_primas').catch(() => []),
-            db.getAllAsync('SELECT id, custo_por_kg, unidade_medida FROM preparos').catch(() => []),
-            db.getAllAsync('SELECT * FROM delivery_produtos').catch(() => []),
-            db.getAllAsync('SELECT * FROM delivery_produto_itens').catch(() => []),
-            db.getAllAsync('SELECT id, custo FROM delivery_adicionais').catch(() => []),
-          ]);
+          const lidos = await combosP;
+          if (!lidos) throw new Error('combos indisponíveis');
+          const [combos, comboItens, embs, mps, prepsGravados, dps, dpItens, adds] = lidos;
+          // Lido junto com a sincronização: aplica o custo atual de cada
+          // receita base (o mesmo valor que ela acabou de gravar).
+          const preps = (Array.isArray(prepsGravados) ? prepsGravados : []).map((pr) => {
+            const c = custosPreparos && typeof custosPreparos.get === 'function' ? custosPreparos.get(pr.id) : null;
+            return c ? { ...pr, custo_por_kg: c.custo_por_kg } : pr;
+          });
           const custos = custosDosCombos({
             produtos: produtos.map((p) => ({ ...p, custoUnitario: p.custoUn })),
             combos, comboItens, embalagens: embs, materias: mps, preparos: preps,
@@ -261,11 +282,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       let plataformasDelivery = [];
       let embalagensCatalogo = [];
       try {
-        [precosDelivery, plataformasDelivery, embalagensCatalogo] = await Promise.all([
-          db.getAllAsync('SELECT produto_id, plataforma_id, preco_venda FROM produto_preco_delivery'),
-          db.getAllAsync('SELECT * FROM delivery_config WHERE ativo = 1'),
-          db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens'),
-        ]);
+        const lidosDelivery = await deliveryP;
+        if (lidosDelivery) [precosDelivery, plataformasDelivery, embalagensCatalogo] = lidosDelivery;
       } catch (e) { /* sem delivery: insight fica de fora */ }
 
       // Build insights
@@ -303,6 +321,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           ingredientes: String(ingInt),
           fixas: String(fixInt),
           variaveis: String(varInt),
+          // Tour v6 (B4): o mesmo rótulo da fatia no resumo do Financeiro
+          // ("Taxas da maquininha e Pix" sem imposto em %).
+          rotuloVariaveis: rotuloTaxasDaVenda(variaveis),
           lucro: String(Math.abs(lucroInt)),
           lucroPositivo: lucroInt > 0,
           percIng, percFixas, percVar, percLucro,
@@ -476,7 +497,12 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     }
   }
 
-  if (loading) {
+  // Tour v6 (B4, conf-mobile 065): trocar o chip de categoria não volta a
+  // tela inteira para o carregamento; o relatório anterior fica e um aviso
+  // discreto mostra que os números estão sendo refeitos. Só a 1ª carga
+  // (sem nada para mostrar) usa a tela de carregamento.
+  const atualizando = loading && !!data;
+  if (loading && !data) {
     return (
       <View style={styles.loadingContainer}>
         <Loader message="Traduzindo seus números em palavras..." />
@@ -496,7 +522,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       linhas.push('Resumo (de cada R$ 100 que você vende):');
       linhas.push(`• R$ ${data.resumo.ingredientes} ingredientes e embalagens`);
       linhas.push(`• R$ ${data.resumo.fixas} contas do mês e seu salário`);
-      linhas.push(`• R$ ${data.resumo.variaveis} imposto e taxas da venda`);
+      linhas.push(`• R$ ${data.resumo.variaveis} ${((r) => r.charAt(0).toLowerCase() + r.slice(1))(data.resumo.rotuloVariaveis || 'Imposto e taxas da venda')}`);
       linhas.push(`• R$ ${data.resumo.lucro} ${data.resumo.lucroPositivo ? 'de lucro' : '(prejuízo)'}`);
       if (data.resumo.fatMedio > 0) {
         linhas.push(`Faturamento médio: ${formatCurrency(data.resumo.fatMedio)}/mês`);
@@ -860,6 +886,13 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         </View>
       )}
 
+      {atualizando && (
+        <View style={styles.atualizandoLinha} accessibilityLiveRegion="polite" accessibilityLabel="Atualizando o relatório">
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.atualizandoTexto}>Atualizando os números…</Text>
+        </View>
+      )}
+
       {/* Falta dado para o resumo */}
       {!data.resumo && (
         <EmptyState
@@ -947,7 +980,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 {[
                   { rotulo: 'Ingredientes e embalagens', valor: data.resumo.ingredientes, cor: colors.coral },
                   { rotulo: 'Contas do mês e seu salário', valor: data.resumo.fixas, cor: colors.accent },
-                  { rotulo: 'Imposto e taxas da venda', valor: data.resumo.variaveis, cor: colors.purple },
+                  { rotulo: data.resumo.rotuloVariaveis || 'Imposto e taxas da venda', valor: data.resumo.variaveis, cor: colors.purple },
                   { rotulo: data.resumo.lucroPositivo ? 'Fica de lucro' : 'Falta (prejuízo)', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
                 ].map((l) => (
                   <View key={l.rotulo}>
@@ -1587,6 +1620,17 @@ const styles = StyleSheet.create({
   filtroTextoAtivo: { color: '#fff' },
 
   // Badge "Filtrando: X" + botão limpar
+  atualizandoLinha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  atualizandoTexto: {
+    fontSize: 13,
+    fontFamily: fontFamily.medium,
+    color: colors.textSecondary,
+  },
   filtroAtivoBadge: {
     flexDirection: 'row',
     alignItems: 'center',

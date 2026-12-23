@@ -20,6 +20,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciDica from '../components/preci/PreciDica';
 import { falaFormProduto } from '../components/preci/formularios';
 import PreciReacao from '../components/preci/PreciReacao';
+import { reacaoDe } from '../components/preci/reacoes';
 import SaveStatus from '../components/SaveStatus';
 import CostBreakdownChart from '../components/CostBreakdownChart';
 import SuggestPriceModal from '../components/SuggestPriceModal';
@@ -55,6 +56,7 @@ import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../component
 import CampoNumero, { PROPS_ARRASTE_ROLA_PAGINA } from '../components/CampoNumero';
 import { ESCALA_MAX_QTD, propsNomeIngrediente } from '../utils/qtdSemQuebra';
 import { deveEmpilharItens, NOME_EMPILHADO } from '../utils/linhaItemReceita';
+import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
 
 const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
@@ -361,11 +363,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
     if (!editPrecoModal || editPrecoModal.tipo !== 'preparo') return;
     const preparoId = editPrecoModal.pp.preparo_id;
     setEditPrecoModal(null);
-    try {
-      navigation.navigate('Preparos', { screen: 'PreparoForm', params: { id: preparoId, returnTo: 'ProdutoForm' } });
-    } catch (e) {
-      try { navigation.navigate('PreparoForm', { id: preparoId }); } catch {}
-    }
+    // Tour v6 (item 1): o editor único de receita base abre por cima do
+    // produto (PreparoForm existe na mesma pilha); fechar volta para cá.
+    try { navigation.navigate('PreparoForm', { id: preparoId }); } catch {}
   }
 
   // Autocomplete dropdown visibility
@@ -1792,6 +1792,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     accessibilityRole="button"
                     accessibilityLabel={`Editar preço de ${ing.mp_nome}`}
+                    ref={refTituloWeb(`Editar preço de ${ing.mp_nome}`)}
                   >
                     <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CUSTO_UMA_LINHA}>{formatCurrency(custoIng(ing))}</Text>
                     <Icon name="edit-2" size={11} color={colors.primary} />
@@ -1912,6 +1913,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       accessibilityRole="button"
                       accessibilityLabel="Editar custo da receita base"
+                      ref={refTituloWeb('Editar custo da receita base')}
                     >
                       <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CUSTO_UMA_LINHA}>{formatCurrency(custoPreparo(pp))}</Text>
                       <Icon name="edit-2" size={11} color={colors.primary} />
@@ -2479,8 +2481,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       <Text style={styles.custoValue}>{formatCurrency(custoEmbalagens / divisor)} {pv > 0 ? `(${formatPercent(percEmbalagens)})` : ''}</Text>
                     </View>
                     <View style={[styles.custoRow, styles.custoTotal]}>
-                      <Text style={[styles.custoLabel, styles.custoTotalText]}>Custo dos itens{tipoVenda === 'kg' ? '/kg' : tipoVenda === 'litro' ? '/L' : ' por unidade'}</Text>
-                      <Text style={[styles.custoValue, styles.custoTotalText]}>{formatCurrency(custoUnitario)} {pv > 0 ? `(${formatPercent(cmvPerc)})` : ''}</Text>
+                      {/* Tour v6 (007): rótulo curto e valor numa linha só (antes quebrava em 2 no desktop). */}
+                      <Text style={[styles.custoLabel, styles.custoTotalText]} numberOfLines={1}>Custo dos itens{tipoVenda === 'kg' ? '/kg' : tipoVenda === 'litro' ? '/L' : '/un'}</Text>
+                      <Text style={[styles.custoValue, styles.custoTotalText, { flexShrink: 0 }]} numberOfLines={1}>{formatCurrency(custoUnitario)} {pv > 0 ? `(${formatPercent(cmvPerc)})` : ''}</Text>
                     </View>
                     <View style={styles.separator} />
                     <View style={styles.custoRow}><Text style={styles.custoLabel}>Custos do mês</Text><Text style={styles.custoValue}>{formatCurrency(despFixasValor)} ({formatPercent(config.despFixasPerc)})</Text></View>
@@ -2594,7 +2597,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                                   },
                                 })}
                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                {...(Platform.OS === 'web' ? { title: 'Excluir este registro de preço' } : {})}
+                                ref={refTituloWeb('Excluir este registro de preço')}
                               >
                                 <Icon name="x" size={9} color={colors.error + '80'} />
                               </TouchableOpacity>
@@ -2733,7 +2736,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            {/* Tour v6 (238): descartar um produto novo deixa a Precí triste (mesma do ConfirmDeleteModal). */}
+            <PreciReacao naJanela reacao={editId ? 'ops' : reacaoDe('descartar')} tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
             {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>

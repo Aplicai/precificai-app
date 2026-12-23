@@ -70,7 +70,7 @@ const montar = readFileSync(new URL('../src/screens/MontarReceitaScreen.js', imp
 test('Entrada: a tela da receita pergunta o rendimento antes da lista e segue direto para os preços', () => {
   const corpo = entrada.slice(entrada.indexOf('function telaReceita()'), entrada.indexOf('function telaCusto()'));
   const iRende = corpo.indexOf('blocoRende(');
-  const iLista = corpo.indexOf('RECEITA INTEIRA');
+  const iLista = corpo.indexOf('Receita inteira · ');
   assert.ok(iRende > 0 && iLista > 0 && iRende < iLista, 'rendimento em cima, receita embaixo');
   assert.match(corpo, /receitaParaSeguir\(/);
   assert.match(corpo, /irParaPrecos\(/);

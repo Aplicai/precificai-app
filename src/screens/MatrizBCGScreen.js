@@ -22,6 +22,7 @@ import ProPreviewBanner from '../components/ProPreviewBanner';
 import RankingImportarVendas from './RankingImportarVendas';
 import RankingAcaoSheet from '../components/RankingAcaoSheet';
 import PreciDica from '../components/preci/PreciDica';
+import Botao from '../components/Botao';
 import { falaTopoRanking, proximoCampo } from '../utils/rankingPreci';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { contagem } from '../utils/plural';
@@ -608,10 +609,16 @@ export default function MatrizBCGScreen({ navigation }) {
         <PreciDica
           texto={falaTopo.texto}
           reacao={falaTopo.reacao}
-          botao={produtos.length === 0 && !loading
-            ? { texto: 'Cadastrar produto', onPress: () => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openNovoProduto: true } }) }
-            : undefined}
           style={styles.preciTopo}
+        />
+      ) : null}
+      {/* Tour v6 (B5): conta vazia, "Cadastrar produto" é botão (era link no balão). */}
+      {!loading && !loadError && produtos.length === 0 ? (
+        <Botao
+          texto="Cadastrar produto"
+          icone="plus"
+          onPress={() => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openNovoProduto: true } })}
+          style={{ alignSelf: 'center', marginTop: spacing.xs, marginBottom: spacing.md }}
         />
       ) : null}
 
@@ -928,7 +935,7 @@ export default function MatrizBCGScreen({ navigation }) {
                           style={[styles.classBadge, { backgroundColor: cfg.bg, borderColor: cfg.border }]}
                           accessibilityLabel={`Grupo: ${cfg.label}`}
                         >
-                          <Icon name={cfg.icon} size={11} color={cfg.color} />
+                          <Icon name={cfg.icon} size={15} color={cfg.color} />
                           <Text style={[styles.classBadgeText, { color: cfg.color }]} numberOfLines={1}>
                             {cfg.short}
                           </Text>
@@ -1227,13 +1234,14 @@ const styles = StyleSheet.create({
   salesText: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   salesUnit: { fontSize: 11, fontFamily: fontFamily.regular, color: colors.disabled, marginTop: 1 },
 
+  // Tour v6 (B5): selo legível (era 10 px com ícone de 11).
   classBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 3,
+    flexDirection: 'row', alignItems: 'center', gap: 5,
     borderRadius: borderRadius.sm, borderWidth: 1,
-    paddingHorizontal: 6, paddingVertical: 3,
+    paddingHorizontal: 9, paddingVertical: 5,
   },
   classBadgeEmoji: { fontSize: 11 },
-  classBadgeText: { fontSize: 10, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  classBadgeText: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   acaoSuggestion: { fontSize: 11, fontFamily: fontFamily.regular, marginTop: 3 },
 
   // Explicação didática por item

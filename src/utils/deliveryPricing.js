@@ -762,3 +762,20 @@ export function fraseDoBalcao({ precoBalcao, lucro } = {}) {
   if (l < 0) return `${por} perde ${formatCurrency(-l)} em cada um.`;
   return `${por} empata: não sobra lucro.`;
 }
+
+/**
+ * Tour v6 (item 10, final-desktop 065): dica de cada produto em "Quanto você
+ * cobra no <plataforma>" (Delivery Hub). Com lucro no balcão: "ganha o mesmo
+ * com R$ X". Produto em PREJUÍZO no balcão não tem lucro para igualar e ficava
+ * sem dica nenhuma: agora mostra o mínimo (preço que paga todos os custos no
+ * delivery, lucro zero).
+ * @returns {{ tipo:'mesmoLucro'|'minimo'|null, preco:number|null }}
+ */
+export function dicaPrecoNaPlataforma({ precoBalcao, cmvBalcao, cmvDelivery, plat, contexto }) {
+  const mesmo = calcPrecoMesmoLucroDoBalcao({ precoBalcao, cmvBalcao, cmvDelivery, plat, contexto });
+  if (mesmo.preco != null) return { tipo: 'mesmoLucro', preco: mesmo.preco };
+  const cmv = cmvDelivery == null || !Number.isFinite(Number(cmvDelivery)) ? Number(cmvBalcao) || 0 : Number(cmvDelivery);
+  if (!(cmv > 0)) return { tipo: null, preco: null };
+  const min = calcPrecoMinimoDelivery({ cmv, plat, contexto, precoBalcao });
+  return min.ok ? { tipo: 'minimo', preco: min.preco } : { tipo: null, preco: null };
+}

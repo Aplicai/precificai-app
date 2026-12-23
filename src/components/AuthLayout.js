@@ -1,9 +1,9 @@
 /**
  * AuthLayout — moldura das telas de entrar / criar conta / esqueci a senha.
  *
- * Opção A do login (18/12/2026): topo verde-escuro com o P, a marca e a frase,
- * 3 bolinhas pastel com ícones do app + 1 estrelinha, e uma onda suave que
- * desce para o fundo creme. O quadro branco sobrepõe a onda.
+ * Opção A do login (18/12/2026): topo verde-escuro com o P, a marca e a frase
+ * (ou, no Login, a Precí e a frase), e uma onda suave que desce para o fundo
+ * creme. Sem desenhos de fundo desde 23/12/2026. O quadro branco sobrepõe a onda.
  *
  * A marca tem ALTURA FIXA e o quadro vem logo abaixo, sempre a partir do topo:
  * o quadro fica na mesma posição nas telas e não sobe/desce quando o conteúdo
@@ -17,7 +17,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, KeyboardAvoidingView, StyleSheet, TouchableOpacity, Keyboard, Platform, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import Icon from './Icon';
 import { COMPORTAMENTO_TECLADO } from './TecladoNoModal';
 import { useTopoSeguro } from './TelaSemCabecalho';
 import useKeyboardInset from '../hooks/useKeyboardInset';
@@ -43,17 +42,6 @@ const ALTURA_ONDA_TECLADO = 22;
 // SOBREPOR_ONDA px para a emenda de cima ficar verde sobre verde.
 const ONDA = 'M0 0H1440V24C1180 4 1020 14 720 30C420 46 220 8 0 30Z';
 const SOBREPOR_ONDA = 2;
-const ESTRELA = 'M12 2.6c.5 4.7 2.1 7 7.4 9.2-5.2 1.7-6.9 3.9-7.5 9.6-.7-5.7-2.6-7.9-7.8-9.5 5.4-2.3 7.3-4.6 7.9-9.3z';
-
-// Bolinhas em volta do P: deslocamento a partir do centro da marca (não das
-// bordas), para ficarem no mesmo lugar no celular e no computador.
-const BOLINHAS = [
-  { icone: 'cake', fundo: '#cde7da', dx: -125, top: 8, tam: 38, giro: '-10deg', cantos: [16, 22, 15, 21] },
-  { icone: 'calculator', fundo: '#f7e1a0', dx: 89, top: -6, tam: 38, giro: '8deg', cantos: [22, 15, 20, 17] },
-  { icone: 'tag', fundo: '#f8cfbb', dx: 115, top: 70, tam: 32, giro: '-4deg', cantos: [17, 13, 19, 12] },
-];
-const ESTRELA_POS = { dx: -137, top: 78, tam: 16 };
-
 /** Teclado aberto? App: eventos do Keyboard. Navegador do celular: visual viewport. */
 function useTecladoAberto() {
   const [nativo, setNativo] = useState(false);
@@ -69,35 +57,16 @@ function useTecladoAberto() {
   return nativo || insetWeb > 0;
 }
 
-function Enfeites() {
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {BOLINHAS.map((b) => (
-        <View
-          key={b.icone}
-          style={[styles.bolinha, {
-            width: b.tam, height: b.tam, top: b.top, marginLeft: b.dx, backgroundColor: b.fundo,
-            borderTopLeftRadius: b.cantos[0], borderTopRightRadius: b.cantos[1],
-            borderBottomRightRadius: b.cantos[2], borderBottomLeftRadius: b.cantos[3],
-            transform: [{ rotate: b.giro }],
-          }]}
-        >
-          <Icon name={b.icone} size={b.tam > 34 ? 23 : 19} color={colors.primary} />
-        </View>
-      ))}
-      <Svg
-        width={ESTRELA_POS.tam} height={ESTRELA_POS.tam} viewBox="0 0 24 24"
-        style={[styles.estrela, { top: ESTRELA_POS.top, marginLeft: ESTRELA_POS.dx }]}
-      >
-        <Path d={ESTRELA} fill={colors.yellow} stroke="#a8421f" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    </View>
-  );
-}
-
-export function AuthMarca({ compacta = false }) {
+// Pedido do Erick (23/12/2026): sem os desenhos de fundo (bolinhas e
+// estrelinha). No Login a Precí fica no topo verde, no lugar da logo, e a logo
+// vai para o quadro branco (AuthLogo), no lugar onde a Precí ficava.
+// `preci` = elemento da Precí (já com fundoEscuro) para o topo.
+export function AuthMarca({ compacta = false, preci = null, preciCompacta = null }) {
   const rotulo = `Precificaí. ${FRASE_MARCA.replace('\n', ' ')}`;
   if (compacta) {
+    if (preciCompacta) {
+      return <View style={styles.marcaCompacta} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{preciCompacta}</View>;
+    }
     return (
       <View style={styles.marcaCompacta} accessibilityRole="header" accessibilityLabel={rotulo}>
         <Image source={require('../../assets/images/logo-p-white.png')} style={styles.simboloPequeno} resizeMode="contain" />
@@ -105,12 +74,29 @@ export function AuthMarca({ compacta = false }) {
       </View>
     );
   }
+  if (preci) {
+    return (
+      <View style={styles.marca}>
+        <View style={styles.preciTopo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{preci}</View>
+        <Text style={styles.frase}>{FRASE_MARCA}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.marca} accessibilityRole="header" accessibilityLabel={rotulo}>
-      <Enfeites />
       <Image source={require('../../assets/images/logo-p-white.png')} style={styles.simbolo} resizeMode="contain" />
       <Image source={require('../../assets/images/logo-header-white.png')} style={styles.logotipo} resizeMode="contain" />
       <Text style={styles.frase}>{FRASE_MARCA}</Text>
+    </View>
+  );
+}
+
+/** Logo verde (P + nome) para o quadro branco, quando a Precí está no topo. */
+export function AuthLogo({ style }) {
+  return (
+    <View style={[styles.logoQuadro, style]} accessibilityRole="header" accessibilityLabel="Precificaí">
+      <Image source={require('../../assets/images/logo-p-green.png')} style={styles.logoQuadroP} resizeMode="contain" />
+      <Image source={require('../../assets/images/logo-header-green.png')} style={styles.logoQuadroNome} resizeMode="contain" />
     </View>
   );
 }
@@ -127,7 +113,7 @@ export function LinkAbaixo({ texto, link, onPress }) {
   );
 }
 
-export function AuthTela({ children, rodape }) {
+export function AuthTela({ children, rodape, preci = null, preciCompacta = null }) {
   const topo = useTopoSeguro();
   // Tour 8 (H54): no app o rodapé ("Criar conta grátis") ficava atrás da
   // barrinha de gestos do Android — soma o recuo de baixo da área segura.
@@ -159,7 +145,7 @@ export function AuthTela({ children, rodape }) {
           <Path d={ONDA} fill={colors.primary} />
         </Svg>
         <View style={[styles.inner, { paddingTop: topo + recuo, paddingBottom: teclado ? 16 : (fonteGrande ? 16 : 40) }]}>
-          <AuthMarca compacta={teclado} />
+          <AuthMarca compacta={teclado} preci={preci} preciCompacta={preciCompacta} />
           {children}
           {teclado ? null : rodape}
         </View>
@@ -206,8 +192,10 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.86)', fontSize: 15, lineHeight: 21,
     fontFamily: fontFamily.regular, textAlign: 'center', marginTop: 12,
   },
-  bolinha: { position: 'absolute', left: '50%', alignItems: 'center', justifyContent: 'center' },
-  estrela: { position: 'absolute', left: '50%' },
+  preciTopo: { alignItems: 'center', justifyContent: 'flex-end', height: 108 },
+  logoQuadro: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  logoQuadroP: { width: 24, height: 32, marginRight: 8 },
+  logoQuadroNome: { width: 112, height: 27, marginTop: 4 },
   abaixo: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.lg },
   abaixoTexto: { color: colors.text, fontSize: 15, fontFamily: fontFamily.regular },
   abaixoBtn: { minHeight: 44, justifyContent: 'center' },

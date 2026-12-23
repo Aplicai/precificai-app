@@ -14,7 +14,7 @@ import { DICAS } from '../src/data/preciDicas.js';
 const COM_PLACA = new Set(['feliz', 'fraco', 'pensa']);
 
 test('as 80 reações aprovadas estão no app, claro e escuro; só as originais com plaquinha têm texto', () => {
-  assert.equal(REACOES.length, 80);
+  assert.equal(REACOES.length, 81);
   for (const k of REACOES) {
     const [claro, escuro] = REACOES_SVG[k];
     for (const x of [claro, escuro]) {

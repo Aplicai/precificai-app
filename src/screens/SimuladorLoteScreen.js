@@ -492,6 +492,11 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                 </View>
                 <View style={[styles.cellNumeric, styles.stickyCol, { left: 262, borderRightWidth: 1, borderRightColor: colors.border }]}>
                   <Text style={[styles.cellValueDim, linha.prod.embDeliveryCusto > 0 && { color: colors.text }]}>{formatCurrency(linha.prod.cmvDelivery)}</Text>
+                  {/* Tour v6 (conf-desktop 043): igual ao custo dos ingredientes
+                      parecia erro; diz se a embalagem do delivery entrou. */}
+                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontFamily: fontFamily.regular }} numberOfLines={1}>
+                    {linha.prod.embDeliveryCusto > 0 ? `com embalagem ${formatCurrency(linha.prod.embDeliveryCusto)}` : 'sem embalagem extra'}
+                  </Text>
                 </View>
                 {/* Sessão 28.47 — coluna CMV % (CMV / preço de venda do balcão) */}
                 <View style={[styles.cellNumeric, styles.stickyCol, { left: 354, borderRightWidth: 1, borderRightColor: colors.border }]}>

@@ -1048,7 +1048,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   function renderMarkupPreview() {
     return (
       <View style={s.markupPreview}>
-        <Icon name="zap" size={13} color={colors.accent} />
+        {/* Tour v6 (B3): sem o raio (não dizia nada); a frase basta. */}
         <Text style={s.markupPreviewText}>
           <Text style={{ color: markupValido || semDadosVezes ? colors.text : colors.error }}>{fraseVezes}</Text>
         </Text>
@@ -1324,7 +1324,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         >
           <Text style={s.contaNome} numberOfLines={2}>{rotulo}</Text>
           <Text style={[s.contaValor, preenchido && s.contaValorPreenchido]}>{valorTexto}</Text>
-          <Icon name="edit-2" size={13} color={colors.textSecondary} />
+          {/* Tour v6 (B3): lápis visível (era 13 px bege, sumia ao lado do valor). */}
+          <Icon name="edit-2" size={16} color={colors.primary} />
         </TouchableOpacity>
         {onExcluir ? (
           <TouchableOpacity
@@ -1854,7 +1855,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             accessibilityLabel={`DAS por mês, ${formatCurrency(das)}. Editar`}
           >
             <Text style={[s.inlineValueText, s.inlineValueTextFilled]}>DAS: {formatCurrency(das)} por mês</Text>
-            <Icon name="edit-2" size={12} color={colors.textSecondary} />
+            <Icon name="edit-2" size={14} color={colors.primary} />
           </TouchableOpacity>
         ) : null}
         {r === 'empresa' ? (
@@ -1896,7 +1897,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       <View style={[s.ajusteLinha, desligado && { opacity: 0.45 }]}>
         <Text style={s.ajusteRotulo}>{rotulo}</Text>
         <TouchableOpacity style={s.ajusteBtn} onPress={() => mudar({ [campo]: passoPerc(p[campo], -passo, { max }) })} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Diminuir ${rotulo}`}><Text style={s.ajusteSinal}>−</Text></TouchableOpacity>
-        <ValorPercentualEditavel valor={p[campo]} onValor={(x) => mudar({ [campo]: x })} max={max} rotulo={rotulo} desligado={desligado} style={s.ajusteValor} />
+        <ValorPercentualEditavel valor={p[campo]} onValor={(x) => mudar({ [campo]: x })} max={max} rotulo={rotulo} desligado={desligado} style={s.ajusteValor} estiloCaixa={s.ajusteCaixa} />
         <TouchableOpacity style={s.ajusteBtn} onPress={() => mudar({ [campo]: passoPerc(p[campo], passo, { max }) })} disabled={desligado} accessibilityRole="button" accessibilityLabel={`Aumentar ${rotulo}`}><Text style={s.ajusteSinal}>+</Text></TouchableOpacity>
       </View>
     );
@@ -1967,10 +1968,11 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           <Text style={s.opcaoSub}>{desc}</Text>
           <View style={s.perdaRow} accessibilityRole="radiogroup">
             {OPS.map((o) => botao(o.v, o.t, !outro && Math.abs(atual - o.v) < 1e-9, () => setEdPerdas({ ...v, [campo]: o.v })))}
-            {botao('outro', outro ? formatPercentBR(atual * 100, 1) : 'Outro', outro, () => setCurrencyModal({
+            {/* Tour v6 (B3): '3%' no mesmo formato dos botões ('5%'), não '3,0%'. */}
+            {botao('outro', outro ? fmtPercEditavel(atual, { sufixo: true }) : 'Outro', outro, () => setCurrencyModal({
               title: titulo, value: formatNumberBR(atual * 100, 1), suffix: '%', placeholder: '5',
               onConfirm: (val) => { setCurrencyModal(null); const n = parseNum(val); if (Number.isFinite(n) && n >= 0 && n < 90) setEdPerdas({ ...v, [campo]: n / 100 }); },
-            }), outro ? `outro valor, ${formatPercentBR(atual * 100, 1)}` : 'outro valor')}
+            }), outro ? `outro valor, ${fmtPercEditavel(atual, { sufixo: true })}` : 'outro valor')}
           </View>
         </View>
       );
@@ -3376,6 +3378,8 @@ const s = StyleSheet.create({
   ajusteBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primary + '12', alignItems: 'center', justifyContent: 'center' },
   ajusteSinal: { fontSize: 18, fontFamily: fontFamily.bold, color: colors.primary },
   ajusteValor: { minWidth: 56, textAlign: 'center', fontSize: 15, fontFamily: fontFamily.semiBold, color: colors.text },
+  // Tour v6 (B3): o número parecia texto sublinhado; agora tem cara de campo.
+  ajusteCaixa: { borderWidth: 1, borderBottomWidth: 1, borderColor: colors.border, borderBottomColor: colors.border, borderRadius: 8, backgroundColor: colors.surface, paddingHorizontal: 6, marginHorizontal: 6, minHeight: 36 },
   perdaRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
   perdaBtn: { flex: 1, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
   perdaBtnOn: { backgroundColor: colors.primary, borderColor: colors.primary },
