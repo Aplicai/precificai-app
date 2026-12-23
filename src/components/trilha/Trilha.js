@@ -12,7 +12,7 @@
  * guardado desta conta (services/trilha.js): nunca a trilha vazia.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform, BackHandler } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../../database/database';
 import { useAuth } from '../../contexts/AuthContext';
@@ -197,6 +197,18 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     }, 150);
     return () => clearTimeout(t);
   }, [rolar, aberta]);
+
+  // Tour v7 Android (036): com a trilha inteira aberta, o Voltar do Android
+  // fechava o app. Agora recolhe a trilha (só com a Home em foco).
+  useFocusEffect(useCallback(() => {
+    if (!aberta || Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setChegou(false);
+      setAberta(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [aberta]));
 
   function abrir(acao) {
     if (!acao) return;

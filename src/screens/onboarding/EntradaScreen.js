@@ -114,7 +114,7 @@ import {
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
   rotasAoSairDaEntrada, regimeDoFinanceiro, subtituloProximoProduto, recuoDaFaixaDoTopo,
-  perguntaDoRende,
+  perguntaDoRende, chaveDoSalvamento,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
@@ -288,38 +288,6 @@ function CampoDinheiro({ valor, onValor, label, autoFocus, sufixo, encolhe = fal
     <View>
       {campo}
       {dicaVale ? <Text style={[s.dica, { marginTop: 6 }]} accessibilityLiveRegion="polite">{dica}</Text> : null}
-    </View>
-  );
-}
-
-/**
- * R$ com máscara (centavos da direita para a esquerda): digitar "300" dá
- * R$ 3,00, nunca R$ 300,00 ("quanto você cobra hoje", rodada 4).
- */
-function CampoMoeda({ valor, onValor, label, sufixo }) {
-  const [foco, setFoco] = useState(false);
-  const centavos = Number(valor) > 0 ? Math.round(Number(valor) * 100) : 0;
-  const texto = centavos > 0 ? (centavos / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
-  return (
-    <View style={[s.campoDin, foco && s.campoFoco]}>
-      <Text style={s.campoDinRS}>R$</Text>
-      <TextInput
-        style={s.campoDinInput}
-        onFocus={() => setFoco(true)}
-        onBlur={() => setFoco(false)}
-        value={texto}
-        placeholder="0,00"
-        placeholderTextColor={colors.placeholder}
-        keyboardType="number-pad"
-        inputMode="numeric"
-        accessibilityLabel={label}
-        onChangeText={(t) => {
-          const dig = String(t || '').replace(/\D/g, '').replace(/^0+/, '').slice(0, 7);
-          const n = dig ? Number(dig) / 100 : null;
-          onValor(n && n > 0 ? n : null);
-        }}
-      />
-      {sufixo ? <Text style={s.campoDinSufixo}>{sufixo}</Text> : null}
     </View>
   );
 }
@@ -602,6 +570,8 @@ export default function EntradaScreen({ navigation, route }) {
   // A49: quando a "Ver a conta" fechou e se o resultado já está indo para outra pergunta.
   const contaFechadaEmRef = useRef(0);
   const mudandoRef = useRef(false);
+  // Último preço salvo nesta Entrada (chave das respostas + resultado), ver chaveDoSalvamento.
+  const ultimoSalvoRef = useRef(null);
   const verContaRef = useRef(false);
   verContaRef.current = verConta;
   // A49: o teclado do "quanto você cobra hoje" fecha antes (o foco não volta ao fechar a conta).
@@ -1794,6 +1764,19 @@ export default function EntradaScreen({ navigation, route }) {
       setErro(p.bloqueado && aviso ? aviso : 'Com esses números, a conta não fecha. Diminua o lucro ou aumente as vendas do mês.');
       return;
     }
+    // Tour v7 Android (028): voltou de "Mudar o lucro" sem mudar nada → o
+    // resultado salvo volta na hora (antes regravava tudo, ~2,2 s de "Montando").
+    const chaveAgora = chaveDoSalvamento(e);
+    const salvo = ultimoSalvoRef.current;
+    if (salvo && chaveAgora && salvo.chave === chaveAgora && salvo.modo === modo) {
+      setErro(null);
+      setEstado(e);
+      setFestaFechada(false);
+      mudandoRef.current = false;
+      setResultado(salvo.resultado);
+      setPasso('resultado');
+      return;
+    }
     salvandoRef.current = true;
     setSalvando(true);
     setErro(null);
@@ -1927,7 +1910,7 @@ export default function EntradaScreen({ navigation, route }) {
       }
       setFestaFechada(false);
       mudandoRef.current = false;
-      setResultado({
+      const resultadoNovo = {
         preco, precoGravado, precoManter: manter.precoManter, produtoId: res?.produtoId || null, comPreco,
         nome: itemC?.produtoId ? (manter.nome || itemC.nome) : null,
         camadas: camadasFinais, proximoCardapio, faltamCardapio, semReceitaLista,
@@ -1938,7 +1921,9 @@ export default function EntradaScreen({ navigation, route }) {
         // contas, taxas e lucro já levam X%) aparece aqui no resultado.
         // A48: só acima de 85% (com 70% aparecia num preço normal).
         avisoConta: avisoDaConta(pFinal),
-      });
+      };
+      ultimoSalvoRef.current = { chave: chaveDoSalvamento(e), modo, resultado: resultadoNovo };
+      setResultado(resultadoNovo);
       setPasso('resultado');
     } catch (err) {
       console.error('[Entrada.salvar]', err);
@@ -3427,10 +3412,25 @@ export default function EntradaScreen({ navigation, route }) {
               ) : null}
             </Pressable>
           </View>
+          {/* Tour v7 Android (022): Continuar sem responder dizia nada. */}
+          {edit?.faltou && valor == null ? (
+            <Text style={s.perdaFalta} accessibilityRole="alert" accessibilityLiveRegion="polite">Escolha uma opção em "{titulo}" para continuar.</Text>
+          ) : null}
         </View>
       );
     };
     const pronto = prod != null && dep != null;
+    // Tour v7 Android (022): "Depois de pronto" fica abaixo da dobra (atrás da
+    // Precí); o Continuar desabilitado não avançava nem avisava. Agora toca,
+    // diz o que falta embaixo do bloco e rola até ele.
+    const continuarPerdas = () => {
+      if (pronto) { avancar({ perdasProducao: prod, perdasDepois: dep, perdas: total }); return; }
+      setEdit({ prod, dep, ...(edit || {}), faltou: true });
+      try {
+        if (prod == null) scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+        else scrollRef.current?.scrollToEnd?.({ animated: true });
+      } catch (_) {}
+    };
     const total = pronto ? combinarPerdas(prod, dep) : null;
     return {
       corpo: (
@@ -3446,7 +3446,7 @@ export default function EntradaScreen({ navigation, route }) {
           ) : null}
         </>
       ),
-      rodape: <Botao texto="Continuar" icone="arrow-right" disabled={!pronto} onPress={() => avancar({ perdasProducao: prod, perdasDepois: dep, perdas: total })} />,
+      rodape: <Botao texto="Continuar" icone="arrow-right" onPress={continuarPerdas} />,
     };
   }
 
@@ -3607,7 +3607,9 @@ export default function EntradaScreen({ navigation, route }) {
           {pedeCobra ? (
             <View style={s.cobraHoje}>
               <Text style={s.cobraHojeT}>Quanto você cobra hoje (ou pretende cobrar)?</Text>
-              <CampoMoeda valor={precoHoje} onValor={setPrecoHoje} label={`Quanto você cobra hoje por cada ${porcao}`} sufixo={`cada ${porcao}`} />
+              {/* Tour v7 Android (030): era máscara de centavos (15 → R$ 0,15); agora é
+                  o mesmo campo de R$ das contas do mês (15 → R$ 15,00). */}
+              <CampoDinheiro valor={precoHoje} onValor={setPrecoHoje} label={`Quanto você cobra hoje por cada ${porcao}`} sufixo={`cada ${porcao}`} />
               {textoCobra ? (
                 <View style={[s.cobraRes, cobrando.ganha || cobrando.empata ? s.cobraResGanha : s.cobraResPerde]} accessibilityLiveRegion="polite">
                   <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
@@ -4286,6 +4288,7 @@ const s = StyleSheet.create({
   perdaD: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: '#5d6673', marginTop: 2 },
   perdaOp: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#e2e8e6' },
   perdaOpOn: { borderColor: VERDE, backgroundColor: '#e8f1f0' },
+  perdaFalta: { marginTop: 8, fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, color: colors.error },
   perdaOpT: { fontSize: 13, fontFamily: fontFamily.bold, color: colors.text },
   perdaOpD: { fontSize: 12, fontFamily: fontFamily.regular, color: '#5d6673' },
   resCartao: { alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', paddingVertical: 12, paddingHorizontal: 12, marginTop: 14 },

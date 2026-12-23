@@ -14,7 +14,7 @@ import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome, usarCacheNaAbertur
 import { liberarSplash } from '../utils/splashApp';
 import { anteciparTrilha } from '../services/trilha';
 import { categoriaFixa } from '../utils/onboardingV2';
-import { saudacaoHome, saudacaoPorHora } from '../utils/saudacao';
+import { saudacaoHome, saudacaoPorHora, nomeParaSaudacao } from '../utils/saudacao';
 import { montarStatusFinanceiro, publicarStatusFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
@@ -1151,7 +1151,8 @@ export default function HomeScreen({ navigation, route }) {
         <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate('Perfil')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={nomeNegocio ? `${nomeNegocio}. Abrir perfil` : 'Abrir perfil'}>
           {/* Trilha da Home (mock aprovado 22/12/2026): "Bom dia, <negócio>" e,
               embaixo, "Sua trilha, etapa X de 6". Sem nome, só a saudação. */}
-          <Text style={topoStyles.nome} numberOfLines={1}>{nomeNegocio ? `${getGreeting()}, ${nomeNegocio}` : `${getGreeting()}!`}</Text>
+          {/* Tour v7 Android (032): o nome da pessoa ("Ana"); sem ele, o do negócio. */}
+          {(() => { const quem = nomeParaSaudacao({ nomeNegocio, user }); return <Text style={topoStyles.nome} numberOfLines={1}>{quem ? `${getGreeting()}, ${quem}` : `${getGreeting()}!`}</Text>; })()}
           {topoTrilha ? <Text style={topoStyles.sub} numberOfLines={2}>{topoTrilha}</Text> : null}
         </TouchableOpacity>
         {!loading && (mostrarResumo || (modoComeco && seusProdutos)) ? (

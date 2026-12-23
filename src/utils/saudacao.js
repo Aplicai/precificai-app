@@ -1,10 +1,11 @@
 /**
  * Saudação do topo da Home (função pura).
  *
- * Conta nova não tem nome do negócio (a jornada pede depois, em "Nome do
- * negócio e WhatsApp") e o cabeçalho ficava "Olá", solto. Ordem:
- *   1. nome do negócio (perfil.nome_negocio)
- *   2. primeiro nome da pessoa (login com Google: user_metadata.full_name/name)
+ * Tour v7 Android (032): a saudação é para a PESSOA ("Boa noite, Ana"), não
+ * para o negócio ("Boa noite, Bolos da Tour"). Ordem:
+ *   1. primeiro nome da pessoa ("Seu nome" do perfil ou login com Google:
+ *      user_metadata.full_name/name)
+ *   2. nome do negócio (perfil.nome_negocio)
  *   3. "Olá!" (com exclamação, nunca o "Olá" pendurado)
  *
  * Testado em `__tests__/saudacao.test.mjs`.
@@ -24,8 +25,13 @@ function primeiroNome(user) {
  * @param {{ nomeNegocio?: string, user?: object, exclamacao?: boolean }} p
  * @returns {string} ex.: "Olá, Doce Sabor", "Olá, Maria", "Olá!"
  */
+/** Nome usado na saudação: o primeiro nome da pessoa; sem ele, o do negócio. */
+export function nomeParaSaudacao({ nomeNegocio, user } = {}) {
+  return primeiroNome(user) || String(nomeNegocio || '').trim();
+}
+
 export function saudacaoHome({ nomeNegocio, user, exclamacao = false } = {}) {
-  const nome = String(nomeNegocio || '').trim() || primeiroNome(user);
+  const nome = nomeParaSaudacao({ nomeNegocio, user });
   if (!nome) return 'Olá!';
   return `Olá, ${nome}${exclamacao ? '!' : ''}`;
 }

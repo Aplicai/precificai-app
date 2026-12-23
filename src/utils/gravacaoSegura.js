@@ -157,3 +157,25 @@ export function deveAutoSalvar(base, atual) {
   if (base == null) return false; // 1ª passada logo após carregar = estado carregado
   return base !== atual;
 }
+
+/**
+ * Tour v7 Android (077/079): a ficha de um produto aberta sem internet. Junta
+ * as três cargas que a tela precisa (o produto, o Financeiro e as categorias):
+ *  - mostrarForm: false quando o PRODUTO não veio (form vazio parecia produto
+ *    novo; salvar sobrescreveria o verdadeiro) → tela mostra só a Precí;
+ *  - podeSalvar: false se QUALQUER carga está com erro (sem Financeiro o lucro
+ *    sai sem salário/contas; sem categorias o seletor some com a do produto);
+ *  - faltando: o que não carregou, na ordem da tela.
+ * @param {{ editando?: boolean, erroCarga?: null|'composicao'|'registro', financeiroErro?: boolean, categoriasErro?: boolean }} p
+ */
+export function estadoCargaFicha({ editando = false, erroCarga = null, financeiroErro = false, categoriasErro = false } = {}) {
+  const faltando = [];
+  if (editando && erroCarga) faltando.push(erroCarga === 'registro' ? 'produto' : 'composicao');
+  if (financeiroErro) faltando.push('financeiro');
+  if (categoriasErro) faltando.push('categorias');
+  return {
+    mostrarForm: !(editando && erroCarga === 'registro'),
+    podeSalvar: faltando.length === 0,
+    faltando,
+  };
+}

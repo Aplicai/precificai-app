@@ -5,11 +5,12 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { rowsOrThrow } from '../database/dbResult';
-import { serializarSalvamento, aguardarSalvamento, ocupadoSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar } from '../utils/gravacaoSegura';
+import { serializarSalvamento, aguardarSalvamento, ocupadoSalvamento, piorErroCarga, podeGravarRegistro, podeGravarComposicao, chaveDeGravacao, deveAutoSalvar, estadoCargaFicha } from '../utils/gravacaoSegura';
+import { isDbErrorResult } from '../database/supabaseDb';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
 import { comCampo, decidirGravacaoNaSaida } from '../utils/ultimoDigitado';
 import { chaveComposicaoProduto, mudancasPendentesProduto, regravarComposicaoProduto } from '../utils/composicaoProduto';
 import Skeleton from '../components/Skeleton';
-import CargaErroBanner from '../components/CargaErroBanner';
 import InputField from '../components/InputField';
 import Card from '../components/Card';
 import PickerSelect from '../components/PickerSelect';
@@ -446,6 +447,35 @@ export default function ProdutoFormScreen({ route, navigation }) {
     erroCargaRef.current = nivel;
     setErroCarga(nivel);
   }
+  // Tour v7 Android (079): categorias que não carregaram (o seletor mostrava
+  // "Selecione..." num produto de Bolos) e o Financeiro em erro também travam
+  // o salvar — ver estadoCargaFicha. Refs para as closures do autosave.
+  const [categoriasErro, setCategoriasErro] = useState(false);
+  const categoriasErroRef = useRef(false);
+  const configStatusRef = useRef(configStatus);
+  configStatusRef.current = configStatus;
+  function cargaAtual() {
+    return estadoCargaFicha({
+      editando: !!editId, erroCarga: erroCargaRef.current,
+      financeiroErro: configStatusRef.current === 'erro', categoriasErro: categoriasErroRef.current,
+    });
+  }
+  const carga = estadoCargaFicha({ editando: !!editId, erroCarga, financeiroErro: configStatus === 'erro', categoriasErro });
+  // "Tentar de novo" recarrega TUDO o que falhou (antes só o produto: o
+  // Financeiro e as categorias continuavam em erro até sair e entrar).
+  const [recarregando, setRecarregando] = useState(false);
+  async function recarregarTudo() {
+    setRecarregando(true);
+    try {
+      await Promise.all([
+        editId && erroCargaRef.current ? loadProduto() : null,
+        loadAuxData(),
+        loadCategorias(),
+      ]);
+    } finally {
+      setRecarregando(false);
+    }
+  }
   // Fix walkthrough #1 — foco automático (com texto selecionado via
   // selecionarTudoAoFocarProps) no input de quantidade do item recém-adicionado.
   // Mapa de refs por chave `tipo-id` + chave do último item adicionado.
@@ -486,10 +516,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const tituloCarregando = !!editId && !loaded;
   useEffect(() => {
     navigation.setOptions({
-      title: editId ? (form.nome || (tituloCarregando ? '' : 'Ficha técnica')) : 'Nova ficha técnica',
+      title: editId ? (form.nome || (tituloCarregando ? '' : (erroCarga === 'registro' ? 'Produto' : 'Ficha técnica'))) : 'Nova ficha técnica',
       headerTitle: tituloCarregando ? () => <Skeleton width={150} height={18} /> : undefined,
     });
-  }, [editId, form.nome, tituloCarregando]);
+  }, [editId, form.nome, tituloCarregando, erroCarga]);
 
   useFocusEffect(
     useCallback(() => {
@@ -626,8 +656,18 @@ export default function ProdutoFormScreen({ route, navigation }) {
   }
 
   async function loadCategorias() {
-    const db = await getDatabase();
-    setCategorias(await db.getAllAsync('SELECT * FROM categorias_produtos ORDER BY nome'));
+    let rows = null;
+    try {
+      const db = await getDatabase();
+      rows = await db.getAllAsync('SELECT * FROM categorias_produtos ORDER BY nome');
+    } catch (e) {
+      console.warn('[ProdutoForm.loadCategorias]', e);
+    }
+    // [] por ERRO não é "sem categorias": mantém a lista anterior e trava o salvar.
+    const erro = !Array.isArray(rows) || isDbErrorResult(rows);
+    categoriasErroRef.current = erro;
+    setCategoriasErro(erro);
+    if (!erro) setCategorias(rows);
   }
 
   // Tour 17 (rodada 18): ao abrir, o useEffect, o useFocusEffect e o
@@ -1168,6 +1208,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
     // Produto não carregou: o form vazio sobrescreveria o produto. (Só a
     // composição falhou → segue: o autosave grava apenas a linha de produtos.)
     if (!podeGravarRegistro(erroCargaRef.current)) return;
+    // Financeiro/categorias em erro: não grava até carregar (Tentar de novo).
+    if (configStatusRef.current === 'erro' || categoriasErroRef.current) return;
     if (!formRef.current.nome.trim()) return; // não salva sem nome
     return serializarSalvamento(`produto:${editId}`, autoSaveImpl);
   }
@@ -1298,11 +1340,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
   async function salvarImpl() {
     // Composição (ou o produto) não carregou: a lista na tela está vazia por
     // ERRO, não por escolha — regravar apagaria a composição verdadeira.
-    if (editId && !podeGravarComposicao(erroCargaRef.current)) {
+    // Tour v7 (079): Financeiro ou categorias em erro também travam (lucro sem
+    // salário/contas, categoria sumida do seletor).
+    if (!cargaAtual().podeSalvar) {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return Alert.alert(
         'Não dá pra salvar ainda',
-        'Não conseguimos carregar a ficha deste produto. Toque em "Tentar novamente" no topo da tela. Nada foi apagado.'
+        'Parte da ficha deste produto não carregou. Toque em "Tentar de novo" no topo da tela. Nada foi apagado.'
       );
     }
     const errs = validateForm(form);
@@ -1489,18 +1533,36 @@ export default function ProdutoFormScreen({ route, navigation }) {
     );
   }
 
+  // Tour v7 Android (077): o produto não veio (sem internet). Antes aparecia o
+  // formulário vazio, como produto novo; agora só a Precí com "Tentar de novo".
+  if (!carga.mostrarForm) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background, padding: spacing.md }}>
+        <PreciSemConexao
+          onRetry={recarregarTudo}
+          tentando={recarregando}
+          texto="Não consegui abrir a ficha deste produto agora. Quando a internet voltar, toque em Tentar de novo. Nada foi apagado."
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Android edge-to-edge: behavior só no iOS deixava o teclado cobrir os campos. */}
       <TelaComTeclado>
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, isDesktop && { maxWidth: 960, alignSelf: 'center', width: '100%' }]} keyboardShouldPersistTaps="handled">
-        <CargaErroBanner
-          mensagem={erroCarga ? 'Não conseguimos carregar a ficha deste produto. Salvar fica bloqueado até carregar. Nada foi apagado.' : null}
-          onRetry={loadProduto}
-        />
         <SomenteLeituraFaixa />
-        {/* Tour v5: UMA Precí no topo da ficha do produto (explica, ou avisa o que falta). */}
-        {(() => {
+        {/* Tour v5: UMA Precí no topo da ficha do produto (explica, ou avisa o que falta).
+            Tour v7 (079): com parte da ficha sem carregar, a Precí é a de "Tentar de novo". */}
+        {!carga.podeSalvar ? (
+          <PreciSemConexao
+            temDados
+            onRetry={recarregarTudo}
+            tentando={recarregando}
+            texto="Parte desta ficha não carregou, então o salvar fica parado até eu conseguir. Toque em Tentar de novo. Nada foi apagado."
+          />
+        ) : (() => {
           // Tour desktop v6 (053): produto no prejuízo avisa ('fraco'), não dá dica genérica.
           const f = avisoPreci || falaFormProduto({ editando: !!editId, faltas: [errors.nome && 'o nome'], prejuizo: (parseMoney(form.preco_venda) || 0) > 0 && lucroLiquido < 0 });
           return <PreciDica texto={f.texto} reacao={f.reacao} titulo={f.titulo} tom={f.tom} style={{ marginBottom: spacing.sm }} />;
@@ -1526,7 +1588,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           {configStatus === 'erro' && (
             <Text style={styles.precoHint} accessibilityRole="alert">
               Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
-              <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => loadAuxData()} accessibilityRole="button">tente de novo</Text>.
+              <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={recarregarTudo} accessibilityRole="button">tente de novo</Text>.
             </Text>
           )}
 
@@ -1537,6 +1599,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
             if (!temCustos) {
               return <Text style={styles.resultadoDica}>Adicione os ingredientes para ver quanto sobra {emCada}.</Text>;
             }
+            // Tour v7 (079): sem o Financeiro o lucro sai sem salário e contas
+            // (R$ 14,27 no lugar de R$ 4,40) — não mostra número errado.
+            if (configStatus === 'erro') return null;
             if (!precoDigitado && !(precoSugerido > 0)) {
               return <Text style={styles.resultadoDica}>Digite o preço de venda para ver quanto sobra {emCada}.</Text>;
             }

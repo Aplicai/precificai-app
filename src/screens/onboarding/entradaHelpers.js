@@ -272,7 +272,10 @@ const ROTULO_SOMA = {
   faturamento: 'Salário e contas pelas suas vendas',
   pagamento: 'Cartão e Pix',
   perdas: 'Perdas',
-  lucro: 'Lucro',
+  // Tour v7 Android (025): "Lucro +R$ 6,96" aqui x "Lucro do negócio R$ 2,89"
+  // na composição. Aqui é quanto o PREÇO subiu ao escolher o lucro (as taxas,
+  // o imposto e a parte do salário e das contas sobem junto); o rótulo diz.
+  lucro: 'Lucro (e o que sobe junto)',
 };
 const ORDEM_SOMA = ['receita', 'salario', 'contas', 'mei', 'faturamento', 'pagamento', 'perdas', 'lucro'];
 
@@ -1545,4 +1548,26 @@ export function perguntaDoRende(porcoes) {
   if (/^peda[cç]os?$/i.test(p)) return 'Em quantos pedaços você corta a receita?';
   const fem = /(a|as|ão|ões|ade|ades)$/i.test(p);
   return `${fem ? 'Quantas' : 'Quantos'} ${p} saem da receita?`;
+}
+
+/**
+ * Tour v7 Android (028): "Mudar o lucro" → "Ver meu preço" sem mudar nada
+ * deixava o "Montando seu preço…" ~2,2 s (regravava tudo). Chave estável das
+ * respostas que vão para o salvarEntrada (sem o `_ui`, chaves ordenadas): igual
+ * à do último preço salvo = nada mudou, o resultado anterior volta na hora.
+ * → string | null (null = não dá para comparar).
+ */
+export function chaveDoSalvamento(estado) {
+  if (!estado || typeof estado !== 'object') return null;
+  const ordenar = (v) => {
+    if (Array.isArray(v)) return v.map(ordenar);
+    if (v && typeof v === 'object') {
+      const out = {};
+      Object.keys(v).sort().forEach((k) => { if (v[k] !== undefined) out[k] = ordenar(v[k]); });
+      return out;
+    }
+    return v;
+  };
+  const { _ui, ...dados } = estado;
+  try { return JSON.stringify(ordenar(dados)); } catch (_) { return null; }
 }

@@ -6,8 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { saudacaoHome } from '../src/utils/saudacao.js';
 
-test('nome do negócio primeiro', () => {
-  assert.equal(saudacaoHome({ nomeNegocio: 'Doces da Ana', user: { user_metadata: { full_name: 'Maria Silva' } } }), 'Olá, Doces da Ana');
+test('nome da pessoa primeiro; sem ele, o do negócio (tour v7 032)', () => {
+  assert.equal(saudacaoHome({ nomeNegocio: 'Doces da Ana', user: { user_metadata: { full_name: 'Maria Silva' } } }), 'Olá, Maria');
+  assert.equal(saudacaoHome({ nomeNegocio: 'Doces da Ana', user: { user_metadata: {} } }), 'Olá, Doces da Ana');
   assert.equal(saudacaoHome({ nomeNegocio: '  Doces da Ana ', exclamacao: true }), 'Olá, Doces da Ana!');
 });
 

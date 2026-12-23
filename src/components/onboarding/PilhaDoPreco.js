@@ -255,11 +255,15 @@ export default function PilhaDoPreco({ pilha, produto, porcao = null, vazio = fa
         </Pressable>
       </View>
       ) : null}
+      {/* Tour v7 Android (014): o aviso inteiro (3-4 linhas) entrava no topo
+          enquanto a pessoa digitava uma conta e empurrava a lista: o toque
+          seguinte caía no campo errado. No topo fica UMA linha, da mesma altura
+          da faixa "+R$ X"; o texto inteiro está em "Ver a conta". */}
       {algo && bloqueio ? (
-        <View style={styles.bloqueio}>
+        <Pressable onPress={() => setConta(true)} style={styles.bloqueio} accessibilityRole="button" accessibilityLabel={`A conta não fecha. ${bloqueio} Ver a conta.`}>
           <Icon name="alert-triangle" size={16} color="#7a5d07" duotone={false} />
-          <Text style={styles.bloqueioTexto}>{bloqueio}</Text>
-        </View>
+          <Text style={styles.bloqueioTexto} numberOfLines={1}>Toque em Ver a conta para saber o que ajustar</Text>
+        </Pressable>
       ) : null}
       {algo && texto && !bloqueio ? (
         <Animated.View style={[styles.entrou, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
@@ -289,7 +293,7 @@ const styles = StyleSheet.create({
   linhaVazia: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
   precoVazio: { fontSize: 15, fontFamily: fontFamily.bold, color: '#c4ccca', fontVariant: ['tabular-nums'] },
   precoBloqueado: { fontSize: 17, lineHeight: 26, fontFamily: fontFamily.bold, color: '#7a5d07' },
-  bloqueio: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6, backgroundColor: '#fbf4dc', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  bloqueio: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#fbf4dc', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
   bloqueioTexto: { flex: 1, color: '#5e4806', fontSize: 13, lineHeight: 18, fontFamily: fontFamily.regular },
   entrouNota: { color: '#3d5a56', fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, marginTop: 2 },
   barra: { flexDirection: 'row', borderRadius: 8, overflow: 'hidden' },
