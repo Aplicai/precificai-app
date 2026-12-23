@@ -16,7 +16,7 @@ const todos = [];
 for (const c of ['d1', 'd3']) for (const e of ESTAGIOS) for (const negocio of ['Doces da Ana', null]) todos.push([`${c}/${e}`, montarBoasVindas({ campanha: c, estagio: e, plano: 'free', negocio, linkSair: sair })]);
 for (const t of TEMAS) for (const v of t.variantes) if (!v.requer || v.requer(D)) todos.push([`${t.id}/${v.formato}`, montarRegua({ tema: t, variante: v, campanha: `regua-${t.id}` }, D, t.para === 'mensal' ? 'ativo' : t.para[0], sair)]);
 for (const e of ['teste_d5', 'teste_fim', 'aviso-teste-2026-12']) todos.push([e, montarEmailTeste(e, '2026-12-28T03:00:00Z', sair)]);
-for (const leitura of [true, false]) todos.push([`preci/${leitura}`, montarApresentacao({ negocio: 'Doces da Ana', leitura, linkSair: sair })]);
+for (const acesso of ['livre', 'pendente', 'leitura']) todos.push([`preci/${acesso}`, montarApresentacao({ negocio: 'Doces da Ana', acesso, linkSair: sair })]);
 
 test('Precí: está em todos os e-mails, falando, com pose que existe', () => {
   assert.ok(todos.length > 50);
@@ -49,7 +49,10 @@ test('Precí: toda fala da régua cabe no balão e todo tema tem voz', () => {
 
 test('régua: conta só para leitura recebe o aviso; as outras não', () => {
   const t = TEMAS[0]; const e = { tema: t, variante: t.variantes[0], campanha: 'x' };
-  assert.match(montarRegua(e, D, 'sem_perfil', sair, true).texto, /só para leitura/);
+  assert.match(montarRegua(e, D, 'sem_perfil', sair, 'leitura').texto, /só para leitura/);
+  const pendente = montarRegua(e, D, 'sem_perfil', sair, 'pendente').texto;
+  assert.match(pendente, /ganhou 7 dias/);
+  assert.doesNotMatch(pendente, /só para leitura/);
   assert.doesNotMatch(montarRegua(e, D, 'sem_perfil', sair).texto, /só para leitura/);
 });
 

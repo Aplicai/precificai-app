@@ -23,6 +23,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { segredoConfere, timingSafeEqual } from '../_shared/segredo.ts';
 
 import { APP, esc } from './layout.ts';
+import type { Acesso } from './layout.ts';
 import { montarBoasVindas } from './boasvindas.ts';
 import { CAMPANHA_PRECI, montarApresentacao, motivoParaParar, tamanhoDaLeva } from './preci.ts';
 import { escolher, montarRegua } from './regua.ts';
@@ -180,9 +181,10 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number, espera
 
     const sairLink = await linkSair(c.user_id);
     if (!sairLink) { relatorio.push({ ...linha, pulado: 'sem link de descadastro' }); continue; }
-    // Teste acabou e não assina: o e-mail diz que a conta está só para leitura.
-    const { data: podeGravar } = await supabase.rpc('pode_gravar', { uid: c.user_id });
-    const email = montarRegua(escolha, dados as Dados, c.estagio, sairLink, podeGravar === false);
+    // Só para leitura ou com 7 dias esperando: o e-mail avisa antes do botão.
+    const { data: acesso, error: errAcesso } = await supabase.rpc('email_acesso', { uid: c.user_id });
+    if (errAcesso || !acesso) { relatorio.push({ ...linha, pulado: 'erro ao ler o acesso' }); continue; }
+    const email = montarRegua(escolha, dados as Dados, c.estagio, sairLink, acesso as Acesso);
     // Reserva antes de enviar: unique (user_id, campanha) e 1 por pessoa por dia.
     const { data: reserva, error: errReserva } = await supabase
       .from('email_envios')
@@ -236,8 +238,8 @@ async function rodarPreci(supabase: any, enviar: boolean) {
   if (!leva) return { pulado: 'cota do dia cheia', painel };
   const { data: candidatos, error: errC } = await supabase.rpc('email_preci_candidatos', { p_limite: leva });
   if (errC) return { erro: errC.message, painel };
-  const lista = (candidatos || []) as { user_id: string; email: string; estagio: string; negocio: string | null; leitura: boolean }[];
-  if (!enviar) return { painel, leva, sairiam: lista.length, leitura: lista.filter((c) => c.leitura).length };
+  const lista = (candidatos || []) as { user_id: string; email: string; estagio: string; negocio: string | null; acesso: Acesso }[];
+  if (!enviar) return { painel, leva, sairiam: lista.length, pendentes: lista.filter((c) => c.acesso === 'pendente').length, leitura: lista.filter((c) => c.acesso === 'leitura').length };
   if (!segredoOptout()) return { erro: 'EMAIL_OPTOUT_SECRET ausente: nada enviado' };
 
   let enviados = 0;
@@ -252,7 +254,7 @@ async function rodarPreci(supabase: any, enviar: boolean) {
       .select('id').maybeSingle();
     if (errReserva || !reserva) continue;
     try {
-      const id = await enviarResend(c.email, montarApresentacao({ negocio: c.negocio, leitura: c.leitura, linkSair: sairLink }), sairLink, CAMPANHA_PRECI);
+      const id = await enviarResend(c.email, montarApresentacao({ negocio: c.negocio, acesso: c.acesso, linkSair: sairLink }), sairLink, CAMPANHA_PRECI);
       await supabase.from('email_envios').update({ resend_id: id ?? null }).eq('id', reserva.id);
       enviados++; seguidas = 0;
     } catch (e) {
@@ -292,7 +294,7 @@ serve(async (req) => {
   if (body?.teste?.para) {
     const t = body.teste;
     const email = t.campanha === CAMPANHA_PRECI
-      ? montarApresentacao({ negocio: t.negocio || null, leitura: t.leitura === true, linkSair: `${APP}#exemplo-descadastro` })
+      ? montarApresentacao({ negocio: t.negocio || null, acesso: (['pendente', 'leitura'].includes(t.acesso) ? t.acesso : 'livre') as Acesso, linkSair: `${APP}#exemplo-descadastro` })
       : montarBoasVindas({
       campanha: t.campanha || 'd1', estagio: t.estagio || 'sem_ingrediente', plano: t.plano || 'free',
       negocio: t.negocio || null, linkSair: `${APP}#exemplo-descadastro`,

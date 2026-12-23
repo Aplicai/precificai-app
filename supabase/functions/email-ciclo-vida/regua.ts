@@ -6,10 +6,10 @@
 // inventado (só os da conta da pessoa ou contas de exemplo que fecham).
 
 import {
-  APP, esc, htmlChecklist, htmlDica, htmlExemplo, htmlJornada, htmlLeitura, htmlLista, htmlMito, htmlNumeros,
+  APP, esc, htmlChecklist, htmlDica, htmlExemplo, htmlJornada, htmlAcesso, htmlLista, htmlMito, htmlNumeros,
   htmlVideo, montar, par,
 } from './layout.ts';
-import type { Estagio, Formato, Pose } from './layout.ts';
+import type { Acesso, Estagio, Formato, Pose } from './layout.ts';
 
 // ---------- tipos ----------
 
@@ -792,8 +792,8 @@ export const VOZ: Record<string, { pose: Pose; falas: [string, string] }> = {
   'mensal-atualizar': { pose: 'lembrete', falas: ['Mês novo, preço conferido.', 'Uma vez por mês eu apareço com essa listinha.'] },
 };
 
-/** `leitura` = teste acabou e a conta não assina: o e-mail avisa antes do botão. */
-export function montarRegua(e: Escolha, d: Dados, estagio: Estagio, linkSair: string, leitura = false): { assunto: string; html: string; texto: string } {
+/** `acesso`: conta só para leitura ou com 7 dias esperando ganha um aviso antes do botão. */
+export function montarRegua(e: Escolha, d: Dados, estagio: Estagio, linkSair: string, acesso: Acesso = 'livre'): { assunto: string; html: string; texto: string } {
   const link = `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(e.campanha)}&utm_content=${e.variante.formato}`;
   const c = e.variante.montar(d, link);
   const selo = c.selo ?? (e.variante.formato === 'passo' && e.tema.para !== 'mensal' && estagio !== 'ativo'
@@ -802,6 +802,6 @@ export function montarRegua(e: Escolha, d: Dados, estagio: Estagio, linkSair: st
   return montar({
     formato: e.variante.formato, assunto: c.assunto, previa: c.previa, selo, titulo: c.titulo,
     pose: voz.pose, fala: voz.falas[e.tema.variantes.indexOf(e.variante) === 1 ? 1 : 0],
-    corpo: c.corpo + (leitura ? htmlLeitura() : ''), link, cta: c.cta, linkSair,
+    corpo: c.corpo + htmlAcesso(acesso), link, cta: c.cta, linkSair,
   });
 }

@@ -154,6 +154,8 @@ Todos os e-mails usam a mascote: d1/d3, régua, teste grátis, link para o compu
 
 **Conta só para leitura:** com o fim do plano Grátis, a régua avisa quando a conta não pode mais cadastrar (`pode_gravar`), em vez de pedir algo que o app bloqueia.
 
+**Reinício do teste (23/12/2026, migration `20261223150000_reinicio_teste.sql`):** toda conta que não pagava em 23/12 ganhou 7 dias novos, que começam na primeira vez que a pessoa abre ou entra no app (`meu_acesso()` marca `teste_reinicios.inicio`). Vitalícios, assinantes e pagamento vencido ficaram fora. Os e-mails leem `email_acesso(uid)`: `livre`, `pendente` (avisa dos 7 dias) ou `leitura`. Avisos de fim: `reinicio_d5` e `reinicio_fim`. Teste da regra: `supabase/tests/reinicio_teste.sql` (só dentro de begin/rollback).
+
 **Sempre publicar a partir do `master`:** em 21/12 um deploy feito do `master` desfez o layout de 15 e 18/12, que só existia em `feat/native-store-build`.
 
 ## Logo do remetente (BIMI)

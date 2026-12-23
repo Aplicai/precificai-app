@@ -88,7 +88,7 @@ function cartao(temaId: string, formato: string, estagio: string, info: string):
 let resumo = '';
 let amanha = '';
 const doCatalogo: string[] = [
-  cartaoEmail(montarApresentacao({ negocio: EXEMPLO.negocio!, leitura: true, linkSair: '#descadastro' }), ['Apresentação da Precí'], ''),
+  cartaoEmail(montarApresentacao({ negocio: EXEMPLO.negocio!, acesso: 'pendente', linkSair: '#descadastro' }), ['Apresentação da Precí'], ''),
 ];
 for (const campanha of ['d1', 'd3'] as const) {
   for (const estagio of Object.keys(ETAPA_NOME) as Candidato['estagio'][]) {

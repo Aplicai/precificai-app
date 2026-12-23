@@ -5,7 +5,9 @@ import { APP, esc, htmlPreco, montar, par } from '../email-ciclo-vida/layout.ts'
 
 export { APP, esc };
 
-export type Etapa = 'teste_d5' | 'teste_fim' | 'aviso-teste-2026-12';
+/** reinicio_*: mesmos textos, para quem ganhou 7 dias novos em 23/12 (contados da volta ao app). */
+export type Etapa = 'teste_d5' | 'teste_fim' | 'reinicio_d5' | 'reinicio_fim' | 'aviso-teste-2026-12';
+const BASE: Partial<Record<Etapa, Etapa>> = { reinicio_d5: 'teste_d5', reinicio_fim: 'teste_fim' };
 
 /** Data por extenso curto em Brasília: "18/12". */
 export function diaMesBrasilia(iso: string): string {
@@ -49,7 +51,8 @@ function conteudo(etapa: Etapa, fim: string): { assunto: string; linhas: string[
   };
 }
 
-export function montarEmailTeste(etapa: Etapa, fim: string, linkSair: string): { assunto: string; html: string; texto: string } {
+export function montarEmailTeste(campanha: Etapa, fim: string, linkSair: string): { assunto: string; html: string; texto: string } {
+  const etapa = BASE[campanha] || campanha;
   const c = conteudo(etapa, fim);
   const data = diaMesBrasilia(fim);
   // A Precí fala dos dados da pessoa, nunca do pagamento (.specs/plans/preci-interacoes.md).
@@ -61,7 +64,7 @@ export function montarEmailTeste(etapa: Etapa, fim: string, linkSair: string): {
   return montar({
     formato: 'passo', assunto: c.assunto, previa: c.linhas[0], ...cab,
     corpo: [par('Olá!'), ...c.linhas.map((l) => par(esc(l))), etapa === 'aviso-teste-2026-12' ? '' : htmlPreco()].join(''),
-    link: `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(etapa)}`,
+    link: `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(campanha)}`,
     cta: c.botao, linkSair,
   });
 }

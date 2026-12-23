@@ -3,8 +3,8 @@
 // Tudo o que ela promete aqui existe no app: trilha da Início, alerta "Opa, prejuízo!"
 // em Produtos, lembrete em Ingredientes e a comemoração dos primeiros preços.
 
-import { APP, COR, esc, FONTE, htmlLeitura, montar, par, preci } from './layout.ts';
-import type { Pose } from './layout.ts';
+import { APP, COR, esc, FONTE, htmlAcesso, montar, par, preci } from './layout.ts';
+import type { Acesso, Pose } from './layout.ts';
 
 export const CAMPANHA_PRECI = 'apresenta-preci';
 
@@ -34,12 +34,12 @@ function linha(pose: Pose, titulo: string, texto: string): string {
   </tr>`;
 }
 
-export function montarApresentacao(p: { negocio?: string | null; leitura: boolean; linkSair: string }) {
+export function montarApresentacao(p: { negocio?: string | null; acesso: Acesso; linkSair: string }) {
   const nome = (p.negocio || '').trim();
   return montar({
     formato: 'passo',
     assunto: 'Oi, eu sou a Precí',
-    previa: 'A galinha-d\'angola que não deixa você vender no prejuízo.',
+    previa: p.acesso === 'pendente' ? 'E a sua conta ganhou 7 dias com tudo liberado.' : 'A galinha-d\'angola que não deixa você vender no prejuízo.',
     selo: 'Novidade no Precificaí',
     titulo: 'Prazer, eu sou a Precí!',
     pose: 'acena',
@@ -55,11 +55,11 @@ export function montarApresentacao(p: { negocio?: string | null; leitura: boolea
       ${linha('lembrete', 'Lembro dos preços', 'Ingrediente sem o preço que você paga? Eu mostro quais são.')}
       ${linha('trofeu', 'Comemoro com você', 'Cada um dos seus primeiros preços vira festa.')}
       </table>`,
-      p.leitura ? htmlLeitura() : '',
+      htmlAcesso(p.acesso),
       par('Agora me conta: <b>o que mais sai aí na sua cozinha?</b> É só responder este e-mail.'),
     ].join(''),
     link: `${APP}?utm_source=email&utm_medium=email&utm_campaign=${CAMPANHA_PRECI}`,
-    cta: 'Conhecer a Precí no app',
+    cta: p.acesso === 'pendente' ? 'Começar meus 7 dias' : 'Conhecer a Precí no app',
     linkSair: p.linkSair,
     convite: false,
   });

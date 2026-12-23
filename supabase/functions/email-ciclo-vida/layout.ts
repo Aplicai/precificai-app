@@ -53,8 +53,19 @@ export function balao(fala: string, rabicho: 'cima' | 'esquerda' = 'cima'): stri
   </table>`;
 }
 
+/** Situação da conta (public.email_acesso): `pendente` = ganhou 7 dias que começam quando entrar no app. */
+export type Acesso = 'livre' | 'pendente' | 'leitura';
+
+export function htmlAcesso(a: Acesso): string {
+  return a === 'leitura' ? htmlLeitura() : a === 'pendente' ? htmlPendente() : '';
+}
+
+function htmlPendente(): string {
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;border:1px solid ${COR.borda};border-radius:16px;"><tr><td style="padding:14px 18px;font-family:${FONTE};font-size:15px;line-height:23px;color:${COR.corpo};"><b style="color:${COR.verdeEscuro};">Sua conta ganhou 7 dias com tudo liberado.</b> Eles só começam a contar quando você entrar no app, e não precisa de cartão. O que você já cadastrou está lá.</td></tr></table>`;
+}
+
 /** Conta só para leitura (teste acabou): diz a verdade antes do botão. Fica fora da voz da Precí. */
-export function htmlLeitura(): string {
+function htmlLeitura(): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px 0;border:1px solid ${COR.borda};border-radius:16px;"><tr><td style="padding:14px 18px;font-family:${FONTE};font-size:15px;line-height:23px;color:${COR.corpo};"><b style="color:${COR.verdeEscuro};">Sua conta está só para leitura.</b> Você pode entrar e ver tudo o que cadastrou. Para cadastrar e mudar preços, é preciso assinar o Pro: R$ 29,90 por mês ou R$ 299,00 por ano.</td></tr></table>`;
 }
 

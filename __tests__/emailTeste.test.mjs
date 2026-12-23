@@ -54,3 +54,11 @@ test('sem travessão e sem HTML cru no texto', () => {
     assert.doesNotMatch(e.texto, /<[a-z]/i);
   }
 });
+
+test('reinício: mesmos textos do teste, com campanha própria', () => {
+  for (const [r, t] of [['reinicio_d5', 'teste_d5'], ['reinicio_fim', 'teste_fim']]) {
+    const a = montarEmailTeste(r, fim, sair);
+    assert.equal(a.assunto, montarEmailTeste(t, fim, sair).assunto);
+    assert.ok(a.html.includes(`utm_campaign=${r}`));
+  }
+});
