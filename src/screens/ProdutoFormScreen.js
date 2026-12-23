@@ -17,6 +17,9 @@ import PickerSelect from '../components/PickerSelect';
 import { formatInsumoLabel, formatIngLabel, buildSearchString } from '../utils/formatInsumo';
 import InfoTooltip from '../components/InfoTooltip';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import PreciDica from '../components/preci/PreciDica';
+import { falaFormProduto } from '../components/preci/formularios';
+import PreciReacao from '../components/preci/PreciReacao';
 import SaveStatus from '../components/SaveStatus';
 import CostBreakdownChart from '../components/CostBreakdownChart';
 import SuggestPriceModal from '../components/SuggestPriceModal';
@@ -407,6 +410,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
 
   // Auto-save & validation state
   const [errors, setErrors] = useState({});
+  // Tour v5: aviso da Precí no topo (no lugar de Alert); null = fala da tela.
+  const [avisoPreci, setAvisoPreci] = useState(null);
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved'
   const [loaded, setLoaded] = useState(false);
@@ -860,6 +865,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const custoUnitario = tipoVenda !== 'unidade'
     ? custoTotalReceita / (parseNum(form.rendimento_total) || 1)
     : custoTotalReceita / rendUn;
+  // Tour v5: entrou custo, o aviso "coloque os ingredientes" da Precí sai.
+  useEffect(() => { if (custoUnitario > 0) setAvisoPreci(null); }, [custoUnitario > 0]);
 
   // Auto-abrir SuggestPriceModal quando vindo do Simulador / MargemBaixa / etc
   // com flag `sugerirNovoPreco: true` na navegação.
@@ -915,12 +922,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // === Sugestão de preço (M1-23 — local, sem IA) ==========================
   async function abrirSugestaoIA() {
     if (custoUnitario <= 0) {
-      Alert.alert(
-        'Adicione custos primeiro',
-        'Precisamos do custo dos ingredientes para sugerir um preço. Adicione ingredientes, receitas base ou embalagens antes.',
-      );
+      // Tour v5: a Precí avisa no topo (antes: Alert).
+      setAvisoPreci({ texto: 'Para eu sugerir um preço, coloque antes os ingredientes, receitas base ou embalagens.', reacao: 'atencao' });
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
+    setAvisoPreci(null);
     setAiVisible(true);
     setAiResult(null);
     setAiError(null);
@@ -1306,8 +1313,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
     const errs = validateForm(form);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      // Tour v5: o aviso é a Precí no topo (rola até ela).
       scrollRef.current?.scrollTo({ y: 0, animated: true });
-      return Alert.alert('Falta o nome', 'Dê um nome ao produto antes de salvar.');
+      return;
     }
     setErrors({});
     allowExit.current = true;
@@ -1496,6 +1504,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
           onRetry={loadProduto}
         />
         <SomenteLeituraFaixa />
+        {/* Tour v5: UMA Precí no topo da ficha do produto (explica, ou avisa o que falta). */}
+        {(() => {
+          const f = avisoPreci || falaFormProduto({ editando: !!editId, faltas: [errors.nome && 'o nome'] });
+          return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+        })()}
         <View style={isDesktop ? styles.desktopRow : undefined}>
         <View style={isDesktop ? styles.desktopLeftCol : undefined}>
         {/* Bloco 1 (simplificação 12/2026): nome, preço e UMA frase de resultado.
@@ -2698,9 +2711,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
       <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={styles.incompleteIconCircle}>
-              <Icon name="alert-circle" size={28} color={colors.error} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir este produto ou continuar editando?

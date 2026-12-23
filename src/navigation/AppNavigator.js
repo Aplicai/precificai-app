@@ -868,7 +868,8 @@ function AppContent() {
       )}
       {/* "Seu negócio" é a 1ª tela da conta nova (rodada 6): registrada sempre,
           porque o fluxo pode chegar nela vindo de outra rota inicial. */}
-      <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={comCabecalhoDaMarca({ title: 'Seu negócio' })} />
+      {/* Tour v5 (#026): sem a barra verde; a tela desenha o topo igual ao da Entrada. */}
+      <RootStack.Screen name="ProfileSetup" component={PerfilScreen} options={{ headerShown: false, title: 'Seu negócio' }} />
       {/* Auditoria Play 12/2026: "Configuração do app" (Início) navega para
           'Onboarding' — a rota agora existe sempre (antes faltava quando a rota
           inicial era 'Entrada', e o toque não fazia nada). */}

@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
 import PreciSvg, { PreciSegura } from './preci/PreciSvg';
+import PreciBalao from './preci/PreciBalao';
 import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
 import { textosComemoracaoProduto, pedidoNaTela, layoutCobreAJanela, PRAZO_LAYOUT_COMEMORACAO_MS, produtoComPrecoCerto } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
@@ -162,10 +163,14 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
           <Animated.View style={[styles.icones, { transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }], opacity: entrada }]}>
             {/* A Precí comemora o preço (decorativa); sem o desenho, o selo de sempre. */}
             <PreciSegura reserva={<View style={[styles.circulo, styles.circuloAtual]}><Icon name="award" size={24} color="#fff" duotone={false} /></View>}>
-              <PreciSvg tamanho={96} pose={t.valores && t.valores.prejuizo ? 'parada' : 'comemorando'} gatilho={numero} />
+              <PreciSvg tamanho={120} pose={t.valores && t.valores.prejuizo ? 'parada' : 'comemorando'} gatilho={numero} />
             </PreciSegura>
           </Animated.View>
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
+          {/* Tour v5 (198): a Precí felicita (o prejuízo nem chega aqui). */}
+          {t.fala && !(t.valores && t.valores.prejuizo) ? (
+            <PreciBalao texto={t.fala} rabo="nenhum" compacto style={styles.fala} />
+          ) : null}
           {t.valores ? (
             <View style={styles.valores} accessibilityLabel={t.detalhe}>
               <Text style={styles.valoresNome} numberOfLines={2}>{t.valores.nome}</Text>
@@ -306,7 +311,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border, padding: 12, marginTop: 12,
   },
   cartaoTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cartaoRotulo: { fontSize: 12, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.4 },
+  cartaoRotulo: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.textSecondary },
+  fala: { alignSelf: 'stretch', marginTop: 10 },
   cartaoConta: { fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.textSecondary },
   barraFundo: { height: 6, borderRadius: 3, backgroundColor: colors.border, marginTop: 8, overflow: 'hidden' },
   barra: { height: 6, borderRadius: 3, backgroundColor: colors.primarySoft },

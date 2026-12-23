@@ -134,6 +134,13 @@ export const PARADAS = {
     pendente: 'Todos com o preço que você paga',
     acao: { rota: 'Insumos', params: { screen: 'MateriasPrimas' }, via: 'aba' },
   },
+  // Tour v5 (110): meta de quantidade, "cadastrar uns 5 ingredientes".
+  cinco_ingredientes: {
+    titulo: 'Cadastrar 5 ingredientes', icon: 'apple', podePular: false,
+    botao: 'Cadastrar um ingrediente', porque: 'Com os ingredientes que você mais usa, o próximo produto sai rapidinho.',
+    pendente: 'Os que você mais usa',
+    acao: { rota: 'MateriaPrimaForm', via: 'pilha' },
+  },
   nota: {
     titulo: 'Subir uma nota fiscal', icon: 'file-text', podePular: true,
     botao: 'Subir uma nota', porque: 'Uma nota atualiza vários preços de uma vez.',
@@ -209,14 +216,24 @@ export const PARADAS = {
 };
 
 export const ETAPAS = [
-  { n: 0, key: 'primeiro_preco', titulo: 'Primeiro preço', comeca: 'O começo de tudo', paradas: ['primeiro_preco'] },
-  { n: 1, key: 'financeiro', titulo: 'Seu Financeiro', comeca: 'Começa depois do primeiro preço', paradas: ['faturamento', 'contas', 'salario', 'taxas', 'lucro'] },
-  { n: 2, key: 'ingredientes', titulo: 'Seus ingredientes', comeca: 'Começa depois do Financeiro', paradas: ['conferir', 'sem_preco', 'nota'] },
-  { n: 3, key: 'receitas', titulo: 'Suas receitas base', comeca: 'Começa depois dos ingredientes', paradas: ['receita_base'] },
-  { n: 4, key: 'cardapio', titulo: 'Seu cardápio', comeca: 'Começa depois das receitas base', paradas: ['cardapio', 'tres_precos', 'embalagens', 'delivery'] },
-  { n: 5, key: 'vender', titulo: 'Vender', comeca: 'Começa depois do cardápio', paradas: ['whatsapp', 'combos', 'lista_compras'] },
-  { n: 6, key: 'acompanhar', titulo: 'Acompanhar', comeca: 'Começa depois de vender', paradas: ['vendas', 'ranking', 'fechamento'] },
+  { n: 0, key: 'primeiro_preco', titulo: 'Primeiro preço', comeca: 'O começo de tudo', paradas: ['primeiro_preco'],
+    oQue: 'O preço do produto que você mais vende, com tudo dentro' },
+  { n: 1, key: 'financeiro', titulo: 'Seu Financeiro', comeca: 'Começa depois do primeiro preço', paradas: ['faturamento', 'contas', 'salario', 'taxas', 'lucro'],
+    oQue: 'Quanto entra e quanto sai no mês, para o preço pagar tudo' },
+  { n: 2, key: 'ingredientes', titulo: 'Seus ingredientes', comeca: 'Começa depois do Financeiro', paradas: ['conferir', 'sem_preco', 'cinco_ingredientes', 'nota'],
+    oQue: 'Os preços que você paga de verdade nas compras' },
+  { n: 3, key: 'receitas', titulo: 'Suas receitas base', comeca: 'Começa depois dos ingredientes', paradas: ['receita_base'],
+    oQue: 'Massa, recheio e calda que entram em vários produtos' },
+  { n: 4, key: 'cardapio', titulo: 'Seu cardápio', comeca: 'Começa depois das receitas base', paradas: ['cardapio', 'tres_precos', 'embalagens', 'delivery'],
+    oQue: 'Todos os seus produtos com preço, embalagem e delivery' },
+  { n: 5, key: 'vender', titulo: 'Vender', comeca: 'Começa depois do cardápio', paradas: ['whatsapp', 'combos', 'lista_compras'],
+    oQue: 'Tabela no WhatsApp, combos e a lista do mercado' },
+  { n: 6, key: 'acompanhar', titulo: 'Acompanhar', comeca: 'Começa depois de vender', paradas: ['vendas', 'ranking', 'fechamento'],
+    oQue: 'As vendas do mês, o que mais dá lucro e o fechamento' },
 ];
+
+/** Quantos ingredientes a parada "Cadastrar 5 ingredientes" pede. */
+export const META_INGREDIENTES = 5;
 
 /** Chaves das paradas, na ordem da trilha. */
 export const ORDEM = ETAPAS.flatMap((e) => e.paradas);
@@ -382,6 +399,13 @@ export function avaliarParadas(r, jornada, hoje, { ciclo = false } = {}) {
     resumo: 'Nenhum sem preço',
     pend: semPreco.length ? plural(semPreco.length, 'sem preço', 'sem preço') : null,
   };
+  // Meta de quantidade (Tour v5, 110): 5 ingredientes cadastrados.
+  const nIng = insumos.length;
+  out.cinco_ingredientes = {
+    feita: Array.isArray(r.insumos) && nIng >= META_INGREDIENTES,
+    resumo: plural(nIng, 'ingrediente', 'ingredientes'),
+    pend: `${Math.min(nIng, META_INGREDIENTES)} de ${META_INGREDIENTES}`,
+  };
   out.nota = { feita: !!marcas.nota, resumo: marcas.nota ? 'Nota importada' : null };
 
   const preps = num(r.preparos);
@@ -504,7 +528,7 @@ export function montarTrilha({ retrato, jornada, hoje = new Date() } = {}) {
     else if (estado === 'done') resumo = total === 1 ? 'Feito' : `${total} de ${total} paradas`;
     else if (estado === 'cur') resumo = `${feitas} de ${total} ${total === 1 ? 'parada' : 'paradas'}`;
     else resumo = e.comeca;
-    return { n: e.n, key: e.key, titulo: e.titulo, estado, feitas, total, resumo, paradas };
+    return { n: e.n, key: e.key, titulo: e.titulo, oQue: e.oQue, estado, feitas, total, resumo, paradas };
   });
 
   const etapaDoAtual = atualKey ? ETAPAS.find((e) => e.paradas.includes(atualKey)).n : null;
@@ -636,4 +660,32 @@ export function comItemFechamento(dadosFechamento, item, hoje = new Date()) {
   const itens = new Set(d.mes === mes ? arr(d.itens) : []);
   if (ITENS_FECHAMENTO.some((i) => i.key === item)) itens.add(item);
   return { ...d, mes, itens: [...itens] };
+}
+
+/**
+ * Tour v5 (316 "não entendi as etapas", 117 "senti falta da Precí"): a fala da
+ * Precí no topo da trilha inteira. `chegou` = acabou de sair da Entrada com o
+ * 1º preço (a Home abre a trilha sozinha uma vez). → { texto, reacao } | null
+ */
+export function falaDoMapa(trilha, { chegou = false } = {}) {
+  if (!trilha) return null;
+  if (chegou) return { texto: 'Seu primeiro preço tá pronto e agora a trilha mostra, passo a passo, o resto do app', reacao: 'bora' };
+  if (trilha.foco === 'fechamento') return { texto: 'O mês virou e antes de seguir a gente fecha o mês que passou, são 4 coisinhas', reacao: 'calendario' };
+  if (trilha.foco === 'em_dia' || !trilha.atual) return { texto: 'Trilha feita de ponta a ponta, agora todo dia 1º a gente fecha o mês junto', reacao: 'trofeu' };
+  if (trilha.etapaAtual === 0) return { texto: 'Tudo começa pelo primeiro preço, toque na parada amarela que eu vou junto', reacao: 'bora' };
+  return { texto: `Cada etapa é um pedaço do app e você está na ${trilha.etapaAtual}, toque na parada amarela para seguir`, reacao: 'aponta' };
+}
+
+/**
+ * Onde a parada da vez fica (para o cartão dizer "Etapa 2 · parada 3 de 4").
+ * → { etapa, titulo, posicao, total, texto } | null
+ */
+export function posicaoDaParada(trilha) {
+  if (!trilha || !trilha.atual) return null;
+  const e = trilha.etapas.find((x) => x.n === trilha.atual.etapa);
+  if (!e) return null;
+  const i = e.paradas.findIndex((p) => p.key === trilha.atual.parada);
+  if (i < 0) return null;
+  const texto = e.n === 0 ? 'O começo de tudo' : `Etapa ${e.n}, ${e.titulo.charAt(0).toLowerCase()}${e.titulo.slice(1)} · parada ${i + 1} de ${e.paradas.length}`;
+  return { etapa: e.n, titulo: e.titulo, posicao: i + 1, total: e.paradas.length, texto };
 }

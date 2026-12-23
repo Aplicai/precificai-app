@@ -1394,3 +1394,21 @@ export function esperaAssinaturaAoAbrir(acesso) {
 export function perguntaAntesDeDescartarCardapio(cardapio) {
   return !!cardapio && cardapio.etapa === 'lista' && Array.isArray(cardapio.itens) && cardapio.itens.length > 0;
 }
+
+/**
+ * Tour v5 (#102): rotas do reset ao sair da Entrada. Logo depois do 1º preço
+ * (abrirTrilha) a pessoa cai no Início com a trilha aberta, para entender os
+ * próximos passos: `abrirTrilha: true` vai nos params do MainTabs e da
+ * HomeMain (a Home abre o mapa da trilha quando vê o param). Só no Início e
+ * sem tela por cima (extra): "Ver meus produtos", tabela etc. seguem iguais.
+ */
+export function rotasAoSairDaEntrada({ extra = [], aba = 'Início', abrirTrilha = false } = {}) {
+  const resto = Array.isArray(extra) ? extra : [];
+  const trilha = !!abrirTrilha && aba === 'Início' && resto.length === 0;
+  if (!trilha) return [{ name: 'MainTabs', params: { initialTab: aba } }, ...resto];
+  return [{
+    name: 'MainTabs',
+    params: { initialTab: 'Início', abrirTrilha: true },
+    state: { routes: [{ name: 'Início', state: { routes: [{ name: 'HomeMain', params: { abrirTrilha: true } }] } }] },
+  }];
+}

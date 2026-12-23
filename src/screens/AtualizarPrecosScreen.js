@@ -16,6 +16,8 @@ import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal
 import { notifyDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
+import PreciDica from '../components/preci/PreciDica';
+import { falaAtualizarPrecos, ROTULO_VARIACAO, AVISO_VARIACAO_GRANDE } from '../utils/preciGestao';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import useListDensity from '../hooks/useListDensity';
@@ -509,6 +511,23 @@ export default function AtualizarPrecosScreen({ navigation }) {
         </View>
       ) : null}
 
+      {/* Tour v5 (251/252/314): a Precí do topo, uma por tela. Some na busca e
+          com a lista vazia (o EmptyState já traz a dela). Nas abas de compra,
+          "Subir nota fiscal": a nota é lida e a pessoa só confirma. */}
+      {items.length > 0 && !busca.trim() ? (() => {
+        const f = falaAtualizarPrecos(activeTab);
+        return (
+          <View style={[styles.preciWrap, isDesktop && styles.preciWrapDesktop]}>
+            <PreciDica
+              texto={f.texto}
+              reacao={f.reacao}
+              tamanho={isDesktop ? 64 : 56}
+              botao={f.nota && navigation ? { texto: 'Subir nota fiscal', onPress: () => navigation.navigate('ImportarNota') } : undefined}
+            />
+          </View>
+        );
+      })() : null}
+
       {/* Item count + AUDITORIA UX: rótulo do que o valor representa, pra não
           confundir com o preço por kg/unidade mostrado na tela de Insumos. */}
       {items.length > 0 && (
@@ -635,13 +654,14 @@ export default function AtualizarPrecosScreen({ navigation }) {
             </View>
 
             {/* Audit P1: feedback inline de validação no modal */}
+            {/* Tour v5 (322): o aviso de validação é a Precí falando. */}
             {editError ? (
-              <Text style={styles.modalErrorText}>{editError}</Text>
+              <PreciDica texto={editError} reacao="validacao" tamanho={48} style={{ marginBottom: spacing.sm }} />
             ) : null}
 
             {editModal?.item?.price > 0 && (
               <Text style={styles.modalOldPrice}>
-                Preço atual: {formatCurrency(editModal.item.price)}
+                Preço cadastrado: {formatCurrency(editModal.item.price)}
               </Text>
             )}
 
@@ -664,20 +684,23 @@ export default function AtualizarPrecosScreen({ navigation }) {
               const valorAbs = Math.abs(delta);
               const percAbs = Math.abs(deltaPerc);
               return (
+                // Tour v5 (247): diz em relação a quê (o preço cadastrado) e
+                // usa a mesma fonte/cor do resto da janela.
                 <View style={styles.modalDeltaBox}>
+                  <Text style={styles.modalDeltaLabel}>{ROTULO_VARIACAO}</Text>
                   <View style={styles.modalDeltaRow}>
-                    <Text style={styles.modalDeltaLabel}>Variação:</Text>
-                    <Text style={[styles.modalDeltaValue, { color: cor }]}>
-                      {sinal}{formatCurrency(valorAbs)} ({sinal}{formatDecimalBR(percAbs, 1)}%)
+                    <Text style={styles.modalDeltaTransition}>
+                      {formatCurrency(oldPreco)} → <Text style={styles.modalDeltaNovo}>{formatCurrency(novoPreco)}</Text>
                     </Text>
+                    <View style={[styles.modalDeltaPill, { backgroundColor: cor + '1A' }]}>
+                      <Icon name={isUp ? 'trending-up' : 'trending-down'} size={13} color={cor} />
+                      <Text style={[styles.modalDeltaValue, { color: cor }]}>
+                        {sinal}{formatCurrency(valorAbs)} ({sinal}{formatDecimalBR(percAbs, 1)}%)
+                      </Text>
+                    </View>
                   </View>
-                  <Text style={styles.modalDeltaTransition}>
-                    {formatCurrency(oldPreco)} → {formatCurrency(novoPreco)}
-                  </Text>
                   {isDramatic ? (
-                    <Text style={styles.modalDeltaWarning}>
-                      Variação significativa — confira antes de salvar.
-                    </Text>
+                    <PreciDica texto={AVISO_VARIACAO_GRANDE} reacao="valorEstranho" tamanho={44} style={{ marginTop: spacing.sm, marginBottom: 0 }} />
                   ) : null}
                 </View>
               );
@@ -1167,42 +1190,55 @@ const styles = StyleSheet.create({
   },
   // Audit P1 (Fase 2 - Fix #4): preview de delta no modal de edição
   modalDeltaBox: {
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.background,
     borderRadius: borderRadius.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   modalDeltaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: 4,
   },
   modalDeltaLabel: {
     fontSize: fonts.tiny,
     fontFamily: fontFamily.medium,
     color: colors.textSecondary,
   },
+  modalDeltaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
   modalDeltaValue: {
     fontSize: fonts.small,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    fontFamily: fontFamily.semiBold,
   },
   modalDeltaTransition: {
-    fontSize: fonts.tiny,
+    fontSize: fonts.small,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
   },
-  modalDeltaWarning: {
-    fontSize: fonts.tiny,
-    fontFamily: fontFamily.medium,
-    color: '#dc2626',
-    textAlign: 'center',
-    marginTop: 6,
+  modalDeltaNovo: {
+    fontFamily: fontFamily.semiBold,
+    color: colors.text,
+  },
+  preciWrap: {
+    paddingHorizontal: layout.screenX,
+    paddingTop: spacing.xs,
+  },
+  preciWrapDesktop: {
+    maxWidth: 1200,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
   },
   modalButtons: {
     flexDirection: 'row',

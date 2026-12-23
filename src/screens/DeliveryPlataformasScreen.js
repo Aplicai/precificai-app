@@ -7,6 +7,7 @@ import { getDatabase } from '../database/database';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
 import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { safeNum } from '../utils/calculations';
@@ -20,7 +21,7 @@ import ProPreviewBanner from '../components/ProPreviewBanner';
 import { isPlanRejection, mensagemErroSalvar } from '../utils/planGate';
 import {
   PLATAFORMAS_PADRAO, plataformaPadraoPorNome, taxasPadraoDaPlataforma,
-  avisoDaPlataforma, comissaoPendente, TAXAS_REFERENCIA_NOTA, semQuebrarData,
+  avisoDaPlataforma, comissaoPendente,
 } from '../utils/deliveryPlataformasPadrao';
 import { extrairMaquininhaPercentual, custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 
@@ -392,19 +393,12 @@ export default function DeliveryPlataformasScreen() {
 
         <Card
           title="Plataformas"
-          headerRight={
-            <InfoTooltip
-              title="Plataformas de delivery"
-              text="Configure as taxas de cada plataforma. As ativas entram no cálculo dos preços."
-              examples={[
-                'Comissão: o que a plataforma fica de cada venda',
-                'Cupom e entrega: valor do pedido, dividido pelas unidades',
-                'Desative as plataformas que você não usa',
-              ]}
-            />
-          }
         >
-          <Text style={styles.notaReferencia}>{semQuebrarData(TAXAS_REFERENCIA_NOTA)}</Text>
+          {/* Tour v5: o "i" do cartão e a nota cinza viraram a Precí. */}
+          <PreciDica
+            reacao="ensina"
+            texto={'Ligue os apps em que você vende e confira as taxas (são de dez/2026) com o seu contrato\nOs apps desligados ficam fora da conta dos preços'}
+          />
           {plataformas.map((plat, index) => {
             const isExpanded = expandedId === plat.id;
             const isActive = plat.ativo === 1;
@@ -827,10 +821,6 @@ const styles = StyleSheet.create({
   },
 
   // Auditoria 12/2026: avisos, ajuda e campos em dupla (tela mais baixa)
-  notaReferencia: {
-    fontSize: compact.small, color: colors.textSecondary, fontFamily: fontFamily.regular,
-    marginBottom: spacing.sm,
-  },
   avisoText: {
     fontSize: compact.small, lineHeight: 17, color: colors.textSecondary,
     fontFamily: fontFamily.regular, marginBottom: spacing.sm,

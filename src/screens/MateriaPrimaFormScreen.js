@@ -12,9 +12,12 @@ import InputField from '../components/InputField';
 import Card from '../components/Card';
 import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import PreciReacao from '../components/preci/PreciReacao';
 import SaveStatus from '../components/SaveStatus';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
+import { falaFormIngrediente } from '../components/preci/formularios';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import usePlan from '../hooks/usePlan';
@@ -970,7 +973,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       const msgs = [errs.nome ? 'Dê um nome ao ingrediente' : null, ...mensagensErroCompra(errs)].filter(Boolean);
       const msgToast = msgs.length ? msgs.join('. ') : 'Preencha os campos em vermelho antes de salvar';
       try { showToast(msgToast, 'alert-circle', 3500); } catch (_) {}
-      try { Alert.alert('Falta pouco', msgToast + '.'); } catch (_) {}
+      // Tour v5 (159): o aviso é a Precí no topo do formulário (sem Alert).
       return;
     }
     // APP-04: valida unidade no save manual também
@@ -1185,6 +1188,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // Tour 20 (rodada 21): preço muito alto pergunta antes de gravar (como na
   // Entrada). "Corrigir" volta ao campo do valor; "Está certo" grava.
   const valorPagoInputRef = useRef(null);
+  const [avisoPrecoAlto, setAvisoPrecoAlto] = useState(null);
   function conferirPrecoAlto(seguir) {
     const f = formRef.current;
     const pb = calcPrecoBase(parseMoney(f.valor_pago), liquidaEfetiva(f.quantidade_bruta, f.quantidade_liquida), f.unidade_medida);
@@ -1193,11 +1197,13 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       precoAntes: editId ? (precoAntesRef.current?.preco_por_kg ?? null) : null,
     });
     if (!pergunta) return false;
-    Alert.alert(pergunta, 'Confira o valor pago e a quantidade da compra.', [
-      { text: 'Corrigir', style: 'cancel', onPress: () => { setTimeout(() => { try { valorPagoInputRef.current?.focus(); } catch (_) {} }, 250); } },
-      { text: 'Está certo', onPress: () => { seguir(); } },
-    ]);
+    // Tour v5 (159): a pergunta vem da Precí desconfiada, no modal do app.
+    setAvisoPrecoAlto({ pergunta, seguir });
     return true;
+  }
+  function corrigirPrecoAlto() {
+    setAvisoPrecoAlto(null);
+    setTimeout(() => { try { valorPagoInputRef.current?.focus(); } catch (_) {} }, 250);
   }
 
   // "Salvar e voltar" (edição) — também usado pelo "Salvar" do modal de saída.
@@ -1300,6 +1306,15 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View>
         <SomenteLeituraFaixa />
+        {/* Tour v5 (154, 159): a Precí explica a tela e, faltando campo, vira o
+            aviso de validação (reação 'atencao'). Uma Precí por tela. */}
+        {(() => {
+          const f = falaFormIngrediente({
+            editando: !!editId,
+            faltas: [errors.nome && 'o nome', errors.quantidade_bruta && 'quanto você comprou', errors.valor_pago && 'quanto você pagou'],
+          });
+          return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+        })()}
         {/* Rodada 4 (regra 5): os campos ficam num cartão com borda, não
             soltos no meio da tela. */}
         <View style={styles.formCard}>
@@ -1523,6 +1538,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             testID="compra-valor"
           />
           <InfoTooltip
+            reacao="nota"
             title="Como preencher"
             text="Escreva quanto veio no pacote e quanto você pagou nele, como está na nota; o preço do kg ou da unidade o app calcula."
             examples={['Comprei 1 kg de cebola por R$ 5,00', 'Comprei 500 g de camarão por R$ 35,00', 'Comprei 12 un de ovos por R$ 18,00']}
@@ -1929,14 +1945,35 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         onCancel={() => setConfirmDelete(null)}
       />
 
+      {/* Tour v5 (159): preço muito alto, a Precí desconfiada pergunta antes de gravar. */}
+      <Modal visible={!!avisoPrecoAlto} transparent animationType="fade" onRequestClose={corrigirPrecoAlto}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.incompleteModal}>
+            <PreciReacao reacao="desconfia" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <Text style={styles.incompleteTitle}>{avisoPrecoAlto?.pergunta}</Text>
+            <Text style={styles.incompleteDesc}>Confira o valor pago e a quantidade da compra.</Text>
+            <TouchableOpacity style={styles.incompleteBtnEdit} onPress={corrigirPrecoAlto} activeOpacity={0.7} accessibilityRole="button">
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnEditText}>Corrigir</Text>
+            </TouchableOpacity>
+            <Pressable
+              style={sairPrecoStyles.btn}
+              onPress={() => { const seguir = avisoPrecoAlto?.seguir; setAvisoPrecoAlto(null); if (seguir) seguir(); }}
+              accessibilityRole="button"
+            >
+              <Text style={sairPrecoStyles.texto}>Está certo</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {/* Tour 7 (F05b): "Margem em risco" no modal do app (antes: Alert cinza do Android). */}
       <Modal visible={!!avisoMargem} transparent animationType="fade" onRequestClose={() => { const c = avisoMargem?.continuar; setAvisoMargem(null); if (c) c(); }}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={[styles.incompleteIconCircle, { backgroundColor: colors.warning + '20' }]}>
-              <Icon name="alert-triangle" size={28} color={colors.warning} />
-            </View>
-            <Text style={styles.incompleteTitle}>Margem em risco</Text>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="preocupa" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <Text style={styles.incompleteTitle}>Lucro apertado</Text>
             <Text style={styles.incompleteDesc}>{tituloAvisoMargem(avisoMargem?.itens?.length || 0)}</Text>
             {(avisoMargem?.itens || []).slice(0, 6).map(l => (
               <Text key={l} style={[styles.incompleteDesc, { marginBottom: 2, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text }]}>{l}</Text>
@@ -1965,9 +2002,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       <Modal visible={showSairPreco} transparent animationType="fade" onRequestClose={continuarEditandoPreco}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={[styles.incompleteIconCircle, { backgroundColor: colors.primary + '15' }]}>
-              <Icon name="save" size={28} color={colors.primary} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Salvar as mudanças?</Text>
             {/* Tour 10 (F19c): texto genérico (mexer só na perda dizia "você
                 mudou o preço"); com campo em erro, o botão leva ao campo. */}
@@ -2004,9 +2040,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       <Modal visible={showUnsavedModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={[styles.incompleteIconCircle, { backgroundColor: colors.primary + '15' }]}>
-              <Icon name="save" size={28} color={colors.primary} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Salvar antes de sair?</Text>
             <Text style={styles.incompleteDesc}>
               Você preencheu este ingrediente mas ainda não salvou. Se sair agora, os dados serão perdidos.
@@ -2030,9 +2065,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={styles.incompleteIconCircle}>
-              <Icon name="alert-circle" size={28} color={colors.error} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir este ingrediente ou continuar editando?

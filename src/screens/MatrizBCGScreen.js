@@ -5,15 +5,14 @@ import { rowsOrThrow } from '../database/dbResult';
 import { planoSalvarVenda } from '../utils/planoSalvarVenda';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
-import InfoTooltip from '../components/InfoTooltip';
 import BCGQuadranteModal from '../components/BCGQuadranteModal';
 import Loader from '../components/Loader';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, buildPricingConfig } from '../utils/calculations';
-import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, explicarItemBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR, rotuloA11yRanking } from '../utils/bcgClassify';
+import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, buildPricingConfig, parseDecimalBROrZero } from '../utils/calculations';
+import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR, rotuloA11yRanking } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
 import { custosDosCombos } from '../utils/combosCusto';
@@ -21,6 +20,10 @@ import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import RankingImportarVendas from './RankingImportarVendas';
+import RankingAcaoSheet from '../components/RankingAcaoSheet';
+import PreciDica from '../components/preci/PreciDica';
+import { falaTopoRanking, proximoCampo } from '../utils/rankingPreci';
+import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { contagem } from '../utils/plural';
 import { isDbErrorResult } from '../database/supabaseDb';
 import { calcLucroVendaConfig } from '../utils/breakeven';
@@ -39,14 +42,14 @@ const CLASSIFICATIONS = {
   'Cavalo de Batalha': {
     icon: 'trending-up', label: 'Mina de ouro', emoji: '',
     bg: '#FFFFFF', border: '#388E3C', color: '#2E7D32',
-    desc: 'Vendem muito mas a margem está apertada. Renegocie ingredientes ou suba o preço aos poucos.',
+    desc: 'Vendem muito mas sobra pouco. Renegocie ingredientes ou suba o preço aos poucos.',
     acao: 'Otimizar custos',
     short: 'Mina',
   },
   'Quebra-Cabeça': {
     icon: 'help-circle', label: 'Apostas', emoji: '',
     bg: '#FFFFFF', border: '#1565C0', color: '#1565C0',
-    desc: 'Margem alta mas vendem pouco. Vale divulgar mais, fazer combo ou colocar em destaque: o potencial está aí.',
+    desc: 'Sobra bem mas vendem pouco. Vale divulgar mais, fazer combo ou colocar em destaque: o potencial está aí.',
     acao: 'Divulgar mais',
     short: 'Aposta',
   },
@@ -131,7 +134,13 @@ export default function MatrizBCGScreen({ navigation }) {
   const [quadranteModal, setQuadranteModal] = useState(null); // chave do BCGQuadranteModal ou null
   // Rodada 6 (H33): importar vendas por planilha, PDF ou foto.
   const [showImportar, setShowImportar] = useState(false);
-  const [avisoImportar, setAvisoImportar] = useState(null);
+  const [preenchidos, setPreenchidos] = useState(0);
+  // Tour v5 (282): texto digitado por produto ("5," sobrevive à digitação) e
+  // refs dos campos para o "próximo" do teclado pular de linha em linha.
+  const [textoVendas, setTextoVendas] = useState({});
+  const camposVenda = useRef({});
+  // Tour v5 (285): produto tocado → folha com a ação sugerida pela Precí.
+  const [acaoItem, setAcaoItem] = useState(null);
   const { isDesktop, isMobile } = useResponsiveLayout();
   // Planos: o ranking inteiro aparece pra quem está no Grátis (com as vendas da
   // própria conta). Só a ação — abrir o produto a partir do ranking — é Pro.
@@ -161,11 +170,12 @@ export default function MatrizBCGScreen({ navigation }) {
     const r = new Date(); r.setMonth(r.getMonth() - 1);
     return r.toISOString().slice(0, 7);
   });
-  const { monthName, prevMonthStr, prevMonthName } = useMemo(() => {
+  const { monthName, mesCurto, prevMonthStr, prevMonthName } = useMemo(() => {
     const d = new Date(currentMonth + '-01T12:00:00');
     const prev = new Date(d); prev.setMonth(prev.getMonth() - 1);
     return {
       monthName: d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+      mesCurto: d.toLocaleDateString('pt-BR', { month: 'long' }),
       prevMonthStr: prev.toISOString().slice(0, 7),
       prevMonthName: prev.toLocaleDateString('pt-BR', { month: 'long' }),
     };
@@ -227,10 +237,13 @@ export default function MatrizBCGScreen({ navigation }) {
   }
 
   function handleVendaChange(prodId, value) {
-    // Sessão 28.27/28.72: aceita "5", "5,5", "5.5". parseInt descartava os decimais
-    // apesar do comentário — trocado por parseFloat (AUDITORIA B3).
-    const cleaned = String(value).replace(',', '.').replace(/[^0-9.]/g, '');
-    const qty = parseFloat(cleaned) || 0;
+    // Tour v5: parse PT-BR ("5", "5,5", "1.000,5"); o texto fica como digitado.
+    const texto = String(value).replace(/[^0-9.,]/g, '');
+    setTextoVendas(prev => ({ ...prev, [prodId]: texto }));
+    agendarVenda(prodId, Math.max(0, parseDecimalBROrZero(texto)));
+  }
+
+  function agendarVenda(prodId, qty) {
     setVendasMap(prev => ({ ...prev, [prodId]: qty }));
     if (saveTimers.current[prodId]) clearTimeout(saveTimers.current[prodId]);
     saveTimers.current[prodId] = setTimeout(() => {
@@ -243,16 +256,21 @@ export default function MatrizBCGScreen({ navigation }) {
   // sido digitadas (mesmo salvamento por produto); o que não veio fica como está.
   function aplicarVendasImportadas(mapa) {
     const chaves = Object.keys(mapa || {});
-    chaves.forEach((k) => handleVendaChange(Number(k), String(mapa[k])));
-    setAvisoImportar(chaves.length > 0
-      ? `${chaves.length} ${chaves.length === 1 ? 'quantidade preenchida' : 'quantidades preenchidas'}. Confira e toque em Atualizar análise.`
-      : null);
+    // Número já vem limpo da importação: não passa pelo parse do texto.
+    chaves.forEach((k) => agendarVenda(Number(k), Math.max(0, Number(mapa[k]) || 0)));
+    setTextoVendas((prev) => {
+      const novo = { ...prev };
+      chaves.forEach((k) => { delete novo[k]; });
+      return novo;
+    });
+    setPreenchidos(chaves.length);
   }
 
   // Sessão 28.27: chamado quando user sai do modo Vendas → faz a reclassificação
   // pendente UMA vez (em vez de a cada venda).
   async function handleSairVendas() {
     setShowVendas(false);
+    setPreenchidos(0);
     // Flush de TODOS os saves pendentes (1 por produto) antes de recarregar —
     // sem isso, loadData() sobrescreve vendasMap com o valor antigo do banco.
     const pendingIds = Object.keys(saveTimers.current);
@@ -345,6 +363,7 @@ export default function MatrizBCGScreen({ navigation }) {
         } catch (e) { if (typeof console !== 'undefined') console.warn('[BCG.carryForward]', e); }
       }
       setVendasMap(vMap);
+      setTextoVendas({});
       setCarriedFrom(carriedMonth);
 
       const pvMap = {};
@@ -410,6 +429,7 @@ export default function MatrizBCGScreen({ navigation }) {
   }
 
   function navigateToProduto(item) {
+    setAcaoItem(null);
     if (!hasFeature('ranking_bcg')) {
       setUpgradeModal({
         requiredPlan: 'pro',
@@ -429,11 +449,6 @@ export default function MatrizBCGScreen({ navigation }) {
       // ProdutosListScreen.useFocusEffect e reabre o modal de edição.
       navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openProductEdit: item.id } });
     }
-  }
-
-  // Explicação didática para leigos (texto em src/utils/bcgClassify.js, testado).
-  function getExplicacaoItem(item) {
-    return explicarItemBCG(item, medianaMargem);
   }
 
   const medianaMargem = useMemo(() => medianaMargemBCG(produtos), [produtos]);
@@ -506,6 +521,23 @@ export default function MatrizBCGScreen({ navigation }) {
     }));
   }, [produtos, categorias]);
 
+  // Ordem dos campos de venda na tela (o "próximo" do teclado segue esta ordem).
+  const idsVenda = useMemo(() => vendasByCategory.flatMap((g) => g.products.map((p) => p.id)), [vendasByCategory]);
+  const textoDaVenda = (id) => (textoVendas[id] != null
+    ? textoVendas[id]
+    : (vendasMap[id] ? String(vendasMap[id]).replace('.', ',') : ''));
+
+  // Tour v5: a única Precí da tela. Fala conforme o momento.
+  const falaTopo = loading ? null : falaTopoRanking({
+    vazio: produtos.length === 0,
+    editando: showVendas,
+    faltaMes: needsUpdate,
+    puxadoDe: carriedFrom,
+    temPrejuizo: produtos.some((p) => p.prejuizo),
+    mes: mesCurto,
+    preenchidos,
+  });
+
   function renderSortIcon(col) {
     if (sortBy !== col) return null;
     return <Icon name={sortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={12} color={colors.primary} style={{ marginLeft: 2 }} />;
@@ -553,130 +585,94 @@ export default function MatrizBCGScreen({ navigation }) {
         </View>
       ) : null}
 
-      {/* Step 1: Header */}
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {/* Sprint 1 Q4 — "Ranking de produtos" no header (linguagem clara). */}
-          {/* Rodada 5 (H41): o título já está na barra; aqui fica só a frase. */}
-          <Text style={[styles.subtitle, { marginTop: 0, flexShrink: 1 }]}>
-            Com base nas vendas do mês passado, que já fechou.
-          </Text>
-          <InfoTooltip
-            title="Como funciona?"
-            text={'Separa seus produtos em grupos olhando duas coisas: quanto cada um vendeu no mês passado e quanto sobra dele depois de pagar os ingredientes e a embalagem, comparado com os outros produtos seus.\n\nEstrelas vendem muito e sobram bem; Mina de ouro vende muito mas sobra pouco; Apostas sobram bem mas vendem pouco; Repensar dá prejuízo, ou vende pouco e sobra pouco.'}
-          />
-        </View>
-      </View>
+      {/* Tour v5: o texto cinza e o "?" viraram a Precí falando (uma só na tela). */}
+      {falaTopo ? <PreciDica texto={falaTopo.texto} reacao={falaTopo.reacao} style={styles.preciTopo} /> : null}
 
       {/* Sales CTA - always visible when not editing */}
-      {!showVendas && !loading && (
+      {!showVendas && !loading && produtos.length > 0 && (
         <TouchableOpacity
-          style={{
-            backgroundColor: needsUpdate ? colors.warning + '15' : colors.primary + '08',
-            borderWidth: 1.5,
-            borderColor: needsUpdate ? colors.warning : colors.primary + '30',
-            borderRadius: borderRadius.lg,
-            padding: spacing.md,
-            marginBottom: spacing.md,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.sm,
-          }}
+          style={[styles.vendasCta, needsUpdate && styles.vendasCtaAviso]}
           activeOpacity={0.7}
           onPress={() => setShowVendas(true)}
+          accessibilityRole="button"
         >
-          <View style={{
-            width: 40, height: 40, borderRadius: 20,
-            backgroundColor: needsUpdate ? colors.warning + '20' : colors.primary + '15',
-            alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Icon name={needsUpdate ? "alert-circle" : "bar-chart"} size={18} color={needsUpdate ? colors.warning : colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.text }}>
-              {needsUpdate ? `Atualize as vendas de ${monthName}` : `Vendas de ${monthName}`}
-            </Text>
-            <Text style={{ fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>
-              {needsUpdate
-                ? (carriedFrom
-                    ? `Mostrando as vendas de ${carriedFrom} — confira e atualize para o mês novo`
-                    : 'Anote quanto vendeu de cada produto, ou importe de uma planilha, PDF ou foto')
-                : 'Toque para mudar as quantidades ou importar do seu sistema'}
-            </Text>
-          </View>
+          <Icon name={needsUpdate ? 'alert-circle' : 'edit-2'} size={18} color={needsUpdate ? colors.warning : colors.primary} />
+          <Text style={styles.vendasCtaTexto} numberOfLines={1}>
+            {needsUpdate ? `Anotar as vendas de ${mesCurto}` : `Mudar as vendas de ${mesCurto}`}
+          </Text>
           <Icon name="chevron-right" size={18} color={needsUpdate ? colors.warning : colors.primary} />
         </TouchableOpacity>
       )}
 
-      {/* Step 2: Sales input (collapsible) */}
+      {/* Step 2: Sales input (collapsible). Tour v5 (282): lista densa, uma
+          linha por produto, e o "próximo" do teclado pula para a linha de baixo. */}
       {showVendas && !loading && (
         <View style={styles.vendasSection}>
           <View style={styles.vendasHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.vendasTitle}>Vendas do mês</Text>
-              <Text style={styles.vendasMonthLabel}>{monthName}</Text>
-            </View>
+            <Text style={styles.vendasTitle} numberOfLines={1}>Vendas de {mesCurto}</Text>
             <TouchableOpacity
               onPress={handleSairVendas}
               style={styles.collapseBtn}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar a lista de vendas e atualizar a análise"
             >
               <Icon name="chevron-up" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          {/* Rodada 6 (H33): importar do sistema (planilha/PDF) ou de uma foto. */}
+          {/* Rodada 6 (H33) + Tour v5 (282): importar do sistema (PDF/Excel) ou foto, a IA preenche. */}
           <TouchableOpacity
             style={styles.importarBtn}
-            onPress={() => { setAvisoImportar(null); setShowImportar(true); }}
+            onPress={() => { setPreenchidos(0); setShowImportar(true); }}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="Importar vendas do mês por planilha, PDF ou foto"
+            accessibilityLabel="Importar vendas do seu sistema: PDF, Excel ou foto"
           >
-            <Icon name="upload" size={16} color={colors.primary} />
-            <Text style={styles.importarBtnText} numberOfLines={1}>Importar vendas (planilha, PDF ou foto)</Text>
+            <Icon name="upload" size={18} color="#fff" />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.importarBtnText} numberOfLines={1}>Importar vendas do seu sistema</Text>
+              <Text style={styles.importarBtnSub} numberOfLines={1}>PDF, Excel ou foto</Text>
+            </View>
           </TouchableOpacity>
-          {!!avisoImportar && <Text style={styles.importarAviso}>{avisoImportar}</Text>}
 
-          {/* Product cards grouped by category in 3 columns on desktop */}
           {vendasByCategory.map((group) => (
-            <View key={group.catName} style={{ marginBottom: 12 }}>
-              {/* Category header with colored dot */}
-              <View style={styles.vendasCatHeader}>
-                <View style={[styles.vendasCatDot, { backgroundColor: group.color }]} />
-                <Text style={styles.vendasCatName}>{group.catName}</Text>
-                <Text style={styles.vendasCatCount}>{group.products.length}</Text>
-              </View>
-
-              {/* Products grid: 3 columns on desktop, 1 on mobile */}
-              <View style={[styles.vendasGrid, isDesktop && styles.vendasGridDesktop]}>
-                {group.products.map((p) => {
-                  const prevQty = prevVendasMap[p.id] || 0;
-                  return (
-                    // Rodada 5 (H41): uma linha por produto, campo na frente do nome.
-                    <View key={p.id} style={[styles.vendasCard, isDesktop && styles.vendasCardDesktop]}>
-                      <TextInput
-                        style={[styles.vendaInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
-                        value={String(vendasMap[p.id] || '')}
-                        onChangeText={(v) => handleVendaChange(p.id, v)}
-                        keyboardType="numeric"
-                        placeholder={prevQty > 0 ? String(prevQty) : '0'}
-                        placeholderTextColor={colors.placeholder}
-                        accessibilityLabel={`Unidades de ${p.nome} vendidas`}
-                      />
-                      <Text style={styles.vendasCardUnit}>un</Text>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.vendasCardName} numberOfLines={1}>{p.nome}</Text>
-                        {prevQty > 0 && (
-                          <Text style={styles.vendasCardPrev} numberOfLines={1}>
-                            {prevMonthName.charAt(0).toUpperCase() + prevMonthName.slice(1)}: {prevQty}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
+            <View key={group.catName} style={[styles.vendasGrupo, isDesktop && styles.vendasGridDesktop]}>
+              {vendasByCategory.length > 1 && (
+                <View style={[styles.vendasCatHeader, isDesktop && { width: '100%' }]}>
+                  <View style={[styles.vendasCatDot, { backgroundColor: group.color }]} />
+                  <Text style={styles.vendasCatName} numberOfLines={1}>{group.catName}</Text>
+                </View>
+              )}
+              {group.products.map((p) => {
+                const prevQty = prevVendasMap[p.id] || 0;
+                const proximo = proximoCampo(idsVenda, p.id);
+                return (
+                  <View key={p.id} style={[styles.vendasCard, isDesktop && styles.vendasCardDesktop]}>
+                    <Text style={styles.vendasCardName} numberOfLines={1}>{p.nome}</Text>
+                    {prevQty > 0 && (
+                      <Text style={styles.vendasCardPrev} numberOfLines={1}>
+                        {prevMonthName.slice(0, 3)}: {prevQty}
+                      </Text>
+                    )}
+                    <TextInput
+                      ref={(r) => { if (r) camposVenda.current[p.id] = r; else delete camposVenda.current[p.id]; }}
+                      style={[styles.vendaInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
+                      value={textoDaVenda(p.id)}
+                      onChangeText={(v) => handleVendaChange(p.id, v)}
+                      // iOS: o teclado numérico não tem tecla "próximo".
+                      keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric'}
+                      returnKeyType={proximo != null ? 'next' : 'done'}
+                      blurOnSubmit={proximo == null}
+                      onSubmitEditing={() => { if (proximo != null && camposVenda.current[proximo]) camposVenda.current[proximo].focus(); }}
+                      {...selecionarTudoAoFocarProps(Platform.OS)}
+                      placeholder={prevQty > 0 ? String(prevQty) : '0'}
+                      placeholderTextColor={colors.placeholder}
+                      accessibilityLabel={`Unidades de ${p.nome} vendidas`}
+                    />
+                  </View>
+                );
+              })}
             </View>
           ))}
 
@@ -703,13 +699,7 @@ export default function MatrizBCGScreen({ navigation }) {
         <View style={styles.emptyState}>
           <Loader message="Classificando seu cardápio..." />
         </View>
-      ) : produtos.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Icon name="bar-chart-2" size={48} color={colors.disabled} />
-          <Text style={styles.emptyTitle}>Sem dados para análise</Text>
-          <Text style={styles.emptyDesc}>Cadastre produtos com preço de venda para ver a classificação</Text>
-        </View>
-      ) : (
+      ) : produtos.length === 0 ? null /* a Precí do topo explica */ : (
         <>
           {/* Rodada 4 (B81): os 5 contadores coloridos lado a lado viraram uma
               lista simples, com nome do grupo e quantidade. Tocar filtra. */}
@@ -807,21 +797,19 @@ export default function MatrizBCGScreen({ navigation }) {
                   {renderSortIcon('nome')}
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.tableHeaderCell, { flex: 1, justifyContent: 'center' }]} onPress={() => handleSort('margem')} activeOpacity={0.7}>
-                  <Text style={styles.tableHeaderText}>Margem bruta</Text>
+                  {/* Tour v5: sem jargão; % que sobra depois dos ingredientes e da embalagem. */}
+                  <Text style={styles.tableHeaderText}>Sobra</Text>
                   {renderSortIcon('margem')}
-                  <InfoTooltip
-                    title="Margem bruta"
-                    text="(preço − custo do produto) ÷ preço. Só o que sobra depois dos ingredientes/embalagem, SEM descontar despesas fixas (aluguel, contas) nem taxas. Por isso costuma ser maior que a margem líquida do Painel."
-                  />
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.tableHeaderCell, { flex: 1, justifyContent: 'center' }]} onPress={() => handleSort('vendas')} activeOpacity={0.7}>
                   <Text style={styles.tableHeaderText}>Vendas</Text>
                   {renderSortIcon('vendas')}
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.tableHeaderCell, { flex: 1.3, justifyContent: 'center' }]} onPress={() => handleSort('classificacao')} activeOpacity={0.7}>
-                  <Text style={styles.tableHeaderText}>Classe</Text>
+                  <Text style={styles.tableHeaderText}>Grupo</Text>
                   {renderSortIcon('classificacao')}
                 </TouchableOpacity>
+                <View style={{ flex: 1.1 }} />
               </View>
             )}
 
@@ -831,59 +819,38 @@ export default function MatrizBCGScreen({ navigation }) {
                 <Text style={styles.noResultsText}>Nenhum produto encontrado</Text>
               </View>
             ) : isMobile ? (
-              /* Sessão 28+ — mobile-web: cada produto vira card empilhado em vez de linha de tabela apertada */
+              /* Tour v5 (285): linha enxuta e tocável; a ação sugerida abre na folha da Precí. */
               <View style={styles.cardList}>
-                {sortedProducts.map((p) => {
+                {sortedProducts.map((p, idx) => {
                   const cfg = cfgDe(p);
-                  const marginColor = getMarginColor(p.margemPerc, medianaMargem);
                   return (
                     <TouchableOpacity
                       key={p.id}
-                      style={[styles.card, { borderLeftColor: cfg.border }]}
+                      style={[styles.card, idx > 0 && styles.cardBorda]}
                       activeOpacity={0.7}
-                      onPress={() => navigateToProduto(p)}
+                      onPress={() => setAcaoItem(p)}
                       accessibilityRole="button"
-                      accessibilityLabel={rotuloA11yRanking(p, cfg.label, contagem(p.qtdVendida, 'venda no mês', 'vendas no mês'))}
+                      accessibilityLabel={`${rotuloA11yRanking(p, cfg.label, contagem(p.qtdVendida, 'venda no mês', 'vendas no mês'))}. Toque para ver o que fazer`}
                     >
-                      <View style={styles.cardHeader}>
-                        <Text style={styles.cardTitle} numberOfLines={2}>{p.nome}</Text>
-                        {p.isCombo && (
-                          <View style={{ backgroundColor: colors.accent + '20', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
-                            <Text style={{ fontSize: 10, fontFamily: fontFamily.semiBold, color: colors.accent }}>KIT</Text>
-                          </View>
-                        )}
+                      <View style={[styles.cardIcone, { backgroundColor: cfg.border + '1F' }]}>
+                        <Icon name={cfg.icon} size={16} color={cfg.color} />
                       </View>
-
-                      <View style={styles.cardBadgeRow}>
-                        <View
-                          style={[styles.classBadge, { backgroundColor: cfg.bg, borderColor: cfg.border }]}
-                          accessibilityLabel={`Classificação: ${cfg.label}`}
-                        >
-                          <Icon name={cfg.icon} size={12} color={cfg.color} />
-                          <Text style={[styles.classBadgeText, { color: cfg.color, fontSize: 12 }]} numberOfLines={1}>
-                            {cfg.label}
-                          </Text>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={styles.cardHeader}>
+                          <Text style={styles.cardTitle} numberOfLines={1}>{p.nome}</Text>
+                          {p.isCombo && (
+                            <View style={styles.kit}>
+                              <Text style={styles.kitTexto}>KIT</Text>
+                            </View>
+                          )}
                         </View>
-{/* Rodada 4: saiu o "% sobra após ingredientes" (confundia com o lucro do resto do app). */}
+                        <Text style={styles.cardSub} numberOfLines={1}>
+                          <Text style={{ color: cfg.color, fontFamily: fontFamily.semiBold }}>{cfg.label}</Text>
+                          {`  ·  ${p.qtdVendida} un  ·  ${formatCurrency(p.precoVenda)}`}
+                        </Text>
                       </View>
-
-                      <View style={styles.cardRow}>
-                        <Text style={styles.cardLabel}>Preço:</Text>
-                        <Text style={styles.cardValue}>{formatCurrency(p.precoVenda)}</Text>
-                      </View>
-                      <View style={styles.cardRow}>
-                        <Text style={styles.cardLabel}>Vendas no mês:</Text>
-                        <Text style={styles.cardValue}>{p.qtdVendida} un</Text>
-                      </View>
-                      <View style={styles.cardRow}>
-                        <Text style={styles.cardLabel}>Ação sugerida:</Text>
-                        <Text style={[styles.cardValue, { color: cfg.color }]}>{cfg.acao}</Text>
-                      </View>
-
-                      <View style={[styles.explicacaoRow, { borderLeftColor: cfg.border, marginTop: 8 }]}>
-                        <Icon name="info" size={12} color={cfg.color} />
-                        <Text style={[styles.explicacaoText, { color: cfg.color, fontSize: 12 }]}>{getExplicacaoItem(p)}</Text>
-                      </View>
+                      <Text style={styles.verAcao} numberOfLines={1}>O que fazer</Text>
+                      <Icon name="chevron-right" size={16} color={colors.primary} />
                     </TouchableOpacity>
                   );
                 })}
@@ -897,24 +864,22 @@ export default function MatrizBCGScreen({ navigation }) {
                     key={p.id}
                     style={[styles.tableRowContainer, idx < sortedProducts.length - 1 && styles.tableRowBorder]}
                     activeOpacity={0.6}
-                    onPress={() => navigateToProduto(p)}
+                    onPress={() => setAcaoItem(p)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${p.nome}, ${cfg.label}. Toque para ver o que fazer`}
                   >
-                    {/* Data row */}
                     <View style={styles.tableRow}>
-                      {/* Product name + price */}
                       <View style={[styles.tableCell, { flex: 2 }]}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Text style={styles.prodName} numberOfLines={1}>{p.nome}</Text>
                           {p.isCombo && (
-                            <View style={{ backgroundColor: colors.accent + '20', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 }}>
-                              <Text style={{ fontSize: 10, fontFamily: fontFamily.semiBold, color: colors.accent }}>KIT</Text>
+                            <View style={styles.kit}>
+                              <Text style={styles.kitTexto}>KIT</Text>
                             </View>
                           )}
                         </View>
                         <Text style={styles.prodPrice}>{formatCurrency(p.precoVenda)}</Text>
                       </View>
-
-                      {/* Margin */}
                       <View style={[styles.tableCell, { flex: 1, alignItems: 'center' }]}>
                         <View style={[styles.marginBadge, { backgroundColor: marginColor + '18' }]}>
                           <Text style={[styles.marginText, { color: marginColor }]}>
@@ -922,32 +887,25 @@ export default function MatrizBCGScreen({ navigation }) {
                           </Text>
                         </View>
                       </View>
-
-                      {/* Sales */}
                       <View style={[styles.tableCell, { flex: 1, alignItems: 'center' }]}>
                         <Text style={styles.salesText}>{p.qtdVendida}</Text>
                         <Text style={styles.salesUnit}>un/mês</Text>
                       </View>
-
-                      {/* Classification badge */}
                       <View style={[styles.tableCell, { flex: 1.3, alignItems: 'center' }]}>
                         <View
                           style={[styles.classBadge, { backgroundColor: cfg.bg, borderColor: cfg.border }]}
-                          accessibilityLabel={`Classificação: ${cfg.label}`}
+                          accessibilityLabel={`Grupo: ${cfg.label}`}
                         >
                           <Icon name={cfg.icon} size={11} color={cfg.color} />
                           <Text style={[styles.classBadgeText, { color: cfg.color }]} numberOfLines={1}>
                             {cfg.short}
                           </Text>
                         </View>
-                        <Text style={[styles.acaoSuggestion, { color: cfg.color }]}>{cfg.acao}</Text>
                       </View>
-                    </View>
-
-                    {/* Explicação didática para leigos */}
-                    <View style={[styles.explicacaoRow, { borderLeftColor: cfg.border }]}>
-                      <Icon name="info" size={11} color={cfg.color} />
-                      <Text style={[styles.explicacaoText, { color: cfg.color }]}>{getExplicacaoItem(p)}</Text>
+                      <View style={[styles.tableCell, { flex: 1.1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }]}>
+                        <Text style={styles.verAcao} numberOfLines={1}>O que fazer</Text>
+                        <Icon name="chevron-right" size={16} color={colors.primary} />
+                      </View>
                     </View>
                   </TouchableOpacity>
                 );
@@ -955,90 +913,42 @@ export default function MatrizBCGScreen({ navigation }) {
             )}
           </View>
 
-          {/* Step 5: Quadrant descriptions (2x2 matrix layout) */}
-          <Text style={styles.sectionTitle}>Entenda as categorias</Text>
-          <View style={{ marginBottom: spacing.md }}>
-            {/* Axis labels */}
-            <View style={{ flexDirection: 'row', marginBottom: 4 }}>
-              <View style={{ width: 20 }} />
-              <View style={{ flex: 1, alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.medium, color: colors.textSecondary }}>← Baixa lucratividade | Alta lucratividade →</Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row' }}>
-              {/* Y axis label */}
-              <View style={{ width: 20, justifyContent: 'center', alignItems: 'center', overflow: 'visible' }}>
-                {/* Tour 12 (H33c): com 100 de largura o texto girado cortava o "P" com a letra maior; largo e numa linha só. */}
-                <Text numberOfLines={1} style={{ fontSize: 11, fontFamily: fontFamily.medium, color: colors.textSecondary, transform: [{ rotate: '-90deg' }], width: 180, textAlign: 'center' }}>Popularidade →</Text>
-              </View>
-              {/* 2x2 grid */}
-              <View style={{ flex: 1 }}>
-                {/* Top row: alta popularidade */}
-                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
-                  {['Cavalo de Batalha', 'Estrela'].map(key => {
-                    const cfg = CLASSIFICATIONS[key];
-                    const quadKey = CLASSIFICATION_TO_QUADRANTE[key];
-                    return (
-                      <View key={key} style={{ flex: 1, backgroundColor: cfg.bg, borderRadius: borderRadius.md, borderWidth: 1, borderColor: cfg.border + '40', padding: spacing.sm }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
-                          <Icon name={cfg.icon} size={14} color={cfg.color} />
-                          <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: cfg.color, flex: 1 }}>{cfg.label}</Text>
-                          <View style={{ backgroundColor: cfg.color + '20', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
-                            <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: cfg.color }}>{counts[key]}</Text>
-                          </View>
-                          <TouchableOpacity
-                            onPress={() => setQuadranteModal(quadKey)}
-                            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Saiba mais sobre quadrante ${cfg.label}`}
-                            style={{ padding: 2 }}
-                          >
-                            <Icon name="help-circle" size={14} color={cfg.color} />
-                          </TouchableOpacity>
-                        </View>
-                        <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 14 }}>{cfg.desc}</Text>
-                        <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: cfg.color, marginTop: 4 }}>→ {cfg.acao}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-                {/* Bottom row: baixa popularidade */}
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {['Abacaxi', 'Quebra-Cabeça'].map(key => {
-                    const cfg = CLASSIFICATIONS[key];
-                    const quadKey = CLASSIFICATION_TO_QUADRANTE[key];
-                    return (
-                      <View key={key} style={{ flex: 1, backgroundColor: cfg.bg, borderRadius: borderRadius.md, borderWidth: 1, borderColor: cfg.border + '40', padding: spacing.sm }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
-                          <Icon name={cfg.icon} size={14} color={cfg.color} />
-                          <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: cfg.color, flex: 1 }}>{cfg.label}</Text>
-                          <View style={{ backgroundColor: cfg.color + '20', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
-                            <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: cfg.color }}>{counts[key]}</Text>
-                          </View>
-                          <TouchableOpacity
-                            onPress={() => setQuadranteModal(quadKey)}
-                            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Saiba mais sobre quadrante ${cfg.label}`}
-                            style={{ padding: 2 }}
-                          >
-                            <Icon name="help-circle" size={14} color={cfg.color} />
-                          </TouchableOpacity>
-                        </View>
-                        <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 14 }}>{cfg.desc}</Text>
-                        <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: cfg.color, marginTop: 4 }}>→ {cfg.acao}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
+          {/* Tour v5: o quadro 2x2 cheio de texto virou uma lista curta; o
+              detalhe de cada grupo abre com a Precí (BCGQuadranteModal). */}
+          <Text style={styles.sectionTitle}>Entenda os grupos</Text>
+          <View style={styles.summaryList}>
+            {['Estrela', 'Cavalo de Batalha', 'Quebra-Cabeça', 'Abacaxi'].map((key, i) => {
+              const cfg = CLASSIFICATIONS[key];
+              return (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.summaryItem, i > 0 && styles.summaryItemBorda]}
+                  activeOpacity={0.7}
+                  onPress={() => setQuadranteModal(CLASSIFICATION_TO_QUADRANTE[key])}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Entender o grupo ${cfg.label}`}
+                >
+                  <Icon name={cfg.icon} size={16} color={cfg.color} />
+                  <Text style={styles.summaryItemLabel} numberOfLines={1}>{cfg.label}</Text>
+                  <Text style={[styles.entendaAcao, { color: cfg.color }]} numberOfLines={1}>{cfg.acao}</Text>
+                  <Icon name="chevron-right" size={14} color={colors.textSecondary} />
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
         </>
       )}
       <View style={{ height: 40 }} />
 
+      <RankingAcaoSheet
+        item={acaoItem}
+        cfg={acaoItem ? cfgDe(acaoItem) : null}
+        medianaMargem={medianaMargem}
+        mesCurto={mesCurto}
+        onClose={() => setAcaoItem(null)}
+        onAbrir={navigateToProduto}
+      />
       <BCGQuadranteModal
         visible={quadranteModal !== null}
         quadrante={quadranteModal}
@@ -1083,14 +993,14 @@ const styles = StyleSheet.create({
   // Vendas section
   vendasSection: {
     backgroundColor: colors.surface, borderRadius: 12,
-    padding: 12, marginBottom: spacing.md,
-    shadowColor: colors.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 1,
+    paddingHorizontal: 12, paddingVertical: 10, marginBottom: spacing.md,
+    borderWidth: 1, borderColor: colors.border,
   },
   vendasHeaderRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    marginBottom: 8,
   },
-  vendasTitle: { fontSize: fonts.body, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
+  vendasTitle: { flex: 1, fontSize: fonts.body, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
   vendasMonthLabel: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
   collapseBtn: {
     width: 32, height: 32, borderRadius: 16,
@@ -1098,16 +1008,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   vendasCatHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginBottom: 2, paddingBottom: 4,
-    borderBottomWidth: 1, borderBottomColor: colors.border + '40',
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingTop: 8, paddingBottom: 2,
   },
+  vendasGrupo: { marginBottom: 2 },
   vendasCatDot: {
     width: 8, height: 8, borderRadius: 4,
   },
   vendasCatName: {
-    fontSize: 12, fontFamily: fontFamily.bold, fontWeight: '700',
-    color: colors.text, flex: 1,
+    fontSize: 11, fontFamily: fontFamily.semiBold, fontWeight: '600',
+    color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4, flex: 1,
   },
   vendasCatCount: {
     fontSize: 11, fontFamily: fontFamily.medium, color: colors.textSecondary,
@@ -1117,17 +1027,18 @@ const styles = StyleSheet.create({
     flexDirection: 'column', gap: 0,
   },
   vendasGridDesktop: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
+    flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md,
   },
+  // Tour v5 (282): linha densa: nome, mês anterior e o campo, sem cartão.
   vendasCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
-    paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40,
+    paddingVertical: 3, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
   vendasCardDesktop: {
-    width: '32%',
+    width: '31%',
   },
   vendasCardName: {
-    fontSize: 13, fontFamily: fontFamily.regular, color: colors.text,
+    flex: 1, minWidth: 0, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text,
   },
   vendasCardPrev: {
     fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary,
@@ -1162,20 +1073,27 @@ const styles = StyleSheet.create({
   vendaInputWrap: { width: 80, alignItems: 'center' },
   // Android: padding vertical padrão cortava o número com 34 dp → 40 + sem padding.
   vendaInput: {
-    width: 56, height: 34, borderWidth: 1, borderColor: colors.border,
+    width: 64, height: 32, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
-    fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
+    fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text,
     backgroundColor: colors.inputBg, paddingHorizontal: 4,
   },
   importarBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    minHeight: compact.buttonSecondaryHeight, borderRadius: compact.radius,
-    borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '0F',
-    paddingHorizontal: 12, marginBottom: 12,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    minHeight: compact.buttonHeight, borderRadius: compact.radius,
+    backgroundColor: colors.primary, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 4,
   },
-  importarBtnText: { flexShrink: 1, fontSize: compact.buttonSecondaryFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
-  importarAviso: { fontSize: 12, lineHeight: 17, color: colors.primary, fontFamily: fontFamily.medium, marginTop: -4, marginBottom: 10 },
+  importarBtnText: { fontSize: compact.buttonFont, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
+  importarBtnSub: { fontSize: 12, fontFamily: fontFamily.regular, color: '#fff', opacity: 0.85 },
+  preciTopo: { marginTop: 0, marginBottom: spacing.sm },
+  vendasCta: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48,
+    borderWidth: 1, borderColor: colors.primary + '30', backgroundColor: colors.primary + '08',
+    borderRadius: borderRadius.lg, paddingHorizontal: spacing.md, marginBottom: spacing.md,
+  },
+  vendasCtaAviso: { borderColor: colors.warning, backgroundColor: colors.warning + '12' },
+  vendasCtaTexto: { flex: 1, fontSize: 14, fontFamily: fontFamily.bold, color: colors.text },
   updateBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: colors.primary, borderRadius: compact.radius,
@@ -1344,32 +1262,29 @@ const styles = StyleSheet.create({
 
   // ── Sessão 28+ — mobile-web cards (substitui tabela apertada em < 1024px) ──
   cardList: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
+  // Tour v5 (285): linha tocável, sem a caixa de texto; a ação abre na folha.
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-    minHeight: 44,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    minHeight: 56, paddingVertical: 8,
   },
+  cardBorda: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  cardIcone: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  cardSub: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
+  kit: { backgroundColor: colors.accent + '20', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, marginLeft: 6 },
+  kitTexto: { fontSize: 10, fontFamily: fontFamily.semiBold, color: colors.accent },
+  verAcao: { fontSize: 12, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
+  entendaAcao: { fontSize: 12, fontFamily: fontFamily.semiBold, fontWeight: '600', maxWidth: '45%' },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.sm,
   },
   cardTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: fontFamily.bold,
-    fontWeight: '700',
+    flexShrink: 1,
+    fontSize: 14,
+    fontFamily: fontFamily.semiBold,
+    fontWeight: '600',
     color: colors.text,
   },
   cardBadgeRow: {

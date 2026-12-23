@@ -32,6 +32,8 @@ import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
 import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
 import Trilha from '../components/trilha/Trilha';
+import PreciDica from '../components/preci/PreciDica';
+import { falaPendencias } from '../utils/preciHome';
 import { textoDoTopo } from '../utils/trilha';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
@@ -113,8 +115,17 @@ const inicioStyles = StyleSheet.create({
   trilhaSub: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.medium, color: colors.textSecondary, marginTop: -spacing.sm, marginBottom: spacing.sm },
 });
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen({ navigation, route }) {
   const { user } = useAuth() || {};
+  // Tour v5 (102): a Entrada manda { abrirTrilha: true } depois do 1º preço.
+  // A trilha inteira abre uma vez, com a Precí explicando os próximos passos.
+  const [abrirTrilhaK, setAbrirTrilhaK] = useState(null);
+  const pedidoTrilha = route?.params?.abrirTrilha;
+  useEffect(() => {
+    if (!pedidoTrilha) return;
+    setAbrirTrilhaK(Date.now());
+    try { navigation.setParams({ abrirTrilha: undefined }); } catch (_) {}
+  }, [pedidoTrilha, route?.params?.k, navigation]);
   // Foto do Perfil no topo (store compartilhado com PerfilScreen).
   const avatarUri = useAvatar(user?.id);
   // URI que falhou ao carregar (arquivo apagado etc.) → mostra a inicial.
@@ -625,7 +636,7 @@ export default function HomeScreen({ navigation }) {
       // M1-Estoque: alerta de estoque baixo/zerado.
       // Reintroduzido condicionalmente na Fase B3 (atrás de flag.modo_avancado_estoque).
       // Quando a flag estiver ativa, os alertas levarão à tab Insumos com saldo expandido.
-      if (produtosSemPreco.length > 0) pendencias.push({ tipo: 'warning', texto: `${produtosSemPreco.length} produto(s) sem preço de venda`, descricao: 'Defina os preços para calcular margens', acao: 'Produtos' });
+      if (produtosSemPreco.length > 0) pendencias.push({ tipo: 'warning', texto: `${produtosSemPreco.length} produto(s) sem preço de venda`, descricao: 'Sem preço não dá para ver o lucro de cada venda', acao: 'Produtos' });
       // "Delivery ainda não configurado" saiu (17/12/2026): a missão de delivery
       // foi tirada da jornada de propósito e o aviso aparecia para conta nova.
       // Quem usa delivery já tem produto lá (impactoDelivery > 0), então nunca via.
@@ -636,17 +647,18 @@ export default function HomeScreen({ navigation }) {
         pendencias.push({
           tipo: isNeg ? 'error' : 'warning',
           texto: p.nome,
+          // Tour v5 (199): sem jargão ("margem"), na língua de quem vende.
           descricao: isNeg
-            ? `Margem ${formatMargem(p.margem)}. Preço não cobre custos + despesas. Aumente o preço ou reduza custos.`
-            : `Margem ${formatMargem(p.margem)}. Abaixo da sua meta (${metaTxt}). Considere ajustar o preço.`,
+            ? 'Cada venda dá prejuízo, o preço não paga os custos e as contas'
+            : `Sobra ${formatMargem(p.margem)} de lucro em cada venda, menos que os ${metaTxt} que você quer`,
           produtoId: p.id,
         });
       });
       if (uniqueProds.length > 5) {
         pendencias.push({
           tipo: 'warning',
-          texto: `Mais ${uniqueProds.length - 5} produtos com margem baixa`,
-          descricao: 'Ver todos os produtos com margem baixa',
+          texto: `Mais ${uniqueProds.length - 5} produtos com lucro baixo`,
+          descricao: 'Ver todos os produtos com lucro baixo',
           acao: 'MargemBaixa',
         });
       }
@@ -834,7 +846,7 @@ export default function HomeScreen({ navigation }) {
     statusKey = 'margem_baixa';
     StatusIcon = () => <Icon name="alert-triangle" size={20} color="#fff" />;
     statusColor = colors.coral;
-    statusText = `${d.produtosMargBaixa.length} produto${d.produtosMargBaixa.length > 1 ? 's' : ''} com margem baixa`;
+    statusText = `${d.produtosMargBaixa.length} produto${d.produtosMargBaixa.length > 1 ? 's' : ''} com lucro baixo`;
     statusBg = colors.coral;
     // Navigate to dedicated MargemBaixa screen within HomeStack
     statusOnPress = () => navToMargemBaixa();
@@ -971,7 +983,7 @@ export default function HomeScreen({ navigation }) {
   const resumoAtualizando = !loadError && resumoDesatualizado({ versaoAtual: versaoEscritasAtual, versaoAplicada, veioDoCache });
   const resumoNumeros = [
     {
-      k: 'lucro', icon: 'trending-up', fundo: colors.primary + '14',
+      k: 'lucro', icon: 'trending-up',
       valor: ocultarValores ? 'R$ ••' : `${resumoPositivo ? '' : '−'}R$ ${Math.abs(de100)}`,
       cor: resumoPositivo ? colors.primary : colors.error,
       // Tour 9 (A31/L01/L09): rótulos curtos que cabem em 1 linha no padrão;
@@ -982,7 +994,7 @@ export default function HomeScreen({ navigation }) {
       a11y: resumoPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100',
     },
     {
-      k: 'mes', icon: 'calendar', fundo: colors.yellow + '24',
+      k: 'mes', icon: 'calendar',
       valor: ocultarValores ? 'R$ ••' : reaisInteiros(lucroMes),
       cor: lucroMes >= 0 ? colors.text : colors.error,
       rotulo: 'No mês',
@@ -990,7 +1002,7 @@ export default function HomeScreen({ navigation }) {
       a11y: lucroMes >= 0 ? 'Lucro no mês' : 'Falta no mês',
     },
     {
-      k: 'minimo', icon: 'target', fundo: colors.surfaceTint,
+      k: 'minimo', icon: 'target',
       valor: minimoDia > 0 ? (ocultarValores ? 'R$ ••' : reaisInteiros(minimoDia)) : '–',
       cor: colors.text,
       rotulo: 'Vendas por\u00a0dia',
@@ -1018,8 +1030,12 @@ export default function HomeScreen({ navigation }) {
         )}
       </View>
       <View style={[simplesStyles.resumoNumeros, resumoAtualizando && { opacity: 0.45 }]}>
-        {resumoNumeros.map((n) => (
-          <View key={n.k} style={[simplesStyles.resumoNumero, { backgroundColor: n.fundo }]}>
+        {resumoNumeros.map((n, i) => (
+          // Tour v5 (312): as 3 caixas de cores diferentes ficavam esquisitas.
+          // Agora 3 colunas iguais no mesmo cartão, separadas por um fio, com
+          // o ícone do app em cima de cada rótulo.
+          <View key={n.k} style={[simplesStyles.resumoNumero, i > 0 && simplesStyles.resumoNumeroDivisor]}>
+            <Icon name={n.icon} size={16} color={colors.primary} />
             {/* Sem numberOfLines: com fonte grande o rótulo cresce em altura
                 (nunca reticências). O valor encolhe um pouco antes de cortar. */}
             <Text style={simplesStyles.resumoNumeroRotulo}>{n.rotulo}</Text>
@@ -1082,6 +1098,8 @@ export default function HomeScreen({ navigation }) {
     <View style={simplesStyles.atalhos}>
       {(d.totalProdutos === 0 ? atalhosSemProduto : [
         { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+        // Tour v5 (112): "Subir uma nota fiscal" também direto da Home.
+        { label: 'Subir nota', a11y: 'Subir uma nota fiscal e atualizar os preços', icon: 'file-text', onPress: () => navigation.navigate('ImportarNota') },
         { label: 'Preços', a11y: 'Atualizar preços das compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
         // Tour 7 (D01): o verde cheio destoava; agora igual aos outros atalhos.
         { label: 'WhatsApp', a11y: 'Mandar a tabela de preços no WhatsApp', icon: 'whatsapp', onPress: () => navigation.navigate('TabelaPrecos') },
@@ -1152,7 +1170,7 @@ export default function HomeScreen({ navigation }) {
   ) : null;
 
   const trilhaEl = (
-    <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} />
+    <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} />
   );
 
   const bannerErro = (
@@ -1189,7 +1207,7 @@ export default function HomeScreen({ navigation }) {
             <Skeleton width="80%" height={13} />
           </View>
           <View style={simplesStyles.atalhos}>
-            {[0, 1, 2, 3].map((k) => (
+            {[0, 1, 2, 3, 4].map((k) => (
               <View key={k} style={[simplesStyles.atalho, { gap: 8 }]}>
                 <Skeleton width={40} height={40} radius={12} />
                 <Skeleton width={64} height={12} />
@@ -1286,7 +1304,7 @@ export default function HomeScreen({ navigation }) {
               icone={statusCritico ? 'settings' : 'alert-triangle'}
               cor={statusCritico ? colors.primary : colors.coral}
               titulo={statusText}
-              detalhe={statusKey === 'financeiro' ? 'Custos e quanto você vende no mês' : statusKey === 'base' ? 'Comece pelo primeiro produto' : statusKey === 'margem_baixa' ? `Abaixo da meta de ${pctMeta(d.margemMeta)}` : statusKey === 'sem_preco' ? 'Sem preço não dá para ver o lucro' : 'Veja o que fazer'}
+              detalhe={statusKey === 'financeiro' ? 'Custos e quanto você vende no mês' : statusKey === 'base' ? 'Comece pelo primeiro produto' : statusKey === 'margem_baixa' ? `Abaixo dos ${pctMeta(d.margemMeta)} de lucro que você quer` : statusKey === 'sem_preco' ? 'Sem preço não dá para ver o lucro' : 'Veja o que fazer'}
               onPress={statusOnPress || (() => nav('Produtos'))}
             />
           ) : null}
@@ -1332,6 +1350,21 @@ export default function HomeScreen({ navigation }) {
           </View>
 
           <ScrollView style={styles.notifList} showsVerticalScrollIndicator={false}>
+            {/* Tour v5 (199): a Precí fala das pendências (prejuízo: 'fraco'). */}
+            {(() => {
+              const f = falaPendencias(alertas);
+              return (
+                <PreciDica
+                  texto={f.texto}
+                  titulo={f.titulo}
+                  tom={f.tom}
+                  reacao={f.reacao}
+                  layout={alertas.length === 0 ? 'cima' : 'lado'}
+                  tamanho={alertas.length === 0 ? 96 : 64}
+                  style={styles.notifPreci}
+                />
+              );
+            })()}
             {alertas.map((a, i) => {
               const ai = alertIcon(a.tipo);
               const hasAction = a.acao || a.produtoId;
@@ -1359,12 +1392,6 @@ export default function HomeScreen({ navigation }) {
                 </TouchableOpacity>
               );
             })}
-            {alertas.length === 0 && (
-              <View style={styles.notifEmpty}>
-                <Icon name="check-circle" size={32} color={colors.success} />
-                <Text style={styles.notifEmptyText}>Nada pendente por aqui</Text>
-              </View>
-            )}
           </ScrollView>
         </View>
       </View>
@@ -1510,14 +1537,15 @@ const simplesStyles = StyleSheet.create({
   },
   resumoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   resumoRotulo: { flexShrink: 1, color: colors.text, fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, fontWeight: '600' },
-  resumoNumeros: { flexDirection: 'row', gap: 8 },
+  resumoNumeros: { flexDirection: 'row' },
   resumoAtualizando: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   resumoAtualizandoTexto: { color: colors.textSecondary, fontSize: 12, fontFamily: fontFamily.medium },
   // Tour 8 (D01): rótulos no mesmo tamanho (antes "Lucro a cada R$ 100"
   // encolhia para caber numa linha); o que não cabe vai para 2 linhas e o
   // valor fica no pé da caixa, alinhado com os vizinhos.
   // Tour 9: rótulo curto em cima, valor, subtítulo pequeno embaixo.
-  resumoNumero: { flex: 1, minWidth: 0, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, gap: 2, justifyContent: 'space-between' },
+  resumoNumero: { flex: 1, minWidth: 0, paddingHorizontal: 10, paddingVertical: 4, gap: 2, justifyContent: 'space-between' },
+  resumoNumeroDivisor: { borderLeftWidth: 1, borderLeftColor: colors.border },
   resumoValor: { fontSize: 17, lineHeight: 22, fontFamily: fontFamily.bold },
   resumoNumeroRotulo: { fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium, color: colors.textSecondary },
   resumoNumeroSub: { fontSize: 11, lineHeight: 14, fontFamily: fontFamily.regular, color: colors.textSecondary },
@@ -1870,6 +1898,5 @@ const styles = StyleSheet.create({
   notifBody: { flex: 1, marginRight: spacing.xs },
   notifItemTitle: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, lineHeight: 20 },
   notifItemDesc: { fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
-  notifEmpty: { alignItems: 'center', paddingVertical: 40 },
-  notifEmptyText: { fontSize: fonts.body, fontFamily: fontFamily.medium, color: colors.textSecondary, marginTop: spacing.sm },
+  notifPreci: { marginTop: spacing.sm, marginBottom: spacing.xs },
 });

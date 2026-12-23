@@ -27,6 +27,9 @@ function retratoNovo(extra = {}) {
   };
 }
 
+// 5 ingredientes com preço (parada "Cadastrar 5 ingredientes", Tour v5 110).
+const CINCO = [10, 11, 12, 13, 14].map((id) => ({ id, valor_pago: 20, preco_por_kg: 5, marca: '', updated_at: '2026-12-01T10:00:00Z' }));
+
 // Financeiro completo.
 const FIN = {
   faturamento: [{ mes: 'Nov', valor: 12000 }, { mes: 'Out', valor: 0 }],
@@ -40,7 +43,7 @@ function retratoCompleto(extra = {}) {
   return retratoNovo({
     ...FIN,
     produtos: [1, 2, 3].map((id) => ({ id, nome: `P${id}`, preco_venda: 10, temReceita: true })),
-    insumos: [{ id: 10, valor_pago: 20, preco_por_kg: 5, marca: '', updated_at: '2026-12-01T10:00:00Z' }],
+    insumos: CINCO,
     preparos: 2, embalagens: 1, combos: 1, plataformas: 1,
     perfil: { nome_negocio: 'Doces da Ana', telefone: '(11) 98888-7777' },
     vendasMesFechado: 0,
@@ -60,7 +63,7 @@ const montar = (retrato, j = jornada(), hoje = DEZ22) => T.montarTrilha({ retrat
 test('etapas e paradas na ordem aprovada (0 a 6)', () => {
   assert.deepEqual(T.ETAPAS.map((e) => e.titulo), ['Primeiro preço', 'Seu Financeiro', 'Seus ingredientes', 'Suas receitas base', 'Seu cardápio', 'Vender', 'Acompanhar']);
   assert.deepEqual(T.ORDEM, [
-    'primeiro_preco', 'faturamento', 'contas', 'salario', 'taxas', 'lucro', 'conferir', 'sem_preco', 'nota',
+    'primeiro_preco', 'faturamento', 'contas', 'salario', 'taxas', 'lucro', 'conferir', 'sem_preco', 'cinco_ingredientes', 'nota',
     'receita_base', 'cardapio', 'tres_precos', 'embalagens', 'delivery', 'whatsapp', 'combos', 'lista_compras',
     'vendas', 'ranking', 'fechamento',
   ]);
@@ -136,7 +139,7 @@ test('etapa 1: faturamento, contas fixas, salário, taxas (ou "não uso") e lucr
   assert.equal(t.etapaAtual, 2);
 });
 
-test('etapa 2: conferir (sem valor estimado no 1º produto), sem preço, nota fiscal', () => {
+test('etapa 2: conferir (sem valor estimado no 1º produto), sem preço, 5 ingredientes, nota fiscal', () => {
   let t = montar(retratoNovo(FIN));
   assert.equal(t.atual.parada, 'conferir');
   assert.equal(parada(t, 'conferir').resumo, '1 com preço da média');
@@ -152,15 +155,20 @@ test('etapa 2: conferir (sem valor estimado no 1º produto), sem preço, nota fi
   assert.equal(t.atual.parada, 'sem_preco');
   assert.equal(parada(t, 'sem_preco').resumo, '1 sem preço');
   t = montar(retratoNovo({ ...FIN, insumos: [insumos[0]] }));
+  assert.equal(t.atual.parada, 'cinco_ingredientes');
+  assert.equal(parada(t, 'cinco_ingredientes').resumo, '1 de 5');
+  t = montar(retratoNovo({ ...FIN, insumos: CINCO }));
+  assert.equal(parada(t, 'cinco_ingredientes').estado, 'done');
+  assert.equal(parada(t, 'cinco_ingredientes').resumo, '5 ingredientes');
   assert.equal(t.atual.parada, 'nota');
-  t = montar(retratoNovo({ ...FIN, insumos: [insumos[0]] }), jornada({ dados: { trilha: { marcas: { nota: '2026-12-20' } } } }));
+  t = montar(retratoNovo({ ...FIN, insumos: CINCO }), jornada({ dados: { trilha: { marcas: { nota: '2026-12-20' } } } }));
   assert.equal(parada(t, 'nota').estado, 'done');
   assert.equal(parada(t, 'nota').resumo, 'Nota importada');
   assert.equal(t.atual.parada, 'receita_base');
 });
 
 test('etapas 3 e 4: receita base, cardápio, 3 preços, embalagens, delivery', () => {
-  const base = { ...FIN, insumos: [{ id: 10, valor_pago: 20, preco_por_kg: 5, marca: '' }] };
+  const base = { ...FIN, insumos: CINCO };
   const j = jornada({ dados: { trilha: { marcas: { nota: 'x' } } } });
   let t = montar(retratoNovo({ ...base, preparos: 2 }), j);
   assert.equal(parada(t, 'receita_base').resumo, '2 receitas base');
@@ -232,7 +240,7 @@ test('a parada da vez é a 1ª não feita; as seguintes ficam bloqueadas; feitas
 // ── Pulos ────────────────────────────────────────────────────────────────
 
 test('pular: parada com * vira "pulada" (feita, outro ícone) e a trilha anda', () => {
-  const base = { ...FIN, insumos: [{ id: 10, valor_pago: 20, preco_por_kg: 5, marca: '' }] };
+  const base = { ...FIN, insumos: CINCO };
   let dadosTrilha = T.comPulo({}, 'nota');
   dadosTrilha = T.comPulo(dadosTrilha, 'receita_base');
   assert.deepEqual(dadosTrilha.pulos.sort(), ['nota', 'receita_base']);
@@ -466,4 +474,48 @@ test('formatação: reais, porcentagem, lista e meses', () => {
   assert.equal(T.chaveMes(DEZ22), '2026-12');
   assert.equal(T.chaveMesAnterior(JAN01), '2026-12');
   assert.equal(T.nomeDoMes('2027-03'), 'março');
+});
+
+// ── Tour v5: trilha que se entende (316, 117) ─────────────────────────────
+
+test('cada etapa diz o que se faz nela, sem jargão nem travessão', () => {
+  for (const e of T.ETAPAS) {
+    assert.ok(e.oQue && e.oQue.length <= 70, e.key);
+    assert.doesNotMatch(e.oQue, /[—–]|\bcmv\b|markup|margem/i, e.key);
+  }
+  const t = montar(retratoNovo(FIN));
+  assert.equal(t.etapas[2].oQue, T.ETAPAS[2].oQue);
+});
+
+test('falaDoMapa: a Precí explica a trilha (chegada, etapa, fechamento, em dia)', () => {
+  const vozOk = (f) => {
+    assert.ok(f.texto.length <= 96, f.texto);
+    assert.doesNotMatch(f.texto, /[.!?]\s+\S/, f.texto);
+  };
+  const t = montar(retratoNovo(FIN));
+  let f = T.falaDoMapa(t);
+  vozOk(f);
+  assert.match(f.texto, /na 2,/);
+  f = T.falaDoMapa(t, { chegou: true });
+  vozOk(f);
+  assert.equal(f.reacao, 'bora');
+  const zero = montar(retratoNovo({ produtos: [] }), jornada({ concluidas: [] }));
+  vozOk(T.falaDoMapa(zero));
+  const meio = montar(retratoNovo(FIN), jornada({ dados: { trilha: { inicio: '2026-12' } } }), JAN01);
+  assert.equal(T.falaDoMapa(meio).reacao, 'calendario');
+  const dados = { trilha: { ...marcasTudo.trilha, ranking: '2026-12' }, fechamento: { ultimo: '2026-12' } };
+  const emDia = montar(retratoCompleto({ vendasMesFechado: 50 }), jornadaCompleta(dados), DEZ22);
+  assert.equal(T.falaDoMapa(emDia).reacao, 'trofeu');
+  vozOk(T.falaDoMapa(emDia));
+  assert.equal(T.falaDoMapa(null), null);
+});
+
+test('posicaoDaParada: "Etapa 2, seus ingredientes · parada 3 de 4"', () => {
+  const t = montar(retratoNovo({ ...FIN, insumos: [{ id: 10, valor_pago: 20, preco_por_kg: 5, marca: '' }] }));
+  const p = T.posicaoDaParada(t);
+  assert.deepEqual({ etapa: p.etapa, posicao: p.posicao, total: p.total }, { etapa: 2, posicao: 3, total: 4 });
+  assert.equal(p.texto, 'Etapa 2, seus ingredientes · parada 3 de 4');
+  const zero = montar(retratoNovo({ produtos: [] }), jornada({ concluidas: [] }));
+  assert.equal(T.posicaoDaParada(zero).texto, 'O começo de tudo');
+  assert.equal(T.posicaoDaParada(null), null);
 });

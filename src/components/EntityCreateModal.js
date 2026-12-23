@@ -28,6 +28,9 @@ import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
 import Icon from './Icon';
+import ConfirmDeleteModal from './ConfirmDeleteModal';
+import PreciDica from './preci/PreciDica';
+import { falaFormProduto, falaFormReceitaBase } from './preci/formularios';
 import Skeleton from './Skeleton';
 import { useNavigation } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -2300,6 +2303,9 @@ export default function EntityCreateModal({
   // Walkthrough 2026-10: modo de preparo, validade, conservação e observações
   // da ficha técnica só existem no form completo (ProdutoForm / PreparoForm),
   // que ficava escondido. Atalho no modal de edição: fecha e abre o form.
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  // Ação depois de descartar (ex.: abrir a ficha completa); null = só fechar.
+  const descarteDepoisRef = useRef(null);
   const abrirFichaCompleta = () => {
     const ir = () => {
       try { onClose && onClose(); } catch {}
@@ -2312,27 +2318,26 @@ export default function EntityCreateModal({
       }, 0);
     };
     if (!hasUnsavedDraft) { ir(); return; }
-    const msg = 'Você tem mudanças não salvas neste formulário. Descartar e abrir a ficha técnica completa?';
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(msg)) ir();
-    } else {
-      Alert.alert('Mudanças não salvas', msg, [
-        { text: 'Continuar editando', style: 'cancel' },
-        { text: 'Descartar e abrir', style: 'destructive', onPress: ir },
-      ]);
-    }
+    // Tour v5 (153/178): mesma janela de descartar, com a Precí (sem Alert).
+    descarteDepoisRef.current = ir;
+    setConfirmarDescarte(true);
   };
 
   // Tour 12 (G02f): "Cancelar" numa receita base nova já preenchida
   // descartava na hora. Agora o Cancelar, o X, o voltar e o toque fora
   // perguntam no modal do app (mesmo padrão do "Descartar este combo?").
-  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const handleBackdropPress = () => {
     if (saving) return;
     if (!hasUnsavedDraft) { onClose && onClose(); return; }
+    descarteDepoisRef.current = null;
     setConfirmarDescarte(true);
   };
-  const descartarEFechar = () => { setConfirmarDescarte(false); onClose && onClose(); };
+  const descartarEFechar = () => {
+    setConfirmarDescarte(false);
+    const depois = descarteDepoisRef.current;
+    descarteDepoisRef.current = null;
+    if (depois) depois(); else if (onClose) onClose();
+  };
 
   return (
     <Modal
@@ -2407,22 +2412,22 @@ export default function EntityCreateModal({
             {/* Coluna esquerda — Form */}
             <View style={isDesktop ? styles.colLeft : null}>
               <SomenteLeituraFaixa />
+              {/* Tour v5 (176, 126/127): a Precí no topo do formulário. No
+                  produto novo ela oferece a IA (o botão é o do balão); nos
+                  outros casos explica a tela. Uma Precí por tela. */}
               {isProduto && !isEditing && typeof onMontarComIA === 'function' ? (
-                <TouchableOpacity
-                  style={iaStyles.caixa}
-                  onPress={() => onMontarComIA(nome.trim())}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityLabel="Montar com IA: a IA monta a receita e o preço"
-                >
-                  <View style={iaStyles.icone}><Icon name="zap" size={18} color={colors.primary} duotone /></View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={iaStyles.titulo}>Montar com a nossa IA</Text>
-                    <Text style={iaStyles.texto}>Escreva o nome e a nossa IA monta a receita e o preço. Ou preencha abaixo do seu jeito.</Text>
-                  </View>
-                  <Icon name="chevron-right" size={18} color={colors.primary} />
-                </TouchableOpacity>
-              ) : null}
+                <PreciDica
+                  texto="Escreva o nome e a nossa IA monta a receita e o preço, ou preencha abaixo do seu jeito."
+                  reacao="calcula"
+                  botao={{ texto: 'Montar com a nossa IA', onPress: () => onMontarComIA(nome.trim()) }}
+                  style={{ marginBottom: spacing.sm }}
+                />
+              ) : (() => {
+                const f = isProduto
+                  ? falaFormProduto({ editando: isEditing })
+                  : falaFormReceitaBase({ editando: isEditing, erros: { rendimento_total: erroRendimentoPrep } });
+                return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+              })()}
               <InputField
                 label={isProduto ? 'Nome do produto' : 'Nome da receita base'}
                 value={nome}
@@ -2925,70 +2930,30 @@ export default function EntityCreateModal({
         </TecladoNoModal>
       </Modal>
 
-      <Modal visible={confirmarDescarte} transparent animationType="fade" onRequestClose={() => setConfirmarDescarte(false)}>
-        <TouchableOpacity style={styles.catModalOverlay} activeOpacity={1} onPress={() => setConfirmarDescarte(false)} accessibilityLabel="Fechar">
-          <TouchableOpacity activeOpacity={1} style={[styles.catModalContent, { alignItems: 'center' }]} onPress={() => {}}>
-            <Icon name="trash-2" size={22} color={colors.error || '#dc2626'} duotone={false} />
-            <Text style={[styles.catModalTitle, { textAlign: 'center', marginTop: spacing.sm }]} accessibilityRole="header">
-              {isEditing ? 'Descartar as mudanças?' : (isProduto ? 'Descartar este produto?' : 'Descartar esta receita base?')}
-            </Text>
-            <Text style={{ color: colors.textSecondary, fontSize: 14, marginTop: spacing.xs, textAlign: 'center', fontFamily: fontFamily.regular }}>
-              O que você preencheu será perdido.
-            </Text>
-            <TouchableOpacity
-              style={[styles.btnPrimary, { alignSelf: 'stretch', marginTop: spacing.md }]}
-              onPress={() => setConfirmarDescarte(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Continuar editando"
-            >
-              <Text style={styles.btnPrimaryText}>Continuar editando</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={{ alignSelf: 'stretch', minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs }}
-              onPress={descartarEFechar}
-              accessibilityRole="button"
-              accessibilityLabel="Descartar"
-            >
-              <Text style={{ color: colors.error || '#dc2626', fontSize: 15, fontFamily: fontFamily.semiBold }}>Descartar</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+      {/* Tour v5 (178): descartar no padrão único, com a Precí triste. */}
+      <ConfirmDeleteModal
+        visible={confirmarDescarte}
+        reacao="descartar"
+        titulo={isEditing ? 'Descartar as mudanças?' : (isProduto ? 'Descartar este produto?' : 'Descartar esta receita base?')}
+        mensagem="O que você preencheu vai ser perdido."
+        aviso={null}
+        confirmLabel="Descartar"
+        onConfirm={descartarEFechar}
+        onCancel={() => { descarteDepoisRef.current = null; setConfirmarDescarte(false); }}
+      />
 
-      {/* Bug B fix — modal de confirmação de exclusão de categoria, com
-          mensagem de cascade se houver itens dentro. */}
-      <Modal visible={!!confirmDeleteCat} transparent animationType="fade" onRequestClose={() => setConfirmDeleteCat(null)}>
-        <TouchableOpacity
-          style={styles.catModalOverlay}
-          activeOpacity={1}
-          onPress={() => setConfirmDeleteCat(null)}
-        >
-          <TouchableOpacity activeOpacity={1} style={styles.catModalContent} onPress={() => {}}>
-            <Text style={styles.catModalTitle}>Excluir categoria</Text>
-            <Text style={{ color: colors.text, fontSize: 14, marginTop: spacing.sm, fontFamily: fontFamily.regular }}>
-              Tem certeza que deseja excluir a categoria
-              {confirmDeleteCat?.nome ? ` “${confirmDeleteCat.nome}”` : ''}?
-            </Text>
-            {confirmDeleteCat && confirmDeleteCat.count > 0 && (
-              <Text style={{ color: colors.textSecondary, fontSize: fonts.small, marginTop: spacing.sm, fontFamily: fontFamily.regular }}>
-                {confirmDeleteCat.count} {confirmDeleteCat.count === 1 ? (isProduto ? 'produto será movido' : 'receita base será movida') : (isProduto ? 'produtos serão movidos' : 'receitas base serão movidas')} para "Sem categoria".
-              </Text>
-            )}
-            <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-              <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => setConfirmDeleteCat(null)}>
-                <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btnPrimary, { flex: 1, backgroundColor: colors.error || '#dc2626' }]}
-                onPress={confirmarExclusaoCategoria}
-              >
-                <Icon name="trash-2" size={14} color="#fff" />
-                <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Excluir</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+      {/* Tour v5 (153): remover categoria no padrão único, com a Precí. */}
+      <ConfirmDeleteModal
+        visible={!!confirmDeleteCat}
+        titulo="Remover categoria"
+        nome={confirmDeleteCat?.nome || 'esta categoria'}
+        aviso={confirmDeleteCat && confirmDeleteCat.count > 0
+          ? `${confirmDeleteCat.count} ${confirmDeleteCat.count === 1 ? (isProduto ? 'produto continua salvo' : 'receita base continua salva') : (isProduto ? 'produtos continuam salvos' : 'receitas base continuam salvas')}, só fica${confirmDeleteCat.count === 1 ? '' : 'm'} sem categoria.`
+          : null}
+        confirmLabel="Remover"
+        onConfirm={confirmarExclusaoCategoria}
+        onCancel={() => setConfirmDeleteCat(null)}
+      />
 
       {/* Picker de "Embalagens do delivery": busca simples sobre allEmbalagens
           (já carregado pra a lista de itens), reaproveitando o modal de categoria
@@ -3182,13 +3147,3 @@ export default function EntityCreateModal({
   );
 }
 
-// "Montar com IA" no novo produto (rodada 3).
-const iaStyles = {
-  caixa: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: spacing.md,
-    borderRadius: borderRadius.md, borderWidth: 1.5, borderColor: colors.primary + '55', backgroundColor: colors.primary + '0D',
-  },
-  icone: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  titulo: { fontSize: fonts.body || 15, fontFamily: fontFamily.bold, color: colors.primary },
-  texto: { fontSize: fonts.small, lineHeight: 18, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
-};

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, Platform, Alert } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, Platform } from 'react-native';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
@@ -11,7 +11,9 @@ import { mixDeCusto, vendasPorProduto } from '../utils/mixDeCusto';
 import { calcLucroVendaConfig, calcFaturamentoParaLucro } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
-import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import { falaSimulador, falaMeta } from '../utils/preciRelatorios';
 import EmptyState from '../components/EmptyState';
 import Loader from '../components/Loader';
 import MetaVsRealidadeChart from '../components/MetaVsRealidadeChart';
@@ -21,6 +23,21 @@ const TABS = [
   { key: 'ese', label: 'Simulador de impacto', icon: 'trending-up' },
   { key: 'meta', label: 'Meta de faturamento', icon: 'target' },
 ];
+
+// Lucro a cada R$ 100 vendidos ("R$ 20" / "−R$ 5"): a régua da Home e do
+// Relatório, no lugar de "margem 20,0%" (Tour v5, print 192).
+function reaisDeCemTxt(fracao) {
+  const n = Math.round((Number(fracao) || 0) * 100);
+  return n < 0 ? `−R$ ${Math.abs(n)}` : `R$ ${n}`;
+}
+
+// A consulta traz o id do ingrediente como `mp_id` (alias do JOIN): antes a
+// tela comparava `materia_prima_id`, que não vinha, e escolher um ingrediente
+// só não mudava nada (Tour v5, print 192).
+function usaInsumo(ing, id) {
+  const idIng = ing?.mp_id ?? ing?.materia_prima_id;
+  return idIng != null && id != null && String(idIng) === String(id);
+}
 
 function normalizeStr(str) {
   return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -60,6 +77,11 @@ export default function SimuladorScreen({ navigation }) {
   // Meta de margem da conta (lucro_desejado; 15% se vazio) — fonte única em utils/margemMeta.
   const [margemMeta, setMargemMeta] = useState(resolverMargemMeta(null));
   const [metaForaDaMedia, setMetaForaDaMedia] = useState([]);
+  // Tour v5 (322/192): produto que passa a dar prejuízo pede confirmação no
+  // padrão do app (ConfirmDeleteModal com a Precí), não Alert de 2 botões.
+  const [abrirPrejuizo, setAbrirPrejuizo] = useState(null);
+  // Precí: um pouco maior no computador, mesmo balão com largura limitada.
+  const tamanhoPreci = isDesktop ? 64 : 56;
 
   // Audit P0 (Fase 2 - Fix #7): race-guard contra setState após unmount
   // (loadData/simular podem terminar depois que usuário trocou de tela).
@@ -185,6 +207,11 @@ export default function SimuladorScreen({ navigation }) {
     }
   }, [ajuste, insumoSelecionado]);
 
+  // Audit A4: Simulador vive no MaisStack — 'ProdutoForm' só existe no ProdutosStack.
+  function abrirProduto(id, sugerirNovoPreco) {
+    navigation.navigate('Produtos', { screen: 'ProdutoForm', params: { id, sugerirNovoPreco } });
+  }
+
   // ── "E se?" logic ──
   function simular() {
     const pct = safeNum(ajuste) / 100;
@@ -193,7 +220,7 @@ export default function SimuladorScreen({ navigation }) {
     const results = produtos.map(p => {
       let novoCustoIng = p.ingredientes.reduce((a, ing) => {
         let preco = safeNum(ing.preco_por_kg);
-        if (!insumoSelecionado || ing.materia_prima_id === insumoSelecionado) {
+        if (!insumoSelecionado || usaInsumo(ing, insumoSelecionado)) {
           preco = preco * (1 + pct);
         }
         // Mesma conta do custo atual (calcCustoIngrediente: "Unidade(s)" legado também é unidade).
@@ -270,20 +297,19 @@ export default function SimuladorScreen({ navigation }) {
   function renderEseTab() {
     return (
       <>
-        {/* Explicacao */}
-        <View style={styles.infoCard}>
-          <Icon name="zap" size={18} color={colors.primary} />
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.infoTitle}>Simulador de impacto</Text>
-            <Text style={styles.infoDesc}>
-              Simule o efeito de uma variação de preço nos seus custos e margens. Escolha um ingrediente específico ou aplique a todos.
-            </Text>
-          </View>
-        </View>
+        {/* Tour v5 (print 191): a explicação é a Precí falando. Uma Precí só
+            por tela: depois de simular, ela vai para o topo do resultado. */}
+        {!resultados && (() => {
+          const f = falaSimulador({ resultados: null });
+          return <PreciDica texto={f.texto} reacao={f.reacao} tamanho={tamanhoPreci} style={styles.preciTopo} />;
+        })()}
 
         {/* Controles */}
         <View style={styles.controlsCard}>
-          <Text style={styles.controlLabel}>Variação de preço (%)</Text>
+          {/* Tour v5 (print 192): "variação do preço de quê?". Fica claro que
+              é o preço que você PAGA no ingrediente, comparado ao de hoje. */}
+          <Text style={styles.controlLabel}>Quanto o preço do ingrediente sobe ou desce</Text>
+          <Text style={styles.controlSub}>em relação ao preço que você paga hoje</Text>
           <View style={styles.ajusteRow}>
             {['-20', '-10', '-5', '+5', '+10', '+20'].map(v => (
               <TouchableOpacity
@@ -296,7 +322,7 @@ export default function SimuladorScreen({ navigation }) {
             ))}
           </View>
           <View style={styles.customRow}>
-            <Text style={styles.customLabel}>Personalizado:</Text>
+            <Text style={styles.customLabel}>Outro valor:</Text>
             <TextInput
               style={styles.customInput}
               value={ajuste}
@@ -307,7 +333,7 @@ export default function SimuladorScreen({ navigation }) {
             <Text style={styles.customSuffix}>%</Text>
           </View>
 
-          <Text style={[styles.controlLabel, { marginTop: spacing.md }]}>Aplicar em</Text>
+          <Text style={[styles.controlLabel, { marginTop: spacing.md }]}>Em qual ingrediente</Text>
           <TouchableOpacity
             style={[styles.insumoSelect, !insumoSelecionado && styles.insumoSelectActive]}
             onPress={() => setInsumoSelecionado(null)}
@@ -333,7 +359,7 @@ export default function SimuladorScreen({ navigation }) {
                   onPress={() => { setInsumoSelecionado(i.id); setBusca(''); }}
                 >
                   <Text style={[styles.insumoSelectText, insumoSelecionado === i.id && styles.insumoSelectTextActive]}>
-                    {i.nome} — {formatCurrency(i.valor_pago)}
+                    {i.nome} · {formatCurrency(i.valor_pago)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -358,57 +384,63 @@ export default function SimuladorScreen({ navigation }) {
         </View>
 
         {/* Resultados */}
-        {resultados && (
+        {resultados && (() => {
+          const pctNum = safeNum(ajuste);
+          const nomeInsumo = insumoSelecionado ? insumos.find(i => i.id === insumoSelecionado)?.nome : null;
+          const listaVisivel = insumoSelecionado ? resultados.filter(r => r.ingredientes.some(ing => usaInsumo(ing, insumoSelecionado))) : resultados;
+          const fala = falaSimulador({
+            ajuste: pctNum,
+            resultados: listaVisivel,
+            emRisco: listaVisivel.filter(r => isMargemBaixa(r.margemNovaMeta, margemMeta)).length,
+            noPrejuizo: listaVisivel.filter(r => r.margemNova < 0).length,
+          });
+          return (
           <View style={styles.resultadosCard}>
             <Text style={styles.resultadosTitle}>
-              Impacto: {parseFloat(ajuste) > 0 ? '+' : ''}{ajuste}% {insumoSelecionado ? `em ${insumos.find(i => i.id === insumoSelecionado)?.nome}` : 'em todos os ingredientes'}
+              {`Se ${nomeInsumo || 'todos os ingredientes'} ${pctNum >= 0 ? 'subir' : 'descer'}${nomeInsumo ? '' : 'em'} ${formatPercentBR(Math.abs(pctNum), Number.isInteger(pctNum) ? 0 : 1)}`}
             </Text>
+            <Text style={styles.resultadosSub}>comparado ao preço que você paga hoje</Text>
+            <PreciDica texto={fala.texto} reacao={fala.reacao} tamanho={tamanhoPreci} style={styles.preciResultado} />
 
             {/* Resumo */}
             <View style={styles.resumoRow}>
               <View style={styles.resumoItem}>
-                <Text style={styles.resumoLabel}>Produtos afetados</Text>
+                <Text style={styles.resumoLabel}>Produtos que mudam</Text>
                 <Text style={styles.resumoValue}>{resultados.filter(r => Math.abs(r.impacto) > 0.01).length}</Text>
               </View>
               <View style={styles.resumoItem}>
-                <Text style={styles.resumoLabel}>Impacto médio</Text>
+                <Text style={styles.resumoLabel}>Custo de cada um, em média</Text>
                 <Text style={[styles.resumoValue, { color: parseFloat(ajuste) > 0 ? colors.error : colors.success }]}>
-                  {formatCurrency(resultados.reduce((a, r) => a + r.impacto, 0) / Math.max(resultados.length, 1))}
+                  {(() => { const m = resultados.reduce((a, r) => a + r.impacto, 0) / Math.max(resultados.length, 1); return `${m > 0 ? '+' : m < 0 ? '−' : ''}${formatCurrency(Math.abs(m))}`; })()}
                 </Text>
               </View>
               <View style={styles.resumoItem}>
-                <Text style={styles.resumoLabel}>Margens em risco</Text>
+                <Text style={styles.resumoLabel}>Abaixo do lucro que você quer</Text>
                 <Text style={[styles.resumoValue, { color: colors.error }]}>
                   {resultados.filter(r => isMargemBaixa(r.margemNovaMeta, margemMeta)).length}
                 </Text>
               </View>
             </View>
 
-            {/* Lista de produtos (filtrada pelo insumo selecionado) */}
-            {(insumoSelecionado ? resultados.filter(r => r.ingredientes.some(ing => ing.materia_prima_id === insumoSelecionado)) : resultados).map(r => {
+            {/* Lista de produtos (filtrada pelo insumo selecionado). Cabeçalho
+                diz o que é cada número: custo hoje → depois e o lucro a cada
+                R$ 100 vendidos hoje → depois (sem "margem"). */}
+            {listaVisivel.length > 0 && (
+              <View style={styles.listaHeader}>
+                <Text style={[styles.listaHeaderText, { flex: 1 }]}>Produto e custo (hoje → depois)</Text>
+                <Text style={styles.listaHeaderText}>Lucro a cada R$ 100</Text>
+              </View>
+            )}
+            {listaVisivel.map(r => {
               const faixaMargem = classificarMargem(r.margemNovaMeta, margemMeta);
               const margemColor = faixaMargem === 'acima' ? colors.success : faixaMargem === 'medio' ? colors.warning : colors.error;
               const margemRisco = isMargemBaixa(r.margemNovaMeta, margemMeta);
               const margemNegativa = r.margemNova < 0;
-              // Audit P0 (Fase 2 - Fix #6): se margem negativa, avisar antes de
-              // navegar — usuário pode estar prestes a "salvar" um preço que
-              // ainda gera prejuízo (precisa ajustar custo OU subir muito o preço).
+              // Audit P0 (Fase 2 - Fix #6): se dá prejuízo, avisar antes de
+              // navegar (Tour v5: no ConfirmDeleteModal com a Precí, igual ao app todo).
               const handlePressProduto = () => {
-                // Audit A4: Simulador vive no MaisStack — 'ProdutoForm' só existe no ProdutosStack.
-                const navigateToProduto = () => navigation.navigate('Produtos', { screen: 'ProdutoForm', params: { id: r.id, sugerirNovoPreco: margemRisco } });
-                if (margemNegativa) {
-                  const msg = `Margem negativa: ${formatPercentBR(r.margemNova * 100, 1)}. O preço atual não cobre o custo deste produto. Quer abrir o produto para ajustar?`;
-                  if (Platform.OS === 'web') {
-                    if (typeof window !== 'undefined' && window.confirm(msg)) navigateToProduto();
-                  } else {
-                    Alert.alert('Margem negativa', msg, [
-                      { text: 'Cancelar', style: 'cancel' },
-                      { text: 'Abrir produto', onPress: navigateToProduto },
-                    ]);
-                  }
-                  return;
-                }
-                navigateToProduto();
+                if (margemNegativa) { setAbrirPrejuizo({ id: r.id, nome: r.nome, sugerir: margemRisco }); return; }
+                abrirProduto(r.id, margemRisco);
               };
               return (
                 <TouchableOpacity
@@ -416,49 +448,45 @@ export default function SimuladorScreen({ navigation }) {
                   style={[styles.produtoRow, margemRisco && { backgroundColor: '#fef2f2' }]}
                   onPress={handlePressProduto}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ajustar preço de ${r.nome}, margem nova ${(r.margemNova * 100).toFixed(0)} por cento`}
+                  accessibilityLabel={`Ajustar preço de ${r.nome}: lucro a cada 100 reais passa de ${reaisDeCemTxt(r.margemAtual)} para ${reaisDeCemTxt(r.margemNova)}`}
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={styles.produtoNome} numberOfLines={1}>{r.nome}</Text>
                     <Text style={styles.produtoDetalhe}>
-                      Custo: {formatCurrency(r.custoAtual)} → {formatCurrency(r.custoNovo)}
-                      {'  '}({r.impacto >= 0 ? '+' : ''}{formatCurrency(r.impacto)})
+                      Custo {formatCurrency(r.custoAtual)} → {formatCurrency(r.custoNovo)}
+                      {'  '}({r.impacto >= 0 ? '+' : '−'}{formatCurrency(Math.abs(r.impacto))})
                     </Text>
                   </View>
                   <View style={styles.produtoMargens}>
-                    <Text style={[styles.margemText, { color: colors.textSecondary }]}>{formatMargem(r.margemAtual)}</Text>
+                    <Text style={[styles.margemText, { color: colors.textSecondary }]}>{reaisDeCemTxt(r.margemAtual)}</Text>
                     <Icon name="arrow-right" size={12} color={colors.disabled} />
-                    <Text style={[styles.margemText, { color: margemColor, fontFamily: fontFamily.bold }]}>{formatMargem(r.margemNova)}</Text>
+                    <Text style={[styles.margemText, { color: margemColor, fontFamily: fontFamily.bold }]}>{reaisDeCemTxt(r.margemNova)}</Text>
                   </View>
                   <Icon name="chevron-right" size={16} color={colors.disabled} style={{ marginLeft: 6 }} />
                 </TouchableOpacity>
               );
             })}
-            <View style={styles.aplicarHint}>
-              <Icon name="info" size={12} color={colors.textSecondary} />
-              <Text style={styles.aplicarHintText}>Toque em um produto para ajustar o preço de venda.</Text>
-            </View>
           </View>
-        )}
+          );
+        })()}
       </>
     );
   }
 
   function renderMetaTab() {
+    // Sem vendas no mês o gráfico "Meta vs Realidade" não aparece: o convite
+    // para registrar as vendas vai na fala da Precí (uma só por tela).
+    const falaDaMeta = metaProdutos.length === 0
+      ? { onde: 'nenhum' } // EmptyState com a Precí já fala por ela
+      : falaMeta({ resultado: metaResultado, lucro: safeNum(metaLucro), foraDaMedia: metaForaDaMedia, realizado: faturamentoRealizado });
     return (
       <>
-        {/* Info card */}
-        <View style={styles.metaInfoCard}>
-          <View style={styles.metaInfoIconWrap}>
-            <Icon name="zap" size={20} color="#fff" />
-          </View>
-          <View style={{ flex: 1, marginLeft: spacing.sm }}>
-            <Text style={styles.metaInfoTitle}>Quanto preciso vender?</Text>
-            <Text style={styles.metaInfoDesc}>
-              Informe quanto deseja lucrar por mês. O cálculo já considera todos os custos: ingredientes, custos do mês e custos por venda (impostos, taxas).
-            </Text>
-          </View>
-        </View>
+        {/* Tour v5 (prints 194/196): toda dica e aviso da aba é a Precí, uma
+            só: no topo antes do resultado (ou se a meta é impossível) e dentro
+            do "como chegamos" depois. */}
+        {falaDaMeta.onde === 'topo' && (
+          <PreciDica texto={falaDaMeta.texto} reacao={falaDaMeta.reacao} tamanho={tamanhoPreci} style={styles.preciTopo} />
+        )}
 
         {/* Ponto de Equilíbrio */}
         {metaProdutos.length > 0 && custoFixoMensal > 0 && (() => {
@@ -466,26 +494,17 @@ export default function SimuladorScreen({ navigation }) {
           const pe = calcFaturamentoParaLucro({ fixas: custoFixoMensal, variaveisPerc: totalVarDecimal, cmvPerc: metaCmvPercent, perdasPerc: pcSim.margemSeguranca });
           if (!(pe > 0)) return null;
           return (
-            <View style={[styles.metaCard, { borderLeftWidth: 3, borderLeftColor: colors.warning }]}>
-              <Text style={{ fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.warning, marginBottom: 4 }}>Ponto de equilíbrio</Text>
-              <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: 6 }}>
-                Faturamento mínimo para cobrir todos os custos (lucro zero)
-              </Text>
-              <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>{formatCurrency(pe)}<Text style={{ fontSize: 11, color: colors.textSecondary }}>/mês</Text></Text>
-              <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>{formatCurrency(pe / 30)}/dia · ingredientes em média {formatPercent(metaCmvPercent)} + imposto e taxas {formatPercent(totalVarDecimal)} por venda + {formatCurrency(custoFixoMensal)} de contas do mês</Text>
+            <View style={[styles.metaCard, styles.peCard]}>
+              <Text style={styles.peLabel}>Para não ter prejuízo, venda pelo menos</Text>
+              <Text style={styles.peValor}>{formatCurrency(pe)}<Text style={styles.peSufixo}>/mês</Text></Text>
+              <Text style={styles.peDia}>{formatCurrency(pe / 30)} por dia</Text>
             </View>
           );
         })()}
 
         {/* Meta input */}
         <View style={styles.metaCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={styles.metaCardLabel}>Meta de lucro líquido mensal</Text>
-            <InfoTooltip
-              title="Lucro Líquido"
-              text="É o valor que sobra depois de descontar TODOS os custos: ingredientes, custos do mês (aluguel, energia, etc), custos por venda (impostos, taxas) e custos de entrega. É o dinheiro que realmente vai para o seu bolso."
-            />
-          </View>
+          <Text style={styles.metaCardLabel}>Quanto você quer de lucro limpo por mês?</Text>
           <View style={styles.metaInputRow}>
             <Text style={styles.metaInputPrefix}>R$</Text>
             <TextInput
@@ -517,25 +536,9 @@ export default function SimuladorScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Resultado inviável (CMV+Var ≥ 100%) */}
-        {metaResultado?.inviavel && (
-          <View style={[styles.metaResultCard, { backgroundColor: '#fee2e2', borderLeftWidth: 3, borderLeftColor: colors.error }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Icon name="alert-octagon" size={18} color={colors.error} />
-              <Text style={{ fontSize: 14, fontFamily: fontFamily.bold, color: colors.error }}>Modelo financeiro inviável</Text>
-            </View>
-            <Text style={{ fontSize: 12, color: colors.text, fontFamily: fontFamily.regular }}>
-              Ingredientes e embalagens (em média {formatPercent(metaCmvPercent)} do preço) mais imposto e taxas da venda ({formatPercent(totalVarDecimal)}) já levam 100% ou mais do que você vende. Assim não sobra lucro. Revise os preços dos produtos ou as taxas no Financeiro antes de definir uma meta.
-            </Text>
-          </View>
-        )}
-
-        {/* Tour v5b: avisa quem ficou fora da média (custa mais do que o preço). */}
-        {metaResultado && metaForaDaMedia.length > 0 && (
-          <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: spacing.sm }}>
-            Fora da média: {metaForaDaMedia.join(', ')} (custa mais do que o preço de venda). Corrija o preço para entrar na conta.
-          </Text>
-        )}
+        {/* Resultado inviável (ingredientes + taxas ≥ 100%): a Precí avisa no
+            topo (falaMeta). Tour v5b: quem ficou fora da média (custa mais do
+            que o preço) também é ela, dentro do resultado. */}
 
         {/* Resultado */}
         {metaResultado && !metaResultado.inviavel && (
@@ -545,12 +548,16 @@ export default function SimuladorScreen({ navigation }) {
             <Text style={styles.metaResultDaily}>{formatCurrency(metaResultado.faturamentoDiario)} por dia</Text>
             <View style={styles.metaResultDivider} />
 
+            {falaDaMeta.onde === 'resultado' && (
+              <PreciDica texto={falaDaMeta.texto} reacao={falaDaMeta.reacao} tamanho={tamanhoPreci} style={styles.preciResultado} />
+            )}
+
             {/* Decomposição clara do cálculo */}
             <View style={{ gap: 6, width: '100%' }}>
               <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 2 }}>Como chegamos nesse valor:</Text>
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary }}>Faturamento necessário</Text>
+                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary }}>Quanto vender no mês</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: colors.text }}>{formatCurrency(metaResultado.faturamentoMensal)}</Text>
               </View>
 
@@ -568,7 +575,7 @@ export default function SimuladorScreen({ navigation }) {
               </View>
 
               <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 4, marginTop: 2, flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.success }}>= Lucro líquido</Text>
+                <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.success }}>= Lucro limpo</Text>
                 <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.success }}>{formatCurrency(safeNum(metaLucro))}/mês</Text>
               </View>
             </View>
@@ -579,7 +586,7 @@ export default function SimuladorScreen({ navigation }) {
             Só faz sentido depois que o usuário definiu uma meta válida
             (`metaResultado` calculado e não inviável). Quando não há vendas
             ou não há meta, o componente exibe seu próprio fallback. */}
-        {metaResultado && !metaResultado.inviavel && (
+        {metaResultado && !metaResultado.inviavel && faturamentoRealizado > 0 && (
           <MetaVsRealidadeChart
             metaFaturamento={metaResultado.faturamentoMensal}
             faturamentoRealizado={faturamentoRealizado}
@@ -664,6 +671,17 @@ export default function SimuladorScreen({ navigation }) {
         {activeTab === 'ese' ? renderEseTab() : renderMetaTab()}
       </ScrollView>
       </TelaComTeclado>
+      <ConfirmDeleteModal
+        visible={!!abrirPrejuizo}
+        reacao="prejuizo"
+        titulo="Este produto dá prejuízo"
+        mensagem={abrirPrejuizo ? `Com essa mudança, o preço de ${abrirPrejuizo.nome} não cobre o custo. Quer abrir o produto para ajustar?` : null}
+        confirmLabel="Abrir produto"
+        tom="primario"
+        semAviso
+        onCancel={() => setAbrirPrejuizo(null)}
+        onConfirm={() => { const p = abrirPrejuizo; setAbrirPrejuizo(null); if (p) abrirProduto(p.id, p.sugerir); }}
+      />
     </View>
   );
 }
@@ -746,14 +764,9 @@ const styles = StyleSheet.create({
   },
 
   // ── "E se?" styles ──
-  infoCard: {
-    flexDirection: 'row', alignItems: 'flex-start',
-    backgroundColor: colors.primary + '08', borderRadius: borderRadius.md,
-    padding: spacing.md, marginBottom: spacing.md,
-    borderWidth: 1, borderColor: colors.primary + '20',
-  },
-  infoTitle: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary, marginBottom: 2 },
-  infoDesc: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 20 },
+  // Tour v5: a Precí no lugar das caixas de explicação (balão limitado a 720).
+  preciTopo: { marginTop: 0, marginBottom: spacing.md },
+  preciResultado: { marginTop: 0, marginBottom: spacing.md, alignSelf: 'stretch' },
 
   controlsCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.lg,
@@ -761,6 +774,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
   },
   controlLabel: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.text, marginBottom: spacing.sm },
+  controlSub: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: -6, marginBottom: spacing.sm },
 
   ajusteRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.sm },
   ajusteChip: {
@@ -818,8 +832,11 @@ const styles = StyleSheet.create({
     padding: spacing.md, borderWidth: 1, borderColor: colors.border,
   },
   resultadosTitle: {
-    fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.md,
+    fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.text,
   },
+  resultadosSub: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.sm },
+  listaHeader: { flexDirection: 'row', alignItems: 'center', paddingBottom: 6, marginBottom: 2, borderBottomWidth: 1, borderBottomColor: colors.border, paddingRight: 22 },
+  listaHeaderText: { fontSize: 11, fontFamily: fontFamily.medium, color: colors.textSecondary },
 
   resumoRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   resumoItem: {
@@ -838,44 +855,12 @@ const styles = StyleSheet.create({
   produtoDetalhe: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   produtoMargens: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 12 },
   margemText: { fontSize: fonts.small, fontFamily: fontFamily.medium },
-  aplicarHint: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginTop: spacing.sm, paddingTop: spacing.sm,
-    borderTopWidth: 1, borderTopColor: colors.border + '40',
-  },
-  aplicarHintText: {
-    fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.regular, fontStyle: 'italic',
-  },
-
   // ── "Meta de Vendas" styles ──
-  metaInfoCard: {
-    flexDirection: 'row',
-    backgroundColor: colors.primaryDark,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    alignItems: 'flex-start',
-  },
-  metaInfoIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  metaInfoTitle: {
-    fontFamily: fontFamily.bold,
-    fontSize: fonts.medium,
-    color: '#fff',
-    marginBottom: 4,
-  },
-  metaInfoDesc: {
-    fontFamily: fontFamily.regular,
-    fontSize: fonts.small,
-    color: colors.primaryPale,
-    lineHeight: 20,
-  },
+  peCard: { borderLeftWidth: 3, borderLeftColor: colors.warning },
+  peLabel: { fontSize: 12, fontFamily: fontFamily.semiBold, color: colors.textSecondary, marginBottom: 4 },
+  peValor: { fontSize: 18, fontFamily: fontFamily.bold, color: colors.text },
+  peSufixo: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  peDia: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.text, marginTop: 2 },
 
   metaCard: {
     backgroundColor: colors.surface,

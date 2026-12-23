@@ -16,7 +16,7 @@
  *   onRetry: () => void
  *   onApply: (preco: number) => void
  */
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -28,6 +28,9 @@ import {
   Platform,
 } from 'react-native';
 import Icon from './Icon';
+import PreciDica from './preci/PreciDica';
+import PreciReacao from './preci/PreciReacao';
+import { falaSugestaoPreco } from './preci/formularios';
 import { formatPercentBR } from '../utils/calculations';
 import { mostrarBotaoPsicologico } from '../services/aiPricing';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -46,6 +49,11 @@ export default function SuggestPriceModal({
   onRetry,
   onApply,
 }) {
+  // Tour v5 (190): "super busy". A Precí explica curto; composição, conta e
+  // avisos ficam em "Ver detalhes" (fechado ao abrir de novo).
+  const [detalhes, setDetalhes] = useState(false);
+  useEffect(() => { if (!visible) setDetalhes(false); }, [visible]);
+  const fala = result ? falaSugestaoPreco(result) : null;
   return (
     <Modal
       visible={visible}
@@ -67,7 +75,9 @@ export default function SuggestPriceModal({
 
           {loading && (
             <View style={styles.loadingBox}>
-              <ActivityIndicator color={colors.primary} size="large" />
+              {/* Tour v5: espera mais longa = a Precí 'espera'. */}
+              <PreciReacao reacao="espera" tamanho={80} />
+              <ActivityIndicator color={colors.primary} size="small" />
               <Text style={styles.loadingText}>
                 Calculando sugestão...
               </Text>
@@ -91,7 +101,7 @@ export default function SuggestPriceModal({
 
           {!loading && !error && result && !isResultValid(result) && (
             <View style={styles.errorBox}>
-              <Icon name="alert-octagon" size={32} color={colors.error || '#c0392b'} />
+              <PreciReacao reacao="atencao" tamanho={80} />
               <Text style={styles.errorTitle}>Não foi possível calcular um preço válido</Text>
               <Text style={styles.errorText}>
                 Verifique se: o produto tem ingredientes ou receitas base, se imposto e taxas da venda, contas do mês e o seu lucro somam menos de 100% do preço, e se o Financeiro está completo.
@@ -121,21 +131,16 @@ export default function SuggestPriceModal({
                 )}
               </View>
 
-              <View style={styles.statsRow}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>Faixa</Text>
-                  <Text style={styles.statValue}>
-                    {formatBRL(result.faixa_recomendada?.min)} – {formatBRL(result.faixa_recomendada?.max)}
-                  </Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statLabel}>Margem</Text>
-                  <Text style={[styles.statValue, { color: marginColor(result.margem_resultante) }]}>
-                    {formatPercentBR((result.margem_resultante || 0) * 100, 1)}
-                  </Text>
-                </View>
-              </View>
+              {fala ? (
+                <PreciDica
+                  texto={fala.texto}
+                  reacao={fala.reacao}
+                  botao={{ texto: detalhes ? 'Esconder detalhes' : 'Ver detalhes', onPress: () => setDetalhes((v) => !v) }}
+                  style={{ marginBottom: spacing.md }}
+                />
+              ) : null}
 
+              {detalhes ? (<>
               {/* Breakdown da composição (P1) — só renderiza se houver pelo menos custo unitário */}
               {Number(result.custo_unitario) > 0 && (
                 <View style={styles.section}>
@@ -167,7 +172,7 @@ export default function SuggestPriceModal({
 
               {result.racional ? (
                 <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>Por que esse preço?</Text>
+                  <Text style={styles.sectionLabel}>A conta</Text>
                   <Text style={styles.racional}>{result.racional}</Text>
                 </View>
               ) : null}
@@ -183,6 +188,7 @@ export default function SuggestPriceModal({
                   ))}
                 </View>
               )}
+              </>) : null}
 
               <View style={styles.actionsRow}>
                 {/* Tour v5 (print 190): "Usar psicológico (R$ 1,99)" igual ao
@@ -211,10 +217,6 @@ export default function SuggestPriceModal({
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.footnote}>
-                Sugestão calculada a partir dos seus custos e despesas. Use como
-                referência — você decide o preço final.
-              </Text>
             </ScrollView>
           )}
         </View>
@@ -223,12 +225,6 @@ export default function SuggestPriceModal({
   );
 }
 
-function marginColor(m) {
-  const v = Number(m) || 0;
-  if (v >= 0.3) return colors.success;
-  if (v >= 0.15) return colors.warning;
-  return colors.error;
-}
 
 // P0: valida que a sugestão é numericamente útil (evita NaN/Infinity quando despesas+margem >= 100%
 // ou quando produto não tem custo). Sem isso o modal mostrava "R$ NaN" sem explicação.

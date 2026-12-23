@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import Icon from './Icon';
+import PreciDica from './preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -22,6 +23,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
  *  - onToggleFavorite?: () => void    — chamado quando o usuário tap na estrela (P3-H)
  *  - onEdit?: () => void              — abre formulário completo (CTA primária)
  *  - onClose: () => void
+ *  - preci?: { texto: string, reacao?: string } — fala da Precí sobre o item (Tour v5, 207)
  */
 export default function ItemPreviewModal({
   visible,
@@ -38,6 +40,7 @@ export default function ItemPreviewModal({
   // Sessão 28.9 — APP-05: ações secundárias (ex: "Mudar categoria") aparecem
   // como linha de chips clicáveis acima dos botões Fechar/Editar.
   extraActions,
+  preci,
 }) {
   const isFav = favorito === 1 || favorito === true;
   return (
@@ -73,6 +76,8 @@ export default function ItemPreviewModal({
               <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
+
+          {preci && preci.texto ? <PreciDica texto={preci.texto} reacao={preci.reacao || 'dica'} style={{ marginBottom: spacing.xs }} /> : null}
 
           {/* Fields */}
           <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ paddingVertical: spacing.xs }}>

@@ -14,6 +14,8 @@ import { composicaoSomando100 } from '../utils/relatorios';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { margemDoProduto } from '../utils/margemMeta';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import PreciDica from '../components/preci/PreciDica';
+import { falaFichas } from '../utils/preciGestao';
 import Loader from '../components/Loader';
 import { openPrintableHTML } from '../utils/openPrintableHTML';
 import usePlan from '../hooks/usePlan';
@@ -575,9 +577,11 @@ export default function ExportPDFScreen({ navigation }) {
 
       {/* Header info */}
       {/* Rodada 5 (H33): só uma frase (o título já está na barra). */}
-      <Text style={styles.infoDesc}>
-        Marque {activeTab === 'produtos' ? 'os produtos' : 'as receitas base'} e baixe um PDF com a ficha técnica de cada um.
-      </Text>
+      {/* Tour v5 (266): a explicação é a Precí falando (uma por tela). */}
+      {(() => {
+        const f = falaFichas({ aba: activeTab, vazio: !loading && currentItems.length === 0 });
+        return <PreciDica texto={f.texto} reacao={f.reacao} tamanho={isDesktop ? 64 : 56} style={{ marginBottom: spacing.sm }} />;
+      })()}
 
       {/* Tabs */}
       <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: spacing.sm }}>

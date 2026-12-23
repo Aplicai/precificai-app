@@ -10,6 +10,15 @@ import { buscarPlanosDaLoja, comprarNaLoja, restaurarCompras } from '../services
 import { fraseValorPorDia } from '../utils/lojaRegras';
 import { syncPlanFromServer, getSubscriptionInfo as getInfoAssinatura } from '../hooks/usePlan';
 import { abrirTermosCompletos, abrirPoliticaCompleta } from '../config/textosLegais';
+import PreciReacao from './preci/PreciReacao';
+import PreciBalao from './preci/PreciBalao';
+import { reacaoDe } from './preci/reacoes';
+
+/**
+ * Tour v5 (298): no Plano/Assinar a Precí (cofrinho) é quem explica por que
+ * assinar vale a pena. Preço, planos e compra não mudam; só o topo virou ela.
+ */
+const FALA_PLANO = 'Com a assinatura o app fica todo liberado e você nunca mais vende no prejuízo sem saber';
 
 /**
  * UpgradeModal — popup de upgrade reutilizável (Fase 0).
@@ -99,11 +108,9 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
         <Pressable style={styles.card} onPress={() => {}}>
           <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             <View style={styles.topoAmigavel}>
-              <View style={styles.iconeAmigavel}>
-                <Icon name="star" size={20} color={colors.primary} duotone={false} />
-              </View>
+              <PreciReacao reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
               <Text style={styles.titleAmigavel}>{title || `Isso faz parte da assinatura`}</Text>
-              <Text style={styles.messageAmigavel}>{message || mensagemRecursoSemVenda(planLabel)}</Text>
+              <PreciBalao texto={message || mensagemRecursoSemVenda(planLabel)} rabo="nenhum" compacto style={styles.balaoPlano} />
             </View>
             {benefits.length > 0 && (
               <ListaGanhos />
@@ -239,14 +246,10 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
             {/* Rodada 5 (H45): tela de assinatura amigável. Um plano só, o que a
                 pessoa ganha, preço por mês claro, 7 dias grátis, sem vermelho. */}
             <View style={styles.topoAmigavel}>
-              <View style={styles.iconeAmigavel}>
-                <Icon name="star" size={20} color={colors.primary} duotone={false} />
-              </View>
+              <PreciReacao reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
               <Text style={styles.titleAmigavel} numberOfLines={2}>{title || 'Precificaí Pro'}</Text>
               {!!fraseDia && <Text style={styles.fraseDia}>{fraseDia}</Text>}
-              <Text style={styles.messageAmigavel}>
-                {message || 'Nos 7 dias grátis você usa tudo à vontade. Depois, a assinatura mantém o app do jeito que você já conhece.'}
-              </Text>
+              <PreciBalao texto={message || FALA_PLANO} rabo="nenhum" compacto style={styles.balaoPlano} />
             </View>
 
             <ListaGanhos />
@@ -510,13 +513,9 @@ function UpgradeModalVenda({
           <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             {/* Rodada 5 (H45): mesmo topo amigável da versão da loja. */}
             <View style={styles.topoAmigavel}>
-              <View style={styles.iconeAmigavel}>
-                <Icon name="star" size={20} color={colors.primary} duotone={false} />
-              </View>
+              <PreciReacao reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
               <Text style={styles.titleAmigavel}>{title || 'Continue com tudo liberado'}</Text>
-              <Text style={styles.messageAmigavel}>
-                {message || 'Nos 7 dias grátis você usa tudo à vontade. Depois, a assinatura mantém o app do jeito que você já conhece.'}
-              </Text>
+              <PreciBalao texto={message || FALA_PLANO} rabo="nenhum" compacto style={styles.balaoPlano} />
             </View>
 
             {highlights && highlights.length > 0 ? (
@@ -601,6 +600,8 @@ function UpgradeModalVenda({
 const styles = StyleSheet.create({
   // Rodada 5 (H45): topo e lista de ganhos amigáveis, compactos.
   topoAmigavel: { alignItems: 'center', marginBottom: 4 },
+  preciPlano: { alignSelf: 'center', marginBottom: 2 },
+  balaoPlano: { alignSelf: 'stretch', marginTop: 8 },
   iconeAmigavel: {
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: colors.yellowPale,

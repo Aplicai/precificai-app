@@ -6,7 +6,7 @@ import { getDatabase } from '../database/database';
 import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import SearchBar from '../components/SearchBar';
-import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import {
   formatCurrency,
@@ -252,17 +252,6 @@ export default function ComparativoCanaisScreen() {
 
       <Card
         title="Comparativo Canal vs Delivery"
-        headerRight={
-          <InfoTooltip
-            title="Comparativo de canais"
-            text="Para cada produto/combo, veja a margem em Balcão e em cada plataforma de delivery ativa. O badge verde marca o canal de maior margem; o vermelho, o de menor."
-            examples={[
-              'Balcão: Lucro = Preço − Custo − Custos do mês − Gastos por venda',
-              'Delivery: Lucro = Preço − Custo − Custos do mês − Imposto − Taxas − Cupom − Frete',
-              'Custo no delivery = ingredientes + embalagem de delivery do produto.',
-            ]}
-          />
-        }
       >
         {!hasItems ? (
           <EmptyState
@@ -280,6 +269,11 @@ export default function ComparativoCanaisScreen() {
           />
         ) : (
           <>
+            {/* Tour v5: o "i" do cartão virou a Precí explicando. */}
+            <PreciDica
+              reacao="vendas"
+              texto={'Aqui você compara quanto sobra de cada venda no balcão e em cada app de entrega\nO selo verde mostra onde rende mais e o vermelho, onde rende menos'}
+            />
             <SearchBar
               value={searchText}
               onChangeText={setSearchText}

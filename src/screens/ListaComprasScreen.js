@@ -20,6 +20,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { formatQtdLista, contagemDaLista } from '../utils/listaComprasFormat';
 import { recuoFlutuante } from '../utils/recuoFlutuante';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 const CATEGORY_COLORS = [
   '#004d47', '#265bb0', '#e3b842', '#e3704d', '#6a4fb0',
@@ -75,6 +76,8 @@ export default function ListaComprasScreen({ navigation }) {
   // Auditoria Play 12/2026: o resultado de "Gerar lista" aparecia no fim da tela,
   // fora da vista. Depois de gerar, a rolagem desce até ele quando ele tiver layout.
   const scrollRef = useRef(null);
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb(scrollRef);
   const resultadoYRef = useRef(null);
   const rolarParaResultadoRef = useRef(false);
   const rolarAte = useCallback((y) => {
@@ -526,6 +529,7 @@ export default function ListaComprasScreen({ navigation }) {
         style={{ flex: 1 }}
         contentContainerStyle={[styles.content, { paddingBottom: isMobile ? 200 : 100 }]}
         keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
+        {...rolagem.props()}
       >
         <ProPreviewBanner
           feature="lista_compras"
@@ -745,6 +749,8 @@ export default function ListaComprasScreen({ navigation }) {
         )}
       </ScrollView>
       </TelaComTeclado>
+      {/* Acima do botão fixo "Gerar lista". */}
+      <BotoesRolagem rolagem={rolagem} baixo={bottomOffset + 80} />
 
       {/* Sticky bottom CTA — Gerar lista */}
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">

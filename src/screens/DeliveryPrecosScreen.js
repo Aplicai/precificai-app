@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
 import SearchBar from '../components/SearchBar';
-import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
 import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import InviabilidadeModal from '../components/InviabilidadeModal';
@@ -96,7 +96,16 @@ function roundUpTo50(value) {
   return Math.ceil(value * 2) / 2;
 }
 
+// Tour v5: o que a Precí explica no topo (uma linha por fala, até 96 caracteres).
+export const EDU_DELIVERY = [
+  'Aqui está quanto cobrar em cada app para ganhar o mesmo que no balcão',
+  'Já conto comissão, pagamento online, imposto, cupom, entrega e contas do mês',
+  'Ponha o seu preço na caixa do app e toque em Salvar, que sem preço eu uso o sugerido',
+];
+
 export default function DeliveryPrecosScreen() {
+  // Tour v5: "Ver detalhes" da Precí (antes: caixa cinza sempre aberta).
+  const [eduAberto, setEduAberto] = useState(false);
   const [plataformas, setPlataformas] = useState([]);
   const [produtos, setProdutos] = useState([]);
   const [combos, setCombos] = useState([]);
@@ -779,19 +788,15 @@ export default function DeliveryPrecosScreen() {
     <TelaComTeclado>
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
 
-      {/* D-25: cabeçalho educativo explicando como funciona o preço delivery */}
-      <View style={styles.eduCard}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-          <Icon name="info" size={14} color={colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.eduTitle}>Como o preço delivery é calculado</Text>
-        </View>
-        <Text style={styles.eduText}>
-          O preço sugerido é o mesmo da Visão geral: parte do <Text style={{ fontWeight: '700' }}>lucro líquido em R$</Text> que o produto rende hoje no balcão (preço − ingredientes − custos do mês e por venda) e soma o que muda no delivery: comissão da plataforma + taxa de pagamento online + impostos + cupons + frete subsidiado. Resultado: <Text style={{ fontWeight: '700' }}>o mesmo lucro líquido em R$</Text> do balcão, mesmo vendendo no iFood. Produto sem preço de balcão usa a margem % do Financeiro.
-        </Text>
-        <Text style={[styles.eduText, { marginTop: 6 }]}>
-          Você pode ajustar o preço manualmente na caixa de cada plataforma e clicar em <Text style={{ fontWeight: '700' }}>Salvar</Text> pra usar como preço oficial. Se deixar em branco, o sistema usa o sugerido.
-        </Text>
-      </View>
+      {/* Tour v5: a caixa cinza "Como o preço delivery é calculado" virou a
+          Precí falando. Uma Precí só: sem itens/plataforma o estado vazio já tem. */}
+      {hasItems && plataformas.length > 0 && (
+        <PreciDica
+          reacao={eduAberto ? 'ensina' : 'precos'}
+          texto={eduAberto ? EDU_DELIVERY.join('\n') : EDU_DELIVERY[0]}
+          botao={{ texto: eduAberto ? 'Entendi' : 'Ver detalhes', onPress: () => setEduAberto(!eduAberto) }}
+        />
+      )}
 
       {loadError && (
         <View
@@ -845,17 +850,6 @@ export default function DeliveryPrecosScreen() {
 
       <Card
         title="Precificação Delivery"
-        headerRight={
-          <InfoTooltip
-            title="Preços de delivery"
-            text="Para cada produto ou combo, veja o preço sugerido em cada plataforma ativa. Clique na categoria para expandir, depois no item para ver os detalhes por plataforma."
-            examples={[
-              'Sugerido = (lucro da venda direta + (custo + embalagem de entrega) × (1 + perdas) + contas do mês em R$ da venda direta + cupom, entrega e mensalidade por unidade) ÷ (1 − comissão − pagamento online − outras taxas − imposto)',
-              'Lucro = preço − (custo + embalagem de entrega) × (1 + perdas) − contas do mês em R$ − imposto − taxas − cupom, entrega e mensalidade por unidade',
-              'Verde = lucro positivo / Vermelho = prejuízo',
-            ]}
-          />
-        }
       >
         {!hasItems ? (
           <EmptyState
@@ -1347,17 +1341,6 @@ const styles = StyleSheet.create({
   },
   deliveryInput: { marginBottom: 0 },
   deliveryInputField: { paddingVertical: spacing.xs, fontSize: fonts.small },
-  // D-25 — cabeçalho educativo no topo da tela
-  eduCard: {
-    backgroundColor: colors.primary + '0A',
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
-  },
-  eduTitle: { fontSize: 13, fontFamily: fontFamily.bold, color: colors.text },
-  eduText: { fontSize: 12, color: colors.textSecondary, lineHeight: 17 },
   lucroValue: {
     fontSize: fonts.small,
     fontFamily: fontFamily.bold,

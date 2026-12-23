@@ -14,10 +14,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, Modal, StyleSheet,
-  ActivityIndicator, Platform,
+  ActivityIndicator, Platform, Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
+import PreciDica from '../components/preci/PreciDica';
+import { falaImportarNota } from '../components/preci/formularios';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import { formatCurrency, normalizeSearch, parseDecimalBR } from '../utils/calculations';
@@ -398,8 +400,26 @@ export default function ImportarNotaScreen({ navigation }) {
         <ScrollView contentContainerStyle={styles.conteudo}>
           <View style={styles.coluna}>
             <Text style={styles.h1}>Suba sua nota de compra</Text>
-            <Text style={styles.texto}>O app lê os itens e atualiza o preço dos seus ingredientes e embalagens. Você confere tudo antes de salvar.</Text>
-            {erro ? <Text style={styles.erro} accessibilityLiveRegion="polite">{erro}</Text> : null}
+            {/* Tour v5 (124): a Precí explica e, na câmera negada / nota ilegível,
+                diz o que fazer (com atalho para as configurações). Erro técnico
+                (rede, sessão) continua só no texto vermelho, sem ela. */}
+            {(() => {
+              const codigo = erro ? Object.keys(MSG_ERRO).find((k) => MSG_ERRO[k] === erro) : null;
+              const f = falaImportarNota(codigo);
+              return (
+                <>
+                  <PreciDica
+                    texto={f.texto}
+                    reacao={f.reacao}
+                    botao={codigo === 'permissao' && Platform.OS !== 'web'
+                      ? { texto: 'Abrir configurações', onPress: () => { Linking.openSettings().catch(() => {}); } }
+                      : undefined}
+                    style={{ marginBottom: spacing.sm }}
+                  />
+                  {erro && !f.erroComPreci ? <Text style={styles.erro} accessibilityLiveRegion="polite">{erro}</Text> : null}
+                </>
+              );
+            })()}
             {!base.carregando && !base.ok ? (
               <TouchableOpacity onPress={carregarBase} style={styles.link} accessibilityRole="button">
                 <Text style={styles.linkTexto}>Tentar de novo</Text>

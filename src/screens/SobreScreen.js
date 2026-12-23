@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import appJson from '../../app.json';
 import { vendePeloSite } from '../utils/vendaNoApp';
+import PreciDica from '../components/preci/PreciDica';
 
 // Mesma fonte do rodapé de Configurações (app.json). Antes o fallback era '2.0.0'.
 const VERSION = Constants?.expoConfig?.version || Constants?.manifest?.version || appJson?.expo?.version || '';
@@ -46,6 +47,12 @@ export default function SobreScreen() {
           <Text style={styles.errorBannerText}>{linkError}</Text>
         </View>
       )}
+      {/* Tour v5 (300): a Precí emocionada abre o Sobre (uma só nesta tela). */}
+      <PreciDica
+        reacao="sobre"
+        texto="Fico toda boba de ter você aqui, o Precificaí nasceu pra quem vende comida ganhar de verdade"
+        style={{ marginBottom: spacing.sm }}
+      />
       {/* Rodada 6 (H39/H40): duas caixinhas curtas. Sem caixa verde-escura,
           sem lista de funções e sem frase de marketing. */}
       <View style={styles.card}>

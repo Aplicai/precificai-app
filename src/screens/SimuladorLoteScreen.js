@@ -32,11 +32,16 @@ import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
-import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
+import EmptyState from '../components/EmptyState';
 import TecladoNoModal from '../components/TecladoNoModal';
 
-const TOOLTIP_PRECO_TITULO = 'Como o preço sugerido é calculado';
-const TOOLTIP_PRECO_TEXTO = 'Preço sugerido para cada produto em cada plataforma.\n\nA conta junta o custo dos ingredientes e da embalagem, o seu lucro, os custos fixos, o imposto, a comissão da plataforma e a taxa do pagamento online.';
+// Tour v5 (280): a Precí ensinando a Visão geral (antes: "?" + legenda cinza).
+export const VISAO_GERAL_FALA = 'Aqui você vê quanto cobrar em cada app para ganhar o mesmo que no balcão';
+export const VISAO_GERAL_DETALHES = [
+  'Já conto comissão, pagamento online, imposto, contas do mês e embalagem de entrega',
+  'Toque no produto para pôr quanto você cobra lá e ver a conta inteira',
+];
 
 // Audit 09/09: a coluna "MÍNIMO" (antes "SUGERIDO (financeiro)") é o menor
 // preço que ainda entrega a margem do Financeiro. Quando fica ABAIXO do
@@ -59,7 +64,7 @@ const PLATAFORMA_EXEMPLO = Object.freeze({
 
 // Rodada 5 (H38): `embutido` = dentro da aba Visão geral do Delivery, que já
 // tem margem e título; aqui não repete nenhum dos dois.
-export default function SimuladorLoteScreen({ embutido = false } = {}) {
+export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlataformas = null } = {}) {
   const navigation = useNavigation();
   // Planos: a tabela inteira aparece pra quem está no Grátis (com os próprios
   // produtos). Só a ação — editar/salvar o preço por plataforma — é Pro.
@@ -100,7 +105,7 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
   const [popupSimulacao, setPopupSimulacao] = useState(null); // { produtoId, plataformaId }
   // Sessão 28.23: preços cadastrados pelo user em produto_preco_delivery
   const [precosCadastrados, setPrecosCadastrados] = useState({}); // { `prodId-platId`: preco }
-  // Audit 09/09: legenda ("Como ler esta tabela") fechada por padrão, persistida.
+  // Audit 09/09 / Tour v5: "Ver detalhes" da Precí, fechado por padrão, persistido.
   const [legendaAberta, setLegendaAberta] = usePersistedState('delivery.legendaAberta', false);
 
   useFocusEffect(useCallback(() => { carregar(); }, []));
@@ -305,11 +310,8 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
   if (produtos.length === 0) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: spacing.lg }]}>
-        <Icon name="package" size={48} color={colors.disabled} />
-        <Text style={styles.emptyTitle}>Nenhum produto cadastrado</Text>
-        <Text style={styles.emptyDesc}>
-          Cadastre um produto primeiro para ver quanto cobrar no delivery.
-        </Text>
+        <EmptyState icon="package" title="Nenhum produto cadastrado" comPreci="delivery_precos"
+          description="Cadastre um produto primeiro para ver quanto cobrar no delivery." />
       </View>
     );
   }
@@ -317,18 +319,17 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
   if (plataformas.length === 0) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: spacing.lg }]}>
-        <Icon name="smartphone" size={48} color={colors.disabled} />
-        <Text style={styles.emptyTitle}>Nenhuma plataforma ativa</Text>
-        <Text style={styles.emptyDesc}>
-          Adicione o iFood ou outra plataforma na aba Plataformas para ver os preços aqui.
-        </Text>
-        <TouchableOpacity
-          style={styles.btnPrimary}
-          onPress={() => navigation.navigate('DeliveryPlataformas')}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.btnPrimaryText}>Configurar plataformas</Text>
-        </TouchableOpacity>
+        {/* Tour v5: dentro do Delivery o botão troca para a aba Plataformas
+            (antes abria a tela antiga de Plataformas, fora do Delivery). */}
+        <EmptyState
+          icon="smartphone"
+          title="Nenhuma plataforma ativa"
+          comPreci="plataformas"
+          description="Adicione o iFood ou outra plataforma na aba Plataformas para ver os preços aqui."
+          ctaLabel="Configurar plataformas"
+          ctaIcon="smartphone"
+          onPress={() => (aoConfigurarPlataformas ? aoConfigurarPlataformas() : navigation.navigate('DeliveryPlataformas'))}
+        />
       </View>
     );
   }
@@ -336,59 +337,26 @@ export default function SimuladorLoteScreen({ embutido = false } = {}) {
   return (
     <View style={styles.container}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, embutido && styles.contentEmbutido]}>
-        {/* Sessão 28.50: título limpo. "Simulador em lote" removido (era ruído).
-            Subtítulo com fórmula virou tooltip ao lado do título. Tour 7: na aba
-            do Delivery (embutido) não há título — o "?" ficava solto no topo e
-            agora vai ao lado do "Como funciona". */}
         {!embutido && (
           <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.title}>Visão geral</Text>
-              {/* Auditoria Play 12/2026: o `title` (hover) só existia no navegador do
-                  computador; no celular não explicava nada. */}
-              <InfoTooltip title={TOOLTIP_PRECO_TITULO} text={TOOLTIP_PRECO_TEXTO} />
-            </View>
+            <Text style={styles.title}>Visão geral</Text>
           </View>
         )}
 
-        {/* Auditoria 12/2026: comissão em branco (Keeta, plataforma nova) → "—" na tabela. */}
-        {plataformas.some(comissaoPendente) && (
-          <Text style={{ fontSize: 12, lineHeight: 17, color: colors.warningDark, fontFamily: fontFamily.medium, marginBottom: 6 }}>
-            Falta a comissão na aba Plataformas para ver os preços: {plataformas.filter(comissaoPendente).map((p) => p.plataforma).join(', ')}.
-          </Text>
-        )}
-
-        {/* Audit 09/09: os dois blocos explicativos (aviso amarelo "Estratégia"
-            + "O que cada coluna significa") viraram UM toggle "Como ler esta
-            tabela", fechado por padrão e persistido (delivery.legendaAberta). */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          <TouchableOpacity
-            onPress={() => setLegendaAberta(!legendaAberta)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: !!legendaAberta }}
-            accessibilityLabel="Como ler esta tabela"
-            style={styles.legendToggle}
-          >
-            <Icon name={legendaAberta ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
-            <Text style={styles.legendToggleText}>Como funciona</Text>
-          </TouchableOpacity>
-          {embutido && (
-            <View style={{ marginBottom: spacing.sm }}>
-              <InfoTooltip title={TOOLTIP_PRECO_TITULO} text={TOOLTIP_PRECO_TEXTO} />
-            </View>
-          )}
-        </View>
-
-        {legendaAberta && (
-          <View style={styles.legend}>
-            <Text style={styles.legendText}>
-              O preço "para ganhar o mesmo" é quanto cobrar no app para você ganhar, em cada venda, o mesmo lucro que tem no balcão, já pagando a comissão dele e a embalagem de entrega.
-            </Text>
-            <Text style={[styles.legendText, { marginTop: 6 }]}>
-              Toque no produto para colocar o preço que você cobra lá e ver a conta inteira.
-            </Text>
-          </View>
+        {/* Tour v5 (280): a Precí ensina a ler a Visão geral (saíram o
+            "Como funciona", a legenda cinza e o "?"). Uma Precí só: com
+            comissão em branco (Keeta, plataforma nova), ela avisa isso. */}
+        {plataformas.some(comissaoPendente) ? (
+          <PreciDica
+            reacao="validacao"
+            texto={`Falta a comissão de ${plataformas.filter(comissaoPendente).map((p) => p.plataforma).join(', ')} na aba Plataformas para eu calcular o preço lá`}
+          />
+        ) : (
+          <PreciDica
+            reacao={legendaAberta ? 'ensina' : 'precos'}
+            texto={legendaAberta ? [VISAO_GERAL_FALA, ...VISAO_GERAL_DETALHES].join('\n') : VISAO_GERAL_FALA}
+            botao={{ texto: legendaAberta ? 'Entendi' : 'Ver detalhes', onPress: () => setLegendaAberta(!legendaAberta) }}
+          />
         )}
 
         {/* Sessão 28.23: layout MOBILE-FIRST — cards verticais por produto */}
@@ -723,34 +691,4 @@ const styles = StyleSheet.create({
   produtoNome: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
   cellValueDim: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular },
   cellValuePrimary: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
-  legend: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: borderRadius.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
-  },
-  legendTitle: { fontSize: fonts.small, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 8 },
-  // Audit 09/09: toggle compacto que abre/fecha a legenda.
-  legendToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 4, marginBottom: spacing.sm, minHeight: 32 },
-  legendToggleText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
-  // Sessão 28.47 — legenda com card por linha pra que cada bloco se adapte à
-  // largura do user. Antes: minWidth fixo (200) + gap horizontal forçava
-  // overflow em telas estreitas, quebrando o texto de "MESMO LUCRO".
-  // Agora cada legendRow ocupa toda a largura disponível.
-  legendGrid: { flexDirection: 'column', gap: 8 },
-  legendRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  legendText: { fontSize: fonts.small, color: colors.textSecondary, flex: 1, flexShrink: 1, lineHeight: 18 },
-  // Sessão 28.16: indicador colorido pra legenda das 2 colunas (mantém vs financeiro)
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  emptyTitle: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text, marginTop: spacing.md, textAlign: 'center' },
-  emptyDesc: { fontSize: fonts.small, color: colors.textSecondary, marginTop: spacing.sm, textAlign: 'center', lineHeight: 18, maxWidth: 320 },
-  btnPrimary: {
-    backgroundColor: colors.primary,
-    paddingVertical: 14, paddingHorizontal: spacing.lg,
-    borderRadius: borderRadius.md, marginTop: spacing.md,
-    minHeight: 48, alignItems: 'center', justifyContent: 'center',
-  },
-  btnPrimaryText: { color: '#fff', fontFamily: fontFamily.bold, fontSize: fonts.regular },
 });

@@ -28,3 +28,14 @@ test('prejuízo é dito com clareza; sem produto não inventa detalhe', () => {
   assert.equal(textosComemoracaoProduto({ numero: 2 }).detalhe, '');
   assert.equal(textosComemoracaoProduto({ numero: 5 }).progresso, 3);
 });
+
+test('Tour v5 (198): a Precí felicita numa frase só e o rótulo não grita', async () => {
+  const { textosComemoracaoProduto: tx } = await import('../src/utils/comemoracaoProduto.js');
+  for (const n of [1, 2, 3]) {
+    const t = tx({ numero: n });
+    assert.ok(t.fala && t.fala.length <= 96, t.fala);
+    assert.doesNotMatch(t.fala, /[.!?]\s+\S|margem|[—–]/i, t.fala);
+    assert.notEqual(t.rotuloProgresso, t.rotuloProgresso.toUpperCase());
+  }
+  assert.match(tx({ numero: 3 }).fala, /tabela/);
+});

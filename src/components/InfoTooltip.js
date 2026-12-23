@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, Pressable } from 'react-native';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import Icon from './Icon';
+import PreciReacao from './preci/PreciReacao';
+import { reacaoDe } from './preci/reacoes';
 
-export default function InfoTooltip({ title, text, examples }) {
+// Tour v5 (132, regra 1 do Erick): toda ajuda fala pela Precí. A folha do "?"
+// mostra a Precí (estudiosa, ou a `reacao` passada) explicando.
+export default function InfoTooltip({ title, text, examples, reacao = 'estudiosa' }) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -29,6 +33,7 @@ export default function InfoTooltip({ title, text, examples }) {
       >
         <Pressable style={styles.overlay} onPress={() => setVisible(false)}>
           <Pressable style={styles.balloon} onPress={() => {}}>
+            <PreciReacao reacao={reacaoDe(reacao)} tamanho={72} style={styles.preci} />
             <View style={styles.header}>
               <Text style={styles.title}>{title}</Text>
               <TouchableOpacity
@@ -63,6 +68,7 @@ export default function InfoTooltip({ title, text, examples }) {
 }
 
 const styles = StyleSheet.create({
+  preci: { alignSelf: 'center', marginBottom: spacing.xs },
   iconBtn: {
     marginLeft: 6,
     justifyContent: 'center',

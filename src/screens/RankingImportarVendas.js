@@ -14,6 +14,8 @@ import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/
 import { colors, fontFamily, compact } from '../utils/theme';
 import { normalizeSearch, formatNumberBR } from '../utils/calculations';
 import { casarVendas, quantidadesParaPreencher, quantidadeBR } from '../utils/vendasImportar';
+import PreciDica from '../components/preci/PreciDica';
+import { falaImportarRevisao, FALA_IMPORTAR_ESCOLHER, FALA_IMPORTAR_LENDO } from '../utils/rankingPreci';
 import { escolherArquivoVendas, tirarFotoVendas, lerVendas, mensagemErroVendas } from '../services/vendasImportarService';
 
 function fmtQtd(q) {
@@ -71,7 +73,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
 
   function renderEscolher() {
     const opcoes = [
-      { chave: 'arquivo', icone: 'file-text', titulo: 'Planilha ou PDF do sistema', sub: 'CSV, Excel (.xlsx) ou PDF com o relatório de vendas', acao: () => ler(escolherArquivoVendas) },
+      { chave: 'arquivo', icone: 'file-text', titulo: 'PDF ou Excel do seu sistema', sub: 'Relatório de vendas em PDF, Excel (.xlsx) ou CSV', acao: () => ler(escolherArquivoVendas) },
       { chave: 'camera', icone: 'camera', titulo: 'Foto das anotações', sub: 'Do caderno, do bloquinho ou da tela do sistema', acao: () => ler(() => tirarFotoVendas('camera')) },
     ];
     if (Platform.OS !== 'web') {
@@ -79,9 +81,8 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
     }
     return (
       <View>
-        <Text style={styles.intro}>
-          Mande o relatório do mês e a gente preenche as quantidades de cada produto para você conferir antes de salvar.
-        </Text>
+        {/* Tour v5: a explicação é a Precí falando (uma por janela). */}
+        <PreciDica texto={FALA_IMPORTAR_ESCOLHER.texto} reacao={FALA_IMPORTAR_ESCOLHER.reacao} style={styles.preci} />
         {opcoes.map((o) => (
           <TouchableOpacity key={o.chave} style={styles.opcao} onPress={o.acao} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={o.titulo}>
             <Icon name={o.icone} size={20} color={colors.primary} />
@@ -138,12 +139,10 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
         </View>
       );
     }
+    const fala = falaImportarRevisao(revisao.length, semDestino);
     return (
       <View>
-        <Text style={styles.intro}>
-          {`Achei ${revisao.length} ${revisao.length === 1 ? 'produto' : 'produtos'}${pelaIA ? ' na leitura da IA' : ' na planilha'}. Confira a quantidade e para onde cada um vai.`}
-          {semDestino > 0 ? ` ${semDestino} sem produto correspondente ficam de fora, a não ser que você escolha um.` : ''}
-        </Text>
+        <PreciDica texto={fala.texto} reacao={fala.reacao} style={styles.preci} />
         {revisao.map((l) => (
           <View key={l.id} style={[styles.linha, !l.usar && { opacity: 0.55 }]}>
             <TouchableOpacity
@@ -207,8 +206,8 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
               {etapa === 'escolher' && renderEscolher()}
               {etapa === 'lendo' && (
                 <View style={styles.lendo}>
+                  <PreciDica texto={FALA_IMPORTAR_LENDO.texto} reacao={FALA_IMPORTAR_LENDO.reacao} style={styles.preci} />
                   <ActivityIndicator color={colors.primary} />
-                  <Text style={styles.lendoTexto}>Lendo suas vendas, isso leva uns 15 segundos…</Text>
                 </View>
               )}
               {etapa === 'revisar' && renderRevisar()}
@@ -267,7 +266,8 @@ const styles = StyleSheet.create({
   erroCaixa: { backgroundColor: colors.coral + '1A', borderRadius: compact.radius, padding: 12, marginTop: 4, marginBottom: 8 },
   erroTexto: { fontSize: 13, lineHeight: 18, color: colors.text, fontFamily: fontFamily.regular },
   nota: { fontSize: 12, lineHeight: 17, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 4 },
-  lendo: { alignItems: 'center', paddingVertical: 32, gap: 10 },
+  lendo: { paddingVertical: 16, gap: 10 },
+  preci: { marginTop: 0, marginBottom: 10 },
   lendoTexto: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center' },
   linha: {
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 4,

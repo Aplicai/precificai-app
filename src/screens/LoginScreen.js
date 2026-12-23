@@ -10,6 +10,8 @@ import useRateLimit from '../hooks/useRateLimit';
 import { mapAuthError, mapGoogleAuthError, classifyAuthError, AUTH_ERROR_KIND } from '../utils/authErrors';
 import { parseRateLimitSeconds } from '../utils/parseRateLimit';
 import { ehCelular } from '../utils/sessaoTimeout';
+import PreciReacao from '../components/preci/PreciReacao';
+import { reacaoDe } from '../components/preci/reacoes';
 
 // Validação simples: nome@dominio.tld (subset de RFC 5322 suficiente para UX antes do backend).
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -167,8 +169,12 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <AuthTela rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.navigate('Register')} />}>
-        <View style={authStyles.card}>
-          <Text style={authStyles.titulo}>Que bom te ver!</Text>
+        {/* Tour v5 (#001): quadro mais enxuto e a Precí acenando ao lado do título. */}
+        <View style={[authStyles.card, styles.cardEnxuto]}>
+          <View style={styles.tituloLinha}>
+            <PreciReacao reacao={reacaoDe('login')} tamanho={52} />
+            <Text style={[authStyles.titulo, styles.tituloEnxuto]}>Que bom te ver!</Text>
+          </View>
 
           {error ? (
             <View style={styles.errorBox}>
@@ -233,9 +239,9 @@ export default function LoginScreen({ navigation }) {
             <View style={styles.dividerLine} />
           </View>
 
-          <Text style={authStyles.label}>E-mail</Text>
+          <Text style={[authStyles.label, styles.labelEnxuto]}>E-mail</Text>
           <TextInput
-            style={[styles.input, { minHeight: ALTURA_CAMPO, paddingVertical: 10 }]}
+            style={[styles.input, { minHeight: ALTURA_CAMPO, paddingVertical: 9, fontSize: 14 }]}
             value={email}
             onChangeText={onChangeEmail}
             placeholder="seu@email.com"
@@ -249,11 +255,11 @@ export default function LoginScreen({ navigation }) {
             placeholderTextColor={colors.placeholder}
           />
 
-          <Text style={authStyles.label}>Senha</Text>
+          <Text style={[authStyles.label, styles.labelEnxuto]}>Senha</Text>
           <View style={[styles.passwordContainer, { minHeight: ALTURA_CAMPO }]}>
             <TextInput
               ref={passwordRef}
-              style={[styles.passwordInput, { paddingVertical: 10 }]}
+              style={[styles.passwordInput, { paddingVertical: 9, fontSize: 14 }]}
               value={password}
               onChangeText={onChangePassword}
               placeholder="Sua senha"
@@ -295,7 +301,7 @@ export default function LoginScreen({ navigation }) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.primaryBtn, { minHeight: buttonHeight, paddingVertical: isCompact ? spacing.sm : spacing.md }, btnDisabled && styles.primaryBtnDisabled]}
+            style={[styles.primaryBtn, { minHeight: Math.min(buttonHeight || 44, 46), paddingVertical: isCompact ? spacing.sm : 10 }, btnDisabled && styles.primaryBtnDisabled]}
             onPress={handleLogin}
             disabled={btnDisabled}
             activeOpacity={0.7}
@@ -328,6 +334,11 @@ export default function LoginScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.primary, alignItems: 'center' },
+  // Tour v5 (#001): elementos um pouco menores (o quadro inteiro sobe).
+  cardEnxuto: { paddingTop: 16, paddingBottom: 18 },
+  tituloLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tituloEnxuto: { fontSize: 20, lineHeight: 26 },
+  labelEnxuto: { fontSize: 13, marginTop: 12, marginBottom: 6 },
   inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: 32, maxWidth: 420, width: '100%', alignSelf: 'center' },
   logoArea: { alignItems: 'center', marginBottom: 28 },
   logo: { width: 160, height: 36, marginBottom: 8 },
@@ -357,7 +368,7 @@ const styles = StyleSheet.create({
   // que esquecem a senha e não conseguem encontrar o link.
   // Sessão 28 — paddingVertical 4→12 (touch target 44pt ao invés de 21pt)
   // Sessão 28.9 — APP-02: link aumentado (era 13pt, ficou pequeno demais segundo feedback de teste)
-  forgotBtn: { alignSelf: 'flex-end', marginTop: 4, marginBottom: 12, paddingVertical: 12, paddingLeft: 10, minHeight: 44, justifyContent: 'center' },
+  forgotBtn: { alignSelf: 'flex-end', marginTop: 0, marginBottom: 6, paddingVertical: 10, paddingLeft: 10, minHeight: 44, justifyContent: 'center' },
   // M-2: linha de "Lembrar de mim" — checkbox + texto principal + hint secundário
   rememberRow: {
     flexDirection: 'row',
@@ -383,7 +394,7 @@ const styles = StyleSheet.create({
     fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 1,
   },
   forgotText: {
-    fontSize: 14, color: colors.primary, fontFamily: fontFamily.semiBold,
+    fontSize: 13, color: colors.primary, fontFamily: fontFamily.semiBold,
     fontWeight: '700', textDecorationLine: 'underline',
   },
   primaryBtn: {
@@ -392,7 +403,7 @@ const styles = StyleSheet.create({
   },
   // Audit P1: feedback visual de bot\u00e3o desabilitado durante rate-limit/loading
   primaryBtnDisabled: { opacity: 0.5 },
-  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600', fontFamily: fontFamily.semiBold },
+  primaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '600', fontFamily: fontFamily.semiBold },
   // Texto do countdown durante rate-limit do backend (live region p/ a11y).
   retryHint: {
     fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.medium,
@@ -431,13 +442,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    minHeight: 52,
-    marginTop: 24,
+    minHeight: 44,
+    marginTop: 14,
   },
   googleBtnDisabled: { opacity: 0.5 },
   googleBtnText: {
     color: '#3c4043',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '500',
     fontFamily: fontFamily.medium,
   },
@@ -445,8 +456,8 @@ const styles = StyleSheet.create({
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 4,
+    marginTop: 12,
+    marginBottom: 0,
   },
   dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
   dividerText: {

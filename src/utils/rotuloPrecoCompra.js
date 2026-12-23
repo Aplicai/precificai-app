@@ -52,9 +52,9 @@ export function rotuloDoPreco(item) {
  * zera o custo de todas as receitas que usam o item.
  */
 export function erroDoNovoPreco(valor, aba) {
-  if (!Number.isFinite(valor) || valor < 0) return 'Digite um valor válido (use vírgula para os centavos).';
+  if (!Number.isFinite(valor) || valor < 0) return 'Esse valor eu não entendi, digite só o número com vírgula nos centavos, tipo 4,99';
   if ((aba === 'insumos' || aba === 'embalagens') && valor <= 0) {
-    return 'O preço precisa ser maior que zero. Com preço zero, o custo das suas receitas ficaria errado.';
+    return 'O preço precisa ser maior que zero, senão o custo das suas receitas fica errado';
   }
   return null;
 }

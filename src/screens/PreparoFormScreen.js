@@ -9,7 +9,10 @@ import InputField from '../components/InputField';
 import Card from '../components/Card';
 import PickerSelect from '../components/PickerSelect';
 import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
+import { falaFormReceitaBase } from '../components/preci/formularios';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import PreciReacao from '../components/preci/PreciReacao';
 import SaveStatus from '../components/SaveStatus';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
@@ -438,7 +441,6 @@ export default function PreparoFormScreen({ route, navigation }) {
     if (!Number.isFinite(qtd) || qtd <= 0) {
       // mantém modal aberto para o usuário corrigir
       try { showToast('Informe uma quantidade válida (maior que zero)', 'alert-circle', 3500); } catch (_) {}
-      try { Alert.alert('Quantidade', 'Informe uma quantidade válida (maior que zero).'); } catch (_) {}
       return;
     }
     // APP-06: modo edição — atualiza o ingrediente existente em vez de adicionar
@@ -493,7 +495,6 @@ export default function PreparoFormScreen({ route, navigation }) {
   function adicionarIngrediente() {
     if (!novoIng.materia_prima_id) {
       try { showToast('Escolha um ingrediente antes de adicionar', 'alert-circle', 3000); } catch (_) {}
-      try { Alert.alert('Selecione', 'Escolha um ingrediente antes de adicionar.'); } catch (_) {}
       return;
     }
     openQuantityPrompt(novoIng.materia_prima_id);
@@ -730,7 +731,7 @@ export default function PreparoFormScreen({ route, navigation }) {
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       try { showToast('Preencha os campos em vermelho antes de salvar', 'alert-circle', 3500); } catch (_) {}
-      try { Alert.alert('Campos obrigatórios', 'Preencha todos os campos obrigatórios antes de salvar.'); } catch (_) {}
+      // Tour v5 (127): o aviso agora é a Precí no topo do formulário (sem Alert).
       return;
     }
     setErrors({});
@@ -849,6 +850,13 @@ export default function PreparoFormScreen({ route, navigation }) {
         />
         <SomenteLeituraFaixa />
 
+        {/* Tour v5 (126, 127): a Precí explica o que é uma receita base e,
+            se faltar campo, vira o aviso de validação. Uma Precí por tela. */}
+        {(() => {
+          const f = falaFormReceitaBase({ editando: !!editId, erros: errors });
+          return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+        })()}
+
         {/* Bloco 1 — Dados do Preparo */}
         <Card title="Dados da receita base">
           <InputField
@@ -871,11 +879,12 @@ export default function PreparoFormScreen({ route, navigation }) {
                 error={errors.rendimento_total}
                 rightLabel={
                   <InfoTooltip
+                    reacao="balanca"
                     title="Rendimento Total"
                     text="Quanto a receita base dá depois de pronta, que é o que você usa nos produtos; uma massa de brigadeiro que rende 450 g, por exemplo."
                     examples={[
                       'Calda de chocolate: 500g após pronta',
-                      'Massa de bolo: 1200g de massa crua',
+                      'Massa de bolo: 1200 g de massa pronta para assar',
                       'Cebola caramelizada: 300g após redução',
                     ]}
                   />
@@ -968,12 +977,9 @@ export default function PreparoFormScreen({ route, navigation }) {
           {/* Lista unificada — insumos + preparos (sessão 28.37) */}
           {(ingredientes.length > 0 || subpreparos.length > 0) && (
             <View style={styles.ingListContainer}>
-              <View style={styles.ingListHeader}>
-                <Text style={[styles.ingHeaderText, { flex: 2 }]}>Item</Text>
-                <Text style={[styles.ingHeaderText, { flex: 1, textAlign: 'center' }]}>Qtd.</Text>
-                <Text style={[styles.ingHeaderText, { flex: 1, textAlign: 'center' }]}>Un.</Text>
-                <Text style={[styles.ingHeaderText, { flex: 1.2, textAlign: 'right', paddingRight: 28 }]}>Custo</Text>
-              </View>
+              {/* Tour v5 (172): a tabela era "busy" (cabeçalho escuro, zebra, 4
+                  colunas). Agora cada linha é o nome com "300 g" embaixo e o
+                  custo à direita; toque na linha para mudar a quantidade. */}
 
               {ingredientes.map((ing, idx) => {
                 const mp = materiasPrimas.find(m => m.id === ing.materia_prima_id);
@@ -983,23 +989,19 @@ export default function PreparoFormScreen({ route, navigation }) {
                 return (
                   <TouchableOpacity
                     key={`ing-${idx}`}
-                    style={[styles.ingRow, idx % 2 === 0 && styles.ingRowEven]}
+                    style={styles.ingRow}
                     onPress={() => editarIngrediente(idx)}
                     activeOpacity={0.6}
                     accessibilityRole="button"
                     accessibilityLabel={`Editar ${formatIngLabel(ing) || formatInsumoLabel(mp)}, ${ing.quantidade_utilizada} ${unidade}`}
                   >
-                    <View style={{ flex: 2 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.ingCell} numberOfLines={1}>{ing.mp_nome || mp?.nome || ''}</Text>
-                      {(ing.mp_marca || mp?.marca) ? (
-                        <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: 'italic' }} numberOfLines={1}>
-                          {ing.mp_marca || mp?.marca}
-                        </Text>
-                      ) : null}
+                      <Text style={styles.ingSub} numberOfLines={1}>
+                        {formatarNumeroCampo(ing.quantidade_utilizada)} {unidade}{(ing.mp_marca || mp?.marca) ? ` · ${ing.mp_marca || mp?.marca}` : ''}
+                      </Text>
                     </View>
-                    <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{formatarNumeroCampo(ing.quantidade_utilizada)}</Text>
-                    <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{unidade}</Text>
-                    <Text style={[styles.ingCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(custo)}</Text>
+                    <Text style={styles.ingCellCusto}>{formatCurrency(custo)}</Text>
                     <TouchableOpacity onPress={(e) => { e.stopPropagation && e.stopPropagation(); removerIngrediente(idx); }} style={styles.ingRemoveBtn} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || mp?.nome || 'ingrediente'} da receita`}>
                       <Icon name="x" size={14} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
@@ -1016,8 +1018,8 @@ export default function PreparoFormScreen({ route, navigation }) {
                 const custo = calcCustoPreparo(custoKg, sp.quantidade_utilizada, unidade);
                 const rowIdx = ingredientes.length + idx;
                 return (
-                  <View key={`sub-${sp.sub_preparo_id}`} style={[styles.ingRow, rowIdx % 2 === 0 && styles.ingRowEven]}>
-                    <View style={{ flex: 2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View key={`sub-${sp.sub_preparo_id}`} style={styles.ingRow}>
+                    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Icon name="layers" size={11} color={colors.textSecondary} />
                       <Text style={[styles.ingCell, { flex: 1 }]} numberOfLines={1}>{live?.nome || sp.sub_nome}</Text>
                     </View>
@@ -1031,8 +1033,8 @@ export default function PreparoFormScreen({ route, navigation }) {
                       placeholder="0"
                       accessibilityLabel={`Quantidade de ${live?.nome || sp.sub_nome || 'receita base'}`}
                     />
-                    <Text style={[styles.ingCell, { flex: 1, textAlign: 'center' }]}>{unidade}</Text>
-                    <Text style={[styles.ingCellCusto, { flex: 1.2, textAlign: 'right' }]}>{formatCurrency(safeCusto(custo))}</Text>
+                    <Text style={[styles.ingSub, { marginHorizontal: 6 }]}>{unidade}</Text>
+                    <Text style={styles.ingCellCusto}>{formatCurrency(safeCusto(custo))}</Text>
                     <TouchableOpacity
                       onPress={() => removerItemReceita('sub', idx, live?.nome || sp.sub_nome)}
                       style={styles.ingRemoveBtn}
@@ -1046,10 +1048,14 @@ export default function PreparoFormScreen({ route, navigation }) {
                 );
               })}
 
-              <View style={styles.ingFooter}>
-                <Text style={styles.ingFooterLabel}>Total dos ingredientes</Text>
-                <Text style={styles.ingFooterValue}>{formatCurrency(custoIngredientesESub)}</Text>
-              </View>
+              {/* Tour v5 (172): o total some quando o resumo abaixo já mostra o
+                  "Custo total da receita" (era o mesmo número duas vezes). */}
+              {!(temCustos && rendimento > 0) ? (
+                <View style={styles.ingFooter}>
+                  <Text style={styles.ingFooterLabel}>Total dos ingredientes</Text>
+                  <Text style={styles.ingFooterValue}>{formatCurrency(custoIngredientesESub)}</Text>
+                </View>
+              ) : null}
             </View>
           )}
 
@@ -1508,9 +1514,8 @@ export default function PreparoFormScreen({ route, navigation }) {
       <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={styles.incompleteIconCircle}>
-              <Icon name="alert-circle" size={28} color={colors.error} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta receita base ou continuar editando?
@@ -1555,7 +1560,7 @@ const styles = StyleSheet.create({
   },
 
   // Lista de ingredientes
-  ingListContainer: { marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
+  ingListContainer: { marginTop: spacing.sm },
   ingListHeader: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.xs,
@@ -1563,16 +1568,17 @@ const styles = StyleSheet.create({
   },
   ingHeaderText: { fontSize: fonts.tiny, fontWeight: '700', color: colors.textLight },
   ingRow: {
-    flexDirection: 'row', alignItems: 'center',
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     paddingVertical: spacing.sm, paddingHorizontal: spacing.xs,
-    borderBottomWidth: 1, borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
+  ingSub: { fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 },
   ingRowEven: { backgroundColor: colors.inputBg },
   ingCell: { fontSize: fonts.small, color: colors.text },
   // Campo de quantidade na linha: ≥ 36 dp e sem padding de fonte (no Android
   // o padding vertical padrão cortava o número em campos baixos).
   ingQtyInput: {
-    flex: 1, minHeight: 36, textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false,
+    width: 64, minHeight: 36, textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false,
     borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 0,
   },
   ingCellCusto: { fontSize: fonts.small, fontWeight: '600', color: colors.primary },
@@ -1582,8 +1588,8 @@ const styles = StyleSheet.create({
   ingFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.xs,
-    paddingRight: spacing.xs + 28,
-    backgroundColor: colors.primary + '15', borderRadius: borderRadius.sm, marginTop: spacing.xs,
+    paddingRight: spacing.xs + 28 + spacing.sm,
+    marginTop: spacing.xs,
   },
   ingFooterLabel: { fontSize: fonts.small, fontWeight: '700', color: colors.text },
   ingFooterValue: { fontSize: fonts.regular, fontWeight: '700', color: colors.primary },

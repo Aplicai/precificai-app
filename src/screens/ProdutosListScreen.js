@@ -45,6 +45,7 @@ import { supabase } from '../config/supabase';
 import { checkActivation, checkPrimeiroPreco } from '../utils/marketing';
 import { resolverMargemMeta, classificarMargem, FAIXA_ATENCAO_MARGEM } from '../utils/margemMeta';
 import TecladoNoModal from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { itemDoProduto } from '../utils/cardapio';
 import { showToast } from '../utils/toastBus';
 import { planoOrganizarCategorias } from '../utils/categoriaAutomatica';
@@ -54,6 +55,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import PreciToFraco from '../components/preci/PreciToFraco';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel } from '../components/preci/faixa';
 import { toFracoAgora, toFracoJaMostrado, marcarToFracoMostrado, produtoNoPrejuizo } from '../components/preci/regras';
 import { estaSomenteLeitura } from '../utils/somenteLeitura';
@@ -133,8 +135,23 @@ function getProdutoSortFn(sortBy) {
   return PRODUTO_SORT_FNS[sortBy] || PRODUTO_SORT_FNS.nome_asc;
 }
 
+/**
+ * Tour v5 (207): a fala da Precí na espiada do produto, conforme o lucro dele.
+ * Prejuízo de verdade é a única com a reação 'fraco'.
+ */
+function falaPreviewProduto(p, margemMeta) {
+  if (!p) return null;
+  if (p.semReceita || p.margem === -2) return { texto: 'Falta a receita desse produto e sem ela eu não sei quanto ele custa.', reacao: 'atencao' };
+  if (!(Number(p.preco_venda) > 0) || p.margem === -1) return { texto: 'Esse produto ainda está sem preço de venda, toque em Editar para colocar.', reacao: 'lupa' };
+  if (Number(p.lucro) < 0) return { texto: 'Cada venda desse produto tira dinheiro do seu bolso, toque em Editar que eu ajudo.', reacao: 'fraco' };
+  if (getMargemClass(p.margemParaMeta ?? p.margem, margemMeta) === 'abaixo') return { texto: 'O lucro desse produto está apertado, vale rever o preço.', reacao: 'preocupa' };
+  return { texto: 'Esse produto está com o preço no ponto, pode vender sem medo!', reacao: 'lucro' };
+}
+
 export default function ProdutosListScreen({ navigation, route }) {
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const [sections, setSections] = useState([]);
@@ -857,6 +874,7 @@ export default function ProdutosListScreen({ navigation, route }) {
     setConfirmDelete({
       titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
+      aviso: 'Os produtos dela continuam salvos, só ficam sem categoria.',
       onConfirm: async () => {
         try {
           const db = await getDatabase();
@@ -1012,7 +1030,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de
   // busca/filtro quando a lista está vazia só por causa de busca ou faixa de lucro.
   const emptyProps = busca.trim()
-    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', semResultado: busca.trim() } // Tour v5 (147): Precí decepcionada
     : totalProdutos === 0
       ? {
           icon: 'box',
@@ -1078,6 +1096,21 @@ export default function ProdutosListScreen({ navigation, route }) {
       style={styles.faixaPreci}
     />
   );
+  // Tour v5 (201): com um filtro de lucro ligado a faixa some (a pessoa está
+  // numa tarefa); a Precí diz o que fazer com a lista filtrada. Uma Precí por
+  // tela: não aparece com o "Opa, prejuízo!" nem selecionando em massa.
+  const DICA_FILTRO = {
+    abaixo: { texto: 'Esses estão com o preço baixo, toque em cada um que eu ajudo a acertar.', reacao: 'preocupa' },
+    medio: { texto: 'Esses estão quase no lucro que você quer, um ajuste pequeno já resolve.', reacao: 'meta' },
+    acima: { texto: 'Esses estão com o preço no ponto, pode vender sem medo!', reacao: 'estilosa' },
+    sem_preco: { texto: 'Esses ainda não têm preço de venda, toque em cada um para colocar.', reacao: 'lupa' },
+    sem_receita: { texto: 'Esses estão sem receita e sem ela eu não sei quanto custam.', reacao: 'atencao' },
+  };
+  const dicaFiltro = filtroLucro && !alertaFraco && !bulk.active && !busca.trim() && visibleItems.length > 0
+    ? DICA_FILTRO[filtroLucro] : null;
+  const preciFiltro = dicaFiltro ? (
+    <PreciDica texto={dicaFiltro.texto} reacao={dicaFiltro.reacao} style={styles.faixaPreci} />
+  ) : null;
   // Simplificação 12/2026: a faixa de números (Produtos / Margem média /
   // Lucro/un. total) saiu do celular. Conteúdo primeiro; os números por
   // produto estão na própria linha e no detalhe.
@@ -1361,7 +1394,7 @@ export default function ProdutosListScreen({ navigation, route }) {
 
       {/* Content */}
       {isGrid ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} {...rolagem.props()}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
               {visibleSections.length === 0 ? (
@@ -1369,14 +1402,14 @@ export default function ProdutosListScreen({ navigation, route }) {
                   <Skeleton.List count={6} />
                 ) : loadError ? null : (
                   <>
-                    <EmptyState {...emptyProps} />
-                    {vazioDeVerdade ? botaoImportarVazio : null}
+                    <EmptyState {...emptyProps}>{vazioDeVerdade ? botaoImportarVazio : null}</EmptyState>
                   </>
                 )
               ) : (
                 <>
                   {alertaFraco}
                   {faixaPreci}
+                  {preciFiltro}
                   {renderDesktopGrid()}
                 </>
               )}
@@ -1392,7 +1425,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           stickySectionHeadersEnabled={true}
-          ListHeaderComponent={<>{faixaPreci}{linhaFiltroMobile}{botaoOrganizar}{alertaFraco}</>}
+          ListHeaderComponent={<>{faixaPreci}{linhaFiltroMobile}{preciFiltro}{botaoOrganizar}{alertaFraco}</>}
           refreshControl={
             Platform.OS !== 'web' ? (
               <RefreshControl
@@ -1408,8 +1441,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               <Skeleton.List count={6} />
             ) : loadError ? null : (
               <>
-                <EmptyState {...emptyProps} />
-                {vazioDeVerdade ? botaoImportarVazio : null}
+                <EmptyState {...emptyProps}>{vazioDeVerdade ? botaoImportarVazio : null}</EmptyState>
               </>
             )
           }
@@ -1510,8 +1542,11 @@ export default function ProdutosListScreen({ navigation, route }) {
               ? <View style={styles.rodapeLista}>{botaoImportarCardapio}</View>
               : <View style={{ height: 20 }} />
           }
+          ref={rolagem.ref}
+          {...rolagem.props()}
         />
       )}
+      <BotoesRolagem rolagem={rolagem} baixo={isDesktop ? 90 : 156} />
 
       {!bulk.active && (
         <FAB onPress={() => abrirCriacao()} label={isDesktop ? 'Novo produto' : undefined} />
@@ -1625,6 +1660,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           if (id) abrirEdicao(id);
         }}
         onClose={() => setPreviewItem(null)}
+        preci={previewItem ? falaPreviewProduto(previewItem, config.margemMeta) : null}
       />
 
       {/* Sessão 28.9 — Modal popup pra Novo / Editar Produto */}
@@ -1657,6 +1693,8 @@ export default function ProdutosListScreen({ navigation, route }) {
               <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
+            {/* Tour v5 (151): a Precí explica para que serve. */}
+            <PreciDica texto="Categoria deixa o cardápio arrumadinho, tipo bolos, doces e salgados." reacao="lista" style={{ marginBottom: spacing.sm }} />
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>
             <TextInput
@@ -1773,7 +1811,8 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full || 999, borderWidth: 1, borderColor: colors.primary + '55', backgroundColor: colors.surface,
   },
   importarChipTexto: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.semiBold, color: colors.primary },
-  atalhosVazio: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm, marginTop: -spacing.lg, marginBottom: spacing.lg },
+  // Tour v5 (334): botões do vazio empilhados com respiro (dentro do EmptyState).
+  atalhosVazio: { alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
   atalhosIA: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   importarVazio: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',

@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform, TextInput, Pressable } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import PreciReacao from '../components/preci/PreciReacao';
 import UndoToast from '../components/UndoToast';
 import useUndoableDelete from '../hooks/useUndoableDelete';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -12,6 +13,8 @@ import FAB from '../components/FAB';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciDica from '../components/preci/PreciDica';
+import { falaFormCombo } from '../components/preci/formularios';
 import { dicaDaTela, faixaVisivel, resumoCombos } from '../components/preci/faixa';
 import InputField from '../components/InputField';
 import SaveStatus from '../components/SaveStatus';
@@ -52,6 +55,7 @@ import { mensagemErroSalvar } from '../utils/planGate';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -99,6 +103,8 @@ function rotuloCustoUnitCombo(custoUnit, qtd, totalLinha) {
 export default function DeliveryCombosScreen() {
   const isFocused = useIsFocused();
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   // KeyboardAvoidingView é no-op no react-native-web, e o Modal vira um overlay
   // position:fixed — no navegador do celular ele fica DESENHADO ATRÁS do teclado.
   // Medimos o visual viewport e levantamos a folha. Sem teclado isto é 0/null e
@@ -1217,11 +1223,12 @@ export default function DeliveryCombosScreen() {
       )}
       {/* Combo list */}
       {isDesktop ? (
-        <ScrollView contentContainerStyle={[styles.list, { maxWidth: 1200, alignSelf: 'center', width: '100%', paddingHorizontal: spacing.md }]}>
+        <ScrollView ref={rolagem.ref} {...rolagem.props()} contentContainerStyle={[styles.list, { maxWidth: 1200, alignSelf: 'center', width: '100%', paddingHorizontal: spacing.md }]}>
           {loadError ? null : combosFiltrados.length === 0 ? (
             <EmptyState
               icon={busca.trim() ? 'search' : 'layers'}
-              title={busca.trim() ? 'Nenhum combo encontrado' : 'Nenhum combo criado'}
+              title={busca.trim() ? undefined : 'Nenhum combo criado'}
+              semResultado={busca.trim() || null}
               description={busca.trim()
                 ? `Não encontramos resultados para “${busca}”.`
                 : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
@@ -1253,7 +1260,8 @@ export default function DeliveryCombosScreen() {
           ListEmptyComponent={loadError ? null : (
             <EmptyState
               icon={busca.trim() ? 'search' : 'layers'}
-              title={busca.trim() ? 'Nenhum combo encontrado' : 'Nenhum combo criado'}
+              title={busca.trim() ? undefined : 'Nenhum combo criado'}
+              semResultado={busca.trim() || null}
               description={busca.trim()
                 ? `Não encontramos resultados para “${busca}”.`
                 : 'Junte produtos num kit com preço especial, como uma caixa com 4 brigadeiros e 2 beijinhos.'}
@@ -1271,8 +1279,11 @@ export default function DeliveryCombosScreen() {
               )}
             </View>
           )}
+          ref={rolagem.ref}
+          {...rolagem.props()}
         />
       )}
+      <BotoesRolagem rolagem={rolagem} baixo={combos.length > 0 ? (isDesktop ? 90 : 156) : 24} />
 
       {/* FAB (rodada 4: some com a lista vazia; o "Criar primeiro combo" já está na tela) */}
       {combos.length > 0 && <FAB onPress={abrirCriarCombo} label={isDesktop ? 'Novo combo' : undefined} />}
@@ -1363,6 +1374,16 @@ export default function DeliveryCombosScreen() {
               >
               <View style={isDesktop ? styles.modalColLeft : null}>
               <SomenteLeituraFaixa />
+              {/* Tour v5 (261): UMA Precí no topo do combo; começou e falta algo, ela avisa. */}
+              {(() => {
+                const editando = editingCombo !== null;
+                const comecou = !!novoCombo.nome.trim() || novoCombo.itens.length > 0;
+                const faltas = !editando && comecou
+                  ? [!novoCombo.nome.trim() && 'o nome', novoCombo.itens.length === 0 && 'pelo menos um produto']
+                  : (editando && !novoCombo.nome.trim() ? ['o nome'] : []);
+                const f = falaFormCombo({ editando, faltas });
+                return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+              })()}
               <InputField
                 label="Nome do combo"
                 value={novoCombo.nome}
@@ -1957,42 +1978,23 @@ export default function DeliveryCombosScreen() {
         />
       </Modal>
 
-      {/* Tour 9 (H16f): "Descartar este combo?" no padrão do "Sair da conta". */}
-      <Modal visible={confirmarDescarte} transparent animationType="fade" onRequestClose={() => setConfirmarDescarte(false)}>
-        <Pressable style={styles.descFundo} onPress={() => setConfirmarDescarte(false)} accessibilityLabel="Fechar">
-          <Pressable style={styles.descCaixa} onPress={() => {}}>
-            <View style={styles.descIcone}>
-              <Icon name="trash-2" size={20} color={colors.error} duotone={false} />
-            </View>
-            <Text style={styles.descTitulo} accessibilityRole="header">Descartar este combo?</Text>
-            <Text style={styles.descTexto}>O que você preencheu será perdido.</Text>
-            <Pressable
-              style={({ pressed }) => [styles.descBotao, pressed && { opacity: 0.85 }]}
-              onPress={() => setConfirmarDescarte(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Continuar editando"
-            >
-              <Text style={styles.descBotaoTexto}>Continuar editando</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.descCancelar, pressed && { opacity: 0.7 }]}
-              onPress={() => { setConfirmarDescarte(false); fecharComboNovo(); }}
-              accessibilityRole="button"
-              accessibilityLabel="Descartar"
-            >
-              <Text style={styles.descCancelarTexto}>Descartar</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* Tour v5 (178): descartar no padrão único (ConfirmDeleteModal), com a Precí triste. */}
+      <ConfirmDeleteModal
+        visible={confirmarDescarte}
+        reacao="descartar"
+        titulo="Descartar este combo?"
+        mensagem="O que você preencheu vai ser perdido."
+        confirmLabel="Descartar"
+        onConfirm={() => { setConfirmarDescarte(false); fecharComboNovo(); }}
+        onCancel={() => setConfirmarDescarte(false)}
+      />
 
       {/* Modal de campos incompletos */}
       <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.incompleteOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={styles.incompleteIconCircle}>
-              <Icon name="alert-circle" size={28} color={colors.error} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               O nome do combo é obrigatório. Deseja continuar editando ou excluir este combo?

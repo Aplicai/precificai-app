@@ -5,7 +5,10 @@ import useListDensity from '../hooks/useListDensity';
 import PreciReacao from './preci/PreciReacao';
 import { reacaoDe } from './preci/reacoes';
 
-export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null, reacao = 'excluir' }) {
+export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null, reacao = 'excluir', mensagem = null, tom = 'perigo', semAviso = false }) {
+  // tom='primario': botão verde, para o que não apaga nada (sair da conta).
+  // semAviso: esconde o "Esta ação não pode ser desfeita." (sair não perde nada).
+  const corConfirmar = tom === 'primario' ? { backgroundColor: colors.primary } : null;
   // Padrão único de confirmação (Erick, 23/12/2026): limpo e com a Precí.
   const shouldShow = visible && isFocused;
   // Audit UX: ao confirmar, a tela zera o estado (`setConfirmDelete(null)`) e
@@ -13,9 +16,9 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
   // piscava com os textos genéricos ("Confirmar Exclusão / Deseja realmente
   // excluir?"), parecendo uma segunda confirmação fantasma depois da exclusão
   // já aplicada. Guardamos o último conteúdo visível para a saída.
-  const lastContent = useRef({ titulo, nome, aviso, confirmLabel });
-  if (shouldShow) lastContent.current = { titulo, nome, aviso, confirmLabel };
-  const shown = shouldShow ? { titulo, nome, aviso, confirmLabel } : lastContent.current;
+  const lastContent = useRef({ titulo, nome, aviso, confirmLabel, mensagem });
+  if (shouldShow) lastContent.current = { titulo, nome, aviso, confirmLabel, mensagem };
+  const shown = shouldShow ? { titulo, nome, aviso, confirmLabel, mensagem } : lastContent.current;
   // Sessão UX — em mobile (<= 480pt) os botões ficam stacked com a ação destrutiva
   // em destaque acima e Cancelar como link abaixo. Em desktop continuam side-by-side.
   const { width } = useWindowDimensions();
@@ -28,7 +31,9 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
         <TouchableOpacity activeOpacity={1} style={[styles.content, isMobile && styles.contentMobile, { padding: cardPadding }]} onPress={() => {}}>
           {reacao ? <PreciReacao reacao={reacaoDe(reacao)} tamanho={88} style={styles.preci} /> : null}
           <Text style={styles.title}>{shown.titulo || 'Excluir?'}</Text>
-          {shown.nome ? (
+          {shown.mensagem ? (
+            <Text style={styles.message}>{shown.mensagem}</Text>
+          ) : shown.nome ? (
             <Text style={styles.message}>
               Deseja realmente excluir{'\n'}
               <Text style={styles.nome}>"{shown.nome}"</Text>?
@@ -38,12 +43,12 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
           )}
           {shown.aviso ? (
             <Text style={styles.avisoCustom}>{shown.aviso}</Text>
-          ) : (
+          ) : semAviso ? <View style={styles.semAviso} /> : (
             <Text style={styles.aviso}>Esta ação não pode ser desfeita.</Text>
           )}
           {isMobile ? (
             <View style={styles.actionsStacked}>
-              <TouchableOpacity style={[styles.confirmBtnFull, { height: buttonHeight, minHeight: buttonHeight }]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={shown.confirmLabel}>
+              <TouchableOpacity style={[styles.confirmBtnFull, corConfirmar, { height: buttonHeight, minHeight: buttonHeight }]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={shown.confirmLabel}>
                 <Text style={styles.confirmText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{shown.confirmLabel}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.cancelLink, { height: buttonHeight, minHeight: buttonHeight }]} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancelar">
@@ -55,7 +60,7 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
               <TouchableOpacity style={[styles.cancelBtn, { height: buttonHeight }]} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancelar">
                 <Text style={styles.cancelText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmBtn, { height: buttonHeight }]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={shown.confirmLabel}>
+              <TouchableOpacity style={[styles.confirmBtn, corConfirmar, { height: buttonHeight }]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={shown.confirmLabel}>
                 <Text style={styles.confirmText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{shown.confirmLabel}</Text>
               </TouchableOpacity>
             </View>
@@ -68,6 +73,7 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
 
 const styles = StyleSheet.create({
   preci: { alignSelf: 'center', marginBottom: 4 },
+  semAviso: { height: spacing.md },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -111,19 +117,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: spacing.lg,
   },
+  // Tour v5 (167): o aviso "em uso" saiu da caixa vermelha (visual limpo);
+  // a Precí triste já diz que é sério.
   avisoCustom: {
     fontSize: fonts.small,
-    color: colors.error,
+    color: colors.text,
     textAlign: 'left',
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
     lineHeight: 20,
-    backgroundColor: '#fef2f2',
-    borderLeftWidth: 3,
-    borderLeftColor: colors.error,
+    backgroundColor: colors.surfaceTint,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.sm,
+    borderRadius: borderRadius.md,
     width: '100%',
   },
   actions: {

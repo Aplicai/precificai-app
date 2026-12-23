@@ -11,6 +11,8 @@ import usePlan from '../hooks/usePlan';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../config/plans';
 import { assinarStatusFinanceiro, financeiroPendenteAgora } from '../utils/financeiroStatus';
 import { NOTIFICACOES_PUSH_PRONTAS } from './NotificacoesScreen';
+import PreciDica from '../components/preci/PreciDica';
+import useDicaDaVez from '../hooks/useDicaDaVez';
 
 /**
  * Menu "Mais" no padrão "Ajustes do iPhone" / "menu de ajustes" do Nubank
@@ -190,6 +192,8 @@ export default function MaisScreen({ navigation }) {
   // Planos: itens pagos levam a tag "PRO" mas ABREM normalmente — a tela mostra
   // os dados da pessoa e só a ação final pede assinatura (ver ProPreviewBanner).
   const { hasFeature } = usePlan();
+  // Tour v5 (211): a Precí no Mais, com a dica da vez (src/data/dicas/conta.js), sem repetir.
+  const dicaDaVez = useDicaDaVez('mais');
   const _isFlagOn = (name) => {
     if (!name) return true;
     if (name === 'usa_delivery') return !!usaDelivery;
@@ -227,6 +231,9 @@ export default function MaisScreen({ navigation }) {
     .filter((g) => g.items.length > 0);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {dicaDaVez ? (
+        <PreciDica texto={dicaDaVez.texto} reacao={dicaDaVez.reacao || 'mais'} style={styles.preci} />
+      ) : null}
       {visibleGroups.map((group, gIdx) => {
         // Sprint 4 S9 — 1 cor por grupo.
         const c = group.groupColor || colors.primary;
@@ -294,6 +301,7 @@ export default function MaisScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  preci: { marginTop: 0, marginBottom: 12 },
   content: {
     // Sessão 28 — paddingBottom 40→100 (BottomTab clearance mobile)
     padding: spacing.md, paddingHorizontal: layout.screenX, paddingTop: 16, paddingBottom: 100,

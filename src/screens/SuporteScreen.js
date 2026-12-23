@@ -11,6 +11,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../config/supabase';
 import { getDatabase } from '../database/database';
 import BackToSettings from '../components/BackToSettings';
+import PreciDica from '../components/preci/PreciDica';
+import useDicaDaVez from '../hooks/useDicaDaVez';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Auditoria 09/09 — "Voltar para Configurações" só faz sentido quando o
 // usuário realmente veio de Configurações (senão é um link "voltar" pra
@@ -174,6 +177,10 @@ export default function SuporteScreen({ navigation, route }) {
   // Agora ele rola até a caixa de sugestão (ação com feedback real dentro
   // do app) e foca o textarea; o mailto vira link secundário de texto.
   const scrollRef = useRef(null);
+  // Tour v5 (278): setas de rolagem no web (a Ajuda é longa).
+  const rolagem = useRolagemWeb(scrollRef);
+  // Tour v5 (304): a Precí é a porta-voz da Ajuda, com a dica da vez.
+  const dicaDaVez = useDicaDaVez('ajuda');
   const suggestionInputRef = useRef(null);
   const suggestionBoxY = useRef(0);
 
@@ -316,11 +323,16 @@ export default function SuporteScreen({ navigation, route }) {
 
   return (
     <TelaComTeclado>
-    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+    <View style={{ flex: 1 }}>
+    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props()}>
       {/* APP-12/Auditoria 09/09: só mostra "Voltar para Configurações" quando a
           tela foi mesmo aberta a partir de Configurações. */}
       {cameFromConfig && <BackToSettings navigation={navigation} />}
       {/* Rodada 5 (H50): sem o título repetido da barra ("Suporte" / "Central de Suporte"). */}
+      {/* Uma Precí só: busca sem resultado mostra a dela (ops) lá embaixo, então esta some. */}
+      {dicaDaVez && !(searchText.trim() && filteredFaqItems.length === 0) ? (
+        <PreciDica texto={dicaDaVez.texto} reacao={dicaDaVez.reacao || 'ajuda'} style={{ marginBottom: 10 }} />
+      ) : null}
 
       {/* Vídeo tutorial 01 (YouTube): abre embutido; cada capítulo pula direto pro ponto. */}
       <View style={{
@@ -431,11 +443,12 @@ export default function SuporteScreen({ navigation, route }) {
       <Text style={styles.sectionTitle}>Perguntas frequentes</Text>
       <View style={styles.card}>
         {filteredFaqItems.length === 0 ? (
-          <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
-            <Icon name="search" size={32} color={colors.disabled} />
-            <Text style={{ fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: spacing.sm }}>
-              Nenhuma pergunta encontrada para "{searchText}"
-            </Text>
+          <View style={{ paddingVertical: spacing.sm }}>
+            <PreciDica
+              reacao="semResultado"
+              texto={`Ops, não achei nada sobre "${searchText.trim()}", tenta outra palavra ou me manda a sua dúvida lá embaixo`}
+              botao={{ texto: 'Mandar a dúvida', onPress: () => irParaSugestao('suporte') }}
+            />
           </View>
         ) : (
           filteredFaqItems.map((item, index) => (
@@ -599,6 +612,8 @@ export default function SuporteScreen({ navigation, route }) {
 
       <View style={{ height: 40 }} />
     </ScrollView>
+    <BotoesRolagem rolagem={rolagem} />
+    </View>
     </TelaComTeclado>
   );
 }

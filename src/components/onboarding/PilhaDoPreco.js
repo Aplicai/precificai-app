@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { fontFamily } from '../../utils/theme';
 import { formatCurrency } from '../../utils/calculations';
+import PreciDica from '../preci/PreciDica';
 
 const NATIVO = Platform.OS !== 'web';
 
@@ -158,7 +159,14 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
               <Text style={styles.contaTotalV}>{formatCurrency(num(preco))}</Text>
             </View>
           </View>
-          {falta ? <Text style={styles.contaNota}>As partes que faltam entram quando você responder as próximas perguntas.</Text> : null}
+          {/* Tour v5 (#041): a dica da conta é a Precí falando (uma só nesta tela). */}
+          <PreciDica
+            reacao="calcula"
+            style={{ marginTop: 14 }}
+            texto={falta
+              ? 'As partes que faltam entram conforme você responde, e o preço vai se completando.'
+              : 'Cada parte aqui já está dentro do preço, então nada ficou esquecido.'}
+          />
           {/* Rodada 5 (#6): os mesmos "+R$ X" que apareceram no topo a cada
               resposta, somando até o preço (o selo e a conta conversam). */}
           {Array.isArray(somou) && somou.length > 1 ? (

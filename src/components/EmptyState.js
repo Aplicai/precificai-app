@@ -1,8 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Icon from './Icon';
-import PreciSvg, { PreciSegura } from './preci/PreciSvg';
+import { PreciSegura } from './preci/PreciSvg';
+import PreciReacao from './preci/PreciReacao';
 import PreciBalao from './preci/PreciBalao';
+import { reacaoDe } from './preci/reacoes';
+import { reacaoDoVazio } from './preci/vazio';
 import { fala } from '../data/preciFalas';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact as ct } from '../utils/theme';
 
@@ -16,14 +19,25 @@ import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compa
  *
  * `comPreci="<tela>"` (lista em TELAS_VAZIAS de src/data/preciFalas.js): a
  * Precí no lugar do ícone e a fala dela (`vazio.<tela>`) no lugar da
- * descrição. Sem fala para a tela: o estado vazio normal. Nunca em busca sem
- * resultado, filtro vazio, erro técnico ou pagamento (.specs/plans/preci-interacoes.md).
+ * descrição. Sem fala para a tela: o estado vazio normal. Nunca em filtro
+ * vazio, erro técnico ou pagamento (.specs/plans/preci-interacoes.md).
+ *
+ * Tour v5 (Erick, 23/12/2026):
+ * - cada tela vazia tem a reação que combina com ela (REACAO_DO_VAZIO), não
+ *   mais a mesma Precí acenando em todas (comentário 332);
+ * - `semResultado="<busca>"`: busca sem resultado agora tem a Precí
+ *   decepcionada ('ops') com a fala `vazio.busca` (comentário 147);
+ * - `children`: botões extras (Importar, Montar com IA...) vão abaixo do CTA
+ *   com espaço entre eles (comentário 334: "botões muito juntos").
  */
 // Uma variação por sessão do app (não troca a cada render da lista).
 const SEMENTE_VAZIO = Math.floor(Math.random() * 1000);
 
-export default function EmptyState({ icon = 'inbox', title, description, ctaLabel, ctaIcon = 'plus', onPress, compact = false, comPreci = null }) {
-  const falaPreci = !compact && comPreci ? fala(`vazio.${comPreci}`, SEMENTE_VAZIO) : '';
+export default function EmptyState({ icon = 'inbox', title, description, ctaLabel, ctaIcon = 'plus', onPress, compact = false, comPreci = null, semResultado = null, reacao = null, children = null }) {
+  const busca = semResultado != null && String(semResultado).trim() ? String(semResultado).trim() : null;
+  const telaPreci = busca ? 'busca' : comPreci;
+  const falaPreci = !compact && telaPreci ? fala(`vazio.${telaPreci}`, SEMENTE_VAZIO) : '';
+  const titulo = busca && !title ? `Não achei “${busca}”` : title;
   if (compact) {
     return (
       <View style={styles.compactContainer}>
@@ -37,14 +51,14 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
     <View style={styles.container}>
       {falaPreci ? (
         <PreciSegura reserva={<View style={styles.iconCircle}><Icon name={icon} size={ct.illustrationIcon - 6} color={colors.primary} /></View>}>
-          <PreciSvg tamanho={92} pose="acenando" style={styles.preci} />
+          <PreciReacao tamanho={92} reacao={reacao ? reacaoDe(reacao) : reacaoDoVazio(telaPreci)} style={styles.preci} />
         </PreciSegura>
       ) : (
         <View style={styles.iconCircle}>
           <Icon name={icon} size={ct.illustrationIcon - 6} color={colors.primary} />
         </View>
       )}
-      <Text style={styles.title}>{title || 'Nenhum item'}</Text>
+      <Text style={styles.title}>{titulo || 'Nenhum item'}</Text>
       {falaPreci ? (
         <PreciBalao texto={falaPreci} rabo="nenhum" style={styles.balao} />
       ) : description ? <Text style={styles.description}>{description}</Text> : null}
@@ -54,6 +68,7 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
           <Text style={styles.ctaText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel}</Text>
         </TouchableOpacity>
       )}
+      {children ? <View style={styles.extras}>{children}</View> : null}
     </View>
   );
 }
@@ -76,7 +91,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   preci: { marginBottom: 4 },
-  balao: { width: '100%', maxWidth: 320, marginBottom: 16 },
+  balao: { width: '100%', maxWidth: 320, marginBottom: 20 },
+  // Comentário 334: botões extras com respiro entre eles e o CTA.
+  extras: { alignItems: 'center', alignSelf: 'stretch', gap: spacing.md, marginTop: spacing.md },
   // UX audit 09/09: escala tipográfica — título 16 semibold, descrição 14
   title: {
     fontSize: ct.sectionTitle,

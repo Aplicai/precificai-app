@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, Platform } from 'react-native';
 import Icon from './Icon';
+import PreciDica from './preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 /**
@@ -14,6 +15,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
  *  - onSelect: (catId | null) => void — callback ao escolher (null = "Sem categoria")
  *  - onCancel: () => void
  *  - allowNone?: boolean — exibe opção "Sem categoria" (default: true)
+ *  - dica?: string — fala da Precí no topo (Tour v5, 166). Default: a do "mover".
  */
 export default function CategoryPickerModal({
   visible,
@@ -23,6 +25,7 @@ export default function CategoryPickerModal({
   onSelect,
   onCancel,
   allowNone = true,
+  dica = 'Escolha a categoria e eu levo para lá o que você selecionou.',
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
@@ -33,6 +36,7 @@ export default function CategoryPickerModal({
             <Text style={styles.title}>{title}</Text>
           </View>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {dica ? <PreciDica texto={dica} reacao="lista" style={styles.preci} /> : null}
 
           <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: spacing.sm }}>
             {allowNone && (
@@ -62,6 +66,7 @@ export default function CategoryPickerModal({
 }
 
 const styles = StyleSheet.create({
+  preci: { marginBottom: spacing.sm },
   overlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center', alignItems: 'center', padding: spacing.md,

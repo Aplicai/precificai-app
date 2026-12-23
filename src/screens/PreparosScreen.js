@@ -14,6 +14,7 @@ import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/ca
 import { subscribeDataChanged } from '../utils/dataSync';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel, resumoReceitas } from '../components/preci/faixa';
 import Skeleton from '../components/Skeleton';
 import UndoToast from '../components/UndoToast';
@@ -39,6 +40,7 @@ import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
 import TecladoNoModal from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -152,6 +154,8 @@ const mobileStatsStyles = StyleSheet.create({
 
 export default function PreparosScreen({ navigation }) {
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const isFocused = useIsFocused();
   // Sessão 28.30 BUG FIX: pra ler params do deep-link `openPreparoEdit`,
   // precisamos do useRoute() que sempre retorna a rota DESTA tela. Antes
@@ -705,6 +709,7 @@ export default function PreparosScreen({ navigation }) {
     setConfirmDelete({
       titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
+      aviso: 'As receitas base dela continuam salvas, só ficam sem categoria.',
       onConfirm: async () => {
         const db = await getDatabase();
         const preparos = await db.getAllAsync('SELECT * FROM preparos WHERE categoria_id = ?', [catId]);
@@ -821,7 +826,7 @@ export default function PreparosScreen({ navigation }) {
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de busca
   // quando a lista está vazia só por causa da busca.
   const emptyProps = busca.trim()
-    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', semResultado: busca.trim() } // Tour v5 (147): Precí decepcionada
     : {
         icon: 'layers',
         title: 'Nenhuma receita base ainda',
@@ -990,7 +995,7 @@ export default function PreparosScreen({ navigation }) {
 
       {/* Content */}
       {isGrid ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} {...rolagem.props()}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
               {visibleSections.length === 0 ? (
@@ -1107,8 +1112,11 @@ export default function PreparosScreen({ navigation }) {
             );
           }}
           ListFooterComponent={<View style={{ height: 20 }} />}
+          ref={rolagem.ref}
+          {...rolagem.props()}
         />
       )}
+      <BotoesRolagem rolagem={rolagem} baixo={isDesktop ? 90 : 156} />
 
       {!bulk.active && (
         <FAB onPress={() => abrirCriacao()} label={isDesktop ? 'Nova receita base' : undefined} />
@@ -1250,6 +1258,8 @@ export default function PreparosScreen({ navigation }) {
               <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova Categoria</Text>
             </View>
+            {/* Tour v5 (151): a Precí explica para que serve. */}
+            <PreciDica texto="Categoria deixa a lista arrumadinha, tipo massas, recheios e caldas." reacao="lista" style={{ marginBottom: spacing.sm }} />
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>
             <TextInput

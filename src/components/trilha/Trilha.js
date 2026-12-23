@@ -19,7 +19,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { trilhaCores, fontFamily } from '../../utils/theme';
 import { subscribeDataChanged } from '../../utils/dataSync';
 import { assinarStatusFinanceiro } from '../../utils/financeiroStatus';
-import { mudancaDaTrilha, modoNaHome, faixaDaTrilha } from '../../utils/trilha';
+import { mudancaDaTrilha, modoNaHome, faixaDaTrilha, falaDoMapa, posicaoDaParada } from '../../utils/trilha';
+import useDicaDaVez from '../../hooks/useDicaDaVez';
 import {
   carregarTrilha, lerTrilhaGuardada, tomarTrilhaAntecipada, assinarTrilha, pularParada, marcarRankingVisto, marcarItemFechamento, concluirMissaoDaTrilha,
 } from '../../services/trilha';
@@ -50,14 +51,20 @@ let ultimoVisto = { u: null, trilha: null };
  * @param {boolean} props.isDesktop
  * @param {(trilha) => void} [props.onEstado]
  * @param {boolean} [props.escuro=false]     tema escuro (o app ainda é só claro)
+ * @param {any} [props.abrirAgora]  Tour v5 (102): muda → abre a trilha inteira com a
+ *   Precí explicando os próximos passos (a Entrada manda depois do 1º preço)
  */
-export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false }) {
+export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null }) {
   const { user } = useAuth() || {};
   const uidRef = useRef(user?.id || null);
   uidRef.current = user?.id || null;
   const cores = escuro ? trilhaCores.escuro : trilhaCores.claro;
   const [trilha, setTrilha] = useState(() => (ultimoVisto.u && ultimoVisto.u === (user?.id || null) ? ultimoVisto.trilha : null));
-  const [aberta, setAberta] = useState(false);
+  const [aberta, setAberta] = useState(!!abrirAgora);
+  // Aberta pela chegada da Entrada: a Precí fala do 1º preço e dos próximos passos.
+  const [chegou, setChegou] = useState(!!abrirAgora);
+  // Tour v5 (112, 258): com a trilha em dia, a Precí dá a dica da vez na Home.
+  const dica = useDicaDaVez('home');
   const [visita, setVisita] = useState(0);
   const [anim, setAnim] = useState(null);
   const seqRef = useRef(0);
@@ -110,6 +117,12 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!abrirAgora) return;
+    setAberta(true);
+    setChegou(true);
+  }, [abrirAgora]);
 
   useFocusEffect(useCallback(() => {
     carregar();
@@ -173,7 +186,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   const noFechamento = modo === 'fechamento';
   const pose = anim?.fechouEtapa ? 'comemorando' : anim?.concluiu ? 'pulando' : 'acenando';
   const gatilho = anim?.seq ? `a${anim.seq}` : `v${visita}`;
-  const alternar = () => setAberta((a) => !a);
+  const alternar = () => { setChegou(false); setAberta((a) => !a); };
+  const abrirMapa = () => { setChegou(false); setAberta(true); };
+  const posicao = posicaoDaParada(trilha);
   const tocarParada = (key) => {
     const p = trilha.etapas.flatMap((e) => e.paradas).find((x) => x.key === key);
     if (p && p.acao) abrir(p.acao);
@@ -188,11 +203,13 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           cores={cores}
           visita={visita}
           anim={anim}
-          comPreci={!noFechamento}
+          // Uma Precí só: no fechamento e no "Tudo em dia" ela fica no cartão.
+          comPreci={modo === 'faixa'}
+          fala={modo === 'faixa' ? falaDoMapa(trilha, { chegou }) : null}
           onParada={(p) => abrir(p.acao || null)}
         />
       ) : modo === 'faixa' ? (
-        <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} />
+        <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} onAbrir={abrirMapa} />
       ) : null}
       {noFechamento ? (
         <TrilhaFechamento
@@ -204,9 +221,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
         />
       ) : modo === 'em_dia' ? (
         <TrilhaEmDia
-          fala={fala('trilha.completa', SEMENTE)}
+          fala={dica ? dica.texto : fala('trilha.completa', SEMENTE)}
+          reacao={dica && dica.reacao ? dica.reacao : 'feliz'}
           cores={cores}
-          gatilho={visita}
           pendente={paradaAtual && paradaAtual.acao ? paradaAtual : null}
           onPendente={paradaAtual && paradaAtual.acao ? () => abrir(paradaAtual.acao) : null}
           onVerTrilha={alternar}
@@ -215,7 +232,11 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
       ) : paradaAtual ? (
         <TrilhaCartao
           parada={paradaAtual}
-          fala={anim?.fechouEtapa ? fala('trilha.etapa', SEMENTE) : fala(`trilha.${paradaAtual.key}`, SEMENTE)}
+          fala={fala(`trilha.${paradaAtual.key}`, SEMENTE)}
+          comemora={anim?.fechouEtapa ? fala('trilha.etapa', SEMENTE) : null}
+          posicao={posicao ? posicao.texto : null}
+          // Balão apontando para a Precí de pé no fim da faixa.
+          rabo={!aberta && modo === 'faixa'}
           cores={cores}
           onAcao={() => abrir(paradaAtual.acao)}
           onPular={paradaAtual.podePular ? () => pularParada(paradaAtual.key) : null}

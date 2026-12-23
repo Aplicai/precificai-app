@@ -14,6 +14,9 @@ import usePlan, { syncPlanFromServer } from '../hooks/usePlan';
 import { cancelSubscription } from '../services/checkout';
 import { PLAN_LABELS } from '../config/plans';
 import UpgradeModal from '../components/UpgradeModal';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import PreciReacao from '../components/preci/PreciReacao';
+import { reacaoDe } from '../components/preci/reacoes';
 import { validatePassword } from '../utils/passwordPolicy';
 import { captureException } from '../utils/errorReporter';
 import { textoValidadePlano } from '../utils/avisoVencimento';
@@ -234,44 +237,17 @@ export default function ContaSegurancaScreen({ navigation }) {
     }
   }
 
-  async function handleDeleteAccount() {
-    if (Platform.OS === 'web') {
-      const confirm1 = window.confirm('Excluir conta?\n\nTodos os seus dados serão permanentemente excluídos. Esta ação NÃO pode ser desfeita.');
-      if (!confirm1) return;
-      const confirm2 = window.confirm('Tem certeza absoluta?\n\nClique em OK para confirmar a exclusão definitiva da sua conta.');
-      if (!confirm2) return;
-      setDeleteConfirmText('');
-      setShowDeleteModal(true);
-    } else {
-      Alert.alert(
-        'Excluir conta?',
-        'Todos os seus dados serão permanentemente excluídos.',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Continuar',
-            style: 'destructive',
-            onPress: () => {
-              Alert.alert(
-                'Tem certeza?',
-                'Esta ação NÃO pode ser desfeita.',
-                [
-                  { text: 'Cancelar', style: 'cancel' },
-                  {
-                    text: 'Sim, excluir',
-                    style: 'destructive',
-                    onPress: () => {
-                      setDeleteConfirmText('');
-                      setShowDeleteModal(true);
-                    },
-                  },
-                ]
-              );
-            },
-          },
-        ]
-      );
-    }
+  // Tour v5 (299): a 1ª confirmação era o diálogo nativo (Alert/window.confirm,
+  // duas vezes). Agora é o padrão único com a Precí triste; a 2ª etapa segue a
+  // janela de segurança abaixo (digitar EXCLUIR + senha ou login recente).
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  function handleDeleteAccount() {
+    setConfirmarExclusao(true);
+  }
+  function seguirParaExclusao() {
+    setConfirmarExclusao(false);
+    setDeleteConfirmText('');
+    setShowDeleteModal(true);
   }
 
   async function excluirConta() {
@@ -719,8 +695,8 @@ export default function ContaSegurancaScreen({ navigation }) {
         requiredPlan="pro"
         title="Precificaí Pro"
         message={modoAcesso === 'teste'
-          ? 'Nos 7 dias de teste tudo fica liberado de graça. Depois disso, a assinatura mantém o app do jeito que você já está usando.'
-          : 'Com a assinatura você volta a editar produtos, ingredientes e preços, com tudo o que já cadastrou.'}
+          ? 'Nos 7 dias de teste fica tudo liberado e, assinando, o app continua do jeitinho que você já usa'
+          : 'Assinando, você volta a editar produtos, ingredientes e preços com tudo o que já cadastrou'}
         highlights={[
           'Produtos, receitas e combos sem limite',
           'Delivery, lista de compras e fichas em PDF',
@@ -728,12 +704,23 @@ export default function ContaSegurancaScreen({ navigation }) {
         ]}
       />
 
+      <ConfirmDeleteModal
+        visible={confirmarExclusao}
+        titulo="Excluir a sua conta?"
+        mensagem="Vou sentir muita falta, todos os seus produtos, receitas e preços vão embora com a conta."
+        aviso="A conta não volta depois, e os dados ficam guardados 30 dias pela LGPD antes de serem apagados."
+        confirmLabel="Continuar"
+        reacao="excluirConta"
+        onConfirm={seguirParaExclusao}
+        onCancel={() => setConfirmarExclusao(false)}
+      />
+
       {/* Delete Confirmation Modal */}
       <Modal visible={showDeleteModal} animationType="fade" transparent onRequestClose={() => { setShowDeleteModal(false); setDeleteConfirmText(''); setDeleteReauthPass(''); }}>
         <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
-            <Icon name="alert-triangle" size={40} color="#dc2626" style={{ alignSelf: 'center', marginBottom: 12 }} />
+            <PreciReacao reacao={reacaoDe('excluirConta')} tamanho={72} style={{ alignSelf: 'center', marginBottom: 8 }} />
             <Text style={styles.deleteModalTitle}>Confirmar exclusão</Text>
             <Text style={styles.deleteModalDesc}>
               Conforme a LGPD (Lei 13.709/2018), seus dados serão retidos por <Text style={{ fontWeight: '700' }}>30 dias</Text> após a exclusão para fins de auditoria e cumprimento de obrigações legais. Após esse período, todos os dados serão eliminados definitivamente.

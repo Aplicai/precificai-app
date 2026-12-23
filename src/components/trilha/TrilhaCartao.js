@@ -4,7 +4,7 @@
  * - TrilhaCartao: a fala da Precí sobre a parada da vez (negrito), o porquê
  *   em uma linha e UM botão com a ação específica ("Definir meu salário").
  *   Parada que pode ser pulada ganha o "Não uso isso".
- * - TrilhaEmDia: a trilha completa sai da Home e vira este cartão pequeno.
+ * - TrilhaEmDia: a trilha completa sai da Home e vira o cartão da dica da vez.
  * - TrilhaFechamento: o cartão grande do dia 1º, "Fechamento de <mês>", com a
  *   Precí e a lista de 4 itens; cada item abre a sua tela.
  *
@@ -14,14 +14,26 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from '../Icon';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import PreciReacao from '../preci/PreciReacao';
 import { fontFamily } from '../../utils/theme';
 
-export function TrilhaCartao({ parada, fala, cores, onAcao, onPular }) {
+/**
+ * Tour v5 (316 "não entendi as etapas"): o cartão diz onde a pessoa está
+ * ("Etapa 2, seus ingredientes · parada 3 de 4"), o nome da parada e a fala
+ * da Precí num balão que aponta para ela na faixa (rabo em cima, à direita).
+ * Sem o "porquê" repetido embaixo da fala. "Não uso isso, pular" nas paradas
+ * que dá para pular.
+ */
+export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, onPular, rabo = false }) {
   if (!parada) return null;
+  const texto = fala || parada.porque;
   return (
     <View style={[s.cartao, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
-      <Text style={[s.fala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala || parada.titulo}`}>{fala || parada.titulo}</Text>
-      {parada.porque ? <Text style={[s.porque, { color: cores.textoSecundario }]}>{parada.porque}</Text> : null}
+      {rabo ? <View style={[s.rabo, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]} /> : null}
+      {comemora ? <Text style={[s.comemora, { color: cores.link }]} accessibilityLiveRegion="polite">{comemora}</Text> : null}
+      {posicao ? <Text style={[s.posicao, { color: cores.textoSecundario }]}>{posicao}</Text> : null}
+      <Text style={[s.titulo, { color: cores.texto }]} accessibilityRole="header">{parada.titulo}</Text>
+      {texto ? <Text style={[s.fala, { color: cores.texto }]} accessibilityLabel={`Precí: ${texto}`}>{texto}</Text> : null}
       <Pressable
         onPress={onAcao}
         style={({ pressed }) => [s.botao, { backgroundColor: cores.botao }, pressed && { opacity: 0.85 }]}
@@ -32,7 +44,7 @@ export function TrilhaCartao({ parada, fala, cores, onAcao, onPular }) {
       </Pressable>
       {parada.podePular && onPular ? (
         <Pressable onPress={onPular} hitSlop={10} style={s.pular} accessibilityRole="button" accessibilityLabel={`Não uso isso: pular ${parada.titulo}`}>
-          <Text style={[s.pularTexto, { color: cores.textoSecundario }]}>Não uso isso</Text>
+          <Text style={[s.pularTexto, { color: cores.textoSecundario }]}>Não uso isso, pular</Text>
         </Pressable>
       ) : null}
     </View>
@@ -40,17 +52,16 @@ export function TrilhaCartao({ parada, fala, cores, onAcao, onPular }) {
 }
 
 /**
- * Trilha completa (22/12/2026): ela sai da Home e fica este cartão pequeno, com
- * a Precí, uma linha e o link "Ver a trilha". Parada do mês ainda aberta
- * (vendas ou ranking): o link dela vem antes.
+ * Trilha completa (22/12/2026): ela sai da Home e fica este cartão com a
+ * Precí. Tour v5 (112, 258): aqui a Precí dá a dica da vez (catálogo 'home',
+ * reação de cada dica), com os links da parada do mês e da trilha embaixo.
  */
-export function TrilhaEmDia({ fala, cores, gatilho, pendente, onPendente, onVerTrilha, aberta = false }) {
+export function TrilhaEmDia({ fala, reacao = 'feliz', cores, pendente, onPendente, onVerTrilha, aberta = false }) {
   return (
     <View style={[s.cartao, s.emDia, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
-      <PreciSegura>
-        <PreciSvg tamanho={48} pose="parada" gatilho={gatilho} fundoEscuro={!!cores.escuro} sombra={false} style={s.preciEspelho} />
-      </PreciSegura>
+      <PreciReacao reacao={reacao} tamanho={72} fundoEscuro={!!cores.escuro} espelhar />
       <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.emDiaRotulo, { color: cores.textoSecundario }]}>Dica da Precí</Text>
         <Text style={[s.emDiaFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala}`}>{fala}</Text>
         <View style={s.emDiaLinks}>
           {pendente && onPendente ? (
@@ -111,15 +122,24 @@ export function TrilhaFechamento({ fechamento, fala, cores, gatilho, onItem }) {
 
 const s = StyleSheet.create({
   cartao: { borderRadius: 18, borderWidth: 1.5, paddingVertical: 14, paddingHorizontal: 16, marginTop: 12 },
-  fala: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 21 },
+  fala: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, marginTop: 4 },
+  titulo: { fontFamily: fontFamily.extraBold, fontSize: 18, lineHeight: 23, marginTop: 2 },
+  posicao: { fontFamily: fontFamily.semiBold, fontSize: 12.5, lineHeight: 16 },
+  comemora: { fontFamily: fontFamily.bold, fontSize: 14, lineHeight: 18, marginBottom: 4 },
+  // Rabo do balão: aponta para a Precí de pé no fim da faixa (direita).
+  rabo: {
+    position: 'absolute', top: -8, right: 34, width: 14, height: 14,
+    borderLeftWidth: 1.5, borderTopWidth: 1.5, transform: [{ rotate: '45deg' }],
+  },
   porque: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, marginTop: 4 },
   botao: { marginTop: 12, borderRadius: 12, minHeight: 44, paddingVertical: 11, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   botaoTexto: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 19, textAlign: 'center' },
   pular: { alignSelf: 'center', marginTop: 10, paddingVertical: 4 },
   pularTexto: { fontFamily: fontFamily.medium, fontSize: 13, textDecorationLine: 'underline' },
   fechamento: { paddingTop: 12 },
-  emDia: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
-  emDiaFala: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 19 },
+  emDia: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12 },
+  emDiaRotulo: { fontFamily: fontFamily.semiBold, fontSize: 12, lineHeight: 16 },
+  emDiaFala: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, marginTop: 1 },
   emDiaLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 3 },
   emDiaLink: { fontFamily: fontFamily.semiBold, fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   fechTopo: { flexDirection: 'row', alignItems: 'center', gap: 10 },

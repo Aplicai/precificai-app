@@ -21,6 +21,8 @@ import Svg, { Path, Ellipse } from 'react-native-svg';
 import { useReducedMotion } from 'react-native-reanimated';
 import Icon from '../Icon';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import PreciReacao from '../preci/PreciReacao';
+import PreciBalao from '../preci/PreciBalao';
 import { fontFamily } from '../../utils/theme';
 import { linhasDoMapa } from '../../utils/trilha';
 
@@ -140,8 +142,11 @@ const ROTULO_ESTADO = { done: 'feita', pulada: 'você não usa', cur: 'parada da
  * @param {{ seq, concluiu, fechouEtapa }} [props.anim] parada concluída agora
  * @param {boolean} [props.comPreci=true] a Precí fica no mapa (no fechamento ela vai para o cartão)
  * @param {(parada) => void} props.onParada
+ * @param {{ texto, reacao }} [props.fala] Tour v5 (117, 316): a Precí no topo
+ *   explicando a trilha. Com ela, a Precí de pé ao lado da parada some (uma só).
  */
-export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, anim, comPreci = true, onParada }) {
+export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, anim, comPreci: comPreciProp = true, fala = null, onParada }) {
+  const comPreci = comPreciProp && !fala;
   const reduzir = useReducedMotion();
   const [largura, setLargura] = useState(0);
   const [altura, setAltura] = useState(0);
@@ -260,7 +265,16 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
   const idxPreci = idxAtual >= 0 ? idxAtual : (trilha?.foco === 'em_dia' ? linhas.length - 1 : -1);
   const ptPreci = idxPreci >= 0 ? pontos[idxPreci] : null;
 
+  const topo = fala && fala.texto ? (
+    <View style={s.topoFala}>
+      <PreciReacao reacao={fala.reacao || 'bora'} tamanho={76} fundoEscuro={!!cores.escuro} espelhar />
+      <PreciBalao texto={fala.texto} compacto style={{ flex: 1 }} />
+    </View>
+  ) : null;
+
   return (
+    <View>
+    {topo}
     <View
       style={[s.mapa, { backgroundColor: cores.mapa }]}
       onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}
@@ -284,6 +298,8 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
                 </View>
                 <View style={s.texto}>
                   <Text style={[s.marcoTitulo, marcoFonte, { color: futuro ? cores.textoFuturo : cores.texto }]} maxFontSizeMultiplier={1.4}>{l.etapa.titulo}</Text>
+                  {/* Tour v5 (316): o que se faz nesta etapa, em uma linha. */}
+                  {l.etapa.oQue && l.etapa.estado !== 'done' ? <Text style={[s.marcoOque, { color: cores.texto }]}>{l.etapa.oQue}</Text> : null}
                   <Text style={[s.marcoResumo, { color: cores.textoSecundario }]}>{l.etapa.resumo}</Text>
                 </View>
               </View>
@@ -310,6 +326,8 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
               <View style={[s.texto, atual && comPreci ? { paddingRight: preciTam + 6 } : null]}>
                 <Text style={[atual ? s.paradaTituloAtual : s.paradaTitulo, { color: p.estado === 'lock' ? cores.textoFuturo : cores.texto }]}>{p.titulo}</Text>
                 {p.resumo && !atual ? <Text style={[s.paradaResumo, { color: cores.textoSecundario }]}>{p.resumo}</Text> : null}
+                {/* Tour v5 (110): o que dá para pular fica claro antes de chegar lá. */}
+                {p.podePular && (p.estado === 'lock' || atual) ? <Text style={[s.paradaResumo, { color: cores.textoSecundario }]}>Se não usar, dá para pular</Text> : null}
               </View>
             </Pressable>
           );
@@ -322,6 +340,7 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
           </PreciSegura>
         </View>
       ) : null}
+    </View>
     </View>
   );
 }
@@ -341,6 +360,8 @@ const s = StyleSheet.create({
   marcoNumero: { fontFamily: fontFamily.extraBold, fontSize: 20, lineHeight: 24 },
   marcoTitulo: { fontFamily: fontFamily.extraBold, fontSize: 21, lineHeight: 24 },
   marcoResumo: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 17, marginTop: 3 },
+  marcoOque: { fontFamily: fontFamily.medium, fontSize: 13.5, lineHeight: 18, marginTop: 3 },
+  topoFala: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   paradaTitulo: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 19 },
   paradaTituloAtual: { fontFamily: fontFamily.extraBold, fontSize: 17, lineHeight: 21 },
   paradaResumo: { fontFamily: fontFamily.medium, fontSize: 12.5, lineHeight: 16, marginTop: 2 },

@@ -40,6 +40,7 @@ function StatusTag({ item }) {
 }
 import SearchBar from '../components/SearchBar';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel, resumoIngredientes } from '../components/preci/faixa';
 import EmptyState from '../components/EmptyState';
 import Skeleton from '../components/Skeleton';
@@ -64,6 +65,7 @@ import useUndoableDelete from '../hooks/useUndoableDelete';
 import useBulkSelection from '../hooks/useBulkSelection';
 import { t } from '../i18n/pt-BR';
 import TecladoNoModal from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -144,6 +146,8 @@ function buildCascadeAviso(deps) {
 
 export default function MateriasPrimasScreen({ navigation }) {
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const isWeb = Platform.OS === 'web';
   const isFocused = useIsFocused();
   const [sections, setSections] = useState([]);
@@ -660,6 +664,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     setConfirmDelete({
       titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
+      aviso: 'Os ingredientes dela continuam salvos, só ficam sem categoria.',
       onConfirm: async () => {
         try {
           const db = await getDatabase();
@@ -692,7 +697,8 @@ export default function MateriasPrimasScreen({ navigation }) {
   // busca/filtro quando a lista está vazia só por causa de busca ou "Só estimados".
   const buscaAtiva = !!busca.trim();
   const emptyProps = buscaAtiva
-    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
+    // Tour v5 (147): busca sem resultado tem a Precí decepcionada.
+    ? { icon: 'search', semResultado: busca.trim() }
     : totalInsumos === 0
       ? {
           icon: 'shopping-bag',
@@ -914,13 +920,13 @@ export default function MateriasPrimasScreen({ navigation }) {
 
       {/* Lista agrupada */}
       {isGrid ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} {...rolagem.props()}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
               {loading ? (
                 <Skeleton.List count={6} />
               ) : visibleSections.length === 0 ? (
-                loadError ? null : <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={abrirImportarNota} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+                loadError ? null : <EmptyState {...emptyProps}>{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={abrirImportarNota} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</EmptyState>
               ) : (
                 <View style={styles.desktopGrid}>
                   {visibleSections.map((section, catIdx) => (
@@ -1043,7 +1049,7 @@ export default function MateriasPrimasScreen({ navigation }) {
             loading ? (
               <Skeleton.List count={6} />
             ) : loadError ? null : (
-              <View><EmptyState {...emptyProps} />{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={abrirImportarNota} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+              <EmptyState {...emptyProps}>{!buscaAtiva && totalInsumos === 0 ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={abrirImportarNota} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</EmptyState>
             )
           }
           renderSectionHeader={({ section }) => {
@@ -1143,8 +1149,11 @@ export default function MateriasPrimasScreen({ navigation }) {
             );
           }}
           ListFooterComponent={<View style={{ height: 20 }} />}
+          ref={rolagem.ref}
+          {...rolagem.props()}
         />
       )}
+      <BotoesRolagem rolagem={rolagem} baixo={isDesktop ? 90 : 156} />
 
       {/* Sprint 4 F1 — Quando modo_avancado_estoque on, FAB vira menu com
           atalhos descobríveis para Lançar Compra e Ajustar Saldo (antes
@@ -1193,6 +1202,8 @@ export default function MateriasPrimasScreen({ navigation }) {
               <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova Categoria</Text>
             </View>
+            {/* Tour v5 (151): a Precí explica para que serve. */}
+            <PreciDica texto="Categoria deixa a lista arrumadinha, tipo laticínios, secos e frutas." reacao="lista" style={{ marginBottom: spacing.sm }} />
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>
             <TextInput

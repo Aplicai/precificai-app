@@ -105,6 +105,23 @@ export const deliveryHubStyles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text,
     borderWidth: 1, borderColor: colors.border, height: 36,
   },
+  // Tour v5 (274): a Precí ensinando no topo da aba Plataformas.
+  preciDica: { marginBottom: spacing.sm },
+  // Tour v5 (276): "Quanto você cobra no <app>", uma linha curta por produto.
+  precosBloco: { marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
+  precosTitulo: { fontSize: 13, color: colors.text, fontFamily: fontFamily.semiBold, marginBottom: 2 },
+  precoLinha: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, minHeight: 44 },
+  precoLinhaDivisor: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  precoNome: { fontSize: 13, color: colors.text, fontFamily: fontFamily.medium },
+  precoSub: { fontSize: 11, lineHeight: 15, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  precoSugerido: { color: colors.primary, fontFamily: fontFamily.semiBold },
+  precoRS: { fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  precoInput: {
+    width: 84, height: 36, textAlign: 'right',
+    backgroundColor: colors.inputBg, borderRadius: borderRadius.sm, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, fontFamily: fontFamily.regular, color: colors.text,
+  },
+  precosVerTodos: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingTop: 4 },
   deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md, alignSelf: 'flex-start' },
   deleteBtnText: { fontSize: 12, color: colors.error, fontFamily: fontFamily.medium },
 

@@ -25,6 +25,10 @@ import { semPrecoDoDono, classificarIdadePrecos, statsPorCategoria, rankingCusto
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
+import EmptyState from '../components/EmptyState';
+import PreciDica from '../components/preci/PreciDica';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { falaIngredientes } from '../utils/preciRelatorios';
 
 const safe = (v) => {
   const n = Number(v);
@@ -80,6 +84,7 @@ function SectionBlock({ icon, color, title, subtitle, recolhivel = false, childr
 // header global "Relatórios") e ajusta paddings.
 export default function RelatorioInsumosScreen({ embedded = false } = {}) {
   const navigation = useNavigation();
+  const { isDesktop } = useResponsiveLayout();
   // Planos: o relatório é Pro, mas quem está no Grátis VÊ tudo com os próprios
   // dados. Só a ação — corrigir o ingrediente direto daqui — pede assinatura.
   const { hasFeature } = usePlan();
@@ -278,6 +283,17 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
     + (insights.semHistoricoCount || 0) + (insights.kitOnlyCount || 0);
   // Tour 13 (F07c): alta de mais de 10% também tira o "em dia" (verde).
   const resumo = resumoIngredientes({ pendencias, variacoes: insights.variacoes });
+  // Tour v5 (print 242): a Precí no topo, pelo estado (alta de preço assusta,
+  // pendência cobra, tudo em dia vira dica do fornecedor). Substitui a frase
+  // verde/laranja e o texto cinza "Vale pesquisar outro fornecedor".
+  const fala = falaIngredientes({
+    variacoes: insights.variacoes,
+    semPreco: insights.semPrecoCount,
+    estimados: insights.kitOnlyCount,
+    antigos: insights.desatualizadosCount,
+    semData: insights.semHistoricoCount,
+    maisPesa: insights.top5Caros[0] || null,
+  });
 
   if (loading) {
     return (
@@ -305,7 +321,6 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Relatório de ingredientes</Text>
-              <Text style={styles.subtitle}>{resumo.texto}</Text>
             </View>
             <TouchableOpacity
               onPress={carregar}
@@ -317,41 +332,38 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
           </View>
         )}
         {insumos.length === 0 ? (
-          <View style={styles.empty}>
-            <Icon name="package" size={32} color={colors.disabled} />
-            <Text style={styles.emptyTitle}>Sem ingredientes cadastrados</Text>
-            <Text style={styles.emptyDesc}>
-              Vai em Ingredientes pra cadastrar os primeiros e ver o relatório.
-            </Text>
-            <TouchableOpacity
-              style={styles.btnPrimary}
-              onPress={() => navigation.navigate('Insumos', { screen: 'MateriasPrimas' })}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.btnPrimaryText}>Cadastrar ingredientes</Text>
-            </TouchableOpacity>
-          </View>
+          <EmptyState
+            icon="package"
+            title="Sem ingredientes cadastrados"
+            description="Cadastre os primeiros ingredientes para ver o relatório."
+            comPreci="ingredientes"
+            ctaLabel="Cadastrar ingredientes"
+            onPress={() => navigation.navigate('Insumos', { screen: 'MateriasPrimas' })}
+          />
         ) : (
           <>
-            {/* Rodada 6 (H26): 3 mini-caixas coloridas claras na mesma linha
-                (rótulo em cima, número embaixo) e, logo abaixo, a lista dos
-                ingredientes que mais impactam no custo. */}
-            <View style={sectionBlockStyles.card}>
+            <View style={styles.preciRow}>
+              <PreciDica
+                texto={fala.texto}
+                reacao={fala.reacao}
+                tamanho={isDesktop ? 64 : 56}
+                style={styles.preci}
+              />
               {embedded && (
-              <View style={styles.statusRow}>
-                <Text style={[styles.resumoTexto, { color: resumo.tom === 'atencao' ? colors.warning : colors.success }]} numberOfLines={2}>
-                  {resumo.texto}
-                </Text>
                 <TouchableOpacity
                   onPress={carregar}
                   style={styles.refreshBtn}
                   accessibilityRole="button"
-                  accessibilityLabel="Atualizar relatório"
+                  accessibilityLabel={`Atualizar relatório (${resumo.texto})`}
                 >
                   <Icon name="refresh-cw" size={16} color={colors.primary} duotone={false} />
                 </TouchableOpacity>
-              </View>
               )}
+            </View>
+            {/* Rodada 6 (H26): 3 mini-caixas coloridas claras na mesma linha
+                (rótulo em cima, número embaixo) e, logo abaixo, a lista dos
+                ingredientes que mais impactam no custo. */}
+            <View style={sectionBlockStyles.card}>
               <View style={styles.miniRow}>
                 <View style={[styles.miniBox, { backgroundColor: colors.success + '14' }]}>
                   <Text style={styles.miniLabel} numberOfLines={1}>Cadastrados</Text>
@@ -369,8 +381,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
 
               {insights.top5Caros.length > 0 && (
                 <>
-                  <Text style={styles.listTitle}>Os que mais impactam no custo</Text>
-                  <Text style={styles.subtitle}>Vale pesquisar outro fornecedor para estes</Text>
+                  <Text style={styles.listTitle}>Os que mais pesam no custo</Text>
                   {insights.top5Caros.map((i, idx) => (
                     <TouchableOpacity
                       key={i.id || idx}
@@ -634,6 +645,9 @@ const styles = StyleSheet.create({
   },
   resumoTexto: { flex: 1, fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600' },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, minHeight: 32 },
+  // Tour v5: a Precí no topo, balão até 720 de largura (PreciDica) e o botão de atualizar ao lado.
+  preciRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm },
+  preci: { flex: 1, marginVertical: 0 },
   miniRow: { flexDirection: 'row', gap: 8 },
   miniBox: { flex: 1, minWidth: 0, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 10 },
   miniLabel: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },

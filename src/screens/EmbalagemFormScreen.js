@@ -6,6 +6,9 @@ import { getCategoriasPadraoDaEmbalagem } from '../services/embalagemPadrao';
 import InputField from '../components/InputField';
 import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import PreciDica from '../components/preci/PreciDica';
+import { falaFormEmbalagem } from '../components/preci/formularios';
+import PreciReacao from '../components/preci/PreciReacao';
 import SaveStatus from '../components/SaveStatus';
 import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
@@ -348,7 +351,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       try { showToast('Preencha os campos em vermelho antes de salvar', 'alert-circle', 3500); } catch (_) {}
-      try { Alert.alert('Campos obrigatórios', 'Preencha todos os campos obrigatórios antes de salvar.'); } catch (_) {}
+      // Tour v5 (215): o aviso é a Precí no topo do formulário (sem Alert).
       return;
     }
     // Sessão 28.36: valida unidade_medida (mesmo padrão do MateriaPrimaForm).
@@ -547,6 +550,20 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       ) : (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SomenteLeituraFaixa />
+        {/* Tour v5 (215, 216): UMA Precí no topo. Explica a tela; com o Salvar
+            desabilitado (começou a preencher e falta algo) ou erro ao salvar,
+            diz o que falta. A antiga dica solta do preço virou a fala dela. */}
+        {(() => {
+          const comecou = !!String(form.nome || '').trim() || !!String(form.preco_embalagem || '').trim();
+          const faltando = Object.keys(errors).some((k) => errors[k])
+            ? errors
+            : (!editId && comecou && !podeSalvarNovo ? validateForm(form) : {});
+          const f = falaFormEmbalagem({
+            editando: !!editId,
+            faltas: [faltando.nome && 'o nome', faltando.preco_embalagem && 'o preço do pacote', faltando.quantidade && 'quantas vêm no pacote'],
+          });
+          return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+        })()}
         {/* Rodada 4 (regra 5): campos num cartão com borda. */}
         <View style={styles.formCard}>
 
@@ -573,9 +590,6 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           error={errors.preco_embalagem}
           style={[styles.fieldCompact, { maxWidth: 160 }]}
         />
-        <Text numberOfLines={1} style={styles.dica}>
-          O valor do pacote inteiro, como está na nota.
-        </Text>
 
         {/* Quantidade + Unidade */}
         <View style={rowStyle}>
@@ -1001,9 +1015,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <View style={styles.incompleteIconCircle}>
-              <Icon name="alert-circle" size={28} color={colors.error} />
-            </View>
+            {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
+            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta embalagem ou continuar editando?

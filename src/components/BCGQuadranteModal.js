@@ -32,6 +32,7 @@ import {
   Pressable,
 } from 'react-native';
 import Icon from './Icon';
+import PreciDica from './preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Conteúdo pedagógico por quadrante. Cores e ícones alinhados ao mapa
@@ -44,16 +45,17 @@ const QUADRANTES = {
     color: '#D4A017',
     bg: '#FFF8E1',
     border: '#FFD700',
-    significado:
-      'Vendem muito E dão margem alta. São seus campeões: o cliente já gosta e cada venda gera bom lucro.',
+    // Tour v5: o "O que significa" virou a Precí falando (uma frase, até 96).
+    reacao: 'medalha',
+    significado: 'São seus campeões, que o cliente já adora e cada venda deixa um bom dinheiro',
     dicas: [
       'Mantenha a qualidade e o padrão: nunca quebre a expectativa do cliente.',
-      'Não baixe o preço para “vender mais”: o item já vende, foque em proteger a margem.',
+      'Não baixe o preço para “vender mais”: o item já vende, foque em proteger o que sobra dele.',
       'Destaque no cardápio (foto, posição, descrição) e treine a equipe para sugerir.',
       'Acompanhe a concorrência para garantir que continua competitivo.',
     ],
     exemplo:
-      'Ex.: o X-Bacon que sempre sai e tem boa margem, o “carro-chefe” da casa.',
+      'Ex.: o X-Bacon que sempre sai e deixa um bom dinheiro, o “carro-chefe” da casa.',
   },
   vaca: {
     titulo: 'Apostas',
@@ -62,8 +64,8 @@ const QUADRANTES = {
     color: '#1565C0',
     bg: '#E3F2FD',
     border: '#2196F3',
-    significado:
-      'Lucram bem por unidade, mas vendem pouco. Tem potencial não explorado: o cliente ainda não descobriu.',
+    reacao: 'anuncia',
+    significado: 'Sobra bem em cada um, mas vendem pouco porque o cliente ainda não descobriu',
     dicas: [
       'Crie combos juntando esses itens com produtos populares.',
       'Reposicione no cardápio (topo da seção, foto destacada, “sugestão do chef”).',
@@ -71,7 +73,7 @@ const QUADRANTES = {
       'Teste promoções pontuais para gerar experimentação.',
     ],
     exemplo:
-      'Ex.: aquela sobremesa caseira que dá ótima margem mas quase ninguém pede.',
+      'Ex.: aquela sobremesa caseira que deixa um ótimo dinheiro mas quase ninguém pede.',
   },
   interrogacao: {
     titulo: 'Mina de ouro',
@@ -80,8 +82,8 @@ const QUADRANTES = {
     color: '#388E3C',
     bg: '#E8F5E9',
     border: '#4CAF50',
-    significado:
-      'Vendem muito mas a margem está apertada. Atenção ao custo: pequenos aumentos no custo dos ingredientes podem zerar o lucro.',
+    reacao: 'preocupa',
+    significado: 'Vendem muito mas sobra pouco, e qualquer aumento nos ingredientes pode zerar o lucro',
     dicas: [
       'Revise o custo: pese ingredientes e confira se a ficha técnica está real.',
       'Renegocie com fornecedor: volume alto dá poder de barganha.',
@@ -98,11 +100,11 @@ const QUADRANTES = {
     color: '#C62828',
     bg: '#FFEBEE',
     border: '#F44336',
-    significado:
-      'Dão prejuízo ou vendem pouco com pouco lucro. Ocupam espaço no cardápio, no estoque e na operação sem retorno proporcional.',
+    reacao: 'preocupa',
+    significado: 'Dão prejuízo ou vendem pouco com pouco lucro, e ocupam espaço no cardápio sem retorno',
     dicas: [
       'Considere descontinuar: cardápio enxuto vende mais e simplifica a cozinha.',
-      'OU reformule a receita para reduzir custo e aumentar margem.',
+      'OU reformule a receita para gastar menos e sobrar mais.',
       'OU aproveite como item de combo/kit, agregando valor a outro produto.',
       'Avalie se ao menos cobre o custo fixo antes de manter por hábito.',
     ],
@@ -137,7 +139,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
             <View style={styles.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.title, { color: data.color }]}>{data.titulo}</Text>
-                <Text style={styles.subtitle}>Saiba como agir nesse quadrante</Text>
+                <Text style={styles.subtitle}>O que fazer com esse grupo</Text>
               </View>
               <Icon name={data.icon} size={22} color={data.color} />
             </View>
@@ -156,11 +158,8 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
             style={{ maxHeight: 480 }}
             contentContainerStyle={{ padding: spacing.md }}
           >
-            {/* Significado */}
-            <Text style={styles.sectionLabel}>O que significa</Text>
-            <View style={[styles.significadoBox, { borderLeftColor: data.border }]}>
-              <Text style={styles.significadoText}>{data.significado}</Text>
-            </View>
+            {/* Tour v5: o significado é a Precí falando (a única desta janela). */}
+            <PreciDica texto={data.significado} reacao={data.reacao} style={{ marginTop: 0, marginBottom: spacing.md }} />
 
             {/* Dicas práticas */}
             <Text style={styles.sectionLabel}>O que fazer</Text>
@@ -176,10 +175,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
             </View>
 
             {/* Exemplo de lanchonete/restaurante */}
-            <View style={styles.exemploBox}>
-              <Icon name="info" size={14} color={colors.textSecondary} />
-              <Text style={styles.exemploText}>{data.exemplo}</Text>
-            </View>
+            <Text style={styles.exemploText}>{data.exemplo}</Text>
 
             <TouchableOpacity
               style={[styles.closeBtn, { backgroundColor: data.color }]}
@@ -325,7 +321,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   exemploText: {
-    flex: 1,
+    marginBottom: spacing.md,
     fontSize: fonts.tiny,
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,

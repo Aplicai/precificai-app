@@ -16,6 +16,9 @@ import { calcPontoEquilibrio, calcLucroVendaConfig, calcMinimoPorDia, calcSobraM
 import { piorProdutoNoDelivery } from '../utils/deliveryPricing';
 import { custoDelivery, embalagemDeliveryDoProduto, extrairImpostoPercentual } from '../utils/deliveryAdapter';
 import EmptyState from '../components/EmptyState';
+import PreciDica from '../components/preci/PreciDica';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { veredictoDoMes } from '../utils/preciRelatorios';
 import Loader from '../components/Loader';
 import usePersistedState from '../hooks/usePersistedState';
 import { custosDosCombos, combosComoLinhasRelatorio } from '../utils/combosCusto';
@@ -88,6 +91,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   // sobre o relatório: voltar/cancelar/salvar retorna ao relatório. Antes ia para
   // a aba Produtos e abria o modal "Editar produto" de lá.
   const abrirProduto = (id) => navigation.navigate('ProdutoForm', { id });
+  // Computador (>= 1024): resumo e "para onde vai o dinheiro" lado a lado.
+  const { isDesktop } = useResponsiveLayout();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [perfilNome, setPerfilNome] = useState('');
@@ -748,6 +753,10 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
     );
   }
 
+  // Tour v5 (print 239): a Precí dá o veredito do mês (prejuízo de verdade é
+  // só 'fraco'; apertado é 'preocupa'; no azul, 'lucro').
+  const veredicto = veredictoDoMes({ resumo: data.resumo, atencao: data.atencao, margemMeta: data.margemMeta });
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {loadError && (
@@ -842,47 +851,78 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         />
       )}
 
-      {/* Rodada 6 (H20): 3 mini-caixas lado a lado (rótulo curto em cima,
-          valor embaixo, fundos claros diferentes) e, logo abaixo, a lista
-          "Para onde vai o dinheiro" com barras finas. Sem frase longa. */}
+      {/* Tour v5 (print 239, "super confuso"): uma história de cima para
+          baixo. 1) a Precí dá o veredito do mês; 2) um número grande (o
+          lucro do mês) e dois de apoio; 3) para onde vai o dinheiro; 4) o que
+          fazer agora (preços para revisar + delivery); 5) o resto recolhido.
+          As contas são as mesmas de antes. Uma Precí só: sem resumo, quem
+          fala é o EmptyState acima. */}
+      {veredicto && (
+        <PreciDica texto={veredicto.texto} reacao={veredicto.reacao} tamanho={isDesktop ? 64 : 56} style={styles.preci} />
+      )}
+
       {(data.resumo || data.pontoEquilibrio) && (
-        <View style={styles.hero}>
-          <View style={styles.miniRow}>
-            {data.resumo && (
-              <View style={[styles.miniBox, { backgroundColor: (data.resumo.lucroPositivo ? colors.success : colors.error) + '14' }]}>
-                <Text style={styles.miniLabel}>{data.resumo.lucroPositivo ? 'Lucro a cada R$ 100' : 'Prejuízo a cada R$ 100'}</Text>
-                <Text style={[styles.miniValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>R$ {data.resumo.lucro}</Text>
-              </View>
-            )}
-            {data.pontoEquilibrio && (
-              <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>
-                <Text style={styles.miniLabel}>Para não ter prejuízo</Text>
-                <Text style={styles.miniValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {`R$ ${formatNumberBR(calcMinimoPorDia(data.pontoEquilibrio.valorMensal), 0)}`}
-                  <Text style={styles.miniUnit}>/dia</Text>
-                </Text>
-              </View>
-            )}
+        <View style={[styles.topoRow, isDesktop && styles.topoRowDesktop]}>
+          <View style={[styles.hero, isDesktop && styles.colDesktop]}>
             {data.resumo && data.resumo.fatMedio > 0 && (
-              <View style={[styles.miniBox, { backgroundColor: data.resumo.percLucro < 0 ? colors.coral + '1A' : colors.success + '14' }]}>
-                <Text style={styles.miniLabel}>{data.resumo.lucroMes >= 0 ? 'Lucro no mês' : 'Prejuízo no mês'}</Text>
-                <Text style={[styles.miniValue, data.resumo.lucroMes < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              <>
+                <Text style={styles.heroLabel}>{data.resumo.lucroMes >= 0 ? 'Seu lucro no mês' : 'Seu prejuízo no mês'}</Text>
+                <Text style={[styles.heroBig, { color: data.resumo.lucroMes >= 0 ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {formatCurrency(Math.round(Math.abs(data.resumo.lucroMes))).replace(/,00$/, '')}
                 </Text>
-              </View>
+                <Text style={styles.heroHint}>com {formatCurrency(Math.round(data.resumo.fatMedio)).replace(/,00$/, '')} de vendas por mês</Text>
+              </>
             )}
+            <View style={[styles.miniRow, data.resumo && data.resumo.fatMedio > 0 && { marginTop: spacing.sm }]}>
+              {data.resumo && (
+                <View style={[styles.miniBox, { backgroundColor: (data.resumo.lucroPositivo ? colors.success : colors.error) + '14' }]}>
+                  <Text style={styles.miniLabel}>{data.resumo.lucroPositivo ? 'Lucro a cada R$ 100 vendidos' : 'Prejuízo a cada R$ 100 vendidos'}</Text>
+                  <Text style={[styles.miniValue, { color: data.resumo.lucroPositivo ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>R$ {data.resumo.lucro}</Text>
+                </View>
+              )}
+              {data.pontoEquilibrio && (
+                <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>
+                  <Text style={styles.miniLabel}>Para não ter prejuízo, venda por dia</Text>
+                  <Text style={styles.miniValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {`R$ ${formatNumberBR(calcMinimoPorDia(data.pontoEquilibrio.valorMensal), 0)}`}
+                  </Text>
+                </View>
+              )}
+            </View>
+            {/* Tendência: dois meses reais do Financeiro; 0% é neutro, sem projeção */}
+            {data.tendencia && (() => {
+              const t = data.tendencia;
+              const tom = t.direcao === 'subiu'
+                ? { cor: colors.success, destaque: styles.highlightSuccess, icone: 'trending-up' }
+                : t.direcao === 'desceu'
+                  ? { cor: colors.error, destaque: styles.highlightError, icone: 'trending-down' }
+                  : { cor: colors.primary, destaque: styles.strong, icone: 'minus' };
+              return (
+                <View style={[styles.lineRow, styles.tendenciaRow]}>
+                  <Icon name={tom.icone} size={16} color={tom.cor} style={styles.cardIcon} />
+                  <Text style={[styles.mutedText, { flex: 1 }]}>
+                    De {t.mesDe} para {t.mesPara}, você vendeu{' '}
+                    {t.direcao === 'estavel' ? (
+                      <Text style={tom.destaque}>o mesmo</Text>
+                    ) : (
+                      <Text style={tom.destaque}>{t.variacaoTexto}% {t.direcao === 'subiu' ? 'a mais' : 'a menos'}</Text>
+                    )}
+                  </Text>
+                </View>
+              );
+            })()}
           </View>
 
           {data.resumo && (
-            <>
-              <Text style={styles.breakdownTitle}>Para onde vai o dinheiro</Text>
-              <Text style={styles.mutedText}>A cada R$ 100 vendidos, na média dos seus produtos</Text>
+            <View style={[styles.card, isDesktop && styles.colDesktop]}>
+              <Text style={styles.cardTitle}>Para onde vai o dinheiro</Text>
+              <Text style={styles.mutedText}>De cada R$ 100 que você vende</Text>
               <View style={styles.breakdownList}>
                 {[
                   { rotulo: 'Ingredientes e embalagens', valor: data.resumo.ingredientes, cor: colors.coral },
                   { rotulo: 'Contas do mês e seu salário', valor: data.resumo.fixas, cor: colors.accent },
                   { rotulo: 'Imposto e taxas da venda', valor: data.resumo.variaveis, cor: colors.purple },
-                  { rotulo: data.resumo.lucroPositivo ? 'Lucro do negócio' : 'Prejuízo', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
+                  { rotulo: data.resumo.lucroPositivo ? 'Fica de lucro' : 'Falta (prejuízo)', valor: data.resumo.lucro, cor: data.resumo.lucroPositivo ? colors.success : colors.error },
                 ].map((l) => (
                   <View key={l.rotulo}>
                     <View style={styles.breakdownItem}>
@@ -895,104 +935,72 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                   </View>
                 ))}
               </View>
-            </>
+            </View>
           )}
         </View>
       )}
 
-      {/* Atenção: o que fazer agora vem logo depois do resumo */}
-      {data.atencao.length > 0 && (
+      {/* O que fazer agora: preços para revisar (antes "Revise estes preços")
+          e o aviso do delivery, cada um com o próximo passo. */}
+      {(data.atencao.length > 0 || data.deliveryInsight) && (
         <View style={[styles.card, data.atencao.some(vendeNoPrejuizo) ? styles.cardError : styles.cardWarning]}>
           <View style={styles.cardHeader}>
-            <Icon name="alert-triangle" size={18} color={colors.warning} style={styles.cardIcon} />
-            <Text style={styles.cardTitle}>Revise estes preços</Text>
+            <Icon name="check-square" size={18} color={data.atencao.some(vendeNoPrejuizo) ? colors.error : colors.warning} style={styles.cardIcon} />
+            <Text style={styles.cardTitle}>O que fazer agora</Text>
           </View>
-          {data.atencao.slice(0, 5).map(p => {
+          {data.atencao.slice(0, 5).map((p, idx) => {
+            const perde = vendeNoPrejuizo(p);
+            const sugere = deveSugerirAumento(p);
             return (
-              <View key={p.id} style={styles.insightRow}>
-                <Text style={styles.cardText}>
-                  {vendeNoPrejuizo(p) ? (
-                    <>
-                      <Text style={styles.highlightError}>{p.nome}</Text>: você perde{' '}
-                      <Text style={styles.highlightError}>{formatCurrency(Math.abs(p.lucro))}</Text> a cada venda.
-                    </>
-                  ) : (
-                    <>
-                      <Text style={styles.highlightWarning}>{p.nome}</Text> {frasePoucaMargem(p)}
-                    </>
-                  )}
-                  {deveSugerirAumento(p) ? (
-                    <>
-                      {' '}O preço sugerido é{' '}
-                      <Text style={styles.highlightWarning}>{formatCurrency(p.precoSugerido)}</Text>
-                      {' '}(hoje: {formatCurrency(p.precoVenda)}).
-                    </>
-                  ) : ' Revise os custos e o preço desse produto.'}
-                </Text>
-              </View>
+              <TouchableOpacity
+                key={p.id}
+                style={[styles.acaoRow, idx === 0 && { borderTopWidth: 0 }]}
+                activeOpacity={0.7}
+                onPress={() => abrirProduto(p.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Ajustar o preço de ${p.nome}`}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.acaoNome} numberOfLines={1}>{p.nome}</Text>
+                  <Text style={styles.acaoTexto}>
+                    {perde ? (
+                      <>Perde <Text style={styles.highlightError}>{formatCurrency(Math.abs(p.lucro))}</Text> a cada venda</>
+                    ) : (
+                      <>Sobra só <Text style={styles.highlightWarning}>{formatCurrency(Math.max(0, p.lucro))}</Text> a cada venda</>
+                    )}
+                    {sugere ? (
+                      <>, cobre <Text style={styles.strong}>{formatCurrency(p.precoSugerido)}</Text> (hoje {formatCurrency(p.precoVenda)})</>
+                    ) : ', revise os custos e o preço'}
+                  </Text>
+                </View>
+                <Text style={styles.acaoLink}>Ajustar</Text>
+                <Icon name="chevron-right" size={16} color={colors.primary} />
+              </TouchableOpacity>
             );
           })}
+          {data.deliveryInsight && (
+            <View style={[styles.acaoRow, data.atencao.length === 0 && { borderTopWidth: 0 }]}>
+              <Icon name="truck" size={16} color={colors.warning} style={styles.cardIcon} />
+              <Text style={[styles.acaoTexto, { flex: 1 }]}>
+                No {data.deliveryInsight.plataforma || 'delivery'}, <Text style={styles.strong}>{data.deliveryInsight.produto}</Text> rende{' '}
+                <Text style={styles.highlightWarning}>{data.deliveryInsight.percentMenos}%</Text> menos que no balcão por causa das taxas
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
-      {/* Melhores Produtos */}
+      {/* Melhores Produtos (recolhido: detalhe a um toque) */}
       {data.melhores.length > 0 && (
-        <View style={[styles.card, styles.cardSuccess]}>
-          <View style={styles.cardHeader}>
-            <Icon name="award" size={18} color={colors.success} style={styles.cardIcon} />
-            <Text style={styles.cardTitle}>Seus melhores produtos</Text>
-          </View>
+        <SecaoRecolhivel titulo="Seus melhores produtos" icone="award">
           {/* Rodada 5: uma linha por produto (nome + lucro), sem frase longa. */}
           {data.melhores.map((p) => (
             <View key={p.id} style={styles.melhorRow}>
               <Text style={styles.melhorNome} numberOfLines={1}>{p.nome}</Text>
-              <Text style={styles.melhorValor}>{formatCurrency(p.margemReais)} por unidade</Text>
+              <Text style={styles.melhorValor}>{formatCurrency(p.margemReais)} de lucro cada</Text>
             </View>
           ))}
-        </View>
-      )}
-
-      {/* Tendência: dois meses reais do Financeiro; 0% é neutro, sem projeção */}
-      {data.tendencia && (() => {
-        const t = data.tendencia;
-        const tom = t.direcao === 'subiu'
-          ? { cor: colors.success, destaque: styles.highlightSuccess, icone: 'trending-up' }
-          : t.direcao === 'desceu'
-            ? { cor: colors.error, destaque: styles.highlightError, icone: 'trending-down' }
-            : { cor: colors.primary, destaque: styles.strong, icone: 'minus' };
-        return (
-          <View style={styles.card}>
-            <View style={styles.lineRow}>
-              <Icon name={tom.icone} size={18} color={tom.cor} style={styles.cardIcon} />
-              <Text style={[styles.cardText, { flex: 1 }]}>
-                De {t.mesDe} para {t.mesPara}, você vendeu{' '}
-                {t.direcao === 'estavel' ? (
-                  <>
-                    <Text style={tom.destaque}>o mesmo</Text> ({formatCurrency(t.valorPara)}).
-                  </>
-                ) : (
-                  <>
-                    <Text style={tom.destaque}>{t.variacaoTexto}% {t.direcao === 'subiu' ? 'a mais' : 'a menos'}</Text>
-                    {' '}({formatCurrency(t.valorDe)} para {formatCurrency(t.valorPara)}).
-                  </>
-                )}
-              </Text>
-            </View>
-          </View>
-        );
-      })()}
-
-      {/* Delivery vs Balcão */}
-      {data.deliveryInsight && (
-        <View style={styles.card}>
-          <View style={styles.lineRow}>
-            <Icon name="truck" size={18} color={colors.warning} style={styles.cardIcon} />
-            <Text style={[styles.cardText, { flex: 1 }]}>
-              No {data.deliveryInsight.plataforma || 'delivery'}, seu <Text style={styles.strong}>{data.deliveryInsight.produto}</Text> rende{' '}
-              <Text style={styles.highlightWarning}>{data.deliveryInsight.percentMenos}%</Text> menos que no balcão por causa das taxas.
-            </Text>
-          </View>
-        </View>
+        </SecaoRecolhivel>
       )}
 
       {/* ── Detalhes (recolhidos) ─────────────────────────────────────── */}
@@ -1299,6 +1307,29 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 10,
   },
+  preci: { marginTop: 0, marginBottom: spacing.sm },
+  topoRow: {},
+  topoRowDesktop: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  colDesktop: { flex: 1, minWidth: 0 },
+  heroBig: {
+    fontSize: 32,
+    lineHeight: 38,
+    fontFamily: fontFamily.bold,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  tendenciaRow: { marginTop: spacing.sm, alignItems: 'center' },
+  acaoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  acaoNome: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
+  acaoTexto: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, lineHeight: 19, marginTop: 1 },
+  acaoLink: { fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
   miniRow: { flexDirection: 'row', gap: 8 },
   miniBox: {
     flex: 1,

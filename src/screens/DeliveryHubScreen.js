@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Switch,
-  ActivityIndicator, TextInput, Modal, Keyboard, Platform,
+  ActivityIndicator, TextInput,
 } from 'react-native';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 238 linhas inline)
 import { deliveryHubStyles as styles } from './styles/deliveryHub.styles';
@@ -11,9 +11,9 @@ import Icon from '../components/Icon';
 import { useSoltarAoFecharTeclado } from '../components/CampoNumero';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import Loader from '../components/Loader';
-import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import PreciDica from '../components/preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR, formatNumberBR } from '../utils/calculations';
+import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR } from '../utils/calculations';
 // Conta única do "mesmo lucro do balcão" (mesma da Visão geral e de Preços do Delivery).
 import { calcPrecoMesmoLucroDoBalcao } from '../utils/deliveryPricing';
 import { lerTaxaDigitada, textoDaTaxa } from '../utils/deliveryTaxasPlataforma';
@@ -28,10 +28,10 @@ import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { mensagemErroSalvar } from '../utils/planGate';
 import {
-  taxasPadraoDaPlataforma, avisoDaPlataforma, comissaoPendente, plataformaPadraoPorNome, TAXAS_REFERENCIA_NOTA, semQuebrarData,
+  taxasPadraoDaPlataforma, avisoDaPlataforma, comissaoPendente, plataformaPadraoPorNome,
 } from '../utils/deliveryPlataformasPadrao';
 import { custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
-import TecladoNoModal, { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 
 // Whitelist de campos numéricos editáveis em delivery_config (defesa contra SQL injection no UPDATE dinâmico)
 const PLAT_NUMERIC_FIELDS = Object.freeze([
@@ -112,6 +112,162 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
   );
 }
 
+// Tour v5 (274): os 3 passos que a Precí ensina na aba Plataformas.
+// Uma linha por passo (até 96 caracteres, sem duas frases com ponto).
+export const PASSOS_DELIVERY = [
+  '1) Ligue os apps em que você vende e confira as taxas (são de dez/2026) com o seu contrato',
+  '2) Toque no app aqui embaixo e veja quanto cobrar lá para ganhar o mesmo que no balcão',
+  '3) Digite quanto você cobra lá e compare tudo junto em Visão geral',
+].join('\n');
+
+// Tour v5 (276): quantos produtos aparecem antes do "Ver todos".
+const PRECOS_VISIVEIS = 8;
+
+/**
+ * Tour v5 (276): "Quanto você cobra no <app>" direto no cartão da plataforma,
+ * uma linha curta por produto (nome, quanto cobrar para ganhar o mesmo do
+ * balcão e o campo). Antes era um botão que abria uma janela com um cartão
+ * alto por produto. O "próximo" do teclado pula para o produto seguinte.
+ * Grava 800 ms depois da última tecla, ao sair do campo e ao fechar o cartão
+ * (o id da plataforma vai junto, nunca se perde a última digitação).
+ */
+function PrecosNaPlataforma({ plat, produtosComCusto, contexto, bloqueado, onErro }) {
+  const platId = plat.id;
+  const [lista, setLista] = useState(null); // null = carregando
+  const [valores, setValores] = useState({}); // { produtoId: texto }
+  const [verTodos, setVerTodos] = useState(false);
+  const valoresRef = useRef({});
+  const pendentes = useRef(new Set());
+  const timers = useRef({});
+  const campos = useRef({});
+  const onErroRef = useRef(onErro);
+  onErroRef.current = onErro;
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const db = await getDatabase();
+        const [prods, ppds] = await Promise.all([
+          db.getAllAsync('SELECT id, nome, preco_venda FROM produtos ORDER BY nome'),
+          db.getAllAsync('SELECT produto_id, preco_venda FROM produto_preco_delivery WHERE plataforma_id = ?', [platId]).catch(() => []),
+        ]);
+        if (!vivo) return;
+        const map = {};
+        (ppds || []).forEach((r) => {
+          const v = Number(r.preco_venda);
+          if (Number.isFinite(v) && v > 0) map[r.produto_id] = v.toFixed(2).replace('.', ',');
+        });
+        valoresRef.current = map;
+        setValores(map);
+        setLista(prods || []);
+      } catch (e) {
+        console.warn('[DeliveryHub.PrecosNaPlataforma.load]', e?.message || e);
+        if (vivo) setLista([]);
+      }
+    })();
+    return () => { vivo = false; };
+  }, [platId]);
+
+  async function gravar(produtoId) {
+    if (timers.current[produtoId]) { clearTimeout(timers.current[produtoId]); delete timers.current[produtoId]; }
+    if (!pendentes.current.has(produtoId)) return;
+    pendentes.current.delete(produtoId);
+    try {
+      const db = await getDatabase();
+      // Sessão 28.26: service unificado (aceita "12,50", "1.200,50"; vazio apaga).
+      const r = await upsertPrecoDelivery(db, { produtoId, plataformaId: platId, precoVenda: valoresRef.current[produtoId] ?? '' });
+      if (!r.ok) onErroRef.current?.(r.planRejected ? r.error : 'Não foi possível salvar esse preço. Tente de novo.');
+    } catch (e) {
+      onErroRef.current?.('Não foi possível salvar esse preço. Tente de novo.');
+    }
+  }
+
+  // Fechou o cartão ou saiu da tela: grava o que ainda estava pendente.
+  useEffect(() => () => {
+    Array.from(pendentes.current).forEach((id) => { gravar(id); });
+  }, [platId]);
+
+  function mudar(produtoId, texto) {
+    valoresRef.current = { ...valoresRef.current, [produtoId]: texto };
+    setValores(valoresRef.current);
+    pendentes.current.add(produtoId);
+    if (timers.current[produtoId]) clearTimeout(timers.current[produtoId]);
+    timers.current[produtoId] = setTimeout(() => gravar(produtoId), 800);
+  }
+
+  if (lista === null) {
+    return <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.sm }} />;
+  }
+  if (lista.length === 0) return null;
+
+  const visiveis = verTodos ? lista : lista.slice(0, PRECOS_VISIVEIS);
+  return (
+    <View style={styles.precosBloco}>
+      <Text style={styles.precosTitulo}>Quanto você cobra no {plat.plataforma}</Text>
+      {visiveis.map((p, i) => {
+        const balcao = safeNum(p.preco_venda);
+        const prod = produtosComCusto.find((x) => x.id === p.id);
+        const custoNoDelivery = prod ? (Number.isFinite(prod.custoDelivery) ? prod.custoDelivery : prod.custoUnit) : null;
+        // "Mesmo lucro": mesma conta da Visão geral e de Preços do Delivery.
+        const sugerido = prod
+          ? calcPrecoMesmoLucroDoBalcao({ precoBalcao: balcao, cmvBalcao: prod.custoUnit, cmvDelivery: custoNoDelivery, plat, contexto }).preco
+          : null;
+        const texto = valores[p.id] || '';
+        const num = parseMoneyBR(texto);
+        const tem = Number.isFinite(num) && num > 0;
+        const abaixo = tem && sugerido != null && num < sugerido - 0.005;
+        const ultimo = i === visiveis.length - 1;
+        const proximo = ultimo ? null : visiveis[i + 1].id;
+        return (
+          <View key={p.id} style={[styles.precoLinha, i > 0 && styles.precoLinhaDivisor]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.precoNome} numberOfLines={1}>{p.nome}</Text>
+              {abaixo ? (
+                <Text style={[styles.precoSub, { color: colors.warningDark }]} numberOfLines={2}>
+                  Abaixo de {formatCurrency(sugerido)} você ganha menos que no balcão
+                </Text>
+              ) : (
+                <Text style={styles.precoSub} numberOfLines={2}>
+                  {balcao > 0 ? `Balcão ${formatCurrency(balcao)}` : 'Sem preço no balcão'}
+                  {sugerido != null ? (
+                    <Text>{' · ganha o mesmo com '}<Text style={styles.precoSugerido}>{formatCurrency(sugerido)}</Text></Text>
+                  ) : null}
+                </Text>
+              )}
+            </View>
+            <Text style={styles.precoRS}>R$</Text>
+            <TextInput
+              ref={(el) => { campos.current[p.id] = el; }}
+              style={[
+                styles.precoInput,
+                tem && { borderColor: abaixo ? colors.warningDark : colors.success, fontFamily: fontFamily.semiBold },
+              ]}
+              value={texto}
+              onChangeText={(t) => mudar(p.id, t)}
+              onFocus={() => { if (bloqueado()) campos.current[p.id]?.blur(); }}
+              onBlur={() => gravar(p.id)}
+              onSubmitEditing={() => { gravar(p.id); if (proximo != null) campos.current[proximo]?.focus(); }}
+              returnKeyType={ultimo ? 'done' : 'next'}
+              blurOnSubmit={ultimo}
+              keyboardType="decimal-pad"
+              placeholder="0,00"
+              placeholderTextColor={colors.placeholder}
+              accessibilityLabel={`Quanto você cobra de ${p.nome} no ${plat.plataforma}${sugerido != null ? `, para ganhar o mesmo do balcão: ${formatCurrency(sugerido)}` : ''}`}
+            />
+          </View>
+        );
+      })}
+      {!verTodos && lista.length > PRECOS_VISIVEIS && (
+        <TouchableOpacity onPress={() => setVerTodos(true)} style={styles.precosVerTodos} accessibilityRole="button">
+          <Text style={styles.maisAjustesText}>Ver os {lista.length} produtos</Text>
+          <Icon name="chevron-down" size={14} color={colors.primary} duotone={false} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 // A aba "Visão geral" é o SimuladorLoteScreen (conta completa: custos do mês,
 // imposto, comissão, taxa online, outras taxas, cupom, frete). O simulador
 // antigo e a visão geral antiga deste arquivo (conta sem custos do mês nem
@@ -142,10 +298,6 @@ const KNOWN_PLATFORMS = [
 ];
 
 export default function DeliveryHubScreen({ navigation }) {
-  // Janela "Quanto cobro": abaixo de 768 de largura cada produto vira um card
-  // (nome em cima, valores embaixo) — as colunas fixas não cabem em 360 dp.
-  const { width } = useResponsiveLayout();
-  const precosEmCards = width < 768;
   const [activeTab, setActiveTab] = useState('plataformas');
   const [loading, setLoading] = useState(true);
   const carregouRef = useRef(false);
@@ -169,12 +321,8 @@ export default function DeliveryHubScreen({ navigation }) {
   const [produtos, setProdutos] = useState([]);
   // Sessão 28.12 (D-22b): contexto financeiro — usa MESMA fórmula do balcão (lucro + custos fixos + variáveis + impostos)
   const [contextoFin, setContextoFin] = useState({ lucroPerc: 0.15, fixoPerc: 0, variavelPerc: 0, impostoPerc: 0 });
-  // Sessão 28.20: popup de cadastro de preços por plataforma (substitui tela dedicada)
-  const [precosPopupPlat, setPrecosPopupPlat] = useState(null); // { id, nome }
-  const [precosProdutos, setPrecosProdutos] = useState([]); // produtos pra mostrar no popup
-  const [precosMap, setPrecosMap] = useState({}); // { produtoId: precoStr }
-  const [precosLoading, setPrecosLoading] = useState(false);
-  const precosSaveTimers = useRef({});
+  // Tour v5 (274): os 3 passos da Precí abertos? Sem plataforma, sempre abertos.
+  const [passosAbertos, setPassosAbertos] = useState(false);
   // Planos: quem está no Grátis VÊ o Delivery com os próprios dados (abas,
   // plataformas, visão geral). Só gravar — plataforma, taxa, preço — é Pro.
   const { hasFeature } = usePlan();
@@ -192,83 +340,6 @@ export default function DeliveryHubScreen({ navigation }) {
   }
 
   useFocusEffect(useCallback(() => { loadData(); }, []));
-
-  // Sessão 28.20: carrega produtos + preços salvos quando popup abre
-  useEffect(() => {
-    if (!precosPopupPlat) return;
-    let cancelled = false;
-    (async () => {
-      setPrecosLoading(true);
-      try {
-        const db = await getDatabase();
-        const [prods, ppds] = await Promise.all([
-          db.getAllAsync('SELECT id, nome, preco_venda FROM produtos ORDER BY nome'),
-          db.getAllAsync('SELECT produto_id, preco_venda FROM produto_preco_delivery WHERE plataforma_id = ?', [precosPopupPlat.id]).catch(() => []),
-        ]);
-        if (cancelled) return;
-        setPrecosProdutos(prods || []);
-        const map = {};
-        (ppds || []).forEach(r => {
-          const v = Number(r.preco_venda);
-          if (Number.isFinite(v) && v > 0) map[r.produto_id] = String(v.toFixed(2)).replace('.', ',');
-        });
-        setPrecosMap(map);
-      } catch (e) {
-        console.warn('[DeliveryHub.precosPopup.load]', e?.message || e);
-      } finally {
-        if (!cancelled) setPrecosLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [precosPopupPlat?.id]);
-
-  async function salvarPrecoDelivery(produtoId, valorStr) {
-    if (!precosPopupPlat) return false;
-    // Sessão 28.26: delegado pro service unificado em precoDeliveryService.
-    const db = await getDatabase();
-    const r = await upsertPrecoDelivery(db, {
-      produtoId,
-      plataformaId: precosPopupPlat.id,
-      precoVenda: valorStr,
-    });
-    if (r.planRejected) {
-      setSaveError(r.error);
-      setTimeout(() => setSaveError(null), 6000);
-    }
-    return r.ok;
-  }
-
-  function handlePrecoChange(produtoId, valor) {
-    setPrecosMap(prev => ({ ...prev, [produtoId]: valor }));
-    if (precosSaveTimers.current[produtoId]) clearTimeout(precosSaveTimers.current[produtoId]);
-    precosSaveTimers.current[produtoId] = setTimeout(() => salvarPrecoDelivery(produtoId, valor), 800);
-  }
-
-  // Sessão 28.25: garante que toda última digitação seja persistida quando o
-  // popup fecha — independente do botão usado (X, "Fechar", "Salvar todos",
-  // ou clique fora). Antes (B6 do auditor): se o user fechasse via X dentro
-  // da janela de debounce, o setTimeout disparava com `precosPopupPlat = null`
-  // e abortava silenciosamente em `salvarPrecoDelivery`. Resultado: última
-  // edição perdida.
-  async function flushPrecosPopup() {
-    const ids = Object.keys(precosSaveTimers.current);
-    if (ids.length === 0) return;
-    const promises = [];
-    ids.forEach(id => {
-      if (precosSaveTimers.current[id]) {
-        clearTimeout(precosSaveTimers.current[id]);
-        delete precosSaveTimers.current[id];
-        // Pega o valor atual do map (captura no momento do flush, não do timer)
-        if (precosMap[id] != null) promises.push(salvarPrecoDelivery(id, precosMap[id]));
-      }
-    });
-    await Promise.all(promises);
-  }
-
-  async function fecharPrecosPopup() {
-    await flushPrecosPopup();
-    setPrecosPopupPlat(null);
-  }
 
   async function loadData() {
     // Pedido no meio de outra carga: roda de novo no fim (senão a plataforma
@@ -517,13 +588,25 @@ export default function DeliveryHubScreen({ navigation }) {
 
         {activeTab === 'plataformas' && (
           <>
-            {/* Info */}
-            <View style={styles.infoCard}>
-              <Icon name="info" size={16} color={colors.primary} />
-              <Text style={styles.infoText}>
-                Coloque o iFood ou outro app de delivery e as taxas que ele cobra; com isso a gente calcula quanto cobrar lá. {semQuebrarData(TAXAS_REFERENCIA_NOTA)}
-              </Text>
-            </View>
+            {/* Tour v5 (274): "a parte mais difícil do app" — a Precí ensina em
+                3 passos (a caixa cinza com "i" saiu). Sem plataforma os passos
+                ficam abertos; depois, uma fala curta e "Ver os 3 passos". */}
+            {(plataformas.length === 0 || passosAbertos) ? (
+              <PreciDica
+                reacao="ensina"
+                titulo="O delivery em 3 passos"
+                texto={PASSOS_DELIVERY}
+                botao={plataformas.length > 0 ? { texto: 'Entendi', onPress: () => setPassosAbertos(false) } : undefined}
+                style={styles.preciDica}
+              />
+            ) : (
+              <PreciDica
+                reacao="delivery"
+                texto="Toque no app aqui embaixo para ver as taxas e pôr quanto você cobra lá, que eu comparo"
+                botao={{ texto: 'Ver os 3 passos', onPress: () => setPassosAbertos(true) }}
+                style={styles.preciDica}
+              />
+            )}
 
             {/* Active count */}
             <Text style={styles.countText}>{ativas.length} plataforma{ativas.length !== 1 ? 's' : ''} ativa{ativas.length !== 1 ? 's' : ''}</Text>
@@ -614,11 +697,10 @@ export default function DeliveryHubScreen({ navigation }) {
                           <CampoTaxaPlataforma valor={plat.desconto_promocao} campo="desconto_promocao" onSalvar={(t) => savePlatField(plat.id, 'desconto_promocao', t)} /></View>
                         </View>
                         <View style={styles.platField}>
-                          <Text style={styles.platFieldLabel}>Unidades num pedido, em média</Text>
+                          <Text style={styles.platFieldLabel}>Unidades num pedido (marmita 1, docinhos uns 10)</Text>
                           <View style={styles.platFieldInput}>
                           <CampoTaxaPlataforma valor={plat.itens_por_pedido} campo="itens_por_pedido" placeholder="1" onSalvar={(t) => savePlatField(plat.id, 'itens_por_pedido', t)} /></View>
                         </View>
-                        <Text style={styles.platAjuda}>Cupom e entrega são divididos por esse número. Marmita: 1. Docinhos: algo como 10.</Text>
                         <View style={styles.platField}>
                           <Text style={styles.platFieldLabel}>Mensalidade (R$ por mês)</Text>
                           <View style={styles.platFieldInput}>
@@ -644,31 +726,15 @@ export default function DeliveryHubScreen({ navigation }) {
                           </>
                         );
                       })()}
-                      {/* Sessão 28.21: botão minimalista alinhado à estética do app — sem emoji, ícone discreto */}
-                      <TouchableOpacity
-                        style={{
-                          backgroundColor: colors.surface,
-                          borderWidth: 1, borderColor: colors.primary,
-                          paddingVertical: 8, paddingHorizontal: 12,
-                          borderRadius: 10, marginTop: spacing.sm, marginBottom: spacing.xs,
-                          flexDirection: 'row', alignItems: 'center', gap: 10,
-                        }}
-                        onPress={() => { if (gateDelivery()) return; setPrecosPopupPlat({ id: plat.id, nome: plat.plataforma }); }}
-                        activeOpacity={0.7}
-                      >
-                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary + '14', alignItems: 'center', justifyContent: 'center' }}>
-                          <Icon name="dollar-sign" size={14} color={colors.primary} duotone={false} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ color: colors.text, fontFamily: fontFamily.semiBold, fontSize: fonts.small }}>
-                            Meus preços nesta plataforma
-                          </Text>
-                          <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                            Cadastre quanto você cobra de cada produto
-                          </Text>
-                        </View>
-                        <Icon name="chevron-right" size={16} color={colors.textSecondary} />
-                      </TouchableOpacity>
+                      {/* Tour v5 (276): os preços ficam aqui mesmo, numa lista curta
+                          (antes: um botão que abria uma janela). */}
+                      <PrecosNaPlataforma
+                        plat={plat}
+                        produtosComCusto={produtos}
+                        contexto={contextoFin}
+                        bloqueado={gateDelivery}
+                        onErro={(msg) => { setSaveError(msg); setTimeout(() => setSaveError(null), 6000); }}
+                      />
                       <TouchableOpacity
                         style={styles.deleteBtn}
                         onPress={() => setDeleteModal(plat)}
@@ -721,177 +787,25 @@ export default function DeliveryHubScreen({ navigation }) {
 
         {/* D-24: simulador em lote inline (sem trocar de tela) */}
         {activeTab === 'lote' && (
-          <SimuladorLoteScreen embutido />
+          <SimuladorLoteScreen embutido aoConfigurarPlataformas={() => setActiveTab('plataformas')} />
         )}
       </ScrollView>
       </TelaComTeclado>
       </View>{/* /pageShell */}
 
       {/* Delete modal */}
+      {/* Tour v5: antes passava onClose/itemName (props que o modal não tem):
+          "Cancelar" não fechava e o nome não aparecia. */}
       <ConfirmDeleteModal
         visible={!!deleteModal}
-        onClose={() => setDeleteModal(null)}
+        titulo="Remover plataforma?"
+        nome={deleteModal?.plataforma || ''}
+        mensagem={deleteModal ? `Saem também as taxas e os preços que você pôs no ${deleteModal.plataforma}` : null}
+        confirmLabel="Remover"
+        onCancel={() => setDeleteModal(null)}
         onConfirm={() => deleteModal && deletePlataforma(deleteModal.id)}
-        itemName={deleteModal?.plataforma || ''}
       />
 
-      {/* Sessão 28.20 + 28.21: Popup de cadastro de preços — UX melhorada com botão salvar explícito */}
-      <Modal visible={!!precosPopupPlat} transparent animationType="fade" onRequestClose={fecharPrecosPopup}>
-        <TecladoNoModal>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-          <View style={{ backgroundColor: colors.surface, borderRadius: 16, width: '100%', maxWidth: 640, maxHeight: '88%', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}>
-            {/* Header com gradiente sutil */}
-            <View style={{ padding: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.primary + '08' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontFamily: fontFamily.bold, color: colors.text }}>
-                    {precosPopupPlat?.nome}
-                  </Text>
-                  <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 }}>
-                    Quanto você cobra de cada produto lá
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={fecharPrecosPopup} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ padding: 6 }}>
-                  <Icon name="x" size={20} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-              {/* Sessão 28.47: indicador de auto-save removido por ruído visual. */}
-            </View>
-            {/* Conteúdo */}
-            {precosLoading ? (
-              <View style={{ padding: spacing.lg, alignItems: 'center' }}>
-                <ActivityIndicator color={colors.primary} />
-                <Text style={{ color: colors.textSecondary, marginTop: 8 }}>Carregando produtos...</Text>
-              </View>
-            ) : precosProdutos.length === 0 ? (
-              <View style={{ padding: spacing.lg, alignItems: 'center' }}>
-                <Icon name="package" size={36} color={colors.disabled} />
-                <Text style={{ color: colors.text, fontFamily: fontFamily.bold, marginTop: 8 }}>Sem produtos cadastrados</Text>
-                <Text style={{ color: colors.textSecondary, marginTop: 4, textAlign: 'center', maxWidth: 280 }}>
-                  Cadastre produtos primeiro pra definir preços de venda em cada plataforma.
-                </Text>
-              </View>
-            ) : (
-              <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 460 }} contentContainerStyle={{ padding: spacing.md }}>
-                {/* Cabeçalho de colunas só na tabela larga; no celular cada produto é um card. */}
-                {!precosEmCards && (
-                  <View style={{ flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 6 }}>
-                    <Text style={{ flex: 2, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5 }}>PRODUTO</Text>
-                    <Text style={{ width: 80, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>DIRETO</Text>
-                    {/* "Mesmo lucro" (só leitura): preço nesta plataforma que rende o MESMO
-                        lucro líquido R$ do balcão — mesma conta da Visão geral e de
-                        Preços do Delivery (calcPrecoMesmoLucroDoBalcao). */}
-                    <Text style={{ width: 90, fontSize: 11, color: colors.textSecondary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>LUCRAR O MESMO</Text>
-                    <Text style={{ width: 110, fontSize: 11, color: colors.primary, fontFamily: fontFamily.bold, letterSpacing: 0.5, textAlign: 'right' }}>QUANTO COBRO</Text>
-                  </View>
-                )}
-                {precosProdutos.map((p, idx) => {
-                  const balcao = typeof p.preco_venda === 'number' ? p.preco_venda : Number(p.preco_venda) || 0;
-                  const valorAtual = precosMap[p.id] || '';
-                  const num = parseMoneyBR(valorAtual);
-                  const tem = Number.isFinite(num) && num > 0;
-                  const prodComCusto = produtos.find(pr => pr.id === p.id);
-                  const platRow = plataformas.find(pl => pl.id === precosPopupPlat?.id);
-                  const custoNoDelivery = prodComCusto
-                    ? (Number.isFinite(prodComCusto.custoDelivery) ? prodComCusto.custoDelivery : prodComCusto.custoUnit)
-                    : null;
-                  const mesmoLucroRes = (prodComCusto && platRow)
-                    ? calcPrecoMesmoLucroDoBalcao({
-                        precoBalcao: balcao,
-                        cmvBalcao: prodComCusto.custoUnit,
-                        cmvDelivery: custoNoDelivery,
-                        plat: platRow,
-                        contexto: contextoFin,
-                      })
-                    : null;
-                  const mesmoLucro = mesmoLucroRes ? mesmoLucroRes.preco : null;
-                  const lucroAlvo = mesmoLucroRes ? mesmoLucroRes.lucroAlvo : 0;
-                  const nomePlat = precosPopupPlat?.nome || 'app';
-                  const campoPreco = (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
-                      <Text style={{ fontSize: fonts.small, color: colors.text }}>R$</Text>
-                      <TextInput
-                        style={{
-                          width: precosEmCards ? 84 : 70, borderWidth: 1.5,
-                          borderColor: tem ? colors.success : colors.border,
-                          borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5,
-                          fontSize: 14, color: colors.text,
-                          backgroundColor: '#fff', textAlign: 'right',
-                          fontFamily: tem ? fontFamily.bold : fontFamily.regular,
-                        }}
-                        placeholder="0,00"
-                        placeholderTextColor={colors.placeholder}
-                        keyboardType="decimal-pad"
-                        value={valorAtual}
-                        onChangeText={(v) => handlePrecoChange(p.id, v)}
-                        accessibilityLabel={`Quanto você cobra de ${p.nome} em ${precosPopupPlat?.nome || 'nesta plataforma'}`}
-                      />
-                    </View>
-                  );
-                  if (precosEmCards) {
-                    // H29: uma linha de leitura por produto, em frase natural:
-                    // "No balcão R$ 3,27 · No iFood cobre R$ 4,59 para ganhar o mesmo R$ 0,49".
-                    return (
-                      <View key={p.id} style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, marginBottom: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ fontSize: 14, color: colors.text, fontFamily: fontFamily.semiBold }} numberOfLines={1}>{p.nome}</Text>
-                            <Text style={{ fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 }} numberOfLines={3}>
-                              {`No balcão ${formatCurrency(balcao)}`}
-                              {mesmoLucro != null
-                                ? <Text>{` · No ${nomePlat} cobre `}<Text style={{ color: colors.primary, fontFamily: fontFamily.semiBold }}>{formatCurrency(mesmoLucro)}</Text>{` para ganhar o mesmo ${formatCurrency(lucroAlvo)}`}</Text>
-                                : null}
-                            </Text>
-                          </View>
-                          {campoPreco}
-                        </View>
-                      </View>
-                    );
-                  }
-                  return (
-                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, borderRadius: 6, backgroundColor: idx % 2 === 0 ? 'transparent' : colors.background }}>
-                      <View style={{ flex: 2 }}>
-                        <Text style={{ fontSize: fonts.small, color: colors.text }} numberOfLines={2}>{p.nome}</Text>
-                        {custoNoDelivery != null && (
-                          <Text style={{ fontSize: 11, color: colors.textSecondary }} numberOfLines={1}>
-                            Ingredientes e embalagem: {formatCurrency(custoNoDelivery)}
-                          </Text>
-                        )}
-                      </View>
-                      <Text style={{ width: 80, fontSize: fonts.small, color: colors.textSecondary, textAlign: 'right' }}>
-                        R$ {formatNumberBR(balcao, 2)}
-                      </Text>
-                      <Text style={{ width: 90, fontSize: fonts.small, color: colors.textSecondary, textAlign: 'right' }}>
-                        {mesmoLucro != null ? formatCurrency(mesmoLucro) : '—'}
-                      </Text>
-                      <View style={{ width: 110 }}>{campoPreco}</View>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-            )}
-            {/* Footer com SALVAR + FECHAR */}
-            <View style={{ flexDirection: 'row', padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, gap: 8, backgroundColor: colors.background }}>
-              <TouchableOpacity
-                style={{ flex: 1, backgroundColor: '#fff', minHeight: 40, justifyContent: 'center', borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}
-                onPress={fecharPrecosPopup}
-                activeOpacity={0.7}
-              >
-                <Text style={{ color: colors.textSecondary, fontFamily: fontFamily.medium, fontSize: 14 }} numberOfLines={1}>Fechar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={{ flex: 2, backgroundColor: colors.primary, minHeight: 44, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
-                onPress={fecharPrecosPopup}
-                activeOpacity={0.85}
-              >
-                <Icon name="check" size={16} color="#fff" />
-                <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: 15 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Salvar e fechar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-        </TecladoNoModal>
-      </Modal>
       <UpgradeModal
         visible={!!upgradeModal}
         onClose={() => setUpgradeModal(null)}

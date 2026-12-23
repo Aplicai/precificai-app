@@ -80,6 +80,7 @@ import {
   lerJornada, salvarEntradaParcial, concluirMissao, rascunhoDoProduto, salvarRascunhoProduto, apagarRascunhoProduto, missoesDerivadas,
 } from '../../services/jornada';
 import PreciCompanheira from '../../components/preci/PreciCompanheira';
+import PreciDica from '../../components/preci/PreciDica';
 import { companheiraVisivel, entradaFeita as entradaFeitaDe } from '../../components/preci/regras';
 import { salvarProdutosDoCardapio, lerProdutosSemReceita } from '../../services/produtosCardapioService';
 import { chamarFuncaoIA } from '../../services/arquivoIA';
@@ -108,6 +109,7 @@ import {
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento,
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
+  rotasAoSairDaEntrada,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
@@ -1199,8 +1201,12 @@ export default function EntradaScreen({ navigation, route }) {
   const flagOnboardingRef = useRef(null);
   const saindoComMontandoRef = useRef(false);
   const indoParaAppRef = useRef(false);
+  // Tour v5 (#102): o 1º preço acabou de ficar pronto (modo completo, salvo).
+  const primeiroPrecoProntoRef = useRef(false);
   function irParaApp(extra = [], aba = 'Início') {
-    const routes = [{ name: 'MainTabs', params: { initialTab: aba } }, ...extra];
+    // Tour v5 (#102): logo depois do 1º preço a pessoa cai na trilha (a Home
+    // abre o mapa da trilha com `abrirTrilha`) para entender os próximos passos.
+    const routes = rotasAoSairDaEntrada({ extra, aba, abrirTrilha: primeiroPrecoProntoRef.current });
     const ir = () => navigation.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
     // Esperando a missão: um 2º toque não faz um 2º reset.
     if (indoParaAppRef.current) return;
@@ -1787,6 +1793,7 @@ export default function EntradaScreen({ navigation, route }) {
       // ~4 s. Agora corre por trás; sair do resultado espera por ela (até 3 s),
       // então a Home nunca abre com a missão ainda pendente.
       if (modo === 'completo') {
+        primeiroPrecoProntoRef.current = true;
         // Tour 20 (rodada 21): só a flag local segura o "Entrar no app" (ms);
         // a missão no servidor termina com a Home já na tela (aviso abaixo).
         const flagLocal = AsyncStorage.setItem('onboarding_done', 'true').catch(() => {});
@@ -1900,14 +1907,18 @@ export default function EntradaScreen({ navigation, route }) {
     const segEx = segmento || segmentoPeloNicho(nichoDoSegmento(segmentoRef.current) || nichoDoProduto(feitos[0] || '')) || null;
     const exemplos = exemplosSemRepetir(segEx, feitos);
     const ex1 = String(exemplos[0] || 'brigadeiro de 25 g').toLowerCase().replace(/ (\d+) (g|ml|kg|cm)\b/, ' $1\u00A0$2');
+    // Tour v5 (#031): o 1º passo do 1º preço estava cheio demais. No modo
+    // completo: sem subtítulo, a explicação da IA é a fala da Precí (embaixo),
+    // 3 exemplos (eram 5) e o cardápio vira um link só (era um cartão).
+    const primeiro = modo !== 'proximo';
     return {
       corpo: (
         <>
           <Pergunta
-            titulo={modo === 'proximo' ? 'Qual o próximo produto?' : 'Por qual produto vamos começar?'}
-            sub={modo === 'proximo' ? 'Suas contas já estão salvas, então agora falta só a receita deste produto.' : 'Começamos por um produto, e o resto do cardápio a gente faz depois, com calma.'}
+            titulo={primeiro ? 'Por qual produto vamos começar?' : 'Qual o próximo produto?'}
+            sub={primeiro ? null : 'Suas contas já estão salvas, então agora falta só a receita deste produto.'}
           />
-          {modo !== 'proximo' ? (
+          {primeiro ? (
             <View style={[s.chips, { marginBottom: 16 }]} accessibilityRole="radiogroup" accessibilityLabel="O que você vende">
               {SEGMENTOS.map((sg) => <ChipToque key={sg.chave} texto={sg.rotulo} ativo={segmento === sg.chave} onPress={() => escolherSegmento(sg.chave)} />)}
             </View>
@@ -1924,28 +1935,40 @@ export default function EntradaScreen({ navigation, route }) {
               onSubmitEditing={() => ok && buscar(texto)}
               accessibilityLabel="Qual produto"
             />
-          <View style={s.privado}>
-            <Icon name="zap" size={15} color={VERDE} duotone />
-            <Text style={s.privadoTexto}>{`Escreva do seu jeito, por exemplo ${ex1}, que a IA monta a receita com as quantidades e os preços do mercado.`}</Text>
-          </View>
+          {/* Tour v5 (139): fora da Entrada completa a companheira não aparece,
+              então a dica da IA é a Precí falando (uma Precí por tela). */}
+          {!primeiro && modo !== 'completo' ? (
+            <PreciDica reacao="calcula" texto={`Escreva do seu jeito, tipo ${ex1}, que a nossa IA monta a receita e os preços.`} style={{ marginTop: 10 }} />
+          ) : !primeiro ? (
+            <View style={s.privado}>
+              <Icon name="zap" size={15} color={VERDE} duotone />
+              <Text style={s.privadoTexto}>{`Escreva do seu jeito, por exemplo ${ex1}, que a IA monta a receita com as quantidades e os preços do mercado.`}</Text>
+            </View>
+          ) : null}
           {msg ? <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text> : null}
           <Text style={s.rotuloPeq}>Ou toque num exemplo</Text>
           <View style={s.chips}>
-            {exemplos.map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
+            {(primeiro ? exemplos.slice(0, 3) : exemplos).map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
           </View>
-          <View style={s.cardapioCartao}>
-            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-              <View style={s.cardapioIcone}><Icon name="book-open" size={18} color={VERDE} duotone /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.cardapioT}>Já tem cardápio pronto?</Text>
-                <Text style={s.cardapioD}>Mande a foto ou o PDF e a nossa IA de cardápio coloca todos os seus produtos no app, com o preço que você cobra hoje.</Text>
-              </View>
+          {primeiro ? (
+            <View style={{ marginTop: 18 }}>
+              <Link icone="upload" texto="Já tem cardápio? Mande a foto ou o PDF" onPress={abrirCardapio} />
             </View>
-            <Pressable onPress={abrirCardapio} style={({ pressed }) => [s.cardapioBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button">
-              <Icon name="upload" size={16} color={VERDE} />
-              <Text style={s.cardapioBtnTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tenho cardápio (foto ou PDF)</Text>
-            </Pressable>
-          </View>
+          ) : (
+            <View style={s.cardapioCartao}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                <View style={s.cardapioIcone}><Icon name="book-open" size={18} color={VERDE} duotone /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cardapioT}>Já tem cardápio pronto?</Text>
+                  <Text style={s.cardapioD}>Mande a foto ou o PDF e a nossa IA de cardápio coloca todos os seus produtos no app, com o preço que você cobra hoje.</Text>
+                </View>
+              </View>
+              <Pressable onPress={abrirCardapio} style={({ pressed }) => [s.cardapioBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button">
+                <Icon name="upload" size={16} color={VERDE} />
+                <Text style={s.cardapioBtnTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tenho cardápio (foto ou PDF)</Text>
+              </Pressable>
+            </View>
+          )}
         </>
       ),
       rodape: <Botao texto="Montar a receita" icone="arrow-right" disabled={!ok} carregando={!!intencao} onPress={() => buscar(texto)} />,
@@ -2049,10 +2072,8 @@ export default function EntradaScreen({ navigation, route }) {
             <View style={s.baseIcone}><Icon name="layers" size={32} color={VERDE} duotone /></View>
           </View>
           <Pergunta titulo={`“${nome}” é uma receita base?`} sub={`${FRASE_BASE} Ela fica na aba Receitas e você usa em quantos produtos quiser.`} />
-          <View style={s.infoCartao}>
-            <Icon name="info" size={16} color={VERDE} duotone={false} />
-            <Text style={s.infoCartaoTexto}>Receita base é o que entra em outros produtos, como massa de brigadeiro, ganache ou molho de tomate, e produto é o que vai para o cliente, como brigadeiro de 25{'\u00A0'}g, bolo de pote ou marmita.</Text>
-          </View>
+          {/* Tour v5: a explicação é a Precí falando (a companheira fica fora desta tela). */}
+          <PreciDica reacao="estudiosa" texto={`Receita base entra em outros produtos, como ganache, e produto é o que vai para o cliente, como brigadeiro de 25\u00A0g.`} />
           {modo === 'completo' ? <Text style={[s.dica, { marginTop: 14 }]}>Agora a gente calcula um produto que você vende, e a receita base você monta depois na aba Receitas.</Text> : null}
         </>
       ),
@@ -2075,7 +2096,10 @@ export default function EntradaScreen({ navigation, route }) {
       return {
         corpo: (
           <>
-            <Pergunta titulo="Importe seu cardápio" sub="Mande uma foto, um print ou o PDF do cardápio, e você confere a lista antes de salvar." />
+            {/* Tour v5 (137): aqui a companheira não aparece (cardápio), então a
+                explicação é a Precí. Uma Precí por tela. */}
+            <Pergunta titulo="Importe seu cardápio" />
+            <PreciDica reacao="anota" texto="Mande foto, print ou o PDF do cardápio que eu leio os produtos e você confere antes de salvar." style={{ marginBottom: 12 }} />
             <View style={{ gap: 10 }}>
               {NATIVO ? (
                 <>
@@ -3689,11 +3713,16 @@ export default function EntradaScreen({ navigation, route }) {
         : (TELAS[passo] || telaPedido)();
   const numFase = numeroDaFase(fase);
   const tituloFase = FASES_ENTRADA[numFase - 1]?.titulo;
+  // Tour v5 (#037/#041): a Precí dá dica em TODA tela do 1º preço, inclusive
+  // "Como você vende" e "O que vai nele" (antes sumia nelas). A tela "é
+  // receita base?" tem a Precí própria no lugar da caixa de explicação.
+  const telaBaseComPreci = telaDaBase && (!!base.dividir || !!base.descrever);
   const comPreci = companheiraVisivel({
-    pronto, leitura, modo, entradaFeita: preciEntradaFeita, cardapio: !!cardapio, base: !!base,
+    pronto, leitura, modo, entradaFeita: preciEntradaFeita, cardapio: !!cardapio, base: !!base && !telaBaseComPreci,
   });
   const temRodape = !!tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null);
-  const propsPreci = { fase, passo, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto };
+  const passoPreci = telaBaseComPreci ? (base.dividir ? 'comoVende' : 'descrever') : passo;
+  const propsPreci = { fase, passo: passoPreci, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto };
 
   return (
     // Tour 11 (A07/A08): no Android, depois de o teclado abrir e fechar na
@@ -3727,7 +3756,8 @@ export default function EntradaScreen({ navigation, route }) {
           {/* Nas telas do cardápio a pilha do preço (R$ 0,00) não tem o que mostrar. */}
           {/* A09/A14/A29: com o teclado aberto o cartão do preço sai do topo e
               sobra área para o campo (o rodapé continua acima do teclado). */}
-          {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) && !tecladoCobreTela ? (
+          {/* Tour v5 (#031): no 1º passo do 1º preço o "Seu preço vai se montar aqui" (R$ 0,00) só pesava. */}
+          {!telaDoCardapio && !telaDaBase && !SEM_PILHA.includes(passo) && !tecladoCobreTela && !(passo === 'pedido' && modo !== 'proximo') ? (
             <View style={{ paddingHorizontal: 24, paddingTop: 6 }}>
               <PilhaDoPreco pilha={pilha} produto={estado.produto} entrou={entrouAgora} somou={linhasQuantoSomou(precoTelaRef.current > 0 && !pilha.bloqueado ? somarPasso(ui.somas, passo, deltaDoPasso(precoTelaRef.current, pilha.preco)) : ui.somas, pilha.preco)} vazio={passo === 'pedido' || passo === 'buscando'} bloqueio={avisoBloqueioDoTopo(pilha)} />
             </View>

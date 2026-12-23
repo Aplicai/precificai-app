@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, View, Text, ScrollView, InteractionManager } from 'react-native';
 import Icon from './Icon';
+import PreciReacao from './preci/PreciReacao';
 import { colors, spacing, fontFamily } from '../utils/theme';
 import { tituloAvisoMargem } from '../utils/avisoMargemIngrediente';
 
@@ -67,10 +68,9 @@ export default function AvisoMargemHost({ navigation }) {
     <Modal visible={!!atual} transparent animationType="fade" onRequestClose={fechar}>
       <Pressable style={s.fundo} onPress={fechar} accessibilityLabel="Fechar">
         <Pressable style={s.caixa} onPress={() => {}}>
-          <View style={s.icone}>
-            <Icon name="alert-triangle" size={20} color={colors.warningDark} duotone={false} />
-          </View>
-          <Text style={s.titulo} accessibilityRole="header">Margem em risco</Text>
+          {/* Tour v5: sem jargão ("Margem em risco") e com a Precí preocupada. */}
+          <PreciReacao reacao="preocupa" tamanho={80} style={{ alignSelf: 'center', marginBottom: 6 }} />
+          <Text style={s.titulo} accessibilityRole="header">Lucro apertado</Text>
           <Text style={s.texto}>{tituloAvisoMargem(itens.length)}</Text>
           <ScrollView style={s.lista} contentContainerStyle={{ gap: 6 }}>
             {itens.slice(0, 8).map((l) => (

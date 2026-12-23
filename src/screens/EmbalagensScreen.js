@@ -14,6 +14,7 @@ import { subscribeDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel, resumoEmbalagens } from '../components/preci/faixa';
 import Skeleton from '../components/Skeleton';
 import UndoToast from '../components/UndoToast';
@@ -37,6 +38,7 @@ import useUndoableDelete from '../hooks/useUndoableDelete';
 import useBulkSelection from '../hooks/useBulkSelection';
 import { t } from '../i18n/pt-BR';
 import TecladoNoModal from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Cores para categorias
 const CATEGORY_COLORS = [
@@ -74,6 +76,8 @@ function getUnidadeInfo(unidade) {
 
 export default function EmbalagensScreen({ navigation }) {
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const isWeb = Platform.OS === 'web';
   const isFocused = useIsFocused();
   const [sections, setSections] = useState([]);
@@ -573,6 +577,7 @@ export default function EmbalagensScreen({ navigation }) {
     setConfirmDelete({
       titulo: 'Remover categoria',
       nome: cat ? cat.nome : 'esta categoria',
+      mensagemExtra: 'As embalagens dela continuam salvas, só ficam sem categoria.',
       onConfirm: async () => {
         try {
           const db = await getDatabase();
@@ -605,7 +610,7 @@ export default function EmbalagensScreen({ navigation }) {
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de busca
   // quando a lista está vazia só por causa da busca.
   const emptyProps = busca.trim()
-    ? { icon: 'search', title: `Nenhum resultado para “${busca.trim()}”`, description: 'Tente outro termo ou limpe a busca.' }
+    ? { icon: 'search', semResultado: busca.trim() } // Tour v5 (147): Precí decepcionada
     : {
         icon: 'package',
         title: 'Nenhuma embalagem ainda',
@@ -785,13 +790,13 @@ export default function EmbalagensScreen({ navigation }) {
 
       {/* Lista agrupada */}
       {isGrid ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} {...rolagem.props()}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
               {loading ? (
                 <Skeleton.List count={6} />
               ) : visibleSections.length === 0 ? (
-                loadError ? null : <View><EmptyState {...emptyProps} />{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+                loadError ? null : <EmptyState {...emptyProps}>{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</EmptyState>
               ) : (
                 <>
                 {faixaPreci}
@@ -905,7 +910,7 @@ export default function EmbalagensScreen({ navigation }) {
             loading ? (
               <Skeleton.List count={6} />
             ) : loadError ? null : (
-              <View><EmptyState {...emptyProps} />{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</View>
+              <EmptyState {...emptyProps}>{!busca.trim() ? (<TouchableOpacity style={[styles.importarNotaBtn, { alignSelf: 'center' }]} onPress={() => { if (exigirEscrita()) navigation.navigate('ImportarNota'); }} accessibilityRole="button" accessibilityLabel="Importar nota fiscal"><Icon name="file-text" size={14} color={colors.primary} /><Text style={styles.importarNotaTexto}>Ou importe uma nota fiscal</Text></TouchableOpacity>) : null}</EmptyState>
             )
           }
           renderSectionHeader={({ section }) => {
@@ -980,8 +985,11 @@ export default function EmbalagensScreen({ navigation }) {
             );
           }}
           ListFooterComponent={<View style={{ height: 20 }} />}
+          ref={rolagem.ref}
+          {...rolagem.props()}
         />
       )}
+      <BotoesRolagem rolagem={rolagem} baixo={isDesktop ? 90 : 156} />
 
       {!bulk.active && (
         <FAB onPress={novaEmbalagem} label={isDesktop ? 'Nova embalagem' : undefined} />
@@ -1072,6 +1080,8 @@ export default function EmbalagensScreen({ navigation }) {
               <Icon name="folder-plus" size={18} color={colors.primary} />
               <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
+            {/* Tour v5 (151): a Precí explica para que serve. */}
+            <PreciDica texto="Categoria deixa a lista arrumadinha, tipo caixas, potes e sacolas." reacao="lista" style={{ marginBottom: spacing.sm }} />
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>
             <TextInput

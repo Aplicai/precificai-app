@@ -28,6 +28,8 @@ import { liberarAvisoInstalar, ocultarAvisoTopo } from '../utils/avisoInstalar';
 import { canInstall, isInstalled, promptInstall } from '../utils/pwaInstall';
 import { ehIPhone, deveOferecerChrome, deveOferecerSafari, urlAbrirNoChrome } from '../utils/navegadorInterno';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import PreciDica from '../components/preci/PreciDica';
+import { falaTabelaPrecos } from '../utils/preciGestao';
 
 function userAgent() {
   try { return (typeof navigator !== 'undefined' && navigator.userAgent) || ''; } catch { return ''; }
@@ -239,7 +241,11 @@ export default function TabelaPrecosScreen({ navigation, route }) {
 
         {pronta ? <View style={styles.selo}><Icon name="award" size={14} color={colors.primary} style={{ marginRight: 6 }} /><Text style={styles.seloTexto}>{escada.meta} de {escada.meta} preços</Text></View> : null}
         <Text style={styles.titulo}>{pronta ? 'Sua tabela de preços está pronta' : 'Sua tabela de preços'}</Text>
-        <Text style={styles.subtitulo}>É a lista com o nome e o preço de cada produto para você mandar aos seus clientes no WhatsApp. Custos e lucro não aparecem.</Text>
+        {/* Tour v5 (254/315/338): a explicação é a Precí falando, uma por tela. */}
+        {!carregando && !erroCarga ? (() => {
+          const f = falaTabelaPrecos({ vazia: produtos.length === 0, pronta });
+          return <PreciDica texto={f.texto} reacao={f.reacao} tamanho={isMobile ? 56 : 64} style={styles.preci} />;
+        })() : null}
 
         {carregando ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.xl }} />
@@ -249,8 +255,7 @@ export default function TabelaPrecosScreen({ navigation, route }) {
             <Botao texto="Tentar de novo" tipo="secundario" onPress={() => { setCarregando(true); carregar(); }} />
           </View>
         ) : produtos.length === 0 ? (
-          <View style={styles.cartao}>
-            <Text style={styles.cartaoTexto}>Nenhum produto tem preço ainda. Calcule o primeiro e ele entra na tabela.</Text>
+          <View style={styles.vazio}>
             <Botao texto="Calcular um preço" onPress={() => navigation.navigate('PrecoRapido', { proximo: true })} />
           </View>
         ) : (
@@ -325,11 +330,12 @@ const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background },
   conteudo: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl * 2 },
   coluna: { maxWidth: 520, width: '100%', alignSelf: 'center' },
+  preci: { marginTop: layout.titleGap, marginBottom: spacing.md },
+  vazio: { marginTop: spacing.xs },
   voltar: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: spacing.sm },
   selo: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: colors.primary + '14', borderRadius: borderRadius.full, paddingHorizontal: 10, paddingVertical: 4, marginTop: spacing.md },
   seloTexto: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.semiBold, color: colors.primary },
   titulo: { fontSize: compact.screenTitle, lineHeight: 28, fontFamily: fontFamily.bold, color: colors.text, marginTop: spacing.sm },
-  subtitulo: { fontSize: 14, lineHeight: compact.bodyLineHeight, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: layout.titleGap, marginBottom: spacing.md + 4 },
   cartao: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: spacing.md, marginBottom: spacing.sm + 4 },
   cartaoTexto: { fontSize: fonts.small + 1, lineHeight: 21, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: spacing.sm },
   negocio: { fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.xs },

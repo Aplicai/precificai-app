@@ -19,9 +19,16 @@ import {
   negocioSetupValido,
 } from '../utils/perfilSetup';
 import { rotaDepoisDoNegocio } from '../utils/initialRoute';
-import { estadoFormPerfil } from '../utils/perfilCarga';
+import { estadoFormPerfil, faltasDoPerfil, falaPerfilIncompleto } from '../utils/perfilCarga';
+import PreciDica from '../components/preci/PreciDica';
+import useDicaDaVez from '../hooks/useDicaDaVez';
 import { supabase } from '../config/supabase';
 import useAvatar, { salvarAvatar, removerAvatar } from '../hooks/useAvatar';
+import { StatusBar } from 'expo-status-bar';
+import { VERDE, VERDE_ESC } from '../components/onboarding/CartaoEscolha';
+
+// Tour v5 (#026): "Seu negócio" com o mesmo topo da Entrada (o "p" no meio).
+const LOGO_P_SETUP = require('../../assets/images/logo-p-green.png');
 
 
 // Foto de perfil: store compartilhado com a Home (src/hooks/useAvatar.js), por
@@ -85,6 +92,14 @@ function NegocioSetup({ navigation }) {
   // (sem reler), uma ida a menos ao servidor — logo depois de reconectar cada
   // ida podia levar segundos.
   const perfilIdRef = useRef(null);
+  // Teclado aberto: a fala da Precí sai (sobra área para os campos), igual à Entrada.
+  const [teclado, setTeclado] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const a = Keyboard.addListener('keyboardDidShow', () => setTeclado(true));
+    const b = Keyboard.addListener('keyboardDidHide', () => setTeclado(false));
+    return () => { try { a.remove(); b.remove(); } catch (_) {} };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -169,10 +184,13 @@ function NegocioSetup({ navigation }) {
 
   return (
     <TelaComTeclado>
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={[setupStyles.tela, { paddingTop: insets.top }]}>
+        <StatusBar style="dark" />
+        <View style={setupStyles.topo}>
+          <Image source={LOGO_P_SETUP} style={setupStyles.logoP} resizeMode="contain" accessibilityLabel="Precificaí" />
+        </View>
         <ScrollView contentContainerStyle={setupStyles.conteudo} keyboardShouldPersistTaps="handled">
           <Text style={setupStyles.titulo} accessibilityRole="header">Conte sobre o seu negócio</Text>
-          <Text style={setupStyles.sub}>O nome aparece no app e nas fichas que você compartilhar.</Text>
           <View style={setupStyles.cartao}>
             {campo('Nome do negócio', false, (
               <CampoSetup
@@ -224,6 +242,12 @@ function NegocioSetup({ navigation }) {
           </View>
           {erro ? <Text style={setupStyles.erro} accessibilityLiveRegion="polite">{erro}</Text> : null}
         </ScrollView>
+        {/* Tour v5 (#026): a explicação é a Precí falando, no mesmo lugar da Entrada (acima do rodapé). */}
+        {!teclado ? (
+          <View style={setupStyles.preci}>
+            <PreciDica reacao="perfil" texto="O nome do negócio aparece no app e nas fichas que você mandar, e o resto é opcional." />
+          </View>
+        ) : null}
         <View style={[setupStyles.rodape, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
           <TouchableOpacity
             style={[setupStyles.botao, !pode && setupStyles.botaoOff]}
@@ -235,7 +259,7 @@ function NegocioSetup({ navigation }) {
             accessibilityLabel="Continuar"
           >
             <Text style={setupStyles.botaoTexto} numberOfLines={1}>{salvando ? 'Salvando…' : 'Continuar'}</Text>
-            {!salvando ? <Icon name="arrow-right" size={16} color="#fff" duotone={false} style={{ marginLeft: 6 }} /> : null}
+            {!salvando ? <Icon name="arrow-right" size={16} color="#fff" duotone={false} /> : null}
           </TouchableOpacity>
         </View>
       </View>
@@ -268,6 +292,9 @@ function PerfilNormal({ navigation, route }) {
   // user_metadata (a tabela `perfil` não tem essas colunas). Aqui dá para ver
   // e corrigir; grava no cadastro 800 ms depois de parar de digitar.
   const [pessoa, setPessoa] = useState({ dono: '', cidade: '' });
+  // Tour v5 (292/310): uma Precí só no Perfil. Faltando dado, ela pede para
+  // completar (e diz por quê); completo, acena com a dica da vez.
+  const dicaDaVez = useDicaDaVez('perfil');
   const pessoaTimerRef = useRef(null);
   const pessoaPendenteRef = useRef(null);
   const saveTimerRef = useRef(null);
@@ -535,6 +562,19 @@ function PerfilNormal({ navigation, route }) {
           </Text>
         </View>
       )}
+
+      {!isSetup && estadoForm === 'pronto' && (() => {
+        const fala = falaPerfilIncompleto(faltasDoPerfil({ perfil, pessoa }));
+        const texto = fala || dicaDaVez?.texto;
+        if (!texto) return null;
+        return (
+          <PreciDica
+            texto={texto}
+            reacao={fala ? 'ensina' : (dicaDaVez?.reacao || 'perfil')}
+            style={{ marginBottom: spacing.sm, alignSelf: 'center', width: '100%' }}
+          />
+        );
+      })()}
 
       {/* Audit P0: banner de erro de carregamento (antes era silent) */}
       {loadError ? (
@@ -924,30 +964,36 @@ function CampoSetup({ erro = false, onFocus, onBlur, ...rest }) {
   );
 }
 
+// Tour v5 (#026): mesmas medidas e cores da Entrada (EntradaScreen: s.tela,
+// s.topo, s.h1, s.caixaTexto, s.rodape, s.btn), para a passagem não mudar de cara.
 const setupStyles = StyleSheet.create({
-  conteudo: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  titulo: { fontSize: compact.screenTitle, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text },
-  sub: { fontSize: compact.body, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 6, marginBottom: 14 },
-  cartao: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: compact.cardPadding, gap: 10 },
+  tela: { flex: 1, backgroundColor: '#f4f6f5' },
+  topo: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingTop: 6, paddingBottom: 10 },
+  logoP: { width: 30, height: 40 },
+  conteudo: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 24, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  titulo: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: VERDE_ESC, letterSpacing: -0.2, marginBottom: 14 },
+  cartao: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8e6', padding: 12, gap: 10 },
   campo: { gap: 4 },
-  rotulo: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
-  opcional: { fontFamily: fontFamily.regular, color: colors.textSecondary },
+  rotulo: { fontSize: 13, lineHeight: 18, fontFamily: fontFamily.semiBold, color: '#3d4650' },
+  opcional: { fontFamily: fontFamily.regular, color: '#8a929c' },
   input: {
-    minHeight: compact.inputHeight, borderWidth: 1, borderColor: colors.border, borderRadius: compact.radius,
-    paddingHorizontal: 12, paddingVertical: 8, fontSize: compact.inputFont, fontFamily: fontFamily.regular,
-    color: colors.text, backgroundColor: colors.inputBg || '#fff',
+    minHeight: 46, borderWidth: 1.5, borderColor: '#dbe3e0', borderRadius: 12,
+    paddingHorizontal: 12, paddingVertical: 8, fontSize: 15, fontFamily: fontFamily.semiBold,
+    color: colors.text, backgroundColor: '#fff',
+    ...Platform.select({ web: { outlineStyle: 'none' } }),
   },
   // Mesma cor do campo em foco da Entrada (EntradaScreen s.campoFoco).
   inputFoco: { borderColor: '#00c9a7' },
   erroCampo: { fontSize: 12, lineHeight: 16, color: colors.error, marginTop: -4 },
   erro: { fontSize: 13, lineHeight: 18, color: colors.error, marginTop: 12 },
-  rodape: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
+  preci: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 6, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  rodape: { paddingHorizontal: 24, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e2e8e6', backgroundColor: '#f4f6f5' },
   botao: {
-    height: 44, borderRadius: 12, backgroundColor: colors.primary, flexDirection: 'row',
+    minHeight: 44, borderRadius: 12, backgroundColor: VERDE, flexDirection: 'row', gap: 8, paddingHorizontal: 14,
     alignItems: 'center', justifyContent: 'center', maxWidth: 472, width: '100%', alignSelf: 'center',
   },
-  botaoOff: { opacity: 0.45 },
-  botaoTexto: { color: '#fff', fontSize: 15, fontFamily: fontFamily.semiBold },
+  botaoOff: { opacity: 0.4 },
+  botaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.semiBold },
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

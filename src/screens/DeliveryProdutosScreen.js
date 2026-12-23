@@ -8,7 +8,7 @@ import { getDatabase } from '../database/database';
 import { excluirPaiPrimeiro } from '../utils/gravacaoSegura';
 import Card from '../components/Card';
 import InputField from '../components/InputField';
-import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
@@ -365,32 +365,19 @@ export default function DeliveryProdutosScreen() {
 
         <Card
           title="Itens só do delivery"
-          headerRight={
-            <InfoTooltip
-              title="Itens só do delivery"
-              text="Crie produtos exclusivos para delivery combinando produtos existentes com embalagens, receitas base ou ingredientes extras."
-              examples={[
-                'Ex: Bolo Delivery = Bolo + Caixa + Gelo seco',
-                'Reutilize produtos já cadastrados',
-                'Adicione embalagens e extras para delivery',
-              ]}
-            />
-          }
         >
           {/* Design embalagem-delivery-no-produto (2026-09-09) — desde que o produto
               ganhou embalagem de delivery própria (ProdutoFormScreen/EntityCreateModal),
               esta tela deixou de ser o caminho principal do delivery — vira só a
               exceção (item que não existe no balcão). */}
-          <View style={{
-            flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-            backgroundColor: colors.primary + '0c', borderRadius: borderRadius.md,
-            padding: spacing.sm, marginBottom: spacing.md,
-          }}>
-            <Icon name="info" size={13} color={colors.primary} style={{ marginTop: 1 }} />
-            <Text style={{ fontSize: fonts.small, color: colors.text, flex: 1, lineHeight: 17 }}>
-              Produtos do cardápio já entram no delivery automaticamente — aqui só o que não existe no balcão.
-            </Text>
-          </View>
+          {/* Tour v5: a caixa com "i" virou a Precí (só com a lista cheia: vazia,
+              o estado vazio já tem a Precí). */}
+          {deliveryProdutos.some(dp => !undoDelete.hiddenIds.has(dp.id)) && (
+            <PreciDica
+              reacao="delivery"
+              texto="Os produtos do cardápio já entram no delivery sozinhos, aqui vai só o que não tem no balcão"
+            />
+          )}
           {(() => {
           const visibleProdutos = deliveryProdutos.filter(dp => !undoDelete.hiddenIds.has(dp.id));
           return visibleProdutos.length === 0 ? (

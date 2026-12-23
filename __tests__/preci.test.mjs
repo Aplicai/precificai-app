@@ -189,9 +189,11 @@ test('todo comPreci do código é tela vazia com fala', () => {
 });
 
 test('Precí fora de pagamento e de erro técnico', () => {
+  // Tour v5 (298, regra 6 do Erick): agora a Precí APARECE no Plano/Assinar
+  // (UpgradeModal), explicando as vantagens. O resto do pagamento segue sem ela.
   const proibidas = /(Paywall|Assinatura|Checkout|Upgrade|Pagamento|Plano)\w*\.js$/;
   for (const [p, t] of codigo) {
-    if (!proibidas.test(p)) continue;
+    if (!proibidas.test(p) || p.endsWith('UpgradeModal.js')) continue;
     assert.ok(!/Preci(Svg|Inline|Balao|ToFraco|Companheira|Faixa)|comPreci/.test(t), `${p} tem a Precí`);
   }
   // O "Sem conexão agora" de Atualizar preços é erro técnico: sem a Precí.

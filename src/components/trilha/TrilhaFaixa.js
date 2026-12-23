@@ -75,8 +75,9 @@ const ROTULO_ESTADO = { done: 'feita', pulada: 'você não usa', cur: 'parada da
  * @param {string} props.pose       pose da Precí
  * @param {any} props.gatilho       muda → a Precí repete o gesto
  * @param {(key) => void} [props.onParada]  toque num disco feito/da vez
+ * @param {() => void} [props.onAbrir]  Tour v5 (110): toque na faixa abre a trilha inteira
  */
-export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, onParada }) {
+export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, onParada, onAbrir }) {
   const [largura, setLargura] = useState(0);
   if (!faixa) return null;
   const n = faixa.paradas.length;
@@ -91,14 +92,20 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
   const estrada = `M0,${cy} H${largura + PAD + PRECI + 8}`;
 
   return (
-    <View style={[s.faixa, { backgroundColor: cores.mapa }]}>
-      <View style={s.topo} accessible accessibilityRole="header"
-        accessibilityLabel={`${faixa.rotulo}, ${faixa.etapa.titulo}. ${faixa.progresso}`}>
+    <Pressable
+      onPress={onAbrir}
+      disabled={!onAbrir}
+      style={({ pressed }) => [s.faixa, { backgroundColor: cores.mapa }, pressed && onAbrir ? { opacity: 0.92 } : null]}
+      accessibilityHint={onAbrir ? 'Abre a trilha inteira' : undefined}
+    >
+      <View style={s.topo} accessible accessibilityRole={onAbrir ? 'button' : 'header'}
+        accessibilityLabel={`${faixa.rotulo}, ${faixa.etapa.titulo}. ${faixa.progresso}${onAbrir ? '. Ver a trilha inteira' : ''}`}>
         <Marco n={faixa.etapa.n} cores={cores} />
         <View style={s.topoTexto}>
           <Text style={[s.titulo, { color: cores.texto }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{faixa.etapa.titulo}</Text>
           <Text style={[s.sub, { color: cores.textoSecundario }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{`${faixa.rotulo} · ${faixa.progresso}`}</Text>
         </View>
+        {onAbrir ? <Icon name="chevron-right" size={18} color={cores.textoSecundario} duotone={false} /> : null}
       </View>
       <View style={s.estrada} onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}>
         {largura > 0 ? (
@@ -139,7 +146,7 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
           <PreciSvg tamanho={PRECI} pose={pose} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
         </PreciSegura>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

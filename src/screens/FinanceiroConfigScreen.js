@@ -10,7 +10,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
 import { isDbErrorResult } from '../database/supabaseDb';
 import { inserirVarios } from '../database/inserirVarios';
-import InfoTooltip from '../components/InfoTooltip';
+import PreciDica from '../components/preci/PreciDica';
+import useDicaDaVez from '../hooks/useDicaDaVez';
+import AjudaPreciModal from '../components/financeiro/AjudaPreciModal';
+import { falaFinanceiro, AJUDA_FINANCEIRO, FALA_FOLHA_CUSTOS } from '../components/financeiro/falaFinanceiro';
 import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact } from '../utils/theme';
@@ -28,7 +31,7 @@ import {
 } from '../components/financeiro/wizardSteps';
 // APP-30/33/34 — config centralizada de constantes financeiras
 import {
-  SALARIO_MINIMO_VIGENTE, SALARIO_MINIMO_FMT, FAIXAS_SAUDE_CUSTO_FIXO,
+  SALARIO_MINIMO_VIGENTE, SALARIO_MINIMO_FMT,
 } from '../config/financeiro';
 // Rodada de UX 17/12/2026: imposto, Pix × cartão e perdas em 2 partes (as
 // mesmas perguntas do onboarding), gravados pelas mesmas regras da entrada.
@@ -144,6 +147,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   const [mostrarNovaVariavel, setMostrarNovaVariavel] = useState(false);
   const [novaVariavel, setNovaVariavel] = useState({ descricao: '', percentual: '' });
   const [confirmDelete, setConfirmDelete] = useState(null);
+  // Tour v5 (236/237): as ajudas do resumo viraram a Precí falando numa folha.
+  const [ajuda, setAjuda] = useState(null);
+  // Tour v5 (219): com tudo saudável, a Precí do topo dá uma dica da vez.
+  const dicaDaVez = useDicaDaVez('financeiro');
   const [editModal, setEditModal] = useState(null);
   const [finStatus, setFinStatus] = useState(null);
   // UX audit 09/09: o card "Configuração completa!" (com botão "Voltar ao Início")
@@ -886,6 +893,28 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     ? 'Preencha quanto o negócio vende e os custos do mês para ver quanto o seu preço fica acima do custo.'
     : vezesCusto ? `Seu preço fica cerca de ${vezesCusto} vezes o custo dos ingredientes.` : MARKUP_NAO_FECHA;
 
+  // Tour v5 (219/220/337): UMA Precí no topo, e a fala dela leva o veredito
+  // (o que falta preencher, custos do mês em atenção/críticos, preço que não
+  // fecha). Saudável: dica da vez (src/data/dicas/gestao.js, chave 'financeiro').
+  const saudeCustos = faturamentoMedio > 0 ? saudeCustosDoMes(despesasFixas, faturamentoMedio) : null;
+  const falaPreci = (() => {
+    const f = falaFinanceiro({
+      status: finStatus,
+      faltaImposto: !!(finStatus && finStatus.completo && faltaImpostoAoCompletar(finStatus, regimeAtual())),
+      inviavel: modeloInviavel,
+      faixa: saudeCustos ? (saudeCustos.faixa || 'saudavel') : null,
+      percCustos: saudeCustos ? saudeCustos.percTotal : 0,
+    });
+    if (!f) return null;
+    if (f.tipo === 'falta') return f;
+    if (f.tipo === 'imposto') return { ...f, botao: { texto: 'Escolher', onPress: () => setAberta('imposto') } };
+    if (f.tipo === 'saudavel') {
+      const base = dicaDaVez && dicaDaVez.texto ? { texto: dicaDaVez.texto, reacao: dicaDaVez.reacao || 'dica' } : f;
+      return markupValido ? { ...base, botao: { texto: 'Entender a conta', onPress: () => setAjuda(AJUDA_FINANCEIRO.vezes) } } : base;
+    }
+    return { ...f, botao: { texto: 'Quanto é bom?', onPress: () => setAjuda(AJUDA_FINANCEIRO.custos) } };
+  })();
+
   // Custos por venda que não são taxa do cartão/Pix nem imposto (esses têm caixa própria).
   const outrosVariaveis = despesasVariaveis.filter((d) => !categoriaVariavel(d.descricao));
   const totalOutrosVar = outrosVariaveis.reduce((acc, d) => acc + (Number.isFinite(d.percentual) ? d.percentual : 0), 0);
@@ -935,70 +964,26 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         )}
 
         {mostrarDetalhe && (<>
-        {/* Rodada 5 (H08): no lugar dos 4 números com %, uma frase e a barra
-            "Do que é feito seu preço" (de cada R$ 100). */}
-        <View style={s.vezesRow}>
-          <Text style={[s.vezesText, !markupValido && !semDadosVezes && { color: colors.error }]}>{fraseVezes}</Text>
-          <InfoTooltip
-            title="De onde vem esse número"
-            text={'Seu preço paga os ingredientes, as perdas, as contas do mês (com o seu salário), as taxas de cada venda e o lucro do negócio.\n\nPor isso ele fica algumas vezes maior que o custo dos ingredientes.'}
-          />
-        </View>
-        {/* APP-34 — Card "Saúde dos custos fixos" com cores dinâmicas verde/amarelo/vermelho */}
+        {/* Tour v5 (220, "bem bagunçado"): menos caixas e hierarquia clara.
+            O veredito (selo Atenção/Crítico) e as ajudas dos "?" foram para a
+            Precí do topo; aqui ficam a frase das vezes, os custos do mês numa
+            linha só e a barra de cada R$ 100 com as 4 linhas. */}
+        <Text style={[s.vezesText, !markupValido && !semDadosVezes && { color: colors.error }]}>{fraseVezes}</Text>
         {(() => {
-          if (!(faturamentoMedio > 0)) {
-            return (
-              <View style={s.saudeBox}>
-                <Icon name="info" size={14} color={colors.textSecondary} style={{ marginRight: 6 }} />
-                <Text style={s.saudeBoxTextMuted}>
-                  Preencha quanto você vende por mês para ver esta análise.
-                </Text>
-              </View>
-            );
-          }
-          // Rodada 5 (H02): o número e o selo são contas + salário, o mesmo
-          // "Custos do mês R$ X" da barra de cada R$ 100 logo abaixo (antes o
-          // selo olhava só as contas, 11% "Saudável", ao lado de R$ 61).
-          const sc = saudeCustosDoMes(despesasFixas, faturamentoMedio);
-          const faixa = sc.faixa || 'saudavel';
-          // Tour 6 (H02): "Atenção" em amarelo (aviso), não em salmão/vermelho;
-          // "Crítico" em coral. Não é erro: o preço já paga esses custos.
-          const corFundo = faixa === 'saudavel' ? colors.success + '12'
-                         : faixa === 'atencao' ? colors.yellow + '26'
-                         : colors.warning + '14';
-          const corBorda = faixa === 'saudavel' ? colors.success
-                         : faixa === 'atencao' ? colors.warningDark
-                         : colors.warning;
-          const tituloFaixa = FAIXAS_SAUDE_CUSTO_FIXO[faixa].label;
-          // Rodada 6 (H02): menos junto. Uma linha com o % e o selo, e embaixo
-          // 3 mini-caixas claras (rótulo curto em cima, valor embaixo).
-          const minis = [
-            { k: 'contas', rotulo: 'Contas', valor: sc.contas, fundo: colors.surfaceTint },
-            { k: 'salario', rotulo: 'Seu salário', valor: sc.salario, fundo: colors.yellowPale + '80' },
-            { k: 'vendas', rotulo: 'Vendas', valor: faturamentoMedio, fundo: colors.success + '14' }, // tour 7 (H03): rosa só para negativo
-          ];
+          if (!saudeCustos) return null;
+          // Rodada 5 (H02): o número é contas + salário, o mesmo "Contas do
+          // mês e seu salário" da barra logo abaixo. Cor da faixa no número.
+          const faixa = saudeCustos.faixa || 'saudavel';
+          const cor = faixa === 'saudavel' ? colors.success : faixa === 'atencao' ? colors.warningDark : colors.warning;
+          const reais = (v) => formatCurrency(Math.round(v || 0)).replace(/,00$/, '');
           return (
-            <View style={s.saudeWrap}>
-              <View style={s.saudeBoxHead}>
-                <Text style={s.saudeBoxTitle}>
-                  Custos do mês: <Text style={{ color: corBorda }}>{formatPercentBR(sc.percTotal * 100, 0)}</Text> do que você vende
-                </Text>
-                <View style={[s.saudeSelo, { backgroundColor: corFundo }]}>
-                  <Text style={[s.saudeSeloTexto, { color: corBorda }]}>{tituloFaixa}</Text>
-                </View>
-                <InfoTooltip
-                  title="Custos do mês: quanto é bom?"
-                  text={'Soma as contas do negócio (aluguel, luz, água, gás, internet, DAS, funcionários) e o seu salário. É o mesmo número da barra “de cada R$ 100”.\n\nAté 45%: saudável.\n45% a 65%: atenção, o preço fica bem acima do custo dos ingredientes.\nAcima de 65%: crítico, fica pouco para ingredientes e lucro.\n\nSe só as contas (sem o salário) passarem de 25% das vendas, também vale revisar.'}
-                />
-              </View>
-              <View style={s.miniRow}>
-                {minis.map((m) => (
-                  <View key={m.k} style={[s.miniCaixa, { backgroundColor: m.fundo }]}>
-                    <Text style={s.miniRotulo} numberOfLines={1}>{m.rotulo}</Text>
-                    <Text style={s.miniValor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatCurrency(Math.round(m.valor || 0)).replace(/,00$/, '')}</Text>
-                  </View>
-                ))}
-              </View>
+            <View style={s.custosLinha}>
+              <Text style={s.custosTitulo}>
+                Custos do mês: <Text style={{ color: cor }}>{formatPercentBR(saudeCustos.percTotal * 100, 0)}</Text> do que você vende
+              </Text>
+              <Text style={s.custosConta}>
+                {reais(saudeCustos.contas)} de contas e {reais(saudeCustos.salario)} do seu salário, de {reais(faturamentoMedio)} vendidos
+              </Text>
             </View>
           );
         })()}
@@ -1006,8 +991,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         {/* Composition bar */}
         {total > 0 && (
           <View style={s.compositionSection}>
-            <Text style={[s.compositionTitle, { marginBottom: 2 }]}>Sua meta: de cada R$ 100 que você vende</Text>
-            <Text style={[s.legendLabel, { flex: 0, fontSize: 12, marginBottom: spacing.sm }]}>Com o preço sugerido. O lucro com os seus preços de hoje está em Relatórios.</Text>
+            <Text style={s.compositionTitle}>Sua meta: de cada R$ 100 que você vende</Text>
             <View style={s.stackedBar}>
               {slices.map((sl, i) => (
                 <View key={i} style={{
@@ -1044,7 +1028,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           </View>
         )}
 
-        {finStatus && !finStatus.completo && (
+        {/* Fora do passo a passo, quem diz o que falta é a Precí do topo. */}
+        {fullWidth && finStatus && !finStatus.completo && (
           <View style={s.summaryWarning}>
             <Icon name="info" size={13} color={colors.primary} style={{ marginRight: 4 }} />
             <Text style={s.summaryWarningText}>{textoPendenciaFinanceiro(finStatus) || 'Preencha os 4 passos para o preço sugerido ficar certo.'}</Text>
@@ -1355,9 +1340,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     const { comuns, outras } = montarContasDoMes(despesasFixas);
     return (
       <View>
-        <Text style={s.contaDica}>
-          Quem produz em casa coloca só a parte da conta que vai para a produção, por exemplo um terço do gás.
-        </Text>
+        {/* Tour v5 (234): as 2 legendas cinzas viraram uma fala da Precí
+            (a folha e o passo do guiado têm a sua, a tela fica por trás). */}
+        <PreciDica texto={FALA_FOLHA_CUSTOS} reacao="contas" style={{ marginBottom: spacing.sm }} />
         <View style={s.contaLista}>
           {comuns.map((c) => linhaConta({
             key: c.chave,
@@ -2062,23 +2047,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             </View>
           </View>
         )}
-        {/* Tour v5: o guiado não pergunta o imposto; sem ele, nada de "Configuração completa!". */}
-        {finStatus && finStatus.completo && mostrarCompleto && faltaImpostoAoCompletar(finStatus, regimeAtual()) && (
-          <View style={s.progressSection}>
-            <Text style={s.progressLabel}>Falta só uma coisa</Text>
-            <Text style={{ fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 }}>
-              Diga como você paga imposto (MEI, empresa ou sem CNPJ) para o preço sair certo.
-            </Text>
-            <TouchableOpacity
-              style={{ marginTop: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.sm, alignItems: 'center' }}
-              onPress={() => setAberta('imposto')}
-              accessibilityRole="button"
-              accessibilityLabel="Escolher como você paga imposto"
-            >
-              <Text style={{ color: '#fff', fontFamily: fontFamily.semiBold, fontSize: fonts.small }}>Escolher como pago imposto</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {/* Tour v5: o guiado não pergunta o imposto; sem ele, nada de "Configuração completa!".
+            Quem pede o imposto agora é a Precí do topo (fala + botão "Escolher"). */}
         {finStatus && finStatus.completo && mostrarCompleto && !faltaImpostoAoCompletar(finStatus, regimeAtual()) && (
           <View style={[s.progressSection, { backgroundColor: colors.success + '10', borderColor: colors.success + '30' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -2249,7 +2219,6 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           pendente: !(totalFixas > 0),
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>Toque na conta que você tem e coloque quanto paga por mês; as outras podem ficar em R$ 0,00.</Text>
             {renderFixasBody()}
           </View>
         ))}
@@ -2370,6 +2339,17 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         </View>
         )}
 
+        {/* Tour v5 (219/337): a única Precí desta tela. */}
+        {carregado && finStatus && falaPreci ? (
+          <PreciDica
+            texto={falaPreci.texto}
+            reacao={falaPreci.reacao}
+            botao={falaPreci.botao}
+            tamanho={isDesktop ? 64 : 56}
+            style={s.preciTopo}
+          />
+        ) : null}
+
         {/* Desktop: 2-column layout */}
         {/* Sessão 28.50 — BUG FIX CRÍTICO: FormContent/SummaryPanel são funções
             declaradas DENTRO do FinanceiroConfigScreen. Usá-las como <Component />
@@ -2380,11 +2360,11 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         {isDesktop ? (
           <View style={s.desktopLayout}>
             {FormContent()}
-            {carregado && SummaryPanel()}
+            {carregado && !semDadosVezes && SummaryPanel()}
           </View>
         ) : (
           <View>
-            {carregado && SummaryPanel()}
+            {carregado && !semDadosVezes && SummaryPanel()}
             {FormContent()}
             {/* Sessão 28.15: botão "Salvar e voltar" agora INLINE no fim do conteúdo
                 (antes era position: absolute e cobria a página o tempo todo).
@@ -2497,6 +2477,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         onCancel={() => setCurrencyModal(null)}
       />
 
+      <AjudaPreciModal ajuda={ajuda} onFechar={() => setAjuda(null)} />
       <ConfirmDeleteModal
         visible={!!confirmDelete}
         isFocused={isFocused}
@@ -2608,40 +2589,6 @@ const s = StyleSheet.create({
     fontFamily: fontFamily.semiBold,
   },
 
-  // APP-34 — card "Saúde dos custos fixos"
-  saudeBox: {
-    marginTop: spacing.sm + 2,
-    padding: 12,
-    borderRadius: radius.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.textSecondary,
-    backgroundColor: colors.surface,
-    flexDirection: 'column',
-  },
-  saudeBoxHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  saudeWrap: { marginTop: spacing.sm + 2 },
-  saudeSelo: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  saudeSeloTexto: { fontSize: 12, fontFamily: fontFamily.semiBold },
-  miniRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  miniCaixa: { flex: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
-  miniRotulo: { fontSize: 12, lineHeight: 16, fontFamily: fontFamily.regular, color: colors.textSecondary },
-  miniValor: { fontSize: 16, lineHeight: 22, fontFamily: fontFamily.semiBold, color: colors.text, marginTop: 2 },
-  saudeBoxTitle: {
-    flex: 1, fontSize: 13, fontFamily: fontFamily.semiBold,
-    color: colors.text,
-  },
-  saudeBoxStatus: {
-    fontSize: 14, fontFamily: fontFamily.semiBold,
-    marginTop: 2,
-  },
-  saudeBoxExplain: {
-    fontFamily: fontFamily.regular, fontSize: 13, color: colors.textSecondary,
-    lineHeight: 18, marginTop: 2,
-  },
-  saudeBoxTextMuted: {
-    flex: 1, fontFamily: fontFamily.regular, fontSize: fonts.small, color: colors.textSecondary, fontStyle: 'italic',
-  },
-
   // APP-11: banner explicando auto-save
   autoSaveBanner: {
     flexDirection: 'row',
@@ -2744,8 +2691,13 @@ const s = StyleSheet.create({
   },
   summaryHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   summaryHeaderHint: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2 },
-  vezesRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  vezesText: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.text },
+  vezesText: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.semiBold, color: colors.text },
+  // Tour v5 (220): custos do mês numa linha (antes número + selo + "?" + 3 caixas).
+  custosLinha: { marginTop: spacing.sm, gap: 2 },
+  custosTitulo: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.semiBold, color: colors.text },
+  custosConta: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  // Precí do topo: no computador não estica o balão (PreciDica já limita a 720).
+  preciTopo: { marginBottom: spacing.sm },
   kpiRow: {
     flexDirection: 'row',
     gap: spacing.sm,

@@ -9,7 +9,7 @@ export const META_PRODUTOS = 3;
 
 /**
  * @param {{ numero: number, produto?: { nome?: string, preco?: number, lucro?: number } }} p
- * @returns {{ titulo, detalhe, valores, rotuloProgresso, progresso, total, textoProgresso, botaoProximo: string|null, completou: boolean }}
+ * @returns {{ titulo, fala, detalhe, valores, rotuloProgresso, progresso, total, textoProgresso, botaoProximo: string|null, completou: boolean }}
  * valores (rodada 3): { nome, preco: 'R$ 2,65', lucro: 'R$ 0,40', prejuizo: boolean } | null
  *   — preço e lucro por unidade lado a lado (antes só o preço aparecia).
  */
@@ -41,11 +41,18 @@ export function textosComemoracaoProduto({ numero, produto } = {}) {
     ? 'Sua tabela de preços para o WhatsApp está pronta.'
     : `${faltam === 1 ? 'Mais 1' : `Mais ${faltam}`} e sua tabela de preços para o WhatsApp fica completa.`;
   const ordinal = `${Math.min(n + 1, total)}º`;
+  // Tour v5 (198): a Precí felicita, na voz dela (uma frase, sem jargão).
+  const fala = completou
+    ? 'Três preços certinhos e sua tabela do WhatsApp já pode sair, parabéns!'
+    : n === 2
+      ? 'Dois preços certinhos, falta só mais um para a sua tabela ficar completa!'
+      : 'Seu primeiro preço saiu certinho, bora para o próximo?';
   return {
     titulo,
+    fala,
     detalhe,
     valores,
-    rotuloProgresso: `FAÇA ${total} PREÇOS`,
+    rotuloProgresso: `Faça ${total} preços`,
     progresso: Math.min(n, total),
     total,
     textoProgresso,
