@@ -19,6 +19,7 @@ precificai-site/assets/preci/*.svg    src/components/preci/PreciSvg.js (app: web
 - `PreciSvg.js` não é gerado: é uma cópia manual (react-native-svg) das formas do `cabaca.py`
   (corpo, crista de acento, asinhas, 22 pintas da seed 11, olhos, bico, papo). Tem que bater com os SVGs.
   O `__tests__/preci.test.mjs` confere parte disso (poses, pintas, título "Opa, prejuízo!").
+- **Reações extras (23/12):** `reacoes.py` (usa as formas do `cabaca.py`) exporta mais 24 reações, 48 SVGs, para `cabaca-svg/`. Guia: `PRECI-REACOES.md`. O `reacoes_mais.py` exporta outras 50 (100 SVGs). Mudou o `cabaca.py`? Rodar também `python3 reacoes.py` e `python3 reacoes_mais.py`.
 - Regras de desenho: `PRECI-CABACA.md`. Onde e quando ela aparece no app: `.specs/plans/preci-interacoes.md`.
 
 ## 2. Todos os lugares
