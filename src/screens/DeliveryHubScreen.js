@@ -32,6 +32,7 @@ import {
 } from '../utils/deliveryPlataformasPadrao';
 import { custosPorUnidadeDaPlataforma } from '../utils/deliveryAdapter';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Whitelist de campos numéricos editáveis em delivery_config (defesa contra SQL injection no UPDATE dinâmico)
 const PLAT_NUMERIC_FIELDS = Object.freeze([
@@ -298,6 +299,9 @@ const KNOWN_PLATFORMS = [
 ];
 
 export default function DeliveryHubScreen({ navigation }) {
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  // É esta rolagem que anda: a Visão geral (SimuladorLote embutido) vem dentro dela.
+  const rolagem = useRolagemWeb();
   const [activeTab, setActiveTab] = useState('plataformas');
   const [loading, setLoading] = useState(true);
   const carregouRef = useRef(false);
@@ -584,7 +588,7 @@ export default function DeliveryHubScreen({ navigation }) {
       {/* Campos de taxa no app instalado: o teclado não cobre o campo e o 1º
           toque num botão com o teclado aberto já aciona o botão. */}
       <TelaComTeclado>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+      <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props()}>
 
         {activeTab === 'plataformas' && (
           <>
@@ -791,6 +795,7 @@ export default function DeliveryHubScreen({ navigation }) {
         )}
       </ScrollView>
       </TelaComTeclado>
+      <BotoesRolagem rolagem={rolagem} />
       </View>{/* /pageShell */}
 
       {/* Delete modal */}

@@ -24,6 +24,7 @@ import useListDensity from '../hooks/useListDensity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_PRECOS, serializarCachePrecos, listaDoCachePrecos } from '../utils/cacheTelas';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 const CATEGORY_COLORS = [
   colors.primary, colors.accent, colors.coral, colors.purple,
@@ -52,6 +53,9 @@ function nomeDaAba(key) {
 
 export default function AtualizarPrecosScreen({ navigation }) {
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  // Um só controle: no desktop a grade (ScrollView), no celular a FlatList.
+  const rolagem = useRolagemWeb();
   const { isCompact, rowMinHeight, titleFontSize, listItemFontSize } = useListDensity();
   const [activeTab, setActiveTab] = useState('insumos');
   const [items, setItems] = useState([]);
@@ -551,7 +555,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
 
       {/* Content */}
       {isDesktop ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} {...rolagem.props()}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
               {items.length === 0 ? (loading ? null : loadError ? semConexaoVazio : (
@@ -588,6 +592,8 @@ export default function AtualizarPrecosScreen({ navigation }) {
         </ScrollView>
       ) : (
         <FlatList
+          ref={rolagem.ref}
+          {...rolagem.props()}
           data={items}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
@@ -623,6 +629,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
           ListFooterComponent={<View style={{ height: 20 }} />}
         />
       )}
+      <BotoesRolagem rolagem={rolagem} />
 
       {/* Edit Price Modal */}
       <Modal visible={!!editModal} transparent animationType="fade" onRequestClose={() => setEditModal(null)}>

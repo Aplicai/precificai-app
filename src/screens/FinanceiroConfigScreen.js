@@ -48,6 +48,7 @@ import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { validarValorCusto } from '../utils/validarCusto';
 import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_FINANCEIRO, serializarCacheFinanceiro, lerCacheFinanceiro } from '../utils/cacheTelas';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 // Só para PERCENTUAIS (margem, custos por venda).
@@ -116,6 +117,8 @@ function CampoAdicionar({ style, onFocus, onBlur, ...rest }) {
 
 export default function FinanceiroConfigScreen({ route } = {}) {
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const isFocused = useIsFocused();
   const navigation = useNavigation();
   // Bug-fix (Agent 4): no iOS o home indicator + BottomTab tampavam os botões
@@ -2296,12 +2299,14 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           faturamento/custos/despesas — a rolagem encolhe acima do teclado. */}
       <TelaComTeclado>
       <ScrollView
+        ref={rolagem.ref}
         style={s.container}
         contentContainerStyle={[s.content, { paddingBottom: scrollPaddingBottom }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={Platform.OS !== 'web' ? (
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
         ) : undefined}
+        {...rolagem.props()}
       >
         {loadError && (
           <View style={s.errorBanner}>
@@ -2413,6 +2418,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         </>)}
       </ScrollView>
       </TelaComTeclado>
+      <BotoesRolagem rolagem={rolagem} />
 
       {/* Save feedback toast */}
       {savedFeedback && (

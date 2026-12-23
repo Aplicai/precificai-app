@@ -26,6 +26,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Numeric helpers (defesa contra NaN/Infinity em precificação)
 // Só para PREÇOS (R$): "1.200" é mil e duzentos.
@@ -106,6 +107,8 @@ export const EDU_DELIVERY = [
 export default function DeliveryPrecosScreen() {
   // Tour v5: "Ver detalhes" da Precí (antes: caixa cinza sempre aberta).
   const [eduAberto, setEduAberto] = useState(false);
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const [plataformas, setPlataformas] = useState([]);
   const [produtos, setProdutos] = useState([]);
   const [combos, setCombos] = useState([]);
@@ -786,7 +789,8 @@ export default function DeliveryPrecosScreen() {
     // Campos de preço da lista: no app instalado o teclado não cobre o campo e o
     // 1º toque no botão de salvar com o teclado aberto já salva.
     <TelaComTeclado>
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+    <View style={{ flex: 1 }}>
+    <ScrollView ref={rolagem.ref} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props()}>
 
       {/* Tour v5: a caixa cinza "Como o preço delivery é calculado" virou a
           Precí falando. Uma Precí só: sem itens/plataforma o estado vazio já tem. */}
@@ -1058,6 +1062,8 @@ export default function DeliveryPrecosScreen() {
         resultado={comoCalculado?.resultado}
       />
     </ScrollView>
+    <BotoesRolagem rolagem={rolagem} />
+    </View>
     </TelaComTeclado>
   );
 }

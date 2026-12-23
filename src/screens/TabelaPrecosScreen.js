@@ -30,6 +30,7 @@ import { ehIPhone, deveOferecerChrome, deveOferecerSafari, urlAbrirNoChrome } fr
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import PreciDica from '../components/preci/PreciDica';
 import { falaTabelaPrecos } from '../utils/preciGestao';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 function userAgent() {
   try { return (typeof navigator !== 'undefined' && navigator.userAgent) || ''; } catch { return ''; }
@@ -90,6 +91,8 @@ export const ROTULO_COPIADO = 'Copiado';
 export default function TabelaPrecosScreen({ navigation, route }) {
   const pronta = !!route?.params?.pronta;
   const topoSeguro = useTopoSeguro();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const { isMobile } = useResponsiveLayout();
   const celular = ehCelular(isMobile);
   const [produtos, setProdutos] = useState([]);
@@ -229,7 +232,8 @@ export default function TabelaPrecosScreen({ navigation, route }) {
   }
 
   return (
-    <ScrollView style={[styles.tela, { paddingTop: topoSeguro }]} contentContainerStyle={styles.conteudo}>
+    <View style={{ flex: 1 }}>
+    <ScrollView ref={rolagem.ref} style={[styles.tela, { paddingTop: topoSeguro }]} contentContainerStyle={styles.conteudo} {...rolagem.props()}>
       <StatusBarDaTela />
       <View style={styles.coluna}>
         {!pronta && navigation.canGoBack() ? (
@@ -323,6 +327,8 @@ export default function TabelaPrecosScreen({ navigation, route }) {
         </TouchableOpacity>
       </View>
     </ScrollView>
+    <BotoesRolagem rolagem={rolagem} />
+    </View>
   );
 }
 

@@ -35,6 +35,7 @@ import UpgradeModal from '../components/UpgradeModal';
 import PreciDica from '../components/preci/PreciDica';
 import EmptyState from '../components/EmptyState';
 import TecladoNoModal from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Tour v5 (280): a Precí ensinando a Visão geral (antes: "?" + legenda cinza).
 export const VISAO_GERAL_FALA = 'Aqui você vê quanto cobrar em cada app para ganhar o mesmo que no balcão';
@@ -66,6 +67,9 @@ const PLATAFORMA_EXEMPLO = Object.freeze({
 // tem margem e título; aqui não repete nenhum dos dois.
 export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlataformas = null } = {}) {
   const navigation = useNavigation();
+  // Tour v5 (278): setas de rolagem no web. Embutido no Delivery quem rola é a
+  // tela de fora (DeliveryHub já tem as setas), então aqui só na tela própria.
+  const rolagem = useRolagemWeb();
   // Planos: a tabela inteira aparece pra quem está no Grátis (com os próprios
   // produtos). Só a ação — editar/salvar o preço por plataforma — é Pro.
   const { hasFeature } = usePlan();
@@ -336,7 +340,7 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
 
   return (
     <View style={styles.container}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, embutido && styles.contentEmbutido]}>
+      <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={[styles.content, embutido && styles.contentEmbutido]} {...(embutido ? {} : rolagem.props())}>
         {!embutido && (
           <View style={styles.header}>
             <Text style={styles.title}>Visão geral</Text>
@@ -580,6 +584,7 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
         )}
 
       </ScrollView>
+      {!embutido && <BotoesRolagem rolagem={rolagem} />}
 
       <ComoCalculadoModal
         visible={!!modalCalculo}

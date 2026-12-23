@@ -14,6 +14,7 @@ import { safeNum } from '../utils/calculations';
 import { useCampoNumero } from '../components/CampoNumero';
 import { mesmoNumeroCampo, formatarNumeroCampo } from '../utils/campoNumero';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import useCampoVisivelComTeclado from '../hooks/useCampoVisivelComTeclado';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
@@ -154,6 +155,8 @@ export default function DeliveryPlataformasScreen() {
   const isFocused = useIsFocused();
   const scrollRef = useRef(null);
   const rolagemTeclado = useCampoVisivelComTeclado(scrollRef);
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb(scrollRef);
   const [plataformas, setPlataformas] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   // Rodada 5: bloco "Mais ajustes" por plataforma ({ [id]: aberto }); sem escolha, abre se já tem valor.
@@ -342,7 +345,8 @@ export default function DeliveryPlataformasScreen() {
   return (
     <AoFocarCampoContext.Provider value={rolagemTeclado.aoFocar}>
       <TelaComTeclado>
-      <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} onScroll={rolagemTeclado.onScroll} scrollEventThrottle={16}>
+      <View style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props({ onScroll: rolagemTeclado.onScroll, scrollEventThrottle: 16 })}>
         <ProPreviewBanner
           feature="delivery"
           tela="Delivery"
@@ -676,6 +680,8 @@ export default function DeliveryPlataformasScreen() {
           </View>
         </Card>
       </ScrollView>
+      <BotoesRolagem rolagem={rolagem} />
+      </View>
       </TelaComTeclado>
 
       <ConfirmDeleteModal

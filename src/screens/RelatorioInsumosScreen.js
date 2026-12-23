@@ -29,6 +29,7 @@ import EmptyState from '../components/EmptyState';
 import PreciDica from '../components/preci/PreciDica';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { falaIngredientes } from '../utils/preciRelatorios';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 const safe = (v) => {
   const n = Number(v);
@@ -85,6 +86,8 @@ function SectionBlock({ icon, color, title, subtitle, recolhivel = false, childr
 export default function RelatorioInsumosScreen({ embedded = false } = {}) {
   const navigation = useNavigation();
   const { isDesktop } = useResponsiveLayout();
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   // Planos: o relatório é Pro, mas quem está no Grátis VÊ tudo com os próprios
   // dados. Só a ação — corrigir o ingrediente direto daqui — pede assinatura.
   const { hasFeature } = usePlan();
@@ -305,7 +308,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
 
   return (
     <View style={styles.container}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
+      <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={styles.content} {...rolagem.props()}>
         <ProPreviewBanner
           feature="relatorio_insumos"
           tela="Relatório de ingredientes"
@@ -590,6 +593,7 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+      <BotoesRolagem rolagem={rolagem} />
       <UpgradeModal
         visible={!!upgradeModal}
         onClose={() => setUpgradeModal(null)}

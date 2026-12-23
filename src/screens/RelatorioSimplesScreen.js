@@ -23,6 +23,7 @@ import Loader from '../components/Loader';
 import usePersistedState from '../hooks/usePersistedState';
 import { custosDosCombos, combosComoLinhasRelatorio } from '../utils/combosCusto';
 import { openPrintableHTML } from '../utils/openPrintableHTML';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Paleta de cores para chips de categoria — espelha o padrão de ProdutosListScreen
 // para manter coerência visual entre telas que filtram por categoria.
@@ -86,6 +87,8 @@ function SecaoRecolhivel({ titulo, icone, children }) {
 // Sessão 28.40: prop `embedded` — quando true, renderizado dentro do
 // RelatoriosHubScreen (sem header próprio).
 export default function RelatorioSimplesScreen({ navigation, embedded = false }) {
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   // Rodada 5 (H23/H24): abre o MESMO editor de tela cheia da Home (rota
   // ProdutoForm, registrada na pilha do Início e na das ferramentas), empilhado
   // sobre o relatório: voltar/cancelar/salvar retorna ao relatório. Antes ia para
@@ -758,7 +761,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   const veredicto = veredictoDoMes({ resumo: data.resumo, atencao: data.atencao, margemMeta: data.margemMeta });
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <View style={{ flex: 1 }}>
+    <ScrollView ref={rolagem.ref} style={styles.container} contentContainerStyle={styles.content} {...rolagem.props()}>
       {loadError && (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
@@ -1099,6 +1103,8 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       </View>
       <View style={{ height: 40 }} />
     </ScrollView>
+    <BotoesRolagem rolagem={rolagem} />
+    </View>
   );
 }
 

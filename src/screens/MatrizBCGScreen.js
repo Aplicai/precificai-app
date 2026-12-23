@@ -27,6 +27,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { contagem } from '../utils/plural';
 import { isDbErrorResult } from '../database/supabaseDb';
 import { calcLucroVendaConfig } from '../utils/breakeven';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 // Classification config (audit P1-07): nomes afetivos em vez de jargão BCG.
 // Chaves mantidas em português gastronômico para compatibilidade com dados
@@ -118,6 +119,8 @@ function capitalizeFirst(str) {
 }
 
 export default function MatrizBCGScreen({ navigation }) {
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const [produtos, setProdutos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [vendasMap, setVendasMap] = useState({});
@@ -546,10 +549,13 @@ export default function MatrizBCGScreen({ navigation }) {
   return (
     // Auditoria Play 12/2026: no app instalado o teclado cobria os campos de vendas.
     <TelaComTeclado>
+    <View style={{ flex: 1 }}>
     <ScrollView
+      ref={rolagem.ref}
       style={styles.container}
       contentContainerStyle={[styles.content, isDesktop && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}
       keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
+      {...rolagem.props()}
     >
       <ProPreviewBanner
         feature="ranking_bcg"
@@ -963,6 +969,8 @@ export default function MatrizBCGScreen({ navigation }) {
         highlights={upgradeModal?.highlights || []}
       />
     </ScrollView>
+    <BotoesRolagem rolagem={rolagem} />
+    </View>
     </TelaComTeclado>
   );
 }

@@ -18,6 +18,7 @@ import EmptyState from '../components/EmptyState';
 import Loader from '../components/Loader';
 import MetaVsRealidadeChart from '../components/MetaVsRealidadeChart';
 import { resolverMargemMeta, classificarMargem, isMargemBaixa } from '../utils/margemMeta';
+import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 const TABS = [
   { key: 'ese', label: 'Simulador de impacto', icon: 'trending-up' },
@@ -46,6 +47,8 @@ function normalizeStr(str) {
 export default function SimuladorScreen({ navigation }) {
   const { isDesktop } = useResponsiveLayout();
   const isWeb = Platform.OS === 'web';
+  // Tour v5 (278): setas de rolagem no web (nem todo mundo tem mouse com bolinha).
+  const rolagem = useRolagemWeb();
   const [activeTab, setActiveTab] = useState('ese');
   const [loading, setLoading] = useState(true);
 
@@ -667,10 +670,11 @@ export default function SimuladorScreen({ navigation }) {
       </View>
 
       <TelaComTeclado>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+      <ScrollView ref={rolagem.ref} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props()}>
         {activeTab === 'ese' ? renderEseTab() : renderMetaTab()}
       </ScrollView>
       </TelaComTeclado>
+      <BotoesRolagem rolagem={rolagem} />
       <ConfirmDeleteModal
         visible={!!abrirPrejuizo}
         reacao="prejuizo"
