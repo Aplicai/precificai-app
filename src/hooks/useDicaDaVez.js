@@ -7,12 +7,30 @@ import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DICAS } from '../data/preciDicas';
-import { indiceDaVez, PREFIXO_CONTADOR } from '../utils/dicaSemRepetir';
+import { indiceDaVez, dicasPossiveis, PREFIXO_CONTADOR } from '../utils/dicaSemRepetir';
+import { getDatabase } from '../database/database';
+import { isErrorResult } from '../database/dbResult';
 
 const memoria = new Map();
 
+// Tour v6 (330): o que a conta já tem, para pular dica de recurso que ela
+// ainda não usa (item com `requer`). Lido ao focar; falhou = não sabe (mantém).
+let contextoCache = null;
+async function lerContexto() {
+  try {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync('SELECT id FROM produtos LIMIT 1');
+    if (isErrorResult(rows) || !Array.isArray(rows)) return contextoCache;
+    contextoCache = { produtos: rows.length > 0 };
+  } catch { /* sem leitura: fica o que já se sabia */ }
+  return contextoCache;
+}
+
 export default function useDicaDaVez(tela) {
-  const lista = DICAS[tela] || [];
+  const [contexto, setContexto] = useState(contextoCache);
+  const todas = DICAS[tela] || [];
+  const lista = dicasPossiveis(todas, contexto);
+  const precisaContexto = todas.some((it) => it && it.requer);
   const focada = useIsFocused();
   const [contador, setContador] = useState(memoria.has(tela) ? memoria.get(tela) : null);
   const ultimaFoco = useRef(false);
@@ -33,6 +51,13 @@ export default function useDicaDaVez(tela) {
     })();
     return () => { vivo = false; };
   }, [focada, tela]);
+
+  useEffect(() => {
+    if (!focada || !precisaContexto) return undefined;
+    let vivo = true;
+    lerContexto().then((c) => { if (vivo && c) setContexto(c); });
+    return () => { vivo = false; };
+  }, [focada, precisaContexto]);
 
   if (contador == null || !lista.length) return null;
   const i = indiceDaVez(lista.length, contador, tela);

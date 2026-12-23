@@ -37,12 +37,17 @@ test('Android: foco sem instância com setSelection não quebra', () => {
 
 // ── 2. "Ou arredondado" abaixo do sugerido (print 060) ──────────────────────
 test('preço arredondado nunca fica abaixo do sugerido', () => {
-  assert.equal(precoArredondado(1.34), 1.49);
+  // Tour v6 (211): o final mais perto acima, não um salto de 40 centavos.
+  assert.equal(precoArredondado(1.34), 1.39);
+  assert.equal(precoArredondado(1.5), 1.5);
+  assert.equal(precoArredondado(1.51), 1.59);
   assert.equal(precoArredondado(12.85), 12.9);
   assert.equal(precoArredondado(12.95), 12.99);
   assert.equal(precoArredondado(13.05), 13.49);
   assert.equal(precoArredondado(1.99), 1.99);
-  assert.equal(precoArredondado(0.62), 0.9);
+  assert.equal(precoArredondado(0.62), 0.69);
+  assert.equal(precoArredondado(9.95), 9.99);
+  assert.equal(precoArredondado(10.01), 10.49);
   for (let c = 0.05; c < 60; c += 0.37) {
     const r = precoArredondado(c);
     assert.ok(r >= c - 1e-9, `${c} → ${r}`);

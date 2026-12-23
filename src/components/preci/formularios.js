@@ -102,6 +102,22 @@ export const FALA_NOTA_ERRO = {
   limite: 'Você chegou ao limite de notas de hoje e amanhã libera de novo.',
 };
 
+/**
+ * Importar cardápio (tour v6, 131): igual à nota. Câmera negada, PDF grande ou
+ * arquivo ruim é com a Precí ('ops'); sem erro, a explicação de sempre.
+ */
+export const FALA_CARDAPIO_ERRO = {
+  permissao: 'Preciso da câmera para ler o cardápio, libere nas configurações ou escolha da galeria.',
+  pdf_grande: 'Esse PDF passou de 4 MB, mande uma foto do cardápio ou um PDF menor.',
+  arquivo: 'Não consegui abrir esse arquivo, tente uma foto mais nítida ou o PDF do cardápio.',
+};
+
+export function falaImportarCardapio(codigoErro) {
+  const t = codigoErro ? FALA_CARDAPIO_ERRO[codigoErro] : null;
+  if (t) return { texto: t, reacao: 'erroCamera', erroComPreci: true };
+  return { texto: 'Mande foto, print ou o PDF do cardápio que eu leio os produtos e você confere antes de salvar.', reacao: 'anota', erroComPreci: false };
+}
+
 export function falaImportarNota(codigoErro) {
   const t = codigoErro ? FALA_NOTA_ERRO[codigoErro] : null;
   if (t) return { texto: t, reacao: 'ops', erroComPreci: true };

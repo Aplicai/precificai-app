@@ -28,6 +28,7 @@ import { fala } from '../../data/preciFalas';
 import TrilhaMapa from './TrilhaMapa';
 import TrilhaFaixa from './TrilhaFaixa';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import { SomeComJanela } from '../preci/usePreciVisivel';
 import PreciReacao from '../preci/PreciReacao';
 import PreciBalao from '../preci/PreciBalao';
 import { PRECI_DESKTOP } from '../../utils/layoutDesktop';
@@ -99,7 +100,11 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     ultimoVisto = { u: uid, trilha: nova };
     if (mud.concluiu) {
       animSeq.current += 1;
-      setAnim({ seq: animSeq.current, concluiu: mud.concluiu, fechouEtapa: mud.fechouEtapa });
+      // Tour v6 (263): guarda QUAL etapa fechou — a comemoração pode aparecer
+      // só na volta à Home (a trilha relê por trás quando algo é gravado) e o
+      // texto genérico parecia vir da última tela visitada.
+      const etapaFechada = mud.fechouEtapa ? (nova.etapas || []).find((e) => (e.paradas || []).some((x) => x.key === mud.concluiu)) : null;
+      setAnim({ seq: animSeq.current, concluiu: mud.concluiu, fechouEtapa: mud.fechouEtapa, etapa: etapaFechada ? { n: etapaFechada.n, titulo: etapaFechada.titulo } : null });
     }
     trilhaRef.current = nova;
     setTrilha(nova);
@@ -131,6 +136,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   useFocusEffect(useCallback(() => {
     carregar();
     setVisita((v) => v + 1);
+    // Tour v6 (263): a comemoração vale uma visita. Antes ficava até a próxima
+    // parada concluída e voltava a cada ida à Home.
+    return () => setAnim(null);
   }, [carregar]));
 
   // Mudanças gravadas com a Home na tela (ou logo antes de voltar).
@@ -213,9 +221,11 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
       preciGrande = <PreciReacao reacao={dicaEmDia} tamanho={T} fundoEscuro={!!cores.escuro} espelhar />;
     } else {
       preciGrande = (
-        <PreciSegura>
-          <PreciSvg tamanho={T} pose={noFechamento ? 'falando' : pose} gatilho={noFechamento ? visita : gatilho} fundoEscuro={!!cores.escuro} style={s.espelho} />
-        </PreciSegura>
+        <SomeComJanela>
+          <PreciSegura>
+            <PreciSvg tamanho={T} pose={noFechamento ? 'falando' : pose} gatilho={noFechamento ? visita : gatilho} fundoEscuro={!!cores.escuro} style={s.espelho} />
+          </PreciSegura>
+        </SomeComJanela>
       );
     }
   }
@@ -265,7 +275,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
         <TrilhaCartao
           parada={paradaAtual}
           fala={fala(`trilha.${paradaAtual.key}`, SEMENTE)}
-          comemora={anim?.fechouEtapa ? fala('trilha.etapa', SEMENTE) : null}
+          comemora={anim?.fechouEtapa ? (anim.etapa ? `Isso aí, etapa ${anim.etapa.n} pronta: ${String(anim.etapa.titulo || '').toLowerCase()}!` : fala('trilha.etapa', SEMENTE)) : null}
           posicao={posicao ? posicao.texto : null}
           // Balão apontando para a Precí de pé no fim da faixa (no computador
           // ela está ao lado, não na faixa: sem rabo).
@@ -273,6 +283,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           cores={cores}
           onAcao={() => abrir(paradaAtual.acao)}
           onPular={paradaAtual.podePular ? () => pularParada(paradaAtual.key) : null}
+          dica={!aberta && !anim?.fechouEtapa && dica ? dica.texto : null}
         />
       ) : null}
       {modo !== 'em_dia' ? (

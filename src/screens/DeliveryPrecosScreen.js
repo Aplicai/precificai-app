@@ -11,6 +11,7 @@ import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import InviabilidadeModal from '../components/InviabilidadeModal';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { corDaCategoria, COR_SEM_CATEGORIA, COR_COMBOS } from '../utils/corCategoria';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR } from '../utils/calculations';
 // Sprint 2 S3 — fórmula canônica única em src/utils/deliveryPricing.js
 import { calcLucroDeliveryLiquido, calcTaxaMaximaPlataforma, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcPrecoMesmoLucroDoBalcao, isItemComboDelivery } from '../utils/deliveryPricing';
@@ -507,9 +508,9 @@ export default function DeliveryPrecosScreen() {
   // Build a color map for categories (stable by index)
   const catColorMap = useMemo(() => {
     const map = {};
-    categorias.forEach((c, i) => { map[c.id] = getCategoryColor(i); });
-    map['__sem_categoria__'] = colors.disabled;
-    map['__combos__'] = colors.purple;
+    categorias.forEach((c) => { map[c.id] = corDaCategoria(c.nome); });
+    map['__sem_categoria__'] = COR_SEM_CATEGORIA;
+    map['__combos__'] = COR_COMBOS;
     return map;
   }, [categorias]);
 
@@ -686,7 +687,7 @@ export default function DeliveryPrecosScreen() {
               </View>
             </TouchableOpacity>
             <View style={styles.priceStackRow}>
-              <Text style={styles.priceStackLabel}>Preço Delivery:</Text>
+              <Text style={styles.priceStackLabel}>Preço no delivery:</Text>
               <View style={{ flex: 1, marginLeft: 12, maxWidth: 160 }}>
                 {campoPrecoDelivery}
               </View>
@@ -854,7 +855,7 @@ export default function DeliveryPrecosScreen() {
       )}
 
       <Card
-        title="Precificação Delivery"
+        title="Precificação do delivery"
       >
         {!hasItems ? (
           <EmptyState

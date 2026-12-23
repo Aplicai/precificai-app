@@ -110,6 +110,14 @@ export function dicaDaTela(tela, resumo = {}) {
       return dica(tela);
     }
     case 'produtos': {
+      // Tour v6 (146/218): prejuízo (margem < 0) é mais grave que "preço baixo".
+      if (n(r.prejuizo) > 0) {
+        return {
+          chave: 'lembrete.produtos_prejuizo',
+          valores: { qtd: qtdDe(r.prejuizo, 'produto', 'produtos') },
+          acao: r.podeFiltrar ? 'filtro_abaixo' : null,
+        };
+      }
       if (n(r.abaixo) > 0) {
         return {
           chave: 'lembrete.produtos_abaixo',

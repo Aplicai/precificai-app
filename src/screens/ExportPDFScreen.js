@@ -888,7 +888,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
             <span class="resumo-value">${fmtCur(cmv)}</span>
           </div>
           <div class="resumo-item">
-            <span class="resumo-label">Preço Sugerido</span>
+            <span class="resumo-label">Preço sugerido</span>
             <span class="resumo-value">${fmtCur(precoSugerido)}</span>
           </div>
           <div class="resumo-item">
@@ -910,7 +910,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
           </thead>
           <tbody>
             ${ingRows}
-            <tr class="total-row"><td colspan="3"><strong>Total Ingredientes</strong></td><td style="text-align:right"><strong>${fmtCur(custoIng)}</strong></td></tr>
+            <tr class="total-row"><td colspan="3"><strong>Total de ingredientes</strong></td><td style="text-align:right"><strong>${fmtCur(custoIng)}</strong></td></tr>
           </tbody>
         </table>
         ` : ''}
@@ -924,7 +924,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
           </thead>
           <tbody>
             ${prepRows}
-            <tr class="total-row"><td colspan="3"><strong>Total Receitas base</strong></td><td style="text-align:right"><strong>${fmtCur(custoPrep)}</strong></td></tr>
+            <tr class="total-row"><td colspan="3"><strong>Total de receitas base</strong></td><td style="text-align:right"><strong>${fmtCur(custoPrep)}</strong></td></tr>
           </tbody>
         </table>
         ` : ''}
@@ -938,7 +938,7 @@ function buildHTML(fichas, perfil, config, incluirAdicionais = true) {
           </thead>
           <tbody>
             ${embRows}
-            <tr class="total-row"><td colspan="2"><strong>Total Embalagens</strong></td><td style="text-align:right"><strong>${fmtCur(custoEmb)}</strong></td></tr>
+            <tr class="total-row"><td colspan="2"><strong>Total de embalagens</strong></td><td style="text-align:right"><strong>${fmtCur(custoEmb)}</strong></td></tr>
           </tbody>
         </table>
         ` : ''}
@@ -1316,7 +1316,7 @@ function buildPreparosHTML(fichas, perfil, incluirAdicionais = true) {
         <div class="section-title">Resumo de Custos</div>
         <div class="resumo-grid" style="grid-template-columns: repeat(3, 1fr);">
           <div class="resumo-item">
-            <span class="resumo-label">Custo Total</span>
+            <span class="resumo-label">Custo total</span>
             <span class="resumo-value">${fmtCur(custoTotalExib)}</span>
           </div>
           <div class="resumo-item">

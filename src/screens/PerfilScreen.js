@@ -282,6 +282,7 @@ function PerfilNormal({ navigation, route }) {
     telefone: '',
   });
   const [saveStatus, setSaveStatus] = useState(null);
+  const [focoNome, setFocoNome] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [loaded, setLoaded] = useState(false);
   // Setup (31/10/2026): chip "Outro" aberto mostra o campo de texto livre.
@@ -702,6 +703,10 @@ function PerfilNormal({ navigation, route }) {
             style={styles.input}
             value={perfil.nome_negocio}
             onChangeText={(v) => updateField('nome_negocio', v)}
+            // Tour v6 (264): no Android mostrava o fim do nome longo; fora do foco, cursor no início.
+            selection={!focoNome && Platform.OS === 'android' ? { start: 0, end: 0 } : undefined}
+            onFocus={() => setFocoNome(true)}
+            onBlur={() => setFocoNome(false)}
             placeholder="Ex.: Doces da Maria"
             placeholderTextColor={colors.placeholder}
             accessibilityLabel="Nome do negócio"

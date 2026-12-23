@@ -299,7 +299,7 @@ export default function LoginScreen({ navigation }) {
             </View>
           </TouchableOpacity>}
 
-          <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} style={styles.forgotBtn}>
+          <TouchableOpacity onPress={() => { setError(''); navigation.navigate('ForgotPassword'); }} style={styles.forgotBtn}>
             <Text style={styles.forgotText}>Esqueci a senha</Text>
           </TouchableOpacity>
 

@@ -172,7 +172,7 @@ export async function suggestPrice(input) {
   // Arredondamento — teto no centavo (o mesmo sugerido da ficha e da Entrada)
   precoSugerido = arredondarPrecoSugerido(precoSugerido);
 
-  // Preço arredondado — próximo ,49/,90/,99 acima (nunca abaixo do sugerido)
+  // Preço arredondado: o final mais perto, igual ou acima (nunca abaixo do sugerido)
   const precoPsicologico = precoArredondado(precoSugerido);
 
   // Faixa recomendada — ±10% do sugerido
@@ -267,18 +267,23 @@ function formatBRL(n) {
 }
 
 /**
- * Preço "arredondado" (psicológico): o próximo final ,49 / ,90 / ,99 IGUAL OU
- * ACIMA do sugerido. Tour v5b (print 060): antes ia ao mais próximo, inclusive
- * para baixo (sugerido R$ 1,34 → "R$ 0,99", 26% abaixo, sem pagar as contas).
- * Ex.: 1,34 → 1,49 ; 12,85 → 12,90 ; 13,05 → 13,49 ; 1,99 → 1,99.
+ * Preço "arredondado" (psicológico): o final mais PERTO, igual ou acima do
+ * sugerido (nunca abaixo: tour v5b, print 060).
+ * Finais: ,49 / ,50 / ,90 / ,99; abaixo de R$ 10, também qualquer ,X9
+ * (tour v6, print 211: sugerido R$ 1,50 virava "R$ 1,90", 27% a mais).
+ * Ex.: 1,34 → 1,39 ; 1,50 → 1,50 ; 1,51 → 1,59 ; 12,85 → 12,90 ;
+ *      13,05 → 13,49 ; 1,99 → 1,99.
  */
+const FINAIS_ARREDONDADO = [49, 50, 90, 99];
+const FINAIS_ATE_10 = [9, 19, 29, 39, 49, 50, 59, 69, 79, 89, 90, 99];
 export function precoArredondado(preco) {
   const p = Number(preco);
   if (!(p > 0)) return 0;
   const centavos = Math.round(p * 100);
   const inteiro = Math.floor(centavos / 100);
   for (const base of [inteiro, inteiro + 1]) {
-    for (const fim of [49, 90, 99]) {
+    const finais = base < 10 ? FINAIS_ATE_10 : FINAIS_ARREDONDADO;
+    for (const fim of finais) {
       const c = base * 100 + fim;
       if (c >= centavos) return c / 100;
     }

@@ -501,6 +501,9 @@ export default function ProdutosListScreen({ navigation, route }) {
     result.forEach(p => {
       const catId = p.categoria_id || 'null';
       if (grouped[catId]) {
+        // Tour v6 (226): a prévia e o CSV liam categoria_nome, que o SELECT *
+        // de produtos não traz — saía "Sem categoria" para quem está em BOLOS.
+        if (catId !== 'null' && !p.categoria_nome) p.categoria_nome = grouped[catId].nome;
         grouped[catId].data.push(p);
       } else {
         grouped['null'].data.push(p);
@@ -1075,6 +1078,8 @@ export default function ProdutosListScreen({ navigation, route }) {
   const resumoPreci = {
     abaixo: todosProdutos.filter((x) => !x.semReceita && x.precoVenda > 0 && getMargemClass(x.margemParaMeta ?? x.margem, config.margemMeta) === 'abaixo').length,
     semPreco: todosProdutos.filter((x) => !x.semReceita && !(x.precoVenda > 0)).length,
+    // Tour v6 (218): mesma régua do "Prejuízo de R$ X por venda" da linha.
+    prejuizo: todosProdutos.filter((x) => !x.semReceita && x.precoVenda > 0 && x.margem !== -1 && Number(x.lucro) < 0).length,
     podeFiltrar: config.margemMeta != null,
   };
   const faixaPreci = (
@@ -1369,8 +1374,19 @@ export default function ProdutosListScreen({ navigation, route }) {
       </View>
 
 
+      {/* Tour v6 (323): sem conexão com a lista guardada, a Precí explica no
+          lugar da faixa vermelha (a faixa de dicas some offline: uma Precí só). */}
+      {loadError && mostrandoCache ? (
+        <View style={styles.preciOffline}>
+          <PreciDica
+            reacao="espera"
+            texto="Fiquei sem internet, então mostro a última lista que carregou até ela voltar."
+            botao={{ texto: 'Tentar de novo', onPress: () => loadData() }}
+          />
+        </View>
+      ) : null}
       {/* Banner de erro de carregamento (P1) */}
-      {loadError && (
+      {loadError && !mostrandoCache && (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>
@@ -1738,6 +1754,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
 
   // Banner de erro de carregamento (P1)
+  preciOffline: { marginHorizontal: spacing.md, marginTop: spacing.sm },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',

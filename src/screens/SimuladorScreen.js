@@ -395,7 +395,9 @@ export default function SimuladorScreen({ navigation }) {
             ajuste: pctNum,
             resultados: listaVisivel,
             emRisco: listaVisivel.filter(r => isMargemBaixa(r.margemNovaMeta, margemMeta)).length,
-            noPrejuizo: listaVisivel.filter(r => r.margemNova < 0).length,
+            // Tour v6 (215): "passa a dar prejuízo" só para quem dava lucro antes.
+            noPrejuizo: listaVisivel.filter(r => r.margemNova < 0 && !(r.margemAtual < 0)).length,
+            jaNoPrejuizo: listaVisivel.filter(r => r.margemNova < 0 && r.margemAtual < 0).length,
           });
           return (
           <View style={styles.resultadosCard}>

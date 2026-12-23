@@ -15,6 +15,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciReacao from '../components/preci/PreciReacao';
 import SaveStatus from '../components/SaveStatus';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
+import { corDaCategoria } from '../utils/corCategoria';
 import InfoTooltip from '../components/InfoTooltip';
 import PreciDica from '../components/preci/PreciDica';
 import { falaFormIngrediente } from '../components/preci/formularios';
@@ -74,13 +75,6 @@ import { pedirAvisoMargem } from '../components/AvisoMargemHost';
 import { isDbErrorResult } from '../database/supabaseDb';
 import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-];
-function getCategoryColor(index) {
-  return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
 
 export default function MateriaPrimaFormScreen({ route, navigation }) {
   const editId = route.params?.id;
@@ -1605,7 +1599,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                   rightLabel={
                     <InfoTooltip
                       title="Quanto sobra depois de limpar"
-                      text="É o peso ou volume APROVEITÁVEL, depois de tirar casca, osso, semente, talo ou qualquer parte que vai pro lixo. O app divide o que você pagou por essa quantidade — é o fator de correção."
+                      text="É o peso ou volume que você aproveita depois de tirar casca, osso, semente, talo ou o que vai pro lixo, e o app divide o que você pagou por essa quantidade."
                       examples={[
                         '1 kg de maracujá rende 350 g de polpa',
                         '500 g de camarão limpo = 350 g',
@@ -1683,7 +1677,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <TouchableOpacity style={styles.pickerSelector} onPress={() => { setCatPickerVisible(true); setNovaCatMode(false); }}>
             {form.categoria_id && (() => {
                 const idx = categorias.findIndex(x => x.id === form.categoria_id);
-                return idx >= 0 ? <View style={[styles.catDot, { backgroundColor: getCategoryColor(idx) }]} /> : null;
+                return idx >= 0 ? <View style={[styles.catDot, { backgroundColor: corDaCategoria(categorias[idx].nome) }]} /> : null;
               })()}
             <Text style={[styles.pickerText, !form.categoria_id && styles.pickerPlaceholder, form.categoria_id && { flex: 1 }]} numberOfLines={1}>
               {form.categoria_id
@@ -1840,7 +1834,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             onPress={salvarNovo}
             disabled={saving}
             accessibilityRole="button"
-            accessibilityLabel="Salvar Ingrediente"
+            accessibilityLabel="Salvar ingrediente"
             accessibilityState={{ disabled: saving, busy: saving }}
           >
             <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar ingrediente'}</Text>
@@ -1870,7 +1864,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                         setCatPickerVisible(false);
                       }}
                     >
-                      <View style={[styles.catDot, { backgroundColor: getCategoryColor(idx) }]} />
+                      <View style={[styles.catDot, { backgroundColor: corDaCategoria(c.nome) }]} />
                       <Text style={[styles.catOptionText, { flex: 1 }, form.categoria_id === c.id && styles.catOptionTextAtivo]}>{c.nome}</Text>
                       {form.categoria_id === c.id && <Icon name="check" size={16} color={colors.primary} />}
                     </TouchableOpacity>
@@ -1893,7 +1887,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
               </>
             ) : (
               <>
-                <Text style={styles.modalTitle}>Nova Categoria</Text>
+                <Text style={styles.modalTitle}>Nova categoria</Text>
 
                 <Text style={styles.modalLabel}>Nome</Text>
                 <TextInput
@@ -2063,17 +2057,20 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
             <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
-            <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
+            <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
+            {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>
-              Preencha todos os campos obrigatórios antes de sair. Deseja excluir este ingrediente ou continuar editando?
+              {editId
+                ? 'Preencha todos os campos obrigatórios antes de sair. Deseja excluir este ingrediente ou continuar editando?'
+                : 'Faltam dados para salvar o ingrediente. Quer continuar preenchendo ou descartar o que digitou?'}
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
               <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
-              <Text style={styles.incompleteBtnDeleteText}>Excluir ingrediente</Text>
+              <Icon name={editId ? 'trash-2' : 'x'} size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>{editId ? 'Excluir ingrediente' : 'Descartar'}</Text>
             </TouchableOpacity>
           </View>
         </View>

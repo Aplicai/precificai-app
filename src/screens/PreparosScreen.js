@@ -9,6 +9,7 @@ import FAB from '../components/FAB';
 import SearchBar from '../components/SearchBar';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
+import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcCustoListaPreparo, formatCustoListaPreparo, calcCustoTotalPreparo, reajusteCustoPreparo, formatRendimentoPreparo } from '../utils/calculations';
 import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { subscribeDataChanged } from '../utils/dataSync';
@@ -42,16 +43,7 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import TecladoNoModal from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
-// Cores para categorias
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
-function getCategoryColor(index) {
-  return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
 
 // Cor da badge de unidade
 function getUnidadeInfo(unidade) {
@@ -419,8 +411,8 @@ export default function PreparosScreen({ navigation }) {
 
     // Monta mapa de cores fixo por ID
     const colorMap = {};
-    cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
-    colorMap['null'] = colors.disabled;
+    cats.forEach((c) => { colorMap[c.id] = corDaCategoria(c.nome); });
+    colorMap['null'] = COR_SEM_CATEGORIA;
     setCatColorMap(colorMap);
 
     // 1º: a lista com o custo gravado (sem esperar o recálculo).
@@ -863,7 +855,7 @@ export default function PreparosScreen({ navigation }) {
     >
       {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
         const isActive = filtroCategoria === item.id;
-        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        const chipColor = item.id === null ? colors.primary : corDaCategoria(item.nome);
         return (
           <TouchableOpacity
             key={String(item.id)}
@@ -1256,7 +1248,7 @@ export default function PreparosScreen({ navigation }) {
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
               <Icon name="folder-plus" size={18} color={colors.primary} />
-              <Text style={styles.modalTitle}>Nova Categoria</Text>
+              <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
             {/* Tour v5 (151): a Precí explica para que serve. */}
             <PreciDica naJanela texto="Categoria deixa a lista arrumadinha, tipo massas, recheios e caldas." reacao="lista" style={{ marginBottom: spacing.sm }} />

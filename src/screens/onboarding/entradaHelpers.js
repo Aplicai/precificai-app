@@ -13,6 +13,7 @@ import { SALARIO_MINIMO_VIGENTE } from '../../config/financeiro';
 import { calcLucroPorVenda } from '../../utils/breakeven';
 import { parseMoneyBR } from '../../utils/calculations';
 import { normTexto } from '../../utils/montarReceita';
+import { combinarPerdas, taxaEfetiva } from '../../utils/onboardingV2';
 
 /**
  * As 3 partes da entrada (rodada de UX de 17/12/2026; antes eram 5 fases).
@@ -1411,4 +1412,45 @@ export function rotasAoSairDaEntrada({ extra = [], aba = 'Início', abrirTrilha 
     params: { initialTab: 'Início', abrirTrilha: true },
     state: { routes: [{ name: 'Início', state: { routes: [{ name: 'HomeMain', params: { abrirTrilha: true } }] } }] },
   }];
+}
+
+/**
+ * Tour v6 (079): o cartão do preço no topo só mudava depois do "Continuar" —
+ * nas telas de perdas e de pagamento/maquininha a escolha ainda fica em
+ * `edit`. Devolve o estado com essa escolha aplicada (só para mostrar; nada
+ * é gravado). Fora desses passos, ou sem escolha, devolve o próprio estado.
+ */
+export function estadoComPrevia(passo, estado, edit) {
+  if (!edit || !estado) return estado;
+  if (passo === 'perdas') {
+    const temProd = edit.prod !== undefined && edit.prod !== null;
+    const temDep = edit.dep !== undefined && edit.dep !== null;
+    if (!temProd && !temDep) return estado;
+    const prod = temProd ? Number(edit.prod) || 0 : 0;
+    const dep = temDep ? Number(edit.dep) || 0 : 0;
+    return { ...estado, perdasProducao: prod, perdasDepois: dep, perdas: combinarPerdas(prod, dep) };
+  }
+  if ((passo === 'pagamento' || passo === 'maquininha') && edit.pag) {
+    const p = pagamentoParaGravar(edit.pag);
+    return { ...estado, pagamento: p, taxaCartao: taxaEfetiva(p) };
+  }
+  return estado;
+}
+
+/**
+ * Tour v6 (088): nota do "Quanto cada resposta somou" (Ver a conta). O lucro
+ * de cima (parte do preço que é lucro, ex.: R$ 5,52) e o "+R$ 7,86" de baixo
+ * (quanto o preço subiu ao responder o lucro) são números diferentes e os dois
+ * certos: ao subir o preço, as taxas, o imposto, as perdas e a parte do
+ * salário e das contas sobem junto. A nota agora diz isso com os números.
+ */
+const NOTA_SOMOU = 'Esses são os valores que apareceram no topo de cada resposta: se você voltou e mudou uma, vale o último, e respostas do mesmo assunto (como cartão e maquininha) aparecem somadas. Eles são diferentes das partes de cima porque o salário e as contas são um pedaço de cada venda: quando o preço sobe, a parte deles sobe junto.';
+export function notaDoQuantoSomou(camadas, somou) {
+  const lucroCamada = (Array.isArray(camadas) ? camadas : []).find((c) => c && c.chave === 'lucro');
+  const lucroSomou = (Array.isArray(somou) ? somou : []).find((l) => l && l.chave === 'lucro');
+  const a = Math.round((Number(lucroCamada?.valor) || 0) * 100);
+  const b = Math.round((Number(lucroSomou?.valor) || 0) * 100);
+  if (!(a > 0) || !(b > 0) || a === b) return NOTA_SOMOU;
+  const fmt = (c) => `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
+  return `${NOTA_SOMOU} Por isso o lucro somou ${fmt(b)} no preço, mas o lucro que fica para o negócio é ${fmt(a)}: o resto paga as taxas, o imposto e as perdas, que crescem junto com o preço.`;
 }

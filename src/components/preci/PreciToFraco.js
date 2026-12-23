@@ -12,6 +12,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import PreciSvg, { PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
+import { SomeComJanela } from './usePreciVisivel';
 import { falaCom, nomeCurto, TITULO_FRACO } from '../../data/preciFalas';
 
 /**
@@ -27,10 +28,12 @@ export default function PreciToFraco({ produto, onAcertar, onFechar, style }) {
   if (!texto) return null;
   return (
     <View style={[s.linha, style]}>
-      <PreciSegura>
-        {/* Espelhada: olha para o balão. */}
-        <PreciSvg tamanho={64} pose="fraco" gatilho={produto.id} style={s.espelho} />
-      </PreciSegura>
+      <SomeComJanela>
+        <PreciSegura>
+          {/* Espelhada: olha para o balão. */}
+          <PreciSvg tamanho={64} pose="fraco" gatilho={produto.id} style={s.espelho} />
+        </PreciSegura>
+      </SomeComJanela>
       <PreciBalao
         titulo={TITULO_FRACO}
         tom="alerta"

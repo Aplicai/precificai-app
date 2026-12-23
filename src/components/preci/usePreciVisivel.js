@@ -10,7 +10,7 @@
  * Funciona fora de um navegador (Login, testes): sem navegação = em foco.
  */
 import React, { createContext, useContext, useEffect, useLayoutEffect, useReducer, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { abrirJanela, fecharJanela, ouvirPalco, preciVisivel } from './palco';
 
@@ -62,3 +62,13 @@ export default function usePreciVisivel(modoPedido = 'pagina') {
 
 /** Estilo de quem está escondida: guarda o lugar (sem pulo de layout) e some. */
 export const ESCONDIDA = { opacity: 0 };
+
+/**
+ * Embrulho para Precí desenhada direto (PreciSvg da trilha, fechamento): some,
+ * guardando o lugar, enquanto houver janela com Precí por cima (tour v6: Home
+ * com a folha de pendências aberta). Decorativo: não recebe toque.
+ */
+export function SomeComJanela({ children, style }) {
+  const aparece = usePreciVisivel('pagina');
+  return React.createElement(View, { style: [style, !aparece && ESCONDIDA], pointerEvents: 'none' }, children);
+}

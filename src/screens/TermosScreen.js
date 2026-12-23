@@ -13,6 +13,7 @@ import { colors, spacing, fonts, fontFamily, layout } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import ResumoLegal from '../components/ResumoLegal';
+import PreciDica from '../components/preci/PreciDica';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { RESUMO_TERMOS, VERSAO_TERMOS, abrirTermosCompletos } from '../config/textosLegais';
 
@@ -32,6 +33,8 @@ export default function TermosScreen() {
           <Text style={styles.subtitle}>{VERSAO_TERMOS}</Text>
         </View>
       </View>
+      {/* Tour v6 (307): a Precí resume antes da lista. */}
+      <PreciDica reacao="estudiosa" texto="Separei aqui o principal dos termos em poucas linhas, e a versão completa fica no botão." style={{ marginBottom: spacing.sm }} />
 
       <ResumoLegal
         itens={RESUMO_TERMOS}

@@ -1017,17 +1017,20 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
             <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
-            <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
+            <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
+            {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>
-              Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta embalagem ou continuar editando?
+              {editId
+                ? 'Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta embalagem ou continuar editando?'
+                : 'Faltam dados para salvar a embalagem. Quer continuar preenchendo ou descartar o que digitou?'}
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
               <Icon name="edit-2" size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
-              <Text style={styles.incompleteBtnDeleteText}>Excluir embalagem</Text>
+              <Icon name={editId ? 'trash-2' : 'x'} size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>{editId ? 'Excluir embalagem' : 'Descartar'}</Text>
             </TouchableOpacity>
           </View>
         </View>

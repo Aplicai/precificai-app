@@ -12,6 +12,7 @@ import FABMenu from '../components/FABMenu';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
+import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, getTipoUnidade, normalizeSearch, calcPrecoBase } from '../utils/calculations';
 import { subscribeDataChanged, aplicarLinhasRecentes } from '../utils/dataSync';
 
@@ -67,16 +68,7 @@ import { t } from '../i18n/pt-BR';
 import TecladoNoModal from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
-// Cores para categorias
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
-function getCategoryColor(index) {
-  return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
 
 // Cor da badge de unidade
 function getUnidadeInfo(unidade) {
@@ -339,8 +331,8 @@ export default function MateriasPrimasScreen({ navigation }) {
 
       // Monta mapa de cores fixo por ID
       const colorMap = {};
-      cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
-      colorMap['null'] = colors.disabled;
+      cats.forEach((c) => { colorMap[c.id] = corDaCategoria(c.nome); });
+      colorMap['null'] = COR_SEM_CATEGORIA;
       setCatColorMap(colorMap);
 
       let materias = rowsOrThrow(materiasRaw);
@@ -652,7 +644,17 @@ export default function MateriasPrimasScreen({ navigation }) {
   async function adicionarCategoria() {
     if (!novaCategoria.trim()) return Alert.alert(t.alertAttention, t.validation.requiredCategoryName);
     const db = await getDatabase();
-    await db.runAsync('INSERT INTO categorias_insumos (nome, icone) VALUES (?, ?)', [novaCategoria.trim(), novoIcone]);
+    const nomeCat = novaCategoria.trim();
+    const r = await db.runAsync('INSERT INTO categorias_insumos (nome, icone) VALUES (?, ?)', [nomeCat, novoIcone]);
+    // Tour v6 (180): a categoria nova entra no filtro na hora — com a internet
+    // lenta, a releitura demorava e, com outro filtro ligado, ela parecia não
+    // ter sido criada (só aparecia depois de tocar em "Todos").
+    const novoId = r && r.lastInsertRowId;
+    if (novoId != null) {
+      setCategorias((prev) => (prev.some((c) => c.id === novoId) ? prev
+        : [...prev, { id: novoId, nome: nomeCat, icone: novoIcone }]
+          .sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'))));
+    }
     setNovaCategoria('');
     setNovoIcone('tag');
     setModalVisible(false);
@@ -732,7 +734,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     >
       {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
         const isActive = filtroCategoria === item.id;
-        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        const chipColor = item.id === null ? colors.primary : corDaCategoria(item.nome);
         return (
           <TouchableOpacity
             key={String(item.id)}
@@ -898,7 +900,8 @@ export default function MateriasPrimasScreen({ navigation }) {
             <SearchBar style={{ marginRight: spacing.xs }} value={busca} onChangeText={setBusca} placeholder="Buscar" accessibilityLabel="Buscar ingrediente" />
           </View>
           {botaoFiltrar}
-          {botaoImportarNota}
+          {/* Tour v6 (327): lista vazia já mostra "Ou importe uma nota fiscal". */}
+          {totalInsumos === 0 && !loading && !loadError ? null : botaoImportarNota}
         </View>
         {linhaFiltroAtivo}
         {painelFiltros}
@@ -1161,7 +1164,8 @@ export default function MateriasPrimasScreen({ navigation }) {
       {/* Sprint 4 F1 — Quando modo_avancado_estoque on, FAB vira menu com
           atalhos descobríveis para Lançar Compra e Ajustar Saldo (antes
           escondidos a 15px dentro de cada card). Quando off, FAB simples. */}
-      {!bulk.active && (
+      {/* Tour v6 (327): lista vazia já tem "Cadastre seu primeiro ingrediente"; sem FAB repetido. */}
+      {!bulk.active && !(totalInsumos === 0 && !loading && !loadError) && (
         estoqueOn ? (
           <FABMenu
             primary={{
@@ -1203,7 +1207,7 @@ export default function MateriasPrimasScreen({ navigation }) {
           <TouchableOpacity activeOpacity={1} style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
               <Icon name="folder-plus" size={18} color={colors.primary} />
-              <Text style={styles.modalTitle}>Nova Categoria</Text>
+              <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
             {/* Tour v5 (151): a Precí explica para que serve. */}
             <PreciDica naJanela texto="Categoria deixa a lista arrumadinha, tipo laticínios, secos e frutas." reacao="lista" style={{ marginBottom: spacing.sm }} />

@@ -98,6 +98,9 @@ export default function InputField({
           onSubmitEditing={onSubmitEditing}
           returnKeyType={returnKeyType}
           blurOnSubmit={blurOnSubmit}
+          // Tour v6 (198, 200, 264): no Android o campo de uma linha mostrava o
+          // FIM do texto longo ("alda de caramelo…"). Fora do foco, cursor no início.
+          selection={!foco && !multiline && Platform.OS === 'android' ? INICIO_DO_TEXTO : undefined}
           onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
           onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
           testID={testID}
@@ -108,6 +111,8 @@ export default function InputField({
     </View>
   );
 }
+
+const INICIO_DO_TEXTO = { start: 0, end: 0 };
 
 const styles = StyleSheet.create({
   container: {

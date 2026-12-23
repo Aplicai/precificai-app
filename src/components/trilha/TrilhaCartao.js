@@ -14,6 +14,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from '../Icon';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import { SomeComJanela } from '../preci/usePreciVisivel';
 import PreciReacao from '../preci/PreciReacao';
 import { fontFamily } from '../../utils/theme';
 import { verboDoAparelho } from '../../utils/verboToque';
@@ -25,7 +26,10 @@ import { verboDoAparelho } from '../../utils/verboToque';
  * Sem o "porquê" repetido embaixo da fala. "Não uso isso, pular" nas paradas
  * que dá para pular.
  */
-export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, onPular, rabo = false }) {
+// Tour v6 (098/145): com parada na trilha a Home ficava sem dica da Precí.
+// `dica` = a dica da vez (catálogo 'home'), numa linha embaixo do cartão,
+// falada pela mesma Precí da faixa (continua uma Precí só).
+export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, onPular, rabo = false, dica = null }) {
   if (!parada) return null;
   const texto = fala || parada.porque;
   return (
@@ -47,6 +51,14 @@ export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, o
         <Pressable onPress={onPular} hitSlop={10} style={s.pular} accessibilityRole="button" accessibilityLabel={`Não uso isso: pular ${parada.titulo}`}>
           <Text style={[s.pularTexto, { color: cores.textoSecundario }]}>Não uso isso, pular</Text>
         </Pressable>
+      ) : null}
+      {dica ? (
+        <View style={[s.dica, { borderTopColor: cores.cartaoBorda }]}>
+          <Icon name="zap" size={15} color={cores.link} />
+          <Text style={[s.dicaTexto, { color: cores.textoSecundario }]} accessibilityLabel={`Dica da Precí: ${verboDoAparelho(dica)}`}>
+            <Text style={{ fontFamily: fontFamily.bold, color: cores.texto }}>Dica da Precí: </Text>{verboDoAparelho(dica)}
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -88,9 +100,11 @@ export function TrilhaFechamento({ fechamento, fala, cores, gatilho, onItem, sem
     <View style={[s.cartao, s.fechamento, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
       <View style={s.fechTopo}>
         {semPreci ? null : (
-          <PreciSegura>
-            <PreciSvg tamanho={64} pose="falando" gatilho={gatilho} fundoEscuro={!!cores.escuro} style={s.preciEspelho} />
-          </PreciSegura>
+          <SomeComJanela>
+            <PreciSegura>
+              <PreciSvg tamanho={64} pose="falando" gatilho={gatilho} fundoEscuro={!!cores.escuro} style={s.preciEspelho} />
+            </PreciSegura>
+          </SomeComJanela>
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[s.fechTitulo, { color: cores.texto }]} accessibilityRole="header">{`Fechamento de ${fechamento.nomeMes}`}</Text>
@@ -136,6 +150,8 @@ const s = StyleSheet.create({
     borderLeftWidth: 1.5, borderTopWidth: 1.5, transform: [{ rotate: '45deg' }],
   },
   porque: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, marginTop: 4 },
+  dica: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12, paddingTop: 10, borderTopWidth: 1 },
+  dicaTexto: { flex: 1, fontFamily: fontFamily.medium, fontSize: 13.5, lineHeight: 19 },
   botao: { marginTop: 12, borderRadius: 12, minHeight: 44, paddingVertical: 11, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   botaoTexto: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 19, textAlign: 'center' },
   pular: { alignSelf: 'center', marginTop: 10, paddingVertical: 4 },

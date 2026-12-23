@@ -109,9 +109,10 @@ export function falaIngredientes({ variacoes = [], semPreco = 0, estimados = 0, 
  * @param {number} p.ajuste      variação em % (10 = +10%)
  * @param {Array<{ margemNova:number }>|null} p.resultados
  * @param {number} [p.emRisco]   produtos abaixo do lucro desejado depois da variação
- * @param {number} [p.noPrejuizo] produtos que passam a dar prejuízo
+ * @param {number} [p.noPrejuizo] produtos que passam a dar prejuízo (davam lucro antes)
+ * @param {number} [p.jaNoPrejuizo] produtos que já davam prejuízo e continuam (Tour v6, 215)
  */
-export function falaSimulador({ ajuste = 0, resultados = null, emRisco = 0, noPrejuizo = 0 } = {}) {
+export function falaSimulador({ ajuste = 0, resultados = null, emRisco = 0, noPrejuizo = 0, jaNoPrejuizo = 0 } = {}) {
   if (!resultados) {
     return { reacao: 'balanca', texto: 'Escolha quanto o ingrediente sobe ou desce e eu mostro quanto muda o lucro de cada produto' };
   }
@@ -126,6 +127,17 @@ export function falaSimulador({ ajuste = 0, resultados = null, emRisco = 0, noPr
     return { reacao: 'fraco', texto: noPrejuizo === 1
       ? 'Com essa mudança 1 produto passa a dar prejuízo, toque nele para ajustar o preço'
       : `Com essa mudança ${noPrejuizo} produtos passam a dar prejuízo, toque neles para ajustar o preço` };
+  }
+  // Tour v6 (215): já estava no prejuízo antes da mudança (não "passa a dar").
+  if (jaNoPrejuizo > 0 && pct < 0) {
+    return { reacao: 'fraco', texto: jaNoPrejuizo === 1
+      ? 'Mesmo com essa baixa 1 produto continua no prejuízo, toque nele para ajustar o preço'
+      : `Mesmo com essa baixa ${jaNoPrejuizo} produtos continuam no prejuízo, toque para ajustar o preço` };
+  }
+  if (jaNoPrejuizo > 0) {
+    return { reacao: 'fraco', texto: jaNoPrejuizo === 1
+      ? '1 produto já dava prejuízo e com essa mudança perde ainda mais, toque nele para ajustar'
+      : `${jaNoPrejuizo} produtos já davam prejuízo e com essa mudança perdem mais, toque para ajustar` };
   }
   if (emRisco > 0) {
     return { reacao: 'preocupa', texto: emRisco === 1

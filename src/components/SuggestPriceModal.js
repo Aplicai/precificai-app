@@ -171,12 +171,8 @@ export default function SuggestPriceModal({
                 </View>
               )}
 
-              {result.racional ? (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>A conta</Text>
-                  <Text style={styles.racional}>{result.racional}</Text>
-                </View>
-              ) : null}
+              {/* Tour v6 (212): o parágrafo "A conta" (percentuais em texto corrido)
+                  saiu; a Composição acima já mostra cada parte, e a Precí resume. */}
 
               {Array.isArray(result.alertas) && result.alertas.length > 0 && (
                 <View style={styles.section}>

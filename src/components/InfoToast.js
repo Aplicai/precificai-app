@@ -61,6 +61,11 @@ export default function InfoToast({
 
   if (!visible) return null;
 
+  // Tour v6 (104, 118): o toast de erro aparecia embaixo, em cima do botão
+  // Salvar do rodapé (e atrás do teclado). No celular, erro vai para o alto.
+  const erro = ehToastDeErro(icon);
+  topo = topo || (erro && Platform.OS !== 'web');
+
   return (
     <Animated.View
       pointerEvents="none"
@@ -68,7 +73,7 @@ export default function InfoToast({
     >
       <View style={[styles.toast, ehToastDeErro(icon) && styles.toastErro]}>
         <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />
-        <Text style={styles.message} numberOfLines={3}>{verboDoAparelho(message)}</Text>
+        <Text style={styles.message} numberOfLines={5}>{verboDoAparelho(message)}</Text>
       </View>
     </Animated.View>
   );
@@ -91,6 +96,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md,
+    // Tour v6 (104, 269): a caixa encolhia pelo texto e cortava a frase.
+    width: '100%',
     minWidth: 200,
     maxWidth: 480,
     shadowColor: '#000',

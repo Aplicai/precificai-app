@@ -336,10 +336,10 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
             </div>
             <div onClick={() => { setShowMenu(false); navigation.navigate('Início', { screen: 'Perfil' }); }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); navigation.navigate('Início', { screen: 'Perfil' }); } }}
-              role="menuitem" tabIndex={0} aria-label="Meu Perfil"
+              role="menuitem" tabIndex={0} aria-label="Meu perfil"
               style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '10px 16px', cursor: 'pointer', gap: 10 }}>
               <Icon name="user" size={16} color={colors.text} />
-              <span style={{ fontSize: 14, color: colors.text, fontFamily: WEB_FONT }}>Meu Perfil</span>
+              <span style={{ fontSize: 14, color: colors.text, fontFamily: WEB_FONT }}>Meu perfil</span>
             </div>
             <div onClick={() => { setShowMenu(false); navigation.navigate('Mais', { screen: 'Configuracoes' }); }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); navigation.navigate('Mais', { screen: 'Configuracoes' }); } }}

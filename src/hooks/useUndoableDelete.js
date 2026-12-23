@@ -85,6 +85,12 @@ export default function useUndoableDelete() {
   // Efetiva a exclusão pendente quando o app sai da tela.
   useEffect(() => aoSairDoApp(() => { if (pendingRef.current) commitNow(); }), [commitNow]);
 
+  // Tour v6 (282): sair da tela com o "desfazer" aberto desmontava o toast sem
+  // gravar — o item excluído voltava. Ao desmontar, a exclusão vale.
+  const commitNowRef = useRef(commitNow);
+  commitNowRef.current = commitNow;
+  useEffect(() => () => { if (pendingRef.current) commitNowRef.current(); }, []);
+
   const requestDelete = useCallback(async ({ id, message, commit, onCommitted }) => {
     if (id == null) return;
     const ids = toIdArray(id);

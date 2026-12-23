@@ -633,7 +633,7 @@ export default function DeliveryPlataformasScreen() {
           })}
         </Card>
 
-        <Card title="Adicionar Plataforma">
+        <Card title="Adicionar plataforma">
           {/* D-08: chips com plataformas conhecidas (defaults pré-preenchidos ao tap) */}
           {(() => {
             const existentes = plataformas.map(p => (p.plataforma || '').toLowerCase());
@@ -687,11 +687,11 @@ export default function DeliveryPlataformasScreen() {
       <ConfirmDeleteModal
         visible={!!confirmRemove}
         isFocused={isFocused}
-        titulo="Remover Plataforma"
+        titulo="Excluir plataforma"
         nome={confirmRemove?.nome}
         onConfirm={confirmRemove?.onConfirm}
         onCancel={() => setConfirmRemove(null)}
-        confirmLabel="Remover"
+        confirmLabel="Excluir"
       />
       <UpgradeModal
         visible={!!upgradeModal}

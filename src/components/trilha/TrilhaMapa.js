@@ -21,6 +21,7 @@ import Svg, { Path, Ellipse } from 'react-native-svg';
 import { useReducedMotion } from 'react-native-reanimated';
 import Icon from '../Icon';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import { SomeComJanela } from '../preci/usePreciVisivel';
 import PreciReacao from '../preci/PreciReacao';
 import PreciBalao from '../preci/PreciBalao';
 import { fontFamily } from '../../utils/theme';
@@ -335,9 +336,11 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
       </View>
       {comPreci && ptPreci ? (
         <View pointerEvents="none" style={[s.preci, { top: ptPreci.y - preciTam * 0.38, width: preciTam, height: preciTam }]}>
-          <PreciSegura>
-            <PreciSvg tamanho={preciTam} pose={poseDaPreci} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
-          </PreciSegura>
+          <SomeComJanela>
+            <PreciSegura>
+              <PreciSvg tamanho={preciTam} pose={poseDaPreci} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
+            </PreciSegura>
+          </SomeComJanela>
         </View>
       ) : null}
     </View>

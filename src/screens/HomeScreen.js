@@ -1360,6 +1360,7 @@ export default function HomeScreen({ navigation, route }) {
               const f = falaPendencias(alertas);
               return (
                 <PreciDica
+                  naJanela
                   texto={f.texto}
                   titulo={f.titulo}
                   tom={f.tom}

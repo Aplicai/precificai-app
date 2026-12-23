@@ -95,7 +95,7 @@ export async function salvarPrecoRapido(db, entrada) {
   try {
     const mp = await db.runAsync(
       'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)',
-      [`Receita do ${nome} (custo estimado)`, '', null, 1, 1, 1, 'un', custoReceita, custoReceita]
+      [`Receita de ${nome} (custo estimado)`, '', null, 1, 1, 1, 'un', custoReceita, custoReceita]
     );
     materiaId = mp?.lastInsertRowId;
     if (!materiaId) throw new Error('Custo estimado não foi salvo');

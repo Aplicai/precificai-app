@@ -9,6 +9,7 @@ import FAB from '../components/FAB';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layout } from '../utils/theme';
+import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, formatCurrencyUnit, normalizeSearch } from '../utils/calculations';
 import { subscribeDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
@@ -40,16 +41,7 @@ import { t } from '../i18n/pt-BR';
 import TecladoNoModal from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
-// Cores para categorias
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
-function getCategoryColor(index) {
-  return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
 
 // Cor da badge de unidade
 // Sessão Mobile-29 — bug fix: antes usava getTipoUnidade(), que retornava
@@ -240,8 +232,8 @@ export default function EmbalagensScreen({ navigation }) {
 
     // Monta mapa de cores fixo por ID
     const colorMap = {};
-    cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
-    colorMap['null'] = colors.disabled;
+    cats.forEach((c) => { colorMap[c.id] = corDaCategoria(c.nome); });
+    colorMap['null'] = COR_SEM_CATEGORIA;
     setCatColorMap(colorMap);
 
     const orderClauses = {
@@ -644,7 +636,7 @@ export default function EmbalagensScreen({ navigation }) {
     >
       {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
         const isActive = filtroCategoria === item.id;
-        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        const chipColor = item.id === null ? colors.primary : corDaCategoria(item.nome);
         return (
           <TouchableOpacity
             key={String(item.id)}

@@ -18,6 +18,7 @@ import { PLAN_LABELS } from '../config/plans';
 import UpgradeModal from '../components/UpgradeModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciReacao from '../components/preci/PreciReacao';
+import PreciDica from '../components/preci/PreciDica';
 import { reacaoDe } from '../components/preci/reacoes';
 import { validatePassword } from '../utils/passwordPolicy';
 import { captureException } from '../utils/errorReporter';
@@ -107,6 +108,10 @@ export default function ContaSegurancaScreen({ navigation }) {
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [loading, setLoading] = useState(false);
+  // Tour v6 (303): aviso de validação era o Alert nativo do Android ("Atenção").
+  // Agora é um diálogo do app, com a Precí falando.
+  const [avisoForm, setAvisoForm] = useState(null);
+  const avisar = (texto) => setAvisoForm(String(texto || ''));
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
@@ -136,11 +141,11 @@ export default function ContaSegurancaScreen({ navigation }) {
 
   async function handleUpdateEmail() {
     if (!isValidEmail(newEmail)) {
-      Alert.alert(t.alertAttention, t.validation.invalidEmail);
+      avisar(t.validation.invalidEmail);
       return;
     }
     if (newEmail.trim().toLowerCase() !== confirmEmail.trim().toLowerCase()) {
-      Alert.alert(t.alertAttention, t.validation.emailMismatch);
+      avisar(t.validation.emailMismatch);
       return;
     }
     setLoading(true);
@@ -190,15 +195,15 @@ export default function ContaSegurancaScreen({ navigation }) {
     // Audit M3: mesma política do cadastro (passwordPolicy.js), não uma cópia divergente.
     const policy = validatePassword(newPass);
     if (!policy.ok) {
-      Alert.alert(t.alertAttention, policy.error || t.validation.passwordWeak);
+      avisar(policy.error || t.validation.passwordWeak);
       return;
     }
     if (newPass !== confirmPass) {
-      Alert.alert(t.alertAttention, t.validation.passwordMismatch);
+      avisar(t.validation.passwordMismatch);
       return;
     }
     if (temSenha && !currentPass) {
-      Alert.alert(t.alertAttention, 'Digite a sua senha atual.');
+      avisar('Digite a sua senha atual.');
       return;
     }
     setLoading(true);
@@ -211,7 +216,7 @@ export default function ContaSegurancaScreen({ navigation }) {
           password: currentPass,
         });
         if (signInError) {
-          Alert.alert(t.alertAttention, 'Senha atual incorreta.');
+          avisar('Senha atual incorreta.');
           setLoading(false);
           return;
         }
@@ -398,6 +403,8 @@ export default function ContaSegurancaScreen({ navigation }) {
     <ScrollView style={styles.container} contentContainerStyle={[styles.content, larguraDesktop && larguraFormDesktop]} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
       {/* APP-13: Botão voltar pra Configurações sempre visível no topo */}
       <BackToSettings navigation={navigation} />
+      {/* Tour v6 (301): a Precí também nesta tela (uma só; os diálogos daqui usam naJanela). */}
+      <PreciDica reacao="seguro" texto="Aqui você cuida do plano, do e-mail e da senha, e seus dados ficam bem guardados comigo." style={{ marginBottom: spacing.sm }} />
 
       {/* Fase 2 — "Meu Plano": status da assinatura no topo da tela.
           Teste / só leitura / grátis → CTA (abre UpgradeModal). Pago → ciclo + renovação.
@@ -708,6 +715,22 @@ export default function ContaSegurancaScreen({ navigation }) {
         ]}
       />
 
+      <Modal visible={!!avisoForm} animationType="fade" transparent onRequestClose={() => setAvisoForm(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.deleteModalContent}>
+            <PreciDica naJanela layout="cima" reacao="ops" texto={avisoForm} />
+            <TouchableOpacity
+              style={styles.avisoOkBtn}
+              onPress={() => setAvisoForm(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Entendi"
+            >
+              <Text style={styles.avisoOkBtnText}>Entendi</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       <ConfirmDeleteModal
         visible={confirmarExclusao}
         titulo="Excluir a sua conta?"
@@ -724,7 +747,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
-            <PreciReacao naJanela reacao={reacaoDe('excluirConta')} tamanho={72} style={{ alignSelf: 'center', marginBottom: 8 }} />
+            <PreciReacao naJanela reacao={reacaoDe('excluirConta')} tamanho={104} style={{ alignSelf: 'center', marginBottom: 8 }} />
             <Text style={styles.deleteModalTitle}>Confirmar exclusão</Text>
             <Text style={styles.deleteModalDesc}>
               Conforme a LGPD (Lei 13.709/2018), seus dados serão retidos por <Text style={{ fontWeight: '700' }}>30 dias</Text> após a exclusão para fins de auditoria e cumprimento de obrigações legais. Após esse período, todos os dados serão eliminados definitivamente.
@@ -895,6 +918,11 @@ const styles = StyleSheet.create({
     alignItems: 'center', backgroundColor: '#dc2626',
   },
   deleteModalDeleteBtnText: { fontSize: 14, fontWeight: '600', color: '#fff' },
+  avisoOkBtn: {
+    marginTop: spacing.md, borderRadius: borderRadius.md, paddingVertical: 12,
+    alignItems: 'center', backgroundColor: colors.primary,
+  },
+  avisoOkBtnText: { fontSize: 14, fontFamily: fontFamily.semiBold, fontWeight: '600', color: '#fff' },
   deleteModalHintError: {
     fontSize: 12, color: '#dc2626', textAlign: 'center',
     fontFamily: fontFamily.medium, marginTop: -8, marginBottom: 12,

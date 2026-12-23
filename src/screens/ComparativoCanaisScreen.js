@@ -251,7 +251,7 @@ export default function ComparativoCanaisScreen() {
       )}
 
       <Card
-        title="Comparativo Canal vs Delivery"
+        title="Comparativo balcão x delivery"
       >
         {!hasItems ? (
           <EmptyState

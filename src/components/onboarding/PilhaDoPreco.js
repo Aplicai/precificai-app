@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { fontFamily } from '../../utils/theme';
 import { formatCurrency } from '../../utils/calculations';
+import { notaDoQuantoSomou } from '../../screens/onboarding/entradaHelpers';
 import PreciDica from '../preci/PreciDica';
 
 const NATIVO = Platform.OS !== 'web';
@@ -161,6 +162,7 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
           </View>
           {/* Tour v5 (#041): a dica da conta é a Precí falando (uma só nesta tela). */}
           <PreciDica
+            naJanela
             reacao="calcula"
             style={{ marginTop: 14 }}
             texto={falta
@@ -186,7 +188,8 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
                   <Text style={styles.contaTotalV}>{formatCurrency(num(preco))}</Text>
                 </View>
               </View>
-              <Text style={styles.contaNota}>Esses são os valores que apareceram no topo de cada resposta: se você voltou e mudou uma, vale o último, e respostas do mesmo assunto (como cartão e maquininha) aparecem somadas. Eles são diferentes das partes de cima porque o salário e as contas são um pedaço de cada venda: quando o preço sobe, a parte deles sobe junto.</Text>
+              {/* Tour v6 (088): diz por que o lucro de baixo é maior que o de cima. */}
+              <Text style={styles.contaNota}>{notaDoQuantoSomou(lista, somou)}</Text>
             </>
           ) : null}
         </ScrollView>
@@ -237,7 +240,7 @@ export default function PilhaDoPreco({ pilha, produto, vazio = false, entrou, so
       ) : null}
       {algo ? (
       <Text style={styles.rotulo} numberOfLines={1}>
-        {nome ? `Preço do ${nome} até agora` : 'Seu preço até agora'}
+        {nome ? `Preço de ${nome} até agora` : 'Seu preço até agora'}
       </Text>
       ) : null}
       {algo ? (

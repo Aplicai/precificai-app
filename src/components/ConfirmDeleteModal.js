@@ -5,6 +5,9 @@ import useListDensity from '../hooks/useListDensity';
 import PreciReacao from './preci/PreciReacao';
 import { reacaoDe } from './preci/reacoes';
 
+// Despedidas pedem a Precí maior (o rosto triste se lê melhor).
+const TAMANHO_PRECI = { descartar: 112, excluirConta: 128 };
+
 export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null, reacao = 'excluir', mensagem = null, tom = 'perigo', semAviso = false }) {
   // tom='primario': botão verde, para o que não apaga nada (sair da conta).
   // semAviso: esconde o "Esta ação não pode ser desfeita." (sair não perde nada).
@@ -30,10 +33,15 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onCancel}>
         <TouchableOpacity activeOpacity={1} style={[styles.content, isMobile && styles.contentMobile, { padding: cardPadding }]} onPress={() => {}}>
           {/* naJanela: a Precí da tela atrás some enquanto o diálogo está aberto (uma por vez). */}
-          {reacao ? <PreciReacao naJanela reacao={reacaoDe(reacao)} tamanho={88} style={styles.preci} /> : null}
+          {/* Tour v6 (238/305): descartar e excluir a conta pediam a Precí bem triste;
+              maior, a lágrima e o olhar caído aparecem (a 88 px ela parecia neutra). */}
+          {reacao ? <PreciReacao naJanela reacao={reacaoDe(reacao)} tamanho={TAMANHO_PRECI[reacao] || 88} style={styles.preci} /> : null}
           <Text style={styles.title}>{shown.titulo || 'Excluir?'}</Text>
           {shown.mensagem ? (
             <Text style={styles.message}>{shown.mensagem}</Text>
+          ) : shown.nome && /^\d+ itens selecionados$/.test(String(shown.nome)) ? (
+            // Tour v6 (193): exclusão em massa sem aspas ("“2 itens selecionados”" parecia um nome).
+            <Text style={styles.message}>Deseja realmente excluir os {shown.nome}?</Text>
           ) : shown.nome ? (
             <Text style={styles.message}>
               Deseja realmente excluir{'\n'}

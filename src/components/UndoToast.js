@@ -89,7 +89,7 @@ export default function UndoToast({
     >
       <View style={styles.toast}>
         <Icon name="trash-2" size={16} color="#fff" style={{ marginRight: spacing.sm }} />
-        <Text style={styles.message} numberOfLines={2}>{message}</Text>
+        <Text style={styles.message} numberOfLines={3}>{message}</Text>
         <TouchableOpacity onPress={onUndo} style={styles.undoBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
           <Text style={styles.undoText}>{actionLabel}</Text>
         </TouchableOpacity>
@@ -121,6 +121,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.md,
+    // Tour v6 (282): a caixa encolhia pelo texto e cortava o nome; agora
+    // ocupa a largura toda (até 480) e o texto tem até 3 linhas.
+    width: '100%',
     minWidth: 260,
     maxWidth: 480,
     overflow: 'hidden',

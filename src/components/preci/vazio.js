@@ -26,6 +26,7 @@ export const REACAO_DO_VAZIO = {
   relatorio_sem_preco: 'lupa',
   relatorio_sem_vendas: 'maquininha',
   simulador: 'calcula',
+  sem_conexao: 'espera',
   busca: 'semResultado',
 };
 

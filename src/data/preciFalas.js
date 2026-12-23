@@ -36,7 +36,7 @@ export const TELAS_VAZIAS = [
   'ingredientes', 'receitas', 'embalagens', 'produtos',
   'atualizar_precos', 'combos', 'delivery_precos', 'delivery_produtos', 'plataformas', 'comparativo',
   'estoque', 'caixa', 'fornecedores', 'lista_compras', 'relatorio', 'relatorio_sem_preco',
-  'relatorio_sem_vendas', 'simulador',
+  'relatorio_sem_vendas', 'simulador', 'sem_conexao',
 ];
 
 export const FALAS = {
@@ -162,6 +162,28 @@ export const FALAS = {
     'Olha aí o seu primeiro preço, compare com o que você cobra hoje!',
     'Preço pronto, com tudo dentro e nada esquecido!',
     'Conseguimos, esse preço paga tudo e ainda sobra!',
+  ],
+  // Tour v6 (086): depois de comparar com o que a pessoa cobra hoje.
+  'entrada.vendas.resultadoGanha': [
+    'Isso aí, cobrando assim você paga tudo e ainda sobra lucro!',
+    'Que beleza, o seu preço de hoje já cobre tudo e dá lucro!',
+  ],
+  'entrada.vendas.resultadoApertado': [
+    'Seu preço de hoje está abaixo do certo, e cada venda deixa um pouco de lucro na mesa.',
+    'Cobrando assim sobra menos do que devia, vale chegar perto do preço certo.',
+  ],
+  'entrada.vendas.resultadoPerde': [
+    'Opa, cobrando assim você perde em cada venda, e o preço certo resolve isso.',
+    'Com esse preço a conta não fecha e você paga para vender, bora acertar?',
+  ],
+  // Tour v6 (133–135): "Próximo produto", a companheira acompanha também.
+  'entrada.receita.proximoPronto': [
+    'Receita pronta, e como as contas do mês já estão salvas o preço sai agora!',
+    'Pronto, as suas contas já estão aqui, então é só ver o preço!',
+  ],
+  'entrada.vendas.proximoResultado': [
+    'Mais um preço pronto, com tudo dentro e nada esquecido!',
+    'Olha aí mais um preço, compare com o que você cobra hoje!',
   ],
   'entrada.vendas.geral': [
     'Falta pouco, agora são as vendas e o lucro!',
@@ -356,6 +378,11 @@ export const FALAS = {
     'Com a receita dos produtos, eu calculo quanto comprar de cada ingrediente.',
   ],
   // Busca sem resultado (Tour v5, comentário 147): a Precí decepcionada ('ops').
+  // Tour v6 (323/324): sem internet a Precí explica (não é erro do servidor).
+  'vazio.sem_conexao': [
+    'Fiquei sem internet agora, e assim que ela voltar eu mostro tudo aqui de novo.',
+    'A internet caiu por aqui, e quando ela voltar é só tentar de novo.',
+  ],
   'vazio.busca': [
     'Procurei por tudo e não achei, confira se escreveu certinho ou tente outra palavra.',
     'Não achei nada com esse nome, tente só um pedacinho da palavra.',
@@ -400,6 +427,11 @@ export const FALAS = {
   'lembrete.produtos_abaixo': [
     '{qtd} com o preço abaixo do certo, bora acertar?',
     '{qtd} com o preço baixo demais e cada venda rende menos.',
+  ],
+  // Tour v6 (146/218): com produto no prejuízo a faixa não diz só "preço baixo".
+  'lembrete.produtos_prejuizo': [
+    '{qtd} no prejuízo, cada venda tira dinheiro do caixa.',
+    '{qtd} vendendo no prejuízo, bora acertar o preço?',
   ],
   'lembrete.produtos_sem_preco': [
     '{qtd} sem preço de venda e sem ele não dá para ver o lucro.',
@@ -514,7 +546,17 @@ export function falaCom(chave, semente = 0, valores = {}) {
 }
 
 /** Fala do passo da Entrada; passo sem fala própria → a genérica da fase. */
-export function falaDaEntrada(fase, passo, semente = 0) {
+const COMPARACAO_FALA = { ganha: 'resultadoGanha', apertado: 'resultadoApertado', perde: 'resultadoPerde' };
+const PROXIMO_FALA = { receitaPronta: 'receita.proximoPronto', resultado: 'vendas.proximoResultado' };
+
+/**
+ * @param {object} [extra]
+ * @param {'completo'|'proximo'} [extra.modo]  próximo produto: falas sem "contas do mês"
+ * @param {'ganha'|'apertado'|'perde'|null} [extra.comparacao]  resultado já comparado (086)
+ */
+export function falaDaEntrada(fase, passo, semente = 0, { modo, comparacao } = {}) {
+  if (passo === 'resultado' && COMPARACAO_FALA[comparacao]) return fala(`entrada.vendas.${COMPARACAO_FALA[comparacao]}`, semente);
+  if (modo === 'proximo' && PROXIMO_FALA[passo]) return fala(`entrada.${PROXIMO_FALA[passo]}`, semente);
   const chave = `entrada.${fase}.${passo}`;
   return FALAS[chave] ? fala(chave, semente) : fala(`entrada.${fase}.geral`, semente);
 }

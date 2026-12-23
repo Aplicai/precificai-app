@@ -612,7 +612,8 @@ export default function MatrizBCGScreen({ navigation }) {
 
       {/* Step 2: Sales input (collapsible). Tour v5 (282): lista densa, uma
           linha por produto, e o "próximo" do teclado pula para a linha de baixo. */}
-      {showVendas && !loading && (
+      {/* Tour v6 (338): sem produto com preço, importar/atualizar não fazem nada. */}
+      {showVendas && !loading && vendasProducts.length > 0 && (
         <View style={styles.vendasSection}>
           <View style={styles.vendasHeaderRow}>
             <Text style={styles.vendasTitle} numberOfLines={1}>Vendas de {mesCurto}</Text>

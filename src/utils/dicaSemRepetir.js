@@ -32,3 +32,15 @@ export function indiceDaVez(n, contador, semente = '') {
 }
 
 export const PREFIXO_CONTADOR = 'preci_dica_vez_';
+
+/**
+ * Tour v6 (330): dica de recurso que a conta ainda não usa (Ranking numa conta
+ * sem produtos) não aparece. Item com `requer: 'produtos'` só entra quando
+ * contexto.produtos é verdadeiro. Sem saber (contexto ausente ou chave
+ * undefined) a dica fica: nunca some tudo por falha de leitura.
+ */
+export function dicasPossiveis(lista, contexto) {
+  const l = Array.isArray(lista) ? lista : [];
+  if (!contexto) return l;
+  return l.filter((it) => !it || !it.requer || contexto[it.requer] !== false);
+}

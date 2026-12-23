@@ -385,7 +385,7 @@ export default function DeliveryProdutosScreen() {
               icon="truck"
               title="Nenhum produto delivery"
               description="Crie produtos exclusivos para delivery combinando itens existentes com embalagens e extras."
-              ctaLabel="Criar Produto Delivery"
+              ctaLabel="Criar produto do delivery"
               onPress={abrirModalCriar}
               comPreci="delivery_produtos"
             />
@@ -458,7 +458,7 @@ export default function DeliveryProdutosScreen() {
               })}
               <TouchableOpacity style={styles.createBtn} onPress={abrirModalCriar}>
                 <Icon name="plus" size={14} color="#fff" style={{ marginRight: 4 }} />
-                <Text style={styles.createBtnText}>Criar Produto Delivery</Text>
+                <Text style={styles.createBtnText}>Criar produto do delivery</Text>
               </TouchableOpacity>
             </>
           );
@@ -469,11 +469,11 @@ export default function DeliveryProdutosScreen() {
       <ConfirmDeleteModal
         visible={!!confirmRemove}
         isFocused={isFocused}
-        titulo="Remover Produto Delivery"
+        titulo="Excluir produto do delivery"
         nome={confirmRemove?.nome}
         onConfirm={confirmRemove?.onConfirm}
         onCancel={() => setConfirmRemove(null)}
-        confirmLabel="Remover"
+        confirmLabel="Excluir"
       />
 
       <Modal visible={showProdutoModal && isFocused} transparent animationType="fade" onRequestClose={() => setShowProdutoModal(false)}>
@@ -484,7 +484,7 @@ export default function DeliveryProdutosScreen() {
               <View style={styles.modalHeader}>
                 <Icon name="truck" size={18} color={colors.primary} />
                 <Text style={styles.modalTitle}>
-                  {editingProdutoId ? 'Editar Produto Delivery' : 'Criar Produto Delivery'}
+                  {editingProdutoId ? 'Editar produto do delivery' : 'Criar produto do delivery'}
                 </Text>
               </View>
 
@@ -551,7 +551,7 @@ export default function DeliveryProdutosScreen() {
               </Card>
 
               {/* Add items block */}
-              <Card title="Adicionar Itens">
+              <Card title="Adicionar itens">
                 <SearchBar
                   value={buscaItem}
                   onChangeText={setBuscaItem}

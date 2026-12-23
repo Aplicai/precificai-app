@@ -26,6 +26,7 @@ import SuggestPriceModal from '../components/SuggestPriceModal';
 import { suggestPrice, gatherFinancialContext, getCategoriaMedia, getHistoricoVendas } from '../services/aiPricing';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
+import { corDaCategoria } from '../utils/corCategoria';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
 import { showToast } from '../utils/toastBus';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -96,12 +97,6 @@ const UNIDADES_TEMPO = [
   { label: 'Dias', value: 'Dias' },
 ];
 
-// Cores para categorias no picker
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
 const CONSERVACAO_OPCOES = [
   { key: 'congelado', label: 'Congelado', icon: 'box', tempDefault: '-18°C' },
@@ -2375,11 +2370,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   : mensagemErroSalvar(e, 'Tente novamente em instantes.'));
               }
             }}>
-              <Icon name="copy" size={13} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="copy" size={13} color={colors.primary} duotone={false} style={{ marginRight: 5 }} />
               <Text style={[styles.deleteProductText, { color: colors.primary }]}>Duplicar</Text>
             </TouchableOpacity>}
             <TouchableOpacity style={styles.deleteProductBtn} onPress={solicitarExclusao}>
-              <Icon name="trash-2" size={13} color={colors.error} style={{ marginRight: 5 }} />
+              <Icon name="trash-2" size={13} color={colors.error} duotone={false} style={{ marginRight: 5 }} />
               <Text style={styles.deleteProductText}>Excluir</Text>
             </TouchableOpacity>
           </View>
@@ -2644,7 +2639,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <Text style={styles.modalTitle}>Categoria do produto</Text>
                 <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => {
-                    const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+                    const dotColor = corDaCategoria(c.nome);
                     return (
                       <TouchableOpacity
                         key={c.id}
@@ -2670,7 +2665,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               </>
             ) : (
               <>
-                <Text style={styles.modalTitle}>Nova Categoria</Text>
+                <Text style={styles.modalTitle}>Nova categoria</Text>
                 <Text style={styles.modalLabel}>Nome</Text>
                 <TextInput style={styles.modalInput} value={novaCatNome} onChangeText={setNovaCatNome}
                   placeholder="Ex: Sobremesas, Lanches..." placeholderTextColor={colors.placeholder} autoFocus />
@@ -2714,17 +2709,20 @@ export default function ProdutoFormScreen({ route, navigation }) {
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
             <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
-            <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
+            <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
+            {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>
-              Preencha todos os campos obrigatórios antes de sair. Deseja excluir este produto ou continuar editando?
+              {editId
+                ? 'Preencha todos os campos obrigatórios antes de sair. Deseja excluir este produto ou continuar editando?'
+                : 'Faltam dados para salvar o produto. Quer continuar preenchendo ou descartar o que digitou?'}
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
               <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
-              <Text style={styles.incompleteBtnDeleteText}>Excluir produto</Text>
+              <Icon name={editId ? 'trash-2' : 'x'} size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>{editId ? 'Excluir produto' : 'Descartar'}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3200,8 +3198,14 @@ const styles = StyleSheet.create({
   btnSaveText: { color: colors.textLight, fontWeight: '700', fontSize: fonts.regular },
 
   // Delete product
-  deleteProductBtn: { alignItems: 'center', paddingVertical: spacing.md, marginTop: spacing.sm },
-  deleteProductText: { fontSize: fonts.small, color: colors.error, fontWeight: '600' },
+  // Tour v6 (229): mesma pílula do Duplicar/Excluir do ingrediente (ícone ao lado do texto).
+  deleteProductBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#fff', borderWidth: 1, borderColor: colors.error + '40',
+    minHeight: compact.buttonSecondaryHeight, paddingHorizontal: 12, borderRadius: compact.radius,
+    marginTop: spacing.xs, marginBottom: spacing.md,
+  },
+  deleteProductText: { color: colors.error, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: compact.buttonSecondaryFont },
 
   // Costs summary card (prominent)
   costsSummaryCard: {

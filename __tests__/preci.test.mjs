@@ -196,10 +196,11 @@ test('Precí fora de pagamento e de erro técnico', () => {
     if (!proibidas.test(p) || p.endsWith('UpgradeModal.js')) continue;
     assert.ok(!/Preci(Svg|Inline|Balao|ToFraco|Companheira|Faixa)|comPreci/.test(t), `${p} tem a Precí`);
   }
-  // O "Sem conexão agora" de Atualizar preços é erro técnico: sem a Precí.
+  // Tour v6 (323/324, Erick): sem internet não é erro do servidor, então o
+  // "Sem conexão agora" de Atualizar preços tem a Precí explicando.
   const ap = codigo.find(([p]) => p.endsWith('AtualizarPrecosScreen.js'))[1];
   const semConexao = ap.slice(ap.indexOf('Sem conexão agora') - 200, ap.indexOf('Sem conexão agora') + 400);
-  assert.ok(!/comPreci/.test(semConexao));
+  assert.ok(/comPreci="sem_conexao"/.test(semConexao));
 });
 
 test('cabe no balão: frases curtas', () => {
@@ -235,16 +236,27 @@ test('falaDaEntrada usa a fala do passo', () => {
 
 const base = { pronto: true, leitura: false, modo: 'completo', entradaFeita: false, cardapio: false, base: false };
 
-test('companheira aparece só na Entrada completa, sem o 1º preço', () => {
+test('companheira aparece na Entrada completa sem o 1º preço e no Próximo produto', () => {
   assert.equal(R.companheiraVisivel(base), true);
   assert.equal(R.companheiraVisivel({ ...base, entradaFeita: true }), false, 'conta que já tem preço');
-  assert.equal(R.companheiraVisivel({ ...base, modo: 'proximo' }), false, '2º/3º produto');
+  assert.equal(R.companheiraVisivel({ ...base, modo: 'proximo', entradaFeita: true }), true, '2º/3º produto (tour v6 133–135)');
+  assert.equal(R.companheiraVisivel({ ...base, modo: 'proximo', cardapio: true }), false, 'cardápio no próximo produto');
+  assert.equal(R.companheiraVisivel({ ...base, modo: 'outro' }), false);
   assert.equal(R.companheiraVisivel({ ...base, entradaFeita: null }), false, 'ainda não sabe: não aparece');
   assert.equal(R.companheiraVisivel({ ...base, pronto: false }), false);
   assert.equal(R.companheiraVisivel({ ...base, leitura: true }), false, 'conta só leitura');
   assert.equal(R.companheiraVisivel({ ...base, cardapio: true }), false, 'telas do cardápio');
   assert.equal(R.companheiraVisivel({ ...base, base: true }), false, 'tela de receita base');
   assert.equal(R.companheiraVisivel(), false);
+});
+
+test('reação depois de comparar com o preço de hoje (tour v6 086)', () => {
+  assert.equal(R.reacaoDaComparacao({ cobrado: 0, certo: 10 }), null);
+  assert.equal(R.reacaoDaComparacao({ cobrado: 12, certo: 10, lucro: 3 }), 'ganha');
+  assert.equal(R.reacaoDaComparacao({ cobrado: 10, certo: 10, lucro: 1 }), 'ganha');
+  assert.equal(R.reacaoDaComparacao({ cobrado: 8, certo: 10, lucro: 0.5 }), 'apertado');
+  assert.equal(R.reacaoDaComparacao({ cobrado: 6, certo: 10, lucro: -1 }), 'perde');
+  assert.equal(R.reacaoDaComparacao({ cobrado: 6, certo: 10 }), 'apertado', 'sem saber o lucro: não acusa prejuízo');
 });
 
 test('entrada feita = linha concluída OU derivada dos dados (contas antigas)', () => {

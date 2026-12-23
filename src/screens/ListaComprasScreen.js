@@ -478,7 +478,7 @@ export default function ListaComprasScreen({ navigation }) {
     }
 
     html += `<div class="total">
-      <span>Custo Total Estimado</span>
+      <span>Custo total estimado</span>
       <span class="total-valor">${formatCurrency(lista.custoTotal)}</span>
     </div>
     <div class="footer">Gerado por Precificaí - precificaiapp.com</div>

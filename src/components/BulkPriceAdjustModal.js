@@ -6,6 +6,7 @@ import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { parseDecimalBROrZero, parseMoneyBROrZero } from '../utils/calculations';
 import TecladoNoModal from './TecladoNoModal';
+import PreciDica from './preci/PreciDica';
 
 /**
  * BulkPriceAdjustModal — modal de reajuste de preço em massa.
@@ -65,6 +66,8 @@ export default function BulkPriceAdjustModal({
           </View>
 
           {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          {/* Tour v6 (192): a Precí explica, como nos outros diálogos da seleção. */}
+          <PreciDica naJanela reacao="ajusta" texto="Diga quanto subiu ou desceu, em porcentagem ou em reais, que eu atualizo todos de uma vez." style={{ marginBottom: spacing.xs }} />
 
           {/* Mode toggle */}
           <Text style={styles.label}>Tipo de reajuste</Text>

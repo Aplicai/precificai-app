@@ -29,12 +29,34 @@ export function entradaFeita(jornada, derivadas) {
 }
 
 /**
- * A companheira do canto só existe na Entrada completa (1º preço), em conta
- * que ainda não tem preço. Sem saber (null) não aparece: nunca pisca na tela.
+ * A companheira do canto existe na Entrada completa (1º preço), em conta
+ * que ainda não tem preço, e no "Próximo produto". Sem saber (null) não aparece: nunca pisca na tela.
  * Telas do cardápio e da receita base têm listas e botões próprios: sem ela.
  */
 export function companheiraVisivel({ pronto, leitura, modo, entradaFeita: feita, cardapio, base } = {}) {
-  return !!pronto && !leitura && modo === 'completo' && feita === false && !cardapio && !base;
+  if (!pronto || leitura || cardapio || base) return false;
+  // Tour v6 (133–135): no "Próximo produto" ela também acompanha (antes o
+  // fluxo ficava sem Precí depois da 1ª tela).
+  if (modo === 'proximo') return true;
+  return modo === 'completo' && feita === false;
+}
+
+/**
+ * Tour v6 (086): reação da companheira depois de comparar o preço certo com o
+ * que a pessoa cobra hoje. lucro = lucro por unidade cobrando o preço de hoje
+ * (lucroCobrando), quando se sabe.
+ *  - 'perde': cobrando hoje dá prejuízo (pose 'fraco').
+ *  - 'apertado': cobra menos que o preço certo (ou empata), sem prejuízo.
+ *  - 'ganha': cobra o preço certo ou mais.
+ */
+export function reacaoDaComparacao({ cobrado, certo, lucro } = {}) {
+  const c = Number(cobrado);
+  const p = Number(certo);
+  if (!(c > 0) || !Number.isFinite(c)) return null;
+  if (lucro != null && Number.isFinite(Number(lucro)) && Math.round(Number(lucro) * 100) < 0) return 'perde';
+  if (p > 0 && Math.round((p - c) * 100) >= 1) return 'apertado';
+  if (lucro != null && Math.round(Number(lucro) * 100) === 0) return 'apertado';
+  return 'ganha';
 }
 
 /** Na Home, a Precí fica no cartão só enquanto falta missão. */

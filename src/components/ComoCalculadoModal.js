@@ -15,6 +15,7 @@ import React from 'react';
 import { View, Text, ScrollView, Modal, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import PreciDica from './preci/PreciDica';
 
 const fmt = (n) => {
   const x = Number(n);
@@ -26,6 +27,9 @@ const pct = (n) => {
 };
 
 export default function ComoCalculadoModal({ visible, onClose, resultado, modo = 'balcao', titulo }) {
+  // Tour v6 (209/212): a explicação técnica (CMV, fórmula) virou uma fala da
+  // Precí; a conta em palavras fica em "Ver detalhes".
+  const [detalhes, setDetalhes] = React.useState(false);
   if (!resultado) return null;
 
   const c = resultado.composicao;
@@ -44,6 +48,8 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Como esse preço foi calculado?</Text>
               {titulo ? <Text style={styles.subtitle}>{titulo}</Text> : null}
+              {/* Tour v6 (209): cada parte aqui é do preço sugerido, não do preço de hoje. */}
+              {resultado.preco > 0 ? <Text style={styles.subtitle}>{`Partes do preço sugerido de R$ ${fmt(resultado.preco)}`}</Text> : null}
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Fechar">
               <Icon name="x" size={22} color={colors.text} />
@@ -67,9 +73,10 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
 
             {!isInviavel && c ? (
               <>
+                <PreciDica naJanela reacao="estudiosa" texto="Cada parte aqui já está dentro do preço, então vendendo por ele tudo se paga e sobra lucro." style={{ marginBottom: spacing.sm }} />
                 {/* Quebra detalhada em formato tabela */}
                 <View style={styles.table}>
-                  <Row label="Custo dos ingredientes (CMV: ingredientes + receitas base + embalagem)" value={`R$ ${fmt(c.cmv)}`} pct={pct(c.cmvPercDoPreco)} bold />
+                  <Row label="Ingredientes, receitas base e embalagem" value={`R$ ${fmt(c.cmv)}`} pct={pct(c.cmvPercDoPreco)} bold />
                   {c.perdasR > 0 && (
                     <Row label="+ Perdas (desperdício, quebra)" value={`R$ ${fmt(c.perdasR)}`} />
                   )}
@@ -77,7 +84,10 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
                     <Row label="+ Custos absolutos (cupons, frete subsidiado)" value={`R$ ${fmt(c.custosAbsolutos)}`} />
                   )}
                   <Row label="Lucro desejado" value={`R$ ${fmt(c.lucroR)}`} pct={pct(resultado.lucroPerc)} />
-                  <Row label="Custos fixos do mês" value={`R$ ${fmt(c.fixoR)}`} pct={pct(resultado.fixoPerc)} />
+                  {/* Tour v6 (209): mesmos nomes de "Para onde vão os R$" (detalhes do custo).
+                      Lá as partes são do preço que a pessoa cobra hoje; aqui, do
+                      preço sugerido (por isso R$ 0,71 aqui e R$ 0,24 lá). */}
+                  <Row label="Contas do mês e seu salário" value={`R$ ${fmt(c.fixoR)}`} pct={pct(resultado.fixoPerc)} />
 
                   {modo === 'delivery' && c.delivery ? (
                     <>
@@ -86,28 +96,28 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
                       <Row label="    Taxa de pagamento online" value={`R$ ${fmt(c.delivery.taxaPagamentoOnlineR)}`} sub />
                     </>
                   ) : (
-                    <Row label="Custos variáveis (imposto, maquininha)" value={`R$ ${fmt(c.variavelR)}`} pct={pct(resultado.variavelPerc)} />
+                    <Row label="Imposto e taxas da venda" value={`R$ ${fmt(c.variavelR)}`} pct={pct(resultado.variavelPerc)} />
                   )}
 
                   <View style={styles.divider} />
                   <Row label="Preço de venda sugerido" value={`R$ ${fmt(resultado.preco)}`} pct="100%" big />
                 </View>
 
-                {/* Explicação pedagógica (APP-24b) */}
-                <View style={styles.explainBox}>
-                  <Text style={styles.explainTitle}>Como esse cálculo funciona</Text>
-                  <Text style={styles.explainText}>
-                    O método Precificaí soma o lucro que você quer com seus custos fixos e variáveis em %. Esse total tem que caber em 100% do preço, junto com o CMV. A fórmula é:
-                  </Text>
-                  <View style={styles.formulaBox}>
-                    <Text style={styles.formulaText}>
-                      Preço = (CMV + perdas + custos absolutos) ÷ (1 − lucro% − fixo% − variável%)
+                {/* Explicação (APP-24b), agora em "Ver detalhes" e sem jargão (tour v6, 209/212). */}
+                <TouchableOpacity onPress={() => setDetalhes((d) => !d)} style={styles.detalhesBtn} accessibilityRole="button" accessibilityState={{ expanded: detalhes }}>
+                  <Text style={styles.detalhesBtnText}>{detalhes ? 'Esconder detalhes' : 'Ver detalhes'}</Text>
+                  <Icon name={detalhes ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+                </TouchableOpacity>
+                {detalhes ? (
+                  <View style={styles.explainBox}>
+                    <Text style={styles.explainText}>
+                      O lucro, as contas do mês e as taxas são partes do preço, em %. O que sobra dos 100% paga os ingredientes, a receita base e a embalagem.
+                    </Text>
+                    <Text style={[styles.explainText, { marginBottom: 0 }]}>
+                      Por isso o preço sai do custo dividido pelo que sobra: assim cada venda paga a parte dela de tudo.
                     </Text>
                   </View>
-                  <Text style={styles.explainText}>
-                    Assim você garante que cada produto vendido já paga sua parte de tudo: ingredientes, contas do mês, taxas, e ainda sobra o lucro que você definiu.
-                  </Text>
-                </View>
+                ) : null}
               </>
             ) : null}
           </ScrollView>
@@ -174,6 +184,8 @@ const styles = StyleSheet.create({
   rowValueBig: { fontSize: 16, color: colors.primary },
   rowPct: { fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 1 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 8 },
+  detalhesBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 4, paddingVertical: 10, minHeight: 44 },
+  detalhesBtnText: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, color: colors.primary },
   explainBox: {
     backgroundColor: colors.primary + '08',
     borderRadius: borderRadius.md,

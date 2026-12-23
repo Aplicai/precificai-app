@@ -20,6 +20,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path, Ellipse } from 'react-native-svg';
 import Icon from '../Icon';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import { SomeComJanela } from '../preci/usePreciVisivel';
 import { fontFamily } from '../../utils/theme';
 
 const MARCO = 34;
@@ -146,9 +147,11 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
       </View>
       {semPreci ? null : (
         <View pointerEvents="none" style={s.preci}>
-          <PreciSegura>
-            <PreciSvg tamanho={PRECI} pose={pose} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
-          </PreciSegura>
+          <SomeComJanela>
+            <PreciSegura>
+              <PreciSvg tamanho={PRECI} pose={pose} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
+            </PreciSegura>
+          </SomeComJanela>
         </View>
       )}
     </Pressable>

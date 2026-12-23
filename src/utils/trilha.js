@@ -360,9 +360,14 @@ export function avaliarParadas(r, jornada, hoje, { ciclo = false } = {}) {
 
   const comPreco = produtosComPreco(r);
   const primeiro = comPreco[0] || null;
+  // Tour v6 (093): quem mantém o preço que já cobra tem esse preço gravado no
+  // produto (R$ 30,00); a parada mostra o preço CERTO do 1º preço (R$ 36,79),
+  // guardado nos dados da missão 'entrada' (EntradaScreen.finalizar).
+  const ent = objeto(j.dados.entrada);
+  const precoCerto = primeiro && num(ent.preco_certo) > 0 && String(ent.produto_id) === String(primeiro.id) ? num(ent.preco_certo) : null;
   out.primeiro_preco = {
     feita: comPreco.length >= 1 || j.concluidas.has('entrada'),
-    resumo: primeiro ? `${primeiro.nome} a ${reais(primeiro.preco_venda)}` : null,
+    resumo: primeiro ? `${primeiro.nome} a ${reais(precoCerto || primeiro.preco_venda)}` : null,
   };
 
   const fat = faturamentoMedio(r);
@@ -627,7 +632,9 @@ export function textoDoTopo(trilha) {
     // Trilha completa: fora do dia do fechamento, a Home mostra "Tudo em dia".
     return 'Seu mês está em dia';
   }
-  return `Sua trilha, etapa ${Math.max(1, trilha.etapaAtual)} de ${trilha.total}`;
+  // Tour v6 (326): na etapa 0 o topo dizia "etapa 1 de 6" com o cartão na 0.
+  if (!(Number(trilha.etapaAtual) > 0)) return 'Sua trilha, o começo de tudo';
+  return `Sua trilha, etapa ${trilha.etapaAtual} de ${trilha.total}`;
 }
 
 /**

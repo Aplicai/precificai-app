@@ -127,7 +127,7 @@ test('conta nova: cria Financeiro, custo estimado, produto com preço e ligaçã
   assert.ok(!/maquin|cart[aã]o|cr[eé]dito|d[eé]bito/i.test(TAXAS_PADRAO_DESCRICAO));
   const mp = db.chamadas.find((c) => c.sql.startsWith('INSERT INTO materias_primas'));
   assert.equal(mp.sql, 'INSERT INTO materias_primas (nome, marca, categoria_id, quantidade_bruta, quantidade_liquida, fator_correcao, unidade_medida, valor_pago, preco_por_kg) VALUES (?,?,?,?,?,?,?,?,?)');
-  assert.deepEqual(mp.params, ['Receita do Bolo de chocolate (custo estimado)', '', null, 1, 1, 1, 'un', 40, 40]);
+  assert.deepEqual(mp.params, ['Receita de Bolo de chocolate (custo estimado)', '', null, 1, 1, 1, 'un', 40, 40]);
   const prod = db.chamadas.find((c) => c.sql.startsWith('INSERT INTO produtos'));
   assert.equal(prod.params[0], 'Bolo de chocolate');
   assert.equal(prod.params[3], 'por_unidade');

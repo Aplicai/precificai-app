@@ -23,6 +23,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
+import { corDaCategoria } from '../utils/corCategoria';
 // Área 4 (Preparos) — toast de confirmação ao salvar
 import { showToast } from '../utils/toastBus';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
@@ -37,12 +38,6 @@ import CampoNumero from '../components/CampoNumero';
 import { formatarNumeroCampo } from '../utils/campoNumero';
 import UndoToast from '../components/UndoToast';
 
-// Cores para categorias no picker
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
 // Auditoria 2026-09-09 [B1]: custo das embalagens da receita base.
 // Σ preco_unitario × quantidade_utilizada (qtd vazia/0 conta como 1, igual à linha da UI).
@@ -115,6 +110,7 @@ export default function PreparoFormScreen({ route, navigation }) {
   const [ingAdicionado, setIngAdicionado] = useState(false);
   const [errors, setErrors] = useState({});
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
   const pendingNavAction = useRef(null);
 
   // Auto-save state
@@ -178,14 +174,23 @@ export default function PreparoFormScreen({ route, navigation }) {
       if (editId) return; // Auto-save handles edit mode
 
       const f = formRef.current;
-      if (!f.nome.trim() && !f.rendimento_total) return;
+      // Tour v6 (126): ingrediente/receita/embalagem já escolhidos também contam
+      // (antes só nome e rendimento seguravam a saída).
+      const temItens = (ingredientesRef.current || []).length > 0
+        || (subpreparosRef.current || []).length > 0
+        || (preparoEmbalagensRef.current || []).length > 0;
+      if (!f.nome.trim() && !f.rendimento_total && !temItens) return;
 
+      e.preventDefault();
+      pendingNavAction.current = e.data.action;
       if (!isFormComplete(f)) {
-        e.preventDefault();
         setErrors(validateForm(f));
-        pendingNavAction.current = e.data.action;
         setShowIncompleteModal(true);
+        return;
       }
+      // Tour v6 (126): completo mas ainda NÃO salvo (modo criar) — saía calado
+      // e perdia tudo. Pergunta como no Ingrediente.
+      setShowUnsavedModal(true);
     });
     return unsubscribe;
   }, [navigation, editId]);
@@ -807,7 +812,23 @@ export default function PreparoFormScreen({ route, navigation }) {
 
   function handleContinueEditing() {
     setShowIncompleteModal(false);
+    setShowUnsavedModal(false);
     pendingNavAction.current = null;
+  }
+
+  function handleDiscardAndExit() {
+    setShowUnsavedModal(false);
+    allowExit.current = true;
+    const action = pendingNavAction.current;
+    pendingNavAction.current = null;
+    if (action) navigation.dispatch(action); else navigation.goBack();
+  }
+
+  async function handleSaveAndExit() {
+    setShowUnsavedModal(false);
+    pendingNavAction.current = null;
+    // salvarNovo já volta (e libera a saída) quando dá certo.
+    await salvarNovo();
   }
 
   async function solicitarExclusao() {
@@ -880,7 +901,7 @@ export default function PreparoFormScreen({ route, navigation }) {
                 rightLabel={
                   <InfoTooltip
                     reacao="balanca"
-                    title="Rendimento Total"
+                    title="Rendimento total"
                     text="Quanto a receita base dá depois de pronta, que é o que você usa nos produtos; uma massa de brigadeiro que rende 450 g, por exemplo."
                     examples={[
                       'Calda de chocolate: 500g após pronta',
@@ -1384,7 +1405,7 @@ export default function PreparoFormScreen({ route, navigation }) {
 
                 <ScrollView keyboardShouldPersistTaps={TOQUES_COM_TECLADO} style={{ maxHeight: 300 }}>
                   {categorias.map((c, idx) => {
-                    const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+                    const dotColor = corDaCategoria(c.nome);
                     return (
                       <TouchableOpacity
                         key={c.id}
@@ -1516,17 +1537,44 @@ export default function PreparoFormScreen({ route, navigation }) {
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
             <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
-            <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
+            <Text style={styles.incompleteTitle}>{editId ? 'Campos obrigatórios' : 'Descartar?'}</Text>
+            {/* Tour v6 (196): item novo ainda não foi salvo; "excluir" soava como apagar algo salvo. */}
             <Text style={styles.incompleteDesc}>
-              Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta receita base ou continuar editando?
+              {editId
+                ? 'Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta receita base ou continuar editando?'
+                : 'Faltam dados para salvar a receita base. Quer continuar preenchendo ou descartar o que digitou?'}
             </Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
               <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
               <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDeleteAndExit} activeOpacity={0.7}>
-              <Icon name="trash-2" size={15} color={colors.error} style={{ marginRight: 6 }} />
-              <Text style={styles.incompleteBtnDeleteText}>Excluir receita base</Text>
+              <Icon name={editId ? 'trash-2' : 'x'} size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>{editId ? 'Excluir receita base' : 'Descartar'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      {/* Tour v6 (126): receita base nova completa e não salva. */}
+      <Modal visible={showUnsavedModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.incompleteModal}>
+            <PreciReacao naJanela reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <Text style={styles.incompleteTitle}>Salvar antes de sair?</Text>
+            <Text style={styles.incompleteDesc}>
+              Você preencheu esta receita base mas ainda não salvou. Se sair agora, ela se perde.
+            </Text>
+            <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleSaveAndExit} activeOpacity={0.7}>
+              <Icon name="check" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnEditText}>Salvar e sair</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.incompleteBtnEdit} onPress={handleContinueEditing} activeOpacity={0.7}>
+              <Icon name="edit-2" size={15} color="#fff" style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.incompleteBtnDelete} onPress={handleDiscardAndExit} activeOpacity={0.7}>
+              <Icon name="x" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>Descartar</Text>
             </TouchableOpacity>
           </View>
         </View>

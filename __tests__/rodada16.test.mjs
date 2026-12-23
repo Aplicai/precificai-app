@@ -235,7 +235,8 @@ test('textos: crase, Financeiro e Atualizar preços sem mensagem repetida', () =
   assert.match(fin, /\{ label: 'Ingredientes', value: custoMaxPerc/);
   assert.match(fin, /\{ label: 'Contas do mês e seu salário', value: despFixasPerc/);
   const ap = src('src/screens/AtualizarPrecosScreen.js');
-  assert.match(ap, /\{loadError && !\(items\.length === 0 && !loading\) \? \(/);
+  // Tour v6 (324): com a lista guardada quem avisa é a Precí (sem a faixa vermelha).
+  assert.match(ap, /\{loadError && !\(items\.length === 0 && !loading\) && !\(items\.length > 0 && !busca\.trim\(\)\) \? \(/);
   const tp = src('src/screens/TabelaPrecosScreen.js');
   // Rodada 17: o "Copiado" saiu do toast e foi para o botão (ver rodada17.test.mjs).
   assert.match(tp, /export const COPIADO_MS = 1500;/);

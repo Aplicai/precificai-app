@@ -17,6 +17,7 @@ import { View, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PreciSvg, { PreciRosto, PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
+import PreciReacao from './PreciReacao';
 import usePreciVisivel, { ESCONDIDA } from './usePreciVisivel';
 import { falaDaEntrada } from '../../data/preciFalas';
 import {
@@ -60,8 +61,11 @@ function useMinimizada() {
  * @param {number} [props.topo=150] distância do topo no modo 'lado'
  * @param {number} [props.margemBaixo=0] espaço extra embaixo no modo 'base' (tela sem rodapé:
  *   a barra de gestos do Android/iPhone não pode ficar por cima do balão)
+ * @param {'completo'|'proximo'} [props.modo] próximo produto: falas sem "contas do mês"
+ * @param {'ganha'|'apertado'|'perde'|null} [props.comparacao] resultado comparado com o
+ *   preço de hoje (tour v6, 086): festa / preocupada / "Opa, prejuízo!" (fraco)
  */
-export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, topo = 150, margemBaixo = 0 }) {
+export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, topo = 150, margemBaixo = 0, modo, comparacao = null }) {
   const { width, height } = useWindowDimensions();
   const lugar = lugarDaCompanheira(width);
   const minimizada = useMinimizada();
@@ -87,9 +91,16 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   if (minimizada == null) return null; // ainda lendo do aparelho
   const aoLado = lugar === 'lado';
   const forma = formaDaCompanheira({ minimizada, tecladoAberto, alturaTela: height, aoLado });
-  const texto = falaDaEntrada(fase, passo, semente);
+  const comp = passo === 'resultado' ? comparacao : null;
+  const texto = falaDaEntrada(fase, passo, semente, { modo, comparacao: comp });
   let pose = poseDaEntrada(passo);
   if (pulou && pose === 'falando') pose = 'pulando';
+  // 086: prejuízo de verdade é só 'fraco' (pose animada); o resto é reação estática.
+  if (comp === 'perde') pose = 'fraco';
+  const reacaoComp = comp === 'ganha' ? 'festa' : comp === 'apertado' ? 'preocupa' : null;
+  const figura = (tam, estilo) => (reacaoComp
+    ? <PreciReacao reacao={reacaoComp} tamanho={tam} mostrar espelhar />
+    : <PreciSvg tamanho={tam} pose={pose} gatilho={`${passo}-${comp || ''}`} style={estilo} />);
 
   if (aoLado) {
     if (!aparece) return null;
@@ -102,7 +113,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
             <PreciBalao texto={texto} rabo="baixo" anunciar onMinimizar={() => definirMinimizada(true)} />
             <View style={s.ladoPreci}>
               <PreciSegura>
-                <PreciSvg tamanho={104} pose={pose} gatilho={passo} style={s.espelho} />
+                {figura(104, s.espelho)}
               </PreciSegura>
             </View>
           </>
@@ -129,7 +140,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
     <View style={[s.base, margemBaixo ? { paddingBottom: 6 + margemBaixo } : null, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
       <View style={[s.coluna, s.baseLinha]}>
         <PreciSegura>
-          <PreciSvg tamanho={60} pose={pose} gatilho={passo} style={s.espelho} />
+          {figura(60, s.espelho)}
         </PreciSegura>
         <PreciBalao texto={texto} anunciar onMinimizar={() => definirMinimizada(true)} compacto style={{ flex: 1 }} />
       </View>

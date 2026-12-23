@@ -40,6 +40,7 @@ import InputField from './InputField';
 import SearchBar from './SearchBar';
 import EmptyState from './EmptyState';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
+import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   formatCurrency, formatPercent, formatPercentBR,
@@ -145,13 +146,6 @@ const TIPO_BADGE = {
   embalagem:     { label: 'Embalagem',  color: '#ea580c' },
 };
 
-// Mapas para "Como você vende" no produto
-// Sessão 28.37: alinhado com CATEGORY_COLORS de MateriaPrimaFormScreen pra
-// padronizar visual de categoria entre os formulários (insumo / preparo / produto).
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-];
 
 const TIPO_VENDA_MAP_TO_DB = { unidade: 'por_unidade', kg: 'por_kg', litro: 'por_litro' };
 const TIPO_VENDA_MAP_FROM_DB = (db) => {
@@ -2448,7 +2442,7 @@ export default function EntityCreateModal({
                 {(() => {
                   if (!catObj) return null;
                   const idx = categorias.findIndex(c => c.id === catObj.id);
-                  const dotColor = idx >= 0 ? CATEGORY_COLORS[idx % CATEGORY_COLORS.length] : colors.disabled;
+                  const dotColor = idx >= 0 ? corDaCategoria(categorias[idx].nome) : COR_SEM_CATEGORIA;
                   return <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dotColor, marginRight: 8 }} />;
                 })()}
                 <Text style={[styles.catSelectText, !catObj && { color: colors.textSecondary }, { flex: 1 }]}>
@@ -2827,12 +2821,12 @@ export default function EntityCreateModal({
                     onPress={() => { setCategoriaId(null); setShowCatPicker(false); }}
                   >
                     {/* Sessão 28.37: padroniza com layout colorido do MateriaPrimaForm */}
-                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.disabled, marginRight: 4 }} />
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: COR_SEM_CATEGORIA, marginRight: 4 }} />
                     <Text style={[styles.catRowText, !categoriaId && { color: colors.primary, fontFamily: fontFamily.bold }]}>Sem categoria</Text>
                     {!categoriaId && <Icon name="check" size={14} color={colors.primary} style={{ marginLeft: 'auto' }} />}
                   </TouchableOpacity>
                   {categorias.map((c, idx) => {
-                    const dotColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+                    const dotColor = corDaCategoria(c.nome);
                     const isActive = categoriaId === c.id;
                     const isEditingThis = editingCat && editingCat.id === c.id;
                     // Bug B fix — modo edição inline: substitui a row pelo input.

@@ -14,6 +14,7 @@ import { colors, spacing, fonts, fontFamily, layout } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import ResumoLegal from '../components/ResumoLegal';
+import PreciDica from '../components/preci/PreciDica';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { RESUMO_PRIVACIDADE, VERSAO_POLITICA, abrirPoliticaCompleta } from '../config/textosLegais';
 
@@ -33,6 +34,8 @@ export default function PrivacidadeScreen() {
           <Text style={styles.subtitle}>{VERSAO_POLITICA}</Text>
         </View>
       </View>
+      {/* Tour v6 (307): mesma Precí dos Termos. */}
+      <PreciDica reacao="seguro" texto="Seus dados são seus, e aqui está o resumo de como eu cuido deles com carinho." style={{ marginBottom: spacing.sm }} />
 
       <ResumoLegal
         itens={RESUMO_PRIVACIDADE}

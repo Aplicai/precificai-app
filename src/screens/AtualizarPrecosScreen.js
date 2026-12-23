@@ -85,6 +85,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
         icon="alert-circle"
         title="Sem conexão agora"
         description={`Os preços de ${nomeDaAba(activeTab).toLowerCase()} aparecem aqui quando a conexão voltar.`}
+        comPreci="sem_conexao"
         ctaLabel="Tentar de novo"
         ctaIcon="refresh-cw"
         onPress={loadData}
@@ -497,7 +498,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
       {/* Audit P0: banners de erro. Tour 15 (rodada 16): lista vazia sem
           conexão já mostra o aviso "Sem conexão agora" no lugar dela; a
           faixa vermelha repetia a mesma mensagem logo acima. */}
-      {loadError && !(items.length === 0 && !loading) ? (
+      {loadError && !(items.length === 0 && !loading) && !(items.length > 0 && !busca.trim()) ? (
         <TouchableOpacity
           style={styles.errorBanner}
           onPress={loadData}
@@ -520,14 +521,20 @@ export default function AtualizarPrecosScreen({ navigation }) {
           com a lista vazia (o EmptyState já traz a dela). Nas abas de compra,
           "Subir nota fiscal": a nota é lida e a pessoa só confirma. */}
       {items.length > 0 && !busca.trim() ? (() => {
-        const f = falaAtualizarPrecos(activeTab);
+        // Tour v6 (324): sem conexão com a lista guardada, a Precí avisa (no
+        // lugar da faixa vermelha) e oferece tentar de novo.
+        const f = loadError
+          ? { texto: 'Fiquei sem internet, então mostro os últimos preços e você salva quando ela voltar.', reacao: 'espera' }
+          : falaAtualizarPrecos(activeTab);
         return (
           <View style={[styles.preciWrap, isDesktop && styles.preciWrapDesktop]}>
             <PreciDica
               texto={f.texto}
               reacao={f.reacao}
               tamanho={isDesktop ? 64 : 56}
-              botao={f.nota && navigation ? { texto: 'Subir nota fiscal', onPress: () => navigation.navigate('ImportarNota') } : undefined}
+              botao={loadError
+                ? { texto: 'Tentar de novo', onPress: loadData }
+                : f.nota && navigation ? { texto: 'Subir nota fiscal', onPress: () => navigation.navigate('ImportarNota') } : undefined}
             />
           </View>
         );
@@ -563,7 +570,8 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 <View style={{ alignItems: 'center' }}>
                   <EmptyState
                     icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
-                    title={busca.trim() ? 'Nenhum item encontrado' : (activeTab === 'combos' ? 'Nenhum combo cadastrado' : 'Nenhum item cadastrado')}
+                    title={busca.trim() ? undefined : (activeTab === 'combos' ? 'Nenhum combo cadastrado' : 'Nenhum item cadastrado')}
+                    semResultado={busca.trim() ? busca : null}
                     description={busca.trim()
                       ? `Nenhum resultado para “${busca}”.`
                       : (activeTab === 'combos'
@@ -604,7 +612,8 @@ export default function AtualizarPrecosScreen({ navigation }) {
             <View style={{ alignItems: 'center' }}>
               <EmptyState
                 icon={busca.trim() ? 'search' : (activeTab === 'combos' ? 'layers' : 'dollar-sign')}
-                title={busca.trim() ? 'Nenhum item encontrado' : (activeTab === 'combos' ? 'Nenhum combo cadastrado' : 'Nenhum item cadastrado')}
+                title={busca.trim() ? undefined : (activeTab === 'combos' ? 'Nenhum combo cadastrado' : 'Nenhum item cadastrado')}
+                    semResultado={busca.trim() ? busca : null}
                 description={busca.trim()
                   ? `Nenhum resultado para “${busca}”.`
                   : (activeTab === 'combos'

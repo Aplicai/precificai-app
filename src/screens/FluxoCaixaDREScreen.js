@@ -966,7 +966,7 @@ function DRETab({
       {/* KPIs DRE */}
       <View style={[styles.kpiRow, !isDesktop && styles.kpiRowMobile]}>
         <KPICard
-          label="Receita Bruta"
+          label="Receita bruta"
           value={formatCurrency(dreNum.receitaBruta)}
           color={colors.primary}
           icon="dollar-sign"
@@ -980,14 +980,14 @@ function DRETab({
           isDesktop={isDesktop}
         />
         <KPICard
-          label="Lucro Bruto"
+          label="Lucro bruto"
           value={formatCurrency(linhas.lucroBruto)}
           color={linhas.lucroBruto >= 0 ? colors.success : colors.error}
           icon="trending-up"
           isDesktop={isDesktop}
         />
         <KPICard
-          label="Lucro Líquido"
+          label="Lucro líquido"
           value={formatCurrency(linhas.lucroLiquido)}
           color={linhas.lucroLiquido >= 0 ? colors.primary : colors.error}
           icon={linhas.lucroLiquido >= 0 ? 'check-circle' : 'alert-circle'}
@@ -1081,7 +1081,7 @@ function DRETab({
         {/* Despesas Fixas — com toggle "Usar do Financeiro" */}
         <View style={styles.dreFixasBox}>
           <DREEditableRow
-            label="(-) Despesas Fixas"
+            label="(-) Despesas fixas"
             value={dre.despesasFixas}
             numValue={dreNum.despesasFixas}
             onChangeText={(v) => setDreField('despesasFixas', v)}
@@ -1148,7 +1148,7 @@ function DRETab({
         </View>
 
         <DREEditableRow
-          label="(-) Despesas Variáveis"
+          label="(-) Despesas variáveis"
           value={dre.despesasVariaveis}
           numValue={dreNum.despesasVariaveis}
           onChangeText={(v) => setDreField('despesasVariaveis', v)}
@@ -1158,7 +1158,7 @@ function DRETab({
         />
 
         <DRESubtotalRow
-          label="(=) Total Despesas Operacionais"
+          label="(=) Total de despesas operacionais"
           value={linhas.totalOperacionais}
           pctText={pctText(linhas.totalOperacionais)}
           muted
@@ -1173,7 +1173,7 @@ function DRETab({
 
         <DRESectionHeader title="NÃO-OPERACIONAIS" />
         <DREEditableRow
-          label="(+) Outras Receitas"
+          label="(+) Outras receitas"
           value={dre.outrasReceitas}
           numValue={dreNum.outrasReceitas}
           onChangeText={(v) => setDreField('outrasReceitas', v)}
@@ -1182,7 +1182,7 @@ function DRETab({
           pctText={pctText(dreNum.outrasReceitas)}
         />
         <DREEditableRow
-          label="(-) Outras Despesas"
+          label="(-) Outras despesas"
           value={dre.outrasDespesas}
           numValue={dreNum.outrasDespesas}
           onChangeText={(v) => setDreField('outrasDespesas', v)}

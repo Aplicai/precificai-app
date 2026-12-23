@@ -104,8 +104,8 @@ const QUADRANTES = {
     significado: 'Dão prejuízo ou vendem pouco com pouco lucro, e ocupam espaço no cardápio sem retorno',
     dicas: [
       'Considere descontinuar: cardápio enxuto vende mais e simplifica a cozinha.',
-      'OU reformule a receita para gastar menos e sobrar mais.',
-      'OU aproveite como item de combo/kit, agregando valor a outro produto.',
+      'Se quiser manter, reformule a receita para gastar menos e sobrar mais.',
+      'Outra saída é usar como item de combo ou kit, junto de um produto que vende bem.',
       'Avalie se ao menos cobre o custo fixo antes de manter por hábito.',
     ],
     exemplo:

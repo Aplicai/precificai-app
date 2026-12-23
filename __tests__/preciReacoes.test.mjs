@@ -59,3 +59,17 @@ test('catálogo de dicas: voz da Precí', () => {
     }
   }
 });
+
+test('tour v6 (330): dica de recurso que a conta não usa (requer) fica de fora', async () => {
+  const { dicasPossiveis } = await import('../src/utils/dicaSemRepetir.js');
+  const { DICAS } = await import('../src/data/preciDicas.js');
+  const lista = [{ texto: 'a' }, { texto: 'b', requer: 'produtos' }];
+  assert.equal(dicasPossiveis(lista, { produtos: false }).length, 1);
+  assert.equal(dicasPossiveis(lista, { produtos: true }).length, 2);
+  assert.equal(dicasPossiveis(lista, null).length, 2, 'sem saber: mantém');
+  // Mais (conta vazia): nada de Ranking.
+  const semProdutos = dicasPossiveis(DICAS.mais, { produtos: false });
+  assert.ok(!semProdutos.some((d) => /ranking/i.test(d.texto)));
+  assert.ok(semProdutos.length >= 10, 'ainda sobram dicas para conta vazia');
+  for (const lista2 of Object.values(DICAS)) for (const d of lista2) if (d.requer) assert.equal(d.requer, 'produtos');
+});

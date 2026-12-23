@@ -1161,11 +1161,13 @@ export default function DeliveryCombosScreen() {
   }
 
   // Sessão 28.8 — totais para o header (KPIs rápidos)
-  const totalCombos = combos.length;
+  // Tour v6 (282): o combo com exclusão pendente (toast de desfazer) já não conta.
+  const combosNaoExcluidos = combos.filter(c => !undoDelete.hiddenIds.has(c.id));
+  const totalCombos = combosNaoExcluidos.length;
   // Auditoria 2026-09-09: lucro LÍQUIDO (desconta fixo/variável), igual ao card
   // e ao resumo do modal — antes somava preço−custo (bruto), inflando o "lucro
   // potencial" mostrado no cabeçalho da tela.
-  const totalLucroPotencial = combos.reduce((acc, c) => {
+  const totalLucroPotencial = combosNaoExcluidos.reduce((acc, c) => {
     const lp = calcLucroLiquidoCombo(safeNum(c.preco_venda), safeNum(c.custo), contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc);
     return acc + (lp > 0 ? lp : 0);
   }, 0);
@@ -1302,11 +1304,11 @@ export default function DeliveryCombosScreen() {
       <ConfirmDeleteModal
         visible={!!confirmRemove}
         isFocused={isFocused}
-        titulo="Remover Combo"
+        titulo="Excluir combo"
         nome={confirmRemove?.nome}
         onConfirm={confirmRemove?.onConfirm}
         onCancel={() => setConfirmRemove(null)}
-        confirmLabel="Remover"
+        confirmLabel="Excluir"
       />
 
       {/* Create / Edit modal — Sessão 28.8: full-sheet mobile, 2 colunas desktop */}

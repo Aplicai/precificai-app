@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
+import { corDaCategoria } from '../utils/corCategoria';
 import { formatCurrency, formatPercentBR, formatNumberBR, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, safeNum, buildPricingConfig } from '../utils/calculations';
 import { mixDeCusto, vendasPorProduto } from '../utils/mixDeCusto';
 import {
@@ -25,13 +26,6 @@ import { custosDosCombos, combosComoLinhasRelatorio } from '../utils/combosCusto
 import { openPrintableHTML } from '../utils/openPrintableHTML';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
-// Paleta de cores para chips de categoria — espelha o padrão de ProdutosListScreen
-// para manter coerência visual entre telas que filtram por categoria.
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
 // Meta (fração) → "15%" / "17,5%" pro texto compartilhado.
 function metaTxt(meta) {
@@ -39,9 +33,6 @@ function metaTxt(meta) {
   return formatPercentBR(pct, Number.isInteger(pct) ? 0 : 1);
 }
 
-function getCategoryColor(index) {
-  return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
 
 function escapeHtml(text) {
   if (!text) return '';
@@ -739,6 +730,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             ? 'Limpe o filtro para ver o relatório completo, ou cadastre produtos nessa categoria.'
             : 'Cadastre seus produtos para ver o relatório simplificado.'}
           comPreci={categoriaAtivaNome ? null : 'relatorio'}
+          // Tour v6 (339): o vazio de verdade ganha o botão, como os outros vazios.
+          ctaLabel={categoriaAtivaNome ? undefined : 'Cadastrar produto'}
+          onPress={categoriaAtivaNome ? undefined : () => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openNovoProduto: true } })}
         />
         {categoriaAtivaNome && (
           <TouchableOpacity
@@ -796,7 +790,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           >
             {[{ id: 'todas', nome: 'Todas' }, ...categorias].map((item, index) => {
               const isActive = filtroCategoria === item.id;
-              const chipColor = item.id === 'todas' ? colors.primary : getCategoryColor(index - 1);
+              const chipColor = item.id === 'todas' ? colors.primary : corDaCategoria(item.nome);
               return (
                 <TouchableOpacity
                   key={String(item.id)}
@@ -852,6 +846,11 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
             ? 'Coloque o preço de venda em pelo menos um produto para ver o relatório.'
             : 'Preencha quanto você vende por mês no Financeiro para ver o relatório.'}
           comPreci={data.produtosComPreco === 0 ? 'relatorio_sem_preco' : 'relatorio_sem_vendas'}
+          ctaLabel={data.produtosComPreco === 0 ? 'Ver meus produtos' : 'Abrir o Financeiro'}
+          ctaIcon={data.produtosComPreco === 0 ? 'tag' : 'dollar-sign'}
+          onPress={() => (data.produtosComPreco === 0
+            ? navigation.navigate('Produtos', { screen: 'ProdutosList' })
+            : navigation.navigate('FinanceiroMain'))}
         />
       )}
 
@@ -1034,8 +1033,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 accessibilityLabel={`Editar ${p.nome}: vende por ${formatCurrency(p.precoVenda)}, ${p.lucro >= 0 ? 'lucro' : 'perde'} ${formatCurrency(Math.abs(p.lucro))} por unidade`}
               >
                 <Text
-                  style={[styles.precCell, { flex: 1 }]}
-                  numberOfLines={1}
+                  style={[styles.precCell, { flex: 1, paddingRight: spacing.sm }]}
+                  // Tour v6 (165): nome cortado ("Bolo de pote de 250 ..."); até 2 linhas.
+                  numberOfLines={2}
                   {...(Platform.OS === 'web' ? { title: p.nome } : {})}
                 >
                   {p.nome}
