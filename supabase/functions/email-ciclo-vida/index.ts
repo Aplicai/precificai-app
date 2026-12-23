@@ -159,13 +159,14 @@ function contaInterna(email: string): boolean {
 }
 
 // deno-lint-ignore no-explicit-any
-async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
+async function rodarRegua(supabase: any, enviar: boolean, limite: number, esperandoPreci: Set<string> = new Set()) {
   const relatorio: Record<string, unknown>[] = [];
   const { data: candidatos, error } = await supabase.rpc('email_regua_candidatos', {});
   // Erro de leitura: não envia nada (nunca tratar "não consegui ler" como "pode mandar").
   if (error) return { erro: error.message, relatorio };
   if (enviar && !segredoOptout()) return { erro: 'EMAIL_OPTOUT_SECRET ausente: nada enviado', relatorio };
-  const lista = ((candidatos || []) as (Candidato & { user_id: string; email: string })[]).filter((c) => !contaInterna(c.email));
+  const lista = ((candidatos || []) as (Candidato & { user_id: string; email: string })[])
+    .filter((c) => !contaInterna(c.email) && !esperandoPreci.has(c.user_id));
   const alertas: string[] = [];
   if (lista.length > limite) alertas.push(`${lista.length} pessoas na régua hoje; teto de ${limite} atingido`);
   let falhasSeguidas = 0;
@@ -208,6 +209,17 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
 }
 
 // ---------- apresentação da Precí (levas) ----------
+
+// Quem a régua deve deixar para a apresentação (vazio com a chave desligada).
+// deno-lint-ignore no-explicit-any
+async function filaPreci(supabase: any): Promise<{ ids: Set<string> } | { erro: string }> {
+  const { data: cfg, error } = await supabase.from('email_config').select('valor').eq('chave', 'preci_ativa').maybeSingle();
+  if (error) return { erro: error.message };
+  if (cfg?.valor !== true) return { ids: new Set() };
+  const { data, error: errC } = await supabase.rpc('email_preci_candidatos', { p_limite: 1000 });
+  if (errC) return { erro: errC.message };
+  return { ids: new Set(((data || []) as { user_id: string }[]).map((c) => c.user_id)) };
+}
 
 // deno-lint-ignore no-explicit-any
 async function rodarPreci(supabase: any, enviar: boolean) {
@@ -359,7 +371,14 @@ serve(async (req) => {
   let regua: unknown = null;
   if (automatico && horaBrasilia() === 10 && diaUtilBrasilia()) {
     const { data: cfg, error: errCfg } = await supabase.from('email_config').select('valor').eq('chave', 'regua_ativa').maybeSingle();
-    regua = errCfg ? { erro: errCfg.message } : cfg?.valor === true ? await rodarRegua(supabase, true, REGUA_TETO) : { pulado: 'régua desligada' };
+    if (errCfg) regua = { erro: errCfg.message };
+    else if (cfg?.valor !== true) regua = { pulado: 'régua desligada' };
+    else {
+      // Com a apresentação ligada, quem ainda vai conhecer a Precí espera por ela: a régua sai às 10h
+      // e, sem isto, pegaria a pessoa antes (no máximo 1 e-mail por semana).
+      const espera = await filaPreci(supabase);
+      regua = 'erro' in espera ? espera : await rodarRegua(supabase, true, REGUA_TETO, espera.ids);
+    }
   }
 
   // Apresentação da Precí: 1 leva por dia, às 11h, em dia útil, só com a chave ligada.
