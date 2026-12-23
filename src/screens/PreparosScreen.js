@@ -43,6 +43,7 @@ import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
 import TecladoNoModal from '../components/TecladoNoModal';
+import { refTituloWeb } from '../utils/tituloWeb';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 
 
@@ -751,7 +752,8 @@ export default function PreparosScreen({ navigation }) {
                     const showActions = !isWeb || hovered;
                     return (
                   <>
-                  <View style={styles.gridCardTop}>
+                  {/* Tour v7 desktop (013): nome longo cortado mostra o nome inteiro ao passar o mouse. */}
+                  <View style={styles.gridCardTop} ref={refTituloWeb(item.nome)}>
                     {bulk.active && (
                       <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: 8 }]}>
                         {selected && <Icon name="check" size={12} color="#fff" />}
@@ -1091,7 +1093,7 @@ export default function PreparosScreen({ navigation }) {
                 )}
 
                 <View style={styles.rowInfo}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} ref={refTituloWeb(item.nome)}>
                     {Number(item.favorito) === 1 && (
                       <Icon name="star" size={11} color={colors.yellow || '#FFC83A'} />
                     )}

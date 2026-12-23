@@ -149,6 +149,8 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     padding: spacing.sm + 2,
+    // Tour v7 desktop (021/040/070): com altura fixa o texto ficava colado em cima no web.
+    justifyContent: 'center',
     borderRadius: borderRadius.sm,
     borderWidth: 1,
     borderColor: colors.border,
@@ -162,6 +164,8 @@ const styles = StyleSheet.create({
   confirmBtn: {
     flex: 1,
     padding: spacing.sm + 2,
+    // Tour v7 desktop (021/040/070): com altura fixa o texto ficava colado em cima no web.
+    justifyContent: 'center',
     borderRadius: borderRadius.sm,
     backgroundColor: colors.error,
     alignItems: 'center',

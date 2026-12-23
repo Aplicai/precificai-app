@@ -10,7 +10,7 @@
  *   "O simulador de preços no iFood eu tenho que buscar o produto.
  *    Eu tenho que buscar um produto por produto."
  */
-import React, { useCallback, useMemo, useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, Platform } from 'react-native';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -28,6 +28,7 @@ import { calcularPrecoBalcao } from '../utils/precificacao';
 import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo } from '../utils/deliveryAdapter';
 import { calcCustoComboDosItens } from '../utils/comboPricing';
+import { juntarPorId } from '../utils/juntarLinhas';
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
 import usePersistedState from '../hooks/usePersistedState';
 import usePlan from '../hooks/usePlan';
@@ -109,23 +110,36 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
   // Audit 09/09 / Tour v5: "Ver detalhes" da Precí, fechado por padrão, persistido.
   const [legendaAberta, setLegendaAberta] = usePersistedState('delivery.legendaAberta', false);
 
-  useFocusEffect(useCallback(() => { carregar(); }, []));
+  // Tour v7 desktop (045/047): a tela inteira voltava para "Carregando
+  // produtos…" com o popup "Preço no delivery" aberto — o popup sumia e
+  // reaparecia (e o X parecia "reabrir"). Causa: toda recarga (foco, voltar à
+  // aba do navegador, que no web dispara `visibilitychange`) trocava a tabela
+  // pelo carregando, desmontando o Modal; e foco disparava 2 cargas
+  // (useFocusEffect + listener 'focus'). Agora: o carregando só na 1ª carga;
+  // as outras recalculam por baixo (tabela e popup continuam), uma de cada vez.
+  const carregouRef = useRef(false);
+  const carregandoRef = useRef(false);
+  const deNovoRef = useRef(false);
+  const carregarRef = useRef(null);
 
-  // Sessão 28.30: fallback explícito — useFocusEffect às vezes não dispara
-  // quando user edita produto em OUTRA aba do navegador e volta. Listener
-  // explícito + visibility change garante reload.
+  useFocusEffect(useCallback(() => { carregarRef.current?.(); }, []));
+
+  // Sessão 28.30: editar produto em OUTRA aba do navegador e voltar precisa
+  // recarregar (useFocusEffect não dispara) → visibilitychange. App instalado:
+  // o mesmo quando o app volta ao primeiro plano. Só com a tela em foco.
   useEffect(() => {
-    const unsub = navigation.addListener('focus', () => { carregar(); });
+    const recarregarSeEmFoco = () => {
+      try { if (navigation.isFocused && !navigation.isFocused()) return; } catch {}
+      carregarRef.current?.();
+    };
     let onVis;
     if (typeof document !== 'undefined' && document.addEventListener) {
-      onVis = () => { if (!document.hidden) carregar(); };
+      onVis = () => { if (!document.hidden) recarregarSeEmFoco(); };
       document.addEventListener('visibilitychange', onVis);
     }
-    // App instalado: o mesmo recarregamento quando o app volta ao primeiro plano.
-    const pararAoVoltar = aoVoltarAoApp(() => { carregar(); });
+    const pararAoVoltar = aoVoltarAoApp(recarregarSeEmFoco);
     return () => {
       pararAoVoltar();
-      try { unsub(); } catch {}
       if (onVis && typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVis);
       }
@@ -133,20 +147,32 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
   }, [navigation]);
 
   async function carregar() {
+    // Pedido no meio de outra carga: roda mais uma vez no fim (pega a edição
+    // mais nova sem empilhar cargas em paralelo).
+    if (carregandoRef.current) { deNovoRef.current = true; return; }
+    carregandoRef.current = true;
     // Sessão 28.30: limpa cache antes de carregar — garante que UPDATE em
     // outra tela seja visto na hora.
     try {
       const { clearQueryCache } = await import('../database/supabaseDb');
       clearQueryCache?.();
     } catch {}
-    setLoading(true);
+    if (!carregouRef.current) setLoading(true);
     try {
       const db = await getDatabase();
-      const [prods, allIngs, allPreps, allEmbs, plats, cfgRows, fixasRows, varsRows, fatRows, ppdRows, embsCatalogo] = await Promise.all([
+      // Tour v7 (045: 4–5 s para abrir): tudo numa leva só e sem JOIN no SQL
+      // (no web cada JOIN eram 2 idas em fila; antes ainda havia uma 2ª leva
+      // para os combos). A junção é feita aqui (juntarPorId = INNER JOIN).
+      // Consultas de combos tolerantes a erro: um combo com problema não pode
+      // esconder a lista de produtos.
+      const [
+        prods, piRows, ppRows, peRows, plats, cfgRows, fixasRows, varsRows, fatRows, ppdRows, embsCatalogo,
+        combosList, comboItens, materiasList, preparosList, adicionaisList,
+      ] = await Promise.all([
         db.getAllAsync('SELECT * FROM produtos ORDER BY nome'),
-        db.getAllAsync('SELECT pi.produto_id, pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id'),
-        db.getAllAsync('SELECT pp.produto_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
-        db.getAllAsync('SELECT pe.produto_id, pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id'),
+        db.getAllAsync('SELECT produto_id, materia_prima_id, quantidade_utilizada FROM produto_ingredientes'),
+        db.getAllAsync('SELECT produto_id, preparo_id, quantidade_utilizada FROM produto_preparos'),
+        db.getAllAsync('SELECT produto_id, embalagem_id, quantidade_utilizada FROM produto_embalagens'),
         db.getAllAsync('SELECT * FROM delivery_config WHERE ativo = 1 ORDER BY id'),
         db.getAllAsync('SELECT * FROM configuracao'),
         db.getAllAsync('SELECT valor FROM despesas_fixas'),
@@ -154,20 +180,19 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
         db.getAllAsync('SELECT valor FROM faturamento_mensal WHERE valor > 0'),
         // Sessão 28.23: carrega preços DELIVERY que o user cadastrou (produto_preco_delivery)
         db.getAllAsync('SELECT produto_id, plataforma_id, preco_venda FROM produto_preco_delivery').catch(() => []),
-        // Embalagem de delivery do produto (produtos.embalagem_delivery_id) — o wrapper
-        // SQL só aceita UM join por query, então resolvemos o preço em JS.
+        // Catálogo de embalagens: custo das embalagens da receita e a de
+        // delivery do produto (produtos.embalagem_delivery_id).
         db.getAllAsync('SELECT id, nome, preco_unitario FROM embalagens').catch(() => []),
-      ]);
-      // Tour 7 (H38/H47): combos também entram na Visão geral (a tela Combos
-      // promete isso). Consultas à parte e tolerantes a erro: um combo com
-      // problema não pode esconder a lista de produtos.
-      const [combosList, comboItens, materiasList, preparosList, adicionaisList] = await Promise.all([
+        // Tour 7 (H38/H47): combos também entram na Visão geral.
         db.getAllAsync('SELECT * FROM delivery_combos ORDER BY nome').catch(() => []),
         db.getAllAsync('SELECT * FROM delivery_combo_itens').catch(() => []),
         db.getAllAsync('SELECT id, nome, preco_por_kg, unidade_medida FROM materias_primas').catch(() => []),
         db.getAllAsync('SELECT id, nome, custo_por_kg, unidade_medida FROM preparos').catch(() => []),
         db.getAllAsync('SELECT * FROM delivery_adicionais').catch(() => []),
       ]);
+      const allIngs = juntarPorId(piRows, 'materia_prima_id', materiasList, { preco_por_kg: 'preco_por_kg', unidade_medida: 'unidade_medida' });
+      const allPreps = juntarPorId(ppRows, 'preparo_id', preparosList, { custo_por_kg: 'custo_por_kg', unidade_medida: 'unidade_medida' });
+      const allEmbs = juntarPorId(peRows, 'embalagem_id', embsCatalogo, { preco_unitario: 'preco_unitario' });
       const embsById = {};
       (embsCatalogo || []).forEach(e => { embsById[e.id] = e; });
       // Mapa { `produtoId-platformaId`: preco }
@@ -238,12 +263,16 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
       setProdutos([...linhas, ...linhasCombo]);
       setPlataformas(plats || []);
       setPrecosCadastrados(ppdMap);
+      carregouRef.current = true;
     } catch (e) {
       console.error('[SimuladorLote.carregar]', e);
     } finally {
       setLoading(false);
+      carregandoRef.current = false;
+      if (deNovoRef.current) { deNovoRef.current = false; carregar(); }
     }
   }
+  carregarRef.current = carregar;
 
   // Sessão 28.16/28.25: 3 valores por plataforma
   // - "MEU PREÇO" (preço atual cadastrado em produto_preco_delivery)
@@ -490,11 +519,13 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                 <View style={[styles.cellNumeric, styles.stickyCol, { left: 170, borderRightWidth: 1, borderRightColor: colors.border }]}>
                   <Text style={styles.cellValueDim}>{formatCurrency(linha.prod.cmv)}</Text>
                 </View>
-                <View style={[styles.cellNumeric, styles.stickyCol, { left: 262, borderRightWidth: 1, borderRightColor: colors.border }]}>
+                {/* Tour v7 desktop (043): valor em cima e a nota embaixo (lado a lado
+                    a nota saía cortada: "R$ 4,71 sem …"). */}
+                <View style={[styles.cellNumeric, styles.cellEmPilha, styles.stickyCol, { left: 262, borderRightWidth: 1, borderRightColor: colors.border }]}>
                   <Text style={[styles.cellValueDim, linha.prod.embDeliveryCusto > 0 && { color: colors.text }]}>{formatCurrency(linha.prod.cmvDelivery)}</Text>
                   {/* Tour v6 (conf-desktop 043): igual ao custo dos ingredientes
                       parecia erro; diz se a embalagem do delivery entrou. */}
-                  <Text style={{ fontSize: 10, color: colors.textSecondary, fontFamily: fontFamily.regular }} numberOfLines={1}>
+                  <Text style={styles.cellNotaPilha} numberOfLines={2}>
                     {linha.prod.embDeliveryCusto > 0 ? `com embalagem ${formatCurrency(linha.prod.embDeliveryCusto)}` : 'sem embalagem extra'}
                   </Text>
                 </View>
@@ -711,5 +742,7 @@ const styles = StyleSheet.create({
   headerText: { fontSize: 12, fontFamily: fontFamily.bold, color: colors.text, textAlign: 'center' },
   produtoNome: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
   cellValueDim: { fontSize: 13, color: colors.textSecondary, fontFamily: fontFamily.regular },
+  cellEmPilha: { flexDirection: 'column', gap: 1, paddingHorizontal: 4 },
+  cellNotaPilha: { fontSize: 10, lineHeight: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, textAlign: 'center' },
   cellValuePrimary: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text },
 });

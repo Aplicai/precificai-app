@@ -549,3 +549,19 @@ test('tour desktop v6 (004): etapa de uma parada só, feita, diz "1 de 1 parada"
     assert.equal(e.resumo, `${e.total} de ${e.total} paradas`);
   }
 });
+
+test('tour v7 (006): abrir a trilha mira a parada da vez', () => {
+  const f = T.alvoDaRolagemDaTrilha;
+  // Parada da vez 2 telas abaixo do começo → centraliza a parada.
+  assert.equal(f({ topoCaixa: 300, topoAtual: 1900, baseAtual: 1980, alturaJanela: 800 }), 'atual');
+  // Começo + parada cabem na tela, mas a parada está fora → mostra do começo.
+  assert.equal(f({ topoCaixa: 300, topoAtual: 850, baseAtual: 930, alturaJanela: 800 }), 'caixa');
+  // Parada já à vista → não rola.
+  assert.equal(f({ topoCaixa: 100, topoAtual: 400, baseAtual: 480, alturaJanela: 800 }), null);
+  // Parada embaixo da barra verde do topo → rola.
+  assert.notEqual(f({ topoCaixa: -900, topoAtual: 40, baseAtual: 120, alturaJanela: 800 }), null);
+  // Sem parada medida: igual a antes (só rola se o começo não está à vista).
+  assert.equal(f({ topoCaixa: 20, alturaJanela: 800 }), 'caixa');
+  assert.equal(f({ topoCaixa: 200, alturaJanela: 800 }), null);
+  assert.equal(f({ topoCaixa: 200, alturaJanela: 0 }), null);
+});

@@ -862,7 +862,7 @@ export default function EmbalagensScreen({ navigation }) {
                                 desktop, como em Preparos/Produtos — antes não havia como excluir
                                 uma embalagem direto da tela no desktop. */}
                             <View style={styles.gridCardBottom}>
-                              <Text style={styles.gridCardPrice}>{formatCurrencyUnit(item.preco_unitario)}/{getUnidadeInfo(item.unidade_medida).label}</Text>
+                              <Text style={styles.gridCardPrice}>{formatCurrencyUnit(item.preco_unitario)}<Text style={styles.rowPrecoUn}>/{getUnidadeInfo(item.unidade_medida).label}</Text></Text>
                               {!bulk.active && (
                                 <View style={[{ flexDirection: 'row', alignItems: 'center', marginLeft: 6, gap: 2 }, !showActions && { opacity: 0 }]}>
                                   <TouchableOpacity

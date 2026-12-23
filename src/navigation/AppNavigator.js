@@ -28,7 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import TelaAbertura from '../components/TelaAbertura';
 import { liberarSplash } from '../utils/splashApp';
-import { lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador } from '../utils/navegacaoPersistida';
+import { lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador, hrefSemRotaDeEntrada } from '../utils/navegacaoPersistida';
 
 import LoginScreen from '../screens/LoginScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
@@ -1036,6 +1036,18 @@ export default function AppNavigator() {
     }
     return () => { cancelado = true; };
   }, [user]);
+
+  // Tour v7 (003): logado (fora da recuperação de senha), o endereço não fica
+  // em "/login": o linking só existe nas rotas de entrada, então ninguém mais
+  // atualizava a URL. replaceState (não push): o "voltar" não leva ao login.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!user?.id || passwordRecovery) return;
+    const limpa = hrefSemRotaDeEntrada(window.location.href);
+    if (limpa) {
+      try { window.history.replaceState(window.history.state, '', limpa); } catch {}
+    }
+  }, [user?.id, passwordRecovery]);
 
   if (loading) {
     // Abertura (22/12/2026): era uma tela verde com spinner entre a abertura

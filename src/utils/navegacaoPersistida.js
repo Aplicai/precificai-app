@@ -118,3 +118,20 @@ export function gravarNavegacaoNoNavegador(userId, estado, win) {
 export function esquecerNavegacao(win) {
   try { sessao(win)?.removeItem(CHAVE_NAVEGACAO); } catch {}
 }
+
+// Tour v7 (003): depois de entrar, o endereço ficava "/login" em todas as telas
+// (o linking só vale nas rotas de entrada; logado, ninguém atualizava a URL).
+export const CAMINHOS_DE_ENTRADA = Object.freeze(['/login', '/register', '/forgot-password', '/reset-password']);
+
+/**
+ * Endereço sem a rota de entrada ("/login" → "/"), mantendo ?busca e #âncora.
+ * null quando não há nada a trocar (já fora das rotas de entrada, ou href inválido).
+ */
+export function hrefSemRotaDeEntrada(href) {
+  if (!href || typeof href !== 'string') return null;
+  let u;
+  try { u = new URL(href); } catch { return null; }
+  const caminho = u.pathname.replace(/\/+$/, '').toLowerCase();
+  if (!CAMINHOS_DE_ENTRADA.includes(caminho)) return null;
+  return `${u.origin}/${u.search}${u.hash}`;
+}

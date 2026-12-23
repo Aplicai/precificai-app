@@ -28,6 +28,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
+import { alternarExibicaoUnidade, unidadesDoChip } from '../utils/unidadeItemReceita';
 import Icon from './Icon';
 import { paraOndeVaiPreco } from '../utils/paraOndeVaiPreco';
 import UndoToast from './UndoToast';
@@ -1137,6 +1138,15 @@ export default function EntityCreateModal({
     });
   }
 
+  // Tour v7 desktop (016): chip da unidade alterna g ↔ kg / mL ↔ L.
+  function alternarUnidadeItem(idx) {
+    setItens(prev => {
+      const next = [...prev];
+      next[idx] = alternarExibicaoUnidade(next[idx]);
+      return next;
+    });
+  }
+
   function removerItem(idx) {
     setItens(prev => prev.filter((_, i) => i !== idx));
   }
@@ -1504,8 +1514,8 @@ export default function EntityCreateModal({
                     </View>
                   );
                 })()}
-                <View style={styles.unidadeBadge}>
-                  <Text style={styles.unidadeBadgeText}>{(() => {
+                {(() => {
+                  const textoUnidade = (() => {
                     if (it.sub && subUnidadeExibicao(it.unidade, qtd, true)) return subUnidadeExibicao(it.unidade, qtd, true);
                     if (it.tipo === 'materia_prima') {
                       const mp = allMaterias.find(m => m.id === it.id);
@@ -1520,8 +1530,30 @@ export default function EntityCreateModal({
                       return shortUnidade(pr?.unidade_medida || it.unidade, 'preparo');
                     }
                     return it.unidade;
-                  })()}</Text>
-                </View>
+                  })();
+                  // Tour v7 desktop (016): ingrediente em kg/L — o chip alterna
+                  // g ↔ kg (mL ↔ L). Só a exibição muda; grava na unidade dele.
+                  const chip = it.tipo === 'materia_prima' ? unidadesDoChip(it) : null;
+                  if (!chip) {
+                    return (
+                      <View style={styles.unidadeBadge}>
+                        <Text style={styles.unidadeBadgeText}>{textoUnidade}</Text>
+                      </View>
+                    );
+                  }
+                  return (
+                    <TouchableOpacity
+                      onPress={() => alternarUnidadeItem(index)}
+                      style={[styles.unidadeBadge, styles.unidadeBadgeTroca]}
+                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quantidade em ${chip.agora}. Tocar para usar ${chip.proxima}`}
+                    >
+                      <Text style={styles.unidadeBadgeText}>{chip.agora}</Text>
+                      <Icon name="repeat" size={10} color={colors.primary} duotone={false} />
+                    </TouchableOpacity>
+                  );
+                })()}
                 <TouchableOpacity
                   onPress={() => removerItem(index)}
                   style={styles.itemDeleteBtn}
@@ -2611,7 +2643,9 @@ export default function EntityCreateModal({
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title} numberOfLines={1}>{tituloModal}</Text>
-              {isEditing && <Text style={styles.subtitleHeader}>{isProduto ? 'Editar produto' : 'Editar receita base'}</Text>}
+              {/* Tour v7 desktop (014): carregando (sem nome ainda) o título já diz
+                  "Editar …"; o subtítulo só aparece quando o título é o nome. */}
+              {isEditing && !!nome && <Text style={styles.subtitleHeader}>{isProduto ? 'Editar produto' : 'Editar receita base'}</Text>}
             </View>
             <TouchableOpacity
               style={styles.closeBtn}

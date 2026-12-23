@@ -68,7 +68,7 @@ const CAMPOS_FORM = ['nome', 'marca', 'categoria_id', ...CAMPOS_PRECO];
 // Frase de compra 2026-10: "Comprei [5] [kg] por R$ [25,00]" + toggle "Tem perda?"
 // + resultado "Isso dá R$ 5,00 por kg". Helpers puros testados em
 // __tests__/compraSentence.test.mjs. As colunas salvas NÃO mudaram.
-import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBase, mensagensErroCompra, quantidadeAproveitada, sobraMaiorQueCompra } from '../utils/compraSentence';
+import { UNIDADE_PADRAO_NOVO, deveAbrirPerda, fraseCustoResultado, sufixoPrecoBase, MSG_QUANTIDADE_OBRIGATORIA, MSG_VALOR_OBRIGATORIO, quantidadeAproveitada, sobraMaiorQueCompra } from '../utils/compraSentence';
 import { rotuloDoPreco } from '../utils/rotuloPrecoCompra';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
@@ -1503,7 +1503,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             ("Comprei [5] [kg]" / "por R$ [25,00]"), no desktop fica numa só. */}
         {/* Rodada 4: duas linhas fixas, "Comprei [1000] [g]" e "por R$ [18,99]",
             para o R$ nunca ficar numa linha e o campo na outra. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: errors.quantidade_bruta ? 2 : spacing.sm }}>
           <Text style={sentenceWordStyle}>Comprei</Text>
           <InputField
             value={form.quantidade_bruta}
@@ -1534,6 +1534,13 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             style={{ marginBottom: 0, width: 92 }}
           />
         </View>
+        {/* Tour v7 desktop (031): o erro da quantidade fica embaixo do "Comprei"
+            (antes os dois erros iam juntos embaixo do preço). */}
+        {errors.quantidade_bruta ? (
+          <Text style={{ fontSize: fonts.tiny || 11, color: colors.error, fontFamily: fontFamily.medium, fontWeight: '500', marginBottom: spacing.sm }} accessibilityLiveRegion="polite">
+            {MSG_QUANTIDADE_OBRIGATORIA}
+          </Text>
+        ) : null}
         {/* Tour 7 (F02): rótulo "Valor pago por 2 kg" (utils/rotuloPrecoCompra). */}
         <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: '500', marginBottom: 2 }} numberOfLines={1}>
           {rotuloValorPago}
@@ -1558,12 +1565,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             examples={['Comprei 1 kg de cebola por R$ 5,00', 'Comprei 500 g de camarão por R$ 35,00', 'Comprei 12 un de ovos por R$ 18,00']}
           />
         </View>
-        {(errors.quantidade_bruta || errors.valor_pago) ? (
-          <View style={{ marginBottom: spacing.sm }} accessibilityLiveRegion="polite">
-            {mensagensErroCompra(errors).map(m => (
-              <Text key={m} style={{ fontSize: fonts.tiny || 11, color: colors.error, fontFamily: fontFamily.medium, fontWeight: '500' }}>{m}</Text>
-            ))}
-          </View>
+        {errors.valor_pago ? (
+          <Text style={{ fontSize: fonts.tiny || 11, color: colors.error, fontFamily: fontFamily.medium, fontWeight: '500', marginBottom: spacing.sm }} accessibilityLiveRegion="polite">
+            {MSG_VALOR_OBRIGATORIO}
+          </Text>
         ) : avisoValorSemVirgula(form.valor_pago) ? (
           // Tour 8 (F12): "2500" sem vírgula é R$ 2.500,00; diz o que entendeu.
           <Text style={{ fontSize: fonts.tiny || 11, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: '500', marginBottom: spacing.sm }} accessibilityLiveRegion="polite">
@@ -1872,7 +1877,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           </View>
         )}
 
-        <View style={{ height: 40 }} />
+        {/* Tour v7 desktop (030): no computador (janela, rodapé grudado) o
+            respiro de 40 px virava um vão vazio embaixo do Salvar. */}
+        {!(isDesktop && Platform.OS === 'web') && <View style={{ height: 40 }} />}
       </View>
 
       {/* Modal de seleção / criação de subcategoria */}

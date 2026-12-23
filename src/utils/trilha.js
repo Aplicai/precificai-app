@@ -716,3 +716,27 @@ export function posicaoDaParada(trilha) {
   const texto = e.n === 0 ? 'O começo de tudo' : `Etapa ${e.n}, ${e.titulo.charAt(0).toLowerCase()}${e.titulo.slice(1)} · ${quanto}`;
   return { etapa: e.n, titulo: e.titulo, posicao: i + 1, total, faltam, texto };
 }
+
+/**
+ * Tour v7 desktop (006): ao abrir a trilha inteira no navegador, para onde rolar.
+ * A parada da vez (amarela) é o que a Precí manda tocar: se ela cabe na tela
+ * junto com o começo da trilha, mostra a trilha do começo ('caixa'); senão,
+ * centraliza a parada ('atual'). null = já está tudo à vista, não rola.
+ * Medidas em px relativas à janela (getBoundingClientRect).
+ * @param {{ topoCaixa:number, topoAtual?:number|null, baseAtual?:number|null, alturaJanela:number, barra?:number }} m
+ */
+export function alvoDaRolagemDaTrilha({ topoCaixa, topoAtual = null, baseAtual = null, alturaJanela, barra = 84 } = {}) {
+  const alto = Number(alturaJanela) || 0;
+  if (!alto || !Number.isFinite(topoCaixa)) return null;
+  const temAtual = Number.isFinite(topoAtual) && Number.isFinite(baseAtual);
+  if (temAtual) {
+    const atualVisivel = topoAtual >= barra && baseAtual <= alto - 16;
+    if (atualVisivel) return null;
+    // Cabe do começo da trilha até a parada da vez: mostra os dois.
+    if (baseAtual - topoCaixa <= alto - barra - 16) return 'caixa';
+    return 'atual';
+  }
+  // Sem parada da vez medida: o comportamento de antes (só o começo).
+  if (topoCaixa < 64 || topoCaixa > alto - 120) return 'caixa';
+  return null;
+}

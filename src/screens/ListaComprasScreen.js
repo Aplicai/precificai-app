@@ -18,7 +18,7 @@ import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import ProPreviewBanner from '../components/ProPreviewBanner';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
-import { formatQtdLista, contagemDaLista } from '../utils/listaComprasFormat';
+import { formatQtdLista, contagemDaLista, linhaDeCompraIngrediente, linhaDeCompraEmbalagem } from '../utils/listaComprasFormat';
 import { recuoFlutuante } from '../utils/recuoFlutuante';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
@@ -336,39 +336,24 @@ export default function ListaComprasScreen({ navigation }) {
       }
 
       // Converter para unidades de compra e calcular custo
+      // Tour v7 desktop (067): o que se compra por unidade (ovo, embalagem) vai
+      // inteiro e custa o que se leva — antes "1 un · R$ 0,37" (custo de 0,58
+      // ovo). Conta em utils/listaComprasFormat (linhaDeCompra*).
       const items = Object.values(consolidado).map(item => {
         // Classificador central: 'un'/'unidade', 'L'/'mL'/litro, 'g'/'kg'. Antes usava
         // .includes('unidade')/'ml', que ERRAVA os canônicos 'un' e 'L'/'mL' → insumo
         // por unidade aparecia como "10 g" em vez de "10 un".
         const tipo = getTipoUnidade(item.unidade_medida || 'g');
-        const isUnidade = tipo === 'unidade';
-        const isVolume = tipo === 'volume';
-        let displayQty, displayUnit;
-
-        if (isUnidade) {
-          displayQty = Math.ceil(item.totalGramas); // totalGramas = total de unidades p/ itens por unidade
-          displayUnit = 'un';
-        } else if (item.totalGramas >= 1000) {
-          displayQty = Math.ceil(item.totalGramas / 10) / 100; // 2 casas
-          displayUnit = isVolume ? 'L' : 'kg';
-        } else {
-          displayQty = Math.ceil(item.totalGramas);
-          displayUnit = isVolume ? 'mL' : 'g';
-        }
-
-        // Custo estimado: (totalGramas / quantidade_liquida_em_gramas) * valor_pago
-        const qtLiqGramas = safeNum(converterParaBase(item.quantidade_liquida, item.unidade_medida || 'g'));
-        // Audit P1: divisão por zero já protegida; safeNum garante consistência.
-        const pacotesNecessarios = qtLiqGramas > 0 ? safeNum(item.totalGramas / qtLiqGramas) : 0;
-        // Tour 11 (H20b): centavos fechados na linha; o total soma estes valores.
-        const custoEstimado = centavos(pacotesNecessarios * item.valor_pago);
-
-        return { ...item, displayQty, displayUnit, custoEstimado };
+        const linha = linhaDeCompraIngrediente({
+          tipo,
+          totalBase: item.totalGramas, // total de unidades p/ itens por unidade
+          quantidadeLiquidaBase: safeNum(converterParaBase(item.quantidade_liquida, item.unidade_medida || 'g')),
+          valorPago: item.valor_pago,
+        });
+        return { ...item, ...linha };
       });
       Object.values(embalagensLista).forEach((e) => {
-        const displayUnit = e.unidade_embalagem === 'Metros' ? 'm' : e.unidade_embalagem === 'Rolos' ? 'rolo' : 'un';
-        const displayQty = displayUnit === 'm' ? Math.ceil(e.total * 100) / 100 : Math.ceil(e.total - 1e-9);
-        items.push({ ...e, displayQty, displayUnit, custoEstimado: centavos(e.total * e.preco_unitario) });
+        items.push({ ...e, ...linhaDeCompraEmbalagem({ unidadeEmbalagem: e.unidade_embalagem, total: e.total, precoUnitario: e.preco_unitario }) });
       });
 
       // Group by category
@@ -395,7 +380,7 @@ export default function ListaComprasScreen({ navigation }) {
       // rola já para a posição conhecida; se o tamanho mudar, o onLayout corrige.
       rolarParaResultadoRef.current = true;
       if (resultadoYRef.current != null) setTimeout(() => rolarAte(resultadoYRef.current), 50);
-      setLista({ grouped, categorias, custoTotal, totalItems: items.length, titulo: contagemDaLista(items) });
+      setLista({ grouped, categorias, custoTotal, totalItems: items.length, titulo: contagemDaLista(items), arredondouUnidades: items.some((i) => i.arredondou) });
       // Sessão 28.53 — feedback após gerar lista
       setToast({ message: `Lista gerada · ${items.length} ${items.length === 1 ? 'item' : 'itens'}`, icon: 'shopping-cart' });
     } catch (e) {
@@ -673,7 +658,9 @@ export default function ListaComprasScreen({ navigation }) {
                               accessibilityLabel={`Unidades de ${p.nome}`}
                             />
                             <TouchableOpacity
-                              style={isDesktop ? styles.qtyBtnSm : styles.qtyBtn}
+                              // Tour v7 desktop (065): o + sempre funciona — mesmo estilo
+                              // "ativo" do − (antes ficava cinza e parecia desligado).
+                              style={[isDesktop ? styles.qtyBtnSm : styles.qtyBtn, styles.qtyBtnAtivo]}
                               hitSlop={QTY_HIT_SLOP}
                               onPress={() => {
                                 const cur = parseInt(quantidades[p.id]) || 0;
@@ -707,7 +694,7 @@ export default function ListaComprasScreen({ navigation }) {
             <PreciDica
               reacao="lista"
               texto={lista.custoTotal > 0
-                ? `Leve essa lista ao mercado, que essa produção sai por cerca de ${formatCurrency(lista.custoTotal)}`
+                ? `Leve essa lista ao mercado, que a compra sai por cerca de ${formatCurrency(lista.custoTotal)}`
                 : 'Leve essa lista ao mercado e confira as quantidades antes de sair'}
               style={{ marginBottom: spacing.sm }}
             />
@@ -755,6 +742,12 @@ export default function ListaComprasScreen({ navigation }) {
               <Text style={styles.totalLabel}>Custo total estimado</Text>
               <Text style={styles.totalValue}>{formatCurrency(lista.custoTotal)}</Text>
             </View>
+            {/* Tour v7 desktop (067): explica por que "1 un" quando a receita usa menos. */}
+            {lista.arredondouUnidades ? (
+              <Text style={styles.notaArredonda}>
+                O que se compra por unidade (ovo, embalagem) vai arredondado para cima, e o custo é o do que você leva.
+              </Text>
+            ) : null}
 
             {/* Tour v6 (265): o "Exportar PDF" ficava embaixo do botão fixo
                 "Gerar lista"; agora ele mora no rodapé fixo, ao lado. */}
@@ -891,6 +884,7 @@ const styles = StyleSheet.create({
   qtyGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 120 },
   qtyBtnAtivo: { borderColor: colors.primary + '66', backgroundColor: colors.surface },
   qtyBtnApagado: { opacity: 0.5 },
+  notaArredonda: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: spacing.xs },
   cardSubtitulo: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: -4, marginBottom: spacing.sm },
   qtyBtn: {
     width: 30, height: 30, borderRadius: 15,

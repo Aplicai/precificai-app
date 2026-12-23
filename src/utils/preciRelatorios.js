@@ -32,19 +32,24 @@ export function nomeCurto(nome, max = 22) {
  * @param {Array<{ nome:string, lucro:number }>} [p.atencao] produtos abaixo da meta (pior primeiro)
  * @param {number} [p.margemMeta] fração (0,15 = R$ 15 a cada R$ 100)
  */
-export function veredictoDoMes({ resumo, atencao = [], margemMeta = 0.15 } = {}) {
+export function veredictoDoMes({ resumo, atencao = [], margemMeta = 0.15, categoria = null } = {}) {
   if (!resumo) return null;
   const lucroMes = Number(resumo.lucroMes) || 0;
   const lista = Array.isArray(atencao) ? atencao : [];
   const noPrejuizo = lista.filter((p) => Number(p?.lucro) < -0.005);
+  // Tour v7 desktop (058): com filtro de categoria, as vendas são as do negócio
+  // todo (não há vendas por categoria): a fala vira "se tudo fosse <categoria>".
+  const cat = categoria ? String(categoria).trim() : '';
   if (lucroMes < 0) {
+    if (cat) return { reacao: 'fraco', texto: `Se todas as vendas fossem de ${cat}, faltariam ${reaisInteiros(lucroMes)} no mês, bora ajustar` };
     return { reacao: 'fraco', texto: `Este mês as vendas não pagam tudo e faltam ${reaisInteiros(lucroMes)}, bora ver o que ajustar aqui embaixo` };
   }
+  const noAzul = cat ? `Só com ${cat}, o mês fecharia no azul` : 'O mês fecha no azul';
   if (noPrejuizo.length === 1) {
-    return { reacao: 'preocupa', texto: `O mês fecha no azul, mas ${nomeCurto(noPrejuizo[0].nome)} está vendendo no prejuízo` };
+    return { reacao: 'preocupa', texto: `${noAzul}, mas ${nomeCurto(noPrejuizo[0].nome)} está vendendo no prejuízo` };
   }
   if (noPrejuizo.length > 1) {
-    return { reacao: 'preocupa', texto: `O mês fecha no azul, mas ${noPrejuizo.length} produtos estão vendendo no prejuízo` };
+    return { reacao: 'preocupa', texto: `${noAzul}, mas ${noPrejuizo.length} produtos estão vendendo no prejuízo` };
   }
   const porCem = resumo.lucroPositivo ? Number(resumo.lucro) || 0 : -(Number(resumo.lucro) || 0);
   const metaCem = Math.round((Number(margemMeta) || 0) * 100);
@@ -52,8 +57,10 @@ export function veredictoDoMes({ resumo, atencao = [], margemMeta = 0.15 } = {})
     return { reacao: 'preocupa', texto: `Sobra R$ ${Math.max(0, porCem)} a cada R$ 100 vendidos, menos que os R$ ${metaCem} que você quer` };
   }
   if (lista.length > 0) {
+    if (cat) return { reacao: 'lembrete', texto: `Se todas as vendas fossem de ${cat}, seriam ${reaisInteiros(lucroMes)} de lucro, e tem preço para ajustar` };
     return { reacao: 'lembrete', texto: `Mês no azul com ${reaisInteiros(lucroMes)} de lucro, e tem preço para ajustar aqui embaixo` };
   }
+  if (cat) return { reacao: 'lucro', texto: `Se todas as vendas fossem de ${cat}, sobrariam ${reaisInteiros(lucroMes)} de lucro no mês` };
   return { reacao: 'lucro', texto: `Mês no azul, você fica com ${reaisInteiros(lucroMes)} de lucro e seus preços cobrem tudo` };
 }
 

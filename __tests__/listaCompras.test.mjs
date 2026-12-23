@@ -294,3 +294,30 @@ test('contagemDaLista: separa ingredientes e embalagens (tour 9)', async () => {
   assert.equal(contagemDaLista([{ mp_id: 1 }]), '1 ingrediente');
   assert.equal(contagemDaLista([{ mp_id: 'emb-1' }, { mp_id: 'emb-2' }]), '2 embalagens');
 });
+
+test('tour v7 (067): ovo por unidade vai inteiro e custa o que se leva', async () => {
+  const { linhaDeCompraIngrediente, linhaDeCompraEmbalagem } = await import('../src/utils/listaComprasFormat.js');
+  // 12 ovos por R$ 7,56 (R$ 0,63 cada); a receita usa 0,58 ovo.
+  const ovo = linhaDeCompraIngrediente({ tipo: 'unidade', totalBase: 0.58, quantidadeLiquidaBase: 12, valorPago: 7.56 });
+  assert.equal(ovo.displayQty, 1);
+  assert.equal(ovo.displayUnit, 'un');
+  assert.equal(ovo.custoEstimado, 0.63);
+  assert.equal(ovo.arredondou, true);
+  // Soma de frações que dá inteiro não sobe.
+  const tres = linhaDeCompraIngrediente({ tipo: 'unidade', totalBase: 3.0000000001, quantidadeLiquidaBase: 12, valorPago: 12 });
+  assert.equal(tres.displayQty, 3);
+  assert.equal(tres.custoEstimado, 3);
+  assert.equal(tres.arredondou, false);
+  // Peso: custo do total, quantidade ao grama.
+  const farinha = linhaDeCompraIngrediente({ tipo: 'peso', totalBase: 250.4, quantidadeLiquidaBase: 1000, valorPago: 5.5 });
+  assert.deepEqual([farinha.displayQty, farinha.displayUnit, farinha.custoEstimado], [251, 'g', 1.38]);
+  const leite = linhaDeCompraIngrediente({ tipo: 'volume', totalBase: 1500, quantidadeLiquidaBase: 1000, valorPago: 5 });
+  assert.deepEqual([leite.displayQty, leite.displayUnit, leite.custoEstimado], [1.5, 'L', 7.5]);
+  // Sem compra cadastrada: custo 0, sem dividir por zero.
+  assert.equal(linhaDeCompraIngrediente({ tipo: 'unidade', totalBase: 2, quantidadeLiquidaBase: 0, valorPago: 10 }).custoEstimado, 0);
+  // Embalagem por unidade: inteira e custo do que se leva; metro ao centímetro.
+  const pote = linhaDeCompraEmbalagem({ unidadeEmbalagem: 'Unidades', total: 2.25, precoUnitario: 0.8 });
+  assert.deepEqual([pote.displayQty, pote.displayUnit, pote.custoEstimado, pote.arredondou], [3, 'un', 2.4, true]);
+  const fita = linhaDeCompraEmbalagem({ unidadeEmbalagem: 'Metros', total: 1.234, precoUnitario: 2 });
+  assert.deepEqual([fita.displayQty, fita.displayUnit, fita.custoEstimado], [1.24, 'm', 2.48]);
+});

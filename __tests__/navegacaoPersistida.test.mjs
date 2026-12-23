@@ -7,6 +7,7 @@ import { strict as assert } from 'node:assert';
 import {
   CHAVE_NAVEGACAO, estadoValido, podarRotas, serializarNavegacao, lerNavegacao,
   lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador, esquecerNavegacao,
+  hrefSemRotaDeEntrada,
 } from '../src/utils/navegacaoPersistida.js';
 import { LOCAL_KEYS_CLEARED_ON_SIGNOUT } from '../src/utils/logoutCleanup.js';
 
@@ -84,4 +85,19 @@ test('sessionStorage: grava, lê, sai das abas apaga, esquecer apaga', () => {
 
 test('a chave não é do AsyncStorage (sessionStorage é limpo à parte no logout)', () => {
   assert.equal(LOCAL_KEYS_CLEARED_ON_SIGNOUT.includes(CHAVE_NAVEGACAO), false);
+});
+
+test('tour v7 (003): logado, "/login" vira "/" mantendo busca e âncora', () => {
+  assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/login'), 'https://precificaiapp.com/');
+  assert.equal(hrefSemRotaDeEntrada('http://localhost:8310/login/'), 'http://localhost:8310/');
+  assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/register?x=1#a'), 'https://precificaiapp.com/?x=1#a');
+  assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/reset-password'), 'https://precificaiapp.com/');
+});
+
+test('tour v7 (003): fora das rotas de entrada não troca nada', () => {
+  assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/'), null);
+  assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/?assinatura=ok'), null);
+  assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/loginx'), null);
+  assert.equal(hrefSemRotaDeEntrada(''), null);
+  assert.equal(hrefSemRotaDeEntrada('não é url'), null);
 });

@@ -143,10 +143,11 @@ const ROTULO_ESTADO = { done: 'feita', pulada: 'você não usa', cur: 'parada da
  * @param {{ seq, concluiu, fechouEtapa }} [props.anim] parada concluída agora
  * @param {boolean} [props.comPreci=true] a Precí fica no mapa (no fechamento ela vai para o cartão)
  * @param {(parada) => void} props.onParada
+ * @param {object} [props.paradaAtualRef] ref da parada da vez (o navegador rola até ela)
  * @param {{ texto, reacao }} [props.fala] Tour v5 (117, 316): a Precí no topo
  *   explicando a trilha. Com ela, a Precí de pé ao lado da parada some (uma só).
  */
-export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, anim, comPreci: comPreciProp = true, fala = null, onParada }) {
+export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, anim, comPreci: comPreciProp = true, fala = null, onParada, paradaAtualRef = null }) {
   const comPreci = comPreciProp && !fala;
   const reduzir = useReducedMotion();
   const [largura, setLargura] = useState(0);
@@ -313,6 +314,7 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
           return (
             <Pressable
               key={p.key}
+              ref={atual ? paradaAtualRef : undefined}
               onLayout={aoMedir}
               onPress={toca ? () => onParada && onParada(p) : undefined}
               disabled={!toca}

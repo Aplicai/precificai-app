@@ -114,3 +114,22 @@ test('telas: uma Precí só e sem Alert.alert de 2 botões', () => {
   assert.match(sim, /em relação ao preço que você paga hoje/);
   assert.match(sim, /ConfirmDeleteModal/);
 });
+
+test('tour v7 (058): com filtro de categoria a fala diz "se todas as vendas fossem de…"', () => {
+  const base = { lucroMes: 1390, lucro: '23', lucroPositivo: true };
+  const casos = [
+    [{ resumo: base, margemMeta: 0.15, categoria: 'Bolos' }, 'lucro'],
+    [{ resumo: base, atencao: [{ nome: 'A', lucro: 0.05 }], margemMeta: 0.15, categoria: 'Bolos' }, 'lembrete'],
+    [{ resumo: { ...base, lucroMes: -1234567, lucro: '8', lucroPositivo: false }, categoria: 'Doces finos' }, 'fraco'],
+    [{ resumo: base, atencao: [{ nome: NOME_LONGO, lucro: -0.27 }], categoria: 'Bolos' }, 'preocupa'],
+  ];
+  for (const [entrada, reacao] of casos) {
+    const f = veredictoDoMes(entrada);
+    vozOk(f, reacao);
+    assert.equal(f.reacao, reacao, f.texto);
+    assert.match(f.texto, new RegExp(entrada.categoria));
+    assert.doesNotMatch(f.texto, /você fica com/);
+  }
+  // Sem categoria: igual a antes.
+  assert.match(veredictoDoMes({ resumo: base, margemMeta: 0.15 }).texto, /^Mês no azul, você fica com/);
+});

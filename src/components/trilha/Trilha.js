@@ -19,7 +19,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { trilhaCores, fontFamily } from '../../utils/theme';
 import { subscribeDataChanged } from '../../utils/dataSync';
 import { assinarStatusFinanceiro } from '../../utils/financeiroStatus';
-import { mudancaDaTrilha, modoNaHome, faixaDaTrilha, falaDoMapa, posicaoDaParada } from '../../utils/trilha';
+import { mudancaDaTrilha, modoNaHome, faixaDaTrilha, falaDoMapa, posicaoDaParada, alvoDaRolagemDaTrilha } from '../../utils/trilha';
 import useDicaDaVez from '../../hooks/useDicaDaVez';
 import {
   carregarTrilha, lerTrilhaGuardada, tomarTrilhaAntecipada, assinarTrilha, pularParada, marcarRankingVisto, marcarItemFechamento, concluirMissaoDaTrilha,
@@ -168,24 +168,33 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   const caixaRef = useRef(null);
   const [rolar, setRolar] = useState(0);
   const pedirRolagem = () => { if (Platform.OS === 'web') setRolar((n) => n + 1); };
+  // Tour v7 desktop (006): a trilha abria no topo e a parada da vez (amarela,
+  // a que a Precí manda tocar) ficava 2 telas abaixo. Agora mira nela.
+  const paradaAtualRef = useRef(null);
   useEffect(() => {
     if (!rolar || !aberta) return undefined;
     const t = setTimeout(() => {
       const no = caixaRef.current;
+      const atual = paradaAtualRef.current;
       try {
         if (no && typeof no.getBoundingClientRect === 'function') {
           const r = no.getBoundingClientRect();
+          const ra = atual && typeof atual.getBoundingClientRect === 'function' ? atual.getBoundingClientRect() : null;
           const alto = typeof window !== 'undefined' ? window.innerHeight : 0;
-          // Só rola se o topo da trilha não está à vista.
           // Tour v6 (B1): a barra verde do topo fica por cima da página; sem a
           // margem o topo do balão da Precí ficava ~40 px embaixo dela.
-          if (r.top < 64 || (alto && r.top > alto - 120)) {
+          const alvo = alvoDaRolagemDaTrilha({
+            topoCaixa: r.top, topoAtual: ra ? ra.top : null, baseAtual: ra ? ra.bottom : null, alturaJanela: alto,
+          });
+          if (alvo === 'caixa') {
             if (no.style) no.style.scrollMarginTop = '84px';
             no.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (alvo === 'atual') {
+            atual.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         }
       } catch (_) { /* sem DOM: fica onde está */ }
-    }, 60);
+    }, 150);
     return () => clearTimeout(t);
   }, [rolar, aberta]);
 
@@ -274,6 +283,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           comPreci={!lado && modo === 'faixa'}
           fala={!lado && modo === 'faixa' ? falaMapa : null}
           onParada={(p) => abrir(p.acao || null)}
+          paradaAtualRef={paradaAtualRef}
         />
       ) : modo === 'faixa' ? (
         <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} onAbrir={abrirMapa} semPreci={lado} />

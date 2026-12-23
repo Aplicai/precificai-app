@@ -1414,8 +1414,9 @@ export default function DeliveryCombosScreen() {
               {/* Tour v5 (261): UMA Precí no topo do combo; começou e falta algo, ela avisa. */}
               {(() => {
                 const editando = editingCombo !== null;
-                const comecou = !!novoCombo.nome.trim() || novoCombo.itens.length > 0;
-                const faltas = !editando && (comecou || tentouSalvarCombo)
+                // Tour v7 desktop (037): o que falta só aparece depois de tentar
+                // salvar (antes, ao digitar o nome ela já dizia "Faltou… produto").
+                const faltas = !editando && tentouSalvarCombo
                   ? [!novoCombo.nome.trim() && 'o nome', novoCombo.itens.length === 0 && 'pelo menos um produto']
                   : (editando && !novoCombo.nome.trim() ? ['o nome'] : []);
                 const f = falaFormCombo({ editando, faltas });

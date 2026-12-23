@@ -458,6 +458,16 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
         margemPorCat[key].soma += p.margem;
         margemPorCat[key].count += 1;
       });
+      // Tour v7 desktop (060): combos (com preço e itens) entram como a linha
+      // "Combos" — a mesma conta de lucro de cada combo da lista de preços.
+      // Só sem filtro: combo não tem categoria de produto.
+      if (linhasCombos.length > 0) {
+        margemPorCat.__combos__ = {
+          nome: 'Combos',
+          soma: linhasCombos.reduce((a, c) => a + (Number(c.margem) || 0), 0),
+          count: linhasCombos.length,
+        };
+      }
       const margemPorCategoria = Object.values(margemPorCat)
         .map(c => ({ nome: c.nome, margem: c.count > 0 ? c.soma / c.count : 0 }))
         .sort((a, b) => b.margem - a.margem)
@@ -801,7 +811,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
   // Tour v5 (print 239): a Precí dá o veredito do mês (prejuízo de verdade é
   // só 'fraco'; apertado é 'preocupa'; no azul, 'lucro').
-  const veredicto = veredictoDoMes({ resumo: data.resumo, atencao: data.atencao, margemMeta: data.margemMeta });
+  const veredicto = veredictoDoMes({ resumo: data.resumo, atencao: data.atencao, margemMeta: data.margemMeta, categoria: categoriaAtivaNome });
 
   return (
     <View style={{ flex: 1 }}>
@@ -929,7 +939,14 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
                 <Text style={[styles.heroBig, { color: data.resumo.lucroMes >= 0 ? colors.success : colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {formatCurrency(Math.round(Math.abs(data.resumo.lucroMes))).replace(/,00$/, '')}
                 </Text>
-                <Text style={styles.heroHint}>com {formatCurrency(Math.round(data.resumo.fatMedio)).replace(/,00$/, '')} de vendas por mês</Text>
+                {/* Tour v7 desktop (058): com filtro, as vendas continuam sendo as do
+                    negócio inteiro (não há vendas por categoria) — a conta é "e se
+                    todas fossem dessa categoria". Antes parecia que só Bolos vendiam. */}
+                <Text style={styles.heroHint}>
+                  {categoriaAtivaNome
+                    ? `se as ${formatCurrency(Math.round(data.resumo.fatMedio)).replace(/,00$/, '')} de vendas do mês (o negócio todo) fossem só de ${categoriaAtivaNome}`
+                    : `com ${formatCurrency(Math.round(data.resumo.fatMedio)).replace(/,00$/, '')} de vendas por mês`}
+                </Text>
               </>
             )}
             <View style={[styles.miniRow, data.resumo && data.resumo.fatMedio > 0 && { marginTop: spacing.sm }]}>

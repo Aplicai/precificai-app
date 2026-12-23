@@ -425,6 +425,14 @@ export const entityCreateModalStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Tour v7 desktop (016): chip que alterna g ↔ kg — borda e setinhas mostram que toca.
+  unidadeBadgeTroca: {
+    flexDirection: 'row',
+    gap: 2,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: colors.primary + '40',
+  },
   unidadeBadgeText: {
     fontSize: 12,
     color: colors.primary,
