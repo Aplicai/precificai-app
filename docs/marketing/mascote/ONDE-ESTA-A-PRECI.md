@@ -49,7 +49,9 @@ precificai-site/assets/preci/*.svg    src/components/preci/PreciSvg.js (app: web
 | 19 | `video/preci-01/out/preci-explica-precificai.mp4` (só render + voz, sem fonte) | vídeo | **anterior à cabaça** (21/12) | desenho antigo — precisa trocar | não há fonte no repo: refazer do zero com o `cabaca.py` |
 | 20 | `video/preci-teste-2d/` (`teste.html`, `frames.mjs`, `teste-preci-2d.mp4`) | teste de animação | **perfil antigo 2D** | desenho antigo (teste, não publicar) | só se for reaproveitar |
 
-Sem Precí (conferido): e-mails (`supabase/functions/**`), `public/`, `assets/` (ícones e logos), gráficos da Play Store
+**E-mails** (branch `feat/emails-preci`, 23/12): PNGs das 30 poses em `precificai-site/assets/email/preci/`, gerados por `scripts/email-preci-png.mjs`; medidas em `supabase/functions/email-ciclo-vida/poses.ts`. Mudou a Precí: gerar de novo, publicar o site e conferir a prévia.
+
+Sem Precí (conferido): `public/`, `assets/` (ícones e logos), gráficos da Play Store
 (`destaque-1024x500.png` e prints em `feat/native-store-build`; os prints são de antes da Precí), demais vídeos/reels/tutoriais em `video/`.
 
 ### Landing (`~/Documents/precificai-site`, commitada, ainda não pushada)
