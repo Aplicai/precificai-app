@@ -4,6 +4,8 @@ import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal
 import Constants from 'expo-constants';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import { abrirTutorial } from '../utils/tutorialBus';
 import { CAPITULOS, ORDEM_CAPITULOS, TUTORIAL_TITULO, TUTORIAL_DURACAO, formatarTempo } from '../config/tutorial';
 import usePersistedState from '../hooks/usePersistedState';
@@ -167,6 +169,8 @@ const GUIDE_STEPS = [
 ];
 
 export default function SuporteScreen({ navigation, route }) {
+  // Revisão desktop (23/12/2026): telas de configuração na coluna padrão de 760.
+  const { isDesktop: larguraDesktop } = useResponsiveLayout();
   const { user } = useAuth();
   const [expandedFaq, setExpandedFaq] = useState(null);
   const [searchText, setSearchText] = usePersistedState('suporte.busca', '');
@@ -324,7 +328,7 @@ export default function SuporteScreen({ navigation, route }) {
   return (
     <TelaComTeclado>
     <View style={{ flex: 1 }}>
-    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props()}>
+    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, larguraDesktop && larguraFormDesktop]} keyboardShouldPersistTaps={TOQUES_COM_TECLADO} {...rolagem.props()}>
       {/* APP-12/Auditoria 09/09: só mostra "Voltar para Configurações" quando a
           tela foi mesmo aberta a partir de Configurações. */}
       {cameFromConfig && <BackToSettings navigation={navigation} />}
@@ -617,6 +621,9 @@ export default function SuporteScreen({ navigation, route }) {
     </TelaComTeclado>
   );
 }
+
+// Computador: coluna padrão de configuração/formulário (utils/layoutDesktop).
+const larguraFormDesktop = { maxWidth: LARGURA_DESKTOP.formulario };
 
 const styles = StyleSheet.create({
   container: {

@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
 import BackToSettings from '../components/BackToSettings';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import { TelaComTeclado } from '../components/TecladoNoModal';
 import { formatarTelefoneBR, digitosTelefone, telefoneBRValido } from '../utils/telefoneBR';
 import {
@@ -273,7 +274,7 @@ function PerfilNormal({ navigation, route }) {
   const { user } = useAuth();
   // Sessão 29 — "Minhas Lojas" oculto no mobile (feature multi-loja parked).
   // Não removemos a seção nem useLojas; só não renderizamos no mobile.
-  const { isMobile } = useResponsiveLayout();
+  const { isMobile, isDesktop } = useResponsiveLayout();
   const [perfil, setPerfil] = useState({
     nome_negocio: '',
     segmento: '',
@@ -545,7 +546,7 @@ function PerfilNormal({ navigation, route }) {
   return (
     <TelaComTeclado>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]} keyboardShouldPersistTaps="handled">
       {/* APP-12/Auditoria 09/09: só mostra "Voltar para Configurações" quando a
           tela foi mesmo aberta a partir de Configurações (exceto no fluxo de setup). */}
       {!isSetup && cameFromConfig && <BackToSettings navigation={navigation} />}
@@ -828,6 +829,8 @@ const styles = StyleSheet.create({
   carregandoTexto: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.textSecondary },
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, maxWidth: 520, alignSelf: 'center', width: '100%' },
+  // Revisão desktop (23/12/2026): coluna padrão de formulário/configuração.
+  contentDesktop: { maxWidth: LARGURA_DESKTOP.formulario },
 
   avatarSection: { alignItems: 'center', paddingVertical: spacing.lg },
   avatar: {

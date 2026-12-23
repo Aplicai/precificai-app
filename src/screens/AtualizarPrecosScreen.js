@@ -412,13 +412,18 @@ export default function AtualizarPrecosScreen({ navigation }) {
                       activeOpacity={0.7}
                       onPress={() => openEditModal(item)}
                     >
-                      <Text style={styles.gridCardName} numberOfLines={1}>{item.displayName || item.nome}</Text>
-                      {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
-                        <Text style={styles.rowSub} numberOfLines={1}>{getPriceLabel(item)}</Text>
-                      ) : null}
-                      <Text style={[styles.gridCardPrice, isSaved && { color: colors.success }]}>
-                        {formatCurrency(item.price || 0)}
-                      </Text>
+                      {/* Revisão desktop (23/12/2026): 2 colunas, nome inteiro à
+                          esquerda e "Valor pago por kg  R$ 4,99" à direita (com 4
+                          colunas o nome cortava e o rótulo colava no preço). */}
+                      <Text style={styles.gridCardName} numberOfLines={2}>{item.displayName || item.nome}</Text>
+                      <View style={styles.gridCardValor}>
+                        {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
+                          <Text style={styles.gridCardRotulo} numberOfLines={1}>{getPriceLabel(item)}</Text>
+                        ) : null}
+                        <Text style={[styles.gridCardPrice, isSaved && { color: colors.success }]}>
+                          {formatCurrency(item.price || 0)}
+                        </Text>
+                      </View>
                     </TouchableOpacity>
                   );
                 })}
@@ -1020,26 +1025,31 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
-    // UX audit 09/09: largura mínima — em telas ~1250px o card caía a ~210px e
-    // o nome sumia. flexGrow preenche a linha; 3 ou 4 por linha conforme couber.
-    width: '23.5%',
-    minWidth: 220,
-    flexGrow: 1,
-    maxWidth: 420,
+    // Revisão desktop (23/12/2026): 2 por linha (com 4 o nome cortava em
+    // "Chocolate e…" e o rótulo do valor espremia o preço).
+    width: '49%',
+    minWidth: 0,
+    flexGrow: 0,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
   },
+  gridCardValor: { flexDirection: 'row', alignItems: 'baseline', gap: 10, flexShrink: 0 },
+  gridCardRotulo: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary },
   gridCardName: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: fontFamily.medium,
     fontWeight: '500',
     color: colors.text,
     flex: 1,
-    marginRight: 8,
+    minWidth: 0,
   },
   gridCardPrice: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: fontFamily.bold,
     fontWeight: '700',
     color: colors.primary,

@@ -21,6 +21,7 @@ import { formatQtdLista, contagemDaLista } from '../utils/listaComprasFormat';
 import { recuoFlutuante } from '../utils/recuoFlutuante';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 
 const CATEGORY_COLORS = [
   '#004d47', '#265bb0', '#e3b842', '#e3704d', '#6a4fb0',
@@ -527,7 +528,7 @@ export default function ListaComprasScreen({ navigation }) {
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.content, { paddingBottom: isMobile ? 200 : 100 }]}
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: isMobile ? 200 : 100 }]}
         keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
         {...rolagem.props()}
       >
@@ -755,7 +756,7 @@ export default function ListaComprasScreen({ navigation }) {
       {/* Sticky bottom CTA — Gerar lista */}
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">
         <TouchableOpacity
-          style={[styles.gerarBtn, (!temProdutosSelecionados || gerando) && styles.gerarBtnDisabled]}
+          style={[styles.gerarBtn, isDesktop && styles.gerarBtnDesktop, (!temProdutosSelecionados || gerando) && styles.gerarBtnDisabled]}
           onPress={gerarLista}
           disabled={!temProdutosSelecionados || gerando}
           accessibilityRole="button"
@@ -794,6 +795,10 @@ export default function ListaComprasScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, maxWidth: 1200, width: '100%', paddingBottom: 220, alignSelf: 'center' },
+  // Revisão desktop (23/12/2026): coluna central de 760 (padrão das telas de
+  // ferramenta/formulário) com a grade em 2 colunas — antes os cartões ficavam
+  // numa faixa de ~400 à esquerda e a metade da direita vazia.
+  contentDesktop: { maxWidth: LARGURA_DESKTOP.formulario + spacing.md * 2 },
   // Sessão 28.55: zIndex garante que o sticky CTA fique acima de cards mas abaixo
   // da BottomTab (que tem zIndex maior no AppNavigator).
   stickyFooter: {
@@ -871,6 +876,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary, borderRadius: borderRadius.md,
     paddingVertical: 8, minHeight: 40,
   },
+  gerarBtnDesktop: { alignSelf: 'center', width: '100%', maxWidth: LARGURA_DESKTOP.formulario },
   gerarBtnDisabled: { opacity: 0.5 },
   gerarBtnText: { fontSize: 14, fontFamily: fontFamily.bold, color: '#fff' },
 
@@ -916,13 +922,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: spacing.sm, paddingVertical: 8,
-    width: '23.5%', minWidth: 220, flexGrow: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    width: '49%', minWidth: 0, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   gridCardItem: {
     backgroundColor: colors.surface, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: spacing.sm, paddingVertical: 8,
-    width: '23.5%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    width: '49%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   gridCardName: { fontSize: 12, fontFamily: fontFamily.medium, fontWeight: '500', color: colors.text, flex: 1, marginRight: 8 },
   gridCardPrice: { fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, flexShrink: 0 },

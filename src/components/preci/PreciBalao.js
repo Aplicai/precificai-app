@@ -20,18 +20,19 @@ export const BALAO = { fundo: '#FBF3DE', borda: '#EBDDB4' };
  * @param {'normal'|'alerta'} [props.tom='normal'] alerta = borda e título em
  *   vermelho. Só o "Opa, prejuízo!" usa (vermelho no app = prejuízo).
  * @param {() => void} [props.onFechar] mostra o X (fecha o aviso)
+ * @param {boolean} [props.grande] computador (≥ 1024): texto 15 px e um pouco mais de respiro
  */
-export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, onFechar, anunciar = false, compacto = false, titulo, tom = 'normal', style }) {
+export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, onFechar, anunciar = false, compacto = false, grande = false, titulo, tom = 'normal', style }) {
   if (!texto) return null;
   const alerta = tom === 'alerta';
   const borda = alerta ? colors.error : BALAO.borda;
   return (
-    <View style={[s.balao, compacto && s.compacto, alerta && s.balaoAlerta, style]}>
+    <View style={[s.balao, compacto && s.compacto, grande && s.grande, alerta && s.balaoAlerta, style]}>
       {rabo === 'esquerda' ? <View style={[s.rabo, s.raboEsquerda, { borderColor: borda }]} /> : null}
       {rabo === 'baixo' ? <View style={[s.rabo, s.raboBaixo, { borderColor: borda }]} /> : null}
       <View style={s.linha}>
         <Text
-          style={[s.texto, compacto && s.textoCompacto]}
+          style={[s.texto, compacto && s.textoCompacto, grande && s.textoGrande]}
           accessibilityLiveRegion={anunciar ? 'polite' : undefined}
           accessibilityLabel={`Precí: ${titulo ? `${titulo} ` : ''}${texto}`}
         >
@@ -63,7 +64,7 @@ export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimiza
       </View>
       {botao ? (
         <Pressable onPress={botao.onPress} hitSlop={8} style={({ pressed }) => [s.botao, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={botao.texto}>
-          <Text style={s.botaoTexto}>{botao.texto}</Text>
+          <Text style={[s.botaoTexto, grande && s.botaoTextoGrande]}>{botao.texto}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -89,6 +90,9 @@ const s = StyleSheet.create({
   // sem largura definida (estado vazio centralizado) ficava com o texto de largura 0.
   texto: { flexGrow: 1, flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.medium, color: colors.text },
   textoCompacto: { fontSize: 13, lineHeight: 18 },
+  // Computador: balão até 640 de largura e texto 15 px (revisão desktop 23/12/2026).
+  grande: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, maxWidth: 640 },
+  textoGrande: { fontSize: 15, lineHeight: 21 },
   // Quadrado girado, com a borda só nos dois lados de fora.
   rabo: {
     position: 'absolute',
@@ -107,4 +111,5 @@ const s = StyleSheet.create({
   },
   botao: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 4 },
   botaoTexto: { fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.primary, textDecorationLine: 'underline' },
+  botaoTextoGrande: { fontSize: 14 },
 });

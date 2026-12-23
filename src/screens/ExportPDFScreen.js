@@ -14,6 +14,7 @@ import { composicaoSomando100 } from '../utils/relatorios';
 import { aplicarCustosPreparos } from '../services/cascadeRecalc';
 import { margemDoProduto } from '../utils/margemMeta';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import PreciDica from '../components/preci/PreciDica';
 import { falaFichas } from '../utils/preciGestao';
 import Loader from '../components/Loader';
@@ -549,7 +550,7 @@ export default function ExportPDFScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: isMobile ? 200 : 100 }]}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: isMobile ? 200 : 100 }]}>
       {/* Audit P0: banners de erro */}
       {loadError ? (
         <TouchableOpacity
@@ -710,7 +711,7 @@ export default function ExportPDFScreen({ navigation }) {
         {/* Web: diálogo de impressão (exportarPDF). App instalado: o mesmo HTML
             vira PDF com expo-print e vai para o compartilhar (exportarPDFNativo). */}
           <TouchableOpacity
-            style={[styles.exportBtn, selectedCount === 0 && styles.exportBtnDisabled]}
+            style={[styles.exportBtn, isDesktop && styles.exportBtnDesktop, selectedCount === 0 && styles.exportBtnDisabled]}
             onPress={handleExport}
             activeOpacity={0.7}
             disabled={selectedCount === 0 || exporting}
@@ -1537,6 +1538,11 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  // Revisão desktop (23/12/2026): coluna central de 760 (igual à Lista de
+  // compras) com a grade em 2 colunas; antes os cartões ocupavam ~400 à
+  // esquerda e sobrava a metade da direita.
+  contentDesktop: { maxWidth: LARGURA_DESKTOP.formulario + layout.screenX * 2 },
+  exportBtnDesktop: { alignSelf: 'center', width: '100%', maxWidth: LARGURA_DESKTOP.formulario },
   // Sessão 28.55: zIndex pra ficar acima dos cards do ScrollView sem cobrir
   // a BottomTab (offset via prop `bottom` configurado no componente).
   stickyFooter: {
@@ -1678,7 +1684,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: spacing.sm, paddingVertical: 8,
-    width: '23.5%', minWidth: 220, flexGrow: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    width: '49%', minWidth: 0, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   gridCardActive: {
     borderColor: colors.primary + '60',

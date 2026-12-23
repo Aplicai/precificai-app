@@ -24,6 +24,8 @@ import PreciBalao from './PreciBalao';
 import { falaCom, fala } from '../../data/preciFalas';
 import { lerFaixaMinimizada, salvarFaixaMinimizada, ROTULO_ACAO } from './faixa';
 import { spacing } from '../../utils/theme';
+import useResponsiveLayout from '../../hooks/useResponsiveLayout';
+import { tamanhoPreci, PRECI_DESKTOP } from '../../utils/layoutDesktop';
 
 // Minimizada por tela, lida uma vez por sessão do app.
 const cache = new Map();
@@ -66,6 +68,8 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
   const daVez = useDicaDaVez(tela);
   const minimizada = useMinimizada(tela);
   const focada = useIsFocused();
+  // Computador: a Precí maior e o balão com texto 15 px (revisão desktop 23/12/2026).
+  const { isDesktop } = useResponsiveLayout();
   // A dica varia a cada volta à tela (as abas ficam montadas).
   const [semente, setSemente] = useState(() => Math.floor(Math.random() * 1000));
   useEffect(() => { if (focada) setSemente((x) => x + 1); }, [focada]);
@@ -87,7 +91,7 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
           accessibilityLabel="Abrir a dica da Precí"
         >
           <PreciSegura>
-            <PreciRosto tamanho={32} />
+            <PreciRosto tamanho={isDesktop ? 40 : 32} />
           </PreciSegura>
         </Pressable>
       </View>
@@ -98,16 +102,16 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
   const botao = onAcao && ROTULO_ACAO[dica.acao] ? { texto: ROTULO_ACAO[dica.acao], onPress: onAcao } : undefined;
   return (
     <View style={[s.caixa, style]}>
-      <View style={s.linha}>
+      <View style={[s.linha, isDesktop && s.linhaDesktop]}>
         <PreciSegura>
           {/* Espelhada: olha para o balão. Decorativa (o balão é o que se lê). */}
           <PreciReacao
-            tamanho={56}
+            tamanho={tamanhoPreci(56, isDesktop, 'faixa')}
             espelhar
             reacao={reacaoDe(reacao || (dica.chave.startsWith('lembrete.') ? 'lembrete' : (generica && daVez?.reacao) || 'dica'))}
           />
         </PreciSegura>
-        <PreciBalao texto={texto} compacto botao={botao} onMinimizar={() => definir(tela, true)} style={s.balao} />
+        <PreciBalao texto={texto} compacto grande={isDesktop} botao={botao} onMinimizar={() => definir(tela, true)} style={s.balao} />
       </View>
     </View>
   );
@@ -120,5 +124,7 @@ const s = StyleSheet.create({
   caixa: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },
   caixaRosto: { alignItems: 'flex-start' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 720 },
+  // Precí + espaço + balão de até 640.
+  linhaDesktop: { gap: 10, maxWidth: PRECI_DESKTOP.faixa + 10 + PRECI_DESKTOP.balaoMax },
   balao: { flex: 1 },
 });

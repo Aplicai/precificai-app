@@ -878,6 +878,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       })}
       dica={dicaDaTela('ingredientes', resumoPreci || {})}
       acoes={{ so_estimados: () => setSoEstimados(true), importar_nota: abrirImportarNota }}
+      style={isDesktop ? styles.faixaPreciDesktop : undefined}
     />
   );
 
@@ -887,7 +888,8 @@ export default function MateriasPrimasScreen({ navigation }) {
           Celular (11/12/2026): só a busca + ordenação ficam fixas; o resto rola
           junto com a lista (ListHeaderComponent) — antes a lista começava na
           metade de baixo da tela e sobravam ~5 linhas para rolar. */}
-      {isDesktop && faixaPreci}
+      {/* Revisão desktop (23/12/2026): a faixa da Precí fica embaixo da busca e
+          dos filtros, logo acima da lista (igual a Receitas base e Embalagens). */}
 
       {/* Busca + Filtrar (o resto fica no painel recolhido) */}
       <View style={styles.headerBar}>
@@ -923,6 +925,7 @@ export default function MateriasPrimasScreen({ navigation }) {
         <ScrollView ref={rolagem.ref} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} {...rolagem.props()}>
           <View style={styles.desktopContentWrap}>
             <View style={styles.desktopContentInner}>
+              {loading ? null : faixaPreci}
               {loading ? (
                 <Skeleton.List count={6} />
               ) : visibleSections.length === 0 ? (
@@ -1559,6 +1562,8 @@ const styles = StyleSheet.create({
 
 
   // Desktop grid
+  // Desktop: alinhada à grade (mesmo estilo de Receitas base e Embalagens).
+  faixaPreciDesktop: { marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm },
   desktopContentWrap: {
     flex: 1,
   },

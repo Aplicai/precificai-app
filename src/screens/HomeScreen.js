@@ -32,6 +32,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
 import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
 import Trilha from '../components/trilha/Trilha';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import PreciDica from '../components/preci/PreciDica';
 import { falaPendencias } from '../utils/preciHome';
 import { textoDoTopo } from '../utils/trilha';
@@ -109,6 +110,9 @@ function montarSetup(etapas) {
 
 const inicioStyles = StyleSheet.create({
   caixa: { maxWidth: 560, width: '100%', alignSelf: 'center', paddingTop: spacing.md },
+  // Computador (revisão desktop 23/12/2026): uma coluna só, a trilha na mesma
+  // largura do resumo, atalhos e produtos (antes 560 × 880, desalinhado).
+  caixaDesktop: { maxWidth: '100%' },
   ola: { fontSize: 20, lineHeight: 26, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.md },
   video: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md },
   manualTexto: { color: colors.textSecondary, fontSize: fonts.small, fontFamily: fontFamily.medium, textDecorationLine: 'underline' },
@@ -1198,7 +1202,7 @@ export default function HomeScreen({ navigation, route }) {
     return (
       <View style={styles.container}>
         {topo}
-        <View style={[styles.content, isMobile && styles.contentMobile]} accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
+        <View style={[styles.content, isMobile && styles.contentMobile, isDesktop && styles.contentDesktop]} accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
           {/* Tour 12 (H10g): ~10 s no esqueleto → aviso de conexão com "Tentar de novo". */}
           {loadError ? bannerErro : null}
           <View style={[simplesStyles.resumo, { gap: 10 }]}>
@@ -1227,7 +1231,7 @@ export default function HomeScreen({ navigation, route }) {
 
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={[styles.content, isMobile && styles.contentMobile]}
+      contentContainerStyle={[styles.content, isMobile && styles.contentMobile, isDesktop && styles.contentDesktop]}
       refreshControl={Platform.OS !== 'web' ? (
         <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} colors={[colors.primary]} />
       ) : undefined}
@@ -1243,7 +1247,7 @@ export default function HomeScreen({ navigation, route }) {
           a Jornada (lista/cartão de missões); dela fica só a linha "Falta a
           receita" dos produtos do cardápio. */}
       {modoComeco ? (
-        <View style={inicioStyles.caixa}>
+        <View style={[inicioStyles.caixa, isDesktop && inicioStyles.caixaDesktop]}>
           {isDesktop ? <Text style={inicioStyles.ola}>{saudacaoHome({ nomeNegocio, user, exclamacao: true })}</Text> : null}
           {isDesktop && topoTrilha ? <Text style={inicioStyles.trilhaSub}>{topoTrilha}</Text> : null}
           {/* Tour 13 (Q02b): a Home simples não tinha o aviso — puxar para
@@ -1587,6 +1591,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   // Sessão 28 — paddingBottom 40→100 garante último card visível acima do BottomTab
   content: { padding: spacing.md, paddingBottom: 100, maxWidth: 960, alignSelf: 'center', width: '100%' },
+  // Computador: a coluna padrão das telas de uma coluna (LARGURA_DESKTOP.coluna).
+  contentDesktop: { maxWidth: LARGURA_DESKTOP.coluna + spacing.md * 2, paddingHorizontal: spacing.md, paddingTop: spacing.lg },
   // 17/12/2026: margens de 24 px no celular (antes 8 — "tudo muito junto").
   contentMobile: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 100 },
 

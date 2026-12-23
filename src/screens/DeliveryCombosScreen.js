@@ -1174,6 +1174,10 @@ export default function DeliveryCombosScreen() {
     <View style={styles.container}>
       {/* Sessão 28.8 — Header refinado: título + KPIs + search */}
       <View style={[styles.screenHeader, isDesktop && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}>
+        {/* Revisão desktop (23/12/2026): no computador o título "Combos" já está
+            na barra de cima; o bloco "Combos e kits" repetia. Fica só a busca,
+            com a contagem discreta ao lado. */}
+        {isDesktop ? null : (
         <View style={styles.screenHeaderTop}>
           <View style={styles.screenHeaderIconCircle}>
             <Icon name="layers" size={isDesktop ? 22 : 18} color={colors.primary} />
@@ -1189,8 +1193,14 @@ export default function DeliveryCombosScreen() {
             </Text>
           </View>
         </View>
-        <View style={styles.screenHeaderSearch}>
-          <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar combo..." />
+        )}
+        <View style={[styles.screenHeaderSearch, isDesktop && styles.screenHeaderSearchDesktop]}>
+          <View style={isDesktop ? { flex: 1, minWidth: 0 } : null}>
+            <SearchBar value={busca} onChangeText={setBusca} placeholder="Buscar combo..." />
+          </View>
+          {isDesktop && totalCombos > 0 ? (
+            <Text style={styles.contagemDesktop}>{`${totalCombos} ${totalCombos === 1 ? 'combo' : 'combos'}`}</Text>
+          ) : null}
         </View>
       </View>
 
@@ -2117,6 +2127,8 @@ const styles = StyleSheet.create({
   screenHeaderSearch: {
     paddingHorizontal: 4,
   },
+  screenHeaderSearchDesktop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md },
+  contagemDesktop: { fontSize: 13, fontFamily: fontFamily.medium, color: colors.textSecondary },
 
   // List
   list: { paddingTop: 12, paddingBottom: 80 },

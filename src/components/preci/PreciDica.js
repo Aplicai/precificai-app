@@ -21,28 +21,34 @@ import PreciReacao from './PreciReacao';
 import PreciBalao from './PreciBalao';
 import { reacaoDe } from './reacoes';
 import { spacing } from '../../utils/theme';
+import useResponsiveLayout from '../../hooks/useResponsiveLayout';
+import { tamanhoPreci, PRECI_DESKTOP } from '../../utils/layoutDesktop';
 
 export default function PreciDica({ texto, reacao = 'dica', titulo, layout = 'lado', tamanho, botao, tom, fundoEscuro = false, style }) {
+  // Computador: Precí maior e texto 15 px (revisão desktop 23/12/2026). Tamanho
+  // pedido pela tela continua valendo quando é maior que o mínimo.
+  const { isDesktop } = useResponsiveLayout();
   if (!texto) return null;
   const k = reacaoDe(reacao);
   if (layout === 'cima') {
     return (
       <View style={[s.cima, style]}>
-        <PreciReacao reacao={k} tamanho={tamanho || 96} fundoEscuro={fundoEscuro} />
-        <PreciBalao texto={texto} titulo={titulo} rabo="nenhum" botao={botao} tom={tom} compacto style={s.balaoCima} />
+        <PreciReacao reacao={k} tamanho={tamanhoPreci(tamanho || 96, isDesktop && !tamanho, 'cima')} fundoEscuro={fundoEscuro} />
+        <PreciBalao texto={texto} titulo={titulo} rabo="nenhum" botao={botao} tom={tom} compacto grande={isDesktop} style={s.balaoCima} />
       </View>
     );
   }
   return (
-    <View style={[s.linha, style]}>
-      <PreciReacao reacao={k} tamanho={tamanho || 56} fundoEscuro={fundoEscuro} espelhar />
-      <PreciBalao texto={texto} titulo={titulo} botao={botao} tom={tom} compacto style={s.balao} />
+    <View style={[s.linha, isDesktop && s.linhaDesktop, style]}>
+      <PreciReacao reacao={k} tamanho={tamanhoPreci(tamanho || 56, isDesktop, 'dica')} fundoEscuro={fundoEscuro} espelhar />
+      <PreciBalao texto={texto} titulo={titulo} botao={botao} tom={tom} compacto grande={isDesktop} style={s.balao} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: spacing.xs, maxWidth: 720 },
+  linhaDesktop: { gap: 10, maxWidth: PRECI_DESKTOP.dica + 10 + PRECI_DESKTOP.balaoMax },
   balao: { flex: 1 },
   cima: { alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
   balaoCima: { alignSelf: 'stretch' },

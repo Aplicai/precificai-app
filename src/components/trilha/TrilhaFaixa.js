@@ -76,8 +76,9 @@ const ROTULO_ESTADO = { done: 'feita', pulada: 'você não usa', cur: 'parada da
  * @param {any} props.gatilho       muda → a Precí repete o gesto
  * @param {(key) => void} [props.onParada]  toque num disco feito/da vez
  * @param {() => void} [props.onAbrir]  Tour v5 (110): toque na faixa abre a trilha inteira
+ * @param {boolean} [props.semPreci]  computador: a Precí grande fica ao lado da trilha (Trilha.js)
  */
-export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, onParada, onAbrir }) {
+export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, onParada, onAbrir, semPreci = false }) {
   const [largura, setLargura] = useState(0);
   if (!faixa) return null;
   const n = faixa.paradas.length;
@@ -89,13 +90,15 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
   if (idxPintado < 0) faixa.paradas.forEach((p, i) => { if (p.estado === 'done' || p.estado === 'pulada') idxPintado = i; });
   const cy = ESTRADA_H / 2;
   // Vai até a borda da direita: a Precí fica de pé no fim da estradinha.
-  const estrada = `M0,${cy} H${largura + PAD + PRECI + 8}`;
+  // Sem a Precí (computador), a estradinha termina na borda com o mesmo respiro.
+  const fimDireita = semPreci ? PAD : PRECI + 8;
+  const estrada = `M0,${cy} H${largura + PAD + fimDireita}`;
 
   return (
     <Pressable
       onPress={onAbrir}
       disabled={!onAbrir}
-      style={({ pressed }) => [s.faixa, { backgroundColor: cores.mapa }, pressed && onAbrir ? { opacity: 0.92 } : null]}
+      style={({ pressed }) => [s.faixa, semPreci && { paddingRight: PAD }, { backgroundColor: cores.mapa }, pressed && onAbrir ? { opacity: 0.92 } : null]}
       accessibilityHint={onAbrir ? 'Abre a trilha inteira' : undefined}
     >
       <View style={s.topo} accessible accessibilityRole={onAbrir ? 'button' : 'header'}
@@ -110,7 +113,7 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
       <View style={s.estrada} onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}>
         {largura > 0 ? (
           <>
-            <Svg width={largura + PAD + PRECI + 8} height={ESTRADA_H} style={[StyleSheet.absoluteFill, { left: -PAD }]} pointerEvents="none">
+            <Svg width={largura + PAD + fimDireita} height={ESTRADA_H} style={[StyleSheet.absoluteFill, { left: -PAD }]} pointerEvents="none">
               <Ellipse cx={PAD + 2} cy={cy - 14} rx={2.4} ry={2.1} fill={cores.pinta} opacity={cores.pintaOpacidade} />
               <Path d={estrada} stroke={cores.estradaBorda} strokeWidth={30} />
               <Path d={estrada} stroke={cores.estrada} strokeWidth={22} />
@@ -141,11 +144,13 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
           </>
         ) : null}
       </View>
-      <View pointerEvents="none" style={s.preci}>
-        <PreciSegura>
-          <PreciSvg tamanho={PRECI} pose={pose} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
-        </PreciSegura>
-      </View>
+      {semPreci ? null : (
+        <View pointerEvents="none" style={s.preci}>
+          <PreciSegura>
+            <PreciSvg tamanho={PRECI} pose={pose} gatilho={gatilho} fundoEscuro={!!cores.escuro} />
+          </PreciSegura>
+        </View>
+      )}
     </Pressable>
   );
 }

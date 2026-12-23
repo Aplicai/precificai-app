@@ -5,6 +5,8 @@ import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import { t } from '../i18n/pt-BR';
 import useListDensity from '../hooks/useListDensity';
 // Sprint 1 Q9 — helper para Alert pós-sucesso confiável no web (Alert.alert com onPress não dispara no RN Web).
@@ -67,6 +69,8 @@ function formatDiaMes(d) {
 const CICLO_LABELS = { mensal: 'Mensal', anual: 'Anual' };
 
 export default function ContaSegurancaScreen({ navigation }) {
+  // Revisão desktop (23/12/2026): telas de configuração na coluna padrão de 760.
+  const { isDesktop: larguraDesktop } = useResponsiveLayout();
   const { user, session, signOut } = useAuth();
   // Conta criada só com o Google não tem senha: a exclusão confirma com
   // EXCLUIR + login recente (exigência da Play: excluir a conta tem que ser
@@ -391,7 +395,7 @@ export default function ContaSegurancaScreen({ navigation }) {
 
   return (
     <TelaComTeclado>
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, larguraDesktop && larguraFormDesktop]} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
       {/* APP-13: Botão voltar pra Configurações sempre visível no topo */}
       <BackToSettings navigation={navigation} />
 
@@ -796,6 +800,9 @@ export default function ContaSegurancaScreen({ navigation }) {
     </TelaComTeclado>
   );
 }
+
+// Computador: coluna padrão de configuração/formulário (utils/layoutDesktop).
+const larguraFormDesktop = { maxWidth: LARGURA_DESKTOP.formulario };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },

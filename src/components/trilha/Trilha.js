@@ -27,6 +27,10 @@ import {
 import { fala } from '../../data/preciFalas';
 import TrilhaMapa from './TrilhaMapa';
 import TrilhaFaixa from './TrilhaFaixa';
+import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
+import PreciReacao from '../preci/PreciReacao';
+import PreciBalao from '../preci/PreciBalao';
+import { PRECI_DESKTOP } from '../../utils/layoutDesktop';
 import Comemoracao from '../onboarding/Comemoracao';
 import { TrilhaCartao, TrilhaEmDia, TrilhaFechamento } from './TrilhaCartao';
 
@@ -170,7 +174,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   if (!trilha) {
     // Lugar guardado enquanto lê (a Home não pula quando a trilha chega).
     return (
-      <View style={s.caixa}>
+      <View style={[s.caixa, isDesktop && s.caixaDesktop]}>
         <View style={[s.esqueleto, { backgroundColor: cores.mapa }]} accessibilityLabel="Carregando a sua trilha" />
       </View>
     );
@@ -194,8 +198,33 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     if (p && p.acao) abrir(p.acao);
   };
 
-  return (
-    <View style={s.caixa}>
+  // Computador (revisão desktop 23/12/2026): a Precí GRANDE fica ao lado da
+  // trilha, à esquerda, e some das peças de dentro (faixa, mapa e cartões):
+  // continua UMA Precí na tela. A fala do mapa vira um balão apontando para ela.
+  const lado = !!isDesktop;
+  const falaMapa = aberta && modo === 'faixa' ? falaDoMapa(trilha, { chegou }) : null;
+  const dicaEmDia = dica && dica.reacao ? dica.reacao : 'feliz';
+  let preciGrande = null;
+  if (lado) {
+    const T = PRECI_DESKTOP.home;
+    if (falaMapa && falaMapa.texto) {
+      preciGrande = <PreciReacao reacao={falaMapa.reacao || 'bora'} tamanho={T} fundoEscuro={!!cores.escuro} espelhar />;
+    } else if (modo === 'em_dia') {
+      preciGrande = <PreciReacao reacao={dicaEmDia} tamanho={T} fundoEscuro={!!cores.escuro} espelhar />;
+    } else {
+      preciGrande = (
+        <PreciSegura>
+          <PreciSvg tamanho={T} pose={noFechamento ? 'falando' : pose} gatilho={noFechamento ? visita : gatilho} fundoEscuro={!!cores.escuro} style={s.espelho} />
+        </PreciSegura>
+      );
+    }
+  }
+
+  const conteudo = (
+    <>
+      {lado && falaMapa && falaMapa.texto ? (
+        <PreciBalao texto={falaMapa.texto} compacto grande style={s.balaoMapa} />
+      ) : null}
       {aberta ? (
         <TrilhaMapa
           trilha={trilha}
@@ -203,13 +232,14 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           cores={cores}
           visita={visita}
           anim={anim}
-          // Uma Precí só: no fechamento e no "Tudo em dia" ela fica no cartão.
-          comPreci={modo === 'faixa'}
-          fala={modo === 'faixa' ? falaDoMapa(trilha, { chegou }) : null}
+          // Uma Precí só: no fechamento e no "Tudo em dia" ela fica no cartão;
+          // no computador, ao lado da trilha.
+          comPreci={!lado && modo === 'faixa'}
+          fala={!lado && modo === 'faixa' ? falaMapa : null}
           onParada={(p) => abrir(p.acao || null)}
         />
       ) : modo === 'faixa' ? (
-        <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} onAbrir={abrirMapa} />
+        <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} onAbrir={abrirMapa} semPreci={lado} />
       ) : null}
       {noFechamento ? (
         <TrilhaFechamento
@@ -218,16 +248,18 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           cores={cores}
           gatilho={visita}
           onItem={(it) => { marcarItemFechamento(it.key); abrir(it.acao); }}
+          semPreci={lado}
         />
       ) : modo === 'em_dia' ? (
         <TrilhaEmDia
           fala={dica ? dica.texto : fala('trilha.completa', SEMENTE)}
-          reacao={dica && dica.reacao ? dica.reacao : 'feliz'}
+          reacao={dicaEmDia}
           cores={cores}
           pendente={paradaAtual && paradaAtual.acao ? paradaAtual : null}
           onPendente={paradaAtual && paradaAtual.acao ? () => abrir(paradaAtual.acao) : null}
           onVerTrilha={alternar}
           aberta={aberta}
+          semPreci={lado}
         />
       ) : paradaAtual ? (
         <TrilhaCartao
@@ -235,8 +267,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           fala={fala(`trilha.${paradaAtual.key}`, SEMENTE)}
           comemora={anim?.fechouEtapa ? fala('trilha.etapa', SEMENTE) : null}
           posicao={posicao ? posicao.texto : null}
-          // Balão apontando para a Precí de pé no fim da faixa.
-          rabo={!aberta && modo === 'faixa'}
+          // Balão apontando para a Precí de pé no fim da faixa (no computador
+          // ela está ao lado, não na faixa: sem rabo).
+          rabo={!lado && !aberta && modo === 'faixa'}
           cores={cores}
           onAcao={() => abrir(paradaAtual.acao)}
           onPular={paradaAtual.podePular ? () => pularParada(paradaAtual.key) : null}
@@ -255,12 +288,27 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           <Comemoracao key={`trilha-${anim.seq}`} pecas={anim.fechouEtapa ? 32 : 20} queda={0.5} />
         </View>
       ) : null}
+    </>
+  );
+
+  if (!lado) return <View style={s.caixa}>{conteudo}</View>;
+  return (
+    <View style={[s.caixa, s.caixaDesktop, s.linhaDesktop]}>
+      <View style={s.preciLado} pointerEvents="none">{preciGrande}</View>
+      <View style={s.colunaDesktop}>{conteudo}</View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   caixa: { width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 8, marginBottom: 8 },
+  // Computador: a trilha na mesma largura do resto da Home (coluna única).
+  caixaDesktop: { maxWidth: '100%' },
+  linhaDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  preciLado: { width: PRECI_DESKTOP.home + 8, alignItems: 'center', paddingTop: 18 },
+  colunaDesktop: { flex: 1, minWidth: 0 },
+  balaoMapa: { marginBottom: 10, alignSelf: 'flex-start' },
+  espelho: { transform: [{ scaleX: -1 }] },
   // Do tamanho da faixa + cartão (a Home não pula quando a trilha chega).
   esqueleto: { height: 300, borderRadius: 22, opacity: 0.6 },
   confete: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', borderRadius: 22 },

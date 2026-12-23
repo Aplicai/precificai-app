@@ -56,10 +56,11 @@ export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, o
  * Precí. Tour v5 (112, 258): aqui a Precí dá a dica da vez (catálogo 'home',
  * reação de cada dica), com os links da parada do mês e da trilha embaixo.
  */
-export function TrilhaEmDia({ fala, reacao = 'feliz', cores, pendente, onPendente, onVerTrilha, aberta = false }) {
+export function TrilhaEmDia({ fala, reacao = 'feliz', cores, pendente, onPendente, onVerTrilha, aberta = false, semPreci = false }) {
+  // semPreci: no computador a Precí grande fica ao lado da trilha (Trilha.js).
   return (
-    <View style={[s.cartao, s.emDia, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
-      <PreciReacao reacao={reacao} tamanho={72} fundoEscuro={!!cores.escuro} espelhar />
+    <View style={[s.cartao, s.emDia, semPreci && s.emDiaSemPreci, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
+      {semPreci ? null : <PreciReacao reacao={reacao} tamanho={72} fundoEscuro={!!cores.escuro} espelhar />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.emDiaRotulo, { color: cores.textoSecundario }]}>Dica da Precí</Text>
         <Text style={[s.emDiaFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala}`}>{fala}</Text>
@@ -80,14 +81,16 @@ export function TrilhaEmDia({ fala, reacao = 'feliz', cores, pendente, onPendent
   );
 }
 
-export function TrilhaFechamento({ fechamento, fala, cores, gatilho, onItem }) {
+export function TrilhaFechamento({ fechamento, fala, cores, gatilho, onItem, semPreci = false }) {
   if (!fechamento) return null;
   return (
     <View style={[s.cartao, s.fechamento, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
       <View style={s.fechTopo}>
-        <PreciSegura>
-          <PreciSvg tamanho={64} pose="falando" gatilho={gatilho} fundoEscuro={!!cores.escuro} style={s.preciEspelho} />
-        </PreciSegura>
+        {semPreci ? null : (
+          <PreciSegura>
+            <PreciSvg tamanho={64} pose="falando" gatilho={gatilho} fundoEscuro={!!cores.escuro} style={s.preciEspelho} />
+          </PreciSegura>
+        )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[s.fechTitulo, { color: cores.texto }]} accessibilityRole="header">{`Fechamento de ${fechamento.nomeMes}`}</Text>
           <Text style={[s.fechConta, { color: cores.textoSecundario }]}>{`${fechamento.feitos} de ${fechamento.total} feitos`}</Text>
@@ -138,6 +141,7 @@ const s = StyleSheet.create({
   pularTexto: { fontFamily: fontFamily.medium, fontSize: 13, textDecorationLine: 'underline' },
   fechamento: { paddingTop: 12 },
   emDia: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12 },
+  emDiaSemPreci: { paddingHorizontal: 16 },
   emDiaRotulo: { fontFamily: fontFamily.semiBold, fontSize: 12, lineHeight: 16 },
   emDiaFala: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, marginTop: 1 },
   emDiaLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 3 },

@@ -5,6 +5,7 @@ import { useNavigationState } from '@react-navigation/native';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors, spacing, fontFamily, webLayout } from '../../utils/theme';
 import useListDensity from '../../hooks/useListDensity';
+import { mostrarVoltar } from '../../utils/layoutDesktop';
 
 // Exportado: AppNavigator usa o mesmo mapa no `documentTitle` do NavigationContainer
 // (senão a aba do browser mostrava o nome cru da rota, ex.: "HomeMain").
@@ -202,6 +203,12 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
   const currentScreenName = currentStackRoute?.name || tabRoute?.state?.routes?.[0]?.name || tabRoute?.params?.screen;
   const returnTo = isModalFormActive ? null : (currentStackRoute?.params?.returnTo || currentStackRoute?.params?.params?.returnTo || tabRoute?.params?.params?.returnTo);
   const parentScreen = isModalFormActive ? null : PARENT_SCREENS[currentScreenName];
+  // Revisão desktop (23/12/2026): página de topo aberta pela sidebar não tem
+  // seta de voltar (a sidebar é a navegação); sub-telas e quem veio com
+  // returnTo continuam com ela. Regra em utils/layoutDesktop.js.
+  const comVoltar = mostrarVoltar({
+    nomeTela: currentScreenName, podeVoltar: !!canGoBack, temPai: !!parentScreen, returnTo,
+  });
 
   function handleGoBack() {
     // 1. Check returnTo param (passed when navigating from another context)
@@ -231,7 +238,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
   return (
     <View style={[styles.container, { height: headerHeight, paddingHorizontal: isCompact ? spacing.md : 24 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-        {(canGoBack || parentScreen || returnTo) && Platform.OS === 'web' && (
+        {comVoltar && Platform.OS === 'web' && (
           <div
             onClick={handleGoBack}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleGoBack(); } }}

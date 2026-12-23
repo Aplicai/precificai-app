@@ -4,6 +4,8 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Platform, 
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import useListDensity from '../hooks/useListDensity';
 import usePlan from '../hooks/usePlan';
 import { PLANS, PLAN_LABELS } from '../config/plans';
@@ -73,6 +75,8 @@ function FlagToggleRow({ icon, label, desc, value, onChange }) {
 }
 
 export default function ConfiguracoesScreen({ navigation }) {
+  // Revisão desktop (23/12/2026): telas de configuração na coluna padrão de 760.
+  const { isDesktop: larguraDesktop } = useResponsiveLayout();
   const { density, setDensity } = useListDensity();
   // D-02: signOut function pra botão sair da conta
   const { signOut, user } = useAuth();
@@ -114,7 +118,7 @@ export default function ConfiguracoesScreen({ navigation }) {
   // mais abaixo na seção "Exportar Dados".
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, larguraDesktop && larguraFormDesktop]}>
       {/* Sessão 28.63: botão manual de instalar/reinstalar PWA.
           Só renderiza no web; em iOS/Android nativo o próprio componente
           retorna null (já existe app nativo). Posicionado no topo porque
@@ -466,6 +470,9 @@ export default function ConfiguracoesScreen({ navigation }) {
     </ScrollView>
   );
 }
+
+// Computador: coluna padrão de configuração/formulário (utils/layoutDesktop).
+const larguraFormDesktop = { maxWidth: LARGURA_DESKTOP.formulario };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
