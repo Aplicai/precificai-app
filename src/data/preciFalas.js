@@ -380,9 +380,9 @@ export const FALAS = {
   // ── Fase B: "Opa, prejuízo!" (produto no prejuízo) ──────────────────────────
   // O alvo é o preço, nunca a pessoa. {produto} = nome (até NOME_MAX_FALA).
   'fraco.produto': [
-    'Com esse preço, {produto} tá te custando dinheiro. Bora acertar?',
-    'Cada venda de {produto} sai do seu bolso. Esse preço tá baixo!',
-    'O preço de {produto} não paga o que custa. Vamos subir?',
+    'Com esse preço, {produto} tá te custando dinheiro, bora acertar?',
+    'Cada venda de {produto} sai do seu bolso, esse preço tá baixo!',
+    'O preço de {produto} não paga o que custa, vamos subir?',
   ],
 
   // ── Fase B: lembretes na voz dela ────────────────────────────────────

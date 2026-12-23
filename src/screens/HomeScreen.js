@@ -1309,7 +1309,7 @@ export default function HomeScreen({ navigation, route }) {
               icone={statusCritico ? 'settings' : 'alert-triangle'}
               cor={statusCritico ? colors.primary : colors.coral}
               titulo={statusText}
-              detalhe={statusKey === 'financeiro' ? 'Custos e quanto você vende no mês' : statusKey === 'base' ? 'Comece pelo primeiro produto' : statusKey === 'margem_baixa' ? `Abaixo dos ${pctMeta(d.margemMeta)} de lucro que você quer` : statusKey === 'sem_preco' ? 'Sem preço não dá para ver o lucro' : 'Veja o que fazer'}
+              detalhe={statusKey === 'financeiro' ? 'Custos e quanto você vende no mês' : statusKey === 'base' ? 'Comece pelo primeiro produto' : statusKey === 'margem_baixa' ? ((d.produtosMargBaixa || []).some((p) => Number(p?.margem) < 0) ? 'Cada venda no prejuízo tira dinheiro do seu bolso' : `Abaixo dos ${pctMeta(d.margemMeta)} de lucro que você quer`) : statusKey === 'sem_preco' ? 'Sem preço não dá para ver o lucro' : 'Veja o que fazer'}
               onPress={statusOnPress || (() => nav('Produtos'))}
             />
           ) : null}
