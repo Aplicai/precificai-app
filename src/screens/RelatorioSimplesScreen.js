@@ -825,7 +825,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
 
       {/* Indicador de filtro ativo + botão limpar */}
       {categoriaAtivaNome && (
-        <View style={styles.filtroAtivoBadge} accessibilityRole="status">
+        <View style={styles.filtroAtivoBadge} accessibilityLiveRegion="polite">
           <Icon name="filter" size={13} color={colors.primary} />
           <Text style={styles.filtroAtivoText} numberOfLines={1}>
             Filtrando: <Text style={styles.filtroAtivoNome}>{categoriaAtivaNome}</Text>
