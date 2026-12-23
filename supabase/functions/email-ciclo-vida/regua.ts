@@ -619,7 +619,7 @@ export const TEMAS: Tema[] = [
               'Com 27% de comissão, desses R$ 30 chegam <b>R$ 21,90</b> para você. Os outros R$ 8,10 saem do seu lucro.'),
             par('Em <b>Mais &rsaquo; Delivery</b>, o Precificaí calcula o preço de cada aplicativo já com a comissão.'),
           ].join(''),
-          cta: 'Calcular meu preço no aplicativo',
+          cta: 'Ver meu preço no aplicativo',
         }),
       },
     ],
@@ -638,7 +638,7 @@ export const TEMAS: Tema[] = [
           corpo: [
             htmlNumeros([
               { valor: String(d.produtos_com_preco), rotulo: d.produtos_com_preco === 1 ? 'produto com preço' : 'produtos com preço' },
-              { valor: '5', rotulo: 'os que você mais vende', destaque: true },
+              { valor: '5', rotulo: 'é uma boa meta para começar', destaque: true },
             ]),
             par('Os produtos que você mais vende são os que mais pesam no seu lucro. Cadastre esses primeiro: com os ingredientes já no app, cada um leva poucos minutos.'),
           ].join(''),

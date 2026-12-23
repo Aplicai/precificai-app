@@ -1,7 +1,7 @@
 # E-mails do Precificaí — contexto para outro chat
 
 > Cole este arquivo no início de um chat novo (ou peça: "leia docs/marketing/emails-ciclo-vida.md").
-> Atualizado em 14/10/2026, 23h. Projeto Supabase `lwznqpxzmqptrpbifvka`.
+> Atualizado em 23/12/2026 (seção "E-mails com a Precí"). Projeto Supabase `lwznqpxzmqptrpbifvka`.
 
 ## Regras que não mudam
 
@@ -107,7 +107,7 @@ Desenho: `.specs/plans/email-regua.design.md`. Depois do d1/d3: dias 7-30 a cada
 | Teste da regra (SQL) | `supabase/tests/email_regua_motivo.sql` (vazio = ok; rodado inline em 14/10: 15/15) |
 | Temas × formatos e escolha | `supabase/functions/email-ciclo-vida/regua.ts` (14 temas de etapa + 2 mensais, 2 formatos cada) |
 | Moldura e 6 formatos | `layout.ts` (`moldura`, `htmlNumeros`, `htmlMito`, `htmlChecklist`, `htmlVideo`, `htmlTela`) |
-| d1/d3/campanhas (sem mudança de HTML) | `legado.ts` |
+| d1/d3 | `boasvindas.ts` |
 | Testes | `__tests__/emailRegua.test.mjs` |
 | Prévia (página) | `node scripts/email-previa.ts --saida X.html [--simulacao amanha.json --dia 16/10]`; publicada em https://claude.ai/artifact/AksERXs6xcxa3mwZM4KJPk |
 
@@ -132,6 +132,27 @@ Teste no Gmail (erickkfa): o layout da marca cai em **Promoções**. Metade das 
 ## Ícones do app nos e-mails (18/12/2026)
 
 Os e-mails usam os ícones do app (Streamline Freehand duotone + desenhos próprios, ver `src/components/icons/streamlineData.js` no branch `fix/cardapio-ux`) convertidos em PNG 96 px, servidos em `https://precificaiapp.com/assets/email/icones/<nome>.png` (repo precificai-site). Onde: selo no cabeçalho (`seloIcone`, por tema em `ICONE_TEMA` da régua, por passo no d1/d3, ampulheta/presente no teste grátis), passos da jornada (`ICONE_PASSO`), dica (estrela), "Você escreve" (lápis), vídeo (play), mito/verdade, checklist e listas. Crédito CC BY 4.0 no rodapé (`CREDITO_ICONES`). Ícone novo: gerar o PNG (traço #004d47 1.5, preenchimento #e3b842 a 35%, camadas `a` em amarelo opaco), subir no site e só então usar.
+
+## E-mails com a Precí (23/12/2026, branch `feat/emails-preci`)
+
+Todos os e-mails usam a mascote: d1/d3, régua, teste grátis, link para o computador e os dois modelos do Supabase Auth. Uma Precí por e-mail (menos na apresentação), com uma fala curta. Nos e-mails de pagamento ela aparece, mas não fala de preço do plano.
+
+| Peça | Onde |
+|---|---|
+| Moldura única, Precí e balão | `layout.ts` (`montar`, `preci`, `balao`) e `poses.ts` |
+| Fala e pose de cada tema da régua | `VOZ` em `regua.ts` |
+| Apresentação da Precí, levas e freios | `preci.ts` (`montarApresentacao`, `LEVAS`, `motivoParaParar`) |
+| Fila e painel da apresentação | migration `20261223120000_email_preci.sql` |
+| Modelos do Supabase Auth | `node scripts/email-auth-modelos.ts` gera `supabase/templates/*.html`; colar em Auth > Email Templates |
+| Imagens | `scripts/email-preci-png.mjs` (30 poses) e `scripts/email-halo.py` (logo e ícones com contorno branco, para o modo escuro). Vão para `../precificai-site/assets/email/` |
+
+**Ordem para publicar:** 1) imagens no site; 2) juntar a branch ao `master`; 3) migration; 4) deploy de `email-ciclo-vida`, `email-teste` e `enviar-link-computador`; 5) modelos do Auth. Publicar a função antes das imagens deixa e-mail com imagem quebrada.
+
+**Apresentação da Precí:** campanha `apresenta-preci`, uma vez por pessoa, às 11h de dia útil: 15, 25, 40 e depois 50 por dia, começando por quem usou o app mais recentemente. Teto de 95 e-mails por dia somando tudo. Para sozinha com 1 marcação de spam, mais de 5% de devolução ou mais de 8% de saída. Simular: `{"preci":true}`. Ligar só com "sim" do Erick: `update public.email_config set valor = 'true' where chave = 'preci_ativa';`
+
+**Conta só para leitura:** com o fim do plano Grátis, a régua avisa quando a conta não pode mais cadastrar (`pode_gravar`), em vez de pedir algo que o app bloqueia.
+
+**Sempre publicar a partir do `master`:** em 21/12 um deploy feito do `master` desfez o layout de 15 e 18/12, que só existia em `feat/native-store-build`.
 
 ## Logo do remetente (BIMI)
 
