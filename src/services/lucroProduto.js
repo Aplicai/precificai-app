@@ -13,6 +13,7 @@ import {
 } from '../utils/calculations';
 import { calcLucroVendaConfig } from '../utils/breakeven';
 import { isErrorResult } from '../database/dbResult';
+import { precoSugeridoProduto } from '../utils/relatorios';
 
 const lista = (r) => (Array.isArray(r) && !isErrorResult(r) ? r : null);
 
@@ -21,6 +22,44 @@ const lista = (r) => (Array.isArray(r) && !isErrorResult(r) ? r : null);
  *   produto não tem preço/receita ou se alguma leitura falhou.
  */
 export async function lucroPorVendaDoProduto(db, produtoId) {
+  const linhas = await linhasDoProduto(db, produtoId);
+  return linhas ? lucroDasLinhas(linhas) : null;
+}
+
+/**
+ * Tour desktop v6 (080): o "Atualizar preço" de um produto mostra o lucro com
+ * o preço digitado e o preço sugerido. → { custo, pc, sugerido } ou null (sem
+ * receita ou leitura com erro). `lucroCom(preco)` faz a conta de um preço.
+ */
+export async function contaDoProduto(db, produtoId) {
+  const linhas = await linhasDoProduto(db, produtoId);
+  return linhas ? contaDasLinhas(linhas) : null;
+}
+
+/** A conta do custo, da config e do sugerido, sem banco (testada). */
+export function contaDasLinhas({ produto, ings = [], preps = [], embs = [], cfgs = [], fixas = [], vars = [], fat = [] }) {
+  if (!produto) return null;
+  if (!ings.length && !preps.length && !embs.length) return null;
+  const custoIng = ings.reduce((a, i) => a + calcCustoIngrediente(i.preco_por_kg || 0, i.quantidade_utilizada, i.unidade_medida, i.unidade_medida), 0);
+  const custoPr = preps.reduce((a, pp) => a + calcCustoPreparo(pp.custo_por_kg || 0, pp.quantidade_utilizada, pp.unidade_medida || 'g'), 0);
+  const custoEmb = embs.reduce((a, e) => a + (Number(e.preco_unitario) || 0) * (Number(e.quantidade_utilizada) || 0), 0);
+  const custo = (custoIng + custoPr + custoEmb) / getDivisorRendimento(produto);
+  if (!Number.isFinite(custo)) return null;
+  const pc = buildPricingConfig({ cfgs, fixas, vars, fat });
+  const sugerido = precoSugeridoProduto(custo, produto, pc);
+  return {
+    custo,
+    pc,
+    sugerido: Number.isFinite(sugerido) && sugerido > 0 ? sugerido : 0,
+    lucroCom(preco) {
+      if (!(Number(preco) > 0)) return null;
+      const { lucro } = calcLucroVendaConfig(Number(preco), custo, pc);
+      return Number.isFinite(lucro) ? lucro : null;
+    },
+  };
+}
+
+async function linhasDoProduto(db, produtoId) {
   const id = Number(produtoId);
   if (!db || !(id > 0)) return null;
   const [prods, ings, preps, embs, cfgs, fixas, vars, fat] = await Promise.all([
@@ -36,7 +75,7 @@ export async function lucroPorVendaDoProduto(db, produtoId) {
   const tudo = [prods, ings, preps, embs, cfgs, fixas, vars, fat].map(lista);
   if (tudo.some((x) => x == null)) return null;
   const [[p], li, lp, le, lc, lf, lv, lfat] = tudo;
-  return lucroDasLinhas({ produto: p, ings: li, preps: lp, embs: le, cfgs: lc, fixas: lf, vars: lv, fat: lfat });
+  return { produto: p, ings: li, preps: lp, embs: le, cfgs: lc, fixas: lf, vars: lv, fat: lfat };
 }
 
 /** A conta, sem banco (testada). */

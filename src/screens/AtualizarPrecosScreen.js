@@ -26,6 +26,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_PRECOS, serializarCachePrecos, listaDoCachePrecos } from '../utils/cacheTelas';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { corDaCategoria } from '../utils/corCategoria';
+import { contaDoProduto } from '../services/lucroProduto';
 
 
 const TABS = [
@@ -188,11 +189,27 @@ export default function AtualizarPrecosScreen({ navigation }) {
     return rotuloDoPreco(item);
   }
 
+  // Tour desktop v6 (080): a Precí promete "eu confiro o lucro"; no produto
+  // a janela mostra o lucro com o preço digitado e o preço sugerido.
+  const [contaModal, setContaModal] = useState(null); // { id, conta }
+  const contaSeq = useRef(0);
+
   function openEditModal(item) {
     const formatted = item.price ? Number(item.price).toFixed(2).replace('.', ',') : '0,00';
     setEditModal({ item, value: formatted });
     setEditError(null);
     setTimeout(() => inputRef.current?.focus(), 100);
+    const seq = ++contaSeq.current;
+    setContaModal(null);
+    if (activeTab === 'produtos' && item?.id) {
+      (async () => {
+        try {
+          const db = await getDatabase();
+          const conta = await contaDoProduto(db, item.id);
+          if (seq === contaSeq.current && conta) setContaModal({ id: item.id, conta });
+        } catch (_) { /* sem a conta: a janela fica como antes */ }
+      })();
+    }
   }
 
   async function confirmSave() {
@@ -682,6 +699,42 @@ export default function AtualizarPrecosScreen({ navigation }) {
               </Text>
             )}
 
+            {/* Tour desktop v6 (080): lucro com o preço digitado + sugerido. */}
+            {(() => {
+              const c = contaModal && editModal?.item?.id === contaModal.id ? contaModal.conta : null;
+              if (!c) return null;
+              const novo = parseMoneyBR(editModal?.value || '0');
+              const lucro = c.lucroCom(novo);
+              const sug = c.sugerido;
+              return (
+                <View style={styles.modalContaBox}>
+                  {lucro != null ? (
+                    <View style={styles.modalContaLinha}>
+                      <Text style={styles.modalContaRotulo}>{lucro < 0 ? 'Prejuízo por venda' : 'Lucro por venda'}</Text>
+                      <Text style={[styles.modalContaValor, { color: lucro < 0 ? colors.error : colors.success }]}>
+                        {formatCurrency(Math.abs(lucro))}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {sug > 0 ? (
+                    <View style={styles.modalContaLinha}>
+                      <Text style={styles.modalContaRotulo}>Preço sugerido</Text>
+                      <TouchableOpacity
+                        onPress={() => setEditModal((prev) => (prev ? { ...prev, value: sug.toFixed(2).replace('.', ',') } : null))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Usar o preço sugerido de ${formatCurrency(sug)}`}
+                        hitSlop={6}
+                      >
+                        <Text style={[styles.modalContaValor, { color: colors.primary }]}>
+                          {formatCurrency(sug)}{Math.abs(sug - novo) > 0.005 ? '  · usar' : ''}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })()}
+
             {/* Audit P1 (Fase 2 - Fix #4): preview de delta antes de salvar */}
             {(() => {
               // parse PT-BR completo ("1.000,50"); replace(',', '.') quebrava milhar.
@@ -1132,6 +1185,10 @@ const styles = StyleSheet.create({
   },
 
   // ── Modal ──
+  modalContaBox: { gap: 6, marginBottom: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: borderRadius.md, backgroundColor: colors.inputBg || colors.background },
+  modalContaLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  modalContaRotulo: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.textSecondary },
+  modalContaValor: { fontSize: fonts.regular, fontFamily: fontFamily.semiBold, color: colors.text },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

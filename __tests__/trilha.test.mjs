@@ -231,10 +231,26 @@ test('a parada da vez é a 1ª não feita; as seguintes ficam bloqueadas; feitas
   assert.equal(parada(t, 'embalagens').estado, 'done');
   assert.equal(t.etapas[1].estado, 'cur');
   assert.equal(t.etapas[1].resumo, '1 de 5 paradas');
-  assert.equal(t.etapas[2].estado, 'lock');
-  assert.equal(t.etapas[2].resumo, 'Começa depois do Financeiro');
+  // Tour desktop v6 (007/008): etapa sem parada feita "começa depois"; com
+  // alguma feita (embalagens, na etapa 4) está em andamento, nunca "começa depois".
+  for (const e of t.etapas.slice(2)) {
+    if (e.feitas === 0) { assert.equal(e.estado, 'lock'); assert.match(e.resumo, /^Começa depois/); }
+    else { assert.equal(e.estado, 'andamento'); assert.equal(e.resumo, `${e.feitas} de ${e.total} ${e.total === 1 ? 'parada' : 'paradas'}`); }
+  }
+  assert.equal(t.etapas[4].estado, 'andamento');
   assert.equal(t.etapas.filter((e) => e.estado === 'cur').length, 1);
   assert.equal(t.etapas.flatMap((e) => e.paradas).filter((p) => p.estado === 'cur').length, 1);
+});
+
+test('tour desktop v6 (002): na etapa, as feitas vêm antes da parada da vez e das que faltam', () => {
+  const t = montar(retratoNovo({ faturamento: FIN.faturamento, embalagens: 2 }));
+  const ordemEstado = { done: 0, pulada: 0, cur: 1, lock: 2 };
+  for (const e of t.etapas) {
+    const r = e.paradas.map((p) => ordemEstado[p.estado]);
+    assert.deepEqual(r, [...r].sort((a, b) => a - b), `etapa ${e.n}`);
+  }
+  // Etapa 4: embalagens (feita) vem antes de cardápio (ainda não).
+  assert.equal(t.etapas[4].paradas[0].key, 'embalagens');
 });
 
 // ── Pulos ────────────────────────────────────────────────────────────────

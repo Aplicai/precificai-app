@@ -400,7 +400,9 @@ export default function ContaSegurancaScreen({ navigation }) {
 
   return (
     <TelaComTeclado>
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, larguraDesktop && larguraFormDesktop]} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
+    {/* Tour desktop v6 (099): sulco da barra sempre reservado no computador
+        (abrir "Alterar senha" fazia o conteúdo pular para a esquerda). */}
+    <ScrollView style={[styles.container, larguraDesktop && Platform.OS === 'web' && { scrollbarGutter: 'stable' }]} contentContainerStyle={[styles.content, larguraDesktop && larguraFormDesktop]} keyboardShouldPersistTaps={TOQUES_COM_TECLADO}>
       {/* APP-13: Botão voltar pra Configurações sempre visível no topo */}
       <BackToSettings navigation={navigation} />
       {/* Tour v6 (301): a Precí também nesta tela (uma só; os diálogos daqui usam naJanela). */}

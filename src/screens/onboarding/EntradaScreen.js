@@ -586,6 +586,14 @@ export default function EntradaScreen({ navigation, route }) {
   // Resultado: "quanto você cobra hoje?" (quem não veio do cardápio) e vendas no mês.
   const [precoHoje, setPrecoHoje] = useState(null);
   const [qtdMes, setQtdMes] = useState(100);
+  // Tour desktop final (109–111): largura da área da tela (no computador,
+  // dentro da sidebar). A Precí decide por ela se cabe ao lado da coluna.
+  const [larguraArea, setLarguraArea] = useState(0);
+  // Tour desktop final (112): o carregamento inicial ficava no esqueleto para
+  // sempre quando a leitura travava (sessão caindo). Passado o prazo, a Precí
+  // avisa e oferece "Tentar de novo" (refaz a leitura).
+  const [tentativaCarga, setTentativaCarga] = useState(0);
+  const [cargaTravou, setCargaTravou] = useState(false);
   // "Ver a conta" do resultado (tela cheia).
   const [verConta, setVerConta] = useState(false);
   // A49: quando a "Ver a conta" fechou e se o resultado já está indo para outra pergunta.
@@ -895,7 +903,14 @@ export default function EntradaScreen({ navigation, route }) {
       setPronto(true);
     })();
     return () => { vivo = false; clearTimeout(avancoRef.current); };
-  }, [pedidoProximo]);
+  }, [pedidoProximo, tentativaCarga]);
+
+  // Tour desktop final (112): prazo do carregamento inicial.
+  useEffect(() => {
+    if (pronto) { setCargaTravou(false); return undefined; }
+    const t = setTimeout(() => setCargaTravou(true), PRAZO_CARGA_ENTRADA_MS);
+    return () => clearTimeout(t);
+  }, [pronto, tentativaCarga]);
 
   // D05: o toque feito antes dos dados chegarem roda agora (com o estado novo).
   useEffect(() => {
@@ -3686,6 +3701,27 @@ export default function EntradaScreen({ navigation, route }) {
     resultado: telaResultado,
   };
 
+  if (!pronto && cargaTravou) {
+    return (
+      <View style={[s.tela, { paddingTop: insets.top }]} accessibilityLiveRegion="polite">
+        <StatusBar style="dark" />
+        <View style={s.coluna}>
+          <View style={s.topo}>
+            <View style={{ flex: 1, alignItems: 'center' }}><Image source={LOGO_P} style={s.logoP} resizeMode="contain" accessibilityLabel="Precificaí" /></View>
+          </View>
+        </View>
+        <View style={[s.conteudo, { gap: 16 }]}>
+          <View style={s.coluna}>
+            <PreciDica reacao="semResultado" texto="Não consegui carregar suas informações. Confira a internet e tente de novo." />
+            <View style={{ marginTop: 16 }}>
+              <Botao texto="Tentar de novo" icone="refresh-cw" onPress={() => { setCargaTravou(false); setTentativaCarga((n) => n + 1); }} />
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   if (!pronto && !desenhaCedo) {
     // I03: fundo claro no carregamento: hora e bateria escuras.
     // Rodada 19 (tour 18): em vez da tela branca com só o carregando, o
@@ -3764,14 +3800,14 @@ export default function EntradaScreen({ navigation, route }) {
   const tituloFase = FASES_ENTRADA[numFase - 1]?.titulo;
   const temRodape = !!tela.rodape && !(tecladoAberto && passo === 'receita' && outroIng !== null);
   const passoPreci = telaBaseComPreci ? (base.dividir ? 'comoVende' : 'descrever') : passo;
-  const propsPreci = { fase, passo: passoPreci, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto, modo, comparacao: tela.preciComparacao || null };
+  const propsPreci = { fase, passo: passoPreci, preco: pilha?.bloqueado ? 0 : Number(pilha?.preco) || 0, tecladoAberto, modo, comparacao: tela.preciComparacao || null, larguraColuna: COLUNA(520), larguraArea };
 
   return (
     // Tour 11 (A07/A08): no Android, depois de o teclado abrir e fechar na
     // mesma montagem (digitar "brigadeiro de 25 g"), o KeyboardAvoidingView
     // ficava com um resto de padding embaixo (rodapé alto, faixa vazia). Só
     // liga o desvio enquanto o teclado está aberto de fato.
-    <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={COMPORTAMENTO_TECLADO} enabled={Platform.OS !== 'android' || tecladoNativo}>
+    <KeyboardAvoidingView style={[s.tela, { paddingTop: insets.top }]} behavior={COMPORTAMENTO_TECLADO} enabled={Platform.OS !== 'android' || tecladoNativo} onLayout={(ev) => { const w = Math.round(ev.nativeEvent.layout.width); if (w > 0 && w !== larguraArea) setLarguraArea(w); }}>
       {/* Fundo claro: hora/bateria escuras (o app usa claras sobre o verde). */}
       <StatusBar style="dark" />
       {!SEM_PILHA.includes(passo) || (passo === 'inicio') ? (
@@ -3959,6 +3995,9 @@ function Entra({ children }) {
     </Animated.View>
   );
 }
+
+/** Tour desktop final (112): prazo do carregamento inicial antes do aviso com "Tentar de novo". */
+const PRAZO_CARGA_ENTRADA_MS = 15000;
 
 // Tour desktop v6: no computador a coluna vai à largura de formulário (760).
 const COLUNA = (base) => larguraColunaTelaCheia(base, { web: Platform.OS === 'web', largura: Dimensions.get('window').width });

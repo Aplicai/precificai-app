@@ -104,6 +104,9 @@ export default function ExportPDFScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState('produtos');
   const [produtos, setProdutos] = useState([]);
   const [preparos, setPreparos] = useState([]);
+  // Tour desktop final (092): a aba Receitas base mostrava "Nenhuma receita
+  // base cadastrada" (e a Precí "Cadastre uma…") enquanto ainda carregava.
+  const [preparosLidos, setPreparosLidos] = useState(false);
   const [selected, setSelected] = useState({});
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -195,10 +198,13 @@ export default function ExportPDFScreen({ navigation }) {
       // Audit P0: era silent.
       console.error('[ExportPDF.loadPreparos]', e);
       setLoadError('Não foi possível carregar suas receitas base. Tente novamente.');
+    } finally {
+      setPreparosLidos(true);
     }
   };
 
   const currentItems = activeTab === 'produtos' ? produtos : preparos;
+  const carregandoAba = activeTab === 'preparos' && !preparosLidos;
   const allSelected = currentItems.length > 0 && currentItems.every(p => selected[p.id]);
 
   const toggleAll = () => {
@@ -576,7 +582,7 @@ export default function ExportPDFScreen({ navigation }) {
       {/* Rodada 5 (H33): só uma frase (o título já está na barra). */}
       {/* Tour v5 (266): a explicação é a Precí falando (uma por tela). */}
       {(() => {
-        const f = falaFichas({ aba: activeTab, vazio: !loading && currentItems.length === 0 });
+        const f = falaFichas({ aba: activeTab, vazio: !loading && !carregandoAba && currentItems.length === 0 });
         return <PreciDica texto={f.texto} reacao={f.reacao} tamanho={isDesktop ? 64 : 56} style={{ marginBottom: spacing.sm }} />;
       })()}
 
@@ -619,7 +625,12 @@ export default function ExportPDFScreen({ navigation }) {
       </View>
 
       {/* Item list */}
-      {currentItems.length === 0 ? (
+      {carregandoAba ? (
+        <View style={styles.emptyCard} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.emptyText}>Carregando suas receitas base…</Text>
+        </View>
+      ) : currentItems.length === 0 ? (
         <View style={styles.emptyCard}>
           <Icon name="inbox" size={36} color={colors.disabled} />
           <Text style={styles.emptyText}>{activeTab === 'produtos' ? 'Nenhum produto cadastrado' : 'Nenhuma receita base cadastrada'}</Text>

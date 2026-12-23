@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, Alert } from 'react-native';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import { rowsOrThrow } from '../database/dbResult';
@@ -129,6 +129,17 @@ export default function MatrizBCGScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [showVendas, setShowVendas] = useState(false);
+  // Tour desktop v6 (074): ao abrir "Vendas de <mês>" a página pulava para o
+  // fim e a pessoa não via a seção que abriu. No navegador, leva a seção para
+  // o topo da área visível logo depois de abrir.
+  const vendasSecaoRef = useRef(null);
+  useEffect(() => {
+    if (!showVendas || Platform.OS !== 'web') return undefined;
+    const t = setTimeout(() => {
+      try { vendasSecaoRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); } catch (_) { /* sem DOM */ }
+    }, 120);
+    return () => clearTimeout(t);
+  }, [showVendas]);
   const [needsUpdate, setNeedsUpdate] = useState(false);
   const [carriedFrom, setCarriedFrom] = useState(null); // rótulo do mês de onde as unidades foram puxadas na virada, ou null
   const [filterClass, setFilterClass] = usePersistedState('bcg.filterClass', null);
@@ -614,7 +625,7 @@ export default function MatrizBCGScreen({ navigation }) {
           linha por produto, e o "próximo" do teclado pula para a linha de baixo. */}
       {/* Tour v6 (338): sem produto com preço, importar/atualizar não fazem nada. */}
       {showVendas && !loading && vendasProducts.length > 0 && (
-        <View style={styles.vendasSection}>
+        <View ref={vendasSecaoRef} style={styles.vendasSection}>
           <View style={styles.vendasHeaderRow}>
             <Text style={styles.vendasTitle} numberOfLines={1}>Vendas de {mesCurto}</Text>
             <TouchableOpacity

@@ -987,7 +987,11 @@ export default function MateriasPrimasScreen({ navigation }) {
                                 desktop, como em Preparos/Produtos — antes não havia como excluir
                                 um insumo direto da tela no desktop. */}
                             <View style={styles.gridCardBottom}>
-                              <Text style={styles.gridCardPrice}>{formatCurrency(item.preco_por_kg)}</Text>
+                              {/* Tour desktop v6 (029): preço com a unidade, igual ao celular ("R$ 4,99/kg"). */}
+                              <Text style={styles.gridCardPrice} numberOfLines={1}>
+                                {formatCurrency(item.preco_por_kg)}
+                                <Text style={styles.rowPrecoUn}>/{getUnidadeInfo(item.unidade_medida).label}</Text>
+                              </Text>
                               {!bulk.active && (
                                 <View style={[{ flexDirection: 'row', alignItems: 'center', marginLeft: 6, gap: 2 }, !showActions && { opacity: 0 }]}>
                                   <TouchableOpacity

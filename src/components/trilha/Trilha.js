@@ -12,7 +12,7 @@
  * guardado desta conta (services/trilha.js): nunca a trilha vazia.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../../database/database';
 import { useAuth } from '../../contexts/AuthContext';
@@ -162,6 +162,28 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     }
   }, [user?.id]);
 
+  // Tour desktop v6 (004): com a página rolada, "Ver a trilha inteira" abria o
+  // mapa ACIMA do cartão e a pessoa não via nada abrir. No navegador, rola até
+  // o começo da trilha depois que ela abre (no celular, igual a antes).
+  const caixaRef = useRef(null);
+  const [rolar, setRolar] = useState(0);
+  const pedirRolagem = () => { if (Platform.OS === 'web') setRolar((n) => n + 1); };
+  useEffect(() => {
+    if (!rolar || !aberta) return undefined;
+    const t = setTimeout(() => {
+      const no = caixaRef.current;
+      try {
+        if (no && typeof no.getBoundingClientRect === 'function') {
+          const r = no.getBoundingClientRect();
+          const alto = typeof window !== 'undefined' ? window.innerHeight : 0;
+          // Só rola se o topo da trilha não está à vista.
+          if (r.top < 64 || (alto && r.top > alto - 120)) no.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } catch (_) { /* sem DOM: fica onde está */ }
+    }, 60);
+    return () => clearTimeout(t);
+  }, [rolar, aberta]);
+
   function abrir(acao) {
     if (!acao) return;
     const params = acao.novo ? { ...(acao.params || {}), k: Date.now() } : (acao.params ? { ...acao.params, k: Date.now() } : undefined);
@@ -198,8 +220,8 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   const noFechamento = modo === 'fechamento';
   const pose = anim?.fechouEtapa ? 'comemorando' : anim?.concluiu ? 'pulando' : 'acenando';
   const gatilho = anim?.seq ? `a${anim.seq}` : `v${visita}`;
-  const alternar = () => { setChegou(false); setAberta((a) => !a); };
-  const abrirMapa = () => { setChegou(false); setAberta(true); };
+  const alternar = () => { setChegou(false); if (!aberta) pedirRolagem(); setAberta((a) => !a); };
+  const abrirMapa = () => { setChegou(false); pedirRolagem(); setAberta(true); };
   const posicao = posicaoDaParada(trilha);
   const tocarParada = (key) => {
     const p = trilha.etapas.flatMap((e) => e.paradas).find((x) => x.key === key);
@@ -302,9 +324,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     </>
   );
 
-  if (!lado) return <View style={s.caixa}>{conteudo}</View>;
+  if (!lado) return <View ref={caixaRef} style={s.caixa}>{conteudo}</View>;
   return (
-    <View style={[s.caixa, s.caixaDesktop, s.linhaDesktop]}>
+    <View ref={caixaRef} style={[s.caixa, s.caixaDesktop, s.linhaDesktop]}>
       <View style={s.preciLado} pointerEvents="none">{preciGrande}</View>
       <View style={s.colunaDesktop}>{conteudo}</View>
     </View>

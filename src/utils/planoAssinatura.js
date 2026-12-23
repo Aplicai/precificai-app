@@ -100,3 +100,13 @@ export function lerCache(raw, userId) {
     return null;
   }
 }
+
+/**
+ * Tour desktop final (112): selo "PRO" no menu. Só com o plano CONHECIDO
+ * (leitura do servidor ou cache válido desta conta): carregando, com erro ou
+ * com a sessão caindo o plano vira 'free' por padrão, e uma conta em teste
+ * grátis via selos em Delivery/Ranking/Lista de compras.
+ */
+export function mostrarSeloPro({ temFeature, temRecurso, planoConhecido } = {}) {
+  return !!temFeature && !!planoConhecido && !temRecurso;
+}

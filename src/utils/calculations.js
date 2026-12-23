@@ -645,7 +645,13 @@ export const NBSP = '\u00A0';
 export function formatCurrency(value) {
   if (value === null || value === undefined || isNaN(value)) return `R$${NBSP}0,00`;
   const n = Number(value);
-  return `R$${NBSP}` + (Number.isFinite(n) ? roundMoney(n) : n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const r = Number.isFinite(n) ? roundMoney(n) : n;
+  // Tour desktop final (012/027): negativo num formato só no app inteiro,
+  // sinal (−, U+2212) antes do "R$": "−R$ 0,27" (antes "R$ -0,27" aqui e
+  // "−R$ 0,27" nas telas que montavam o sinal à mão).
+  const neg = r < 0;
+  const txt = (neg ? -r : r).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${neg ? '\u2212' : ''}R$${NBSP}${txt}`;
 }
 
 /**

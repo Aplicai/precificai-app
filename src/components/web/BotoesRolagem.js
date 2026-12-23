@@ -56,15 +56,19 @@ export function useRolagemWeb(refExterno) {
   const { width } = useWindowDimensions();
   const desktop = NO_WEB && width >= DESKTOP_MIN;
 
-  // Calha das setas no computador (ver CALHA_DESKTOP).
+  // Calha das setas no computador (ver CALHA_DESKTOP). Tour desktop v6 (084,
+  // 089, 099): ligar a calha (e a barra de rolagem) só quando a lista passava
+  // da tela fazia o conteúdo pular ~25 px para a esquerda ao abrir uma seção.
+  // No computador a calha e o sulco da barra ficam SEMPRE reservados.
   useEffect(() => {
     if (!NO_WEB) return undefined;
     const no = noScrollavel(ref.current);
     if (!no || !no.style) return undefined;
-    const comCalha = desktop && estado.transborda;
-    no.style.paddingRight = comCalha ? `${CALHA_DESKTOP}px` : '';
-    no.style.boxSizing = comCalha ? 'border-box' : '';
-    return () => { try { no.style.paddingRight = ''; } catch (_) { /* desmontou */ } };
+    no.style.paddingRight = desktop ? `${CALHA_DESKTOP}px` : '';
+    no.style.boxSizing = desktop ? 'border-box' : '';
+    no.style.scrollbarGutter = desktop ? 'stable' : '';
+    return () => { try { no.style.paddingRight = ''; no.style.scrollbarGutter = ''; } catch (_) { /* desmontou */ } };
+    // transborda: reaplica quando a lista aparece depois (carregando → lista).
   }, [ref, desktop, estado.transborda]);
 
   const atualizar = useCallback(() => {

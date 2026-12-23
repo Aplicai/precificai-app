@@ -19,8 +19,9 @@ import { formatCurrency, formatPercent } from '../utils/calculations';
  *  - segments: [{ label, value, color }]  — value em R$, somatório > 0
  *  - total?: opcional; se não informado, soma os values
  *  - compact?: layout reduzido (esconde labels do legend, mantém pontos coloridos)
+ *  - titulo?: legenda curta acima da barra (o que ela mostra: por unidade, % do custo)
  */
-export default function CostBreakdownChart({ segments = [], total, compact = false }) {
+export default function CostBreakdownChart({ segments = [], total, compact = false, titulo }) {
   const filtered = segments.filter((s) => (s?.value || 0) > 0);
   const sum = total ?? filtered.reduce((acc, s) => acc + (s.value || 0), 0);
 
@@ -34,6 +35,7 @@ export default function CostBreakdownChart({ segments = [], total, compact = fal
 
   return (
     <View style={styles.container}>
+      {titulo ? <Text style={styles.titulo}>{titulo}</Text> : null}
       {/* Barra empilhada */}
       <View style={styles.barTrack}>
         {filtered.map((s, idx) => {
@@ -87,6 +89,12 @@ export default function CostBreakdownChart({ segments = [], total, compact = fal
 const styles = StyleSheet.create({
   container: {
     width: '100%',
+  },
+  titulo: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontFamily: fontFamily.medium,
+    marginBottom: 6,
   },
   barTrack: {
     flexDirection: 'row',

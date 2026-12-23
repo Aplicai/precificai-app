@@ -26,7 +26,7 @@ import { reacaoDe } from './reacoes';
 import { spacing } from '../../utils/theme';
 import useResponsiveLayout from '../../hooks/useResponsiveLayout';
 import { tamanhoPreci, PRECI_DESKTOP } from '../../utils/layoutDesktop';
-import usePreciVisivel, { ESCONDIDA } from './usePreciVisivel';
+import usePreciVisivel from './usePreciVisivel';
 
 export default function PreciDica({ texto, reacao = 'dica', titulo, layout = 'lado', tamanho, botao, tom, fundoEscuro = false, naJanela = false, style }) {
   // Computador: Precí maior e texto 15 px (revisão desktop 23/12/2026). Tamanho
@@ -36,23 +36,24 @@ export default function PreciDica({ texto, reacao = 'dica', titulo, layout = 'la
   // Sem fala não aparece, então não ocupa o palco.
   const aparece = usePreciVisivel(!texto ? 'livre' : (naJanela ? 'janela' : 'pagina'));
   if (!texto) return null;
-  const some = aparece ? null : ESCONDIDA;
+  // Com outra Precí por cima (diálogo), some SÓ o desenho (PreciReacao com
+  // mostrar=false guarda o lugar): o balão continua, sem buraco na tela
+  // (tour desktop v6: 025, 038, 041, 061, 071, 075).
   // Tour desktop v6 (070): balão alto (vários passos, título) com a Precí
   // pequena centralizada ao lado ficava desproporcional: ela sobe para o topo
   // do balão e, no computador, cresce.
   const longo = !!titulo || String(texto).includes('\n') || String(texto).length > 110;
-  const oculta = aparece ? {} : { pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
   const k = reacaoDe(reacao);
   if (layout === 'cima') {
     return (
-      <View style={[s.cima, style, some]} {...oculta}>
+      <View style={[s.cima, style]}>
         <PreciReacao reacao={k} mostrar={aparece} tamanho={tamanhoPreci(tamanho || 96, isDesktop && !tamanho, 'cima')} fundoEscuro={fundoEscuro} />
         <PreciBalao texto={texto} titulo={titulo} rabo="nenhum" botao={botao} tom={tom} compacto grande={isDesktop} style={s.balaoCima} />
       </View>
     );
   }
   return (
-    <View style={[s.linha, isDesktop && s.linhaDesktop, longo && s.linhaLonga, style, some]} {...oculta}>
+    <View style={[s.linha, isDesktop && s.linhaDesktop, longo && s.linhaLonga, style]}>
       <PreciReacao reacao={k} mostrar={aparece} tamanho={longo && isDesktop ? Math.max(tamanhoPreci(tamanho || 56, true, 'dica'), PRECI_DICA_LONGA) : tamanhoPreci(tamanho || 56, isDesktop, 'dica')} fundoEscuro={fundoEscuro} espelhar />
       <PreciBalao texto={texto} titulo={titulo} botao={botao} tom={tom} compacto grande={isDesktop} style={s.balao} />
     </View>

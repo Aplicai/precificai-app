@@ -19,6 +19,8 @@ import { verboDoAparelho } from '../utils/verboToque';
  *  - icon?: string (Feather name) — default 'check-circle'
  *  - onDismiss: () => void  — chamado ao final do tempo
  *  - durationMs?: number  (default: 2500)
+ *  - baixo?: number  distância do rodapé (tela com botão fixo embaixo: o toast
+ *    fica acima dele, tour desktop v6 089)
  *
  * Uso:
  *   const [toast, setToast] = useState(null);
@@ -38,6 +40,7 @@ export default function InfoToast({
   durationMs = 2500,
   topo = false,
   alto = false,
+  baixo = null,
 }) {
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
@@ -69,7 +72,7 @@ export default function InfoToast({
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.wrap, topo && Platform.OS !== 'web' ? { bottom: undefined, top: (insets?.top || 0) + 64 } : null, alto && !topo && Platform.OS !== 'web' ? { bottom: (insets?.bottom || 0) + 200 } : null, { opacity, transform: [{ translateY: topo ? Animated.multiply(translateY, -1) : translateY }] }]}
+      style={[styles.wrap, topo && Platform.OS !== 'web' ? { bottom: undefined, top: (insets?.top || 0) + 64 } : null, alto && !topo && Platform.OS !== 'web' ? { bottom: (insets?.bottom || 0) + 200 } : null, !topo && Number(baixo) > 0 ? { bottom: Number(baixo) } : null, { opacity, transform: [{ translateY: topo ? Animated.multiply(translateY, -1) : translateY }] }]}
     >
       <View style={[styles.toast, ehToastDeErro(icon) && styles.toastErro]}>
         <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />

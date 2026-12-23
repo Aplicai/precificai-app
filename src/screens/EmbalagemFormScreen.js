@@ -909,13 +909,15 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         </View>
       ) : (
         <View style={styles.stickyFooter}>
-          {/* Tour 7 (G17): desligado até ter nome e preço, como no resto do app. */}
+          {/* Tour desktop v6 (048): desligado (cinza) não dizia o que faltava.
+              Igual ao ingrediente: sempre ligado, e ao tocar sem nome/preço o
+              campo fica vermelho e a Precí ('atencao') diz o que falta. */}
           <TouchableOpacity
-            style={[styles.btnSave, saving && { opacity: 0.6 }, !podeSalvarNovo && styles.btnSaveOff]}
+            style={[styles.btnSave, saving && { opacity: 0.6 }]}
             onPress={salvarNovo}
-            disabled={saving || !podeSalvarNovo}
+            disabled={saving}
             accessibilityRole="button"
-            accessibilityState={{ disabled: saving || !podeSalvarNovo }}
+            accessibilityState={{ disabled: saving, busy: saving }}
           >
             <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar embalagem'}</Text>
           </TouchableOpacity>

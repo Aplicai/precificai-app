@@ -208,7 +208,7 @@ export function calcPrecoBreakEven(precoVenda, plat) {
 // (12/2026: cupom e frete por PEDIDO ÷ itens_por_pedido; mensalidade ÷ unidades_mes.)
 
 import { calcularPrecoDelivery as _engCalcDelivery, compararDeliveryVsBalcao as _engCompara } from './precificacao';
-import { formatPercentBR } from './calculations';
+import { formatPercentBR, formatCurrency } from './calculations';
 import { calcLucroPorVenda, calcLucroVendaDelivery, calcPrecoParaLucroReais } from './breakeven';
 
 // Perdas (configuracao.margem_seguranca, decimal) do contexto financeiro
@@ -380,6 +380,38 @@ export function calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais, plat, contexto, 
     inviavel,
     validacao: { ok: !inviavel, nivel: inviavel ? 'inviavel' : 'ok', mensagem: '' },
   };
+}
+
+/**
+ * Tour desktop final (067–068): preço MÍNIMO no delivery = o que paga todos
+ * os custos (ingredientes + perdas, contas do mês em R$ do balcão, comissão,
+ * pagamento online, imposto, cupom/entrega) com lucro ZERO. Abaixo dele,
+ * cada venda dá prejuízo. Antes a coluna "Mínimo" mostrava o preço da meta
+ * de lucro do Financeiro (maior que o "mesmo lucro do balcão").
+ * @returns {{ preco:number, ok:boolean, resultado:object }}
+ */
+export function calcPrecoMinimoDelivery({ cmv, plat, contexto, precoBalcao }) {
+  const r = calcPrecoMesmoLucroReais({ cmv, lucroAlvoReais: 0, plat, contexto, precoBalcao });
+  const ok = !!(r && !r.inviavel && Number.isFinite(r.preco) && r.preco > 0);
+  return { preco: ok ? r.preco : 0, ok, resultado: r };
+}
+
+/**
+ * Situação do preço que a pessoa cobra no delivery (cor da célula "Meu preço"):
+ *  - 'prejuizo': abaixo do mínimo (cada venda perde dinheiro) → vermelho;
+ *  - 'abaixoDoBalcao': dá lucro, mas menos que no balcão → sem cor de erro;
+ *  - 'ok': ganha pelo menos o mesmo que no balcão (ou, sem balcão para
+ *    comparar, acima do mínimo) → verde;
+ *  - null: sem preço ou sem mínimo calculável.
+ * Centavo a centavo (empatar no mínimo não é prejuízo).
+ */
+export function situacaoDoMeuPrecoDelivery({ meuPreco, minimo, mesmoLucro } = {}) {
+  const c = (v) => Math.round(Number(v) * 100);
+  const meu = Number(meuPreco);
+  if (!(meu > 0) || !(Number(minimo) > 0)) return null;
+  if (c(meu) < c(minimo)) return 'prejuizo';
+  if (Number(mesmoLucro) > 0 && c(meu) < c(mesmoLucro)) return 'abaixoDoBalcao';
+  return 'ok';
 }
 
 /**
@@ -678,6 +710,14 @@ export function simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao, plat, 
   const custoDel = cmvDelivery == null || !Number.isFinite(Number(cmvDelivery)) ? custo : safe(cmvDelivery);
   const balcao = safe(precoBalcao);
   const lucroBalcao = calcLucroLiquidoBalcao({ precoBalcao: balcao, cmvBalcao: custo, contexto });
+  // Tour desktop final (069): o lucro de verdade no balcão (pode ser negativo).
+  // lucroBalcao acima é o ALVO do "mesmo lucro" (nunca negativo).
+  const lucroBalcaoReal = balcao > 0
+    ? calcLucroPorVenda({
+        preco: balcao, custo, fixasPerc: contexto?.fixoPerc, variaveisPerc: contexto?.variavelPerc, perdasPerc: perdasDoContexto(contexto),
+      }).lucro
+    : 0;
+  const minimo = calcPrecoMinimoDelivery({ cmv: custoDel, plat, contexto, precoBalcao: balcao });
   const lucroPercBalcao = balcao > 0 ? lucroBalcao / balcao : 0;
   const sugerido = calcSugestaoDeliveryCompleta({ cmv: custoDel, plat, contexto, precoBalcao: balcao });
   const mesmoLucro = balcao > 0 && lucroBalcao > 0
@@ -706,5 +746,19 @@ export function simularPrecoNaPlataforma({ cmv, cmvDelivery, precoBalcao, plat, 
     if (frete > 0) partes.push({ chave: 'frete', valor: frete });
     if (mensalidade > 0) partes.push({ chave: 'mensalidade', valor: mensalidade });
   }
-  return { lucroBalcao, lucroPercBalcao, sugerido, mesmoLucro, resultado, partes };
+  return { lucroBalcao, lucroBalcaoReal, lucroPercBalcao, sugerido, mesmoLucro, minimo, resultado, partes };
+}
+
+/**
+ * Tour desktop final (069): o que o produto rende hoje no balcão, em palavras
+ * simples. Prejuízo é "perde", nunca "ganha R$ 0,00".
+ */
+export function fraseDoBalcao({ precoBalcao, lucro } = {}) {
+  const p = Number(precoBalcao);
+  if (!(p > 0)) return 'Este produto ainda não tem preço de venda direta.';
+  const l = Math.round((Number(lucro) || 0) * 100) / 100;
+  const por = `No balcão, por ${formatCurrency(p)}, você`;
+  if (l > 0) return `${por} ganha ${formatCurrency(l)} em cada um.`;
+  if (l < 0) return `${por} perde ${formatCurrency(-l)} em cada um.`;
+  return `${por} empata: não sobra lucro.`;
 }

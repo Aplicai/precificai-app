@@ -71,8 +71,11 @@ test('formatCurrency / formatPercent', () => {
   assert.equal(formatCurrency(0), 'R$\u00A00,00');
   assert.equal(formatCurrency(1234.5), 'R$\u00A01.234,50');
   assert.equal(formatCurrency(1234567.891), 'R$\u00A01.234.567,89');
-  assert.equal(formatCurrency(-5), 'R$\u00A0-5,00');
-  assert.equal(formatCurrency(-1234.5), 'R$\u00A0-1.234,50');
+  // Tour desktop final (012/027): negativo num formato só, sinal antes do R$ (−R$ 0,27).
+  assert.equal(formatCurrency(-5), '\u2212R$\u00A05,00');
+  assert.equal(formatCurrency(-0.27), '\u2212R$\u00A00,27');
+  assert.equal(formatCurrency(-0.004), 'R$\u00A00,00');
+  assert.equal(formatCurrency(-1234.5), '\u2212R$\u00A01.234,50');
   assert.equal(formatCurrency(NaN), 'R$\u00A00,00');
   assert.equal(formatCurrency(null), 'R$\u00A00,00');
   assert.equal(formatCurrency('abc'), 'R$\u00A00,00');
@@ -413,7 +416,7 @@ test('formatNumberBR / formatPercentBR / roundMoney (walkthrough 2026-10: "20.0%
   assert.equal(roundMoney(29.9 / 20), 1.5);
   assert.equal(formatCurrency(29.9 / 20), formatCurrency(1.495));
   assert.equal(formatCurrency(1.005), 'R$\u00A01,01');
-  assert.equal(formatCurrency(-1.495), 'R$\u00A0-1,50');
+  assert.equal(formatCurrency(-1.495), '\u2212R$\u00A01,50');
   assert.equal(roundMoney(-0.001), 0);
 });
 

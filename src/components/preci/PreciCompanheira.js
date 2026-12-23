@@ -57,7 +57,8 @@ function useMinimizada() {
  * @param {string} props.passo
  * @param {number} [props.preco] preço da pilha agora (pulinho quando muda de um passo para outro)
  * @param {boolean} [props.tecladoAberto]
- * @param {number} [props.larguraColuna=520]
+ * @param {number} [props.larguraColuna=520] largura da coluna do formulário (760 no computador)
+ * @param {number} [props.larguraArea] largura da área da tela (sem a sidebar); padrão: a janela
  * @param {number} [props.topo=150] distância do topo no modo 'lado'
  * @param {number} [props.margemBaixo=0] espaço extra embaixo no modo 'base' (tela sem rodapé:
  *   a barra de gestos do Android/iPhone não pode ficar por cima do balão)
@@ -65,9 +66,12 @@ function useMinimizada() {
  * @param {'ganha'|'apertado'|'perde'|null} [props.comparacao] resultado comparado com o
  *   preço de hoje (tour v6, 086): festa / preocupada / "Opa, prejuízo!" (fraco)
  */
-export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, topo = 150, margemBaixo = 0, modo, comparacao = null }) {
-  const { width, height } = useWindowDimensions();
-  const lugar = lugarDaCompanheira(width);
+export default function PreciCompanheira({ onde, fase, passo, preco = 0, tecladoAberto = false, larguraColuna = 520, larguraArea, topo = 150, margemBaixo = 0, modo, comparacao = null }) {
+  const { width: larguraJanela, height } = useWindowDimensions();
+  // Tour desktop final (109–111): no computador a tela fica dentro da
+  // sidebar; a área real (medida pela Entrada) decide, não a janela.
+  const width = Number(larguraArea) > 0 ? Number(larguraArea) : larguraJanela;
+  const lugar = lugarDaCompanheira(width, larguraColuna);
   const minimizada = useMinimizada();
   // Uma variação de fala por visita à Entrada.
   const semente = useMemo(() => Math.floor(Math.random() * 1000), []);
@@ -88,6 +92,9 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   }, [passo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (onde !== lugar) return null;
+  // Área ainda não medida (larguraArea = 0): espera 1 quadro em vez de
+  // aparecer no lugar errado (por cima da coluna) e pular.
+  if (larguraArea !== undefined && !(Number(larguraArea) > 0)) return null;
   if (minimizada == null) return null; // ainda lendo do aparelho
   const aoLado = lugar === 'lado';
   const forma = formaDaCompanheira({ minimizada, tecladoAberto, alturaTela: height, aoLado });
@@ -129,7 +136,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
     const podeAbrir = minimizada && !tecladoAberto;
     return (
       <View style={[s.base, s.baseRostinho, margemBaixo ? { paddingBottom: 4 + margemBaixo } : null, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
-        <View style={s.coluna}>
+        <View style={[s.coluna, { maxWidth: larguraColuna }]}>
           <Rostinho tamanho={tecladoAberto ? 28 : 34} onPress={podeAbrir ? () => definirMinimizada(false) : null} />
         </View>
       </View>
@@ -138,7 +145,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
 
   return (
     <View style={[s.base, margemBaixo ? { paddingBottom: 6 + margemBaixo } : null, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
-      <View style={[s.coluna, s.baseLinha]}>
+      <View style={[s.coluna, { maxWidth: larguraColuna }, s.baseLinha]}>
         <PreciSegura>
           {figura(60, s.espelho)}
         </PreciSegura>

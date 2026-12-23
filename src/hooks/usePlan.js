@@ -85,6 +85,15 @@ let _cacheAt = 0;
 let _pagoPlano = 'free'; // plano PAGO conhecido desta conta (sem o teste)
 let _dono = null;        // user_id a quem pertence o estado em memória
 
+/**
+ * Tour desktop final (112): o plano desta conta é CONHECIDO (veio do servidor
+ * ou de um cache válido dela)? Sem isso o padrão é 'free' — e não dá para
+ * mostrar selo "PRO" para quem está em teste grátis.
+ */
+function _planoConhecido() {
+  return !!_dono && _cacheAt > 0;
+}
+
 function _cacheIsStale() {
   return !_cacheAt || (Date.now() - _cacheAt) > CACHE_TTL_MS;
 }
@@ -351,6 +360,8 @@ export default function usePlan() {
     planOrigem: sub.origem || null,
     // Paga de verdade (servidor ou último estado conhecido desta conta).
     pago: _pago,
+    // O plano acima veio do servidor/cache desta conta (não é só o padrão 'free').
+    planoConhecido: _planoConhecido(),
     // Teste grátis / só leitura: { modo, diasRestantes, motivo, testeAte }.
     acesso: calcAcesso({ pago: _pago, testeAte: _testeAte, status: sub.status }),
   };

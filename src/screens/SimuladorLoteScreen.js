@@ -23,7 +23,7 @@ import {
   formatCurrency, calcCustoIngrediente, calcCustoPreparo,
   getDivisorRendimento, safeNum, formatPercentBR,
 } from '../utils/calculations';
-import { calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao } from '../utils/deliveryPricing';
+import { calcPrecoMinimoDelivery, calcPrecoMesmoLucroReais, calcLucroLiquidoBalcao, situacaoDoMeuPrecoDelivery } from '../utils/deliveryPricing';
 import { calcularPrecoBalcao } from '../utils/precificacao';
 import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto, embalagemDeliveryDoCombo } from '../utils/deliveryAdapter';
@@ -45,14 +45,10 @@ export const VISAO_GERAL_DETALHES = [
   'Toque no produto para pôr quanto você cobra lá e ver a conta inteira',
 ];
 
-// Audit 09/09: a coluna "MÍNIMO" (antes "SUGERIDO (financeiro)") é o menor
-// preço que ainda entrega a margem do Financeiro. Quando fica ABAIXO do
-// balcão não é "bom" (verde) — é só o piso; some a cor de destaque.
-function corMinimo(okFin, sugFinanceiro, precoBalcao) {
-  if (!okFin) return colors.error;
-  if (precoBalcao > 0 && sugFinanceiro.preco < precoBalcao) return colors.textSecondary;
-  return colors.success;
-}
+// Tour desktop final (067–068): a coluna "MÍNIMO" é o preço que paga todos
+// os custos com lucro ZERO (calcPrecoMinimoDelivery). Antes mostrava o preço
+// da meta de lucro do Financeiro e saía maior que o "Mesmo lucro". É só o
+// piso: sem cor de destaque.
 
 // Plataforma de EXEMPLO pra quem está no Grátis e ainda não cadastrou nenhuma:
 // a Visão geral mostra o que a pessoa teria (preços sugeridos por produto) em
@@ -286,7 +282,8 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
         // Delivery usa o CUSTO NO DELIVERY (cmv + embalagem de delivery); o lucro
         // alvo (lucroLiqBalcaoReais) continua calculado com o cmv do balcão.
         // Bug 12/2026: contas do mês em R$ do balcão (precoBalcao), não % do preço do delivery.
-        const sugFinanceiro = calcSugestaoDeliveryCompleta({ cmv: prod.cmvDelivery, plat, contexto, precoBalcao: prod.precoVendaBalcao });
+        // Mínimo: paga todos os custos, lucro zero (abaixo dele, prejuízo).
+        const minimo = calcPrecoMinimoDelivery({ cmv: prod.cmvDelivery, plat, contexto, precoBalcao: prod.precoVendaBalcao });
         // V2: preço delivery que rende o MESMO R$ de lucro líquido por venda que o balcão
         const sugMantemMargem = (prod.precoVendaBalcao > 0 && lucroLiqBalcaoReais > 0)
           ? calcPrecoMesmoLucroReais({
@@ -297,7 +294,7 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
               precoBalcao: prod.precoVendaBalcao,
             })
           : null;
-        return { plat, sugFinanceiro, sugMantemMargem };
+        return { plat, minimo, sugMantemMargem };
       });
       return { prod, balcao, sugBalcao, margemBrutaBalcao, lucroPercBalcaoReal, lucroLiqBalcaoReais, plataformaCells };
     });
@@ -465,8 +462,8 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                       <Text style={{ fontSize: 11, color: colors.textSecondary }}>ganha igual ao balcão</Text>
                     </View>
                     <View style={{ width: 90, alignItems: 'center', padding: 4 }}>
-                      <Text style={{ fontSize: 10, color: colors.success, fontFamily: fontFamily.bold }}>MÍNIMO</Text>
-                      <Text style={{ fontSize: 11, color: colors.textSecondary }}>paga todos os custos</Text>
+                      <Text style={{ fontSize: 10, color: colors.textSecondary, fontFamily: fontFamily.bold }}>MÍNIMO</Text>
+                      <Text style={{ fontSize: 11, color: colors.textSecondary, textAlign: 'center' }}>abaixo dá prejuízo</Text>
                     </View>
                   </View>
                 </View>
@@ -511,23 +508,27 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                   </Text>
                 </View>
                 {/* 3 sub-células por plataforma — Sessão 28.23 */}
-                {linha.plataformaCells.map(({ plat, sugFinanceiro, sugMantemMargem }) => {
+                {linha.plataformaCells.map(({ plat, minimo, sugMantemMargem }) => {
                   const okMantem = sugMantemMargem?.validacao?.ok && Number.isFinite(sugMantemMargem?.preco) && sugMantemMargem.preco > 0;
-                  const okFin = sugFinanceiro?.validacao?.ok && Number.isFinite(sugFinanceiro?.preco) && sugFinanceiro.preco > 0;
+                  const okFin = !!minimo?.ok;
                   const meuPreco = precosCadastrados[`${linha.prod.id}-${plat.id}`] || 0;
                   return (
                     <View key={plat.id} style={{ flexDirection: 'row', width: 270, borderRightWidth: 1, borderRightColor: colors.border }}>
                       {(() => {
-                        // Sessão 28.50: cores verde claro / vermelho claro
-                        // (sem amarelo). Compara meuPreco vs sugFinanceiro:
-                        //   meu < sugerido → vermelho (perdendo)
-                        //   meu >= sugerido → verde (no preço ou acima)
+                        // Tour desktop final (067): vermelho = abaixo do MÍNIMO
+                        // (prejuízo em cada venda); verde = ganha pelo menos o
+                        // mesmo que no balcão; no meio (lucro menor que o do
+                        // balcão) fica sem cor. Antes ficava vermelho abaixo da
+                        // META, mesmo dando lucro.
                         let bg = 'transparent';
                         let txtColor = colors.text;
-                        if (meuPreco > 0 && okFin) {
-                          if (meuPreco < sugFinanceiro.preco) { bg = '#FEE2E2'; txtColor = '#991B1B'; }
-                          else { bg = '#DCFCE7'; txtColor = '#166534'; }
-                        }
+                        const situacao = situacaoDoMeuPrecoDelivery({
+                          meuPreco,
+                          minimo: okFin ? minimo.preco : null,
+                          mesmoLucro: okMantem ? sugMantemMargem.preco : null,
+                        });
+                        if (situacao === 'prejuizo') { bg = '#FEE2E2'; txtColor = '#991B1B'; }
+                        else if (situacao === 'ok') { bg = '#DCFCE7'; txtColor = '#166534'; }
                         return (
                           <TouchableOpacity
                             style={{ width: 90, alignItems: 'center', justifyContent: 'center', padding: spacing.xs, borderRightWidth: 1, borderRightColor: colors.border, backgroundColor: bg }}
@@ -574,8 +575,8 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                         disabled={!okFin}
                       >
                         {okFin ? (
-                          <Text style={[styles.cellValuePrimary, { color: corMinimo(okFin, sugFinanceiro, linha.prod.precoVendaBalcao), fontSize: 12 }]}>
-                            {`≥ ${formatCurrency(sugFinanceiro.preco)}`}
+                          <Text style={[styles.cellValuePrimary, { color: colors.textSecondary, fontSize: 12 }]}>
+                            {formatCurrency(minimo.preco)}
                           </Text>
                         ) : (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>

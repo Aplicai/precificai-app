@@ -106,7 +106,9 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
   const onAcao = dica.acao ? acoes[dica.acao] : null;
   const botao = onAcao && ROTULO_ACAO[dica.acao] ? { texto: ROTULO_ACAO[dica.acao], onPress: onAcao } : undefined;
   return (
-    <View style={[s.caixa, style, !aparece && ESCONDIDA]} {...oculta}>
+    // Com diálogo de Precí por cima, some só o desenho (mostrar=false): o
+    // balão fica, sem buraco na página (tour desktop v6: 061, 071, 075).
+    <View style={[s.caixa, style]}>
       <View style={[s.linha, isDesktop && s.linhaDesktop]}>
         <PreciSegura>
           {/* Espelhada: olha para o balão. Decorativa (o balão é o que se lê). */}

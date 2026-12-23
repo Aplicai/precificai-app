@@ -291,6 +291,21 @@ test('no computador largo fica ao lado do formulário; no celular, embaixo', () 
   assert.ok(R.LARGURA_AO_LADO >= 520 + 2 * R.LARGURA_LATERAL, 'cabe na sobra ao lado da coluna');
 });
 
+test('tour desktop final (109–111): decide pela área ao lado da coluna, não pela janela', () => {
+  // Dentro da sidebar (CascaDesktopRaiz) a área da tela é a janela − 260 e a
+  // coluna é 760: em 1280 (área 1020) não sobra lugar → na faixa, no fluxo.
+  assert.equal(R.lugarDaCompanheira(1020, 760), 'base');
+  assert.equal(R.lugarDaCompanheira(1180, 760), 'base');
+  // Tela bem larga: sobra de verdade ao lado da coluna de 760.
+  assert.equal(R.lugarDaCompanheira(1660, 760), 'lado');
+  // Nunca cobre a coluna: no 'lado' a sobra comporta a largura dela + folga.
+  for (const area of [1000, 1200, 1300, 1400, 1500, 1660, 2000]) {
+    if (R.lugarDaCompanheira(area, 760) === 'lado') {
+      assert.ok((area - 760) / 2 >= R.LARGURA_LATERAL + 24 + 12, `área ${area}`);
+    }
+  }
+});
+
 test('minimizado fica salvo no aparelho', async () => {
   const mem = new Map();
   const storage = {

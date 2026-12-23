@@ -2419,14 +2419,25 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   </Text>
                 </View>
               </View>
+              {/* Tour desktop final (012/027): a barra somava a RECEITA INTEIRA
+                  (R$ 9,66) logo acima da composição POR UNIDADE (R$ 0,48). Agora
+                  as duas são por unidade vendida, e a barra diz o que mostra
+                  (% do custo; embaixo, % do preço). */}
               <View style={styles.costsChartWrap}>
-                <CostBreakdownChart
-                  segments={[
-                    { label: 'Ingredientes', value: custoInsumos, color: colors.primary },
-                    { label: 'Receitas base', value: custoPreparos, color: colors.accent },
-                    { label: 'Embalagens', value: custoEmbalagens, color: colors.coral },
-                  ]}
-                />
+                {(() => {
+                  const divisorBarra = tipoVenda !== 'unidade' ? (parseNum(form.rendimento_total) || 1) : (rendUn || 1);
+                  const porUnidade = tipoVenda === 'kg' ? 'por kg' : tipoVenda === 'litro' ? 'por litro' : 'por unidade';
+                  return (
+                    <CostBreakdownChart
+                      titulo={`Custo dos itens ${porUnidade} (% do custo)`}
+                      segments={[
+                        { label: 'Ingredientes', value: custoInsumos / divisorBarra, color: colors.primary },
+                        { label: 'Receitas base', value: custoPreparos / divisorBarra, color: colors.accent },
+                        { label: 'Embalagens', value: custoEmbalagens / divisorBarra, color: colors.coral },
+                      ]}
+                    />
+                  );
+                })()}
               </View>
 
               {/* Detailed breakdown in sidebar */}
@@ -2440,7 +2451,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 return (
                   <>
                     <View style={[styles.separator, { marginTop: spacing.md }]} />
-                    <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6, fontFamily: fontFamily.medium }}>Composição {labelUnit}</Text>
+                    <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6, fontFamily: fontFamily.medium }}>Composição {labelUnit}{pv > 0 ? ' (% do preço)' : ''}</Text>
                     <View style={styles.custoRow}>
                       <Text style={styles.custoLabel}>Ingredientes</Text>
                       <Text style={styles.custoValue}>{formatCurrency(custoInsumos / divisor)} {pv > 0 ? `(${formatPercent(percInsumos)})` : ''}</Text>

@@ -90,3 +90,28 @@ export function sessaoDoArmazenamento(texto) {
   } catch (_) { /* corrompida */ }
   return null;
 }
+
+/**
+ * Tour desktop final (112–113): o auth-js emite eventos (SIGNED_OUT de um
+ * refresh que falhou, TOKEN_REFRESHED…) DENTRO da trava da sessão e espera os
+ * callbacks do onAuthStateChange. Um callback que chama o auth
+ * (refreshSession, getSession) entra na fila atrás dessa mesma operação:
+ * deadlock — toda leitura seguinte fica presa (skeleton eterno) e, ao
+ * recarregar, a sessão já foi apagada.
+ *
+ * Embrulha o tratamento: o callback devolve na hora (nada para o auth-js
+ * esperar) e o trabalho roda depois que a trava solta, um evento por vez, na
+ * ordem de chegada. Erro num evento não para os seguintes.
+ * @param {(event: string, session: object|null) => any} tratar
+ */
+export function foraDaTravaDoAuth(tratar) {
+  let fila = Promise.resolve();
+  return (event, session) => {
+    fila = fila
+      .then(() => new Promise((r) => setTimeout(r, 0)))
+      .then(() => tratar(event, session))
+      .catch((e) => {
+        if (typeof console !== 'undefined' && console.error) console.error('[auth] evento', event, e);
+      });
+  };
+}

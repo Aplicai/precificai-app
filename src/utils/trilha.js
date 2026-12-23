@@ -464,7 +464,7 @@ export function avaliarParadas(r, jornada, hoje, { ciclo = false } = {}) {
  * jornada com erro): quem chama mostra o último estado guardado.
  *
  * → {
- *   etapas: [{ n, key, titulo, estado: 'done'|'cur'|'lock', feitas, total, resumo,
+ *   etapas: [{ n, key, titulo, estado: 'done'|'cur'|'andamento'|'lock', feitas, total, resumo,
  *              paradas: [{ key, titulo, resumo, estado: 'done'|'pulada'|'cur'|'lock',
  *                          icon, acao, botao, porque, podePular }] }],
  *   atual: { etapa, parada } | null,   (a parada da vez no mapa)
@@ -523,15 +523,23 @@ export function montarTrilha({ retrato, jornada, hoje = new Date() } = {}) {
         resumo: estado === 'done' ? (a.resumo || '') : estado === 'pulada' ? 'Você não usa' : (a.pend || def.pendente),
       };
     });
+    // Tour desktop v6 (002): na estradinha a parada da vez aparecia à
+    // esquerda das já feitas (parecia que a pessoa voltou). Ordem de leitura:
+    // feitas/puladas, a da vez, as que faltam; dentro de cada grupo, a de sempre.
+    const RANK = { done: 0, pulada: 0, cur: 1, lock: 2 };
+    const posicao = new Map(paradas.map((p, i) => [p.key, i]));
+    paradas.sort((a, b) => (RANK[a.estado] - RANK[b.estado]) || (posicao.get(a.key) - posicao.get(b.key)));
     const feitas = paradas.filter((p) => p.estado === 'done' || p.estado === 'pulada').length;
     const total = paradas.length;
     const temAtual = paradas.some((p) => p.estado === 'cur');
-    const estado = temAtual ? 'cur' : feitas === total ? 'done' : 'lock';
+    // Tour desktop v6 (007, 008): etapa com parada já feita não "começa
+    // depois": está em andamento (cor de etapa ativa e "2 de 3 paradas").
+    const estado = temAtual ? 'cur' : feitas === total ? 'done' : feitas > 0 ? 'andamento' : 'lock';
     let resumo;
     if (e.n === 0 && estado === 'done') resumo = av.primeiro_preco.resumo || 'Feito';
     else if (e.n === 6 && ciclo) resumo = `Todo mês · ${feitas} de ${total}`;
     else if (estado === 'done') resumo = total === 1 ? 'Feito' : `${total} de ${total} paradas`;
-    else if (estado === 'cur') resumo = `${feitas} de ${total} ${total === 1 ? 'parada' : 'paradas'}`;
+    else if (estado === 'cur' || estado === 'andamento') resumo = `${feitas} de ${total} ${total === 1 ? 'parada' : 'paradas'}`;
     else resumo = e.comeca;
     return { n: e.n, key: e.key, titulo: e.titulo, oQue: e.oQue, estado, feitas, total, resumo, paradas };
   });

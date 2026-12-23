@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Pressable, Platform, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -45,6 +45,35 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
     return { position: 'absolute', left: esquerda, top: topo, width: LARG_MENU, maxHeight: Math.max(200, alturaJanela - topo - 16) };
   })() : null;
 
+  // Tour desktop v6 (019/020): o menu não fechava com Esc (o Esc do Modal do
+  // react-native-web só vale depois da animação de abertura) e um clique em
+  // outro controle aplicava o filtro com o menu aberto por cima. No navegador:
+  // Esc fecha, e qualquer clique fora do menu fecha SEM engolir o clique (o
+  // filtro clicado continua valendo).
+  const menuRef = useRef(null);
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
+    const fechar = () => setOpen(false);
+    const aoTeclar = (e) => { if (e.key === 'Escape' || e.key === 'Esc') fechar(); };
+    const aoClicar = (e) => {
+      const menu = menuRef.current;
+      try { if (menu && typeof menu.contains === 'function' && menu.contains(e.target)) return; } catch (_) { /* sem DOM */ }
+      fechar();
+    };
+    document.addEventListener('keydown', aoTeclar, true);
+    // Espera o clique que abriu o menu terminar antes de ouvir os de fora.
+    const t = setTimeout(() => {
+      document.addEventListener('pointerdown', aoClicar, true);
+      document.addEventListener('click', aoClicar, true);
+    }, 0);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', aoTeclar, true);
+      document.removeEventListener('pointerdown', aoClicar, true);
+      document.removeEventListener('click', aoClicar, true);
+    };
+  }, [open]);
+
   const handleSelect = (key) => {
     onChange?.(key);
     setOpen(false);
@@ -69,7 +98,7 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={[styles.overlay, posMenu && styles.overlayAncorado]} onPress={() => setOpen(false)}>
-          <Pressable style={[styles.menu, posMenu]} onPress={() => {}}>
+          <Pressable ref={menuRef} style={[styles.menu, posMenu]} onPress={() => {}}>
             <Text style={styles.menuTitle}>Ordenar por</Text>
             {options.map((opt) => {
               const isActive = opt.key === value;

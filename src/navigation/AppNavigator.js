@@ -115,6 +115,20 @@ const EntradaScreen = comCascaDesktop(
   lazyScreen(() => import('../screens/onboarding/EntradaScreen'), { semCabecalho: true }),
   (route) => (route?.params?.modo === 'proximo' ? 'Novo produto' : 'Seu primeiro preço'),
 );
+// Tour desktop v6 (033, 048, 052, 109, 112): a aba do navegador dizia "Editar
+// ingrediente" num cadastro novo, "Seu primeiro preço" no Novo produto e
+// "Ferramentas" por um instante ao entrar no Financeiro. Formulários usam o
+// título que a própria tela põe (Novo/Editar); a Entrada, o do modo; a aba
+// "Mais" ainda sem estado, o da tela pedida.
+const ROTAS_COM_TITULO_DA_TELA = new Set(['MateriaPrimaForm', 'MateriasPrimasForm', 'EmbalagemForm', 'PreparoForm']);
+function tituloDaAbaDoNavegador(options, route) {
+  const nome = route?.name;
+  if (nome === 'Entrada') return route?.params?.modo === 'proximo' ? 'Novo produto' : 'Seu primeiro preço';
+  if (nome && ROTAS_COM_TITULO_DA_TELA.has(nome) && options?.title) return options.title;
+  const pedida = route?.params?.screen;
+  if (nome === 'Mais' && pedida && ROUTE_TITLES[pedida]) return ROUTE_TITLES[pedida];
+  return (nome && ROUTE_TITLES[nome]) || options?.title || APP_NAME;
+}
 const ImportarNotaScreen = comCascaDesktop(lazyScreen(() => import('../screens/ImportarNotaScreen'), { semCabecalho: true }), () => 'Importar nota');
 const SimuladorScreen = lazyScreen(() => import('../screens/SimuladorScreen'));
 const SimuladorLoteScreen = lazyScreen(() => import('../screens/SimuladorLoteScreen'));
@@ -1008,8 +1022,7 @@ export default function AppNavigator() {
       // UX walkthrough: sem formatter, o React Navigation usa `options.title ?? route.name`
       // e a aba do browser mostrava "HomeMain" após o voltar do header.
       documentTitle={{
-        formatter: (options, route) =>
-          (route?.name && ROUTE_TITLES[route.name]) || options?.title || APP_NAME,
+        formatter: (options, route) => tituloDaAbaDoNavegador(options, route),
       }}
     >
       {isAuthRoutes

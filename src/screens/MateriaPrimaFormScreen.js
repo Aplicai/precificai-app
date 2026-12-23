@@ -76,6 +76,9 @@ import { isDbErrorResult } from '../database/supabaseDb';
 import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 
 
+// Botão de salvar grudado no fim da área visível da janela (só computador/web).
+const RODAPE_FIXO_WEB = { position: 'sticky', bottom: 0, zIndex: 2, paddingTop: 8, paddingBottom: 8, backgroundColor: colors.background };
+
 export default function MateriaPrimaFormScreen({ route, navigation }) {
   const editId = route.params?.id;
   const returnTo = route.params?.returnTo;
@@ -1784,10 +1787,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
 
         {/* Salvar (edição) */}
         {editId && (
+          <View style={isDesktop && Platform.OS === 'web' ? RODAPE_FIXO_WEB : null}>
           <TouchableOpacity style={styles.btnSaveEdit} onPress={salvarEVoltar}>
             <Icon name="check" size={14} color="#fff" duotone={false} style={{ marginRight: 5 }} />
             <Text style={styles.btnSaveEditText}>Salvar e voltar</Text>
           </TouchableOpacity>
+          </View>
         )}
 
         {/* Duplicar + Excluir */}
@@ -1825,7 +1830,11 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         )}
 
         {/* Botão salvar (novo) */}
+        {/* Tour desktop v6 (036): com "Mais opções" aberto o botão ficava
+            cortado no rodapé da janela. No computador ele gruda no fim da área
+            visível (sticky) e fica sempre à mão. */}
         {!editId && (
+          <View style={isDesktop && Platform.OS === 'web' ? RODAPE_FIXO_WEB : null}>
           <TouchableOpacity
             style={[
               styles.btnSave,
@@ -1839,6 +1848,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           >
             <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar ingrediente'}</Text>
           </TouchableOpacity>
+          </View>
         )}
 
         <View style={{ height: 40 }} />

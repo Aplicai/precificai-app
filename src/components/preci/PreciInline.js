@@ -14,11 +14,15 @@ export default function PreciInline({ texto, pose = 'parada', gatilho, tamanho =
   const aparece = usePreciVisivel('pagina');
   if (!texto) return null;
   return (
-    <View style={[s.linha, style, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
-      <PreciSegura>
-        {/* Espelhada: olha para o balão. */}
-        <PreciSvg tamanho={tamanho} pose={pose} gatilho={gatilho} animar={animar} fundoEscuro={fundoEscuro} style={s.espelho} />
-      </PreciSegura>
+    // Com diálogo de Precí por cima, some só o desenho (guardando o lugar): o
+    // balão fica, sem buraco na página.
+    <View style={[s.linha, style]}>
+      <View style={!aparece && ESCONDIDA} pointerEvents="none">
+        <PreciSegura>
+          {/* Espelhada: olha para o balão. */}
+          <PreciSvg tamanho={tamanho} pose={pose} gatilho={gatilho} animar={animar} fundoEscuro={fundoEscuro} style={s.espelho} />
+        </PreciSegura>
+      </View>
       <PreciBalao texto={texto} botao={botao} compacto={compacto} style={s.balao} />
     </View>
   );

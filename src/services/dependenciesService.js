@@ -57,7 +57,10 @@ const DEPENDENCY_QUERIES = Object.freeze({
     // antiga (WHERE produto_id) dava HTTP 400 no Supabase em TODA checagem de
     // dependência de produto → ~dezenas de eventos no Sentry.
     { tabela: 'delivery_produto_itens', label: 'produtos de delivery', um: 'produto de delivery', sql: "SELECT COUNT(*) AS n FROM delivery_produto_itens WHERE item_id = ? AND tipo = 'produto'" },
-    { tabela: 'vendas',               label: 'vendas registradas', um: 'venda registrada', sql: 'SELECT COUNT(*) AS n FROM vendas WHERE produto_id = ?' },
+    // Tour desktop final (015 × 070): cada linha de `vendas` é uma ANOTAÇÃO
+    // (data + quantidade), não uma venda. Dizia "1 venda registrada" quando o
+    // Ranking mostrava 100 un/mês: agora conta unidades e meses.
+    { tabela: 'vendas', label: 'vendas anotadas', um: 'venda anotada', sql: 'SELECT data, quantidade FROM vendas WHERE produto_id = ?', resumir: resumirVendas },
   ],
   delivery_combo: [
     { tabela: 'delivery_combo_itens', label: 'itens', um: 'item', sql: 'SELECT COUNT(*) AS n FROM delivery_combo_itens WHERE combo_id = ?' },
@@ -78,6 +81,26 @@ const DEPENDENCY_QUERIES = Object.freeze({
     { tabela: 'categorias_produtos', label: 'produtos', um: 'produto', sql: 'SELECT COUNT(*) AS n FROM produtos WHERE categoria_id = ?' },
   ],
 });
+
+/**
+ * Linhas de `vendas` (data, quantidade) → "100 unidades vendidas anotadas em
+ * 1 mês". Sem quantidade (linhas antigas): "2 vendas anotadas em 2 meses".
+ * Lista que não é array (erro do wrapper) → null (nada a listar).
+ */
+export function resumirVendas(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const meses = new Set(rows.map((r) => String(r?.data || '').slice(0, 7)).filter(Boolean)).size || 1;
+  const emMeses = `em ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+  const unidades = rows.reduce((t, r) => {
+    const q = Number(r?.quantidade);
+    return t + (Number.isFinite(q) && q > 0 ? q : 0);
+  }, 0);
+  if (unidades > 0) {
+    const u = Math.round(unidades * 100) / 100;
+    return { n: u, label: `${u === 1 ? 'unidade vendida anotada' : 'unidades vendidas anotadas'} ${emMeses}` };
+  }
+  return { n: rows.length, label: `${rows.length === 1 ? 'venda anotada' : 'vendas anotadas'} ${emMeses}` };
+}
 
 /**
  * Conta quantas referências existem para uma entidade antes de excluí-la.
@@ -102,6 +125,15 @@ export async function contarDependencias(db, tipo, id) {
   for (const q of queries) {
     try {
       const rows = await db.getAllAsync(q.sql, [id]);
+      if (q.resumir) {
+        const r = q.resumir(rows);
+        if (r && r.n > 0) {
+          porTabela.push({ label: r.label, n: r.n });
+          total += r.n;
+          if (q.tabela === 'vendas') temBloqueio = true;
+        }
+        continue;
+      }
       const n = rows?.[0]?.n || 0;
       if (n > 0) {
         porTabela.push({ label: n === 1 && q.um ? q.um : q.label, n });
@@ -133,7 +165,7 @@ export function formatarMensagemDeps(deps, { acao = 'excluir', entidade = 'item'
   if (!deps || deps.total === 0) {
     return `${acao === 'excluir' ? 'Excluir' : 'Alterar'} ${artigo} ${entidade}? Esta ação não pode ser desfeita.`;
   }
-  const linhas = deps.porTabela.map(d => `• ${d.n} ${d.label}`).join('\n');
+  const linhas = deps.porTabela.map(d => `• ${String(d.n).replace('.', ',')} ${d.label}`).join('\n');
   if (deps.temBloqueio) {
     // Tour v6 (052): dizia "Exclusão definitiva não é permitida, você pode
     // arquivá-lo (soft-delete)" ao lado do botão "Excluir", que exclui de

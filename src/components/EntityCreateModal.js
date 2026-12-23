@@ -204,6 +204,10 @@ export default function EntityCreateModal({
   const [rendimentoTotalPrep, setRendimentoTotalPrep] = useState('');
   // Tour 11 (G02d): borda de erro no campo de rendimento da receita base.
   const [erroRendimentoPrep, setErroRendimentoPrep] = useState(false);
+  // Tour desktop v6 (044): receita base sem nome mostrava só uma faixa no
+  // rodapé; agora igual ao ingrediente (campo em vermelho + Precí 'atencao'
+  // dizendo tudo o que falta de uma vez).
+  const [erroNomePrep, setErroNomePrep] = useState(false);
   const rendePrepRef = useRef(null);
   const [unidadeMedidaPrep, setUnidadeMedidaPrep] = useState('g');
   // Itens
@@ -442,7 +446,7 @@ export default function EntityCreateModal({
     setTipoVenda('unidade');
     setRendimentoUnidades('1');
     setRendimentoTotalProd('');
-    setRendimentoTotalPrep(''); setErroRendimentoPrep(false);
+    setRendimentoTotalPrep(''); setErroRendimentoPrep(false); setErroNomePrep(false);
     setUnidadeMedidaPrep('g');
     setItens([]);
     // Default de "Vende no delivery?" é corrigido em loadPickerAndCategorias
@@ -1496,12 +1500,15 @@ export default function EntityCreateModal({
                   )
                 )}
                 {precoVendaNum > 0 && precoSugerido > 0 && Math.abs(diffSugerido) > 0.005 && (
+                  // Tour desktop v6 (023): era "▼ Abaixo do sugerido (R$ −1,00)" em
+                  // azul, com sinal de menos. Agora texto simples: abaixo em cor de
+                  // atenção, acima em cinza neutro, sempre com o valor positivo.
                   <Text style={[styles.resumoComparacao, {
-                    color: diffSugerido > 0 ? colors.success : colors.accent,
+                    color: diffSugerido > 0 ? colors.textSecondary : (colors.warningDark || colors.warning),
                   }]}>
                     {diffSugerido > 0
-                      ? `▲ Acima do sugerido (+${formatCurrency(diffSugerido)})`
-                      : `▼ Abaixo do sugerido (${formatCurrency(diffSugerido)})`}
+                      ? `${formatCurrency(diffSugerido)} acima do sugerido`
+                      : `${formatCurrency(Math.abs(diffSugerido))} abaixo do sugerido`}
                   </Text>
                 )}
                 {/* Item B — aviso NÃO-bloqueante. Quando o "Sugerido" é a
@@ -1814,6 +1821,17 @@ export default function EntityCreateModal({
     if (isEditing && cargaEdicaoFalhouRef.current) {
       setErro('Não conseguimos carregar esta ficha — nada foi salvo nem apagado. Feche e abra de novo.');
       return;
+    }
+    if (!isProduto) {
+      const faltaNome = !nome.trim();
+      const faltaRend = !((parseInputValue(rendimentoTotalPrep) || 0) > 0);
+      if (faltaNome || faltaRend) {
+        setErroNomePrep(faltaNome);
+        setErroRendimentoPrep(faltaRend);
+        setErro(null);
+        if (!faltaNome && faltaRend) setTimeout(() => { try { rendePrepRef.current?.focus?.(); } catch (_) {} }, 0);
+        return;
+      }
     }
     if (!nome.trim()) {
       setErro('Nome é obrigatório');
@@ -2421,13 +2439,14 @@ export default function EntityCreateModal({
                 const f = isProduto
                   // Tour desktop v6 (053): produto no prejuízo avisa ('fraco'), não dá dica genérica.
                   ? falaFormProduto({ editando: isEditing, prejuizo: precoVendaNum > 0 && lucroLiquido < 0 })
-                  : falaFormReceitaBase({ editando: isEditing, erros: { rendimento_total: erroRendimentoPrep } });
+                  : falaFormReceitaBase({ editando: isEditing, erros: { nome: erroNomePrep, rendimento_total: erroRendimentoPrep } });
                 return <PreciDica naJanela texto={f.texto} reacao={f.reacao} titulo={f.titulo} tom={f.tom} style={{ marginBottom: spacing.sm }} />;
               })()}
               <InputField
                 label={isProduto ? 'Nome do produto' : 'Nome da receita base'}
                 value={nome}
-                onChangeText={setNome}
+                onChangeText={(v) => { setNome(v); if (erroNomePrep) setErroNomePrep(false); }}
+                error={!isProduto && erroNomePrep}
                 placeholder={isProduto ? 'Ex: Bolo de chocolate' : 'Ex: Massa de pizza'}
               />
 
@@ -2522,7 +2541,10 @@ export default function EntityCreateModal({
                     </View>
                   )}
                   {/* Um toque copia o sugerido pro campo; vazio, ele é salvo sozinho. */}
-                  {precoSugerido > 0 && Math.abs(precoVendaNum - precoSugerido) > 0.005 && (
+                  {/* Tour desktop v6 (026): com o preço ACIMA do sugerido o botão
+                      mandava baixar o preço sem explicar; aí some (a linha "acima
+                      do sugerido" já conta). Só aparece para subir até o sugerido. */}
+                  {precoSugerido > 0 && precoSugerido - precoVendaNum > 0.005 && (
                     <TouchableOpacity
                       onPress={() => setPrecoVenda(precoSugerido.toFixed(2).replace('.', ','))}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-end', paddingVertical: 4 }}

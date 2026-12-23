@@ -775,6 +775,8 @@ export default function ListaComprasScreen({ navigation }) {
         message={toast?.message}
         icon={toast?.icon}
         onDismiss={() => setToast(null)}
+        // Tour desktop v6 (089): acima do botão fixo "Gerar lista", não em cima dele.
+        baixo={bottomOffset + 80}
       />
       <UpgradeModal
         visible={!!upgradeModal}

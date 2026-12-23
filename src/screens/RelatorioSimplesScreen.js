@@ -414,17 +414,19 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       const catsMap = {};
       (cats || []).forEach(c => { catsMap[c.id] = c.nome; });
       const margemPorCat = {};
+      // Tour desktop v6 (085): produto sem categoria ficava fora (o Brigadeiro
+      // no prejuízo não aparecia em barra nenhuma). Agora entra em "Sem categoria".
       produtosComPreco.forEach(p => {
-        if (!p.categoria_id) return;
-        const key = p.categoria_id;
-        if (!margemPorCat[key]) margemPorCat[key] = { nome: catsMap[key] || 'Sem nome', soma: 0, count: 0 };
+        const key = p.categoria_id && catsMap[p.categoria_id] ? p.categoria_id : '__sem__';
+        if (!margemPorCat[key]) margemPorCat[key] = { nome: key === '__sem__' ? 'Sem categoria' : catsMap[key], soma: 0, count: 0 };
         margemPorCat[key].soma += p.margem;
         margemPorCat[key].count += 1;
       });
       const margemPorCategoria = Object.values(margemPorCat)
         .map(c => ({ nome: c.nome, margem: c.count > 0 ? c.soma / c.count : 0 }))
         .sort((a, b) => b.margem - a.margem)
-        .slice(0, 5);
+        // Top 5, mas categoria no prejuízo nunca fica de fora.
+        .filter((c, i) => i < 5 || c.margem < 0);
 
       setData({
         resumo,

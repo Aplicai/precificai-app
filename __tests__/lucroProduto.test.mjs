@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { lucroDasLinhas, lucroPorVendaDoProduto } from '../src/services/lucroProduto.js';
+import { lucroDasLinhas, lucroPorVendaDoProduto, contaDasLinhas } from '../src/services/lucroProduto.js';
 import { textosComemoracaoProduto } from '../src/utils/comemoracaoProduto.js';
 import { rotaInicialEntrada } from '../src/utils/perfilSetup.js';
 
@@ -78,4 +78,17 @@ test('comemoração: preço e lucro lado a lado; lucro desconhecido (null) não 
 test('rota inicial: quem já tem produto com preço começa pelo app', () => {
   assert.equal(rotaInicialEntrada({ temIngredientes: false, entradaConcluida: false, temProdutoComPreco: true }), 'MainTabs');
   assert.equal(rotaInicialEntrada({ temIngredientes: false, entradaConcluida: false, temProdutoComPreco: false }), 'Entrada');
+});
+
+test('tour desktop v6 (080): contaDasLinhas dá o lucro de qualquer preço e o sugerido (mesma conta)', () => {
+  const l = linhasBrigadeiro(0.5);
+  const c = contaDasLinhas(l);
+  assert.ok(c && c.custo > 0);
+  perto(c.lucroCom(3.27), lucroDasLinhas(linhasBrigadeiro(3.27)), 1e-12);
+  assert.ok(c.lucroCom(0.5) < 0, 'R$ 0,50 dá prejuízo');
+  assert.equal(c.lucroCom(0), null);
+  assert.ok(c.sugerido > 0.5);
+  // No sugerido o lucro não é negativo.
+  assert.ok(c.lucroCom(c.sugerido) >= 0);
+  assert.equal(contaDasLinhas({ ...l, ings: [], embs: [] }), null);
 });

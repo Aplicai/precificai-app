@@ -110,7 +110,8 @@ test('#2 link nativo registrado: pendente até terminar e authLinkReady espera p
 
 test('#2 AuthContext lê o pendente na chegada do evento e não mostra a sessão; supabase.js registra o link inicial', () => {
   const a = src('src/contexts/AuthContext.js');
-  assert.match(a, /const linkPendenteNoEvento = authLinkPendente\(\);\n\s+addBreadcrumb/);
+  // Tour desktop final (112–113): lido na chegada do evento, antes de o tratamento sair da trava do auth.
+  assert.match(a, /onAuthStateChange\(\(_event, s\) => \{[\s\S]{0,300}tratarEvento\(_event, \{ s, linkPendenteNoEvento: authLinkPendente\(\) \}\)/);
   assert.match(a, /if \(!mostrarSessaoDoEvento\(\{ linkPendente: linkPendenteNoEvento \}\)\) \{/);
   const s = src('src/config/supabase.js');
   assert.match(s, /registrarLinkInicialNativo\(comPrazo\(/);

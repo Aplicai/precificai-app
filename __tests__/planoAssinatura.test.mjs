@@ -84,3 +84,17 @@ test('cache do teste grátis volta como teste, não como pagante', () => {
   assert.equal(planoEfetivo(c, agora), 'pro');
   assert.equal(calcAcesso({ pago: c.pago, testeAte: c.testeAte, agora }).modo, 'teste');
 });
+
+// Tour desktop final (112): selos "PRO" no menu de uma conta em teste grátis
+// quando a sessão caiu (o plano voltou a 'free' por falta de leitura). O selo
+// só aparece quando o plano é CONHECIDO (servidor ou cache válido desta conta).
+import { mostrarSeloPro } from '../src/utils/planoAssinatura.js';
+
+test('selo PRO só com plano conhecido e sem o recurso', () => {
+  assert.equal(mostrarSeloPro({ temFeature: true, temRecurso: false, planoConhecido: true }), true);
+  assert.equal(mostrarSeloPro({ temFeature: true, temRecurso: true, planoConhecido: true }), false);
+  // Plano desconhecido (carregando, erro, sessão caindo): sem selo.
+  assert.equal(mostrarSeloPro({ temFeature: true, temRecurso: false, planoConhecido: false }), false);
+  // Item sem recurso pago: nunca.
+  assert.equal(mostrarSeloPro({ temFeature: false, temRecurso: false, planoConhecido: true }), false);
+});

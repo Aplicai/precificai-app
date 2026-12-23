@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useContext, useRef, useCallback } from 'react';
 import { AppState, Platform } from 'react-native';
 import { supabase, marcarUsuarioLogado } from '../config/supabase';
-import { decidirSaidaEspuria, ehFalhaDeRede, sessaoDoArmazenamento } from '../utils/authRede';
+import { decidirSaidaEspuria, ehFalhaDeRede, sessaoDoArmazenamento, foraDaTravaDoAuth } from '../utils/authRede';
 import { isRecoveryIntent, clearRecoveryIntent } from '../utils/recoveryFlag';
 import { resetDatabase, getDatabase, resetDatabaseSeOutroUsuario } from '../database/database';
 import { captureException, addBreadcrumb, setUser as reportSetUser } from '../utils/errorReporter';
@@ -336,10 +336,12 @@ export function AuthProvider({ children }) {
       .catch(() => setLoading(false));
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, s) => {
-      // Lido na chegada do evento (antes dos awaits): um evento da sessão
-      // guardada processado depois do link não pode sobrescrever a conta nova.
-      const linkPendenteNoEvento = authLinkPendente();
+    // Tour desktop final (112–113): o auth-js chama este callback DENTRO da
+    // trava da sessão e espera por ele. Abaixo há refreshSession/getSession
+    // (pedem a mesma trava): chamados ali dentro, travavam o auth para sempre
+    // (skeleton eterno, selos PRO, login ao recarregar). foraDaTravaDoAuth
+    // devolve na hora e trata depois, um evento por vez (src/utils/authRede.js).
+    const tratarEvento = foraDaTravaDoAuth(async (_event, { s, linkPendenteNoEvento }) => {
       addBreadcrumb({ category: 'auth', message: `auth event: ${_event}` });
       // Outra conta entrou sem sair da anterior: o banco em cache gravaria com o
       // user_id velho (RLS recusa). Zera o banco e o cache de consultas.
@@ -462,6 +464,11 @@ export function AuthProvider({ children }) {
       // Reset flag se foi um signOut intencional concluído
       if (_event === 'SIGNED_OUT') intentionalSignOutRef.current = false;
       setLoading(false);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
+      // Lido na chegada do evento (antes de qualquer espera): um evento da
+      // sessão guardada tratado depois do link não pode sobrescrever a conta nova.
+      tratarEvento(_event, { s, linkPendenteNoEvento: authLinkPendente() });
     });
 
     return () => subscription.unsubscribe();

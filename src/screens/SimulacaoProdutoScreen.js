@@ -22,7 +22,7 @@ import { Alert } from 'react-native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR } from '../utils/calculations';
-import { simularPrecoNaPlataforma } from '../utils/deliveryPricing';
+import { simularPrecoNaPlataforma, fraseDoBalcao } from '../utils/deliveryPricing';
 import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
@@ -52,6 +52,9 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
   const [data, setData] = useState(null);
   const [precoEscolhido, setPrecoEscolhido] = useState('');
   const [precoSalvo, setPrecoSalvo] = useState(null);
+  // Tour desktop final (069): o campo vem com a sugestão quando ainda não há
+  // preço salvo; guarda qual foi, para avisar que não está salvo.
+  const [precoSugeridoInicial, setPrecoSugeridoInicial] = useState(null);
   // Planos: simular é livre; gravar o preço por plataforma é Pro.
   const { hasFeature } = usePlan();
   const [upgradeModal, setUpgradeModal] = useState(null);
@@ -137,6 +140,8 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         prod, plat, cmv, cmvDelivery, embDeliveryCusto: embDelivery.custo, contexto, sugFinanceiro,
         sugMantemMargem: sim.mesmoLucro,
         lucroLiqBalcaoReais: sim.lucroBalcao,
+        lucroBalcaoReal: sim.lucroBalcaoReal,
+        minimo: sim.minimo,
       });
 
       // Preço atual salvo
@@ -145,7 +150,9 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         setPrecoSalvo(ppdAtual.preco_venda);
         setPrecoEscolhido(String(ppdAtual.preco_venda.toFixed(2)).replace('.', ','));
       } else if (sugFinanceiro?.preco > 0) {
-        setPrecoEscolhido(String(sugFinanceiro.preco.toFixed(2)).replace('.', ','));
+        const txt = String(sugFinanceiro.preco.toFixed(2)).replace('.', ',');
+        setPrecoEscolhido(txt);
+        setPrecoSugeridoInicial(txt);
       }
     } catch (e) {
       console.error('[SimulacaoProduto.carregar]', e);
@@ -206,9 +213,13 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
     );
   }
 
-  const { prod, plat, cmv, cmvDelivery, embDeliveryCusto, contexto, sugFinanceiro, sugMantemMargem, lucroLiqBalcaoReais } = data;
+  const { prod, plat, cmv, cmvDelivery, embDeliveryCusto, contexto, sugFinanceiro, sugMantemMargem, lucroLiqBalcaoReais, lucroBalcaoReal, minimo } = data;
   const precoBalcaoNum = safe(prod.preco_venda);
   const lucroLiqBalcaoR = lucroLiqBalcaoReais || 0;
+  // Tour desktop final (069): o que rende HOJE no balcão (prejuízo é "perde").
+  const fraseBalcao = fraseDoBalcao({ precoBalcao: precoBalcaoNum, lucro: Number.isFinite(lucroBalcaoReal) ? lucroBalcaoReal : lucroLiqBalcaoR });
+  const okMinimo = !!(minimo?.ok && minimo.preco > 0);
+  const campoComSugestao = !precoSalvo && !!precoSugeridoInicial && precoEscolhido === precoSugeridoInicial;
   const numEscolhido = parseMoneyBR(precoEscolhido);
   const precoValido = Number.isFinite(numEscolhido) && numEscolhido > 0;
   const nomePlat = plat.plataforma || 'aplicativo';
@@ -273,9 +284,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         {/* Rodada 5 (H40): janela compacta, sem jargão ("margem", "líq."). */}
         <Text style={styles.title} numberOfLines={2}>{prod.nome} no {nomePlat}</Text>
         <Text style={styles.subtitle}>
-          {precoBalcaoNum > 0
-            ? `No balcão, por ${formatCurrency(precoBalcaoNum)}, você ganha ${formatCurrency(lucroLiqBalcaoR)} em cada um.`
-            : 'Este produto ainda não tem preço de venda direta.'}
+          {fraseBalcao}
           {embDeliveryCusto > 0 ? ` No ${nomePlat} o custo sobe para ${formatCurrency(cmvDelivery)} com a embalagem de entrega.` : ''}
         </Text>
 
@@ -286,16 +295,30 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
         )}
         <Text style={styles.sectionTitle}>{verboDoAparelho('Toque numa sugestão para usar')}</Text>
         <View style={styles.sugRow}>
-          <TouchableOpacity
-            style={styles.sugCard}
-            onPress={() => okMesmo && usar(sugMantemMargem.preco)}
-            activeOpacity={0.7}
-            disabled={!okMesmo}
-            accessibilityRole="button"
-          >
-            <Text style={styles.sugLabel} numberOfLines={2}>Para ganhar o mesmo {formatCurrency(lucroLiqBalcaoR)}</Text>
-            <Text style={styles.sugPrice}>{okMesmo ? formatCurrency(sugMantemMargem.preco) : '—'}</Text>
-          </TouchableOpacity>
+          {/* Tour desktop final (069): balcão sem lucro → "ganhar o mesmo R$ 0,00"
+              não fazia sentido. Aí a sugestão é o mínimo: não ter prejuízo. */}
+          {okMesmo || !okMinimo ? (
+            <TouchableOpacity
+              style={styles.sugCard}
+              onPress={() => okMesmo && usar(sugMantemMargem.preco)}
+              activeOpacity={0.7}
+              disabled={!okMesmo}
+              accessibilityRole="button"
+            >
+              <Text style={styles.sugLabel} numberOfLines={2}>{okMesmo ? `Para ganhar o mesmo ${formatCurrency(lucroLiqBalcaoR)}` : 'Para ganhar o mesmo que no balcão'}</Text>
+              <Text style={styles.sugPrice}>{okMesmo ? formatCurrency(sugMantemMargem.preco) : '—'}</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.sugCard}
+              onPress={() => usar(minimo.preco)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <Text style={styles.sugLabel} numberOfLines={2}>Para não ter prejuízo (mínimo)</Text>
+              <Text style={styles.sugPrice}>{formatCurrency(minimo.preco)}</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.sugCard}
             onPress={() => okSug && usar(sugFinanceiro.preco)}
@@ -321,6 +344,11 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             {...selecionarTudoAoFocarProps(Platform.OS)}
           />
         </View>
+        {campoComSugestao ? (
+          <Text style={styles.compNota}>
+            Pus a sugestão para lucrar R$ {Math.round((contexto.lucroPerc || 0) * 100)} a cada R$ 100. Ainda não está salvo: mude para o que você cobra e salve.
+          </Text>
+        ) : null}
 
         {sim?.resultado && (
           <View style={styles.compCard}>
@@ -343,7 +371,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             {lucroLiquido < 0 ? (
               <Text style={styles.alertText}>Com esse preço você perde dinheiro em cada venda no {nomePlat}.</Text>
             ) : precoBalcaoNum > 0 ? (
-              <Text style={styles.compNota}>No balcão você ganha {formatCurrency(lucroLiqBalcaoR)} em cada um.</Text>
+              <Text style={styles.compNota}>{fraseBalcao}</Text>
             ) : null}
           </View>
         )}

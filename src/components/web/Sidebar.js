@@ -10,6 +10,7 @@ import usePersistedState from '../../hooks/usePersistedState';
 // Sessão 28.8 — alinha altura do logoArea com WebHeader.container (mesmo token)
 import useListDensity from '../../hooks/useListDensity';
 import usePlan from '../../hooks/usePlan';
+import { mostrarSeloPro } from '../../utils/planoAssinatura';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../../config/plans';
 
 // Ordem segue o fluxo de composição (audit P1-08):
@@ -244,7 +245,7 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
   // Planos (Fase 0) — itens pagos aparecem com cadeado 🔒 e abrem o popup ao tocar.
   // Planos: itens pagos levam a tag "PRO" mas abrem normalmente — a tela
   // mostra os dados da pessoa e só a ação final pede assinatura.
-  const { hasFeature } = usePlan();
+  const { hasFeature, planoConhecido } = usePlan();
   // Sessão 26 — feature flags filtram itens da sidebar para esconder Delivery/BCG/Fornecedores
   const [usaDelivery] = useFeatureFlag('usa_delivery');
   const [analiseAvancada] = useFeatureFlag('modo_avancado_analise');
@@ -357,7 +358,8 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
               const isActive = activeKey === item.key;
               const IconComp = Icon;
               // Planos: feature paga fora do plano → tag "PRO"; a navegação segue livre.
-              const isPro = !!item.feature && !hasFeature(item.feature);
+              // Tour desktop final (112): só com o plano conhecido (carregando/erro/sessão caindo: sem selo).
+              const isPro = mostrarSeloPro({ temFeature: !!item.feature, temRecurso: !!item.feature && hasFeature(item.feature), planoConhecido });
               const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;
 
               return (
@@ -377,7 +379,9 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
                   <IconComp
                     name={item.icon}
                     size={20}
-                    color={isActive ? colors.textLight : NAV_ICON_INACTIVE}
+                    // Tour desktop v6 (002): branco no fundo claro sumia; o ativo
+                    // usa a cor do texto ativo.
+                    color={isActive ? colors.primary : NAV_ICON_INACTIVE}
                   />
                   {!collapsed && (
                     <Text

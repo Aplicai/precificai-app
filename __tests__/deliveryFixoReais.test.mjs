@@ -107,7 +107,8 @@ const fonte = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8
 
 test('telas passam o preço do balcão (contas do mês em R$) para as contas do delivery', () => {
   const lote = fonte('src/screens/SimuladorLoteScreen.js');
-  assert.match(lote, /calcSugestaoDeliveryCompleta\(\{[^}]*precoBalcao: prod\.precoVendaBalcao/);
+  // Tour desktop final (067): a coluna "Mínimo" é o preço de lucro zero (calcPrecoMinimoDelivery).
+  assert.match(lote, /calcPrecoMinimoDelivery\(\{[^}]*precoBalcao: prod\.precoVendaBalcao/);
   assert.match(lote, /calcPrecoMesmoLucroReais\(\{[^}]*precoBalcao: prod\.precoVendaBalcao/);
   const sim = fonte('src/screens/SimulacaoProdutoScreen.js');
   // Rodada 5 (H40): a janela usa simularPrecoNaPlataforma, que repassa o

@@ -16,6 +16,8 @@ function mockDb(counts) {
       const table = sql.match(/FROM (\w+)/)[1];
       const v = counts[table];
       if (v instanceof Error) throw v;
+      // vendas: linhas (data, quantidade) — 1 unidade por linha, no mesmo mês.
+      if (table === 'vendas' && !/COUNT/.test(sql)) return Array.from({ length: v ?? 0 }, () => ({ data: '2026-11-01', quantidade: 1 }));
       return [{ n: v ?? 0 }];
     },
     async runAsync(sql, params) {
@@ -121,10 +123,36 @@ test('labels no singular quando n === 1', async () => {
   assert.deepEqual(deps.porTabela, [{ label: 'produto', n: 1 }]);
   const db2 = mockDb({ delivery_produto_itens: 1, vendas: 1 });
   const deps2 = await contarDependencias(db2, 'produto', 1);
-  assert.deepEqual(deps2.porTabela, [{ label: 'produto de delivery', n: 1 }, { label: 'venda registrada', n: 1 }]);
+  assert.deepEqual(deps2.porTabela, [{ label: 'produto de delivery', n: 1 }, { label: 'unidade vendida anotada em 1 mês', n: 1 }]);
 });
 
 test('formatarMensagemDeps — artigo "esta" pra entidade feminina (embalagem)', () => {
   const msg = formatarMensagemDeps({ total: 1, porTabela: [{ label: 'produto', n: 1 }], temBloqueio: false }, { entidade: 'embalagem', artigo: 'esta' });
   assert.match(msg, /^Esta embalagem está em uso em:\n• 1 produto\n/);
+});
+
+// Tour desktop final (015 × 070): a exclusão dizia "1 venda registrada" e o
+// Ranking mostrava 100 un/mês. Cada linha de `vendas` é uma anotação do mês
+// (data + quantidade), não uma venda: o aviso conta unidades e meses.
+test('produto — vendas: unidades anotadas e em quantos meses (não linhas)', async () => {
+  const linhas = {
+    vendas: [{ data: '2026-11-01', quantidade: 100 }],
+    vendas2: [{ data: '2026-10-01', quantidade: 40 }, { data: '2026-11-01', quantidade: 60 }, { data: '2026-11-15', quantidade: 1 }],
+  };
+  const mk = (rows) => ({
+    async getAllAsync(sql) {
+      if (/FROM vendas/.test(sql)) return /COUNT/.test(sql) ? [{ n: rows.length }] : rows;
+      return [{ n: 0 }];
+    },
+  });
+  const a = await contarDependencias(mk(linhas.vendas), 'produto', 1);
+  assert.equal(a.temBloqueio, true);
+  assert.deepEqual(a.porTabela, [{ label: 'unidades vendidas anotadas em 1 mês', n: 100 }]);
+  const b = await contarDependencias(mk(linhas.vendas2), 'produto', 1);
+  assert.deepEqual(b.porTabela, [{ label: 'unidades vendidas anotadas em 2 meses', n: 101 }]);
+  const um = await contarDependencias(mk([{ data: '2026-11-01', quantidade: 1 }]), 'produto', 1);
+  assert.deepEqual(um.porTabela, [{ label: 'unidade vendida anotada em 1 mês', n: 1 }]);
+  // Sem quantidade (linhas antigas): conta as anotações.
+  const sem = await contarDependencias(mk([{ data: '2026-11-01', quantidade: null }, { data: '2026-12-01' }]), 'produto', 1);
+  assert.deepEqual(sem.porTabela, [{ label: 'vendas anotadas em 2 meses', n: 2 }]);
 });

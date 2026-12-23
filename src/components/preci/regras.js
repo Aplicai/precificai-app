@@ -77,9 +77,24 @@ export function formaDaCompanheira({ minimizada = false, tecladoAberto = false, 
   return 'balao';
 }
 
-/** 'lado' (computador largo: na sobra ao lado da coluna) ou 'base' (acima do rodapé). */
-export function lugarDaCompanheira(largura) {
-  return Number(largura) >= LARGURA_AO_LADO ? 'lado' : 'base';
+/** Folga entre a companheira e a coluna (24) e a borda da área (12). */
+export const FOLGA_LATERAL = 36;
+
+/**
+ * 'lado' (computador largo: na sobra ao lado da coluna) ou 'base' (faixa no
+ * fluxo, acima do rodapé: nunca por cima do conteúdo).
+ * Tour desktop final (109–111): decide pela ÁREA da tela (no computador ela
+ * fica dentro da sidebar, então é a janela menos a sidebar), não pela janela,
+ * e pela largura real da coluna (760 no computador). Só vai ao lado quando a
+ * sobra comporta a companheira inteira.
+ * @param {number} largura largura da área onde a tela é desenhada
+ * @param {number} [larguraColuna=520]
+ */
+export function lugarDaCompanheira(largura, larguraColuna = 520) {
+  const area = Number(largura) || 0;
+  const coluna = Number(larguraColuna) || 520;
+  const sobra = (area - coluna) / 2;
+  return sobra >= LARGURA_LATERAL + FOLGA_LATERAL ? 'lado' : 'base';
 }
 
 const POSE_DO_PASSO = {
