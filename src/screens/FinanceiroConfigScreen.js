@@ -35,7 +35,7 @@ import {
 } from '../config/financeiro';
 // Rodada de UX 17/12/2026: imposto, Pix × cartão e perdas em 2 partes (as
 // mesmas perguntas do onboarding), gravados pelas mesmas regras da entrada.
-import { financeiroParaEstado, categoriaFixa, categoriaVariavel, taxaEfetiva, combinarPerdas } from '../utils/onboardingV2';
+import { financeiroParaEstado, categoriaFixa, categoriaVariavel, taxaEfetiva, combinarPerdas, rotuloTaxasDaVenda } from '../utils/onboardingV2';
 import { partesConferidas, partesParaGuardar, respostaPendenteDaFolha } from '../utils/ajustesPreco';
 import { lerAjustes, salvarAjustes } from '../services/ajustesPreco';
 import { gravarRespostasFinanceiro } from '../services/onboardingV2Service';
@@ -49,6 +49,7 @@ import { validarValorCusto } from '../utils/validarCusto';
 import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_FINANCEIRO, serializarCacheFinanceiro, lerCacheFinanceiro } from '../utils/cacheTelas';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { verboDoAparelho } from '../utils/verboToque';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 // Só para PERCENTUAIS (margem, custos por venda).
@@ -87,7 +88,7 @@ const SUGESTOES_VARIAVEIS = [
   // Dono (10/09): PIX é coberto pela regra da maquininha (uma taxa só, a maior) — sai das sugestões.
   'Impostos (Simples)', 'Taxa maquininha',
   'Comissão vendedores', 'Comissão garçom', 'Taxa do app de delivery',
-  'Gorjeta', 'Devoluções', 'Bonificações', 'Royalties', 'Taxa antecipação cartão',
+  'Gorjeta', 'Devoluções', 'Bonificações', 'Taxa da franquia', 'Taxa antecipação cartão',
   'Imposto sobre serviço', 'ICMS', 'Contribuição sindical',
 ];
 
@@ -934,7 +935,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       // planejado e a legenda soma R$ 100 pelo maior resto.
       { label: 'Ingredientes', value: custoMaxPerc, color: colors.primary },
       { label: 'Contas do mês e seu salário', value: despFixasPerc, color: colors.coral },
-      { label: 'Imposto e taxas da venda', value: totalVariaveis, color: colors.purple },
+      // Tour v6 (061): no MEI o imposto é o DAS (contas do mês); aqui só taxas.
+      { label: rotuloTaxasDaVenda(despesasVariaveis), value: totalVariaveis, color: colors.purple },
       { label: 'Lucro que você quer', value: lucroPerc, color: colors.success },
     ].filter(sl => sl.value > 0);
     const total = slices.reduce((a, sl) => a + sl.value, 0);
@@ -1145,7 +1147,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             <Text style={s.wizardTitle}>{faltaImpostoAoCompletar(finStatus, regimeAtual()) ? 'Quase pronto' : 'Tudo pronto'}</Text>
             <Text style={s.wizardHelp}>
               {faltaImpostoAoCompletar(finStatus, regimeAtual())
-                ? 'Falta só dizer como você paga imposto: toque em Concluir e escolha em "Como você paga imposto".'
+                ? verboDoAparelho('Falta só dizer como você paga imposto: toque em Concluir e escolha em “Como você paga imposto”.')
                 : 'Esses números guiam o preço de cada produto. Ajuste quando quiser.'}
             </Text>
             {SummaryPanel({ fullWidth: true })}
@@ -1345,7 +1347,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       <View>
         {/* Tour v5 (234): as 2 legendas cinzas viraram uma fala da Precí
             (a folha e o passo do guiado têm a sua, a tela fica por trás). */}
-        <PreciDica texto={FALA_FOLHA_CUSTOS} reacao="contas" style={{ marginBottom: spacing.sm }} />
+        <PreciDica naJanela texto={FALA_FOLHA_CUSTOS} reacao="contas" style={{ marginBottom: spacing.sm }} />
         <View style={s.contaLista}>
           {comuns.map((c) => linhaConta({
             key: c.chave,
@@ -1748,11 +1750,13 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       if (pend) salvarRespostas(pend, secaoAberta === 'perdas' ? 'Perdas salvas' : 'Pagamento salvo');
     };
     return (
-      <Modal visible={!!atual} transparent animationType="slide" onRequestClose={fechar}>
+      // Tour desktop v6 (#059–#066): no computador a folha de baixo do celular
+      // vira uma janela no meio da tela (até 560 de largura).
+      <Modal visible={!!atual} transparent animationType={isDesktop ? 'fade' : 'slide'} onRequestClose={fechar}>
         <TecladoNoModal>
-          <View style={s.folhaOverlay}>
-            <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={fechar} accessibilityLabel="Fechar" />
-            <View style={[s.folha, { paddingBottom: Math.max(insets?.bottom || 0, spacing.md) }]}>
+          <View style={[s.folhaOverlay, isDesktop && s.folhaOverlayDesktop]}>
+            <TouchableOpacity style={isDesktop ? StyleSheet.absoluteFill : { flex: 1 }} activeOpacity={1} onPress={fechar} accessibilityLabel="Fechar" />
+            <View style={[s.folha, isDesktop && s.folhaDesktop, { paddingBottom: Math.max(insets?.bottom || 0, spacing.md) }]}>
               <View style={s.folhaHeader}>
                 <Text style={s.folhaTitulo} numberOfLines={2}>{atual?.titulo}</Text>
                 <TouchableOpacity
@@ -1790,12 +1794,12 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     if (r === 'mei') return `MEI · DAS de ${formatCurrency(finEstado?.das || 0)} por mês`;
     if (r === 'empresa') return `Empresa · ${formatPercentBR((Number(finEstado?.impostoPerc) || 0) * 100, 1)} sobre as vendas`;
     if (r === 'nenhum') return 'Sem CNPJ · sem imposto no preço';
-    return 'Toque para escolher';
+    return verboDoAparelho('Toque para escolher');
   }
 
   function resumoPagamento() {
     const p = partes?.pagamento;
-    if (!p) return 'Toque para responder';
+    if (!p) return verboDoAparelho('Toque para responder');
     const media = fmtPercEditavel(taxaEfetiva(p), { sufixo: true });
     if (p.cartao >= 1) return `Tudo no cartão · ${media} por venda`;
     if (p.cartao <= 0) return taxaEfetiva(p) > 0 ? `Tudo no Pix · ${media} por venda` : 'Tudo no Pix · sem taxa';
@@ -1805,7 +1809,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
   function resumoPerdas() {
     const pr = partes?.perdasProducao;
     const dp = partes?.perdasDepois;
-    if (pr == null && dp == null) return 'Toque para responder';
+    if (pr == null && dp == null) return verboDoAparelho('Toque para responder');
     return `Na produção ${pctCurto(pr)}, depois de pronto ${pctCurto(dp)}`;
   }
 
@@ -1969,7 +1973,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     const total = combinarPerdas(v.producao, v.depois);
     return (
       <View>
-        <Text style={s.opcaoSub}>Toque numa opção em cada parte.</Text>
+        <Text style={s.opcaoSub}>{verboDoAparelho('Toque numa opção em cada parte.')}</Text>
         {bloco('producao', 'Na produção', 'O que fica na panela e o doce que sai feio.')}
         {bloco('depois', 'Depois de pronto', 'Bolo que quebra na entrega, doce que passa da validade.')}
         <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>
@@ -2233,10 +2237,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         {secao('outros', {
           icone: 'percent', cor: colors.purple,
           titulo: 'Outros custos por venda',
-          resumo: outrosVariaveis.length ? `${pctCurto(totalOutrosVar)} de cada venda` : 'Taxa de serviço, comissão, royalties',
+          resumo: outrosVariaveis.length ? `${pctCurto(totalOutrosVar)} de cada venda` : 'Taxa de serviço, comissão, franquia',
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>O que mais sai de toda venda além da maquininha e do imposto, como os 10% de serviço, a comissão de quem vende para você ou os royalties da franquia.</Text>
+            <Text style={s.stepSubtitle}>O que mais sai de toda venda além da maquininha e do imposto, como os 10% de serviço, a comissão de quem vende para você ou a parte que vai para a franquia.</Text>
             <View style={s.notaDelivery}>
               <Icon name="truck" size={14} color={colors.primary} duotone={false} />
               <Text style={s.notaDeliveryTexto}>Taxas de app de delivery ficam na aba Delivery, separadas por plataforma.</Text>
@@ -3323,6 +3327,8 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18,
     maxHeight: '92%', width: '100%', maxWidth: 720, alignSelf: 'center',
   },
+  folhaOverlayDesktop: { justifyContent: 'center', padding: spacing.lg },
+  folhaDesktop: { maxWidth: 560, maxHeight: '86%', borderRadius: 18 },
   folhaHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: layout.screenX, paddingTop: 18, paddingBottom: 12,

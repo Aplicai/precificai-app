@@ -87,8 +87,11 @@ test('formatarMensagemDeps — sem deps: confirmação simples; com deps: lista 
   assert.match(comDeps, /^Este insumo está em uso em:\n• 3 preparos\n• 2 produtos \(uso direto\)\n\nExcluir vai impactar/);
 
   const bloq = formatarMensagemDeps({ total: 5, porTabela: [{ label: 'vendas registradas', n: 5 }], temBloqueio: true }, { entidade: 'produto' });
-  assert.match(bloq, /possui vendas registradas/);
-  assert.match(bloq, /soft-delete/);
+  // Tour v6 (052): sem jargão ("soft-delete") e sem dizer que não pode excluir
+  // ao lado de um botão "Excluir" que exclui. Diz o que acontece, em PT-BR.
+  assert.match(bloq, /^Este produto tem vendas anotadas:\n• 5 vendas registradas\n\n/);
+  assert.match(bloq, /sai do ranking e dos relatórios/);
+  assert.doesNotMatch(bloq, /soft-delete|não é permitida|arquiv|—/);
 });
 
 test('softDelete — whitelist de tabelas; UPDATE deleted_at com ISO; false se a coluna não existe', async () => {

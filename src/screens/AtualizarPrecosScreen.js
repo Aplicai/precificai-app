@@ -25,12 +25,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_PRECOS, serializarCachePrecos, listaDoCachePrecos } from '../utils/cacheTelas';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { corDaCategoria } from '../utils/corCategoria';
 
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
 
 const TABS = [
   { key: 'insumos', label: 'Ingredientes', icon: 'package' },
@@ -397,7 +393,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6, marginTop: catIdx > 0 ? 16 : 0 }}
                 onPress={() => toggleDesktopSection(cat)}
               >
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[catIdx % CATEGORY_COLORS.length] }} />
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: corDaCategoria(cat) }} />
                 <Text style={styles.gridCatTitle}>{cat}</Text>
                 <Text style={{ fontSize: 12, color: colors.textSecondary }}>({catItems.length})</Text>
                 <Icon name={collapsedDesktop[cat] ? 'chevron-right' : 'chevron-down'} size={14} color={colors.disabled} />
@@ -668,7 +664,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
             {/* Audit P1: feedback inline de validação no modal */}
             {/* Tour v5 (322): o aviso de validação é a Precí falando. */}
             {editError ? (
-              <PreciDica texto={editError} reacao="validacao" tamanho={48} style={{ marginBottom: spacing.sm }} />
+              <PreciDica naJanela texto={editError} reacao="validacao" tamanho={48} style={{ marginBottom: spacing.sm }} />
             ) : null}
 
             {editModal?.item?.price > 0 && (
@@ -712,7 +708,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
                     </View>
                   </View>
                   {isDramatic ? (
-                    <PreciDica texto={AVISO_VARIACAO_GRANDE} reacao="valorEstranho" tamanho={44} style={{ marginTop: spacing.sm, marginBottom: 0 }} />
+                    <PreciDica naJanela texto={AVISO_VARIACAO_GRANDE} reacao="valorEstranho" tamanho={44} style={{ marginTop: spacing.sm, marginBottom: 0 }} />
                   ) : null}
                 </View>
               );

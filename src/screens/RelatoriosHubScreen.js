@@ -20,7 +20,6 @@ import { useRoute } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
 import usePlan from '../hooks/usePlan';
-import useResponsiveLayout from '../hooks/useResponsiveLayout';
 
 import RelatorioSimplesScreen from './RelatorioSimplesScreen';
 import RelatorioInsumosScreen from './RelatorioInsumosScreen';
@@ -36,7 +35,6 @@ export default function RelatoriosHubScreen({ navigation }) {
   // relatório com os próprios dados e a tela trava só a ação (ProPreviewBanner
   // em RelatorioInsumosScreen). Aqui fica só a tag "PRO" na aba.
   const { hasFeature } = usePlan();
-  const { isDesktop } = useResponsiveLayout();
   const initialTab = route?.params?.aba === 'insumos' ? 'insumos' : 'geral';
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -52,20 +50,13 @@ export default function RelatoriosHubScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.pageShell}>
-        {/* Page Header — no celular o cabeçalho da navegação já diz "Relatórios"
-            (auditoria Play 12/2026: título repetido ocupava espaço). */}
-        {isDesktop && (
-        <View style={styles.pageHeader}>
-          <View style={styles.pageHeaderIcon}>
-            <Icon name="bar-chart-2" size={20} color={colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.pageHeaderTitle}>Relatórios</Text>
-          </View>
-        </View>
-        )}
+        {/* Sem cabeçalho próprio: no celular a navegação e no computador a barra
+            verde já dizem "Relatórios" (auditoria Play 12/2026 e tour desktop
+            v6 #012: título repetido ocupava espaço). */}
 
-        {/* Tabs */}
+        {/* Tabs — tour desktop v6 (#012): mesma largura do conteúdo dos
+            relatórios (960 com 24 de margem), antes eram mais largas. */}
+        <View style={styles.tabsFaixa}>
         <View style={styles.tabsRow}>
           {TABS.map(tab => {
             const isActive = activeTab === tab.key;
@@ -90,6 +81,7 @@ export default function RelatoriosHubScreen({ navigation }) {
               </TouchableOpacity>
             );
           })}
+        </View>
         </View>
 
         {/* Sessão 28.42: ambos os filhos ficam SEMPRE mounted; alternamos só
@@ -135,11 +127,12 @@ const styles = {
   },
   pageHeaderTitle: { fontSize: fonts.large, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
   pageHeaderSubtitle: { fontSize: fonts.tiny, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
+  tabsFaixa: { paddingHorizontal: layout.screenX },
   tabsRow: {
     flexDirection: 'row',
     borderBottomWidth: 1, borderBottomColor: colors.border,
     marginTop: spacing.xs, marginBottom: spacing.sm,
-    marginHorizontal: layout.screenX,
+    width: '100%', maxWidth: 960 - 2 * layout.screenX, alignSelf: 'center',
   },
   tab: {
     flex: 1, paddingVertical: 10,

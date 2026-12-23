@@ -4,6 +4,7 @@ import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import Icon from './Icon';
 import PreciReacao from './preci/PreciReacao';
 import { reacaoDe } from './preci/reacoes';
+import { verboDoAparelho } from '../utils/verboToque';
 
 // Tour v5 (132, regra 1 do Erick): toda ajuda fala pela Precí. A folha do "?"
 // mostra a Precí (estudiosa, ou a `reacao` passada) explicando.
@@ -33,7 +34,7 @@ export default function InfoTooltip({ title, text, examples, reacao = 'estudiosa
       >
         <Pressable style={styles.overlay} onPress={() => setVisible(false)}>
           <Pressable style={styles.balloon} onPress={() => {}}>
-            <PreciReacao reacao={reacaoDe(reacao)} tamanho={72} style={styles.preci} />
+            <PreciReacao naJanela reacao={reacaoDe(reacao)} tamanho={72} style={styles.preci} />
             <View style={styles.header}>
               <Text style={styles.title}>{title}</Text>
               <TouchableOpacity
@@ -47,7 +48,7 @@ export default function InfoTooltip({ title, text, examples, reacao = 'estudiosa
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.text}>{text}</Text>
+            <Text style={styles.text}>{verboDoAparelho(text)}</Text>
 
             {examples && examples.length > 0 && (
               <View style={styles.examplesBox}>

@@ -31,6 +31,7 @@ import { upsertPrecoDelivery } from '../services/precoDeliveryService';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import { verboDoAparelho } from '../utils/verboToque';
 
 const safe = (v) => {
   const n = Number(v);
@@ -283,7 +284,7 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
             Falta a comissão desta plataforma ({nomePlat}) em Delivery › Plataformas para ver as sugestões.
           </Text>
         )}
-        <Text style={styles.sectionTitle}>Toque numa sugestão para usar</Text>
+        <Text style={styles.sectionTitle}>{verboDoAparelho('Toque numa sugestão para usar')}</Text>
         <View style={styles.sugRow}>
           <TouchableOpacity
             style={styles.sugCard}
@@ -402,8 +403,12 @@ const styles = StyleSheet.create({
   // H40 (Android): a janela do Simulador só tem maxHeight (sem altura). Com
   // flex: 1 o conteúdo media 0 e a janela abria só com o título. Aqui ele mede
   // o conteúdo e só encolhe (rolando) quando passa do maxHeight.
-  containerPopup: { flex: 0, flexGrow: 0, flexShrink: 1 },
-  scrollPopup: { flexGrow: 0, flexShrink: 1 },
+  // Tour v6 (075): no web `flex: 0` vira o CSS `flex: 0 1 0%` (base ZERO). A
+  // janela media a altura pelo conteúdo, mas o conteúdo encolhia para 0 e a
+  // janela "Preço no delivery" abria toda em branco. flexBasis 'auto' (longhand,
+  // ganha do shorthand no RN-web e no Yoga) mede o conteúdo.
+  containerPopup: { flex: 0, flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  scrollPopup: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
   content: { padding: compact.cardPadding, maxWidth: 720, alignSelf: 'center', width: '100%' },
   title: { fontSize: compact.sectionTitle, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.text },
   subtitle: { fontSize: 13, lineHeight: compact.bodyLineHeight, color: colors.textSecondary, marginTop: 2, marginBottom: 10 },

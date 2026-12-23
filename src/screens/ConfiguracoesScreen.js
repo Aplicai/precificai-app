@@ -308,7 +308,7 @@ export default function ConfiguracoesScreen({ navigation }) {
               // App instalado: grava o arquivo e abre o compartilhar (ver abaixo).
               const nativo = Platform.OS !== 'web';
               if (!nativo && !isCsvExportSupported()) {
-                Alert.alert('Export CSV', 'Disponível só no navegador. Acesse pelo computador pra baixar.');
+                Alert.alert('Baixar planilha', 'Disponível só no navegador. Acesse pelo computador pra baixar.');
                 return;
               }
               const db = await getDatabase();
@@ -398,7 +398,7 @@ export default function ConfiguracoesScreen({ navigation }) {
               if (nativo) {
                 const { compartilharCSV } = require('../services/arquivoNativo');
                 const ok = await compartilharCSV(`precificai-completo-${new Date().toISOString().slice(0, 10)}`, csv);
-                if (!ok) Alert.alert('Exportar CSV', 'Este aparelho não permite compartilhar arquivos.');
+                if (!ok) Alert.alert('Baixar planilha', 'Este aparelho não permite compartilhar arquivos.');
                 return;
               }
               // Download via blob URL
@@ -424,10 +424,10 @@ export default function ConfiguracoesScreen({ navigation }) {
             }
           }}
           accessibilityRole="button"
-          accessibilityLabel="Exportar CSV para Excel"
+          accessibilityLabel="Baixar planilha para abrir no Excel"
         >
           <Icon name="download" size={16} color="#fff" />
-          <Text style={styles.backupBtnText}>Baixar planilha (CSV)</Text>
+          <Text style={styles.backupBtnText}>Baixar planilha (Excel)</Text>
         </TouchableOpacity>
       </View>
 

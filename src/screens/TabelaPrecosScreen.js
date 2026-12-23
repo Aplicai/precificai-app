@@ -11,7 +11,8 @@
  * Texto: src/utils/escadaPrecos.js.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Linking, Share } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Linking, Share, Dimensions } from 'react-native';
+import { larguraColunaTelaCheia } from '../utils/layoutDesktop';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import Icon from '../components/Icon';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
@@ -332,10 +333,12 @@ export default function TabelaPrecosScreen({ navigation, route }) {
   );
 }
 
+// Tour desktop v6: no computador a coluna vai à largura de formulário (760).
+const COLUNA = (base) => larguraColunaTelaCheia(base, { web: Platform.OS === 'web', largura: Dimensions.get('window').width });
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background },
   conteudo: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl * 2 },
-  coluna: { maxWidth: 520, width: '100%', alignSelf: 'center' },
+  coluna: { maxWidth: COLUNA(520), width: '100%', alignSelf: 'center' },
   preci: { marginTop: layout.titleGap, marginBottom: spacing.md },
   vazio: { marginTop: spacing.xs },
   voltar: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: spacing.sm },
@@ -352,7 +355,9 @@ const styles = StyleSheet.create({
   linhaPreco: { fontSize: fonts.regular, fontFamily: fontFamily.bold, color: colors.primary },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, marginBottom: spacing.sm },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 52, paddingHorizontal: spacing.md },
-  botaoWhats: { backgroundColor: '#25D366', borderColor: '#25D366' },
+  // Tour desktop v6 (#011): o verde-claro do WhatsApp (#25D366) com texto branco
+  // tinha contraste 2:1; o verde de sucesso do tema passa de 4,5:1.
+  botaoWhats: { backgroundColor: colors.success, borderColor: colors.success },
   botaoTexto: { color: '#fff', fontSize: fonts.medium, fontFamily: fontFamily.bold },
   botaoSecundario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, minHeight: 46, paddingHorizontal: spacing.sm, marginTop: spacing.sm },
   botaoSecundarioTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, textAlign: 'center' },

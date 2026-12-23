@@ -49,6 +49,7 @@ import { notifyDataChanged } from '../utils/dataSync';
 import { trackEvent } from '../utils/marketing';
 import { CHAVE_PRECO_RAPIDO } from '../utils/initialRoute';
 import { SUGESTOES_PADRAO, sugestoesDeProduto, produtoDoSegmento, chipMarcado } from '../utils/primeiroPreco';
+import { verboDoAparelho } from '../utils/verboToque';
 
 function Campo({ valor, onChange, placeholder, largura = 110, label }) {
   return (
@@ -134,7 +135,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
             trackEvent('MontarReceitaAbriu', { content_name: 'de_volta' });
             navigation.navigate('MontarReceita', { nome: produto, segmento: seg, gastoMes: '', vendaMes: '', contaCfg: { lucro: LUCRO_PADRAO, taxasPerc: 0, margemSeguranca: 0 }, montada: null });
           } else {
-            setAvisoMontar('Escreva o nome do produto no passo 1 e toque em “Não sei. Montar a receita”.');
+            setAvisoMontar(verboDoAparelho('Escreva o nome do produto no passo 1 e toque em “Não sei. Montar a receita”.'));
           }
         }
       } catch (_) { /* fica sem sugestão do segmento */ }
@@ -335,7 +336,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
               placeholderTextColor={colors.placeholder}
               accessibilityLabel="Nome do produto"
             />
-            <Text style={styles.dica}>Ou toque numa sugestão:</Text>
+            <Text style={styles.dica}>{verboDoAparelho('Ou toque numa sugestão:')}</Text>
             <View style={styles.chips}>
               {sugestoes.map((s) => {
                 const marcado = chipMarcado({ nome, chip: s, escolhido: nomeEscolhido });
@@ -365,7 +366,7 @@ export default function PrecoRapidoScreen({ navigation, route }) {
               <Icon name="list" size={18} color="#fff" style={{ marginRight: 10 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.montarTitulo}>Não sei. Montar a receita</Text>
-                <Text style={styles.montarSub}>Toque nos ingredientes que você usa. O preço aparece na hora.</Text>
+                <Text style={styles.montarSub}>{verboDoAparelho('Toque nos ingredientes que você usa. O preço aparece na hora.')}</Text>
               </View>
               <Icon name="chevron-right" size={18} color="#fff" />
             </TouchableOpacity>

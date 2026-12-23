@@ -1015,7 +1015,7 @@ export default function EmbalagensScreen({ navigation }) {
             return sel.length > 0 && sel.every((i) => Number(i.favorito) === 1) ? 'Desfavoritar' : 'Favoritar';
           })(), onPress: favoritarEmMassa },
           { icon: 'trending-up', label: 'Reajustar', onPress: () => { if (exigirEscrita()) setShowPriceModal(true); } },
-          ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
+          ...(isCsvExportSupported() ? [{ icon: 'download', label: 'Planilha (Excel)', onPress: exportarCSVEmMassa }] : []),
         ]}
       />
 
@@ -1081,7 +1081,7 @@ export default function EmbalagensScreen({ navigation }) {
               <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
             {/* Tour v5 (151): a Precí explica para que serve. */}
-            <PreciDica texto="Categoria deixa a lista arrumadinha, tipo caixas, potes e sacolas." reacao="lista" style={{ marginBottom: spacing.sm }} />
+            <PreciDica naJanela texto="Categoria deixa a lista arrumadinha, tipo caixas, potes e sacolas." reacao="lista" style={{ marginBottom: spacing.sm }} />
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>
             <TextInput
@@ -1321,10 +1321,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
     // UX audit 09/09: largura mínima — em telas ~1250px o card caía a ~210px e
-    // o nome sumia. flexGrow preenche a linha; 3 ou 4 por linha conforme couber.
-    width: '23.5%',
+    // o nome sumia. 3 ou 4 por linha conforme couber.
+    // Tour desktop v6 (#026/#029/#036): com flexGrow o card sozinho na linha
+    // (ou o último) esticava até 2 colunas. Agora cada card tem a largura de
+    // uma coluna (1/4 menos o espaço entre eles) e não cresce.
+    width: Platform.OS === 'web' ? 'calc(25% - 4.5px)' : '23.5%',
     minWidth: 220,
-    flexGrow: 1,
+    flexGrow: 0,
     maxWidth: 420,
     flexDirection: 'column',
     alignItems: 'stretch',

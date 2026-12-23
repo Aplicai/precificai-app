@@ -1213,7 +1213,7 @@ export default function EntityCreateModal({
             compact
             icon="apple"
             title={isProduto ? 'Nenhum item ainda' : 'Sem ingredientes'}
-            description="Use a busca acima para adicionar."
+            description="Use a busca para adicionar."
           />
         )}
         {itens.map((it, index) => {
@@ -1322,7 +1322,7 @@ export default function EntityCreateModal({
                   activeOpacity={0.6}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text style={[styles.itemNome, { flexShrink: 1 }]} numberOfLines={1}>{it.nome}</Text>
+                    <Text style={[styles.itemNome, isDesktop && styles.itemNomeDesktop, { flexShrink: 1 }]} numberOfLines={1}>{it.nome}</Text>
                     <Icon name="edit-2" size={11} color={colors.primary} duotone={false} />
                   </View>
                   <Text style={styles.itemSubLinha} numberOfLines={1}>
@@ -1352,7 +1352,7 @@ export default function EntityCreateModal({
                           value={it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(qExib)}
                           onChangeText={(v) => alterarQuantidadeSub(index, v)}
                           keyboardType="decimal-pad"
-                          style={[styles.stepperInput, estiloQtdSemQuebra(it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(qExib), styles.stepperInput)]}
+                          style={[styles.stepperInput, isDesktop && styles.stepperInputDesktop, estiloQtdSemQuebra(it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(qExib), styles.stepperInput)]}
                           placeholder="0"
                           accessibilityLabel={`Quantidade de ${it.nome} em ${unSub}`}
                           {...selecionarTudoAoFocarProps(Platform.OS)}
@@ -1382,7 +1382,7 @@ export default function EntityCreateModal({
                         value={typeof it.quantidade === 'number' ? formatQtdBR(it.quantidade) : String(it.quantidade)}
                         onChangeText={(v) => alterarQuantidade(index, v)}
                         keyboardType="decimal-pad"
-                        style={[styles.stepperInput, estiloQtdSemQuebra(typeof it.quantidade === 'number' ? formatQtdBR(it.quantidade) : String(it.quantidade), styles.stepperInput)]}
+                        style={[styles.stepperInput, isDesktop && styles.stepperInputDesktop, estiloQtdSemQuebra(typeof it.quantidade === 'number' ? formatQtdBR(it.quantidade) : String(it.quantidade), styles.stepperInput)]}
                         placeholder="0"
                         {...selecionarTudoAoFocarProps(Platform.OS)}
                         {...PROPS_ARRASTE_ROLA_PAGINA}
@@ -2417,6 +2417,7 @@ export default function EntityCreateModal({
                   outros casos explica a tela. Uma Precí por tela. */}
               {isProduto && !isEditing && typeof onMontarComIA === 'function' ? (
                 <PreciDica
+                  naJanela
                   texto="Escreva o nome e a nossa IA monta a receita e o preço, ou preencha abaixo do seu jeito."
                   reacao="calcula"
                   botao={{ texto: 'Montar com a nossa IA', onPress: () => onMontarComIA(nome.trim()) }}
@@ -2424,9 +2425,10 @@ export default function EntityCreateModal({
                 />
               ) : (() => {
                 const f = isProduto
-                  ? falaFormProduto({ editando: isEditing })
+                  // Tour desktop v6 (053): produto no prejuízo avisa ('fraco'), não dá dica genérica.
+                  ? falaFormProduto({ editando: isEditing, prejuizo: precoVendaNum > 0 && lucroLiquido < 0 })
                   : falaFormReceitaBase({ editando: isEditing, erros: { rendimento_total: erroRendimentoPrep } });
-                return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+                return <PreciDica naJanela texto={f.texto} reacao={f.reacao} titulo={f.titulo} tom={f.tom} style={{ marginBottom: spacing.sm }} />;
               })()}
               <InputField
                 label={isProduto ? 'Nome do produto' : 'Nome da receita base'}

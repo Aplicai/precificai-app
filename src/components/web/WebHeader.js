@@ -1,4 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import ConfirmDeleteModal from '../ConfirmDeleteModal';
+import { inicialDaConta } from '../../utils/iniciaisConta';
+import { getDatabase } from '../../database/database';
+import { subscribeDataChanged } from '../../utils/dataSync';
+import { nomeNegocioSessao } from '../../utils/nomeNegocioSessao';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import Icon from '../Icon';
 import { useNavigationState } from '@react-navigation/native';
@@ -132,9 +137,29 @@ function getPageTitle(navState) {
   return ROUTE_TITLES[tabRoute.name] || tabRoute.name;
 }
 
-export default function WebHeader({ navigation, notifCount, onNotifPress, initialTab }) {
+// `tituloFixo` + `aoVoltar`: telas cheias da pilha raiz (Novo produto, Importar
+// nota, Tabela de preços) abertas dentro do app no computador — ver
+// CascaDesktopRaiz. O título não vem do estado das abas.
+export default function WebHeader({ navigation, notifCount, onNotifPress, initialTab, tituloFixo, aoVoltar }) {
   const { user, signOut } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
+  // Tour v6 (#106): "Sair" do menu saía na hora; agora confirma como em Configurações.
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
+  // Tour v6 (#094): a letra do avatar vem do nome do negócio, como no Perfil.
+  const [nomeNegocio, setNomeNegocio] = useState(() => nomeNegocioSessao(user?.id));
+  useEffect(() => {
+    let vivo = true;
+    const ler = async () => {
+      try {
+        const db = await getDatabase();
+        const row = await db.getFirstAsync('SELECT nome_negocio FROM perfil LIMIT 1');
+        if (vivo && row) setNomeNegocio(String(row.nome_negocio || ''));
+      } catch (_) { /* sem perfil: cai no e-mail */ }
+    };
+    if (user?.id) ler();
+    const unsub = subscribeDataChanged((tabela) => { if (tabela === 'perfil') ler(); });
+    return () => { vivo = false; unsub(); };
+  }, [user?.id]);
   // Sessão UX — em viewports desktop estreitos (<1280) apertar padding e altura
   // para preservar área útil. WebHeader só monta em width >= 1024 (useResponsiveLayout).
   const { width } = useWindowDimensions();
@@ -149,7 +174,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
   // navegação. Antes disso, usa a aba inicial (restaurada) como estado sintético.
   const rawTabState = navState?.routes?.[navState.index]?.state;
   const tabState = rawTabState || (initialTab ? { index: 0, routes: [{ name: initialTab }] } : undefined);
-  const title = getPageTitle(tabState);
+  const title = tituloFixo || getPageTitle(tabState);
 
   // Check if current stack has screens to go back to
   const tabRoute = tabState?.routes?.[tabState.index];
@@ -206,11 +231,12 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
   // Revisão desktop (23/12/2026): página de topo aberta pela sidebar não tem
   // seta de voltar (a sidebar é a navegação); sub-telas e quem veio com
   // returnTo continuam com ela. Regra em utils/layoutDesktop.js.
-  const comVoltar = mostrarVoltar({
+  const comVoltar = tituloFixo ? !!aoVoltar : mostrarVoltar({
     nomeTela: currentScreenName, podeVoltar: !!canGoBack, temPai: !!parentScreen, returnTo,
   });
 
   function handleGoBack() {
+    if (tituloFixo) { if (aoVoltar) aoVoltar(); return; }
     // 1. Check returnTo param (passed when navigating from another context)
     if (returnTo) {
       const returnParent = PARENT_SCREENS[returnTo];
@@ -233,7 +259,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
     navigation.navigate('Início', { screen: 'HomeMain' });
   }
 
-  const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'US';
+  const initials = inicialDaConta({ nomeNegocio, email: user?.email }) || '?';
 
   return (
     <View style={[styles.container, { height: headerHeight, paddingHorizontal: isCompact ? spacing.md : 24 }]}>
@@ -301,10 +327,11 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
           <div role="menu" aria-label="Menu da conta" style={{
             position: 'fixed', top: 52, right: 24, zIndex: 99999,
             backgroundColor: '#fff', borderRadius: 12, border: `1px solid ${colors.border}`,
-            padding: '8px 0', width: 220, userSelect: 'none',
+            padding: '8px 0', width: 260, maxWidth: 'calc(100vw - 48px)', userSelect: 'none',
             boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
           }}>
-            <div style={{ padding: '8px 16px', fontSize: 12, color: colors.textSecondary, fontFamily: WEB_FONT, borderBottom: `1px solid ${colors.border}`, marginBottom: 4 }}>
+            {/* Tour desktop v6 (#105): e-mail longo vazava da borda do menu. */}
+            <div title={user?.email || ''} style={{ padding: '8px 16px', fontSize: 12, color: colors.textSecondary, fontFamily: WEB_FONT, borderBottom: `1px solid ${colors.border}`, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {user?.email}
             </div>
             <div onClick={() => { setShowMenu(false); navigation.navigate('Início', { screen: 'Perfil' }); }}
@@ -322,8 +349,8 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
               <span style={{ fontSize: 14, color: colors.text, fontFamily: WEB_FONT }}>Configurações</span>
             </div>
             <div style={{ height: 1, backgroundColor: colors.border, margin: '4px 0' }} />
-            <div onClick={() => { setShowMenu(false); signOut(); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); signOut(); } }}
+            <div onClick={() => { setShowMenu(false); setConfirmarSaida(true); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowMenu(false); setConfirmarSaida(true); } }}
               role="menuitem" tabIndex={0} aria-label="Sair"
               style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '10px 16px', cursor: 'pointer', gap: 10 }}>
               <Icon name="log-out" size={16} color={colors.error} />
@@ -332,6 +359,21 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
           </div>
         )}
       </View>
+      {/* Tour v6 (#106): mesma confirmação de Configurações (Precí acenando). */}
+      <ConfirmDeleteModal
+        visible={confirmarSaida}
+        titulo="Sair da conta?"
+        mensagem="Seus dados ficam salvos e você entra de novo quando quiser, viu?"
+        confirmLabel="Sair"
+        reacao="sair"
+        tom="primario"
+        semAviso
+        onConfirm={async () => {
+          setConfirmarSaida(false);
+          try { await signOut(); } catch (e) { console.error('[WebHeader.sair]', e); }
+        }}
+        onCancel={() => setConfirmarSaida(false)}
+      />
     </View>
   );
 }

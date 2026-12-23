@@ -11,7 +11,8 @@
  * Lógica pura: src/utils/montarReceita.js. Busca: src/services/montarReceitaService.js.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Dimensions } from 'react-native';
+import { larguraColunaTelaCheia } from '../utils/layoutDesktop';
 import { COMPORTAMENTO_TECLADO } from '../components/TecladoNoModal';
 import { useTopoSeguro, StatusBarDaTela } from '../components/TelaSemCabecalho';
 import Icon from '../components/Icon';
@@ -24,6 +25,7 @@ import { getDatabase } from '../database/database';
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { trackEvent } from '../utils/marketing';
+import { verboDoAparelho } from '../utils/verboToque';
 
 // Sem os números do mês ainda: gastos médios (25% do que vende), só para o
 // preço do topo. O Preço rápido pede os números da pessoa depois.
@@ -127,7 +129,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
     const l = lerOutro(outro || '', nomesConhecidos());
     if (!l) { setMsg('Escreva assim: 100 g de coco ralado.'); return; }
     const [n, q, un] = l;
-    if (add.some((a) => normTexto(a.nome) === normTexto(n))) { setOutro(null); setMsg(`${n} já está na receita. Toque nele para mudar a quantidade.`); return; }
+    if (add.some((a) => normTexto(a.nome) === normTexto(n))) { setOutro(null); setMsg(verboDoAparelho(`${n} já está na receita. Toque nele para mudar a quantidade.`)); return; }
     // Mesmo ingrediente sugerido (chip) ou que a pessoa já tem: usa esse
     // (preço dela, "já é seu"), só com a quantidade digitada.
     const k = normTexto(n);
@@ -165,7 +167,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
             <Text style={styles.liveValor}>{n && preco.ok ? formatCurrency(preco.preco) : '—'}</Text>
             {n && !mesSalvo ? <Text style={styles.liveNota}>Com gastos de exemplo. Na próxima tela você põe os seus e o preço fica certo.</Text> : null}
           </View>
-          <Text style={styles.liveCont}>{n ? `${n} de ${n + faltam.length}\ningredientes` : 'Toque no 1º\ningrediente'}</Text>
+          <Text style={styles.liveCont}>{n ? `${n} de ${n + faltam.length}\ningredientes` : verboDoAparelho('Toque no 1º\ningrediente')}</Text>
         </View>
       </View>
 
@@ -192,7 +194,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
               {faltam.length ? (
                 <>
                   {sug.parecida && !n ? <Text style={styles.dica}>Não achei a receita exata de {nome}. Esta é a de {sug.parecida.toLowerCase()}: toque nos que você usa e ponha os outros em "+ Outro ingrediente".</Text> : null}
-                  <Text style={styles.dica}>{n ? 'Continue tocando nos que você usa.' : 'Toque nos ingredientes que você usa.'}</Text>
+                  <Text style={styles.dica}>{verboDoAparelho(n ? 'Continue tocando nos que você usa.' : 'Toque nos ingredientes que você usa.')}</Text>
                   <View style={styles.chips}>
                     {faltam.map((f) => (
                       <TouchableOpacity key={f.nome} style={styles.chip} onPress={() => adicionar(f)} accessibilityRole="button" accessibilityLabel={`Adicionar ${f.nome}`}>
@@ -243,7 +245,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
 
               <View style={styles.lista}>
                 <Text style={styles.listaTitulo}>NA SUA RECEITA ({n}) <Text style={styles.listaSub}>· quantidades da receita inteira</Text></Text>
-                {n === 0 ? <Text style={styles.vazio}>Os ingredientes que você tocar aparecem aqui.</Text> : null}
+                {n === 0 ? <Text style={styles.vazio}>{verboDoAparelho('Os ingredientes que você tocar aparecem aqui.')}</Text> : null}
                 {add.map((it, i) => (
                   aberto === i ? (
                     <View key={it.nome} style={styles.itemAberto}>
@@ -284,7 +286,7 @@ export default function MontarReceitaScreen({ navigation, route }) {
                   )
                 ))}
               </View>
-              {custo.semPreco > 0 ? <Text style={styles.semPreco}>{custo.semPreco === 1 ? '1 ingrediente sem preço' : `${custo.semPreco} ingredientes sem preço`}: toque nele para pôr quanto você paga.</Text> : null}
+              {custo.semPreco > 0 ? <Text style={styles.semPreco}>{custo.semPreco === 1 ? '1 ingrediente sem preço' : `${custo.semPreco} ingredientes sem preço`}{verboDoAparelho(': toque nele para pôr quanto você paga.')}</Text> : null}
               {add.some((a) => a.estimado) ? <Text style={styles.legenda}><Text style={styles.ponto}>●</Text> preço médio do mercado. Troque pelo que você paga quando quiser.</Text> : null}
 
             </>
@@ -303,6 +305,8 @@ export default function MontarReceitaScreen({ navigation, route }) {
   );
 }
 
+// Tour desktop v6: no computador a coluna vai à largura de formulário (760).
+const COLUNA = (base) => larguraColunaTelaCheia(base, { web: Platform.OS === 'web', largura: Dimensions.get('window').width });
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background },
   topo: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
@@ -310,13 +314,13 @@ const styles = StyleSheet.create({
   topoTitulo: { fontSize: fonts.medium, fontFamily: fontFamily.bold, color: colors.text },
   topoSub: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
   live: { backgroundColor: colors.primary, paddingHorizontal: spacing.md, paddingVertical: 10 },
-  liveDentro: { flexDirection: 'row', alignItems: 'center', maxWidth: 560, width: '100%', alignSelf: 'center' },
+  liveDentro: { flexDirection: 'row', alignItems: 'center', maxWidth: COLUNA(560), width: '100%', alignSelf: 'center' },
   liveLabel: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: '#ffffffd9' },
   liveNota: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.regular, color: '#ffffffcc', marginTop: 2 },
   liveValor: { fontSize: 26, fontFamily: fontFamily.extraBold || fontFamily.bold, color: '#fff' },
   liveCont: { fontSize: fonts.tiny + 1, fontFamily: fontFamily.medium, color: '#ffffffd9', textAlign: 'right' },
   conteudo: { padding: spacing.md, paddingBottom: spacing.xl * 2 },
-  coluna: { maxWidth: 560, width: '100%', alignSelf: 'center', gap: spacing.sm + 2 },
+  coluna: { maxWidth: COLUNA(560), width: '100%', alignSelf: 'center', gap: spacing.sm + 2 },
   carregando: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   carregandoTexto: { fontSize: fonts.regular, fontFamily: fontFamily.regular, color: colors.textSecondary, textAlign: 'center' },
   dica: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.warningDark || colors.text, backgroundColor: '#FBF3E2', borderRadius: borderRadius.sm, padding: 10 },
@@ -365,7 +369,7 @@ const styles = StyleSheet.create({
   rendeSub: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary, marginBottom: 2 },
   rodape: { backgroundColor: colors.surfaceTint, borderTopWidth: 1, borderTopColor: colors.border, padding: spacing.sm + 4 },
   erro: { fontSize: fonts.small, fontFamily: fontFamily.medium, color: colors.error, marginBottom: 6, textAlign: 'center' },
-  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 52, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: borderRadius.md, minHeight: 52, maxWidth: COLUNA(560), width: '100%', alignSelf: 'center' },
   botaoApagado: { opacity: 0.5 },
   botaoTexto: { color: '#fff', fontSize: fonts.medium, fontFamily: fontFamily.bold },
 });

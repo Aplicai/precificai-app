@@ -77,7 +77,7 @@ export default function ItemPreviewModal({
             </TouchableOpacity>
           </View>
 
-          {preci && preci.texto ? <PreciDica texto={preci.texto} reacao={preci.reacao || 'dica'} style={{ marginBottom: spacing.xs }} /> : null}
+          {preci && preci.texto ? <PreciDica naJanela texto={preci.texto} reacao={preci.reacao || 'dica'} style={{ marginBottom: spacing.xs }} /> : null}
 
           {/* Fields */}
           <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ paddingVertical: spacing.xs }}>

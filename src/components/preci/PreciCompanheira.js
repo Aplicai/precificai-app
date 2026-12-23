@@ -17,6 +17,7 @@ import { View, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PreciSvg, { PreciRosto, PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
+import usePreciVisivel, { ESCONDIDA } from './usePreciVisivel';
 import { falaDaEntrada } from '../../data/preciFalas';
 import {
   formaDaCompanheira, lugarDaCompanheira, poseDaEntrada, deuPulinho, lerMinimizada, salvarMinimizada,
@@ -66,6 +67,8 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   const minimizada = useMinimizada();
   // Uma variação de fala por visita à Entrada.
   const semente = useMemo(() => Math.floor(Math.random() * 1000), []);
+  // Uma Precí por vez (./palco.js): com diálogo de Precí aberto, ela some.
+  const aparece = usePreciVisivel('pagina');
 
   // Pulinho: o preço de quando o passo anterior abriu × o de agora (a
   // resposta do passo anterior mexe no preço enquanto a pessoa digita).
@@ -89,6 +92,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   if (pulou && pose === 'falando') pose = 'pulando';
 
   if (aoLado) {
+    if (!aparece) return null;
     const sobra = (width - larguraColuna) / 2;
     const left = Math.max(12, sobra - LARGURA_LATERAL - 24);
     return (
@@ -113,7 +117,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
     // Teclado aberto: só o rosto, sem toque (reabrir com o teclado cobriria o campo).
     const podeAbrir = minimizada && !tecladoAberto;
     return (
-      <View style={[s.base, s.baseRostinho, margemBaixo ? { paddingBottom: 4 + margemBaixo } : null]}>
+      <View style={[s.base, s.baseRostinho, margemBaixo ? { paddingBottom: 4 + margemBaixo } : null, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
         <View style={s.coluna}>
           <Rostinho tamanho={tecladoAberto ? 28 : 34} onPress={podeAbrir ? () => definirMinimizada(false) : null} />
         </View>
@@ -122,7 +126,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   }
 
   return (
-    <View style={[s.base, margemBaixo ? { paddingBottom: 6 + margemBaixo } : null]}>
+    <View style={[s.base, margemBaixo ? { paddingBottom: 6 + margemBaixo } : null, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
       <View style={[s.coluna, s.baseLinha]}>
         <PreciSegura>
           <PreciSvg tamanho={60} pose={pose} gatilho={passo} style={s.espelho} />

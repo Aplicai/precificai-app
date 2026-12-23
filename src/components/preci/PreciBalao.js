@@ -6,6 +6,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from '../Icon';
 import { colors, fontFamily } from '../../utils/theme';
+import { verboDoAparelho } from '../../utils/verboToque';
 
 export const BALAO = { fundo: '#FBF3DE', borda: '#EBDDB4' };
 
@@ -22,8 +23,12 @@ export const BALAO = { fundo: '#FBF3DE', borda: '#EBDDB4' };
  * @param {() => void} [props.onFechar] mostra o X (fecha o aviso)
  * @param {boolean} [props.grande] computador (≥ 1024): texto 15 px e um pouco mais de respiro
  */
-export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimizar, onFechar, anunciar = false, compacto = false, grande = false, titulo, tom = 'normal', style }) {
-  if (!texto) return null;
+export default function PreciBalao({ texto: textoOriginal, rabo = 'esquerda', botao, onMinimizar, onFechar, anunciar = false, compacto = false, grande = false, titulo: tituloOriginal, tom = 'normal', style }) {
+  if (!textoOriginal) return null;
+  // No computador a Precí diz "clique", no celular "toque" (tour desktop v6).
+  const texto = verboDoAparelho(textoOriginal);
+  const titulo = tituloOriginal ? verboDoAparelho(tituloOriginal) : tituloOriginal;
+  const rotuloBotao = botao ? verboDoAparelho(botao.texto) : null;
   const alerta = tom === 'alerta';
   const borda = alerta ? colors.error : BALAO.borda;
   return (
@@ -63,8 +68,8 @@ export default function PreciBalao({ texto, rabo = 'esquerda', botao, onMinimiza
         ) : null}
       </View>
       {botao ? (
-        <Pressable onPress={botao.onPress} hitSlop={8} style={({ pressed }) => [s.botao, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={botao.texto}>
-          <Text style={[s.botaoTexto, grande && s.botaoTextoGrande]}>{botao.texto}</Text>
+        <Pressable onPress={botao.onPress} hitSlop={8} style={({ pressed }) => [s.botao, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={rotuloBotao}>
+          <Text style={[s.botaoTexto, grande && s.botaoTextoGrande]}>{rotuloBotao}</Text>
         </Pressable>
       ) : null}
     </View>

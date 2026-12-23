@@ -55,6 +55,15 @@ export function showToast(message, icon, durationMs, opcoes) {
   });
 }
 
+/**
+ * Tour v6 (021): toast de erro saía verde (cor de sucesso). O tipo vem do
+ * ícone que as telas já passam: alerta/x = erro (fundo vermelho no InfoToast).
+ */
+const ICONES_DE_ERRO = new Set(['alert-circle', 'alert-triangle', 'alert-octagon', 'x-circle']);
+export function ehToastDeErro(icon) {
+  return typeof icon === 'string' && ICONES_DE_ERRO.has(icon);
+}
+
 export function subscribeToast(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);

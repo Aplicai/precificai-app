@@ -69,7 +69,7 @@ export default function AvisoMargemHost({ navigation }) {
       <Pressable style={s.fundo} onPress={fechar} accessibilityLabel="Fechar">
         <Pressable style={s.caixa} onPress={() => {}}>
           {/* Tour v5: sem jargão ("Margem em risco") e com a Precí preocupada. */}
-          <PreciReacao reacao="preocupa" tamanho={80} style={{ alignSelf: 'center', marginBottom: 6 }} />
+          <PreciReacao naJanela reacao="preocupa" tamanho={80} style={{ alignSelf: 'center', marginBottom: 6 }} />
           <Text style={s.titulo} accessibilityRole="header">Lucro apertado</Text>
           <Text style={s.texto}>{tituloAvisoMargem(itens.length)}</Text>
           <ScrollView style={s.lista} contentContainerStyle={{ gap: 6 }}>

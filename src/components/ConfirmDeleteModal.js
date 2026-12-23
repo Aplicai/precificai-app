@@ -29,14 +29,15 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
     <Modal visible={shouldShow} transparent animationType="fade" onRequestClose={onCancel}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onCancel}>
         <TouchableOpacity activeOpacity={1} style={[styles.content, isMobile && styles.contentMobile, { padding: cardPadding }]} onPress={() => {}}>
-          {reacao ? <PreciReacao reacao={reacaoDe(reacao)} tamanho={88} style={styles.preci} /> : null}
+          {/* naJanela: a Precí da tela atrás some enquanto o diálogo está aberto (uma por vez). */}
+          {reacao ? <PreciReacao naJanela reacao={reacaoDe(reacao)} tamanho={88} style={styles.preci} /> : null}
           <Text style={styles.title}>{shown.titulo || 'Excluir?'}</Text>
           {shown.mensagem ? (
             <Text style={styles.message}>{shown.mensagem}</Text>
           ) : shown.nome ? (
             <Text style={styles.message}>
               Deseja realmente excluir{'\n'}
-              <Text style={styles.nome}>"{shown.nome}"</Text>?
+              <Text style={styles.nome}>“{shown.nome}”</Text>?
             </Text>
           ) : (
             <Text style={styles.message}>Deseja realmente excluir?</Text>

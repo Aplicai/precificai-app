@@ -37,6 +37,18 @@ export function temPrejuizoBCG(p) {
   return !Number.isFinite(m) || m <= 0;
 }
 
+// Tour v6 (076/078): a coluna "Sobra" da tabela (web) mostrava a margem BRUTA
+// (preço − ingredientes/embalagem: Brigadeiro "3%") enquanto a folha "O que
+// fazer", o Painel e os Produtos falam do lucro de cada venda depois de contas,
+// taxas e perdas (−54%). A tabela passa a mostrar o MESMO lucro por venda (%).
+// Sem `margemVenda` (config ainda não lida), cai na margem bruta.
+export function lucroPercExibidoBCG(p) {
+  const mv = p ? p.margemVenda : null;
+  if (mv != null && Number.isFinite(Number(mv))) return Number(mv) * 100;
+  const m = Number(p && p.margemPerc);
+  return Number.isFinite(m) ? m : 0;
+}
+
 // Recebe a lista de produtos/combos já com custo, margem e quantidade vendida no
 // mês de referência. Devolve a MESMA lista com `classificacao` preenchida.
 export function classificarMatrizBCG(items) {

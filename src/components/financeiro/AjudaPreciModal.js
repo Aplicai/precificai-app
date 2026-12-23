@@ -34,7 +34,7 @@ export default function AjudaPreciModal({ ajuda, onFechar }) {
               <Icon name="x" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
-          {ajuda ? <PreciDica layout="cima" reacao={ajuda.reacao || 'ensina'} texto={ajuda.fala} tamanho={88} /> : null}
+          {ajuda ? <PreciDica naJanela layout="cima" reacao={ajuda.reacao || 'ensina'} texto={ajuda.fala} tamanho={88} /> : null}
           {temDetalhes && !detalhes ? (
             <TouchableOpacity
               onPress={() => setDetalhes(true)}

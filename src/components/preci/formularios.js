@@ -53,10 +53,17 @@ export function falaFormCombo({ editando = false, faltas = [] } = {}) {
   return { texto: 'Junte os produtos do kit e coloque o preço que eu mostro se ainda dá lucro.', reacao: 'presente' };
 }
 
-/** Produto (176, 313). */
-export function falaFormProduto({ editando = false, faltas = [], comIA = false } = {}) {
+/**
+ * Produto (176, 313). prejuizo = o preço digitado não paga o custo e as contas
+ * (lucro < 0 com preço > 0). Tour desktop v6 (053): abrir um produto no
+ * prejuízo tem que avisar, não dar dica genérica. Só aqui a reação é 'fraco'.
+ */
+export function falaFormProduto({ editando = false, faltas = [], comIA = false, prejuizo = false } = {}) {
   const a = aviso(faltas, 'que sem isso eu não consigo fazer a conta do preço.');
   if (a) return a;
+  if (prejuizo) {
+    return { titulo: 'Opa, prejuízo!', tom: 'alerta', texto: 'Do jeito que está, cada venda desse produto tira dinheiro do seu bolso, vamos subir o preço', reacao: 'prejuizo' };
+  }
   if (editando) return { texto: 'Mudou a receita ou o preço, eu refaço a conta do lucro na hora.', reacao: 'calcula' };
   if (comIA) return { texto: 'Não sabe a receita de cabeça, toque em Montar com a nossa IA que eu faço uma base para você.', reacao: 'calcula' };
   return { texto: 'Coloque o nome e o que vai na receita que eu calculo o preço certo para você.', reacao: 'calcula' };

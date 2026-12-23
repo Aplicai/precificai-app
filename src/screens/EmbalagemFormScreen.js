@@ -350,8 +350,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     const errs = validateForm(form);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
-      try { showToast('Preencha os campos em vermelho antes de salvar', 'alert-circle', 3500); } catch (_) {}
       // Tour v5 (215): o aviso é a Precí no topo do formulário (sem Alert).
+      // Tour v6 (021): sem toast repetindo o que a Precí e o campo já dizem.
       return;
     }
     // Sessão 28.36: valida unidade_medida (mesmo padrão do MateriaPrimaForm).
@@ -1016,7 +1016,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta embalagem ou continuar editando?
@@ -1054,7 +1054,9 @@ const styles = StyleSheet.create({
     fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular,
     marginTop: -spacing.xs, marginBottom: spacing.sm,
   },
-  resultadoUnico: { flex: 0, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, marginTop: spacing.xs },
+  // Tour v6 (035): no web `flex: 0` vira `flex: 0 1 0%` (base zero) e a faixa
+  // "Sai a R$ 0,80 cada" encolhia a 0 (só a moldura vazia aparecia).
+  resultadoUnico: { flex: 0, flexBasis: 'auto', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, marginTop: spacing.xs },
   maisOpcoesHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 44, marginTop: spacing.md,

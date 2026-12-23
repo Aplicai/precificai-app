@@ -25,25 +25,23 @@ export function quantidadeDoPreco(item) {
 }
 
 /**
- * Rodada 5 (D12): "1000 g" / "1 kg" vira "kg"; "1000 ml" / "1 L" vira "litro".
- * Outras quantidades seguem com o número ("395 g").
+ * Rótulo do preço: "Quanto pagou pelo pacote de 1 kg", "… de 395 g",
+ * "Preço do pacote com 100 unidades", "Preço da unidade".
+ *
+ * Tour desktop v6 (022, 025, 027): "Valor pago por kg" (com 1000 g ou 1 kg)
+ * parecia pedir o preço do kg, enquanto a ajuda do "?" manda pôr o valor do
+ * pacote. Agora o rótulo diz o que digitar, igual à ajuda; a quantidade segue
+ * a do "Comprei" (2000 g vira 2 kg). Embalagem com 1 unidade (082): "Preço da
+ * unidade", não "pacote com 1 unidade".
  */
-function quantidadeRedonda(item) {
-  const qtd = item.aba === 'embalagens' ? safeNum(item.quantidade) : safeNum(item.quantidade_bruta);
-  const u = String(item.unidade_medida || '').trim().toLowerCase();
-  if ((u === 'g' && qtd === 1000) || (u === 'kg' && qtd === 1)) return 'kg';
-  if ((u === 'ml' && qtd === 1000) || ((u === 'l' || u === 'litro' || u === 'litros') && qtd === 1)) return 'litro';
-  return null;
-}
-
-/** Rótulo do preço: "Valor pago por kg", "Valor pago por 395 g", "Preço do pacote com 100 unidades". */
 export function rotuloDoPreco(item) {
   const aba = item?.aba;
-  const redonda = aba === 'insumos' && item ? quantidadeRedonda(item) : null;
-  if (redonda) return `Valor pago por ${redonda}`;
   const qtd = quantidadeDoPreco(item);
-  if (aba === 'insumos') return qtd ? `Valor pago por ${qtd}` : 'Valor pago';
-  if (aba === 'embalagens') return qtd ? `Preço do pacote com ${qtd}` : 'Preço da embalagem';
+  if (aba === 'insumos') return qtd ? `Quanto pagou pelo pacote de ${qtd}` : 'Quanto pagou pelo pacote';
+  if (aba === 'embalagens') {
+    if (safeNum(item?.quantidade) === 1) return 'Preço da unidade';
+    return qtd ? `Preço do pacote com ${qtd}` : 'Preço da embalagem';
+  }
   return 'Preço de venda';
 }
 

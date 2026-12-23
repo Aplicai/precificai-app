@@ -16,6 +16,7 @@ import Icon from '../Icon';
 import PreciSvg, { PreciSegura } from '../preci/PreciSvg';
 import PreciReacao from '../preci/PreciReacao';
 import { fontFamily } from '../../utils/theme';
+import { verboDoAparelho } from '../../utils/verboToque';
 
 /**
  * Tour v5 (316 "não entendi as etapas"): o cartão diz onde a pessoa está
@@ -33,7 +34,7 @@ export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, o
       {comemora ? <Text style={[s.comemora, { color: cores.link }]} accessibilityLiveRegion="polite">{comemora}</Text> : null}
       {posicao ? <Text style={[s.posicao, { color: cores.textoSecundario }]}>{posicao}</Text> : null}
       <Text style={[s.titulo, { color: cores.texto }]} accessibilityRole="header">{parada.titulo}</Text>
-      {texto ? <Text style={[s.fala, { color: cores.texto }]} accessibilityLabel={`Precí: ${texto}`}>{texto}</Text> : null}
+      {texto ? <Text style={[s.fala, { color: cores.texto }]} accessibilityLabel={`Precí: ${verboDoAparelho(texto)}`}>{verboDoAparelho(texto)}</Text> : null}
       <Pressable
         onPress={onAcao}
         style={({ pressed }) => [s.botao, { backgroundColor: cores.botao }, pressed && { opacity: 0.85 }]}
@@ -63,7 +64,7 @@ export function TrilhaEmDia({ fala, reacao = 'feliz', cores, pendente, onPendent
       {semPreci ? null : <PreciReacao reacao={reacao} tamanho={72} fundoEscuro={!!cores.escuro} espelhar />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.emDiaRotulo, { color: cores.textoSecundario }]}>Dica da Precí</Text>
-        <Text style={[s.emDiaFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala}`}>{fala}</Text>
+        <Text style={[s.emDiaFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${verboDoAparelho(fala)}`}>{verboDoAparelho(fala)}</Text>
         <View style={s.emDiaLinks}>
           {pendente && onPendente ? (
             <Pressable onPress={onPendente} hitSlop={8} accessibilityRole="button" accessibilityLabel={pendente.botao}>
@@ -96,7 +97,7 @@ export function TrilhaFechamento({ fechamento, fala, cores, gatilho, onItem, sem
           <Text style={[s.fechConta, { color: cores.textoSecundario }]}>{`${fechamento.feitos} de ${fechamento.total} feitos`}</Text>
         </View>
       </View>
-      {fala ? <Text style={[s.fechFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${fala}`}>{fala}</Text> : null}
+      {fala ? <Text style={[s.fechFala, { color: cores.texto }]} accessibilityLabel={`Precí: ${verboDoAparelho(fala)}`}>{verboDoAparelho(fala)}</Text> : null}
       <View style={s.lista}>
         {fechamento.itens.map((it, i) => (
           <Pressable

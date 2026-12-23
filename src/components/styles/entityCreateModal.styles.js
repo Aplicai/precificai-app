@@ -410,6 +410,11 @@ export const entityCreateModalStyles = StyleSheet.create({
     borderColor: colors.border,
     height: 32,
   },
+  // Tour desktop v6 (#032/#046/#047/#053): no navegador o <input> tem largura
+  // própria (~20 caracteres) e a quantidade ocupava metade da linha, cortando
+  // nome e custo. No computador a quantidade fica fixa e o nome leva o resto.
+  stepperInputDesktop: { width: 72, minWidth: 72, flexGrow: 0, flexShrink: 0, fontSize: 14 },
+  itemNomeDesktop: { fontSize: 14 },
   // Sessão 28.9 — Badge da unidade, separada do stepper para legibilidade
   unidadeBadge: {
     paddingHorizontal: 4,

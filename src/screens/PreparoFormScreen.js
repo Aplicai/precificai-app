@@ -730,7 +730,7 @@ export default function PreparoFormScreen({ route, navigation }) {
     const errs = validateForm(form);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
-      try { showToast('Preencha os campos em vermelho antes de salvar', 'alert-circle', 3500); } catch (_) {}
+      // Tour v6 (021): sem toast repetindo o aviso da Precí e do campo.
       // Tour v5 (127): o aviso agora é a Precí no topo do formulário (sem Alert).
       return;
     }
@@ -1062,7 +1062,7 @@ export default function PreparoFormScreen({ route, navigation }) {
           {ingredientes.length === 0 && subpreparos.length === 0 && (
             <View style={styles.ingEmpty}>
               <Text style={styles.ingEmptyText}>
-                Selecione ingredientes {preparosCatalogo.length > 0 ? 'ou receitas base ' : ''}acima para montar a receita base.
+                Busque os ingredientes {preparosCatalogo.length > 0 ? 'ou receitas base ' : ''}para montar a receita base.
               </Text>
             </View>
           )}
@@ -1515,7 +1515,7 @@ export default function PreparoFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir esta receita base ou continuar editando?
@@ -1678,7 +1678,9 @@ const styles = StyleSheet.create({
   collapsibleText: { flex: 1, fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text },
   collapsibleDica: { fontSize: 12, fontFamily: fontFamily.regular, fontWeight: '400', color: colors.textSecondary },
   dica: { fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular, marginBottom: spacing.sm },
-  resultadoUnico: { flex: 0, alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.sm },
+  // Tour v6 (035, mesma causa da embalagem): no web `flex: 0` = base zero e a
+  // faixa do resultado encolhia a 0; flexBasis 'auto' mede o conteúdo.
+  resultadoUnico: { flex: 0, flexBasis: 'auto', alignItems: 'flex-start', paddingHorizontal: spacing.sm + 2, marginTop: spacing.sm },
   resultadoDetalhe: { fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
   infoAdicionalBody: { paddingTop: spacing.xs },
   conservInput: {

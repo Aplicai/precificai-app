@@ -13,10 +13,13 @@ import { colors, spacing, fonts, fontFamily, layout } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import ResumoLegal from '../components/ResumoLegal';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { RESUMO_TERMOS, VERSAO_TERMOS, abrirTermosCompletos } from '../config/textosLegais';
 
 export default function TermosScreen() {
   const navigation = useNavigation();
+  // Tour desktop v6 (#099/#100): no computador a barra verde já mostra o título.
+  const { isDesktop } = useResponsiveLayout();
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <BackToSettings navigation={navigation} />
@@ -25,7 +28,7 @@ export default function TermosScreen() {
           <Icon name="file-text" size={16} color={colors.primary} duotone={false} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} accessibilityRole="header">Termos de uso</Text>
+          {!isDesktop && <Text style={styles.title} accessibilityRole="header">Termos de uso</Text>}
           <Text style={styles.subtitle}>{VERSAO_TERMOS}</Text>
         </View>
       </View>

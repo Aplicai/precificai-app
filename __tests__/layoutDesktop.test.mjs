@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  tamanhoPreci, PRECI_DESKTOP, ehRaizDaSidebar, mostrarVoltar, LARGURA_DESKTOP,
+  tamanhoPreci, PRECI_DESKTOP, ehRaizDaSidebar, mostrarVoltar, LARGURA_DESKTOP, larguraColunaTelaCheia,
 } from '../src/utils/layoutDesktop.js';
 
 test('tamanhoPreci: celular mantém o tamanho de sempre', () => {
@@ -49,4 +49,15 @@ test('LARGURA_DESKTOP: um padrão por tipo de tela', () => {
   assert.ok(LARGURA_DESKTOP.formulario === 760);
   assert.ok(LARGURA_DESKTOP.coluna > LARGURA_DESKTOP.formulario);
   assert.ok(LARGURA_DESKTOP.lista > LARGURA_DESKTOP.coluna);
+});
+
+test('larguraColunaTelaCheia: celular e app nativo mantêm a coluna de sempre', () => {
+  assert.equal(larguraColunaTelaCheia(520, { web: false, largura: 1400 }), 520);
+  assert.equal(larguraColunaTelaCheia(520, { web: true, largura: 800 }), 520);
+  assert.equal(larguraColunaTelaCheia(560), 560);
+});
+
+test('larguraColunaTelaCheia: no computador vai à largura de formulário', () => {
+  assert.equal(larguraColunaTelaCheia(520, { web: true, largura: 1024 }), LARGURA_DESKTOP.formulario);
+  assert.equal(larguraColunaTelaCheia(900, { web: true, largura: 1366 }), 900);
 });

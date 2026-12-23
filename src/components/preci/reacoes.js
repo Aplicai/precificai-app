@@ -13,6 +13,35 @@ export const SO_ROSTO = new Set(['pisca', 'amor', 'uau', 'desconfia', 'preocupa'
   'feliz', 'rindo', 'tonta', 'timida', 'sapeca', 'emocionada', 'aliviada', 'assustada', 'brava',
   'curiosa', 'entediada', 'cansada', 'beijo', 'nao', 'estilosa']);
 
+/**
+ * Tour desktop v6 (070, 076, 078, 101): a plaquinha (feliz "R$ 1,49", fraco
+ * "OPA, PREJUÍZO!", pensa "R$?") e o balãozinho do `falando` só se leem com a
+ * Precí bem grande; o objeto na mão das outras some abaixo de ~72 px. Nesses
+ * tamanhos ela troca pela reação de rosto mais parecida (mesmo sentimento).
+ */
+export const TAMANHO_PLACA_LEGIVEL = 112;
+export const TAMANHO_OBJETO_LEGIVEL = 72;
+export const COM_PLACA = new Set(['feliz', 'fraco', 'pensa', 'falando']);
+/** Sem nada na mão: funcionam em qualquer tamanho. */
+const SEM_OBJETO = new Set([...SO_ROSTO, 'festa', 'ops', 'acena', 'comadre', 'estudiosa', 'aponta']);
+/** Rosto mais parecido de cada reação com objeto (o resto vira `pisca`). */
+export const ROSTO_PARECIDO = {
+  feliz: 'estilosa', fraco: 'triste', pensa: 'curiosa', falando: 'pisca',
+  trofeu: 'uau', lucro: 'uau', certo: 'estilosa', presente: 'uau', medalha: 'uau', meta: 'uau',
+  chegada: 'uau', decola: 'uau', cresce: 'uau', fogo: 'uau', balao: 'uau',
+  favorita: 'amor', obrigada: 'amor', atencao: 'curiosa', lembrete: 'curiosa',
+  espera: 'cansada', sono: 'cansada', anuncia: 'bora',
+};
+
+/** A reação que funciona no tamanho pedido (px). */
+export function reacaoNoTamanho(k, tamanho) {
+  const r = reacaoValida(k);
+  const t = Number(tamanho) || 0;
+  if (COM_PLACA.has(r)) return t >= TAMANHO_PLACA_LEGIVEL ? r : ROSTO_PARECIDO[r];
+  if (t >= TAMANHO_OBJETO_LEGIVEL || SEM_OBJETO.has(r)) return r;
+  return ROSTO_PARECIDO[r] || 'pisca';
+}
+
 export function reacaoValida(k) {
   return REACOES.includes(k) ? k : 'dica';
 }

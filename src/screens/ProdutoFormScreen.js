@@ -1506,8 +1506,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
         <SomenteLeituraFaixa />
         {/* Tour v5: UMA Precí no topo da ficha do produto (explica, ou avisa o que falta). */}
         {(() => {
-          const f = avisoPreci || falaFormProduto({ editando: !!editId, faltas: [errors.nome && 'o nome'] });
-          return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+          // Tour desktop v6 (053): produto no prejuízo avisa ('fraco'), não dá dica genérica.
+          const f = avisoPreci || falaFormProduto({ editando: !!editId, faltas: [errors.nome && 'o nome'], prejuizo: (parseMoney(form.preco_venda) || 0) > 0 && lucroLiquido < 0 });
+          return <PreciDica texto={f.texto} reacao={f.reacao} titulo={f.titulo} tom={f.tom} style={{ marginBottom: spacing.sm }} />;
         })()}
         <View style={isDesktop ? styles.desktopRow : undefined}>
         <View style={isDesktop ? styles.desktopLeftCol : undefined}>
@@ -1539,7 +1540,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
             const emCada = tipoVenda === 'kg' ? 'em cada kg vendido' : tipoVenda === 'litro' ? 'em cada litro vendido' : 'em cada venda';
             const precoDigitado = parseMoney(form.preco_venda) > 0;
             if (!temCustos) {
-              return <Text style={styles.resultadoDica}>Adicione os ingredientes abaixo para ver quanto sobra {emCada}.</Text>;
+              return <Text style={styles.resultadoDica}>Adicione os ingredientes para ver quanto sobra {emCada}.</Text>;
             }
             if (!precoDigitado && !(precoSugerido > 0)) {
               return <Text style={styles.resultadoDica}>Digite o preço de venda para ver quanto sobra {emCada}.</Text>;
@@ -2398,7 +2399,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <InfoTooltip
                   title="Precificação"
                   text="O preço sugerido paga o custo dos ingredientes, as perdas, as contas do mês, as taxas de cada venda e ainda deixa o lucro que você escolheu no Financeiro."
-                  examples={['Altere a margem individual abaixo', 'Preço sugerido se ajusta automaticamente']}
+                  examples={['Mude o lucro só deste produto quando quiser', 'O preço sugerido se ajusta sozinho']}
                 />
               </View>
               <View style={[styles.costsGrid, { flexWrap: 'wrap' }]}>
@@ -2712,7 +2713,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir este produto ou continuar editando?

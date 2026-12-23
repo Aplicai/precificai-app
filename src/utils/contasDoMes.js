@@ -54,7 +54,7 @@ export function montarContasDoMes(despesas) {
 export const OUTROS_CUSTOS_POR_VENDA = [
   { chave: 'servico', rotulo: 'Taxa de serviço', re: /taxa de servico|^servico$|garcom|gorjeta|10 ?%/ },
   { chave: 'comissao', rotulo: 'Comissão de vendedor', re: /comissao|vendedor|revendedor/ },
-  { chave: 'royalties', rotulo: 'Royalties da franquia', re: /royalt|franquia/ },
+  { chave: 'royalties', rotulo: 'Taxa da franquia', re: /royalt|franquia/ },
   { chave: 'antecipacao', rotulo: 'Antecipação do cartão', re: /antecipa/ },
 ];
 

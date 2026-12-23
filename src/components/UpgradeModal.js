@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, Pressable, StyleSheet, Platform, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, Modal, Pressable, StyleSheet, Platform, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { PLAN_LABELS, PLAN_PRICES, PLAN_PRICES_ANNUAL, PLAN_BENEFITS } from '../config/plans';
@@ -108,7 +108,7 @@ function AvisoSemVenda({ visible, onClose, requiredPlan, title, message, highlig
         <Pressable style={styles.card} onPress={() => {}}>
           <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             <View style={styles.topoAmigavel}>
-              <PreciReacao reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
+              <PreciReacao naJanela reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
               <Text style={styles.titleAmigavel}>{title || `Isso faz parte da assinatura`}</Text>
               <PreciBalao texto={message || mensagemRecursoSemVenda(planLabel)} rabo="nenhum" compacto style={styles.balaoPlano} />
             </View>
@@ -246,7 +246,7 @@ function UpgradeModalLoja({ visible, onClose, title, message, ctaLabel }) {
             {/* Rodada 5 (H45): tela de assinatura amigável. Um plano só, o que a
                 pessoa ganha, preço por mês claro, 7 dias grátis, sem vermelho. */}
             <View style={styles.topoAmigavel}>
-              <PreciReacao reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
+              <PreciReacao naJanela reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
               <Text style={styles.titleAmigavel} numberOfLines={2}>{title || 'Precificaí Pro'}</Text>
               {!!fraseDia && <Text style={styles.fraseDia}>{fraseDia}</Text>}
               <PreciBalao texto={message || FALA_PLANO} rabo="nenhum" compacto style={styles.balaoPlano} />
@@ -402,6 +402,9 @@ function UpgradeModalVenda({
   useEffect(() => { if (visible) { setCiclo(defaultCiclo); setErro(''); setAguardando(null); setRecado(''); } }, [visible, defaultCiclo]);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
+  // Tour desktop v6 (#096): no computador a janela do plano tinha largura de celular.
+  const { width: larguraJanela } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && larguraJanela >= 1024;
   // Depois de "Assinar": o pagamento abre em OUTRA aba e o modal não some mais.
   // Antes ele fechava em silêncio — com pop-up bloqueado a pessoa ficava sem
   // nada; e sem o redirecionamento do Asaas ninguém dizia se deu certo.
@@ -456,7 +459,7 @@ function UpgradeModalVenda({
   return (
     <Modal visible={!!visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={styles.card} onPress={() => {}}>
+        <Pressable style={[styles.card, desktop && styles.cardDesktop]} onPress={() => {}}>
           {aguardando ? (
             <View>
               <View style={styles.header}>
@@ -513,7 +516,7 @@ function UpgradeModalVenda({
           <ScrollView style={styles.rolagem} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'stretch' }}>
             {/* Rodada 5 (H45): mesmo topo amigável da versão da loja. */}
             <View style={styles.topoAmigavel}>
-              <PreciReacao reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
+              <PreciReacao naJanela reacao={reacaoDe('plano')} tamanho={80} style={styles.preciPlano} />
               <Text style={styles.titleAmigavel}>{title || 'Continue com tudo liberado'}</Text>
               <PreciBalao texto={message || FALA_PLANO} rabo="nenhum" compacto style={styles.balaoPlano} />
             </View>
@@ -686,6 +689,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.md,
   },
+  cardDesktop: { maxWidth: 540, padding: 28 },
   card: {
     width: '100%',
     maxWidth: 400,

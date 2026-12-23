@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { ehToastDeErro } from '../utils/toastBus';
+import { verboDoAparelho } from '../utils/verboToque';
 
 /**
  * InfoToast — toast flutuante de feedback positivo (P2-F).
@@ -64,9 +66,9 @@ export default function InfoToast({
       pointerEvents="none"
       style={[styles.wrap, topo && Platform.OS !== 'web' ? { bottom: undefined, top: (insets?.top || 0) + 64 } : null, alto && !topo && Platform.OS !== 'web' ? { bottom: (insets?.bottom || 0) + 200 } : null, { opacity, transform: [{ translateY: topo ? Animated.multiply(translateY, -1) : translateY }] }]}
     >
-      <View style={styles.toast}>
+      <View style={[styles.toast, ehToastDeErro(icon) && styles.toastErro]}>
         <Icon name={icon} size={16} color="#fff" style={{ marginRight: spacing.sm }} />
-        <Text style={styles.message} numberOfLines={3}>{message}</Text>
+        <Text style={styles.message} numberOfLines={3}>{verboDoAparelho(message)}</Text>
       </View>
     </Animated.View>
   );
@@ -97,6 +99,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
   },
+  // Tour v6 (021): erro não pode ter a cor do sucesso.
+  toastErro: { backgroundColor: colors.error || '#B91C1C' },
   message: {
     flex: 1,
     color: '#fff',

@@ -537,6 +537,19 @@ export function categoriaVariavel(descricao) {
   return c ? c[0] : null;
 }
 
+/**
+ * Rótulo da fatia "por venda" do resumo do Financeiro. Tour v6 (061/068): no
+ * MEI o imposto é só o DAS (contas do mês; montarFinanceiro não grava imposto
+ * em %), e "Imposto e taxas da venda R$ 3" parecia imposto contado duas vezes.
+ * Sem imposto em % (> 0), a fatia é só maquininha/Pix e o rótulo diz isso.
+ */
+export function rotuloTaxasDaVenda(despesasVariaveis) {
+  const linhas = (despesasVariaveis || []).filter((d) => Number(d?.percentual) > 0);
+  if (linhas.length === 0) return 'Imposto e taxas da venda';
+  const temImposto = linhas.some((d) => categoriaVariavel(d.descricao) === 'impostoPerc');
+  return temImposto ? 'Imposto e taxas da venda' : 'Taxas da maquininha e Pix';
+}
+
 /** Linhas por categoria (todas, na ordem do banco) + o resto. */
 function classificar(linhas, categoria) {
   const grupos = {};

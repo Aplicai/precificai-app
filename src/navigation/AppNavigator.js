@@ -13,6 +13,7 @@ import { showToast } from '../utils/toastBus';
 import { syncPlanFromServer } from '../hooks/usePlan';
 import useListDensity from '../hooks/useListDensity';
 import WebLayout from '../components/web/WebLayout';
+import CascaDesktopRaiz from '../components/web/CascaDesktopRaiz';
 import FinanceiroPendenteBanner from '../components/FinanceiroPendenteBanner';
 import AcessoAviso from '../components/AcessoAviso';
 import { ComemoracaoProdutoHost } from '../components/ComemoracaoProduto';
@@ -71,6 +72,29 @@ function lazyScreen(factory, { semCabecalho = false, transparente = false } = {}
   };
 }
 
+// Tour desktop v6 (#008/#009/#011/#040–#043): telas cheias da pilha raiz abertas
+// DE DENTRO do app (MainTabs embaixo na pilha) ganham, no computador, a sidebar
+// e a barra verde (CascaDesktopRaiz). A decisão é tomada uma vez, ao montar:
+// a 1ª Entrada da conta nova (rota inicial, sem MainTabs) continua em tela cheia
+// e não remonta quando o fluxo empurra MainTabs por cima.
+function comCascaDesktop(Comp, tituloDe) {
+  return function ComCascaDesktop(props) {
+    const [comCasca] = useState(() => {
+      if (!isDesktopWebNow()) return false;
+      try {
+        const st = props.navigation?.getState?.();
+        return !!st?.routes?.some((r) => r.name === 'MainTabs');
+      } catch (_) { return false; }
+    });
+    if (!comCasca) return <Comp {...props} />;
+    return (
+      <CascaDesktopRaiz navigation={props.navigation} titulo={tituloDe(props.route)}>
+        <Comp {...props} />
+      </CascaDesktopRaiz>
+    );
+  };
+}
+
 function ScreenFallback({ barraEscura = false }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
@@ -84,11 +108,14 @@ const RelatoriosHubScreen = lazyScreen(() => import('../screens/RelatoriosHubScr
 const RegisterScreen = lazyScreen(() => import('../screens/RegisterScreen'));
 const ComoFuncionaScreen = lazyScreen(() => import('../screens/ComoFuncionaScreen'), { semCabecalho: true });
 const PrecoRapidoScreen = lazyScreen(() => import('../screens/PrecoRapidoScreen'), { semCabecalho: true });
-const TabelaPrecosScreen = lazyScreen(() => import('../screens/TabelaPrecosScreen'), { semCabecalho: true });
+const TabelaPrecosScreen = comCascaDesktop(lazyScreen(() => import('../screens/TabelaPrecosScreen'), { semCabecalho: true }), () => 'Tabela de preços');
 const PrimeiroPrecoScreen = lazyScreen(() => import('../screens/PrimeiroPrecoScreen'), { semCabecalho: true });
-const MontarReceitaScreen = lazyScreen(() => import('../screens/MontarReceitaScreen'), { semCabecalho: true });
-const EntradaScreen = lazyScreen(() => import('../screens/onboarding/EntradaScreen'), { semCabecalho: true });
-const ImportarNotaScreen = lazyScreen(() => import('../screens/ImportarNotaScreen'), { semCabecalho: true });
+const MontarReceitaScreen = comCascaDesktop(lazyScreen(() => import('../screens/MontarReceitaScreen'), { semCabecalho: true }), () => 'Montar a receita');
+const EntradaScreen = comCascaDesktop(
+  lazyScreen(() => import('../screens/onboarding/EntradaScreen'), { semCabecalho: true }),
+  (route) => (route?.params?.modo === 'proximo' ? 'Novo produto' : 'Seu primeiro preço'),
+);
+const ImportarNotaScreen = comCascaDesktop(lazyScreen(() => import('../screens/ImportarNotaScreen'), { semCabecalho: true }), () => 'Importar nota');
 const SimuladorScreen = lazyScreen(() => import('../screens/SimuladorScreen'));
 const SimuladorLoteScreen = lazyScreen(() => import('../screens/SimuladorLoteScreen'));
 const FluxoCaixaDREScreen = lazyScreen(() => import('../screens/FluxoCaixaDREScreen'));

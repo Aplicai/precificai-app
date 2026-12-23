@@ -36,7 +36,7 @@ export default function CategoryPickerModal({
             <Text style={styles.title}>{title}</Text>
           </View>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          {dica ? <PreciDica texto={dica} reacao="lista" style={styles.preci} /> : null}
+          {dica ? <PreciDica naJanela texto={dica} reacao="lista" style={styles.preci} /> : null}
 
           <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: spacing.sm }}>
             {allowNone && (

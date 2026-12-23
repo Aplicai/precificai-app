@@ -21,12 +21,8 @@ import Loader from '../components/Loader';
 import { openPrintableHTML } from '../utils/openPrintableHTML';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
+import { corDaCategoria } from '../utils/corCategoria';
 
-const CATEGORY_COLORS = [
-  '#004d47', '#265bb0', '#e3b842', '#e3704d', '#6a4fb0',
-  '#2d9a8c', '#c4532d', '#8b6cc1', '#d4a843', '#3d7ab5',
-  '#5c8a4f', '#b84c65',
-];
 
 function normalizeStr(str) {
   return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -642,7 +638,7 @@ export default function ExportPDFScreen({ navigation }) {
             return Object.entries(groups).map(([catName, items], ci) => (
               <View key={catName}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, marginTop: ci > 0 ? 10 : 0 }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[ci % CATEGORY_COLORS.length] }} />
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: corDaCategoria(catName) }} />
                   <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text }}>{catName}</Text>
                   <Text style={{ fontSize: 12, color: colors.textSecondary }}>({items.length})</Text>
                 </View>
@@ -1679,22 +1675,25 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   // Desktop grid styles
+  // Tour desktop v6 (#089): numa coluna de formulário (760) as linhas ficavam
+  // em meia largura com o resto vazio; agora uma por linha, com nome e caixa
+  // de marcar maiores.
   gridContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-start' },
   gridCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.sm, paddingVertical: 8,
-    width: '49%', minWidth: 0, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm + 2, paddingVertical: 10,
+    width: '100%', minWidth: 0, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   gridCardActive: {
     borderColor: colors.primary + '60',
     backgroundColor: colors.primary + '06',
   },
-  gridCardName: { fontSize: 12, fontFamily: fontFamily.medium, fontWeight: '500', color: colors.text, flex: 1, marginRight: 8, marginLeft: 8 },
+  gridCardName: { fontSize: 14, fontFamily: fontFamily.medium, fontWeight: '500', color: colors.text, flex: 1, marginRight: 8, marginLeft: 10 },
   gridCardPrice: { fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, flexShrink: 0 },
   checkboxSm: {
-    width: 18, height: 18, borderRadius: 4,
-    borderWidth: 2, borderColor: colors.border,
+    width: 20, height: 20, borderRadius: 4,
+    borderWidth: 2, borderColor: colors.textSecondary + '99',
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.inputBg,
   },

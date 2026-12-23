@@ -61,3 +61,21 @@ export function isMargemBaixa(margem, meta) {
   const c = classificarMargem(margem, meta);
   return c === 'medio' || c === 'abaixo';
 }
+
+/**
+ * Status do Painel para os produtos abaixo da meta. Tour v6 (001): dizia
+ * "1 produto com lucro baixo" para um produto com lucro NEGATIVO, enquanto a
+ * lista logo abaixo dizia prejuízo. Prejuízo = margem < 0 (a mesma régua da
+ * lista de pendências da Home).
+ * @param {{ margem:number }[]} produtos
+ */
+export function textoStatusMargemBaixa(produtos) {
+  const lista = produtos || [];
+  const neg = lista.filter((p) => num(p && p.margem) < 0).length;
+  const baixo = lista.length - neg;
+  const plural = (n) => (n === 1 ? 'produto' : 'produtos');
+  if (neg > 0 && baixo > 0) return `${neg} ${plural(neg)} com prejuízo e ${baixo} com lucro baixo`;
+  if (neg > 0) return `${neg} ${plural(neg)} com prejuízo`;
+  if (baixo > 0) return `${baixo} ${plural(baixo)} com lucro baixo`;
+  return '';
+}

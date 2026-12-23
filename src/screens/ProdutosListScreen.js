@@ -60,17 +60,7 @@ import { dicaDaTela, faixaVisivel } from '../components/preci/faixa';
 import { toFracoAgora, toFracoJaMostrado, marcarToFracoMostrado, produtoNoPrejuizo } from '../components/preci/regras';
 import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { CHAVE_CACHE_PRODUTOS, TEXTO_PRODUTOS_OFFLINE, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
-
-// Cores para categorias
-const CATEGORY_COLORS = [
-  colors.primary, colors.accent, colors.coral, colors.purple,
-  colors.yellow, colors.success, colors.info, colors.red,
-  colors.primaryLight, colors.accentLight, colors.coralLight, colors.purpleLight,
-];
-
-function getCategoryColor(index) {
-  return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
-}
+import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 
 const YELLOW = '#E6A800';
 
@@ -430,8 +420,9 @@ export default function ProdutosListScreen({ navigation, route }) {
 
     // Monta mapa de cores fixo por ID
     const colorMap = {};
-    cats.forEach((c, i) => { colorMap[c.id] = getCategoryColor(i); });
-    colorMap['null'] = colors.disabled;
+    // Uma fonte de cor por categoria (utils/corCategoria): a mesma em todas as telas.
+    cats.forEach((c) => { colorMap[c.id] = corDaCategoria(c.nome); });
+    colorMap['null'] = COR_SEM_CATEGORIA;
     setCatColorMap(colorMap);
 
     // Build lookup maps for O(1) access
@@ -624,7 +615,10 @@ export default function ProdutosListScreen({ navigation, route }) {
       }
       if (totalRefs > 0) {
         const partes = [`${totalRefs} referência${totalRefs === 1 ? '' : 's'} ${totalRefs === 1 ? 'será afetada' : 'serão afetadas'} ao excluir esses produtos.`];
-        if (comVendas > 0) partes.push(`${comVendas} produto${comVendas === 1 ? '' : 's'} possui${comVendas === 1 ? '' : 'em'} vendas registradas — relatórios históricos perderão referência ao nome.`);
+        // Tour v6 (052): mesma frase da exclusão de um produto, sem travessão.
+        if (comVendas > 0) partes.push(comVendas === 1
+          ? '1 produto tem vendas anotadas e sai do ranking e dos relatórios dos meses em que vendeu.'
+          : `${comVendas} produtos têm vendas anotadas e saem do ranking e dos relatórios dos meses em que venderam.`);
         mensagemExtra = partes.join('\n\n');
       }
     } catch (e) {
@@ -1128,7 +1122,7 @@ export default function ProdutosListScreen({ navigation, route }) {
     >
       {[{ id: null, nome: 'Todos' }, ...categorias].map((item, index) => {
         const isActive = filtroCategoria === item.id;
-        const chipColor = item.id === null ? colors.primary : getCategoryColor(index - 1);
+        const chipColor = item.id === null ? colors.primary : corDaCategoria(item.nome);
         return (
           <TouchableOpacity
             key={String(item.id)}
@@ -1577,7 +1571,7 @@ export default function ProdutosListScreen({ navigation, route }) {
             onPress: favoritarEmMassa,
           },
           { icon: 'trending-up', label: 'Reajustar', onPress: () => { if (exigirEscrita()) setShowPriceModal(true); } },
-          ...(isCsvExportSupported() ? [{ icon: 'download', label: 'CSV', onPress: exportarCSVEmMassa }] : []),
+          ...(isCsvExportSupported() ? [{ icon: 'download', label: 'Planilha (Excel)', onPress: exportarCSVEmMassa }] : []),
         ]}
       />
 
@@ -1694,7 +1688,7 @@ export default function ProdutosListScreen({ navigation, route }) {
               <Text style={styles.modalTitle}>Nova categoria</Text>
             </View>
             {/* Tour v5 (151): a Precí explica para que serve. */}
-            <PreciDica texto="Categoria deixa o cardápio arrumadinho, tipo bolos, doces e salgados." reacao="lista" style={{ marginBottom: spacing.sm }} />
+            <PreciDica naJanela texto="Categoria deixa o cardápio arrumadinho, tipo bolos, doces e salgados." reacao="lista" style={{ marginBottom: spacing.sm }} />
 
             <Text style={styles.modalLabel}>Nome da categoria</Text>
             <TextInput
@@ -2054,10 +2048,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
     // UX audit 09/09: largura mínima — em telas ~1250px o card caía a ~210px e
-    // o nome sumia. flexGrow preenche a linha; 3 ou 4 por linha conforme couber.
-    width: '23.5%',
+    // o nome sumia. 3 ou 4 por linha conforme couber.
+    // Tour desktop v6 (#026/#029/#036): com flexGrow o card sozinho na linha
+    // (ou o último) esticava até 2 colunas. Agora cada card tem a largura de
+    // uma coluna (1/4 menos o espaço entre eles) e não cresce.
+    width: Platform.OS === 'web' ? 'calc(25% - 4.5px)' : '23.5%',
     minWidth: 220,
-    flexGrow: 1,
+    flexGrow: 0,
     maxWidth: 420,
     flexDirection: 'column',
     alignItems: 'stretch',

@@ -30,7 +30,8 @@ test('completo: imposto → não fecha → crítico → atenção → saudável'
   assert.equal(c.reacao, 'preocupa');
   assert.match(c.texto, /70%/);
   const a = falaFinanceiro({ status: completo, faixa: 'atencao', percCustos: 0.464 });
-  assert.equal(a.reacao, 'atencao');
+  // Tour desktop v6 (058): neutra, sem a placa de aviso.
+  assert.equal(a.reacao, 'financeiro');
   assert.match(a.texto, /46%/);
   const s = falaFinanceiro({ status: completo, faixa: 'saudavel', percCustos: 0.3 });
   assert.equal(s.tipo, 'saudavel');
@@ -52,7 +53,7 @@ test('voz: até 96 caracteres, sem travessão, sem jargão, sem duas frases curt
 });
 
 test('reações usadas existem', () => {
-  for (const k of ['lembrete', 'preocupa', 'atencao', 'certo', 'ensina', 'contas']) {
+  for (const k of ['lembrete', 'preocupa', 'financeiro', 'certo', 'ensina', 'contas']) {
     assert.ok(REACOES.includes(reacaoDe(k)), k);
   }
 });

@@ -130,13 +130,15 @@ export async function contarDependencias(db, tipo, id) {
  */
 export function formatarMensagemDeps(deps, { acao = 'excluir', entidade = 'item', artigo = 'este' } = {}) {
   const Artigo = artigo.charAt(0).toUpperCase() + artigo.slice(1);
-  const pron = artigo === 'esta' ? 'la' : 'lo';
   if (!deps || deps.total === 0) {
     return `${acao === 'excluir' ? 'Excluir' : 'Alterar'} ${artigo} ${entidade}? Esta ação não pode ser desfeita.`;
   }
   const linhas = deps.porTabela.map(d => `• ${d.n} ${d.label}`).join('\n');
   if (deps.temBloqueio) {
-    return `${Artigo} ${entidade} possui vendas registradas:\n${linhas}\n\nExclusão definitiva não é permitida — você pode arquivá-${pron} (soft-delete) para preservar o histórico de relatórios.`;
+    // Tour v6 (052): dizia "Exclusão definitiva não é permitida, você pode
+    // arquivá-lo (soft-delete)" ao lado do botão "Excluir", que exclui de
+    // verdade (não existe "arquivar" no app). Agora diz o que acontece.
+    return `${Artigo} ${entidade} tem vendas anotadas:\n${linhas}\n\nSe excluir, ${artigo === 'esta' ? 'ela' : 'ele'} sai do ranking e dos relatórios dos meses em que vendeu.`;
   }
   return `${Artigo} ${entidade} está em uso em:\n${linhas}\n\n${acao === 'excluir' ? 'Excluir' : 'Alterar'} vai impactar esses itens. Deseja continuar?`;
 }

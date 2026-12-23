@@ -12,7 +12,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, buildPricingConfig, parseDecimalBROrZero } from '../utils/calculations';
-import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR, rotuloA11yRanking } from '../utils/bcgClassify';
+import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR, rotuloA11yRanking, lucroPercExibidoBCG } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
 import { custosDosCombos } from '../utils/combosCusto';
@@ -28,6 +28,7 @@ import { contagem } from '../utils/plural';
 import { isDbErrorResult } from '../database/supabaseDb';
 import { calcLucroVendaConfig } from '../utils/breakeven';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { corDaCategoria } from '../utils/corCategoria';
 
 // Classification config (audit P1-07): nomes afetivos em vez de jargão BCG.
 // Chaves mantidas em português gastronômico para compatibilidade com dados
@@ -470,7 +471,7 @@ export default function MatrizBCGScreen({ navigation }) {
     filtered.sort((a, b) => {
       let cmp = 0;
       if (sortBy === 'nome') cmp = (a.nome || '').localeCompare(b.nome || '');
-      else if (sortBy === 'margem') cmp = a.margemPerc - b.margemPerc;
+      else if (sortBy === 'margem') cmp = lucroPercExibidoBCG(a) - lucroPercExibidoBCG(b);
       else if (sortBy === 'vendas') cmp = a.qtdVendida - b.qtdVendida;
       else if (sortBy === 'classificacao') cmp = (classOrder[classeExibidaBCG(a)] ?? 6) - (classOrder[classeExibidaBCG(b)] ?? 6);
       return sortDir === 'desc' ? -cmp : cmp;
@@ -494,7 +495,6 @@ export default function MatrizBCGScreen({ navigation }) {
 
   const vendasProducts = useMemo(() => produtos.filter(p => p.precoVenda > 0), [produtos]);
 
-  const CATEGORY_DOT_COLORS = ['#004d47', '#E67E22', '#8E44AD', '#2980B9', '#27AE60', '#C0392B', '#F39C12', '#1ABC9C'];
 
   const vendasByCategory = useMemo(() => {
     const prods = produtos.filter(p => p.precoVenda > 0);
@@ -519,7 +519,7 @@ export default function MatrizBCGScreen({ navigation }) {
 
     return sortedKeys.map((catName, idx) => ({
       catName,
-      color: CATEGORY_DOT_COLORS[idx % CATEGORY_DOT_COLORS.length],
+      color: corDaCategoria(catName),
       products: groups[catName],
     }));
   }, [produtos, categorias]);
@@ -803,8 +803,9 @@ export default function MatrizBCGScreen({ navigation }) {
                   {renderSortIcon('nome')}
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.tableHeaderCell, { flex: 1, justifyContent: 'center' }]} onPress={() => handleSort('margem')} activeOpacity={0.7}>
-                  {/* Tour v5: sem jargão; % que sobra depois dos ingredientes e da embalagem. */}
-                  <Text style={styles.tableHeaderText}>Sobra</Text>
+                  {/* Tour v6 (076): lucro de cada venda (depois de contas, taxas e perdas),
+                      o mesmo % do resto do app; antes era a sobra bruta. */}
+                  <Text style={styles.tableHeaderText}>Lucro</Text>
                   {renderSortIcon('margem')}
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.tableHeaderCell, { flex: 1, justifyContent: 'center' }]} onPress={() => handleSort('vendas')} activeOpacity={0.7}>
@@ -864,7 +865,10 @@ export default function MatrizBCGScreen({ navigation }) {
             ) : (
               sortedProducts.map((p, idx) => {
                 const cfg = cfgDe(p);
-                const marginColor = getMarginColor(p.margemPerc, medianaMargem);
+                // Tour v6 (076): o % é o lucro de cada venda (o mesmo do Painel e
+                // da folha "O que fazer"); prejuízo sempre vermelho.
+                const lucroPerc = lucroPercExibidoBCG(p);
+                const marginColor = (p.prejuizo || lucroPerc <= 0) ? colors.error : getMarginColor(p.margemPerc, medianaMargem);
                 return (
                   <TouchableOpacity
                     key={p.id}
@@ -889,7 +893,7 @@ export default function MatrizBCGScreen({ navigation }) {
                       <View style={[styles.tableCell, { flex: 1, alignItems: 'center' }]}>
                         <View style={[styles.marginBadge, { backgroundColor: marginColor + '18' }]}>
                           <Text style={[styles.marginText, { color: marginColor }]}>
-                            {p.margemPerc.toFixed(0)}%
+                            {`${lucroPerc < 0 ? '−' : ''}${Math.abs(lucroPerc).toFixed(0)}%`}
                           </Text>
                         </View>
                       </View>

@@ -230,10 +230,12 @@ function SidebarButton({ onPress, style, children, tooltip, label, selected }) {
   return <View style={style}>{children}</View>;
 }
 
-export default function Sidebar({ navigation, collapsed, onToggleCollapse, initialTab }) {
+export default function Sidebar({ navigation, collapsed, onToggleCollapse, initialTab, tabStateExterno }) {
   const navState = useNavigationState(s => s);
   // Ver WebHeader: estado aninhado ausente no 1º frame → aba inicial como fallback.
-  const rawTabState = navState?.routes?.[navState.index]?.state;
+  // `tabStateExterno`: tela da pilha raiz (CascaDesktopRaiz) marca o item da
+  // aba de onde a pessoa veio.
+  const rawTabState = tabStateExterno || navState?.routes?.[navState.index]?.state;
   const tabState = rawTabState || (initialTab ? { index: 0, routes: [{ name: initialTab }] } : undefined);
   const activeKey = getActiveKey(tabState);
   // Sessão 28.8 — Header da Sidebar deve ter MESMA altura do WebHeader.container

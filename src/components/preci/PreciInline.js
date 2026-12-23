@@ -7,11 +7,14 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import PreciSvg, { PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
+import usePreciVisivel, { ESCONDIDA } from './usePreciVisivel';
 
 export default function PreciInline({ texto, pose = 'parada', gatilho, tamanho = 56, animar = true, botao, compacto = false, fundoEscuro = false, style }) {
+  // Da página: some (guardando o lugar) com diálogo de Precí por cima.
+  const aparece = usePreciVisivel('pagina');
   if (!texto) return null;
   return (
-    <View style={[s.linha, style]}>
+    <View style={[s.linha, style, !aparece && ESCONDIDA]} pointerEvents={aparece ? 'auto' : 'none'}>
       <PreciSegura>
         {/* Espelhada: olha para o balão. */}
         <PreciSvg tamanho={tamanho} pose={pose} gatilho={gatilho} animar={animar} fundoEscuro={fundoEscuro} style={s.espelho} />

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { AuthTela, LinkAbaixo, authStyles } from '../components/AuthLayout';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
@@ -166,13 +166,16 @@ export default function LoginScreen({ navigation }) {
     }
   };
   const googleDisabled = googleLoading || loading;
+  // Tour desktop v6 (106): no computador a Precí de 52 px ficava minúscula ao lado do título.
+  const { width: larguraTela } = useWindowDimensions();
+  const tamanhoPreciLogin = larguraTela >= 1024 ? 88 : 52;
 
   return (
     <AuthTela rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.navigate('Register')} />}>
         {/* Tour v5 (#001): quadro mais enxuto e a Precí acenando ao lado do título. */}
         <View style={[authStyles.card, styles.cardEnxuto]}>
           <View style={styles.tituloLinha}>
-            <PreciReacao reacao={reacaoDe('login')} tamanho={52} />
+            <PreciReacao reacao={reacaoDe('login')} tamanho={tamanhoPreciLogin} />
             <Text style={[authStyles.titulo, styles.tituloEnxuto]}>Que bom te ver!</Text>
           </View>
 

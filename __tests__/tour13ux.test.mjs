@@ -21,7 +21,10 @@ test('H02: a mesma parte do preço tem um nome só', () => {
   const arquivos = ['src/utils/onboardingV2.js', 'src/screens/RelatorioSimplesScreen.js', 'src/screens/ProdutoFormScreen.js', 'src/screens/FinanceiroConfigScreen.js', 'src/screens/ExportPDFScreen.js'];
   for (const f of arquivos) {
     const s = readFileSync(f, 'utf8');
-    assert.ok(s.includes('Imposto e taxas da venda'), f);
+    // Tour v6 (061): o resumo do Financeiro usa rotuloTaxasDaVenda (onboardingV2),
+    // que dá esse mesmo nome e, sem imposto em % (MEI: imposto é o DAS), diz
+    // "Taxas da maquininha e Pix" para não parecer imposto contado duas vezes.
+    assert.ok(s.includes('Imposto e taxas da venda') || s.includes('rotuloTaxasDaVenda('), f);
     assert.ok(!s.includes("'Taxas de cada venda'") && !s.includes("'Impostos e taxas'"), f);
   }
 });

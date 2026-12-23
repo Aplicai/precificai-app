@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, Pressable } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, Pressable, Platform, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
@@ -17,7 +17,33 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
  */
 export default function SortMenu({ value, options = [], onChange, label = 'Ordenar', compact = false }) {
   const [open, setOpen] = useState(false);
+  // Tour desktop v6 (#019/#039): no computador o menu abre ancorado embaixo do
+  // botão (dropdown), não como janela no meio da tela. No celular, igual.
+  const { width: larguraJanela, height: alturaJanela } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && larguraJanela >= 1024;
+  const botaoRef = useRef(null);
+  const [ancora, setAncora] = useState(null);
   const current = options.find((o) => o.key === value);
+
+  const abrir = () => {
+    if (!desktop || !botaoRef.current?.measureInWindow) { setAncora(null); setOpen(true); return; }
+    try {
+      botaoRef.current.measureInWindow((x, y, w, h) => {
+        setAncora(Number.isFinite(x) && Number.isFinite(y) ? { x, y, w, h } : null);
+        setOpen(true);
+      });
+    } catch (_) { setAncora(null); setOpen(true); }
+  };
+
+  // Posição do dropdown: alinhado à direita do botão se não couber à esquerda.
+  const LARG_MENU = 260;
+  const posMenu = desktop && ancora ? (() => {
+    const esquerda = ancora.x + LARG_MENU > larguraJanela - 8
+      ? Math.max(8, ancora.x + ancora.w - LARG_MENU)
+      : ancora.x;
+    const topo = ancora.y + ancora.h + 4;
+    return { position: 'absolute', left: esquerda, top: topo, width: LARG_MENU, maxHeight: Math.max(200, alturaJanela - topo - 16) };
+  })() : null;
 
   const handleSelect = (key) => {
     onChange?.(key);
@@ -27,8 +53,9 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
   return (
     <>
       <TouchableOpacity
+        ref={botaoRef}
         style={[styles.btn, compact && styles.btnCompact]}
-        onPress={() => setOpen(true)}
+        onPress={abrir}
         activeOpacity={0.7}
       >
         <Icon name="bar-chart-2" size={13} color={colors.textPrimary} style={{ transform: [{ rotate: '90deg' }] }} />
@@ -41,8 +68,8 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
       </TouchableOpacity>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.overlay} onPress={() => setOpen(false)}>
-          <Pressable style={styles.menu} onPress={() => {}}>
+        <Pressable style={[styles.overlay, posMenu && styles.overlayAncorado]} onPress={() => setOpen(false)}>
+          <Pressable style={[styles.menu, posMenu]} onPress={() => {}}>
             <Text style={styles.menuTitle}>Ordenar por</Text>
             {options.map((opt) => {
               const isActive = opt.key === value;
@@ -107,6 +134,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: spacing.lg,
   },
+  overlayAncorado: { backgroundColor: 'transparent', padding: 0 },
   menu: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,

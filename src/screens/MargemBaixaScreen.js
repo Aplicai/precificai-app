@@ -2,12 +2,14 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, RefreshControl, Platform, Modal, ScrollView } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import Icon from '../components/Icon';
+import Skeleton from '../components/Skeleton';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, calcPrecoParaMargem, arredondarPrecoSugerido } from '../utils/breakeven';
 import { getFinanceiroStatus } from '../utils/financeiroStatus';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
+import { verboDoAparelho } from '../utils/verboToque';
 
 // Preço para atingir a meta de margem: a MESMA conta do preço sugerido,
 // com as perdas (margem_seguranca):
@@ -213,6 +215,16 @@ export default function MargemBaixaScreen({ navigation }) {
     );
   };
 
+  // Tour v6 (006): antes da 1ª leitura `produtos` é [] e a tela dizia
+  // "0 produtos abaixo da meta / Nenhum produto em risco" por ~2s (falso vazio).
+  if (loading && !loadError) {
+    return (
+      <View style={[styles.container, { padding: spacing.md }]} accessibilityLabel="Carregando produtos com lucro baixo">
+        <Skeleton.List count={4} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {loadError && (
@@ -232,7 +244,7 @@ export default function MargemBaixaScreen({ navigation }) {
           <Text style={styles.summaryTitle}>
             {produtos.length} produto{produtos.length !== 1 ? 's' : ''} abaixo da meta de {formatMargem(margemMeta)}
           </Text>
-          <Text style={styles.summaryDesc}>Toque em cada produto para ajustar preço ou custos</Text>
+          <Text style={styles.summaryDesc}>{verboDoAparelho('Toque em cada produto para ajustar preço ou custos')}</Text>
         </View>
       </View>
 

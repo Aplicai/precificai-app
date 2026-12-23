@@ -14,10 +14,13 @@ import { colors, spacing, fonts, fontFamily, layout } from '../utils/theme';
 import { useNavigation } from '@react-navigation/native';
 import BackToSettings from '../components/BackToSettings';
 import ResumoLegal from '../components/ResumoLegal';
+import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { RESUMO_PRIVACIDADE, VERSAO_POLITICA, abrirPoliticaCompleta } from '../config/textosLegais';
 
 export default function PrivacidadeScreen() {
   const navigation = useNavigation();
+  // Tour desktop v6 (#099/#100): no computador a barra verde já mostra o título.
+  const { isDesktop } = useResponsiveLayout();
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <BackToSettings navigation={navigation} />
@@ -26,7 +29,7 @@ export default function PrivacidadeScreen() {
           <Icon name="shield" size={16} color={colors.accent} duotone={false} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} accessibilityRole="header">Política de privacidade</Text>
+          {!isDesktop && <Text style={styles.title} accessibilityRole="header">Política de privacidade</Text>}
           <Text style={styles.subtitle}>{VERSAO_POLITICA}</Text>
         </View>
       </View>

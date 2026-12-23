@@ -125,10 +125,10 @@ export async function lerVendas(arquivo, deps = {}) {
 
 /** Mensagem curta para cada erro (mesma linguagem do cardápio e da nota). */
 export function mensagemErroVendas(error, motivo) {
-  if (error === 'xls') return 'Esse Excel é do formato antigo (.xls). Salve como .xlsx ou .csv e tente de novo.';
+  if (error === 'xls') return 'Essa planilha está num formato antigo do Excel. Abra, salve de novo como “Pasta de Trabalho do Excel” e tente outra vez.';
   if (error === 'colunas') return 'Não achei as colunas de produto e quantidade nessa planilha. Confira se tem uma coluna com o nome do produto e outra com a quantidade vendida.';
   if (error === 'vazio') return 'Não encontrei vendas nesse arquivo. Confira se é o relatório do mês certo.';
-  if (error === 'arquivo') return 'Não consegui abrir esse arquivo. Mande uma planilha (.csv ou .xlsx), um PDF ou uma foto de até 4 MB.';
+  if (error === 'arquivo') return 'Não consegui abrir esse arquivo. Mande uma planilha do Excel, um PDF ou uma foto de até 4 MB.';
   if (error === 'limite') return 'Você já usou todas as leituras com IA de hoje. Amanhã libera de novo, ou digite as quantidades.';
   if (error === 'unauthorized') return motivo === 'confirmar_email'
     ? 'Confirme seu e-mail para usar a leitura com IA.'

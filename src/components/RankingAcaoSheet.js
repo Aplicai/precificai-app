@@ -43,7 +43,7 @@ export default function RankingAcaoSheet({ item, cfg, medianaMargem, mesCurto, o
                 </TouchableOpacity>
               </View>
 
-              <PreciDica texto={fala.texto} reacao={fala.reacao} titulo={cfg.acao} style={s.preci} />
+              <PreciDica naJanela texto={fala.texto} reacao={fala.reacao} titulo={cfg.acao} style={s.preci} />
 
               <View style={s.fatos}>
                 {fatos.map((f) => (

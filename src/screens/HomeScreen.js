@@ -19,7 +19,7 @@ import { montarStatusFinanceiro, publicarStatusFinanceiro, assinarStatusFinancei
 import { liberarAvisoInstalar } from '../utils/avisoInstalar';
 import { askConsent } from '../utils/marketing';
 import { mostrarInicioSimples, CHAVE_PAINEL_ESCOLHIDO } from '../utils/escadaPrecos';
-import { resolverMargemMeta, isMargemBaixa, classificarMargem } from '../utils/margemMeta';
+import { resolverMargemMeta, isMargemBaixa, classificarMargem, textoStatusMargemBaixa } from '../utils/margemMeta';
 import { avaliarIndicadores, indicadorEmAlerta, cmvPesaNoLucro, CMV_META_PADRAO } from '../utils/painelSaude';
 import { sincronizarCustosPreparos } from '../services/cascadeRecalc';
 import { getSetupStatus, soFaltamEtapasOpcionais } from '../utils/setupStatus';
@@ -850,7 +850,8 @@ export default function HomeScreen({ navigation, route }) {
     statusKey = 'margem_baixa';
     StatusIcon = () => <Icon name="alert-triangle" size={20} color="#fff" />;
     statusColor = colors.coral;
-    statusText = `${d.produtosMargBaixa.length} produto${d.produtosMargBaixa.length > 1 ? 's' : ''} com lucro baixo`;
+    // Tour v6 (001): produto com lucro negativo é prejuízo, não "lucro baixo".
+    statusText = textoStatusMargemBaixa(d.produtosMargBaixa);
     statusBg = colors.coral;
     // Navigate to dedicated MargemBaixa screen within HomeStack
     statusOnPress = () => navToMargemBaixa();

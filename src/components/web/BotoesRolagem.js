@@ -15,13 +15,33 @@
  * `props(extra)` junta os onLayout/onContentSizeChange/onScroll que a lista já
  * tinha. No celular devolve `extra` intacto (nada muda fora do web).
  */
-import React, { useCallback, useRef, useState } from 'react';
-import { View, Pressable, StyleSheet, Platform } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Pressable, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import Icon from '../Icon';
 import { colors } from '../../utils/theme';
 import { estadoRolagem, proximoOffset } from '../../utils/rolagemWeb';
 
 const NO_WEB = Platform.OS === 'web';
+
+// Tour desktop v6 (#071/#072/#076/#080): no computador as setas cobriam o "+"
+// do Delivery, os campos de preço, a coluna "O que fazer" e a contagem do
+// Repensar. Agora elas ficam menores e numa CALHA reservada à direita: a área
+// rolável ganha um recuo à direita (só enquanto a lista transborda), e o
+// conteúdo nunca passa por baixo delas. No celular nada muda.
+const DESKTOP_MIN = 1024;
+const BOTAO_DESKTOP = 34;
+const MARGEM_DESKTOP = 10;
+export const CALHA_DESKTOP = BOTAO_DESKTOP + MARGEM_DESKTOP + 8;
+
+function noScrollavel(lista) {
+  if (!lista) return null;
+  try {
+    if (typeof lista.getScrollableNode === 'function') return lista.getScrollableNode();
+    const resp = lista.getScrollResponder?.();
+    if (resp && typeof resp.getScrollableNode === 'function') return resp.getScrollableNode();
+  } catch (_) { /* sem nó */ }
+  return null;
+}
 const PARADO = { transborda: false, podeSubir: false, podeDescer: false, maximo: 0 };
 
 function igual(a, b) {
@@ -33,6 +53,19 @@ export function useRolagemWeb(refExterno) {
   const ref = refExterno || refInterno;
   const medidas = useRef({ altura: 0, conteudo: 0, offset: 0 });
   const [estado, setEstado] = useState(PARADO);
+  const { width } = useWindowDimensions();
+  const desktop = NO_WEB && width >= DESKTOP_MIN;
+
+  // Calha das setas no computador (ver CALHA_DESKTOP).
+  useEffect(() => {
+    if (!NO_WEB) return undefined;
+    const no = noScrollavel(ref.current);
+    if (!no || !no.style) return undefined;
+    const comCalha = desktop && estado.transborda;
+    no.style.paddingRight = comCalha ? `${CALHA_DESKTOP}px` : '';
+    no.style.boxSizing = comCalha ? 'border-box' : '';
+    return () => { try { no.style.paddingRight = ''; } catch (_) { /* desmontou */ } };
+  }, [ref, desktop, estado.transborda]);
 
   const atualizar = useCallback(() => {
     const novo = estadoRolagem(medidas.current);
@@ -84,22 +117,24 @@ export function useRolagemWeb(refExterno) {
  * @param {object} [props.style]
  */
 export default function BotoesRolagem({ rolagem, baixo = 24, style }) {
+  const { width } = useWindowDimensions();
   if (Platform.OS !== 'web' || !rolagem?.estado?.transborda) return null;
+  const desktop = width >= DESKTOP_MIN;
   const { podeSubir, podeDescer } = rolagem.estado;
   return (
-    <View style={[s.caixa, { bottom: baixo }, style]} pointerEvents="box-none">
-      <Botao icone="chevron-up" rotulo="Rolar a lista para cima" ativo={podeSubir} onPress={() => rolagem.rolar('subir')} />
-      <Botao icone="chevron-down" rotulo="Rolar a lista para baixo" ativo={podeDescer} onPress={() => rolagem.rolar('descer')} />
+    <View style={[s.caixa, desktop && s.caixaDesktop, { bottom: baixo }, style]} pointerEvents="box-none">
+      <Botao desktop={desktop} icone="chevron-up" rotulo="Rolar a lista para cima" ativo={podeSubir} onPress={() => rolagem.rolar('subir')} />
+      <Botao desktop={desktop} icone="chevron-down" rotulo="Rolar a lista para baixo" ativo={podeDescer} onPress={() => rolagem.rolar('descer')} />
     </View>
   );
 }
 
-function Botao({ icone, rotulo, ativo, onPress }) {
+function Botao({ icone, rotulo, ativo, onPress, desktop = false }) {
   return (
     <Pressable
       onPress={ativo ? onPress : undefined}
       disabled={!ativo}
-      style={({ pressed, hovered }) => [s.botao, hovered && ativo && s.botaoHover, pressed && { opacity: 0.8 }, !ativo && s.botaoParado]}
+      style={({ pressed, hovered }) => [s.botao, desktop && s.botaoDesktop, hovered && ativo && s.botaoHover, pressed && { opacity: 0.8 }, !ativo && s.botaoParado]}
       accessibilityRole="button"
       accessibilityLabel={rotulo}
       accessibilityState={{ disabled: !ativo }}
@@ -111,6 +146,8 @@ function Botao({ icone, rotulo, ativo, onPress }) {
 
 const s = StyleSheet.create({
   caixa: { position: 'absolute', right: 16, gap: 8, zIndex: 20 },
+  caixaDesktop: { right: MARGEM_DESKTOP, gap: 6 },
+  botaoDesktop: { width: BOTAO_DESKTOP, height: BOTAO_DESKTOP, borderRadius: BOTAO_DESKTOP / 2 },
   botao: {
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: colors.surface,

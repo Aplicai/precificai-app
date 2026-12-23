@@ -22,12 +22,8 @@ import { recuoFlutuante } from '../utils/recuoFlutuante';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
+import { corDaCategoria } from '../utils/corCategoria';
 
-const CATEGORY_COLORS = [
-  '#004d47', '#265bb0', '#e3b842', '#e3704d', '#6a4fb0',
-  '#2d9a8c', '#c4532d', '#8b6cc1', '#d4a843', '#3d7ab5',
-  '#5c8a4f', '#b84c65',
-];
 
 // Tour 11 (H20b): valor em reais arredondado ao centavo (sem 1,005 → 1,00).
 function centavos(v) {
@@ -622,7 +618,7 @@ export default function ListaComprasScreen({ navigation }) {
                 return Object.entries(groups).map(([catName, items], ci) => (
                   <View key={catName}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: isCompact ? 4 : 6, marginTop: ci > 0 ? (isCompact ? 8 : 12) : 0 }}>
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[ci % CATEGORY_COLORS.length] }} />
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: corDaCategoria(catName) }} />
                       <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text }}>{catName}</Text>
                       <Text style={{ fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary }}>({items.length})</Text>
                     </View>
@@ -917,12 +913,15 @@ const styles = StyleSheet.create({
   totalValue: { fontSize: 18, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.primary },
 
   // Desktop grid styles
+  // Tour desktop v6 (#086/#087/#089): a produção planejada vira uma coluna só
+  // na largura do cartão (antes, meia largura com o resto vazio), com nome e
+  // botões maiores. A lista gerada continua em 2 colunas.
   gridContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-start' },
   gridCardProduto: {
     backgroundColor: colors.surface, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.sm, paddingVertical: 8,
-    width: '49%', minWidth: 0, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm + 2, paddingVertical: 8,
+    width: '100%', minWidth: 0, flexGrow: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   gridCardItem: {
     backgroundColor: colors.surface, borderRadius: borderRadius.sm,
@@ -930,18 +929,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm, paddingVertical: 8,
     width: '49%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  gridCardName: { fontSize: 12, fontFamily: fontFamily.medium, fontWeight: '500', color: colors.text, flex: 1, marginRight: 8 },
+  gridCardName: { fontSize: 14, fontFamily: fontFamily.medium, fontWeight: '500', color: colors.text, flex: 1, marginRight: 8 },
   gridCardPrice: { fontSize: 13, fontFamily: fontFamily.bold, fontWeight: '700', color: colors.primary, flexShrink: 0 },
   qtyBtnSm: {
-    width: 26, height: 26, borderRadius: 13,
+    width: 32, height: 32, borderRadius: 16,
     backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   qtyInputSm: {
-    width: 38, height: 32, borderWidth: 1, borderColor: colors.border,
+    width: 48, height: 32, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center',
     borderRadius: borderRadius.sm, textAlign: 'center',
-    fontSize: 11, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
+    fontSize: 14, fontFamily: fontFamily.semiBold, backgroundColor: '#fff',
   },
   categoryDot: { width: 8, height: 8, borderRadius: 4 },
 

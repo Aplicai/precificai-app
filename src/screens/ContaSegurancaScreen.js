@@ -724,7 +724,7 @@ export default function ContaSegurancaScreen({ navigation }) {
         <TecladoNoModal>
         <View style={styles.modalOverlay}>
           <View style={styles.deleteModalContent}>
-            <PreciReacao reacao={reacaoDe('excluirConta')} tamanho={72} style={{ alignSelf: 'center', marginBottom: 8 }} />
+            <PreciReacao naJanela reacao={reacaoDe('excluirConta')} tamanho={72} style={{ alignSelf: 'center', marginBottom: 8 }} />
             <Text style={styles.deleteModalTitle}>Confirmar exclusão</Text>
             <Text style={styles.deleteModalDesc}>
               Conforme a LGPD (Lei 13.709/2018), seus dados serão retidos por <Text style={{ fontWeight: '700' }}>30 dias</Text> após a exclusão para fins de auditoria e cumprimento de obrigações legais. Após esse período, todos os dados serão eliminados definitivamente.

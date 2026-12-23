@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { getDatabase } from '../database/database';
 import { firstOrThrow } from '../database/dbResult';
+import { notifyDataChanged } from '../utils/dataSync';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import { useAuth } from '../contexts/AuthContext';
 import { guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
@@ -424,6 +425,8 @@ function PerfilNormal({ navigation, route }) {
       const { error } = await supabase.auth.updateUser({ data: mudou });
       if (error) throw error;
       setSaveStatus('saved');
+      // Tour v6 (094): o avatar do topo (web) usa a letra do nome do negócio.
+      try { notifyDataChanged('perfil'); } catch (_) {}
       setTimeout(() => setSaveStatus(null), 1500);
     } catch (e) {
       console.error('[Perfil.salvarPessoa]', e);
@@ -479,6 +482,8 @@ function PerfilNormal({ navigation, route }) {
         );
       }
       setSaveStatus('saved');
+      // Tour v6 (094): o avatar do topo (web) usa a letra do nome do negócio.
+      try { notifyDataChanged('perfil'); } catch (_) {}
       setTimeout(() => setSaveStatus(null), 1500);
     } catch (e) {
       // Audit P0: autoSave silencioso fazia o usuário perder dados sem perceber.

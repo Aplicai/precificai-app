@@ -8,6 +8,7 @@ import { reacaoDe } from './preci/reacoes';
 import { reacaoDoVazio } from './preci/vazio';
 import { fala } from '../data/preciFalas';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact as ct } from '../utils/theme';
+import { verboDoAparelho } from '../utils/verboToque';
 
 /**
  * EmptyState — placeholder amigável para listas vazias.
@@ -43,7 +44,7 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
       <View style={styles.compactContainer}>
         <Icon name={icon} size={22} color={colors.primaryLight} style={{ marginBottom: 6 }} />
         <Text style={styles.compactTitle}>{title || 'Nenhum item'}</Text>
-        {description && <Text style={styles.compactDescription}>{description}</Text>}
+        {description && <Text style={styles.compactDescription}>{verboDoAparelho(description)}</Text>}
       </View>
     );
   }
@@ -61,7 +62,7 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
       <Text style={styles.title}>{titulo || 'Nenhum item'}</Text>
       {falaPreci ? (
         <PreciBalao texto={falaPreci} rabo="nenhum" style={styles.balao} />
-      ) : description ? <Text style={styles.description}>{description}</Text> : null}
+      ) : description ? <Text style={styles.description}>{verboDoAparelho(description)}</Text> : null}
       {ctaLabel && onPress && (
         <TouchableOpacity style={styles.cta} activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={ctaLabel}>
           {ctaIcon ? <Icon name={ctaIcon} size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} /> : null}

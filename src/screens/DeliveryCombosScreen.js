@@ -1392,7 +1392,7 @@ export default function DeliveryCombosScreen() {
                   ? [!novoCombo.nome.trim() && 'o nome', novoCombo.itens.length === 0 && 'pelo menos um produto']
                   : (editando && !novoCombo.nome.trim() ? ['o nome'] : []);
                 const f = falaFormCombo({ editando, faltas });
-                return <PreciDica texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
+                return <PreciDica naJanela texto={f.texto} reacao={f.reacao} style={{ marginBottom: spacing.sm }} />;
               })()}
               <InputField
                 label="Nome do combo"
@@ -1501,7 +1501,7 @@ export default function DeliveryCombosScreen() {
                   compact
                   icon="package"
                   title="Combo vazio"
-                  description="Adicione produtos abaixo para montar este combo."
+                  description="Busque e adicione os produtos para montar este combo."
                 />
               )}
               {novoCombo.itens.map((item, index) => {
@@ -2004,7 +2004,7 @@ export default function DeliveryCombosScreen() {
         <View style={styles.incompleteOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               O nome do combo é obrigatório. Deseja continuar editando ou excluir este combo?

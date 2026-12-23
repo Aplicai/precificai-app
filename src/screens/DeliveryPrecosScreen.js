@@ -27,6 +27,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { mensagemErroSalvar } from '../utils/planGate';
 import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { verboDoAparelho } from '../utils/verboToque';
 
 // Numeric helpers (defesa contra NaN/Infinity em precificação)
 // Só para PREÇOS (R$): "1.200" é mil e duzentos.
@@ -648,9 +649,9 @@ export default function DeliveryPrecosScreen() {
           >
             <Icon name="alert-octagon" size={12} color={colors.error} style={{ marginRight: 4 }} />
             <Text style={styles.inviavelBannerText}>
-              {inviavel
+              {verboDoAparelho(inviavel
                 ? 'Taxa cobre/excede o preço — toque para ver dicas'
-                : `Prejuízo de ${formatCurrency(Math.abs(lucro))} — toque para ver dicas`}
+                : `Prejuízo de ${formatCurrency(Math.abs(lucro))} — toque para ver dicas`)}
             </Text>
             <Icon name="chevron-right" size={12} color={colors.error} style={{ marginLeft: 4 }} />
           </TouchableOpacity>

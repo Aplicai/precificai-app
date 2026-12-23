@@ -50,7 +50,9 @@ export function falaFinanceiro({ status, faltaImposto = false, inviavel = false,
     return { texto: `Seus custos do mês levam ${p}% do que você vende, e sobra pouco para ingredientes e lucro.`, reacao: 'preocupa', tipo: 'critico' };
   }
   if (faixa === 'atencao') {
-    return { texto: `Seus custos do mês são ${p}% do que você vende, então o preço fica bem acima dos ingredientes.`, reacao: 'atencao', tipo: 'atencao' };
+    // Tour desktop v6 (058, 067): reação neutra (a 'atencao' tem placa de aviso) e
+    // a fala diz com clareza que passou da faixa boa, sem assustar.
+    return { texto: `Seus custos do mês são ${p}% do que você vende, um pouco acima dos 45% que eu acho ideal.`, reacao: 'financeiro', tipo: 'atencao' };
   }
   return { texto: `Seus custos do mês são ${p}% do que você vende, tá saudável e o seu preço fecha bem.`, reacao: 'certo', tipo: 'saudavel' };
 }
@@ -62,7 +64,7 @@ export const AJUDA_FINANCEIRO = {
     fala: 'Até 45% do que você vende tá saudável, de 45% a 65% pede atenção e acima disso aperta o preço.',
     detalhes: [
       'Entram as contas do negócio, como aluguel, luz, água, gás, internet, DAS e funcionários, e o seu salário.',
-      'É o mesmo número da barra "de cada R$ 100".',
+      'É o mesmo número da barra “de cada R$ 100”.',
       'Se só as contas, sem o seu salário, passarem de 25% das vendas, também vale revisar.',
     ],
   },

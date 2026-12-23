@@ -44,8 +44,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Image,
-  Pressable, Modal, ActivityIndicator, Animated, Easing, BackHandler, Linking, Keyboard,
+  Pressable, Modal, ActivityIndicator, Animated, Easing, BackHandler, Linking, Keyboard, Dimensions,
 } from 'react-native';
+import { larguraColunaTelaCheia } from '../../utils/layoutDesktop';
 import Icon from '../../components/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions, StackActions, useFocusEffect } from '@react-navigation/native';
@@ -115,6 +116,7 @@ import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edica
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
 import ValorPercentualEditavel from '../../components/ValorPercentualEditavel';
 import { fmtPercEditavel, passoPerc } from '../../utils/percentualEditavel';
+import { verboDoAparelho } from '../../utils/verboToque';
 
 const CHAVE_SEGMENTO = 'entrada_segmento';
 // Receitas base que a pessoa citou no 1º preço (#8), para montar depois na aba Receitas.
@@ -1946,7 +1948,7 @@ export default function EntradaScreen({ navigation, route }) {
             </View>
           ) : null}
           {msg ? <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text> : null}
-          <Text style={s.rotuloPeq}>Ou toque num exemplo</Text>
+          <Text style={s.rotuloPeq}>{verboDoAparelho('Ou toque num exemplo')}</Text>
           <View style={s.chips}>
             {(primeiro ? exemplos.slice(0, 3) : exemplos).map((x) => <ChipToque key={x} texto={x} onPress={() => buscar(x)} />)}
           </View>
@@ -2185,7 +2187,7 @@ export default function EntradaScreen({ navigation, route }) {
         nIngs ? (nIngs === 1 ? 'o ingrediente está em Ingredientes, sem preço por enquanto' : 'os ingredientes estão em Ingredientes, sem preço por enquanto') : null,
       ].filter(Boolean);
       const sub = faltam.length
-        ? `${faltam.length === 1 ? 'Toque no produto' : 'Toque em um produto'} para montar a receita e ver se o preço dá lucro, leva um minuto cada.`
+        ? verboDoAparelho(`${faltam.length === 1 ? 'Toque no produto' : 'Toque em um produto'} para montar a receita e ver se o preço dá lucro, leva um minuto cada.`)
         : onde.length ? `${onde.join(', ').replace(/^./, (x) => x.toUpperCase())}.` : 'Está tudo em Produtos, com o preço que você cobra hoje.';
       return {
         corpo: (
@@ -3917,9 +3919,11 @@ function Entra({ children }) {
   );
 }
 
+// Tour desktop v6: no computador a coluna vai à largura de formulário (760).
+const COLUNA = (base) => larguraColunaTelaCheia(base, { web: Platform.OS === 'web', largura: Dimensions.get('window').width });
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#f4f6f5' },
-  coluna: { width: '100%', maxWidth: 520, alignSelf: 'center' },
+  coluna: { width: '100%', maxWidth: COLUNA(520), alignSelf: 'center' },
   topo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 16, paddingTop: 6, paddingBottom: 10 },
   logoP: { width: 30, height: 40 },
   voltar: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

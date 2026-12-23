@@ -24,6 +24,7 @@
 import React, { useMemo } from 'react';
 import { View, Modal, Platform, StyleSheet } from 'react-native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { NaJanela } from './preci/usePreciVisivel';
 
 export default function ScreenInModal({ visible, screen: Screen, params = {}, onClose }) {
   const { isDesktop } = useResponsiveLayout();
@@ -74,7 +75,8 @@ export default function ScreenInModal({ visible, screen: Screen, params = {}, on
     >
       <View style={[styles.overlay, !isDesktop && styles.overlayMobile]}>
         <View style={isDesktop ? styles.contentDesktop : styles.contentMobile}>
-          {visible ? <Screen route={route} navigation={navShim} /> : null}
+          {/* NaJanela: a Precí do formulário empilhado é a única visível (palco da Precí). */}
+          {visible ? <NaJanela><Screen route={route} navigation={navShim} /></NaJanela> : null}
         </View>
       </View>
     </Modal>

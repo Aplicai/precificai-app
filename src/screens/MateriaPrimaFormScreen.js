@@ -967,13 +967,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     const errs = validateForm(form);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
-      // Sessão 28.36: toast em vez de Alert.alert (que silenciava em modal nested)
-      // Frase de compra 2026-10: a mensagem aponta pra nova frase
-      // ("Diga quanto você comprou" / "Diga quanto pagou").
-      const msgs = [errs.nome ? 'Dê um nome ao ingrediente' : null, ...mensagensErroCompra(errs)].filter(Boolean);
-      const msgToast = msgs.length ? msgs.join('. ') : 'Preencha os campos em vermelho antes de salvar';
-      try { showToast(msgToast, 'alert-circle', 3500); } catch (_) {}
-      // Tour v5 (159): o aviso é a Precí no topo do formulário (sem Alert).
+      // Tour v6 (021): o mesmo erro aparecia 3 vezes (Precí, texto embaixo do
+      // campo e um toast). O aviso é a Precí no topo do formulário + o campo em
+      // vermelho com a mensagem; sem toast repetindo.
       return;
     }
     // APP-04: valida unidade no save manual também
@@ -1949,7 +1945,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       <Modal visible={!!avisoPrecoAlto} transparent animationType="fade" onRequestClose={corrigirPrecoAlto}>
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
-            <PreciReacao reacao="desconfia" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="desconfia" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>{avisoPrecoAlto?.pergunta}</Text>
             <Text style={styles.incompleteDesc}>Confira o valor pago e a quantidade da compra.</Text>
             <TouchableOpacity style={styles.incompleteBtnEdit} onPress={corrigirPrecoAlto} activeOpacity={0.7} accessibilityRole="button">
@@ -1972,7 +1968,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="preocupa" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="preocupa" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Lucro apertado</Text>
             <Text style={styles.incompleteDesc}>{tituloAvisoMargem(avisoMargem?.itens?.length || 0)}</Text>
             {(avisoMargem?.itens || []).slice(0, 6).map(l => (
@@ -2003,7 +1999,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Salvar as mudanças?</Text>
             {/* Tour 10 (F19c): texto genérico (mexer só na perda dizia "você
                 mudou o preço"); com campo em erro, o botão leva ao campo. */}
@@ -2041,7 +2037,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="atencao" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Salvar antes de sair?</Text>
             <Text style={styles.incompleteDesc}>
               Você preencheu este ingrediente mas ainda não salvou. Se sair agora, os dados serão perdidos.
@@ -2066,7 +2062,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.incompleteModal}>
             {/* Tour v5: a Precí no lugar do ícone (regra 1: ela é a porta-voz). */}
-            <PreciReacao reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
             <Text style={styles.incompleteTitle}>Campos obrigatórios</Text>
             <Text style={styles.incompleteDesc}>
               Preencha todos os campos obrigatórios antes de sair. Deseja excluir este ingrediente ou continuar editando?

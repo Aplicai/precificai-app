@@ -26,6 +26,7 @@ import { lerFaixaMinimizada, salvarFaixaMinimizada, ROTULO_ACAO } from './faixa'
 import { spacing } from '../../utils/theme';
 import useResponsiveLayout from '../../hooks/useResponsiveLayout';
 import { tamanhoPreci, PRECI_DESKTOP } from '../../utils/layoutDesktop';
+import usePreciVisivel, { ESCONDIDA } from './usePreciVisivel';
 
 // Minimizada por tela, lida uma vez por sessão do app.
 const cache = new Map();
@@ -70,6 +71,10 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
   const focada = useIsFocused();
   // Computador: a Precí maior e o balão com texto 15 px (revisão desktop 23/12/2026).
   const { isDesktop } = useResponsiveLayout();
+  // Uma Precí por vez (./palco.js): some, guardando o lugar, enquanto houver
+  // diálogo/formulário com Precí por cima (tour desktop v6: 020, 025, 028).
+  const aparece = usePreciVisivel('pagina');
+  const oculta = aparece ? {} : { pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
   // A dica varia a cada volta à tela (as abas ficam montadas).
   const [semente, setSemente] = useState(() => Math.floor(Math.random() * 1000));
   useEffect(() => { if (focada) setSemente((x) => x + 1); }, [focada]);
@@ -82,7 +87,7 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
 
   if (minimizada) {
     return (
-      <View style={[s.caixa, s.caixaRosto, style]}>
+      <View style={[s.caixa, s.caixaRosto, style, !aparece && ESCONDIDA]} {...oculta}>
         <Pressable
           onPress={() => definir(tela, false)}
           hitSlop={10}
@@ -101,11 +106,12 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
   const onAcao = dica.acao ? acoes[dica.acao] : null;
   const botao = onAcao && ROTULO_ACAO[dica.acao] ? { texto: ROTULO_ACAO[dica.acao], onPress: onAcao } : undefined;
   return (
-    <View style={[s.caixa, style]}>
+    <View style={[s.caixa, style, !aparece && ESCONDIDA]} {...oculta}>
       <View style={[s.linha, isDesktop && s.linhaDesktop]}>
         <PreciSegura>
           {/* Espelhada: olha para o balão. Decorativa (o balão é o que se lê). */}
           <PreciReacao
+            mostrar={aparece}
             tamanho={tamanhoPreci(56, isDesktop, 'faixa')}
             espelhar
             reacao={reacaoDe(reacao || (dica.chave.startsWith('lembrete.') ? 'lembrete' : (generica && daVez?.reacao) || 'dica'))}

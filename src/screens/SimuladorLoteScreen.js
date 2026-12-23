@@ -36,6 +36,7 @@ import PreciDica from '../components/preci/PreciDica';
 import EmptyState from '../components/EmptyState';
 import TecladoNoModal from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { verboDoAparelho } from '../utils/verboToque';
 
 // Tour v5 (280): a Precí ensinando a Visão geral (antes: "?" + legenda cinza).
 export const VISAO_GERAL_FALA = 'Aqui você vê quanto cobrar em cada app para ganhar o mesmo que no balcão';
@@ -408,9 +409,9 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                               : ` · No ${plat.plataforma}`}
                           </Text>
                         )}
-                        {linha.prod.tipo === 'combo'
+                        {verboDoAparelho(linha.prod.tipo === 'combo'
                           ? '\nToque para ajustar o preço do combo em Combos'
-                          : meuPreco > 0 ? `\nHoje você cobra ${formatCurrency(meuPreco)} lá` : `\nToque para colocar o seu preço lá`}
+                          : meuPreco > 0 ? `\nHoje você cobra ${formatCurrency(meuPreco)} lá` : `\nToque para colocar o seu preço lá`)}
                       </Text>
                       <Icon name="chevron-right" size={16} color={colors.textSecondary} />
                     </TouchableOpacity>
@@ -461,11 +462,11 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
                     </View>
                     <View style={{ width: 90, alignItems: 'center', padding: 4, borderRightWidth: 1, borderRightColor: colors.border }}>
                       <Text style={{ fontSize: 10, color: colors.primary, fontFamily: fontFamily.bold }}>MESMO LUCRO</Text>
-                      <Text style={{ fontSize: 11, color: colors.textSecondary }}>R$ líq./un do balcão</Text>
+                      <Text style={{ fontSize: 11, color: colors.textSecondary }}>ganha igual ao balcão</Text>
                     </View>
                     <View style={{ width: 90, alignItems: 'center', padding: 4 }}>
                       <Text style={{ fontSize: 10, color: colors.success, fontFamily: fontFamily.bold }}>MÍNIMO</Text>
-                      <Text style={{ fontSize: 11, color: colors.textSecondary }}>margem financ.</Text>
+                      <Text style={{ fontSize: 11, color: colors.textSecondary }}>paga todos os custos</Text>
                     </View>
                   </View>
                 </View>
@@ -475,11 +476,20 @@ export default function SimuladorLoteScreen({ embutido = false, aoConfigurarPlat
             {/* Data rows */}
             {linhasCalculadas.map(linha => (
               <View key={linha.prod.id} style={styles.row}>
-                <View style={[styles.cellProduto, styles.stickyCol, { left: 0, borderRightWidth: 1, borderRightColor: colors.border }]}>
+                {/* Tour v6 (074/075): a Precí diz "toque no produto", mas o nome
+                    não respondia. Agora abre a mesma janela do preço (1ª plataforma). */}
+                <TouchableOpacity
+                  style={[styles.cellProduto, styles.stickyCol, { left: 0, borderRightWidth: 1, borderRightColor: colors.border }]}
+                  onPress={() => plataformas[0] && abrirSimulacao(linha.prod.id, plataformas[0].id)}
+                  disabled={!plataformas[0]}
+                  activeOpacity={0.6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${linha.prod.nome}: pôr o preço no ${plataformas[0]?.plataforma || 'delivery'}`}
+                >
                   {/* Sessão 28.50: linha de "Lucro líq./un balcão" removida da tabela
                       (ruído visual). Info ainda disponível na legenda + tooltip. */}
-                  <Text style={styles.produtoNome} numberOfLines={2}>{linha.prod.nome}</Text>
-                </View>
+                  <Text style={[styles.produtoNome, { textDecorationLine: 'underline', textDecorationColor: colors.border }]} numberOfLines={2}>{linha.prod.nome}</Text>
+                </TouchableOpacity>
                 <View style={[styles.cellNumeric, styles.stickyCol, { left: 170, borderRightWidth: 1, borderRightColor: colors.border }]}>
                   <Text style={styles.cellValueDim}>{formatCurrency(linha.prod.cmv)}</Text>
                 </View>

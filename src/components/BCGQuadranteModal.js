@@ -159,7 +159,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
             contentContainerStyle={{ padding: spacing.md }}
           >
             {/* Tour v5: o significado é a Precí falando (a única desta janela). */}
-            <PreciDica texto={data.significado} reacao={data.reacao} style={{ marginTop: 0, marginBottom: spacing.md }} />
+            <PreciDica naJanela texto={data.significado} reacao={data.reacao} style={{ marginTop: 0, marginBottom: spacing.md }} />
 
             {/* Dicas práticas */}
             <Text style={styles.sectionLabel}>O que fazer</Text>

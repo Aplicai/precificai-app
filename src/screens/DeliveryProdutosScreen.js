@@ -513,7 +513,7 @@ export default function DeliveryProdutosScreen() {
                     compact
                     icon="package"
                     title="Nenhum item ainda"
-                    description="Busque e adicione produtos abaixo para compor este item de delivery."
+                    description="Busque e adicione os produtos que entram neste item de delivery."
                   />
                 ) : (
                   novoProdutoDelivery.itens.map((item, index) => {

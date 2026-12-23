@@ -76,7 +76,7 @@ export default function SuggestPriceModal({
           {loading && (
             <View style={styles.loadingBox}>
               {/* Tour v5: espera mais longa = a Precí 'espera'. */}
-              <PreciReacao reacao="espera" tamanho={80} />
+              <PreciReacao naJanela reacao="espera" tamanho={80} />
               <ActivityIndicator color={colors.primary} size="small" />
               <Text style={styles.loadingText}>
                 Calculando sugestão...
@@ -101,7 +101,7 @@ export default function SuggestPriceModal({
 
           {!loading && !error && result && !isResultValid(result) && (
             <View style={styles.errorBox}>
-              <PreciReacao reacao="atencao" tamanho={80} />
+              <PreciReacao naJanela reacao="atencao" tamanho={80} />
               <Text style={styles.errorTitle}>Não foi possível calcular um preço válido</Text>
               <Text style={styles.errorText}>
                 Verifique se: o produto tem ingredientes ou receitas base, se imposto e taxas da venda, contas do mês e o seu lucro somam menos de 100% do preço, e se o Financeiro está completo.
@@ -133,6 +133,7 @@ export default function SuggestPriceModal({
 
               {fala ? (
                 <PreciDica
+                  naJanela
                   texto={fala.texto}
                   reacao={fala.reacao}
                   botao={{ texto: detalhes ? 'Esconder detalhes' : 'Ver detalhes', onPress: () => setDetalhes((v) => !v) }}

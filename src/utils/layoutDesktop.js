@@ -21,6 +21,19 @@ export const LARGURA_DESKTOP = {
   formulario: 760,
 };
 
+/**
+ * Coluna das telas cheias da pilha raiz (Novo produto, Importar nota, Tabela
+ * de preços, Montar a receita). No celular, a largura de sempre; no computador
+ * (dentro da sidebar, ver CascaDesktopRaiz) a largura de formulário.
+ * @param {number} base largura do celular (ex.: 520)
+ * @param {{ web?: boolean, largura?: number }} janela
+ */
+export function larguraColunaTelaCheia(base, { web = false, largura = 0 } = {}) {
+  const b = Number(base) || 0;
+  if (!web || !(Number(largura) >= 1024)) return b;
+  return Math.max(b, LARGURA_DESKTOP.formulario);
+}
+
 /** Precí na faixa/dica do computador (no celular fica o tamanho de sempre). */
 export const PRECI_DESKTOP = { faixa: 76, dica: 76, cima: 112, home: 124, balaoMax: 640 };
 

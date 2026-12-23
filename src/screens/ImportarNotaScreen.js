@@ -14,8 +14,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, Modal, StyleSheet,
-  ActivityIndicator, Platform, Linking,
+  ActivityIndicator, Platform, Linking, Dimensions,
 } from 'react-native';
+import { larguraColunaTelaCheia } from '../utils/layoutDesktop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import PreciDica from '../components/preci/PreciDica';
@@ -36,6 +37,7 @@ import { rowsOrThrow, isErrorResult } from '../database/dbResult';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { gravarGruposNota } from '../services/notaFiscalGravar';
+import { verboDoAparelho } from '../utils/verboToque';
 
 const MAX_ITENS = 150;
 
@@ -480,7 +482,7 @@ export default function ImportarNotaScreen({ navigation }) {
                     <Text style={styles.cabTotal}>{formatCurrency(totalNota)}</Text>
                   </View>
                 </View>
-                <Text style={styles.ajuda}>Toque no destino para trocar. Na dúvida, o item fica de fora.</Text>
+                <Text style={styles.ajuda}>{verboDoAparelho('Toque no destino para trocar. Na dúvida, o item fica de fora.')}</Text>
                 {nNovos ? (
                   <TouchableOpacity style={styles.criarTodos} onPress={() => setLinhas((ls) => aplicarCriarTodos(ls))} accessibilityRole="button">
                     <Icon name="plus" size={14} color={colors.primary} />
@@ -746,13 +748,15 @@ function Opcao({ icone, titulo, sub, onPress }) {
   );
 }
 
+// Tour desktop v6: no computador a coluna vai à largura de formulário (760).
+const COLUNA = (base) => larguraColunaTelaCheia(base, { web: Platform.OS === 'web', largura: Dimensions.get('window').width });
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.background },
   topo: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   voltar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   topoTitulo: { flex: 1, fontSize: compact.screenTitle - 2, fontFamily: fontFamily.bold, color: colors.text },
   conteudo: { paddingHorizontal: layout.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl * 2 },
-  coluna: { maxWidth: 560, width: '100%', alignSelf: 'center' },
+  coluna: { maxWidth: COLUNA(560), width: '100%', alignSelf: 'center' },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
   h1: { fontSize: fonts.title, fontFamily: fontFamily.bold, color: colors.text, marginBottom: spacing.xs },
   h2: { fontSize: fonts.large, fontFamily: fontFamily.bold, color: colors.text },
@@ -816,7 +820,7 @@ const styles = StyleSheet.create({
   chipIgnorar: { borderStyle: 'dashed' },
   chipTexto: { flexShrink: 1, fontSize: compact.choiceFont, fontFamily: fontFamily.semiBold, color: colors.text },
   rodape: { paddingHorizontal: layout.screenX, paddingVertical: 10, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
-  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: compact.radius, minHeight: compact.buttonHeight, paddingHorizontal: spacing.md, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: compact.radius, minHeight: compact.buttonHeight, paddingHorizontal: spacing.md, maxWidth: COLUNA(560), width: '100%', alignSelf: 'center' },
   botaoApagado: { opacity: 0.5 },
   botaoTexto: { color: '#fff', fontSize: compact.buttonFont + 1, fontFamily: fontFamily.bold },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },

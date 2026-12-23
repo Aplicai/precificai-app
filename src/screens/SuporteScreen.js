@@ -450,7 +450,7 @@ export default function SuporteScreen({ navigation, route }) {
           <View style={{ paddingVertical: spacing.sm }}>
             <PreciDica
               reacao="semResultado"
-              texto={`Ops, não achei nada sobre "${searchText.trim()}", tenta outra palavra ou me manda a sua dúvida lá embaixo`}
+              texto={`Ops, não achei nada sobre “${searchText.trim()}”, tenta outra palavra ou me manda a sua dúvida`}
               botao={{ texto: 'Mandar a dúvida', onPress: () => irParaSugestao('suporte') }}
             />
           </View>

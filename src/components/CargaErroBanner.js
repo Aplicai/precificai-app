@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { spacing, fonts, fontFamily } from '../utils/theme';
+import { verboDoAparelho } from '../utils/verboToque';
 
 /**
  * Faixa vermelha "não deu pra carregar + Tentar novamente" dos formulários de
@@ -11,7 +12,7 @@ export default function CargaErroBanner({ mensagem, onRetry }) {
   if (!mensagem) return null;
   return (
     <View style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Text style={styles.texto}>{mensagem}</Text>
+      <Text style={styles.texto}>{verboDoAparelho(mensagem)}</Text>
       {onRetry ? (
         <TouchableOpacity onPress={onRetry} style={styles.botao} accessibilityRole="button" accessibilityLabel="Tentar carregar novamente">
           <Text style={styles.botaoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Tentar novamente</Text>

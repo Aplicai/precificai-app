@@ -73,7 +73,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
 
   function renderEscolher() {
     const opcoes = [
-      { chave: 'arquivo', icone: 'file-text', titulo: 'PDF ou Excel do seu sistema', sub: 'Relatório de vendas em PDF, Excel (.xlsx) ou CSV', acao: () => ler(escolherArquivoVendas) },
+      { chave: 'arquivo', icone: 'file-text', titulo: 'PDF ou Excel do seu sistema', sub: 'Relatório de vendas em PDF ou planilha (Excel)', acao: () => ler(escolherArquivoVendas) },
       { chave: 'camera', icone: 'camera', titulo: 'Foto das anotações', sub: 'Do caderno, do bloquinho ou da tela do sistema', acao: () => ler(() => tirarFotoVendas('camera')) },
     ];
     if (Platform.OS !== 'web') {
@@ -82,7 +82,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
     return (
       <View>
         {/* Tour v5: a explicação é a Precí falando (uma por janela). */}
-        <PreciDica texto={FALA_IMPORTAR_ESCOLHER.texto} reacao={FALA_IMPORTAR_ESCOLHER.reacao} style={styles.preci} />
+        <PreciDica naJanela texto={FALA_IMPORTAR_ESCOLHER.texto} reacao={FALA_IMPORTAR_ESCOLHER.reacao} style={styles.preci} />
         {opcoes.map((o) => (
           <TouchableOpacity key={o.chave} style={styles.opcao} onPress={o.acao} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={o.titulo}>
             <Icon name={o.icone} size={20} color={colors.primary} />
@@ -99,7 +99,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
           </View>
         )}
         <Text style={styles.nota}>
-          Planilha CSV é lida no seu aparelho. Foto, PDF e Excel passam pela nossa IA, que não guarda o arquivo.
+          Fotos, PDFs e planilhas do Excel passam pela nossa IA, que não guarda o arquivo.
         </Text>
       </View>
     );
@@ -142,7 +142,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
     const fala = falaImportarRevisao(revisao.length, semDestino);
     return (
       <View>
-        <PreciDica texto={fala.texto} reacao={fala.reacao} style={styles.preci} />
+        <PreciDica naJanela texto={fala.texto} reacao={fala.reacao} style={styles.preci} />
         {revisao.map((l) => (
           <View key={l.id} style={[styles.linha, !l.usar && { opacity: 0.55 }]}>
             <TouchableOpacity
@@ -206,7 +206,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
               {etapa === 'escolher' && renderEscolher()}
               {etapa === 'lendo' && (
                 <View style={styles.lendo}>
-                  <PreciDica texto={FALA_IMPORTAR_LENDO.texto} reacao={FALA_IMPORTAR_LENDO.reacao} style={styles.preci} />
+                  <PreciDica naJanela texto={FALA_IMPORTAR_LENDO.texto} reacao={FALA_IMPORTAR_LENDO.reacao} style={styles.preci} />
                   <ActivityIndicator color={colors.primary} />
                 </View>
               )}
