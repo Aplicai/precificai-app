@@ -26,6 +26,7 @@ import { APP, esc } from './layout.ts';
 import type { Acesso } from './layout.ts';
 import { montarBoasVindas } from './boasvindas.ts';
 import { CAMPANHA_PRECI, montarApresentacao, motivoParaParar, tamanhoDaLeva } from './preci.ts';
+import { cotaRestante } from '../_shared/cotaEmail.ts';
 import { escolher, montarRegua } from './regua.ts';
 import type { Candidato, Dados } from './regua.ts';
 
@@ -169,6 +170,7 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number, espera
   const lista = ((candidatos || []) as (Candidato & { user_id: string; email: string })[])
     .filter((c) => !contaInterna(c.email) && !esperandoPreci.has(c.user_id));
   const alertas: string[] = [];
+  if (enviar) limite = Math.min(limite, await cotaRestante(supabase)); // guarda lugar para a confirmação de cadastro
   if (lista.length > limite) alertas.push(`${lista.length} pessoas na régua hoje; teto de ${limite} atingido`);
   let falhasSeguidas = 0;
   for (const c of lista.slice(0, limite)) {
@@ -234,7 +236,7 @@ async function rodarPreci(supabase: any, enviar: boolean) {
     return { parado: parar, painel };
   }
   if (painel.ja_saiu_hoje) return { pulado: 'a leva de hoje já saiu', painel };
-  const leva = tamanhoDaLeva(painel.dias_enviados, painel.total_hoje);
+  const leva = tamanhoDaLeva(painel.dias_enviados, await cotaRestante(supabase));
   if (!leva) return { pulado: 'cota do dia cheia', painel };
   const { data: candidatos, error: errC } = await supabase.rpc('email_preci_candidatos', { p_limite: leva });
   if (errC) return { erro: errC.message, painel };
@@ -341,7 +343,10 @@ serve(async (req) => {
       relatorio.push({ campanha, erro: error.message });
       continue;
     }
-    for (const c of (candidatos || []).filter((x: { email: string }) => !contaInterna(x.email)).slice(0, limite)) {
+    const cabem = enviar ? Math.min(limite, await cotaRestante(supabase)) : limite;
+    const lista = (candidatos || []).filter((x: { email: string }) => !contaInterna(x.email));
+    if (lista.length > cabem) relatorio.push({ campanha, adiados: lista.length - cabem });
+    for (const c of lista.slice(0, cabem)) {
       const sairLink = await linkSair(c.user_id);
       if (!sairLink) { relatorio.push({ campanha, email: c.email, pulado: 'sem link de descadastro' }); continue; }
       const pedido = { campanha, estagio: c.estagio, plano: c.plano, negocio: c.negocio, linkSair: sairLink };

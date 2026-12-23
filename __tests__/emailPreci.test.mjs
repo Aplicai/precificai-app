@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { POSES } from '../supabase/functions/email-ciclo-vida/poses.ts';
 import { TEMAS, VOZ, montarRegua } from '../supabase/functions/email-ciclo-vida/regua.ts';
 import { montarBoasVindas } from '../supabase/functions/email-ciclo-vida/boasvindas.ts';
-import { LEVAS, TETO_DIA, montarApresentacao, motivoParaParar, tamanhoDaLeva } from '../supabase/functions/email-ciclo-vida/preci.ts';
+import { LEVAS, montarApresentacao, motivoParaParar, tamanhoDaLeva } from '../supabase/functions/email-ciclo-vida/preci.ts';
 import { montarEmailTeste } from '../supabase/functions/email-teste/textos.ts';
 
 const ESTAGIOS = ['sem_perfil', 'sem_ingrediente', 'kit_sem_preco', 'sem_produto', 'produto_sem_preco', 'ativo'];
@@ -63,9 +63,9 @@ test('boas-vindas: campanha desconhecida não manda nada; nome é escapado', () 
 });
 
 test('levas: 15, 25, 40, 50 e nunca passa da cota do dia', () => {
-  assert.deepEqual([0, 1, 2, 3, 9].map((d) => tamanhoDaLeva(d, 0)), [15, 25, 40, 50, 50]);
-  assert.equal(tamanhoDaLeva(5, 80), TETO_DIA - 80);
-  assert.equal(tamanhoDaLeva(5, 200), 0);
+  assert.deepEqual([0, 1, 2, 3, 9].map((d) => tamanhoDaLeva(d, 90)), [15, 25, 40, 50, 50]);
+  assert.equal(tamanhoDaLeva(5, 15), 15);
+  assert.equal(tamanhoDaLeva(5, 0), 0);
   assert.equal(LEVAS[0], 15);
 });
 

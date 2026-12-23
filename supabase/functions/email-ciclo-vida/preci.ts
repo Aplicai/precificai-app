@@ -10,12 +10,10 @@ export const CAMPANHA_PRECI = 'apresenta-preci';
 
 /** Quantos e-mails saem em cada dia de envio: começa pequeno e só cresce se correr bem. */
 export const LEVAS = [15, 25, 40, 50];
-/** Teto de todos os nossos e-mails somados no dia (cota do Resend, com folga). */
-export const TETO_DIA = 95;
 
-/** Quantos mandar hoje. `diasEnviados` = dias em que a campanha já saiu; `hoje` = total enviado hoje. */
-export function tamanhoDaLeva(diasEnviados: number, hoje: number): number {
-  return Math.max(0, Math.min(LEVAS[Math.min(diasEnviados, LEVAS.length - 1)], TETO_DIA - hoje));
+/** Quantos mandar hoje. `diasEnviados` = dias em que a campanha já saiu; `restante` = o que ainda cabe hoje (email_cota_restante). */
+export function tamanhoDaLeva(diasEnviados: number, restante: number): number {
+  return Math.max(0, Math.min(LEVAS[Math.min(diasEnviados, LEVAS.length - 1)], restante));
 }
 
 /** Freio: motivo para parar a campanha, ou null. Só conta depois de 15 enviados. */

@@ -150,9 +150,11 @@ Todos os e-mails usam a mascote: d1/d3, régua, teste grátis, link para o compu
 
 **Ordem para publicar:** 1) imagens no site; 2) juntar a branch ao `master`; 3) migration; 4) deploy de `email-ciclo-vida`, `email-teste` e `enviar-link-computador`; 5) modelos do Auth. Publicar a função antes das imagens deixa e-mail com imagem quebrada.
 
-**Apresentação da Precí:** campanha `apresenta-preci`, uma vez por pessoa, às 11h de dia útil: 15, 25, 40 e depois 50 por dia, começando por quem usou o app mais recentemente. Teto de 95 e-mails por dia somando tudo. Para sozinha com 1 marcação de spam, mais de 5% de devolução ou mais de 8% de saída. Com a chave ligada, a régua não envia para quem ainda está na fila da apresentação. Simular: `{"preci":true}`. Ligar só com "sim" do Erick: `update public.email_config set valor = 'true' where chave = 'preci_ativa';`
+**Apresentação da Precí:** campanha `apresenta-preci`, uma vez por pessoa, às 11h de dia útil: 15, 25, 40 e depois 50 por dia, começando por quem usou o app mais recentemente. Respeita a reserva diária (abaixo). Para sozinha com 1 marcação de spam, mais de 5% de devolução ou mais de 8% de saída. Com a chave ligada, a régua não envia para quem ainda está na fila da apresentação. Simular: `{"preci":true}`. Ligar só com "sim" do Erick: `update public.email_config set valor = 'true' where chave = 'preci_ativa';`
 
 **Conta só para leitura:** com o fim do plano Grátis, a régua avisa quando a conta não pode mais cadastrar (`pode_gravar`), em vez de pedir algo que o app bloqueia.
+
+**Reserva para a confirmação de cadastro (23/12/2026):** confirmação e troca de senha saem pela mesma conta do Resend. Régua, d1/d3, apresentação, avisos de teste e campanhas manuais consultam `email_cota_restante()`: `limite_diario` (100) menos `reserva_diaria` (10), menos os já enviados e os cadastros do dia (UTC, como a cota do Resend). O que não couber sai na próxima rodada. Se a conta do Resend for paga: `update public.email_config set valor = '1000' where chave = 'limite_diario';`
 
 **Reinício do teste (23/12/2026, migration `20261223150000_reinicio_teste.sql`):** toda conta que não pagava em 23/12 ganhou 7 dias novos, que começam na primeira vez que a pessoa abre ou entra no app (`meu_acesso()` marca `teste_reinicios.inicio`). Vitalícios, assinantes e pagamento vencido ficaram fora. Os e-mails leem `email_acesso(uid)`: `livre`, `pendente` (avisa dos 7 dias) ou `leitura`. Avisos de fim: `reinicio_d5` e `reinicio_fim`. Teste da regra: `supabase/tests/reinicio_teste.sql` (só dentro de begin/rollback).
 
