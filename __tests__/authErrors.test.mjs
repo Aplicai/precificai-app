@@ -32,7 +32,7 @@ test('rate limit por mensagem ou status 429 → RATE_LIMIT', () => {
 test('email não confirmado → UNCONFIRMED', () => {
   const r = classifyAuthError({ message: 'Email not confirmed' });
   assert.equal(r.kind, AUTH_ERROR_KIND.UNCONFIRMED);
-  assert.match(r.message, /Confirme seu email/);
+  assert.match(r.message, /Confirme seu e-mail/);
 });
 
 test('validação: já cadastrado / senha fraca / email inválido → VALIDATION com mensagens específicas', () => {

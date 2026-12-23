@@ -60,7 +60,7 @@ export const t = {
     deleteTitle: 'Excluir este item?',
     deleteMessage: (nome) =>
       `Você está prestes a excluir “${nome}”. Essa ação não pode ser desfeita imediatamente.`,
-    deleteCategoryTitle: 'Remover categoria?',
+    deleteCategoryTitle: 'Excluir categoria?',
     deleteCategoryMessage:
       'Os itens desta categoria continuarão existindo, mas ficarão como “Sem categoria”.',
     accountDelete:

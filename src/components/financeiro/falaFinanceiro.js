@@ -77,3 +77,17 @@ export const AJUDA_FINANCEIRO = {
 
 /** A fala da folha "Custos do mês" (antes 2 legendas cinzas; comentário 234). */
 export const FALA_FOLHA_CUSTOS = 'Coloque só as contas que você tem, e se produz em casa, só a parte que vai para a produção.';
+
+/**
+ * Tour v6 (248/255): a Precí em cada folha do Financeiro, UMA por folha, com
+ * uma fala curta e útil (a de "custos" é FALA_FOLHA_CUSTOS, já dentro do corpo).
+ * Reaproveita as explicações que já estavam na tela e nas dicas.
+ */
+export const FALA_FOLHA = {
+  vendas: { texto: 'Pegue a média dos últimos 3 meses, que um mês muito bom ou ruim engana a conta.', reacao: 'grafico' },
+  imposto: { texto: 'MEI paga o DAS fixo, empresa paga uma parte de cada venda e sem CNPJ fica sem imposto.', reacao: 'anota' },
+  pagamento: { texto: 'A maquininha fica com um pedaço de cada venda no cartão, por isso a taxa entra no preço.', reacao: 'maquininha' },
+  outros: { texto: 'Serviço, comissão ou franquia saem de toda venda, e a taxa do iFood fica lá no Delivery.', reacao: 'calcula' },
+  perdas: { texto: 'Doce que quebra ou sobra entra aqui, que aí o preço já cobre esse prejuízo.', reacao: 'pensa' },
+  lucro: { texto: 'Comece com 10% a 20% de lucro em cada venda e ajuste conforme o movimento.', reacao: 'lucro' },
+};

@@ -103,11 +103,11 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
       accessibilityHint={onAbrir ? 'Abre a trilha inteira' : undefined}
     >
       <View style={s.topo} accessible accessibilityRole={onAbrir ? 'button' : 'header'}
-        accessibilityLabel={`${faixa.rotulo}, ${faixa.etapa.titulo}. ${faixa.progresso}${onAbrir ? '. Ver a trilha inteira' : ''}`}>
+        accessibilityLabel={`${faixa.rotulo}, ${faixa.etapa.titulo}${faixa.progresso ? `. ${faixa.progresso}` : ''}${onAbrir ? '. Ver a trilha inteira' : ''}`}>
         <Marco n={faixa.etapa.n} cores={cores} />
         <View style={s.topoTexto}>
           <Text style={[s.titulo, { color: cores.texto }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{faixa.etapa.titulo}</Text>
-          <Text style={[s.sub, { color: cores.textoSecundario }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{`${faixa.rotulo} · ${faixa.progresso}`}</Text>
+          <Text style={[s.sub, { color: cores.textoSecundario }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{faixa.progresso ? `${faixa.rotulo} · ${faixa.progresso}` : faixa.rotulo}</Text>
         </View>
         {onAbrir ? <Icon name="chevron-right" size={18} color={cores.textoSecundario} duotone={false} /> : null}
       </View>

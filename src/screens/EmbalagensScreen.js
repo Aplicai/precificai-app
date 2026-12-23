@@ -12,9 +12,12 @@ import { colors, spacing, fonts, fontFamily, borderRadius, radius, numeric, layo
 import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, formatCurrencyUnit, normalizeSearch } from '../utils/calculations';
 import { subscribeDataChanged } from '../utils/dataSync';
+import { inserirLinhaNaSecao } from '../utils/secoesOtimistas';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
+import { ehErroDeConexao, aparelhoOnline } from '../utils/cargaSegura';
 import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel, resumoEmbalagens } from '../components/preci/faixa';
 import Skeleton from '../components/Skeleton';
@@ -184,10 +187,18 @@ export default function EmbalagensScreen({ navigation }) {
   // estava na tela. `loadDataRef` mantém sempre a versão atual.
   const loadDataRef = useRef(loadData);
   useEffect(() => { loadDataRef.current = loadData; });
+  // Tour v6 (240): embalagem nova entra na lista na hora (a releitura vem atrás).
+  const inserirNaListaRef = useRef(null);
+  inserirNaListaRef.current = (linha) => {
+    if (!linha || linha.id == null || busca.trim() || filtroCategoria !== null) return;
+    setSections((secs) => inserirLinhaNaSecao(secs, linha));
+  };
 
   useEffect(() => {
-    const unsub = subscribeDataChanged((table) => {
-      if (table === 'embalagens') loadDataRef.current();
+    const unsub = subscribeDataChanged((table, linha) => {
+      if (table !== 'embalagens') return;
+      if (linha) inserirNaListaRef.current?.(linha);
+      loadDataRef.current();
     });
     const unsubFocus = navigation.addListener('focus', () => {
       loadDataRef.current();
@@ -227,16 +238,8 @@ export default function EmbalagensScreen({ navigation }) {
     setLoadError(false);
     try {
     const db = await getDatabase();
-    const cats = rowsOrThrow(await db.getAllAsync('SELECT * FROM categorias_embalagens ORDER BY nome'));
-    setCategorias(cats);
-
-    // Monta mapa de cores fixo por ID
-    const colorMap = {};
-    cats.forEach((c) => { colorMap[c.id] = corDaCategoria(c.nome); });
-    colorMap['null'] = COR_SEM_CATEGORIA;
-    setCatColorMap(colorMap);
-
-    const orderClauses = {
+    // Tour v6 (240): categorias e embalagens juntas (eram uma ida ao servidor atrás da outra).
+    const orderClausesJ = {
       nome_asc: 'nome COLLATE NOCASE ASC',
       nome_desc: 'nome COLLATE NOCASE DESC',
       recentes: 'id DESC',
@@ -245,8 +248,20 @@ export default function EmbalagensScreen({ navigation }) {
       modificados: 'updated_at DESC', // P3-I
       favoritos: 'nome COLLATE NOCASE ASC', // P3-H — re-sort em JS
     };
-    const orderBy = orderClauses[sortBy] || orderClauses.nome_asc;
-    let embalagens = rowsOrThrow(await db.getAllAsync(`SELECT * FROM embalagens ORDER BY ${orderBy}`));
+    const [catsRaw, embsRaw] = await Promise.all([
+      db.getAllAsync('SELECT * FROM categorias_embalagens ORDER BY nome'),
+      db.getAllAsync(`SELECT * FROM embalagens ORDER BY ${orderClausesJ[sortBy] || orderClausesJ.nome_asc}`),
+    ]);
+    const cats = rowsOrThrow(catsRaw);
+    setCategorias(cats);
+
+    // Monta mapa de cores fixo por ID
+    const colorMap = {};
+    cats.forEach((c) => { colorMap[c.id] = corDaCategoria(c.nome); });
+    colorMap['null'] = COR_SEM_CATEGORIA;
+    setCatColorMap(colorMap);
+
+    let embalagens = rowsOrThrow(embsRaw);
     if (sortBy === 'favoritos') {
       embalagens = [...embalagens].sort((a, b) => {
         const fa = a.favorito ? 1 : 0, fb = b.favorito ? 1 : 0;
@@ -302,7 +317,8 @@ export default function EmbalagensScreen({ navigation }) {
     setSections(secs);
     } catch (e) {
       console.error('[EmbalagensScreen.loadData]', e);
-      setLoadError(true);
+      // Tour v6 (316/318): sem internet vira a Precí esperando, não o vermelho.
+      setLoadError(ehErroDeConexao(e, { online: aparelhoOnline() }) ? 'rede' : true);
     } finally {
       setLoading(false);
     }
@@ -567,7 +583,7 @@ export default function EmbalagensScreen({ navigation }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover categoria',
+      titulo: 'Excluir categoria',
       nome: cat ? cat.nome : 'esta categoria',
       mensagemExtra: 'As embalagens dela continuam salvas, só ficam sem categoria.',
       onConfirm: async () => {
@@ -757,7 +773,10 @@ export default function EmbalagensScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {loadError && (
+      {loadError === 'rede' ? (
+        <PreciSemConexao temDados={totalEmbalagens > 0} onRetry={loadData} style={{ marginHorizontal: spacing.md, marginTop: spacing.sm }} />
+      ) : null}
+      {loadError && loadError !== 'rede' && (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>Não foi possível carregar as embalagens.</Text>
@@ -983,7 +1002,8 @@ export default function EmbalagensScreen({ navigation }) {
       )}
       <BotoesRolagem rolagem={rolagem} baixo={isDesktop ? 90 : 156} />
 
-      {!bulk.active && (
+      {/* Tour v6 (327): lista vazia já tem "Cadastre sua primeira embalagem"; sem FAB repetido. */}
+      {!bulk.active && !(totalEmbalagens === 0 && !loading && !loadError) && (
         <FAB onPress={novaEmbalagem} label={isDesktop ? 'Nova embalagem' : undefined} />
       )}
 

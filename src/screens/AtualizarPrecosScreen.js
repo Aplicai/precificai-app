@@ -16,6 +16,7 @@ import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal
 import { notifyDataChanged } from '../utils/dataSync';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
 import PreciDica from '../components/preci/PreciDica';
 import { falaAtualizarPrecos, ROTULO_VARIACAO, AVISO_VARIACAO_GRANDE } from '../utils/preciGestao';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -40,6 +41,8 @@ const TABS = [
 // conexão, a tela reaberta mostra estes itens com o aviso, em vez de
 // "Nenhum item cadastrado" (que contradizia o aviso de conexão).
 const _ultimaListaPorAba = new Map();
+/** Tour v6 (337): a lista da conta que saiu não aparece (sem conexão) na próxima. */
+export function esquecerUltimasListasPrecos() { _ultimaListaPorAba.clear(); }
 
 // Texto do estado vazio: nome da aba como aparece na tela ("ingredientes",
 // não "insumos", que é jargão).
@@ -80,18 +83,14 @@ export default function AtualizarPrecosScreen({ navigation }) {
 
   // Tour 14: aba nunca aberta, sem conexão: aviso no lugar da lista (antes a
   // área ficava em branco abaixo da faixa; Ingredientes tinha a lista guardada).
+  // Tour v6 (316/318): o mesmo aviso de sem internet do Início, Ingredientes e
+  // Produtos (PreciSemConexao), aqui no lugar da lista vazia.
   const semConexaoVazio = (
-    <View style={{ alignItems: 'center' }}>
-      <EmptyState
-        icon="alert-circle"
-        title="Sem conexão agora"
-        description={`Os preços de ${nomeDaAba(activeTab).toLowerCase()} aparecem aqui quando a conexão voltar.`}
-        comPreci="sem_conexao"
-        ctaLabel="Tentar de novo"
-        ctaIcon="refresh-cw"
-        onPress={loadData}
-      />
-    </View>
+    <PreciSemConexao
+      texto={`Fiquei sem internet, e os preços de ${nomeDaAba(activeTab).toLowerCase()} aparecem aqui quando ela voltar.`}
+      onRetry={loadData}
+      style={{ marginTop: spacing.md }}
+    />
   );
 
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
@@ -515,17 +514,10 @@ export default function AtualizarPrecosScreen({ navigation }) {
       {/* Audit P0: banners de erro. Tour 15 (rodada 16): lista vazia sem
           conexão já mostra o aviso "Sem conexão agora" no lugar dela; a
           faixa vermelha repetia a mesma mensagem logo acima. */}
+      {/* Tour v6 (316/318): buscando (a Precí do topo some), o aviso de sem
+          internet também é a Precí, não a faixa vermelha. */}
       {loadError && !(items.length === 0 && !loading) && !(items.length > 0 && !busca.trim()) ? (
-        <TouchableOpacity
-          style={styles.errorBanner}
-          onPress={loadData}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Tentar carregar preços novamente"
-        >
-          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
-          <Text style={styles.errorBannerText}>{loadError}</Text>
-        </TouchableOpacity>
+        <PreciSemConexao temDados={items.length > 0} onRetry={loadData} style={{ marginHorizontal: spacing.md, marginTop: spacing.sm }} />
       ) : null}
       {saveError ? (
         <View style={styles.errorBanner} accessibilityRole="alert">

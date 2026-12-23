@@ -620,10 +620,10 @@ export default function DeliveryPlataformasScreen() {
                       activeOpacity={0.6}
                       hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Remover plataforma ${plat.plataforma}`}
+                      accessibilityLabel={`Excluir plataforma ${plat.plataforma}`}
                     >
                       <Icon name="trash-2" size={13} color={colors.disabled} />
-                      <Text style={styles.removeBtnText}>Remover</Text>
+                      <Text style={styles.removeBtnText}>Excluir</Text>
                     </TouchableOpacity>
                   </View>
                   );

@@ -71,5 +71,23 @@ test('tour v6 (330): dica de recurso que a conta não usa (requer) fica de fora'
   const semProdutos = dicasPossiveis(DICAS.mais, { produtos: false });
   assert.ok(!semProdutos.some((d) => /ranking/i.test(d.texto)));
   assert.ok(semProdutos.length >= 10, 'ainda sobram dicas para conta vazia');
-  for (const lista2 of Object.values(DICAS)) for (const d of lista2) if (d.requer) assert.equal(d.requer, 'produtos');
+  const { REQUISITOS_DICA } = await import('../src/utils/dicaSemRepetir.js');
+  for (const lista2 of Object.values(DICAS)) for (const d of lista2) {
+    if (!d.requer) continue;
+    for (const r of [].concat(d.requer)) assert.ok(REQUISITOS_DICA[r], `requer desconhecido: ${r}`);
+  }
+});
+
+test('tour v6 (322/339): conta vazia não ouve dica de coisa que não tem', async () => {
+  const { dicasPossiveis, REQUISITOS_DICA } = await import('../src/utils/dicaSemRepetir.js');
+  const { DICAS } = await import('../src/data/preciDicas.js');
+  const vazia = Object.fromEntries(Object.keys(REQUISITOS_DICA).map((k) => [k, false]));
+  const home = dicasPossiveis(DICAS.home, vazia);
+  assert.ok(!home.some((d) => /olhinho|lista de compras|ranking/i.test(d.texto)));
+  assert.ok(home.length >= 10, 'ainda sobram dicas na Home para conta vazia');
+  // Lista com vários requisitos: precisa de todos.
+  const l = [{ texto: 'x', requer: ['produtos', 'vendas'] }];
+  assert.equal(dicasPossiveis(l, { produtos: true, vendas: false }).length, 0);
+  assert.equal(dicasPossiveis(l, { produtos: true, vendas: true }).length, 1);
+  assert.equal(dicasPossiveis(l, { produtos: true }).length, 1, 'sem saber das vendas: mantém');
 });

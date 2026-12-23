@@ -1583,7 +1583,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.detalhesBloco}>
               {/* Rodada 5 (E09): de um olhar, para onde vai o preço. Ingredientes,
                   perdas, contas, taxas e lucro somam o preço (barras finas). */}
-              <Text style={styles.paraOndeTitulo}>Para onde vão os {formatCurrency(precoVenda)}{noSugerido ? ' do preço sugerido' : ''}</Text>
+              {/* Tour v6 final (210): "Contas do mês" R$ 0,71 no "Como esse preço foi
+                  calculado?" (sobre o sugerido R$ 1,50) x R$ 0,24 aqui (sobre o
+                  preço da pessoa, R$ 0,50) sem dizer por quê: o título diz sobre qual preço. */}
+              <Text style={styles.paraOndeTitulo}>Para onde vão os {formatCurrency(precoVenda)}{noSugerido ? ' do preço sugerido' : ' do seu preço'}</Text>
               {(() => {
                 const partes = [
                   { rotulo: 'Ingredientes e embalagem', valor: custoUnitario, cor: colors.coral },

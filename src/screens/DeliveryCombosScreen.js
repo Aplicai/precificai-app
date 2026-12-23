@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform, TextInput, Pressable } from 'react-native';
+import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciReacao from '../components/preci/PreciReacao';
@@ -92,12 +92,14 @@ function getTipoBadgeInfo(tipo) {
   return { label: tipo, color: colors.disabled };
 }
 
-// Tour 10 (H17): "R$ 1,37 · R$ 0,68 × 2" não fechava (0,684 × 2 = 1,37). Quando
-// o unitário em centavos vezes a quantidade não dá a linha, mostra 3 casas.
+// Tour 10 (H17): "R$ 1,37 · R$ 0,68 × 2" não fechava (0,684 × 2 = 1,37).
+// Tour v6 (270): 3 casas ("R$ 0,483 × 2") assustava; sempre 2 casas. Quando o
+// unitário arredondado vezes a quantidade não dá a linha, vira "≈ R$ 0,48 cada"
+// (sem prometer uma conta que não fecha).
 function rotuloCustoUnitCombo(custoUnit, qtd, totalLinha) {
   const centavos = Math.round(custoUnit * 100) / 100;
-  if (Math.abs(centavos * qtd - totalLinha) < 0.005) return formatCurrency(custoUnit);
-  return `R$\u00a0${formatNumberBR(custoUnit, 3)}`;
+  if (Math.abs(centavos * qtd - totalLinha) < 0.005) return `${formatCurrency(custoUnit)} × ${qtd}`;
+  return `≈ ${formatCurrency(custoUnit)} cada`;
 }
 
 export default function DeliveryCombosScreen() {
@@ -181,6 +183,12 @@ export default function DeliveryCombosScreen() {
 
   // Auto-save state (edit mode)
   const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved'
+  // Tour v6 (269): tocou "Salvar combo" faltando nome/produto → a Precí avisa.
+  const [tentouSalvarCombo, setTentouSalvarCombo] = useState(false);
+  // Tour v6 (271): combo novo gravando → botão "Salvando…" (a folha ficava
+  // parada 7+ s sem sinal nenhum).
+  const [salvandoNovo, setSalvandoNovo] = useState(false);
+  useEffect(() => { if (!showComboModal) setTentouSalvarCombo(false); }, [showComboModal]);
   const [loaded, setLoaded] = useState(false);
   const saveTimerRef = useRef(null);
   const novoComboRef = useRef(novoCombo);
@@ -665,9 +673,16 @@ export default function DeliveryCombosScreen() {
 
   // Save for NEW combos only
   async function salvarNovo() {
-    if (!novoCombo.nome.trim() || novoCombo.itens.length === 0) return;
+    if (salvandoNovo) return;
+    if (!novoCombo.nome.trim() || novoCombo.itens.length === 0) {
+      // Tour v6 (269): antes não fazia nada. A Precí do topo diz o que falta
+      // e o aviso aparece por cima (a Precí pode estar fora da tela).
+      setTentouSalvarCombo(true);
+      return;
+    }
     // APP-38 — loading state: spinner durante request, toast sucesso/erro, otimistic update
     setSaveStatus('saving');
+    setSalvandoNovo(true);
     const t0 = Date.now();
     try {
       const db = await getDatabase();
@@ -676,12 +691,11 @@ export default function DeliveryCombosScreen() {
         [novoCombo.nome.trim(), parsePrecoInput(novoCombo.preco_venda), embsDeliveryParaSalvar(novoCombo)]
       );
       const comboId = res.lastInsertRowId;
-      for (const item of novoCombo.itens) {
-        await db.runAsync(
-          'INSERT INTO delivery_combo_itens (combo_id, tipo, item_id, quantidade) VALUES (?, ?, ?, ?)',
-          [comboId, item.tipo, item.item_id, safeNum(item.quantidade) || 1]
-        );
-      }
+      // Tour v6 (271): itens em paralelo (eram uma ida ao servidor por item, em fila).
+      await Promise.all(novoCombo.itens.map((item) => db.runAsync(
+        'INSERT INTO delivery_combo_itens (combo_id, tipo, item_id, quantidade) VALUES (?, ?, ?, ?)',
+        [comboId, item.tipo, item.item_id, safeNum(item.quantidade) || 1]
+      )));
       // APP-38 — otimistic update: insere o combo na lista local antes do reload completo
       const elapsed = Date.now() - t0;
       if (elapsed > 3000 && typeof console !== 'undefined' && console.warn) {
@@ -710,6 +724,8 @@ export default function DeliveryCombosScreen() {
       console.error('[DeliveryCombosScreen.salvarNovo]', e);
       setSaveStatus('error');
       showSaveError(mensagemErroSalvar(e, 'Falha ao criar combo. Tente novamente.'));
+    } finally {
+      setSalvandoNovo(false);
     }
   }
 
@@ -1390,7 +1406,7 @@ export default function DeliveryCombosScreen() {
               {(() => {
                 const editando = editingCombo !== null;
                 const comecou = !!novoCombo.nome.trim() || novoCombo.itens.length > 0;
-                const faltas = !editando && comecou
+                const faltas = !editando && (comecou || tentouSalvarCombo)
                   ? [!novoCombo.nome.trim() && 'o nome', novoCombo.itens.length === 0 && 'pelo menos um produto']
                   : (editando && !novoCombo.nome.trim() ? ['o nome'] : []);
                 const f = falaFormCombo({ editando, faltas });
@@ -1568,7 +1584,7 @@ export default function DeliveryCombosScreen() {
                       <View style={{ flex: 1, alignItems: 'flex-end' }}>
                         <Text style={styles.modalItemV2CustoTotal}>{formatCurrency(totalItem)}</Text>
                         {qtd > 1 && (
-                          <Text style={styles.modalItemV2CustoUnit}>{rotuloCustoUnitCombo(custoUnit, qtd, totalItem)} × {qtd}</Text>
+                          <Text style={styles.modalItemV2CustoUnit}>{rotuloCustoUnitCombo(custoUnit, qtd, totalItem)}</Text>
                         )}
                       </View>
                     </View>
@@ -1947,6 +1963,13 @@ export default function DeliveryCombosScreen() {
                   </View>
                 </RodapeSeguro>
               ) : (
+                <>
+                {/* Tour v6 (269): o aviso fica junto do botão (a Precí do topo pode estar fora da tela). */}
+                {tentouSalvarCombo && (!novoCombo.nome.trim() || novoCombo.itens.length === 0) ? (
+                  <Text style={styles.avisoSalvarCombo} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                    {falaFormCombo({ faltas: [!novoCombo.nome.trim() && 'o nome', novoCombo.itens.length === 0 && 'pelo menos um produto'] }).texto}
+                  </Text>
+                ) : null}
                 <RodapeSeguro style={styles.modalActions}>
                   <TouchableOpacity
                     style={styles.modalCancelBtn}
@@ -1957,15 +1980,18 @@ export default function DeliveryCombosScreen() {
                     <Text style={styles.modalCancelText}>Cancelar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.modalSaveBtn}
+                    style={[styles.modalSaveBtn, salvandoNovo && { opacity: 0.7 }]}
                     onPress={salvarNovo}
+                    disabled={salvandoNovo}
                     accessibilityRole="button"
-                    accessibilityLabel="Salvar combo"
+                    accessibilityLabel={salvandoNovo ? 'Salvando combo' : 'Salvar combo'}
+                    accessibilityState={{ busy: salvandoNovo, disabled: salvandoNovo }}
                   >
-                    <Icon name="check" size={14} color="#fff" />
-                    <Text style={styles.modalSaveText}>Salvar combo</Text>
+                    {salvandoNovo ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="check" size={14} color="#fff" />}
+                    <Text style={styles.modalSaveText}>{salvandoNovo ? 'Salvando…' : 'Salvar combo'}</Text>
                   </TouchableOpacity>
                 </RodapeSeguro>
+                </>
               )}
           </View>
         </View>
@@ -2711,6 +2737,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary, flexDirection: 'row', gap: 6,
     alignItems: 'center', justifyContent: 'center',
     minHeight: 44,
+  },
+  avisoSalvarCombo: {
+    color: colors.error, fontFamily: fontFamily.medium, fontSize: fonts.small,
+    paddingHorizontal: spacing.md, paddingTop: spacing.sm,
   },
   modalSaveText: {
     color: colors.textLight, fontFamily: fontFamily.bold,

@@ -67,8 +67,29 @@ async function limparDadosLocaisDaConta() {
   try { clearMemoryCaches.push((await import('../utils/initialRoute')).reiniciarEntradaConferida); } catch {}
   // Foto do Perfil em memória (Home/Perfil): a próxima conta não vê a da anterior.
   try { clearMemoryCaches.push((await import('../hooks/useAvatar')).limparAvatarSessao); } catch {}
+  // Tour v6 (337): tudo que ficava em memória do módulo com dado da conta
+  // (a busca "xyz" da conta A aparecia na conta B). Cada import é isolado:
+  // um módulo que falhar não impede os outros.
+  const limpar = async (carregar, nome) => {
+    try { const fn = (await carregar())[nome]; if (typeof fn === 'function') clearMemoryCaches.push(fn); } catch {}
+  };
+  await limpar(() => import('../screens/AtualizarPrecosScreen'), 'esquecerUltimasListasPrecos');
+  await limpar(() => import('../hooks/useDicaDaVez'), 'esquecerContextoDicas');
+  await limpar(() => import('../components/preci/PreciFaixa'), '_zerarFaixas');
+  await limpar(() => import('../components/preci/PreciCompanheira'), 'esquecerCompanheiraMinimizada');
+  await limpar(() => import('../components/preci/regras'), '_zerarToFraco');
+  await limpar(() => import('../components/ComemoracaoProduto'), 'descartarComemoracaoPendente');
+  await limpar(() => import('../components/AvisoMargemHost'), 'descartarAvisoMargem');
+  await limpar(() => import('../utils/dataSync'), 'esquecerLinhasRecentes');
+  let clearPersistedAccountPrefs;
+  try {
+    const [{ voltarPreferenciasAoPadrao }, { PREFS_DA_CONTA }] = await Promise.all([
+      import('../hooks/usePersistedState'), import('../utils/logoutCleanup'),
+    ]);
+    clearPersistedAccountPrefs = () => voltarPreferenciasAoPadrao(PREFS_DA_CONTA);
+  } catch {}
   try { storage = require('@react-native-async-storage/async-storage').default; } catch {}
-  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearMemoryCaches });
+  await clearLocalAccountData({ storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearPersistedAccountPrefs, clearMemoryCaches });
 }
 
 /**

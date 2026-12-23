@@ -20,7 +20,7 @@
  *   onClose: () => void
  *   quadrante: 'estrela' | 'vaca' | 'interrogacao' | 'abacaxi' | null
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -33,6 +33,9 @@ import {
 } from 'react-native';
 import Icon from './Icon';
 import PreciDica from './preci/PreciDica';
+import { getDatabase } from '../database/database';
+import { isErrorResult } from '../database/dbResult';
+import { exemploDoQuadrante } from '../utils/exemplosRanking';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 
 // Conteúdo pedagógico por quadrante. Cores e ícones alinhados ao mapa
@@ -114,6 +117,22 @@ const QUADRANTES = {
 };
 
 export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
+  // Tour v6 (290): o exemplo sai do ramo da conta (perfil.segmento); sem
+  // ramo conhecido ou sem leitura, exemplo neutro.
+  const [segmento, setSegmento] = useState('');
+  useEffect(() => {
+    if (!visible) return undefined;
+    let vivo = true;
+    (async () => {
+      try {
+        const db = await getDatabase();
+        const rows = await db.getAllAsync('SELECT segmento FROM perfil LIMIT 1');
+        if (vivo && !isErrorResult(rows) && Array.isArray(rows)) setSegmento(rows[0]?.segmento || '');
+      } catch { /* fica o exemplo neutro */ }
+    })();
+    return () => { vivo = false; };
+  }, [visible]);
+
   // Guard clause: sem quadrante válido, renderiza apenas backdrop vazio.
   const data = quadrante ? QUADRANTES[quadrante] : null;
 
@@ -175,7 +194,7 @@ export default function BCGQuadranteModal({ visible, onClose, quadrante }) {
             </View>
 
             {/* Exemplo de lanchonete/restaurante */}
-            <Text style={styles.exemploText}>{data.exemplo}</Text>
+            <Text style={styles.exemploText}>{exemploDoQuadrante(quadrante, segmento) || data.exemplo}</Text>
 
             <TouchableOpacity
               style={[styles.closeBtn, { backgroundColor: data.color }]}

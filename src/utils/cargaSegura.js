@@ -54,3 +54,35 @@ export function comPrazo(promessa, ms = PRAZO_CARGA_MS, mensagem = MSG_SEM_CONEX
   });
   return Promise.race([Promise.resolve(promessa), prazo]).finally(() => clearTimeout(timer));
 }
+
+/**
+ * Tour v6 (316/318): um padrão só para "sem internet" (a Precí 'espera' +
+ * "Tentar de novo"); a faixa vermelha fica só para erro que não é de rede.
+ * O erro é de conexão? Olha a mensagem, a info segura do wrapper
+ * (DbReadError.info) e, se souber, se o aparelho está sem rede.
+ * @param {Error|string|null} erro
+ * @param {{ online?: boolean }} [opts] online=false (navigator.onLine) decide sozinho
+ */
+const PADRAO_REDE = /network request failed|failed to fetch|networkerror|load failed|sem conex|internet|offline|prazo esgotado|timed? ?out|econn|enotfound|socket hang up|fetch/i;
+export function ehErroDeConexao(erro, { online } = {}) {
+  if (online === false) return true;
+  if (!erro) return false;
+  if (erro.prazoEsgotado) return true;
+  const partes = typeof erro === 'string' ? [erro] : [erro.message, erro.info, erro.name];
+  return partes.some((p) => p && PADRAO_REDE.test(String(p)));
+}
+
+/** A fala da Precí sem internet: com algo na tela (cache/carga boa) ou sem nada. */
+export function falaSemConexao({ temDados } = {}) {
+  return temDados
+    ? 'Fiquei sem internet, então mostro o que já tinha carregado até ela voltar.'
+    : 'Fiquei sem internet agora, e assim que ela voltar eu mostro tudo aqui de novo.';
+}
+
+/** navigator.onLine no navegador; fora dele, não sabe (undefined). */
+export function aparelhoOnline() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' && typeof window !== 'undefined') return navigator.onLine;
+  } catch { /* não sabe */ }
+  return undefined;
+}

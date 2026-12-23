@@ -13,7 +13,7 @@ import { inserirVarios } from '../database/inserirVarios';
 import PreciDica from '../components/preci/PreciDica';
 import useDicaDaVez from '../hooks/useDicaDaVez';
 import AjudaPreciModal from '../components/financeiro/AjudaPreciModal';
-import { falaFinanceiro, AJUDA_FINANCEIRO, FALA_FOLHA_CUSTOS } from '../components/financeiro/falaFinanceiro';
+import { falaFinanceiro, AJUDA_FINANCEIRO, FALA_FOLHA_CUSTOS, FALA_FOLHA } from '../components/financeiro/falaFinanceiro';
 import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact } from '../utils/theme';
@@ -1770,6 +1770,11 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 </TouchableOpacity>
               </View>
               <ScrollView style={s.folhaCorpo} contentContainerStyle={{ paddingBottom: spacing.md }} keyboardShouldPersistTaps="handled">
+                {/* Tour v6 (248/255): uma Precí por folha, com uma fala curta da
+                    seção ("custos" já tem a dela dentro do corpo). */}
+                {atual && FALA_FOLHA[aberta] ? (
+                  <PreciDica naJanela texto={FALA_FOLHA[aberta].texto} reacao={FALA_FOLHA[aberta].reacao} style={{ marginBottom: spacing.sm }} />
+                ) : null}
                 {atual ? atual.corpo() : null}
               </ScrollView>
               <TouchableOpacity style={s.folhaPronto} onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar e voltar para a lista">
@@ -2240,11 +2245,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           resumo: outrosVariaveis.length ? `${pctCurto(totalOutrosVar)} de cada venda` : 'Taxa de serviço, comissão, franquia',
         }, () => (
           <View>
-            <Text style={s.stepSubtitle}>O que mais sai de toda venda além da maquininha e do imposto, como os 10% de serviço, a comissão de quem vende para você ou a parte que vai para a franquia.</Text>
-            <View style={s.notaDelivery}>
-              <Icon name="truck" size={14} color={colors.primary} duotone={false} />
-              <Text style={s.notaDeliveryTexto}>Taxas de app de delivery ficam na aba Delivery, separadas por plataforma.</Text>
-            </View>
+            {/* Tour v6 (255): a legenda e a nota do delivery viraram a fala da
+                Precí no topo da folha (FALA_FOLHA.outros). */}
             {renderOutrosBody()}
           </View>
         ))}

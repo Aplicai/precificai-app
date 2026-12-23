@@ -2254,9 +2254,28 @@ export default function EntityCreateModal({
     );
   }
 
+  // Tour v6 (231): "+ Ingrediente" abria direto o cadastro, e quem já tinha o
+  // ingrediente cadastrava de novo. Agora abre o seletor daquele tipo (lista
+  // aberta, com "Cadastrar novo" no topo); sem nada cadastrado, vai direto ao
+  // cadastro.
+  const CADASTRAR_NOVO = {
+    materia_prima: { label: 'Cadastrar novo ingrediente', abrir: () => setNestedInsumoVisible(true) },
+    preparo: { label: 'Cadastrar nova receita base', abrir: () => setNestedPreparoVisible(true) },
+    embalagem: { label: 'Cadastrar nova embalagem', abrir: () => abrirCadastroEmbalagem('itens') },
+  };
+  function escolherOuCadastrar(tipo) {
+    const lista = tipo === 'materia_prima' ? allMaterias : tipo === 'preparo' ? allPreparos : allEmbalagens;
+    if (!lista || lista.length === 0) { CADASTRAR_NOVO[tipo].abrir(); return; }
+    setBusca('');
+    // Só o produto tem os chips de tipo (no preparo não teria como voltar a "Tudo").
+    if (isProduto) setFiltroTipo(tipo);
+    setCatExpanded(p => ({ ...p, [tipo]: true }));
+  }
+
   function renderCatBlock(key, label, items, mapFn) {
     if (!items || items.length === 0) return null;
     const expanded = !!termo || catExpanded[key];
+    const novo = CADASTRAR_NOVO[key];
     return (
       <View style={styles.catBlock}>
         <TouchableOpacity
@@ -2272,6 +2291,18 @@ export default function EntityCreateModal({
             <Text style={styles.catHeaderCountText}>{items.length}</Text>
           </View>
         </TouchableOpacity>
+        {expanded && novo && (
+          <TouchableOpacity
+            style={styles.addItemRow}
+            onPress={novo.abrir}
+            activeOpacity={0.65}
+            accessibilityRole="button"
+            accessibilityLabel={novo.label}
+          >
+            <Icon name="plus" size={12} color={colors.primary} duotone={false} />
+            <Text style={[styles.addItemName, { color: colors.primary, fontFamily: fontFamily.semiBold }]} numberOfLines={1}>{novo.label}</Text>
+          </TouchableOpacity>
+        )}
         {expanded && items.map(mapFn)}
       </View>
     );
@@ -2639,8 +2670,8 @@ export default function EntityCreateModal({
                       // campos (estoque, fornecedor, fator de perda) porque reaproveita
                       // a MateriaPrimaFormScreen via ScreenInModal. O draft do
                       // produto/preparo permanece intacto (modal pai segue montado).
-                      onPress={() => setNestedInsumoVisible(true)}
-                      accessibilityLabel="Cadastrar novo ingrediente"
+                      onPress={() => escolherOuCadastrar('materia_prima')}
+                      accessibilityLabel="Adicionar ingrediente"
                     >
                       <Icon name="plus" size={11} color={colors.primary} duotone={false} />
                       <Icon name="shopping-bag" size={11} color={colors.primary} duotone={false} />
@@ -2652,8 +2683,8 @@ export default function EntityCreateModal({
                         Em preparo: cria um preparo pra usar dentro do preparo atual. */}
                     <TouchableOpacity
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '10' }}
-                      onPress={() => setNestedPreparoVisible(true)}
-                      accessibilityLabel="Cadastrar nova receita base"
+                      onPress={() => escolherOuCadastrar('preparo')}
+                      accessibilityLabel="Adicionar receita base"
                     >
                       <Icon name="plus" size={11} color={colors.primary} duotone={false} />
                       <Icon name="pot" size={11} color={colors.primary} duotone={false} />
@@ -2664,8 +2695,8 @@ export default function EntityCreateModal({
                       // Sessão 28.71: abre o formulário completo de embalagem
                       // EMPILHADO (modal por cima) em vez de navegar — mesmo motivo
                       // do "+ Insumo". Reaproveita EmbalagemFormScreen via ScreenInModal.
-                      onPress={() => abrirCadastroEmbalagem('itens')}
-                      accessibilityLabel="Cadastrar nova embalagem"
+                      onPress={() => escolherOuCadastrar('embalagem')}
+                      accessibilityLabel="Adicionar embalagem"
                     >
                       <Icon name="plus" size={11} color={colors.primary} duotone={false} />
                       <Icon name="package" size={11} color={colors.primary} duotone={false} />
@@ -2963,7 +2994,7 @@ export default function EntityCreateModal({
       {/* Tour v5 (153): remover categoria no padrão único, com a Precí. */}
       <ConfirmDeleteModal
         visible={!!confirmDeleteCat}
-        titulo="Remover categoria"
+        titulo="Excluir categoria"
         nome={confirmDeleteCat?.nome || 'esta categoria'}
         aviso={confirmDeleteCat && confirmDeleteCat.count > 0
           ? `${confirmDeleteCat.count} ${confirmDeleteCat.count === 1 ? (isProduto ? 'produto continua salvo' : 'receita base continua salva') : (isProduto ? 'produtos continuam salvos' : 'receitas base continuam salvas')}, só fica${confirmDeleteCat.count === 1 ? '' : 'm'} sem categoria.`

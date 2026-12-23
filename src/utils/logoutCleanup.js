@@ -9,8 +9,33 @@
  * Dependências por parâmetro: testável em Node, sem Expo.
  */
 
+// Tour v6 (337): buscas e filtros que as telas guardam com usePersistedState
+// (prefixo "@pref:"). O valor é da conta (texto buscado, id de categoria,
+// preço por canal, insumo escolhido): a busca "xyz" da conta A aparecia na
+// conta B. Ordenação e modo de lista são do aparelho e ficam.
+export const PREFS_DA_CONTA = Object.freeze([
+  'atualizarPrecos.busca',
+  'suporte.busca',
+  'deliveryPrecos.busca',
+  'deliveryPrecos.customPrices',
+  'comparativoCanais.busca',
+  'relatorioSimples.filtroCategoria',
+  'embalagens.filtroCategoria',
+  'deliveryCombos.busca',
+  'preparos.filtroCategoria',
+  'bcg.filterClass',
+  'deliveryProdutos.buscaItem',
+  'listaCompras.busca',
+  'fornecedores.busca',
+  'fornecedores.filtroCategoria',
+  'simulador.ajuste',
+  'simulador.insumo',
+  'produtos.filtroLucro',
+].map((k) => `@pref:${k}`));
+
 // Chaves do AsyncStorage sem user_id: valem para "quem estiver logado".
 export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
+  ...PREFS_DA_CONTA,
   // Rascunhos de criação/edição que reabrem sozinhos.
   'entityDraftToRestore',
   'reopenEntityModalAfterEdit',
@@ -40,6 +65,13 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
   'financeiro_ultima_carga_v1',
   // Trilha da Home (22/12/2026): último retrato bom da conta (por conta).
   'trilha_ultima_v1',
+  // Tour v6 (337): Precí minimizada pela conta que saiu (companheira da Entrada).
+  'preci_companheira_minimizada',
+]);
+
+// Tour v6 (337): chaves com uma parte variável (uma por tela).
+export const LOCAL_KEY_PREFIXES_CLEARED_ON_SIGNOUT = Object.freeze([
+  'preci_faixa_minimizada_',
 ]);
 
 /**
@@ -56,8 +88,10 @@ export const LOCAL_KEYS_CLEARED_ON_SIGNOUT = Object.freeze([
  * }} deps
  */
 export async function clearLocalAccountData(deps = {}) {
-  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearMemoryCaches = [] } = deps;
+  const { storage, resetDatabase, clearQueryCache, clearFeaturesCache, clearStatusFinanceiro, clearPersistedAccountPrefs, clearMemoryCaches = [] } = deps;
   try { resetDatabase?.(); } catch {}
+  // Tour v6 (337): telas ainda montadas voltam a busca/filtro ao padrão.
+  try { clearPersistedAccountPrefs?.(); } catch {}
   // Tour 19 (rodada 20): caches de memória da sessão (leitura antecipada da
   // Jornada, nome do negócio, conferência da Entrada).
   for (const fn of Array.isArray(clearMemoryCaches) ? clearMemoryCaches : []) {
@@ -70,6 +104,14 @@ export async function clearLocalAccountData(deps = {}) {
   try { clearFeaturesCache?.(); } catch {}
   if (!storage) return;
   const keys = [...LOCAL_KEYS_CLEARED_ON_SIGNOUT];
+  try {
+    if (typeof storage.getAllKeys === 'function') {
+      const todas = await storage.getAllKeys();
+      for (const k of Array.isArray(todas) ? todas : []) {
+        if (LOCAL_KEY_PREFIXES_CLEARED_ON_SIGNOUT.some((p) => String(k).startsWith(p))) keys.push(k);
+      }
+    }
+  } catch {}
   try {
     if (typeof storage.multiRemove === 'function') {
       await storage.multiRemove(keys);

@@ -427,7 +427,7 @@ export default function ConfiguracoesScreen({ navigation }) {
           accessibilityLabel="Baixar planilha para abrir no Excel"
         >
           <Icon name="download" size={16} color="#fff" />
-          <Text style={styles.backupBtnText}>Baixar planilha (Excel)</Text>
+          <Text style={styles.backupBtnText}>Baixar planilha (abre no Excel)</Text>
         </TouchableOpacity>
       </View>
 

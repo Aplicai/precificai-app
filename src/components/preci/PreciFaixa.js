@@ -126,7 +126,11 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, st
 }
 
 /** Só para testes / troca de conta. */
-export function _zerarFaixas() { cache.clear(); }
+export function _zerarFaixas() {
+  cache.clear();
+  // Tour v6 (337): faixas montadas voltam a aparecer (a próxima conta começa do zero).
+  ouvintes.forEach((set) => set.forEach((fn) => { try { fn(false); } catch (_) {} }));
+}
 
 const s = StyleSheet.create({
   caixa: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },

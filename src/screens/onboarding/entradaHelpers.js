@@ -234,7 +234,11 @@ export function faixaPrecoAgora({ entrou = null, passo, estado, pilha, precoTela
   if (!(precoVivo >= 0.01)) return null;
   const antes = Number(precoTela) || 0;
   if (antes > 0 && Math.abs(precoVivo - antes) >= 0.005) {
-    const l = seloDoPasso(passo, estado, pilhaFn, antes);
+    // Tour v6 (075/077/079): o selo sai da MESMA pilha do cartão do topo (com
+    // a prévia do que está sendo digitado). Refazer a conta com `estado`
+    // (ainda sem a prévia) dava "Preço agora R$ 36,14, igual ao de antes" com
+    // R$ 36,49 no topo. `pilhaFn` fica só como garantia de que há conta.
+    const l = typeof pilhaFn === 'function' ? seloDoPasso(passo, estado, () => pilha, antes) : null;
     if (l) return { id: `vivo-${passo}`, texto: l.texto, sinal: l.sinal, preco: precoVivo };
   } else if (entrou && entrou.texto && !(entrou.preco != null && Math.abs(precoVivo - Number(entrou.preco)) >= 0.005)) {
     return entrou;
@@ -1444,7 +1448,8 @@ export function estadoComPrevia(passo, estado, edit) {
  * certos: ao subir o preço, as taxas, o imposto, as perdas e a parte do
  * salário e das contas sobem junto. A nota agora diz isso com os números.
  */
-const NOTA_SOMOU = 'Esses são os valores que apareceram no topo de cada resposta: se você voltou e mudou uma, vale o último, e respostas do mesmo assunto (como cartão e maquininha) aparecem somadas. Eles são diferentes das partes de cima porque o salário e as contas são um pedaço de cada venda: quando o preço sobe, a parte deles sobe junto.';
+// Tour v6 final (088): era um parágrafo técnico. Agora uma frase simples.
+const NOTA_SOMOU = 'É quanto o preço subiu a cada resposta que você deu.';
 export function notaDoQuantoSomou(camadas, somou) {
   const lucroCamada = (Array.isArray(camadas) ? camadas : []).find((c) => c && c.chave === 'lucro');
   const lucroSomou = (Array.isArray(somou) ? somou : []).find((l) => l && l.chave === 'lucro');
@@ -1452,5 +1457,24 @@ export function notaDoQuantoSomou(camadas, somou) {
   const b = Math.round((Number(lucroSomou?.valor) || 0) * 100);
   if (!(a > 0) || !(b > 0) || a === b) return NOTA_SOMOU;
   const fmt = (c) => `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
-  return `${NOTA_SOMOU} Por isso o lucro somou ${fmt(b)} no preço, mas o lucro que fica para o negócio é ${fmt(a)}: o resto paga as taxas, o imposto e as perdas, que crescem junto com o preço.`;
+  return `O lucro subiu o preço em ${fmt(b)} porque as taxas e as perdas sobem junto, mas para o negócio ficam ${fmt(a)}.`;
+}
+
+/**
+ * Tour v6 (342): como a conta paga imposto, pelo Financeiro gravado (mesma
+ * regra do regimeAtual do FinanceiroConfigScreen). → 'mei' | 'empresa' | 'nenhum' | null.
+ */
+export function regimeDoFinanceiro(fin, partes) {
+  if (fin?.mei) return 'mei';
+  if (Number(fin?.impostoPerc) > 0) return 'empresa';
+  return partes?.regime || null;
+}
+
+/**
+ * Tour v6 (342): subtítulo do "Qual o próximo produto?". "Suas contas já estão
+ * salvas" aparecia numa conta cujo Financeiro ainda pedia o imposto.
+ */
+export function subtituloProximoProduto({ regime } = {}) {
+  if (!regime) return 'Agora falta só a receita deste produto. O imposto você completa depois, no Financeiro.';
+  return 'Suas contas já estão salvas, então agora falta só a receita deste produto.';
 }

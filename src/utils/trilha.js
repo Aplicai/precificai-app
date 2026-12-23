@@ -626,7 +626,9 @@ export function faixaDaTrilha(trilha) {
   return {
     etapa: { n: e.n, titulo: e.titulo },
     rotulo: e.n === 0 ? 'O começo de tudo' : `Etapa ${e.n} de ${trilha.total}`,
-    progresso: `${e.feitas} de ${e.total} ${e.total === 1 ? 'parada' : 'paradas'}`,
+    // Tour v6 (322/339): etapa de uma parada só ("0 de 1 parada") não diz
+    // nada e cortava a linha ("0 de 1 par…"): sem contagem.
+    progresso: e.total > 1 ? `${e.feitas} de ${e.total} paradas` : '',
     paradas,
     atual,
   };
@@ -692,8 +694,12 @@ export function falaDoMapa(trilha, { chegou = false } = {}) {
 }
 
 /**
- * Onde a parada da vez fica (para o cartão dizer "Etapa 2 · parada 3 de 4").
- * → { etapa, titulo, posicao, total, texto } | null
+ * Onde a parada da vez fica.
+ * Tour v6 (313): o cartão da etapa dizia "3 de 4 paradas" (feitas) e logo
+ * abaixo "parada 1 de 4" (posição), duas contagens que pareciam brigar. Agora
+ * o texto conta o mesmo que o cartão: quantas faltam ("Etapa 2, seus
+ * ingredientes · faltam 2 paradas" / "· última parada").
+ * → { etapa, titulo, posicao, total, faltam, texto } | null
  */
 export function posicaoDaParada(trilha) {
   if (!trilha || !trilha.atual) return null;
@@ -701,6 +707,11 @@ export function posicaoDaParada(trilha) {
   if (!e) return null;
   const i = e.paradas.findIndex((p) => p.key === trilha.atual.parada);
   if (i < 0) return null;
-  const texto = e.n === 0 ? 'O começo de tudo' : `Etapa ${e.n}, ${e.titulo.charAt(0).toLowerCase()}${e.titulo.slice(1)} · parada ${i + 1} de ${e.paradas.length}`;
-  return { etapa: e.n, titulo: e.titulo, posicao: i + 1, total: e.paradas.length, texto };
+  const total = e.paradas.length;
+  const feitas = Number.isFinite(e.feitas) ? e.feitas
+    : e.paradas.filter((p) => p.estado === 'done' || p.estado === 'pulada').length;
+  const faltam = Math.max(1, total - feitas);
+  const quanto = faltam === 1 ? 'última parada' : `faltam ${faltam} paradas`;
+  const texto = e.n === 0 ? 'O começo de tudo' : `Etapa ${e.n}, ${e.titulo.charAt(0).toLowerCase()}${e.titulo.slice(1)} · ${quanto}`;
+  return { etapa: e.n, titulo: e.titulo, posicao: i + 1, total, faltam, texto };
 }

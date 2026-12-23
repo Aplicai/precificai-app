@@ -7,21 +7,31 @@ import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DICAS } from '../data/preciDicas';
-import { indiceDaVez, dicasPossiveis, PREFIXO_CONTADOR } from '../utils/dicaSemRepetir';
+import { indiceDaVez, dicasPossiveis, PREFIXO_CONTADOR, REQUISITOS_DICA } from '../utils/dicaSemRepetir';
 import { getDatabase } from '../database/database';
 import { isErrorResult } from '../database/dbResult';
 
 const memoria = new Map();
 
-// Tour v6 (330): o que a conta já tem, para pular dica de recurso que ela
-// ainda não usa (item com `requer`). Lido ao focar; falhou = não sabe (mantém).
+// Tour v6 (330, 322/339): o que a conta já tem (produtos, ingredientes,
+// receitas base, embalagens, vendas), para pular dica de algo que ela ainda não
+// usa (item com `requer`). Lido ao focar; falhou uma leitura = aquela chave
+// fica sem saber (a dica fica).
 let contextoCache = null;
 async function lerContexto() {
   try {
     const db = await getDatabase();
-    const rows = await db.getAllAsync('SELECT id FROM produtos LIMIT 1');
-    if (isErrorResult(rows) || !Array.isArray(rows)) return contextoCache;
-    contextoCache = { produtos: rows.length > 0 };
+    const chaves = Object.keys(REQUISITOS_DICA);
+    const lidos = await Promise.all(chaves.map(async (k) => {
+      try {
+        const rows = await db.getAllAsync(`SELECT id FROM ${REQUISITOS_DICA[k]} LIMIT 1`);
+        if (isErrorResult(rows) || !Array.isArray(rows)) return undefined;
+        return rows.length > 0;
+      } catch { return undefined; }
+    }));
+    const novo = { ...(contextoCache || {}) };
+    chaves.forEach((k, i) => { if (lidos[i] !== undefined) novo[k] = lidos[i]; });
+    contextoCache = novo;
   } catch { /* sem leitura: fica o que já se sabia */ }
   return contextoCache;
 }

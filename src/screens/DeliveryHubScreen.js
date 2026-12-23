@@ -744,7 +744,7 @@ export default function DeliveryHubScreen({ navigation }) {
                         onPress={() => setDeleteModal(plat)}
                       >
                         <Icon name="trash-2" size={14} color={colors.error} />
-                        <Text style={styles.deleteBtnText}>Remover plataforma</Text>
+                        <Text style={styles.deleteBtnText}>Excluir plataforma</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -803,10 +803,10 @@ export default function DeliveryHubScreen({ navigation }) {
           "Cancelar" não fechava e o nome não aparecia. */}
       <ConfirmDeleteModal
         visible={!!deleteModal}
-        titulo="Remover plataforma?"
+        titulo="Excluir plataforma?"
         nome={deleteModal?.plataforma || ''}
         mensagem={deleteModal ? `Saem também as taxas e os preços que você pôs no ${deleteModal.plataforma}` : null}
-        confirmLabel="Remover"
+        confirmLabel="Excluir"
         onCancel={() => setDeleteModal(null)}
         onConfirm={() => deleteModal && deletePlataforma(deleteModal.id)}
       />

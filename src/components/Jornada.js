@@ -29,7 +29,7 @@ import { notifyDataChanged, subscribeDataChanged } from '../utils/dataSync';
 import { pedirComemoracaoProduto } from './ComemoracaoProduto';
 import { escolherComemoracao } from '../utils/comemoracaoProduto';
 import { useReduzirMovimento } from './onboarding/Comemoracao';
-import { lucroPorVendaDoProduto } from '../services/lucroProduto';
+import { produtosComPrecoEConta } from '../services/lucroProduto';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PreciInline from './preci/PreciInline';
@@ -175,6 +175,9 @@ export function anteciparJornada(uid = null) {
 /** Tour 19 (rodada 20): conta saiu ou trocou — a leitura antecipada não vale mais. */
 export function descartarJornadaAntecipada() {
   antecipada.descartar();
+  // Tour v6 (337): festas e contagem de preços desta sessão eram da conta que saiu.
+  celebradasNaSessao.clear();
+  precosNaSessao = null;
 }
 
 const USA_DRIVER_NATIVO = Platform.OS !== 'web';
@@ -407,16 +410,9 @@ export default function Jornada({ onEstado, compacto = false, linhas = false, so
         (async () => {
           let escolha = null;
           try {
-            const db = await getDatabase();
-            const rows = await db.getAllAsync('SELECT id, nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT 6');
-            const produtos = [];
-            for (const r of (Array.isArray(rows) ? rows : [])) {
-              if (!r || !r.nome) continue;
-              // Lucro por unidade junto do preço (mesma conta da Home).
-              let lucro = null;
-              try { lucro = await lucroPorVendaDoProduto(db, r.id); } catch (_) { lucro = null; }
-              produtos.push({ id: r.id, nome: r.nome, preco: Number(r.preco_venda) || 0, lucro });
-            }
+            // Lucro por unidade (mesma conta da Home) e preço sugerido: tour v6
+            // (137), abaixo do sugerido não conta como "preço certo".
+            const produtos = await produtosComPrecoEConta(await getDatabase(), 6);
             escolha = escolherComemoracao(produtos);
           } catch (_) { escolha = null; }
           // Tour v5 (198): a festa abria atrasada, por cima do toque no sino

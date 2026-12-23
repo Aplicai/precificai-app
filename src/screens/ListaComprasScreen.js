@@ -7,6 +7,7 @@ import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme
 import { formatCurrency, converterParaBase, safeNum, getTipoUnidade } from '../utils/calculations';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel } from '../components/preci/faixa';
 import InfoToast from '../components/InfoToast';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -558,7 +559,9 @@ export default function ListaComprasScreen({ navigation }) {
             Com produtos na tela, a explicação vira a faixa com dica da Precí
             (src/components/preci/faixa.js); carregando, com erro, buscando ou
             sem produto (o vazio já tem a Precí), fica o cartão de antes. */}
-        {faixaPreciVisivel ? (
+        {/* Tour v6 (265): com a lista gerada, a Precí desce para o resultado
+            (uma só na tela); a faixa do topo sai. */}
+        {lista ? null : faixaPreciVisivel ? (
           <PreciFaixa tela="lista_compras" visivel dica={dicaDaTela('lista_compras')} style={{ marginHorizontal: 0, marginTop: 0, marginBottom: spacing.sm }} />
         ) : (
         <View style={styles.infoCard}>
@@ -687,6 +690,13 @@ export default function ListaComprasScreen({ navigation }) {
                 {lista.titulo}
               </Text>
             </View>
+            <PreciDica
+              reacao="lista"
+              texto={lista.custoTotal > 0
+                ? `Leve essa lista ao mercado, que essa produção sai por cerca de ${formatCurrency(lista.custoTotal)}`
+                : 'Leve essa lista ao mercado e confira as quantidades antes de sair'}
+              style={{ marginBottom: spacing.sm }}
+            />
 
             {lista.categorias.map(cat => (
               <View key={cat} style={styles.categorySection}>
@@ -732,16 +742,8 @@ export default function ListaComprasScreen({ navigation }) {
               <Text style={styles.totalValue}>{formatCurrency(lista.custoTotal)}</Text>
             </View>
 
-            {/* Export PDF button */}
-            <TouchableOpacity
-              style={styles.exportBtn}
-              onPress={exportarPDF}
-              accessibilityRole="button"
-              accessibilityLabel="Exportar lista de compras em PDF"
-            >
-              <Icon name="printer" size={16} color={colors.primary} />
-              <Text style={styles.exportBtnText}>Exportar PDF / Imprimir</Text>
-            </TouchableOpacity>
+            {/* Tour v6 (265): o "Exportar PDF" ficava embaixo do botão fixo
+                "Gerar lista"; agora ele mora no rodapé fixo, ao lado. */}
           </View>
         )}
       </ScrollView>
@@ -751,8 +753,20 @@ export default function ListaComprasScreen({ navigation }) {
 
       {/* Sticky bottom CTA — Gerar lista */}
       <View style={[styles.stickyFooter, { bottom: bottomOffset }]} pointerEvents="box-none">
+        <View style={[styles.rodapeLinha, isDesktop && styles.gerarBtnDesktop]}>
+        {lista ? (
+          <TouchableOpacity
+            style={[styles.exportBtn, styles.exportBtnRodape]}
+            onPress={exportarPDF}
+            accessibilityRole="button"
+            accessibilityLabel="Exportar lista de compras em PDF"
+          >
+            <Icon name="printer" size={16} color={colors.primary} />
+            <Text style={styles.exportBtnText} numberOfLines={1}>Exportar PDF</Text>
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
-          style={[styles.gerarBtn, isDesktop && styles.gerarBtnDesktop, (!temProdutosSelecionados || gerando) && styles.gerarBtnDisabled]}
+          style={[styles.gerarBtn, styles.gerarBtnRodape, (!temProdutosSelecionados || gerando) && styles.gerarBtnDisabled]}
           onPress={gerarLista}
           disabled={!temProdutosSelecionados || gerando}
           accessibilityRole="button"
@@ -768,6 +782,7 @@ export default function ListaComprasScreen({ navigation }) {
             </>
           )}
         </TouchableOpacity>
+        </View>
       </View>
       {/* Sessão 28.53 — feedback toast (gerar lista / exportar PDF) */}
       <InfoToast
@@ -875,6 +890,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8, minHeight: 40,
   },
   gerarBtnDesktop: { alignSelf: 'center', width: '100%', maxWidth: LARGURA_DESKTOP.formulario },
+  rodapeLinha: { flexDirection: 'row', gap: spacing.sm },
+  gerarBtnRodape: { flex: 1 },
+  exportBtnRodape: { flex: 1, marginTop: 0, minHeight: 40 },
   gerarBtnDisabled: { opacity: 0.5 },
   gerarBtnText: { fontSize: 14, fontFamily: fontFamily.bold, color: '#fff' },
 

@@ -54,3 +54,22 @@ test('mais de 3 com preço: nada (a meta é 2º e 3º)', () => {
   const l = [1, 2, 3, 4].map((id) => ({ id, nome: `P${id}`, preco: 5, lucro: 1 }));
   assert.equal(escolherComemoracao(l), null);
 });
+
+// Tour v6 (137): "2 produtos com preço certo!" com o Pudim vendido ABAIXO do
+// preço sugerido. Só é certo quem cobra pelo menos o preço sugerido.
+test('preço abaixo do sugerido não é preço certo (mesmo com lucro)', () => {
+  assert.equal(produtoComPrecoCerto({ preco: 10, lucro: 1.2, sugerido: 12 }), false);
+  assert.equal(produtoComPrecoCerto({ preco: 12, lucro: 2, sugerido: 12 }), true);
+  assert.equal(produtoComPrecoCerto({ preco: 11.996, lucro: 2, sugerido: 12 }), true); // arredonda para R$ 12,00
+  assert.equal(produtoComPrecoCerto({ preco: 15, lucro: 3, sugerido: 12 }), true);
+  // Sem sugerido conhecido: vale só o lucro.
+  assert.equal(produtoComPrecoCerto({ preco: 10, lucro: 1, sugerido: null }), true);
+});
+
+test('escolherComemoracao não conta o Pudim abaixo do sugerido', () => {
+  const pudim = { id: 1, nome: 'Pudim', preco: 10, lucro: 1, sugerido: 14 };
+  const bolo = { id: 2, nome: 'Bolo de pote', preco: 14.29, lucro: 2.15, sugerido: 14.29 };
+  assert.equal(escolherComemoracao([pudim, bolo]), null);
+  const torta = { id: 3, nome: 'Torta', preco: 20, lucro: 4, sugerido: 20 };
+  assert.equal(escolherComemoracao([pudim, bolo, torta]).numero, 2);
+});

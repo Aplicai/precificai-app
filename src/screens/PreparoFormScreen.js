@@ -1388,7 +1388,7 @@ export default function PreparoFormScreen({ route, navigation }) {
             onPress={salvarNovo}
             disabled={saving}
           >
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando...' : 'Salvar Receita base'}</Text>
+            <Text style={styles.btnSaveText}>{saving ? 'Salvando...' : 'Salvar receita base'}</Text>
           </TouchableOpacity>
         </View>
       )}

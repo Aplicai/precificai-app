@@ -35,6 +35,12 @@ function definirMinimizada(v) {
   salvarMinimizada(AsyncStorage, minimizadaCache);
 }
 
+/** Tour v6 (337): conta saiu/trocou — a próxima começa com a Precí aberta. */
+export function esquecerCompanheiraMinimizada() {
+  minimizadaCache = null;
+  ouvintes.forEach((fn) => { try { fn(false); } catch (_) {} });
+}
+
 function useMinimizada() {
   const [v, setV] = useState(minimizadaCache);
   useEffect(() => {

@@ -96,6 +96,8 @@ import PilhaDoPreco, { TelaDaConta } from '../../components/onboarding/PilhaDoPr
 import CartaoEscolha, { ChipToque, VERDE, VERDE_ESC, MENTA_CL, AMARELO, AMARELO_CL } from '../../components/onboarding/CartaoEscolha';
 import Comemoracao from '../../components/onboarding/Comemoracao';
 import { pedirComemoracaoProduto, comemoracaoJaVista } from '../../components/ComemoracaoProduto';
+import { produtoComPrecoCerto } from '../../utils/comemoracaoProduto';
+import { produtosComPrecoEConta } from '../../services/lucroProduto';
 import BarraFases from '../../components/onboarding/BarraFases';
 import { podeVenderNoApp } from '../../utils/vendaNoApp';
 import { SEGMENTOS, exemplosSemRepetir, segmentoPeloNicho, QUANTIDADES_MES, perdaNoMes, linkWhatsAppDoPreco } from '../../utils/entradaExtras';
@@ -111,7 +113,7 @@ import {
   seloDoPasso, deltaDoPasso, avisoPrecoAlto, pagamentoPodeSeguir, pagamentoAoMudar, pagamentoParaGravar, dicaDoPagamento, estadoComPrevia,
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
-  rotasAoSairDaEntrada,
+  rotasAoSairDaEntrada, regimeDoFinanceiro, subtituloProximoProduto,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
@@ -726,6 +728,8 @@ export default function EntradaScreen({ navigation, route }) {
   // Tour v6 (344): Financeiro completo mas nenhum produto ainda: o fluxo é o
   // curto (só a receita), mas não é o "próximo" produto, é o primeiro.
   const [semProdutos, setSemProdutos] = useState(false);
+  // Tour v6 (342): como a conta paga imposto (null = o Financeiro ainda pede).
+  const [regimeFin, setRegimeFin] = useState(undefined);
   // Tour 13 (D04): a tela da Entrada fica montada na pilha; ao voltar pelo
   // "Novo produto" os exemplos vinham da lista de quando ela abriu (Brigadeiro
   // e Beijinho, que já existiam). Relê os produtos a cada vez que ela ganha o foco.
@@ -849,6 +853,7 @@ export default function EntradaScreen({ navigation, route }) {
       let partes = null;
       try { partes = partesConferidas(ajustes || {}, fin || {}); } catch (_) { partes = null; }
       if (fin && partes) fin = { ...fin, partes };
+      try { setRegimeFin(regimeDoFinanceiro(fin, partes)); } catch (_) { /* fica sem saber */ }
       if (fin && !Array.isArray(fin.faturamentoMeses) && meses) fin = { ...fin, faturamentoMeses: meses.map((m) => Number(m.valor) || 0) };
       const m = completo && fin ? 'proximo' : 'completo';
       setModo(m);
@@ -1870,7 +1875,17 @@ export default function EntradaScreen({ navigation, route }) {
       // 2º e 3º produto (pela jornada): a comemoração do produto (X72, por
       // cima do app) no lugar da tela de resultado. Produto do cardápio (a
       // pessoa ainda escolhe qual preço fica) ou fila do cardápio: resultado.
+      // Tour v6 (137): "2 produtos com preço certo!" saía com o Pudim vendido
+      // ABAIXO do preço sugerido. Só abre a festa se todos os produtos com
+      // preço têm preço certo (lucro e preço ≥ sugerido); senão, o resultado.
+      let todosCertos = false;
       if (modo === 'proximo' && (comPreco === 2 || comPreco === 3) && !manter.precoManter && !proximoCardapio) {
+        try {
+          const lista = await produtosComPrecoEConta(db, comPreco);
+          todosCertos = lista.length === comPreco && lista.every(produtoComPrecoCerto);
+        } catch (_) { todosCertos = false; }
+      }
+      if (todosCertos) {
         const lucroVenda = camadasFinais.find((c) => c.chave === 'lucro')?.valor || null;
         const pedidoFesta = { numero: comPreco, produto: { nome: itemC?.produtoId ? (manter.nome || itemC.nome) : e.produto, preco: precoGravado, lucro: lucroVenda } };
         // Tour 8 (B13): antes a comemoração era pedida ANTES do reset: o host
@@ -1953,7 +1968,7 @@ export default function EntradaScreen({ navigation, route }) {
         <>
           <Pergunta
             titulo={primeiro ? 'Por qual produto vamos começar?' : semProdutos ? 'Qual o seu primeiro produto?' : 'Qual o próximo produto?'}
-            sub={primeiro ? null : 'Suas contas já estão salvas, então agora falta só a receita deste produto.'}
+            sub={primeiro ? null : subtituloProximoProduto({ regime: regimeFin === undefined ? 'desconhecido' : regimeFin })}
           />
           {primeiro ? (
             <View style={[s.chips, { marginBottom: 16 }]} accessibilityRole="radiogroup" accessibilityLabel="O que você vende">
@@ -2380,9 +2395,9 @@ export default function EntradaScreen({ navigation, route }) {
     const fonte = ui.fonte;
     const manual = fonte === 'manual';
     const titulo = ui.parecida ? 'Não achei a receita exata. Esta parecida serve?'
-      : manual ? `Receita do ${estado.produto}`
+      : manual ? `Receita de ${estado.produto}`
       : fonte === 'nicho' || fonte === 'falhou' ? 'Comecei com o básico do seu ramo'
-        : `Receita do ${estado.produto}`;
+        : `Receita de ${estado.produto}`;
     const sub = ui.parecida ? `É a de ${String(ui.parecida).toLowerCase()}. Ajuste o que precisar.`
       : manual ? 'Toque em Outro ingrediente e coloque o que vai na receita inteira, com as quantidades, por exemplo 500 g de picanha.'
       : fonte === 'nicho' || fonte === 'falhou' ? 'Ajuste a lista do jeito que você faz, mudando as quantidades ou tirando o que não usa.'

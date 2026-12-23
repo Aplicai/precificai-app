@@ -365,7 +365,8 @@ test('Home: faixa baixa só com a etapa atual, as paradas dela e a parada da vez
   // Etapa 0 (conta sem o 1º preço): uma parada só.
   const zero = T.faixaDaTrilha(montar(retratoNovo({ produtos: [] }), jornada({ concluidas: [] })));
   assert.equal(zero.rotulo, 'O começo de tudo');
-  assert.equal(zero.progresso, '0 de 1 parada');
+  // Tour v6 (322/339): etapa de uma parada só não mostra "0 de 1 parada".
+  assert.equal(zero.progresso, '');
   assert.equal(zero.atual.key, 'primeiro_preco');
   assert.equal(T.faixaDaTrilha(null), null);
   assert.equal(T.modoNaHome(null), null);
@@ -526,11 +527,14 @@ test('falaDoMapa: a Precí explica a trilha (chegada, etapa, fechamento, em dia)
   assert.equal(T.falaDoMapa(null), null);
 });
 
-test('posicaoDaParada: "Etapa 2, seus ingredientes · parada 3 de 4"', () => {
+// Tour v6 (313): uma contagem só, a mesma do cartão da etapa (quantas faltam).
+test('posicaoDaParada: "Etapa 2, seus ingredientes · faltam 2 paradas"', () => {
   const t = montar(retratoNovo({ ...FIN, insumos: [{ id: 10, valor_pago: 20, preco_por_kg: 5, marca: '' }] }));
   const p = T.posicaoDaParada(t);
   assert.deepEqual({ etapa: p.etapa, posicao: p.posicao, total: p.total }, { etapa: 2, posicao: 3, total: 4 });
-  assert.equal(p.texto, 'Etapa 2, seus ingredientes · parada 3 de 4');
+  assert.equal(p.faltam, 2);
+  assert.equal(p.texto, 'Etapa 2, seus ingredientes · faltam 2 paradas');
+  assert.doesNotMatch(p.texto, /parada \d de \d/);
   const zero = montar(retratoNovo({ produtos: [] }), jornada({ concluidas: [] }));
   assert.equal(T.posicaoDaParada(zero).texto, 'O começo de tudo');
   assert.equal(T.posicaoDaParada(null), null);

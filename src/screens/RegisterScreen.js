@@ -10,6 +10,7 @@ import useListDensity from '../hooks/useListDensity';
 import useRateLimit from '../hooks/useRateLimit';
 import { mapAuthError, mapGoogleAuthError } from '../utils/authErrors';
 import ResumoLegal from '../components/ResumoLegal';
+import PreciDica from '../components/preci/PreciDica';
 import { RESUMO_TERMOS, RESUMO_PRIVACIDADE, abrirTermosCompletos, abrirPoliticaCompleta } from '../config/textosLegais';
 import { parseRateLimitSeconds } from '../utils/parseRateLimit';
 import { MIN_PASSWORD_LENGTH, validatePassword, passwordCriteria } from '../utils/passwordPolicy';
@@ -93,11 +94,11 @@ export default function RegisterScreen({ navigation }) {
     // P1/P2 audit: validação por campo (não "preencha tudo" genérico)
     const emailTrim = email.trim();
     if (!emailTrim && !password.trim()) {
-      setError('Preencha email e senha para continuar.');
+      setError('Preencha e-mail e senha para continuar.');
       return;
     }
     if (!emailTrim) {
-      setError('Informe seu email.');
+      setError('Informe seu e-mail.');
       return;
     }
     if (!password.trim()) {
@@ -106,7 +107,7 @@ export default function RegisterScreen({ navigation }) {
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if (!emailRegex.test(emailTrim)) {
-      setError('Email inválido. Verifique se está no formato nome@dominio.com');
+      setError('E-mail inválido. Verifique se está no formato nome@dominio.com');
       return;
     }
     // Política única em passwordPolicy.js (compartilhada com ResetPasswordScreen).
@@ -207,7 +208,7 @@ export default function RegisterScreen({ navigation }) {
             <View style={styles.successIconCircle}>
               <Icon name="mail" size={28} color={colors.primary} />
             </View>
-            <Text style={styles.cardTitle}>Verifique seu email</Text>
+            <Text style={styles.cardTitle}>Verifique seu e-mail</Text>
             <Text style={styles.successText}>
               Enviamos um link para{' '}
               <Text style={{ fontFamily: fontFamily.semiBold, color: colors.text }}>{email}</Text>.
@@ -428,6 +429,8 @@ export default function RegisterScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              {/* Tour v6 (017): a mesma Precí da tela Termos, na janela do cadastro. */}
+              <PreciDica naJanela reacao="estudiosa" texto="Separei aqui o principal dos termos em poucas linhas, e a versão completa fica no botão." style={{ marginBottom: spacing.sm }} />
               {/* Mesmo resumo da tela Termos (fonte única: config/textosLegais). */}
               <ResumoLegal
                 itens={RESUMO_TERMOS}
@@ -455,6 +458,8 @@ export default function RegisterScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              {/* Tour v6 (019): a mesma Precí da tela Privacidade. */}
+              <PreciDica naJanela reacao="seguro" texto="Seus dados são seus, e aqui está o resumo de como eu cuido deles com carinho." style={{ marginBottom: spacing.sm }} />
               {/* Mesmo resumo da tela Privacidade (fonte única: config/textosLegais). */}
               <ResumoLegal
                 itens={RESUMO_PRIVACIDADE}

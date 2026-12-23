@@ -53,8 +53,23 @@ function _notify(storageKey, val, except) {
   }
 }
 
+// Tour v6 (337): pedido "volte ao padrão" (conta saiu/trocou). Cada instância
+// usa o próprio defaultValue.
+const VOLTAR_AO_PADRAO = Symbol('voltarAoPadrao');
+
+/**
+ * Conta saiu ou trocou: as instâncias montadas destas chaves ("@pref:…",
+ * ver PREFS_DA_CONTA em src/utils/logoutCleanup.js) voltam ao padrão. O
+ * AsyncStorage é limpo pelo clearLocalAccountData.
+ */
+export function voltarPreferenciasAoPadrao(storageKeys = []) {
+  for (const k of storageKeys) _notify(k, VOLTAR_AO_PADRAO, null);
+}
+
 export default function usePersistedState(key, defaultValue) {
   const [value, _setValue] = useState(defaultValue);
+  const defaultRef = useRef(defaultValue);
+  defaultRef.current = defaultValue;
   const [loaded, setLoaded] = useState(false);
   const storageKey = `@pref:${key}`;
   const skipSaveRef = useRef(true);
@@ -98,7 +113,9 @@ export default function usePersistedState(key, defaultValue) {
 
   // Subscribe to other instances' updates (mesma chave).
   useEffect(() => {
-    const listener = (next) => {
+    const listener = (recebido) => {
+      // Volta ao padrão (gravar o padrão no storage não carrega nada da conta).
+      const next = recebido === VOLTAR_AO_PADRAO ? defaultRef.current : recebido;
       // Atualiza só se diferente — evita renders redundantes.
       if (valueRef.current !== next) {
         valueRef.current = next;

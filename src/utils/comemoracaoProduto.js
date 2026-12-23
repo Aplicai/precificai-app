@@ -96,6 +96,10 @@ export function layoutCobreAJanela(alturaLayout, alturaJanela) {
  */
 export function produtoComPrecoCerto(p) {
   if (!p || !(Number(p.preco) > 0)) return false;
+  // Tour v6 (137): cobrar abaixo do preço sugerido não é "preço certo", mesmo
+  // com algum lucro (o Pudim abaixo do sugerido contava). Arredonda ao centavo.
+  const sug = Number(p.sugerido);
+  if (Number.isFinite(sug) && sug > 0 && Math.round(Number(p.preco) * 100) < Math.round(sug * 100)) return false;
   if (p.lucro == null || p.lucro === '') return true;
   const l = Number(p.lucro);
   if (!Number.isFinite(l)) return true;

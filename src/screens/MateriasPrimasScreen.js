@@ -41,6 +41,8 @@ function StatusTag({ item }) {
 }
 import SearchBar from '../components/SearchBar';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
+import { ehErroDeConexao, aparelhoOnline } from '../utils/cargaSegura';
 import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel, resumoIngredientes } from '../components/preci/faixa';
 import EmptyState from '../components/EmptyState';
@@ -169,6 +171,8 @@ export default function MateriasPrimasScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(null);
+  // Tour v6 (318): erro de rede vira a Precí esperando (vermelho só para os outros).
+  const [loadErrorRede, setLoadErrorRede] = useState(false);
   // Soft-delete via UndoToast (P1-11)
   const undoDelete = useUndoableDelete();
   // Ordenação (P1-22)
@@ -399,6 +403,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       setSections(secs);
     } catch (e) {
       const msg = (e && e.message) ? e.message : 'Falha ao carregar ingredientes.';
+      setLoadErrorRede(ehErroDeConexao(e, { online: aparelhoOnline() }));
       setLoadError(msg);
       if (typeof console !== 'undefined' && console.error) console.error('[MateriasPrimasScreen.loadData]', e);
     } finally {
@@ -664,7 +669,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover categoria',
+      titulo: 'Excluir categoria',
       nome: cat ? cat.nome : 'esta categoria',
       aviso: 'Os ingredientes dela continuam salvos, só ficam sem categoria.',
       onConfirm: async () => {
@@ -908,7 +913,10 @@ export default function MateriasPrimasScreen({ navigation }) {
       </View>
 
       {/* Banner de erro de carregamento (P1) */}
-      {loadError && (
+      {loadError && loadErrorRede ? (
+        <PreciSemConexao temDados={totalInsumos > 0} onRetry={() => loadData()} style={{ marginHorizontal: spacing.md, marginTop: spacing.sm }} />
+      ) : null}
+      {loadError && !loadErrorRede && (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>

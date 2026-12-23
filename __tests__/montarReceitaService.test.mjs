@@ -315,3 +315,23 @@ test('tour 6 (B05): receita base da IA liga ingredientes da conta, cria os que f
   assert.equal(r.rende, 450);
   assert.deepEqual(await ingredientesParaReceitaBase(db, []), { itens: [], rende: 0 });
 });
+
+// Tour v6 (083): o 1º "Ver meu preço" ficava 6–30 s em "conexão lenta". O 1º
+// produto cria quase todos os ingredientes, e cada um era uma ida ao servidor
+// (o app instalado só abre 5 por vez). Agora os novos da mesma tabela vão juntos.
+test('ingredientes novos vão num INSERT só (ids na ordem) e as ligações usam esses ids', async () => {
+  const db = dbFalso();
+  const lotes = [];
+  let id = 500;
+  db.insertManyAsync = async (sql, lista) => {
+    lotes.push({ sql, n: lista.length });
+    return lista.map(() => ({ lastInsertRowId: ++id, changes: 1 }));
+  };
+  await salvarPrecoMontado(db, { ...base, custoReceita: 30 });
+  const loteMp = lotes.find((l) => l.sql.startsWith('INSERT INTO materias_primas'));
+  assert.ok(loteMp, 'materias_primas em lote');
+  assert.equal(loteMp.n, 3);
+  assert.equal(db.chamadas.filter((x) => x.sql.startsWith('INSERT INTO materias_primas')).length, 0);
+  // Ligações (também em lote) apontam para os ids que o lote devolveu (501..503) e o 42 da conta.
+  assert.ok(lotes.some((l) => l.sql.startsWith('INSERT INTO produto_ingredientes') && l.n === 4));
+});

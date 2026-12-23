@@ -65,6 +65,9 @@ export function aplicarLinhasRecentes(table, rows, desde) {
 /**
  * Inscreve um callback. Retorna função de unsubscribe.
  */
+/** Tour v6 (337): linhas gravadas pela conta que saiu não entram nas listas da próxima. */
+export function esquecerLinhasRecentes() { linhasRecentes.clear(); }
+
 export function subscribeDataChanged(cb) {
   if (typeof cb !== 'function') return () => {};
   listeners.add(cb);

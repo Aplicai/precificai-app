@@ -59,6 +59,34 @@ export function contaDasLinhas({ produto, ings = [], preps = [], embs = [], cfgs
   };
 }
 
+/**
+ * Tour v6 (137): os últimos produtos com preço, com lucro por venda e preço
+ * sugerido, para a comemoração contar só quem tem "preço certo"
+ * (escolherComemoracao). Leitura com erro → lança (quem chama não comemora).
+ * → [{ id, nome, preco, lucro, sugerido }]
+ */
+export async function produtosComPrecoEConta(db, limite = 6) {
+  const n = Math.max(1, Math.min(20, Math.floor(Number(limite) || 6)));
+  const rows = await db.getAllAsync(`SELECT id, nome, preco_venda FROM produtos WHERE preco_venda > 0 ORDER BY id DESC LIMIT ${n}`);
+  if (!lista(rows)) throw new Error('produtos: leitura falhou');
+  const out = [];
+  for (const r of rows) {
+    if (!r || !r.nome) continue;
+    const preco = Number(r.preco_venda) || 0;
+    let lucro = null;
+    let sugerido = null;
+    try {
+      const conta = await contaDoProduto(db, r.id);
+      if (conta) {
+        lucro = conta.lucroCom(preco);
+        sugerido = conta.sugerido > 0 ? conta.sugerido : null;
+      }
+    } catch (_) { /* sem a conta: conta como desconhecida */ }
+    out.push({ id: r.id, nome: r.nome, preco, lucro, sugerido });
+  }
+  return out;
+}
+
 async function linhasDoProduto(db, produtoId) {
   const id = Number(produtoId);
   if (!db || !(id > 0)) return null;

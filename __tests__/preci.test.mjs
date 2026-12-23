@@ -180,6 +180,8 @@ test('todo comPreci do código é tela vazia com fala', () => {
     let m;
     while ((m = re.exec(t))) for (const q of m[1].matchAll(/'(\w+)'|"(\w+)"/g)) usadas.add(q[1] || q[2]);
   }
+  // Tour v6 (316/318): o vazio "sem conexão" mora no PreciSemConexao (aviso único).
+  if (codigo.some(([p, t]) => p.endsWith('PreciSemConexao.js') && /vazio\.sem_conexao/.test(t))) usadas.add('sem_conexao');
   assert.ok(usadas.size >= 15, `achou ${usadas.size} telas`);
   for (const tela of usadas) {
     assert.ok(F.TELAS_VAZIAS.includes(tela), `${tela} fora de TELAS_VAZIAS`);
@@ -198,9 +200,10 @@ test('Precí fora de pagamento e de erro técnico', () => {
   }
   // Tour v6 (323/324, Erick): sem internet não é erro do servidor, então o
   // "Sem conexão agora" de Atualizar preços tem a Precí explicando.
+  // Tour v6 (316/318): agora pelo aviso único PreciSemConexao.
   const ap = codigo.find(([p]) => p.endsWith('AtualizarPrecosScreen.js'))[1];
-  const semConexao = ap.slice(ap.indexOf('Sem conexão agora') - 200, ap.indexOf('Sem conexão agora') + 400);
-  assert.ok(/comPreci="sem_conexao"/.test(semConexao));
+  const semConexao = ap.slice(ap.indexOf('const semConexaoVazio'), ap.indexOf('const semConexaoVazio') + 400);
+  assert.ok(/<PreciSemConexao\b/.test(semConexao));
 });
 
 test('cabe no balão: frases curtas', () => {

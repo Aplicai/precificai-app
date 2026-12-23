@@ -21,11 +21,11 @@ export const AUTH_ERROR_KIND = Object.freeze({
 
 const FRIENDLY = {
   // === CREDENTIAL ===
-  credential_signIn: 'Email ou senha incorretos. Esqueceu a senha?',
+  credential_signIn: 'E-mail ou senha incorretos. Esqueceu a senha?',
   credential_default: 'Credenciais inválidas.',
 
   // === UNCONFIRMED ===
-  unconfirmed: 'Confirme seu email antes de entrar. Cheque sua caixa de entrada (e o spam).',
+  unconfirmed: 'Confirme seu e-mail antes de entrar. Cheque sua caixa de entrada (e o spam).',
 
   // === RATE_LIMIT ===
   rate_limit: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
@@ -37,9 +37,9 @@ const FRIENDLY = {
   server: 'Não conseguimos conectar agora. Já avisamos nosso time. Tente em alguns minutos.',
 
   // === VALIDATION ===
-  validation_email_invalid: 'Esse email não parece válido. Verifique e tente de novo.',
+  validation_email_invalid: 'Esse e-mail não parece válido. Verifique e tente de novo.',
   validation_password_weak: 'Sua senha precisa ter pelo menos 8 caracteres, com pelo menos 1 letra e 1 número.',
-  validation_already_registered: 'Esse email já tem cadastro. Faça login ou recupere a senha.',
+  validation_already_registered: 'Esse e-mail já tem cadastro. Faça login ou recupere a senha.',
   validation_default: 'Verifique os dados informados.',
 
   // === UNKNOWN ===

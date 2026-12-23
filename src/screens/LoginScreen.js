@@ -88,11 +88,11 @@ export default function LoginScreen({ navigation }) {
     const emailTrim = email.trim();
     const passwordTrim = password.trim();
     if (!emailTrim && !passwordTrim) {
-      setError('Informe email e senha para continuar.');
+      setError('Informe e-mail e senha para continuar.');
       return;
     }
     if (!emailTrim) {
-      setError('Informe seu email.');
+      setError('Informe seu e-mail.');
       return;
     }
     if (!passwordTrim) {
@@ -100,7 +100,7 @@ export default function LoginScreen({ navigation }) {
       return;
     }
     if (!EMAIL_RE.test(emailTrim)) {
-      setError('Email inválido. Verifique se está no formato nome@dominio.com');
+      setError('E-mail inválido. Verifique se está no formato nome@dominio.com');
       return;
     }
     setError('');

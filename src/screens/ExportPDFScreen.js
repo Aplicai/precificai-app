@@ -233,6 +233,7 @@ export default function ExportPDFScreen({ navigation }) {
       try { preOpenedWindow = window.open('', '_blank'); } catch(e) {}
     }
     setExporting(true);
+    setExportError(null);
     try {
       const db = await getDatabase();
       const [perfilRows, allMPs, rawPrepIngs] = await Promise.all([
@@ -297,8 +298,10 @@ export default function ExportPDFScreen({ navigation }) {
       console.error('[ExportPDF.handleExportPreparos]', e);
       if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
       // Tour v5: prazo esgotado (WebView do PDF caiu) tem mensagem própria.
+      // Tour v6 (277): o aviso sumia em 7 s e, depois de ~45 s em "Gerando
+      // PDF…", parecia que nada tinha acontecido. Agora fica (com a Precí e o
+      // "Tentar de novo") até a próxima tentativa.
       setExportError(e && e.code === PDF_DEMOROU ? mensagemErroPdf(e) : 'Não foi possível exportar o PDF. Verifique sua conexão e tente novamente.');
-      setTimeout(() => setExportError(null), 7000);
     } finally {
       setExporting(false);
     }
@@ -314,6 +317,7 @@ export default function ExportPDFScreen({ navigation }) {
       try { preOpenedWindow = window.open('', '_blank'); } catch(e) {}
     }
     setExporting(true);
+    setExportError(null);
     try {
       const db = await getDatabase();
       // Load all data with simple queries (no JOINs - Supabase wrapper handles better)
@@ -535,8 +539,10 @@ export default function ExportPDFScreen({ navigation }) {
       console.error('[ExportPDF.handleExport]', e);
       if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
       // Tour v5: prazo esgotado (WebView do PDF caiu) tem mensagem própria.
+      // Tour v6 (277): o aviso sumia em 7 s e, depois de ~45 s em "Gerando
+      // PDF…", parecia que nada tinha acontecido. Agora fica (com a Precí e o
+      // "Tentar de novo") até a próxima tentativa.
       setExportError(e && e.code === PDF_DEMOROU ? mensagemErroPdf(e) : 'Não foi possível exportar o PDF. Verifique sua conexão e tente novamente.');
-      setTimeout(() => setExportError(null), 7000);
     } finally {
       setExporting(false);
     }
@@ -571,17 +577,22 @@ export default function ExportPDFScreen({ navigation }) {
           <Text style={styles.errorBannerText}>{loadError}</Text>
         </TouchableOpacity>
       ) : null}
-      {exportError ? (
-        <View style={styles.errorBanner} accessibilityRole="alert">
-          <Icon name="alert-circle" size={16} color="#dc2626" style={{ marginRight: 8 }} />
-          <Text style={styles.errorBannerText}>{exportError}</Text>
-        </View>
-      ) : null}
 
       {/* Header info */}
       {/* Rodada 5 (H33): só uma frase (o título já está na barra). */}
       {/* Tour v5 (266): a explicação é a Precí falando (uma por tela). */}
-      {(() => {
+      {/* Tour v6 (277): erro ao gerar o PDF = a Precí avisa, com "Tentar de novo" (uma Precí por tela). */}
+      {exportError ? (
+        <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <PreciDica
+            texto={exportError}
+            reacao="atencao"
+            tamanho={isDesktop ? 64 : 56}
+            botao={exporting || selectedCount === 0 ? undefined : { texto: 'Tentar de novo', onPress: handleExport }}
+            style={{ marginBottom: spacing.sm }}
+          />
+        </View>
+      ) : (() => {
         const f = falaFichas({ aba: activeTab, vazio: !loading && !carregandoAba && currentItems.length === 0 });
         return <PreciDica texto={f.texto} reacao={f.reacao} tamanho={isDesktop ? 64 : 56} style={{ marginBottom: spacing.sm }} />;
       })()}

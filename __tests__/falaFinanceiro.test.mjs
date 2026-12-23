@@ -64,6 +64,19 @@ test('tela: uma Precí no topo, sem "?" nem selo no resumo, ajudas na folha da P
   assert.doesNotMatch(f, /saudeSelo/);
   assert.match(f, /<AjudaPreciModal ajuda=\{ajuda\}/);
   assert.match(f, /useDicaDaVez\('financeiro'\)/);
-  assert.equal((f.match(/<PreciDica\b/g) || []).length, 2, 'topo da tela + folha Custos do mês');
+  // Tour v6 (248/255): + a das outras folhas (uma só, em renderFolhaSecao).
+  assert.equal((f.match(/<PreciDica\b/g) || []).length, 3, 'topo da tela + folha Custos do mês + demais folhas');
   assert.doesNotMatch(f, /Alert\.alert\([^)]*[Ee]xclu/);
+});
+
+test('tour v6 (248/255): uma fala da Precí por folha do Financeiro, na voz', async () => {
+  const { FALA_FOLHA } = await import('../src/components/financeiro/falaFinanceiro.js');
+  for (const k of ['vendas', 'imposto', 'pagamento', 'outros', 'perdas', 'lucro']) {
+    const f = FALA_FOLHA[k];
+    assert.ok(f && f.texto, `falta a fala de ${k}`);
+    assert.ok(f.texto.length <= 96, `${k}: ${f.texto.length} caracteres`);
+    assert.doesNotMatch(f.texto.replace(/\d+[.,]\d+/g, ''), /[.!?]\s+\S/, `${k}: duas frases`);
+    assert.doesNotMatch(f.texto, /[—–]|markup|margem|CMV/i, `${k}: travessão ou jargão`);
+    assert.ok(reacaoDe(f.reacao) === f.reacao, `${k}: reação ${f.reacao}`);
+  }
 });

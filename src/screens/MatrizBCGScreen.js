@@ -603,7 +603,17 @@ export default function MatrizBCGScreen({ navigation }) {
       ) : null}
 
       {/* Tour v5: o texto cinza e o "?" viraram a Precí falando (uma só na tela). */}
-      {falaTopo ? <PreciDica texto={falaTopo.texto} reacao={falaTopo.reacao} style={styles.preciTopo} /> : null}
+      {/* Tour v6 (334): ranking vazio ganha a ação, a Precí leva a cadastrar. */}
+      {falaTopo ? (
+        <PreciDica
+          texto={falaTopo.texto}
+          reacao={falaTopo.reacao}
+          botao={produtos.length === 0 && !loading
+            ? { texto: 'Cadastrar produto', onPress: () => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openNovoProduto: true } }) }
+            : undefined}
+          style={styles.preciTopo}
+        />
+      ) : null}
 
       {/* Sales CTA - always visible when not editing */}
       {!showVendas && !loading && produtos.length > 0 && (

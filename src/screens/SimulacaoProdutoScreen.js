@@ -18,6 +18,7 @@ import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from '../components/Icon';
+import PreciDica from '../components/preci/PreciDica';
 import { Alert } from 'react-native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
@@ -288,11 +289,17 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
           {embDeliveryCusto > 0 ? ` No ${nomePlat} o custo sobe para ${formatCurrency(cmvDelivery)} com a embalagem de entrega.` : ''}
         </Text>
 
-        {comissaoEmBranco && (
-          <Text style={[styles.subtitle, { color: colors.warningDark }]}>
-            Falta a comissão desta plataforma ({nomePlat}) em Delivery › Plataformas para ver as sugestões.
-          </Text>
-        )}
+        {/* Tour v6 (286): a Precí também na janela de preço do delivery (uma
+            só; na janela ela fica no palco e a da página some). */}
+        <PreciDica
+          naJanela={isPopup}
+          reacao={comissaoEmBranco ? 'lembrete' : 'entrega'}
+          tom={comissaoEmBranco ? 'alerta' : undefined}
+          texto={comissaoEmBranco
+            ? `Falta pôr a comissão do ${nomePlat} lá em Plataformas, que aí eu mostro as sugestões`
+            : 'O app fica com uma parte de cada venda, por isso o preço no delivery sobe um pouco'}
+          style={{ marginTop: spacing.sm }}
+        />
         <Text style={styles.sectionTitle}>{verboDoAparelho('Toque numa sugestão para usar')}</Text>
         <View style={styles.sugRow}>
           {/* Tour desktop final (069): balcão sem lucro → "ganhar o mesmo R$ 0,00"

@@ -20,6 +20,9 @@ import { tituloAvisoMargem } from '../utils/avisoMargemIngrediente';
 let pendente = null;
 const ouvintes = new Set();
 
+/** Tour v6 (337): aviso da conta que saiu não abre para a próxima. */
+export function descartarAvisoMargem() { pendente = null; }
+
 export function pedirAvisoMargem(itens) {
   const lista = (Array.isArray(itens) ? itens : []).map((x) => String(x || '').trim()).filter(Boolean);
   if (!lista.length) return false;

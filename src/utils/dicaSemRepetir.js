@@ -36,11 +36,29 @@ export const PREFIXO_CONTADOR = 'preci_dica_vez_';
 /**
  * Tour v6 (330): dica de recurso que a conta ainda não usa (Ranking numa conta
  * sem produtos) não aparece. Item com `requer: 'produtos'` só entra quando
- * contexto.produtos é verdadeiro. Sem saber (contexto ausente ou chave
+ * contexto.produtos não é falso (com lista, todos os itens). Sem saber (contexto ausente ou chave
  * undefined) a dica fica: nunca some tudo por falha de leitura.
  */
 export function dicasPossiveis(lista, contexto) {
   const l = Array.isArray(lista) ? lista : [];
   if (!contexto) return l;
-  return l.filter((it) => !it || !it.requer || contexto[it.requer] !== false);
+  return l.filter((it) => {
+    if (!it || !it.requer) return true;
+    const reqs = Array.isArray(it.requer) ? it.requer : [it.requer];
+    return reqs.every((r) => contexto[r] !== false);
+  });
 }
+
+/**
+ * Tour v6 (322/339): o que a conta pode ter, e que uma dica pode exigir
+ * (`requer: 'ingredientes'` ou `requer: ['produtos', 'vendas']`). Conta vazia
+ * não ouve "toque no olhinho" (sem olho) nem "abra a lista de compras".
+ * Lido por useDicaDaVez (uma linha de cada tabela).
+ */
+export const REQUISITOS_DICA = {
+  produtos: 'produtos',
+  ingredientes: 'materias_primas',
+  receitas: 'preparos',
+  embalagens: 'embalagens',
+  vendas: 'vendas',
+};

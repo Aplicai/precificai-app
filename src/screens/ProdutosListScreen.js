@@ -56,6 +56,8 @@ import { useAuth } from '../contexts/AuthContext';
 import PreciToFraco from '../components/preci/PreciToFraco';
 import PreciFaixa from '../components/preci/PreciFaixa';
 import PreciDica from '../components/preci/PreciDica';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
+import { ehErroDeConexao, aparelhoOnline } from '../utils/cargaSegura';
 import { dicaDaTela, faixaVisivel } from '../components/preci/faixa';
 import { toFracoAgora, toFracoJaMostrado, marcarToFracoMostrado, produtoNoPrejuizo } from '../components/preci/regras';
 import { estaSomenteLeitura } from '../utils/somenteLeitura';
@@ -191,6 +193,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   userIdRef.current = usuario?.id || null;
   const carregouOkRef = useRef(false);
   const [mostrandoCache, setMostrandoCache] = useState(false);
+  const [loadErrorRede, setLoadErrorRede] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
   const [showPriceModal, setShowPriceModal] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
@@ -542,6 +545,7 @@ export default function ProdutosListScreen({ navigation, route }) {
     }
     } catch (e) {
       const msg = (e && e.message) ? e.message : 'Falha ao carregar produtos.';
+      setLoadErrorRede(ehErroDeConexao(e, { online: aparelhoOnline() }));
       setLoadError(msg);
       if (typeof console !== 'undefined' && console.error) console.error('[ProdutosListScreen.loadData]', e);
       // Nada carregou nesta abertura: mostra a última lista boa desta conta.
@@ -869,7 +873,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover categoria',
+      titulo: 'Excluir categoria',
       nome: cat ? cat.nome : 'esta categoria',
       aviso: 'Os produtos dela continuam salvos, só ficam sem categoria.',
       onConfirm: async () => {
@@ -1376,17 +1380,18 @@ export default function ProdutosListScreen({ navigation, route }) {
 
       {/* Tour v6 (323): sem conexão com a lista guardada, a Precí explica no
           lugar da faixa vermelha (a faixa de dicas some offline: uma Precí só). */}
-      {loadError && mostrandoCache ? (
-        <View style={styles.preciOffline}>
-          <PreciDica
-            reacao="espera"
-            texto="Fiquei sem internet, então mostro a última lista que carregou até ela voltar."
-            botao={{ texto: 'Tentar de novo', onPress: () => loadData() }}
-          />
-        </View>
+      {/* Tour v6 (316/318): mesmo aviso (PreciSemConexao) do Início e de
+          Ingredientes; sem cache e sem rede também é a Precí, não o vermelho. */}
+      {loadError && (mostrandoCache || loadErrorRede) ? (
+        <PreciSemConexao
+          temDados={mostrandoCache}
+          texto={mostrandoCache ? 'Fiquei sem internet, então mostro a última lista que carregou até ela voltar.' : undefined}
+          onRetry={() => loadData()}
+          style={styles.preciOffline}
+        />
       ) : null}
       {/* Banner de erro de carregamento (P1) */}
-      {loadError && !mostrandoCache && (
+      {loadError && !mostrandoCache && !loadErrorRede && (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error || '#c0392b'} style={{ marginRight: 8, marginTop: 2 }} />
           <View style={{ flex: 1 }}>

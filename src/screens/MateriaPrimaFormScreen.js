@@ -1432,6 +1432,14 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     const { getMarketPrice } = await import('../data/marketPrices');
                     valorPagoMercado = getMarketPrice(sugestao.nome_canonico, parseFloat(qtdBruta) || 0, unidadeNormalizada);
                   } catch {}
+                  // Tour v6 (108): valor com 2 casas ("5,50", não "5,5").
+                  const valorMercadoTexto = valorPagoMercado != null && Number.isFinite(Number(valorPagoMercado))
+                    ? Number(valorPagoMercado).toFixed(2).replace('.', ',')
+                    : null;
+                  const atual = formRef.current || form;
+                  const valorFinal = (valorMercadoTexto != null && (!atual.valor_pago || parseMoneyBR(atual.valor_pago) === 0))
+                    ? valorMercadoTexto
+                    : atual.valor_pago;
                   setForm(p => ({
                     ...p,
                     nome: sugestao.nome_canonico,
@@ -1440,9 +1448,20 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                     quantidade_liquida: qtdLiquida,
                     categoria_id: categoria_id || p.categoria_id,
                     // só preenche se user ainda não digitou um valor manual
-                    valor_pago: (valorPagoMercado != null && (!p.valor_pago || parseMoneyBR(p.valor_pago) === 0))
-                      ? String(valorPagoMercado).replace('.', ',')
+                    valor_pago: (valorMercadoTexto != null && (!p.valor_pago || parseMoneyBR(p.valor_pago) === 0))
+                      ? valorMercadoTexto
                       : p.valor_pago,
+                  }));
+                  // Tour v6 (108): os campos preenchidos pela sugestão continuavam
+                  // vermelhos ("Diga quanto você comprou/pagou") e a Precí dizia
+                  // que faltava. Tira o erro de cada campo que agora tem valor.
+                  const temNumero = (v) => !!String(v ?? '').trim() && parseMoneyBR(v) > 0;
+                  setErrors(p => ({
+                    ...p,
+                    nome: sugestao.nome_canonico ? undefined : p.nome,
+                    quantidade_bruta: temNumero(qtdBruta) ? undefined : p.quantidade_bruta,
+                    quantidade_liquida: temNumero(qtdLiquida) ? undefined : p.quantidade_liquida,
+                    valor_pago: temNumero(valorFinal) ? undefined : p.valor_pago,
                   }));
                   // Frase de compra 2026-10: FC de referência aplicou líquida ≠ bruta
                   // → abre o toggle "Tem perda?" pra o campo não ficar escondido.

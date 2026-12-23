@@ -55,3 +55,41 @@ test('sem dependências não quebra', async () => {
   await clearLocalAccountData();
   await clearLocalAccountData({});
 });
+
+// Tour v6 (337): busca "xyz" de Atualizar preços da conta A aparecia na conta B.
+// Buscas e filtros do usePersistedState (@pref:) com valor da conta saem no logout;
+// ordenação/modo de lista (preferência do aparelho) ficam.
+test('buscas e filtros salvos das telas saem junto com a conta', async () => {
+  const { PREFS_DA_CONTA } = await import('../src/utils/logoutCleanup.js');
+  for (const k of [
+    '@pref:atualizarPrecos.busca', '@pref:relatorioSimples.filtroCategoria',
+    '@pref:deliveryPrecos.busca', '@pref:deliveryPrecos.customPrices',
+    '@pref:produtos.filtroLucro', '@pref:simulador.insumo',
+  ]) {
+    assert.ok(PREFS_DA_CONTA.includes(k), k);
+    assert.ok(LOCAL_KEYS_CLEARED_ON_SIGNOUT.includes(k), k);
+  }
+  assert.equal(LOCAL_KEYS_CLEARED_ON_SIGNOUT.includes('@pref:produtos.sortBy'), false);
+  assert.equal(LOCAL_KEYS_CLEARED_ON_SIGNOUT.includes('@pref:insumos.viewMode'), false);
+});
+
+test('preferências da conta montadas na tela voltam ao padrão (clearPersistedAccountPrefs)', async () => {
+  const feito = [];
+  await clearLocalAccountData({ clearPersistedAccountPrefs: () => feito.push('prefs') });
+  assert.deepEqual(feito, ['prefs']);
+});
+
+// Tour v6 (337): Precí minimizada pela conta A não começa minimizada na conta B.
+test('Precí minimizada (por tela e companheira) sai com a conta', async () => {
+  const removidas = [];
+  await clearLocalAccountData({
+    storage: {
+      getAllKeys: async () => ['preci_faixa_minimizada_produtos', 'preci_faixa_minimizada_home', 'auth_remember_me', 'dica_contador_home'],
+      multiRemove: async (ks) => { removidas.push(...ks); },
+    },
+  });
+  assert.ok(removidas.includes('preci_faixa_minimizada_produtos'));
+  assert.ok(removidas.includes('preci_faixa_minimizada_home'));
+  assert.ok(removidas.includes('preci_companheira_minimizada'));
+  assert.equal(removidas.includes('auth_remember_me'), false);
+});

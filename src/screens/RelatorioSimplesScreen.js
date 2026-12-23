@@ -95,7 +95,15 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   const [categorias, setCategorias] = useState([]);
   // Filtro persistido entre sessões. 'todas' = sem filtro (default).
   // Quando filtrado por categoria, guarda o id da categoria como número.
-  const [filtroCategoria, setFiltroCategoria] = usePersistedState('relatorioSimples.filtroCategoria', 'todas');
+  // Tour v6 (171): `filtroLido` — o filtro salvo chega do AsyncStorage depois
+  // da 1ª renderização. Antes a tela já carregava com 'todas' e, quando o
+  // filtro salvo ("Bolos") chegava, a recarga era pulada (carga em andamento):
+  // chip "Bolos" com os números da loja toda.
+  const [filtroCategoria, setFiltroCategoria, filtroLido] = usePersistedState('relatorioSimples.filtroCategoria', 'todas');
+  // Filtro em vigor na carga atual (a função lê este, não o da closure).
+  const filtroRef = useRef(filtroCategoria);
+  filtroRef.current = filtroCategoria;
+  const recarregarRef = useRef(false);
 
   // Sessão 28.42: dedup — evita re-fetch quando focus event dispara várias vezes
   // em sequência ou quando user troca de aba interna sem precisar de reload novo.
@@ -107,15 +115,22 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   useFocusEffect(useCallback(() => {
     const now = Date.now();
     // Se o filtro mudou, sempre recarrega (semântica do filtro)
+    if (!filtroLido) return;
     const filterChanged = lastFilterRef.current !== filtroCategoria;
-    if (loadingRef.current) return;
+    if (loadingRef.current) {
+      // Filtro mudou no meio da carga: carrega de novo ao terminar.
+      if (filterChanged) recarregarRef.current = true;
+      return;
+    }
     if (!filterChanged && (now - lastLoadRef.current) < MIN_RELOAD_MS) return;
     lastFilterRef.current = filtroCategoria;
     lastLoadRef.current = now;
     loadData();
-  }, [filtroCategoria]));
+  }, [filtroCategoria, filtroLido]));
 
   async function loadData() {
+    const filtroCategoria = filtroRef.current;
+    lastFilterRef.current = filtroCategoria;
     setLoadError(null);
     try {
       loadingRef.current = true;
@@ -450,8 +465,14 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
       // Auditoria Play 12/2026: mensagem técnica crua (e.message) não vai para a tela.
       setLoadError('Não foi possível gerar o relatório. Confira a internet e tente de novo.');
     } finally {
-      setLoading(false);
       loadingRef.current = false;
+      if (recarregarRef.current || filtroRef.current !== filtroCategoria) {
+        recarregarRef.current = false;
+        lastLoadRef.current = Date.now();
+        loadData();
+      } else {
+        setLoading(false);
+      }
     }
   }
 

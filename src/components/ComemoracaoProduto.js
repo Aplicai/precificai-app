@@ -45,6 +45,9 @@ let pendente = null;
 const ouvintes = new Set();
 
 /** Há comemoração pedida/aberta agora? (outros convites esperam a vez) */
+/** Tour v6 (337): pedido da conta que saiu não abre para a próxima. */
+export function descartarComemoracaoPendente() { pendente = null; }
+
 export function comemoracaoEmAndamento() {
   return !!pendente;
 }

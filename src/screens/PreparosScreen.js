@@ -15,6 +15,8 @@ import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/ca
 import { subscribeDataChanged } from '../utils/dataSync';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
+import { ehErroDeConexao, aparelhoOnline } from '../utils/cargaSegura';
 import PreciDica from '../components/preci/PreciDica';
 import { dicaDaTela, faixaVisivel, resumoReceitas } from '../components/preci/faixa';
 import Skeleton from '../components/Skeleton';
@@ -431,7 +433,8 @@ export default function PreparosScreen({ navigation }) {
     } catch (e) {
       if (!atual()) return;
       console.error('[PreparosScreen.loadData]', e);
-      setLoadError(true);
+      // Tour v6 (316/318): sem internet vira a Precí esperando, não o vermelho.
+      setLoadError(ehErroDeConexao(e, { online: aparelhoOnline() }) ? 'rede' : true);
     } finally {
       if (atual()) setLoading(false);
     }
@@ -699,7 +702,7 @@ export default function PreparosScreen({ navigation }) {
   function removerCategoria(catId) {
     const cat = categorias.find(c => c.id === catId);
     setConfirmDelete({
-      titulo: 'Remover categoria',
+      titulo: 'Excluir categoria',
       nome: cat ? cat.nome : 'esta categoria',
       aviso: 'As receitas base dela continuam salvas, só ficam sem categoria.',
       onConfirm: async () => {
@@ -962,7 +965,10 @@ export default function PreparosScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {loadError && (
+      {loadError === 'rede' ? (
+        <PreciSemConexao temDados={totalPreparos > 0} onRetry={loadData} style={{ marginHorizontal: spacing.md, marginTop: spacing.sm }} />
+      ) : null}
+      {loadError && loadError !== 'rede' && (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginRight: 8 }} />
           <Text style={styles.errorBannerText}>Não foi possível carregar as receitas base.</Text>

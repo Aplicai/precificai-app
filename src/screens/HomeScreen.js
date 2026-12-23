@@ -34,6 +34,7 @@ import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
 import Trilha from '../components/trilha/Trilha';
 import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import PreciDica from '../components/preci/PreciDica';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
 import { falaPendencias } from '../utils/preciHome';
 import { textoDoTopo } from '../utils/trilha';
 import HomeInstallBanner from '../components/HomeInstallBanner';
@@ -44,7 +45,7 @@ import useListDensity from '../hooks/useListDensity';
 import useAvatar from '../hooks/useAvatar';
 import TecladoNoModal from '../components/TecladoNoModal';
 import Skeleton from '../components/Skeleton';
-import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao } from '../utils/cargaSegura';
+import { MSG_SEM_CONEXAO, PRAZO_AVISO_CARGA_MS, PRAZO_NOVA_TENTATIVA_MS, dadosOkHome, mensagemSemConexao, ehErroDeConexao } from '../utils/cargaSegura';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import { subscribeDataChanged, notifyDataChanged } from '../utils/dataSync';
 import { homeRecarregaAoMudar, releJornadaAoReconectar, resumoDesatualizado, TABELAS_QUE_MUDAM_A_HOME } from '../utils/recargaHome';
@@ -1174,11 +1175,21 @@ export default function HomeScreen({ navigation, route }) {
     </View>
   ) : null;
 
-  const trilhaEl = (
+  // Sem internet, a Precí do aviso fala (uma Precí por tela): a trilha não carrega mesmo.
+  const semConexaoHome = !!loadError && (loadError === MSG_SEM_CONEXAO || ehErroDeConexao(loadError));
+  const trilhaEl = semConexaoHome ? null : (
     <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} />
   );
 
-  const bannerErro = (
+  // Tour v6 (316): sem internet, a Precí esperando + "Tentar de novo" (o mesmo
+  // aviso de Produtos e Atualizar preços); vermelho só para erro que não é de rede.
+  const bannerErro = (loadError === MSG_SEM_CONEXAO || ehErroDeConexao(loadError)) ? (
+    <PreciSemConexao
+      temDados={!!carregouOk}
+      tentando={tentando}
+      onRetry={async () => { if (tentando) return; setTentando(true); try { await loadAll(); } finally { setTentando(false); } }}
+    />
+  ) : (
         <View style={styles.errorBanner}>
           <Icon name="alert-triangle" size={16} color={colors.error} style={{ marginTop: 1 }} duotone={false} />
           <View style={{ flex: 1 }}>

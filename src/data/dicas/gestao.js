@@ -37,7 +37,7 @@ export default {
     { texto: 'Antes de tirar um produto do cardápio, tente mudar a foto e a descrição', reacao: 'pensa' },
     { texto: 'Seu sistema de vendas gera relatório em PDF ou Excel, que eu leio para você', reacao: 'calcula' },
     { texto: 'Uma foto do caderninho de vendas também serve, eu leio e você confere', reacao: 'anota' },
-    { texto: 'Compare com o mês anterior e veja quem subiu e quem caiu', reacao: 'grafico' },
+    { texto: 'Compare com o mês anterior e veja quem subiu e quem caiu', reacao: 'grafico', requer: ['produtos', 'vendas'] },
     { texto: 'Mês de data comemorativa vende diferente, olhe o ranking com esse carinho', reacao: 'calendario' },
     { texto: 'Destaque o seu campeão na vitrine e no topo do cardápio', reacao: 'anuncia' },
     { texto: 'Subir o preço aos poucos assusta menos o cliente do que um pulo grande', reacao: 'dica' },
@@ -51,6 +51,6 @@ export default {
     { texto: 'Produto parado ocupa espaço no estoque e na sua cabeça', reacao: 'caixa' },
     { texto: 'Vendeu por encomenda e no balcão, some tudo antes de anotar', reacao: 'calcula' },
     { texto: 'O ranking olha o mês que já fechou, que é o retrato mais justo', reacao: 'medalha' },
-    { texto: 'Toque num produto da lista que eu te conto o que fazer com ele', reacao: 'aponta' },
+    { texto: 'Toque num produto da lista que eu te conto o que fazer com ele', reacao: 'aponta', requer: ['produtos', 'vendas'] },
   ],
 };

@@ -21,7 +21,7 @@ import { verboDoAparelho } from '../../utils/verboToque';
 
 /**
  * Tour v5 (316 "não entendi as etapas"): o cartão diz onde a pessoa está
- * ("Etapa 2, seus ingredientes · parada 3 de 4"), o nome da parada e a fala
+ * ("Etapa 2, seus ingredientes · faltam 2 paradas"), o nome da parada e a fala
  * da Precí num balão que aponta para ela na faixa (rabo em cima, à direita).
  * Sem o "porquê" repetido embaixo da fala. "Não uso isso, pular" nas paradas
  * que dá para pular.

@@ -529,7 +529,24 @@ export async function salvarPrecoMontado(db, entrada, { contaLida = null, catego
       (n.tipo === 'emb' ? criados.embalagens : criados.materias).push(id);
       return id;
     };
-    await emParalelo([gravarProduto, ...novos.map(gravarNovo)]);
+    // Tour v6 (083): itens novos da mesma tabela num INSERT só (o 1º produto
+    // cria quase todos os ingredientes: eram uma ida ao servidor por item, e o
+    // app instalado abre no máximo 5 conexões por servidor ao mesmo tempo, o
+    // resto esperava na fila — o 1º "Ver meu preço" ficava em "conexão lenta").
+    // Os ids voltam na ordem das linhas (mesma garantia do faturamento).
+    const gruposNovos = new Map();
+    novos.forEach((n, i) => { gruposNovos.set(n.sql, [...(gruposNovos.get(n.sql) || []), i]); });
+    const gravarGrupo = (idxs) => async () => {
+      if (idxs.length === 1) { await gravarNovo(novos[idxs[0]], idxs[0])(); return; }
+      const rs = await inserirVarios(db, novos[idxs[0]].sql, idxs.map((i) => novos[i].params));
+      idxs.forEach((i, k) => {
+        const id = rs?.[k]?.lastInsertRowId;
+        if (!id) throw new Error(novos[i].tipo === 'emb' ? 'Embalagem não foi salva' : 'Ingrediente não foi salvo');
+        idsNovos[i] = id;
+        (novos[i].tipo === 'emb' ? criados.embalagens : criados.materias).push(id);
+      });
+    };
+    await emParalelo([gravarProduto, ...[...gruposNovos.values()].map(gravarGrupo)]);
     const idProduto = produtoExistente || criados.produto;
 
     // 3. Ligações: ingredientes numa fila e embalagens noutra, as duas juntas.

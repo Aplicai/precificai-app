@@ -380,6 +380,17 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       'INSERT INTO embalagens (nome, marca, categoria_id, quantidade, unidade_medida, preco_embalagem, preco_unitario) VALUES (?,?,?,?,?,?,?)',
       params
     );
+    // Tour v6 (240): a lista recebe a embalagem nova JÁ (antes só ~3 s depois,
+    // após as categorias padrão e a releitura). A releitura vem atrás.
+    if (result?.lastInsertRowId) {
+      try {
+        const { notifyDataChanged } = await import('../utils/dataSync');
+        notifyDataChanged('embalagens', {
+          id: result.lastInsertRowId, nome: form.nome, marca: form.marca, categoria_id: categoriaIdValida,
+          quantidade: qtd, unidade_medida: form.unidade_medida, preco_embalagem: preco, preco_unitario: precoUn,
+        });
+      } catch (_) {}
+    }
     // APP-36 — persiste categorias padrão da nova embalagem (balcão e delivery)
     if ((categoriasPadraoSel.length > 0 || categoriasPadraoSelDelivery.length > 0) && result?.lastInsertRowId) {
       try {
@@ -464,7 +475,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       notifyDataChanged('embalagens');
     } catch (_) {}
     // Sessão Mobile-29 — confirmação visual após salvar nova embalagem.
-    try { showToast('Embalagem salva', 'check-circle'); } catch (_) {}
+    // Tour v6 (240): mais alto, para não cobrir o + da lista.
+    try { showToast('Embalagem salva', 'check-circle', undefined, { alto: true }); } catch (_) {}
     // Sessão 28.54 — auto-retorno para a tab do reopenInfo (Produtos/Preparos)
     // ao invés de cair na lista de Embalagens. Necessário pra cascata 3 níveis.
     try {
