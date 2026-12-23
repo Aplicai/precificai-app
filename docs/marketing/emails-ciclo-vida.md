@@ -133,7 +133,9 @@ Teste no Gmail (erickkfa): o layout da marca cai em **Promoções**. Metade das 
 
 Os e-mails usam os ícones do app (Streamline Freehand duotone + desenhos próprios, ver `src/components/icons/streamlineData.js` no branch `fix/cardapio-ux`) convertidos em PNG 96 px, servidos em `https://precificaiapp.com/assets/email/icones/<nome>.png` (repo precificai-site). Onde: selo no cabeçalho (`seloIcone`, por tema em `ICONE_TEMA` da régua, por passo no d1/d3, ampulheta/presente no teste grátis), passos da jornada (`ICONE_PASSO`), dica (estrela), "Você escreve" (lápis), vídeo (play), mito/verdade, checklist e listas. Crédito CC BY 4.0 no rodapé (`CREDITO_ICONES`). Ícone novo: gerar o PNG (traço #004d47 1.5, preenchimento #e3b842 a 35%, camadas `a` em amarelo opaco), subir no site e só então usar.
 
-## E-mails com a Precí (23/12/2026, branch `feat/emails-preci`)
+## E-mails com a Precí (no ar desde 23/12/2026)
+
+**Estado:** imagens, migration, três funções e modelos do Auth publicados em 23/12. `regua_ativa` e `preci_ativa` estão `false`: religar a régua e começar a apresentação dependem do OK do Erick (sugerido 05/01/2027, as duas no mesmo dia).
 
 Todos os e-mails usam a mascote: d1/d3, régua, teste grátis, link para o computador e os dois modelos do Supabase Auth. Uma Precí por e-mail (menos na apresentação), com uma fala curta. Nos e-mails de pagamento ela aparece, mas não fala de preço do plano.
 
