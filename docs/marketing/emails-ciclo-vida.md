@@ -135,7 +135,7 @@ Os e-mails usam os ícones do app (Streamline Freehand duotone + desenhos própr
 
 ## E-mails com a Precí (no ar desde 23/12/2026)
 
-**Estado:** imagens, migration, três funções e modelos do Auth publicados em 23/12. `regua_ativa` e `preci_ativa` estão `false`: religar a régua e começar a apresentação dependem do OK do Erick (sugerido 05/01/2027, as duas no mesmo dia).
+**Estado:** imagens, migration, três funções e modelos do Auth publicados em 23/12. `regua_ativa` e `preci_ativa` estão `false`: o job `email-preci-inicio-2027-01-05` do pg_cron liga as duas em 05/01/2027 às 9h de Brasília e se apaga (OK do Erick em 23/12). Para cancelar: `select cron.unschedule('email-preci-inicio-2027-01-05');`
 
 Todos os e-mails usam a mascote: d1/d3, régua, teste grátis, link para o computador e os dois modelos do Supabase Auth. Uma Precí por e-mail (menos na apresentação), com uma fala curta. Nos e-mails de pagamento ela aparece, mas não fala de preço do plano.
 
