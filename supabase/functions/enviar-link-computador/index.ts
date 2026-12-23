@@ -19,7 +19,7 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-import { COR, FONTE, IMG, par } from '../email-ciclo-vida/layout.ts';
+import { montar, par } from '../email-ciclo-vida/layout.ts';
 
 const FROM = 'Precificaí <noreply@precificaiapp.com>';
 const REPLY_TO = 'contato@precificaiapp.com';
@@ -49,38 +49,20 @@ const json = (body: unknown, status: number, req: Request) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...corsHeaders(req) } });
 
 const ASSUNTO = 'Seu link do Precificaí para abrir no computador';
-const TEXTO = [
-  'Abra este link no computador e entre com o mesmo e-mail:',
-  LINK,
-  '',
-  'Na tela maior você vê o painel completo, os relatórios e monta a receita com cada ingrediente.',
-  '',
-  'Equipe Precificaí',
-].join('\n');
-
-function html(): string {
-  return `<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${ASSUNTO}</title></head>
-<body style="margin:0;padding:0;background-color:${COR.fundo};">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${COR.fundo};">
-<tr><td align="center" style="padding:32px 12px 40px 12px;">
-  <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:20px;">
-    <tr><td style="padding:28px 32px 8px 32px;">
-      <img src="${IMG}/logo-email-verde.png" width="110" height="19" alt="Precificaí" style="display:block;width:110px;height:auto;border:0;margin:0 0 24px 0;">
-      <h1 style="margin:0 0 16px 0;font-family:${FONTE};font-size:24px;line-height:32px;font-weight:700;color:${COR.texto};">Abra o Precificaí no computador</h1>
-      ${par('Abra este link no computador e entre com o mesmo e-mail.')}
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 20px 0;"><tr><td align="center" bgcolor="${COR.verde}" style="background-color:${COR.verde};border-radius:12px;">
-        <a href="${LINK}" style="display:inline-block;padding:16px 32px;font-family:${FONTE};font-size:17px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">app.precificaiapp.com</a>
-      </td></tr></table>
-      ${par('Na tela maior você vê o painel completo, os relatórios e monta a receita com cada ingrediente.')}
-      ${par(`Um abraço,<br><b style="color:${COR.texto};">Equipe Precificaí</b>`, 'font-size:15px;line-height:23px;')}
-    </td></tr>
-    <tr><td style="padding:0 32px 28px 32px;font-family:${FONTE};font-size:12px;line-height:19px;color:${COR.suave};">Você recebeu este e-mail porque pediu o link no app.</td></tr>
-  </table>
-</td></tr>
-</table>
-</body></html>`;
-}
+const EMAIL = montar({
+  formato: 'passo',
+  assunto: ASSUNTO,
+  previa: 'Abra no computador e entre com o mesmo e-mail.',
+  selo: 'Você pediu',
+  titulo: 'Abra o Precificaí no computador',
+  pose: 'aponta',
+  fala: 'Tela grande é outra coisa. O link tá logo aqui embaixo!',
+  corpo: par('Abra este e-mail no computador, toque no botão e entre com o mesmo e-mail da sua conta.')
+    + par('Na tela maior você vê o painel completo, os relatórios e monta a receita com cada ingrediente.'),
+  link: LINK,
+  cta: 'app.precificaiapp.com',
+  motivo: 'Você recebeu este e-mail porque pediu o link no app.',
+});
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
@@ -130,8 +112,8 @@ serve(async (req) => {
         to: [email],
         reply_to: REPLY_TO,
         subject: ASSUNTO,
-        html: html(),
-        text: TEXTO,
+        html: EMAIL.html,
+        text: EMAIL.texto,
         tags: [{ name: 'campanha', value: 'link_computador' }],
       }),
     });

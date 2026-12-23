@@ -1,7 +1,7 @@
 // Textos dos e-mails do teste grátis de 7 dias (10/12/2026). Puro: roda no
 // Node para testes e prévia (__tests__/emailTeste.test.mjs).
 
-import { APP, esc, htmlDica, htmlPreco, moldura, par } from '../email-ciclo-vida/layout.ts';
+import { APP, esc, htmlPreco, montar, par } from '../email-ciclo-vida/layout.ts';
 
 export { APP, esc };
 
@@ -52,23 +52,16 @@ function conteudo(etapa: Etapa, fim: string): { assunto: string; linhas: string[
 export function montarEmailTeste(etapa: Etapa, fim: string, linkSair: string): { assunto: string; html: string; texto: string } {
   const c = conteudo(etapa, fim);
   const data = diaMesBrasilia(fim);
-  // Mesma moldura colorida da marca dos e-mails de ciclo de vida (cabeçalho verde, logo, rodapé).
+  // A Precí fala dos dados da pessoa, nunca do pagamento (.specs/plans/preci-interacoes.md).
   const cab = etapa === 'teste_d5'
-    ? { selo: 'Teste grátis', titulo: data ? `Seu teste grátis vai até ${data}` : 'Seu teste grátis acaba em 2 dias' }
+    ? { selo: 'Teste grátis', titulo: data ? `Seu teste grátis vai até ${data}` : 'Seu teste grátis acaba em 2 dias', pose: 'lembrete' as const, fala: 'Passei para lembrar, para ninguém ser pego de surpresa.' }
     : etapa === 'teste_fim'
-      ? { selo: 'Teste grátis', titulo: 'Seu teste grátis acabou' }
-      : { selo: 'Novidade no Precificaí', titulo: '7 dias com tudo liberado' };
-  const link = `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(etapa)}`;
-  const corpo = [
-    par('Olá!'),
-    ...c.linhas.map((l) => par(esc(l))),
-    etapa === 'aviso-teste-2026-12' ? '' : htmlPreco(),
-    htmlDica('Ficou com dúvida? É só responder este e-mail que a gente ajuda.'),
-  ].join('');
-  const html = moldura({
-    formato: 'passo', assunto: c.assunto, previa: c.linhas[0], selo: cab.selo, titulo: cab.titulo,
-    corpo, link, cta: c.botao, linkSair, icone: etapa === 'aviso-teste-2026-12' ? 'gift' : 'time-hourglass-triangle',
+      ? { selo: 'Teste grátis', titulo: 'Seu teste grátis acabou', pose: 'certo' as const, fala: 'Tudo o que você cadastrou está bem guardado. Eu tomo conta.' }
+      : { selo: 'Novidade no Precificaí', titulo: '7 dias com tudo liberado', pose: 'presente' as const, fala: 'Tem novidade! Abri todas as portas do app para você.' };
+  return montar({
+    formato: 'passo', assunto: c.assunto, previa: c.linhas[0], ...cab,
+    corpo: [par('Olá!'), ...c.linhas.map((l) => par(esc(l))), etapa === 'aviso-teste-2026-12' ? '' : htmlPreco()].join(''),
+    link: `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(etapa)}`,
+    cta: c.botao, linkSair,
   });
-  const texto = ['Olá!', '', ...c.linhas, '', `${c.botao}: ${link}`, '', 'Ficou com dúvida? É só responder este e-mail que a gente ajuda.', '', `Não quero mais receber e-mails: ${linkSair}`].join('\n');
-  return { assunto: c.assunto, html, texto };
 }

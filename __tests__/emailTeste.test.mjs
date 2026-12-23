@@ -37,11 +37,11 @@ test('aviso da mudança para quem já tinha conta', () => {
   assert.ok(e.texto.includes('Nada do que você cadastrou é apagado'));
 });
 
-test('usa a moldura da marca: logo, cabeçalho verde e descadastro', () => {
+test('usa a moldura da marca: logo, Precí e descadastro', () => {
   for (const etapa of ['teste_d5', 'teste_fim', 'aviso-teste-2026-12']) {
     const e = montarEmailTeste(etapa, fim, sair);
-    assert.ok(e.html.includes('logo-email-branca.png'));
-    assert.ok(e.html.includes('#004d47'));
+    assert.ok(e.html.includes('logo-email-halo.png'));
+    assert.ok(e.html.includes('/preci/'));
     assert.ok(e.html.includes(sair));
     assert.ok(e.html.includes(`utm_campaign=${etapa}`));
   }

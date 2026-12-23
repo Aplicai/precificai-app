@@ -11,6 +11,7 @@
 //                                                   só envia entre 8h e 20h de Brasília)
 //   { campanha: 'reativacao-2026-10' }           → simulação: lista quem receberia (não envia)
 //   { campanha: '…', enviar: true, limite: 50 }  → envia de verdade
+//   { preci: true [, enviar: true] }            → leva do dia da apresentação da Precí (automático: 11h, dia útil)
 //   + desde / ate (ISO, opcionais)               → quem se cadastrou no período, em vez da janela da campanha
 //   { teste: { para, campanha, estagio, plano, negocio } } → uma amostra para `para`, sem registrar
 // Descadastro (público): GET/POST ?sair=<uid>.<assinatura>  (link do rodapé e List-Unsubscribe)
@@ -22,8 +23,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { segredoConfere, timingSafeEqual } from '../_shared/segredo.ts';
 
 import { APP, esc } from './layout.ts';
-import { montarEmail } from './legado.ts';
-import { FROM_SIMPLES, montarSimples, versaoAB } from './simples.ts';
+import { montarBoasVindas } from './boasvindas.ts';
+import { CAMPANHA_PRECI, montarApresentacao, motivoParaParar, tamanhoDaLeva } from './preci.ts';
 import { escolher, montarRegua } from './regua.ts';
 import type { Candidato, Dados } from './regua.ts';
 
@@ -78,12 +79,12 @@ function pagina(titulo: string, texto: string, status = 200): Response {
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function enviarResend(para: string, email: { assunto: string; html: string; texto: string }, sair: string, campanha: string, from = FROM) {
+async function enviarResend(para: string, email: { assunto: string; html: string; texto: string }, sair: string, campanha: string) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from,
+      from: FROM,
       to: [para],
       reply_to: REPLY_TO,
       subject: email.assunto,
@@ -151,6 +152,12 @@ async function eventoResend(supabase: any, req: Request): Promise<Response> {
 
 const REGUA_TETO = 150;
 
+// Contas da equipe e de teste (as sessões criam contas "+alguma coisa"): gastavam a cota e
+// distorciam os números. contato@aplicai… fica de propósito, para o Erick ver o que chega.
+function contaInterna(email: string): boolean {
+  return /(erick|aplicai|precificai|esali)/i.test(email) && email.toLowerCase() !== 'contato@aplicaiconsultoria.com.br';
+}
+
 // deno-lint-ignore no-explicit-any
 async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
   const relatorio: Record<string, unknown>[] = [];
@@ -158,7 +165,7 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
   // Erro de leitura: não envia nada (nunca tratar "não consegui ler" como "pode mandar").
   if (error) return { erro: error.message, relatorio };
   if (enviar && !segredoOptout()) return { erro: 'EMAIL_OPTOUT_SECRET ausente: nada enviado', relatorio };
-  const lista = (candidatos || []) as (Candidato & { user_id: string; email: string })[];
+  const lista = ((candidatos || []) as (Candidato & { user_id: string; email: string })[]).filter((c) => !contaInterna(c.email));
   const alertas: string[] = [];
   if (lista.length > limite) alertas.push(`${lista.length} pessoas na régua hoje; teto de ${limite} atingido`);
   let falhasSeguidas = 0;
@@ -172,7 +179,9 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
 
     const sairLink = await linkSair(c.user_id);
     if (!sairLink) { relatorio.push({ ...linha, pulado: 'sem link de descadastro' }); continue; }
-    const email = montarRegua(escolha, dados as Dados, c.estagio, sairLink);
+    // Teste acabou e não assina: o e-mail diz que a conta está só para leitura.
+    const { data: podeGravar } = await supabase.rpc('pode_gravar', { uid: c.user_id });
+    const email = montarRegua(escolha, dados as Dados, c.estagio, sairLink, podeGravar === false);
     // Reserva antes de enviar: unique (user_id, campanha) e 1 por pessoa por dia.
     const { data: reserva, error: errReserva } = await supabase
       .from('email_envios')
@@ -196,6 +205,52 @@ async function rodarRegua(supabase: any, enviar: boolean, limite: number) {
     await espera(600);
   }
   return { relatorio, alertas };
+}
+
+// ---------- apresentação da Precí (levas) ----------
+
+// deno-lint-ignore no-explicit-any
+async function rodarPreci(supabase: any, enviar: boolean) {
+  const { data: painel, error } = await supabase.rpc('email_preci_painel');
+  if (error || !painel) return { erro: error?.message || 'sem painel' };
+  const parar = motivoParaParar(painel);
+  if (parar) {
+    // Freio: desliga a chave e espera uma pessoa olhar.
+    if (enviar) await supabase.from('email_config').update({ valor: false }).eq('chave', 'preci_ativa');
+    return { parado: parar, painel };
+  }
+  if (painel.ja_saiu_hoje) return { pulado: 'a leva de hoje já saiu', painel };
+  const leva = tamanhoDaLeva(painel.dias_enviados, painel.total_hoje);
+  if (!leva) return { pulado: 'cota do dia cheia', painel };
+  const { data: candidatos, error: errC } = await supabase.rpc('email_preci_candidatos', { p_limite: leva });
+  if (errC) return { erro: errC.message, painel };
+  const lista = (candidatos || []) as { user_id: string; email: string; estagio: string; negocio: string | null; leitura: boolean }[];
+  if (!enviar) return { painel, leva, sairiam: lista.length, leitura: lista.filter((c) => c.leitura).length };
+  if (!segredoOptout()) return { erro: 'EMAIL_OPTOUT_SECRET ausente: nada enviado' };
+
+  let enviados = 0;
+  let seguidas = 0;
+  const falhas: string[] = [];
+  for (const c of lista) {
+    const sairLink = await linkSair(c.user_id);
+    if (!sairLink) break;
+    const { data: reserva, error: errReserva } = await supabase
+      .from('email_envios')
+      .insert({ user_id: c.user_id, campanha: CAMPANHA_PRECI, estagio: c.estagio, formato: 'preci' })
+      .select('id').maybeSingle();
+    if (errReserva || !reserva) continue;
+    try {
+      const id = await enviarResend(c.email, montarApresentacao({ negocio: c.negocio, leitura: c.leitura, linkSair: sairLink }), sairLink, CAMPANHA_PRECI);
+      await supabase.from('email_envios').update({ resend_id: id ?? null }).eq('id', reserva.id);
+      enviados++; seguidas = 0;
+    } catch (e) {
+      await supabase.from('email_envios').delete().eq('id', reserva.id);
+      falhas.push(String(e).slice(0, 160));
+      if (++seguidas >= 3) break;
+    }
+    await espera(600);
+  }
+  return { painel, leva, enviados, falhas };
 }
 
 serve(async (req) => {
@@ -224,19 +279,26 @@ serve(async (req) => {
   // Amostra para conferir o visual, sem registrar envio.
   if (body?.teste?.para) {
     const t = body.teste;
-    const montar = t.simples ? montarSimples : montarEmail;
-    const email = montar({
+    const email = t.campanha === CAMPANHA_PRECI
+      ? montarApresentacao({ negocio: t.negocio || null, leitura: t.leitura === true, linkSair: `${APP}#exemplo-descadastro` })
+      : montarBoasVindas({
       campanha: t.campanha || 'd1', estagio: t.estagio || 'sem_ingrediente', plano: t.plano || 'free',
       negocio: t.negocio || null, linkSair: `${APP}#exemplo-descadastro`,
     });
     if (!email) return new Response(JSON.stringify({ ok: true, enviado: false, motivo: 'combinação sem e-mail' }));
-    const id = await enviarResend(t.para, { ...email, assunto: `[Teste] ${email.assunto}` }, `${APP}#exemplo-descadastro`, 'teste', t.simples ? FROM_SIMPLES : FROM);
+    const id = await enviarResend(t.para, { ...email, assunto: `[Teste] ${email.assunto}` }, `${APP}#exemplo-descadastro`, 'teste');
     return new Response(JSON.stringify({ ok: true, enviado: true, id, assunto: email.assunto }));
   }
 
   // Régua à mão: { regua: true } simula; + enviar: true envia (mesmo com a chave desligada).
   if (body?.regua === true) {
     const r = await rodarRegua(supabase, body?.enviar === true, Math.max(1, Math.min(Number(body?.limite) || REGUA_TETO, REGUA_TETO)));
+    return new Response(JSON.stringify({ ok: true, enviar: body?.enviar === true, ...r }), { headers: { 'Content-Type': 'application/json' } });
+  }
+
+  // Apresentação da Precí à mão: { preci: true } simula; + enviar: true manda a leva de hoje.
+  if (body?.preci === true) {
+    const r = await rodarPreci(supabase, body?.enviar === true);
     return new Response(JSON.stringify({ ok: true, enviar: body?.enviar === true, ...r }), { headers: { 'Content-Type': 'application/json' } });
   }
 
@@ -265,13 +327,11 @@ serve(async (req) => {
       relatorio.push({ campanha, erro: error.message });
       continue;
     }
-    for (const c of (candidatos || []).slice(0, limite)) {
+    for (const c of (candidatos || []).filter((x: { email: string }) => !contaInterna(x.email)).slice(0, limite)) {
       const sairLink = await linkSair(c.user_id);
       if (!sairLink) { relatorio.push({ campanha, email: c.email, pulado: 'sem link de descadastro' }); continue; }
-      // Teste A/B (19/10): d1/d3 em duas versões, fixas por pessoa; campanhas avulsas seguem no layout.
-      const versao = campanha === 'd1' || campanha === 'd3' ? versaoAB(c.user_id) : null;
       const pedido = { campanha, estagio: c.estagio, plano: c.plano, negocio: c.negocio, linkSair: sairLink };
-      const email = versao === 'simples' ? montarSimples(pedido) : montarEmail(pedido);
+      const email = montarBoasVindas(pedido);
       if (!email) { relatorio.push({ campanha, email: c.email, estagio: c.estagio, pulado: 'nada a enviar' }); continue; }
       if (!enviar) { relatorio.push({ campanha, email: c.email, estagio: c.estagio, plano: c.plano, assunto: email.assunto }); continue; }
 
@@ -279,12 +339,12 @@ serve(async (req) => {
       // se duas execuções se cruzarem. Falhou o envio → libera a reserva.
       const { data: reserva, error: errReserva } = await supabase
         .from('email_envios')
-        .insert({ user_id: c.user_id, campanha, estagio: c.estagio, formato: versao })
+        .insert({ user_id: c.user_id, campanha, estagio: c.estagio, formato: 'preci' })
         .select('id')
         .maybeSingle();
       if (errReserva || !reserva) { relatorio.push({ campanha, email: c.email, pulado: 'já enviado' }); continue; }
       try {
-        const id = await enviarResend(c.email, email, sairLink, campanha, versao === 'simples' ? FROM_SIMPLES : FROM);
+        const id = await enviarResend(c.email, email, sairLink, campanha);
         await supabase.from('email_envios').update({ resend_id: id ?? null }).eq('id', reserva.id);
         relatorio.push({ campanha, email: c.email, estagio: c.estagio, enviado: true });
       } catch (e) {
@@ -301,5 +361,12 @@ serve(async (req) => {
     const { data: cfg, error: errCfg } = await supabase.from('email_config').select('valor').eq('chave', 'regua_ativa').maybeSingle();
     regua = errCfg ? { erro: errCfg.message } : cfg?.valor === true ? await rodarRegua(supabase, true, REGUA_TETO) : { pulado: 'régua desligada' };
   }
-  return new Response(JSON.stringify({ ok: true, enviar, relatorio, regua }), { headers: { 'Content-Type': 'application/json' } });
+
+  // Apresentação da Precí: 1 leva por dia, às 11h, em dia útil, só com a chave ligada.
+  let preci: unknown = null;
+  if (automatico && horaBrasilia() === 11 && diaUtilBrasilia()) {
+    const { data: cfg, error: errCfg } = await supabase.from('email_config').select('valor').eq('chave', 'preci_ativa').maybeSingle();
+    preci = errCfg ? { erro: errCfg.message } : cfg?.valor === true ? await rodarPreci(supabase, true) : { pulado: 'apresentação desligada' };
+  }
+  return new Response(JSON.stringify({ ok: true, enviar, relatorio, regua, preci }), { headers: { 'Content-Type': 'application/json' } });
 });

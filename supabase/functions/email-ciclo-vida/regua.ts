@@ -6,10 +6,10 @@
 // inventado (só os da conta da pessoa ou contas de exemplo que fecham).
 
 import {
-  APP, esc, htmlChecklist, htmlDica, htmlExemplo, htmlJornada, htmlLista, htmlMito, htmlNumeros,
-  htmlPreco, htmlVideo, moldura, par,
+  APP, esc, htmlChecklist, htmlDica, htmlExemplo, htmlJornada, htmlLeitura, htmlLista, htmlMito, htmlNumeros,
+  htmlVideo, montar, par,
 } from './layout.ts';
-import type { Estagio, Formato } from './layout.ts';
+import type { Estagio, Formato, Pose } from './layout.ts';
 
 // ---------- tipos ----------
 
@@ -62,7 +62,6 @@ interface Tema {
   id: string;
   /** Etapas que recebem o tema; 'mensal' = novidades (depois do dia 90 ou quando a etapa acabou). */
   para: Estagio[] | 'mensal';
-  soGratis?: boolean;
   variantes: [Variante, Variante];
 }
 
@@ -120,7 +119,7 @@ export const TEMAS: Tema[] = [
           corpo: [
             htmlMito('Se o ingrediente custou R$ 10, cobrar R$ 20 dá lucro.',
               'Embalagem, gás, perda e as contas do mês também entram no custo. Sem elas, o dobro pode virar prejuízo.'),
-            par('O Precificaí junta tudo isso e mostra o preço certo do seu produto. O primeiro passo leva 1 minuto: conte o nome do seu negócio.'),
+            par('O Precificaí junta tudo isso e mostra o preço certo do seu produto. O primeiro passo leva 1 minuto.'),
           ].join(''),
           cta: 'Começar agora',
         }),
@@ -135,7 +134,7 @@ export const TEMAS: Tema[] = [
             par('Olá!'),
             par('Quando a gente pergunta quanto custa um produto, a resposta quase sempre é o preço dos ingredientes. Mas o custo de verdade inclui a embalagem, o que se perde no preparo e um pedaço do aluguel, da luz e do gás.'),
             par('Foi para isso que criamos o Precificaí: você conta o que compra e o app faz a conta inteira.'),
-            par('Você já tem conta. Falta só contar o nome do seu negócio para o app abrir pronto para você.'),
+            par('Você já tem conta. Falta só contar sobre o seu negócio.'),
           ].join(''),
           cta: 'Continuar de onde parei',
         }),
@@ -155,7 +154,7 @@ export const TEMAS: Tema[] = [
           corpo: [
             htmlMito('Se o concorrente cobra R$ 8, eu também posso cobrar R$ 8.',
               'O custo dele não é o seu. Fornecedor, receita, aluguel e quanto você vende mudam de um negócio para outro.'),
-            par('Descubra o <b>seu</b> preço, com os <b>seus</b> custos. Comece contando o nome do seu negócio.'),
+            par('Descubra o <b>seu</b> preço, com os <b>seus</b> custos.'),
           ].join(''),
           cta: 'Descobrir meu preço',
         }),
@@ -163,17 +162,17 @@ export const TEMAS: Tema[] = [
       {
         formato: 'checklist', padrao: 'numero',
         montar: () => ({
-          assunto: '4 passos para saber o seu preço (o 1º leva 1 minuto)',
-          previa: 'Seu negócio, ingredientes, produto e preço. Comece pelo primeiro.',
+          assunto: '4 passos para saber o seu preço (1 já está feito)',
+          previa: 'Sua conta já conta como o primeiro. Faltam três.',
           titulo: '4 passos até o seu preço',
           corpo: [
             ola({}),
             par('Do cadastro ao preço certo são só estes passos:'),
             htmlChecklist([
               { feito: true, texto: 'Criar sua conta' },
-              { feito: false, texto: 'Contar o nome e o tipo do seu negócio' },
-              { feito: false, texto: 'Colocar o preço que você paga nos ingredientes' },
-              { feito: false, texto: 'Montar o produto e ver o preço sugerido' },
+              { feito: false, texto: 'Contar sobre o seu negócio' },
+              { feito: false, texto: 'Escrever um produto que você vende e conferir a receita' },
+              { feito: false, texto: 'Ver o preço certo, com as contas do mês dentro' },
             ]),
           ].join(''),
           cta: 'Fazer o próximo passo',
@@ -182,36 +181,36 @@ export const TEMAS: Tema[] = [
     ],
   },
   {
-    id: 'kit-segmento',
-    para: ['sem_perfil'],
+    id: 'receita-pronta',
+    para: ['sem_perfil', 'sem_ingrediente'],
     variantes: [
       {
         formato: 'passo', padrao: 'curiosidade',
-        montar: () => ({
-          assunto: 'Seus ingredientes já podem chegar prontos',
-          previa: 'Escolha o tipo do seu negócio e o app traz os ingredientes mais comuns.',
-          selo: 'Passo 1 de 4',
+        montar: (d) => ({
+          assunto: 'Escreva "bolo de cenoura" e veja o que acontece',
+          previa: 'O app monta a receita com ingredientes e preços. Você só confere.',
           titulo: 'Não comece do zero',
           corpo: [
-            htmlJornada(0),
-            ola({}),
-            par('Ao contar o nome e o tipo do seu negócio, você pode pegar o <b>Kit de Início</b>: os ingredientes mais comuns do seu ramo já cadastrados.'),
-            htmlDica('Depois é só colocar o preço que você paga em cada um. Nada de digitar a lista inteira.'),
+            ola(d),
+            par('No Precificaí, você escreve o nome de um produto que vende, do jeito que fala:'),
+            htmlExemplo({
+              frase: '<b>Bolo de cenoura</b>',
+              resultado: 'O app monta a receita com os ingredientes e um preço médio de mercado. Você confere e deixa igual à sua.',
+            }),
           ].join(''),
-          cta: 'Escolher meu tipo de negócio',
+          cta: 'Começar pelo meu produto',
         }),
       },
       {
         formato: 'carta', padrao: 'pergunta',
-        montar: () => ({
+        montar: (d) => ({
           assunto: 'Doce, salgado, marmita ou pizza?',
-          previa: 'Conte o que você vende e o Precificaí começa pronto.',
+          previa: 'Conte o que você vende e a receita aparece montada.',
           titulo: 'Doce, salgado, marmita ou pizza?',
           corpo: [
-            par('Olá!'),
-            par('Cada negócio de comida tem seus ingredientes de sempre. Por isso o Precificaí pergunta o que você vende antes de tudo.'),
-            par('Com essa resposta, o app pode trazer os ingredientes mais comuns do seu ramo já cadastrados. Você só coloca o preço que paga.'),
-            par('Leva 1 minuto.'),
+            ola(d),
+            par('Ninguém gosta de digitar uma lista de ingredientes. Por isso o Precificaí começa pelo produto: você escreve o que vende e ele monta a receita, com um preço médio para cada ingrediente.'),
+            par('Depois é só tirar o que não usa, colocar o que falta e trocar pelo preço que você paga.'),
           ].join(''),
           cta: 'Contar o que eu vendo',
         }),
@@ -483,12 +482,12 @@ export const TEMAS: Tema[] = [
         formato: 'carta', padrao: 'pergunta',
         montar: (d) => ({
           assunto: 'Seu preço paga o aluguel?',
-          previa: 'Duas perguntas no Financeiro colocam as contas do mês no seu preço.',
+          previa: 'O Financeiro coloca as contas do mês dentro do seu preço.',
           titulo: 'Seu preço paga o aluguel?',
           corpo: [
             ola(d),
             par('O preço certo cobre os ingredientes e também um pedaço do aluguel, da luz, do gás e do seu salário.'),
-            par('No Precificaí, isso fica no <b>Financeiro</b>, em duas perguntas: quanto você quer ganhar e quanto vende por mês. O preço sugerido de todos os produtos passa a considerar isso.'),
+            par('No Precificaí, isso fica no <b>Financeiro</b>, onde você conta as contas do mês, quanto quer tirar e quanto vende. O preço sugerido de todos os produtos passa a considerar isso.'),
           ].join(''),
           cta: 'Abrir o Financeiro',
         }),
@@ -533,7 +532,7 @@ export const TEMAS: Tema[] = [
               { valor: String(d.dias_sem_atualizar_precos), rotulo: 'dias sem atualizar ingredientes', destaque: true },
               { valor: String(d.produtos_com_preco ?? 0), rotulo: (d.produtos_com_preco ?? 0) === 1 ? 'produto com preço' : 'produtos com preço' },
             ]),
-            par('Se algum ingrediente subiu, o custo dos seus produtos subiu junto. Abra <b>Mais &rsaquo; Atualizar Preços</b>, troque o valor e veja na hora o novo custo e o novo sugerido.'),
+            par('Se algum ingrediente subiu, o custo dos seus produtos subiu junto. Abra <b>Mais &rsaquo; Atualizar preços</b>, troque o valor e veja na hora o novo custo e o novo sugerido.'),
           ].join(''),
           cta: 'Atualizar meus preços',
         }),
@@ -547,7 +546,7 @@ export const TEMAS: Tema[] = [
           corpo: [
             htmlMito('Calculei o preço uma vez, está resolvido.',
               'Quando um ingrediente sobe, o custo do produto sobe junto e a sua sobra diminui.'),
-            par('Em <b>Mais &rsaquo; Atualizar Preços</b> você troca o valor dos ingredientes numa tela só e o app recalcula todos os produtos.'),
+            par('Em <b>Mais &rsaquo; Atualizar preços</b> você troca o valor dos ingredientes numa tela só e o app recalcula todos os produtos.'),
           ].join(''),
           cta: 'Atualizar meus preços',
         }),
@@ -592,45 +591,35 @@ export const TEMAS: Tema[] = [
     ],
   },
   {
-    id: 'pro-delivery',
+    id: 'preco-no-app',
     para: ['ativo'],
-    soGratis: true,
     variantes: [
       {
         formato: 'passo', padrao: 'pergunta',
         montar: (d) => ({
           assunto: 'Quanto cobrar no iFood sem perder lucro?',
-          previa: 'O Pro calcula o preço de cada aplicativo, já com a comissão.',
-          selo: 'Plano Pro',
+          previa: 'A comissão sai do seu preço. Veja o valor certo de cada aplicativo.',
           titulo: 'Quanto cobrar no iFood?',
           corpo: [
             ola(d),
-            par('No aplicativo, a comissão sai do seu preço. No Pro, o Precificaí calcula o preço certo para cada aplicativo e libera tudo:'),
-            htmlLista([
-              'Produtos e combos <b>ilimitados</b> (no Grátis são 5 de cada).',
-              '<b>Delivery</b> com o preço de cada aplicativo, já com a comissão.',
-              '<b>Lista de Compras</b>, <b>Relatórios</b> e fichas em PDF.',
-            ], false),
-            htmlPreco(),
+            par('No aplicativo, a comissão sai do seu preço. Se você cobra o mesmo do balcão, quem paga a comissão é o seu lucro.'),
+            htmlLista(['Abra <b>Mais &rsaquo; Delivery</b>.', 'Escolha o aplicativo e confira a comissão.', 'Veja quanto cobrar em cada produto.'], true),
           ].join(''),
-          cta: 'Ver o Pro com os meus dados',
+          cta: 'Ver meus preços no delivery',
         }),
       },
       {
-        formato: 'painel', padrao: 'numero',
-        montar: (d) => ({
-          assunto: '5 produtos é pouco? Veja o que o Pro libera',
-          previa: 'Produtos ilimitados, delivery e lista de compras.',
-          titulo: 'Seu cardápio cabe no Grátis?',
+        formato: 'mito', padrao: 'curiosidade',
+        montar: () => ({
+          assunto: 'O preço do balcão não serve no aplicativo',
+          previa: 'Num produto de R$ 30, a comissão leva uma boa parte. Faça a conta.',
+          titulo: 'O mesmo preço em todo lugar?',
           corpo: [
-            htmlNumeros([
-              { valor: String(d.produtos ?? 0), rotulo: 'produtos seus hoje' },
-              { valor: '5', rotulo: 'limite do Grátis', destaque: true },
-            ]),
-            par('No Pro, produtos e combos são <b>ilimitados</b> e você ganha o Delivery com o preço de cada aplicativo, a Lista de Compras e os Relatórios.'),
-            htmlPreco(),
+            htmlMito('Cobro R$ 30 no balcão, então cobro R$ 30 no aplicativo.',
+              'Com 27% de comissão, desses R$ 30 chegam <b>R$ 21,90</b> para você. Os outros R$ 8,10 saem do seu lucro.'),
+            par('Em <b>Mais &rsaquo; Delivery</b>, o Precificaí calcula o preço de cada aplicativo já com a comissão.'),
           ].join(''),
-          cta: 'Ver o Pro',
+          cta: 'Calcular meu preço no aplicativo',
         }),
       },
     ],
@@ -701,7 +690,7 @@ export const TEMAS: Tema[] = [
           titulo: 'Prefere aprender vendo?',
           corpo: [
             ola(d),
-            par('Muita gente nos disse que aprende melhor vendo alguém fazer. Então gravamos vídeos curtos, de 4 a 5 minutos, com cada parte do Precificaí:'),
+            par('Gravamos vídeos curtos, de 4 a 5 minutos, com cada parte do Precificaí:'),
             video('t1'), video('t2'), video('t3'), video('t4'),
           ].join(''),
           cta: 'Abrir o Precificaí',
@@ -722,7 +711,7 @@ export const TEMAS: Tema[] = [
           corpo: [
             htmlMito('O preço que calculei no começo do ano ainda serve.',
               'Se os ingredientes subiram, o mesmo preço deixa menos dinheiro no seu bolso todo mês.'),
-            par('Em <b>Mais &rsaquo; Atualizar Preços</b> você troca o valor dos ingredientes numa tela só e o app recalcula todos os produtos.'),
+            par('Em <b>Mais &rsaquo; Atualizar preços</b> você troca o valor dos ingredientes numa tela só e o app recalcula todos os produtos.'),
           ].join(''),
           cta: 'Atualizar meus preços',
         }),
@@ -737,7 +726,7 @@ export const TEMAS: Tema[] = [
             ola(d),
             par('Uma vez por mês, vale conferir:'),
             htmlChecklist([
-              { feito: false, texto: 'Preço dos ingredientes que mais subiram, em <b>Atualizar Preços</b>' },
+              { feito: false, texto: 'Preço dos ingredientes que mais subiram, em <b>Atualizar preços</b>' },
               { feito: false, texto: 'Contas do mês no <b>Financeiro</b>' },
               { feito: false, texto: 'Produtos com <b>Menor margem</b>, em Produtos' },
             ]),
@@ -754,10 +743,9 @@ export const TEMAS: Tema[] = [
 export interface Escolha { tema: Tema; variante: Variante; campanha: string }
 
 function temasPara(c: Candidato): Tema[] {
-  const doPlano = (t: Tema) => !t.soGratis || c.plano === 'free';
   const novo = (t: Tema) => !c.temas_recebidos.includes(t.id);
-  const daEtapa = TEMAS.filter((t) => t.para !== 'mensal' && t.para.includes(c.estagio) && doPlano(t) && novo(t));
-  const mensais = TEMAS.filter((t) => t.para === 'mensal' && doPlano(t) && novo(t));
+  const daEtapa = TEMAS.filter((t) => t.para !== 'mensal' && t.para.includes(c.estagio) && novo(t));
+  const mensais = TEMAS.filter((t) => t.para === 'mensal' && novo(t));
   // Depois do dia 90: novidades primeiro. Acabou o conteúdo da etapa: novidades, nunca repete.
   return c.fase === 'mensal' ? [...mensais, ...daEtapa] : [...daEtapa, ...mensais];
 }
@@ -784,45 +772,36 @@ export function escolher(c: Candidato, d: Dados): Escolha | null {
 
 // ---------- montagem ----------
 
-/** Ícone do selo do cabeçalho por tema (PNGs em precificai-site/assets/email/icones). */
-export const ICONE_TEMA: Record<string, string> = {
-  'custo-real': 'accounting-calculator', 'preco-concorrencia': 'discount-percent-bubble', 'kit-segmento': 'shop',
-  'como-voce-compra': 'edit-pencil', 'produto-foco': 'target', perda: 'apple', embalagem: 'package',
-  'usar-sugerido': 'tags-double', 'receita-base': 'chef-hat', financeiro: 'accounting-calculator',
-  'atualizar-precos': 'trending-up', 'mais-lucro': 'currency-dollar-bubble', 'mais-vendidos': 'award',
-  'pro-delivery': 'moped', 'mensal-tutoriais': 'play-circle', 'mensal-atualizar': 'trending-up',
+/** Pose e fala da Precí por tema: [versão 1, versão 2]. Guia: docs/marketing/mascote/PRECI-REACOES.md. */
+export const VOZ: Record<string, { pose: Pose; falas: [string, string] }> = {
+  'custo-real': { pose: 'calcula', falas: ['Dobrar o ingrediente parece certo. Aí vem a conta de luz.', 'Fiz essa conta mil vezes. Sempre esquecem alguma coisa.'] },
+  'preco-concorrencia': { pose: 'desconfia', falas: ['Copiar o preço do vizinho? Hum, sei não.', 'Um passo de cada vez. Eu vou junto.'] },
+  'receita-pronta': { pose: 'cozinha', falas: ['Você fala o nome, eu já vou separando os ingredientes.', 'Conta aí o que você vende que eu começo a receita.'] },
+  'como-voce-compra': { pose: 'lista', falas: ['Escreve do jeito que você fala. Eu entendo.', 'Acha a notinha do mercado que a gente resolve isso já.'] },
+  'produto-foco': { pose: 'lupa', falas: ['Procurei aqui e achei ingrediente sem preço.', 'Falta pouquinho. Já marquei o que está pronto.'] },
+  perda: { pose: 'uau', falas: ['Casca vai pro lixo, mas você pagou por ela!', 'O abacaxi emagrece na faca. O preço dele não.'] },
+  embalagem: { pose: 'entrega', falas: ['Caixinha, fita, etiqueta... tudo isso saiu do seu bolso.', 'Esses três comem o lucro escondidos.'] },
+  'usar-sugerido': { pose: 'dica', falas: ['Tem produto aí esperando preço. É um toque.', 'Tá em dúvida? Eu sugiro e você decide.'] },
+  'receita-base': { pose: 'cozinha', falas: ['Faz o recheio uma vez e usa em tudo.', 'O mesmo recheio cinco vezes? Poupa esse trabalho.'] },
+  financeiro: { pose: 'calcula', falas: ['O aluguel também quer entrar no preço.', 'Seu trabalho também tem preço, viu?'] },
+  'atualizar-precos': { pose: 'lembrete', falas: ['Passei para lembrar: o mercado mudou, e o seu preço?', 'Subiu lá no fornecedor? Confere aqui também.'] },
+  'mais-lucro': { pose: 'grafico', falas: ['Nem sempre o que mais sai é o que mais deixa.', 'Tô de olho nos seus números. Vem ver.'] },
+  'preco-no-app': { pose: 'entrega', falas: ['Antes de sair para entrega, confere a comissão.', 'O motoboy leva o pedido. A comissão leva o resto.'] },
+  'mais-vendidos': { pose: 'trofeu', falas: ['Os campeões de venda merecem o preço certo primeiro.', 'Começa pelos campeões. Eu seguro o troféu.'] },
+  'mensal-tutoriais': { pose: 'aponta', falas: ['Prefere ver do que ler? Olha aqui.', 'Pega um café e escolhe um vídeo.'] },
+  'mensal-atualizar': { pose: 'lembrete', falas: ['Mês novo, preço conferido.', 'Uma vez por mês eu apareço com essa listinha.'] },
 };
 
-/** HTML → texto puro (versão text/plain do e-mail). */
-function paraTexto(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|tr|h1|h2|div)>/gi, '\n')
-    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, txt) => `${txt.replace(/<[^>]+>/g, '').trim()} (${href})`)
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&rsaquo;/g, '>').replace(/&rarr;/g, '->').replace(/&middot;/g, '·')
-    .replace(/&#10003;/g, '[x]').replace(/&#9654;/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
-    .split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n\n');
-}
-
-export function montarRegua(e: Escolha, d: Dados, estagio: Estagio, linkSair: string): { assunto: string; html: string; texto: string } {
+/** `leitura` = teste acabou e a conta não assina: o e-mail avisa antes do botão. */
+export function montarRegua(e: Escolha, d: Dados, estagio: Estagio, linkSair: string, leitura = false): { assunto: string; html: string; texto: string } {
   const link = `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(e.campanha)}&utm_content=${e.variante.formato}`;
   const c = e.variante.montar(d, link);
   const selo = c.selo ?? (e.variante.formato === 'passo' && e.tema.para !== 'mensal' && estagio !== 'ativo'
     ? `Passo ${PASSO[estagio] + 1} de 4` : SELO[e.variante.formato]);
-  const html = moldura({
+  const voz = VOZ[e.tema.id];
+  return montar({
     formato: e.variante.formato, assunto: c.assunto, previa: c.previa, selo, titulo: c.titulo,
-    corpo: c.corpo, link, cta: c.cta, linkSair, icone: ICONE_TEMA[e.tema.id],
+    pose: voz.pose, fala: voz.falas[e.tema.variantes.indexOf(e.variante) === 1 ? 1 : 0],
+    corpo: c.corpo + (leitura ? htmlLeitura() : ''), link, cta: c.cta, linkSair,
   });
-  const texto = [
-    c.titulo,
-    paraTexto(c.corpo),
-    `${c.cta}: ${link}`,
-    'Ficou alguma dúvida? Responda este e-mail que a gente ajuda.\n\nUm abraço,\nEquipe Precificaí',
-    'Dicas de preço todo dia no Instagram: @precificai.app (https://www.instagram.com/precificai.app/)',
-    `Não quer mais receber dicas? ${linkSair}`,
-    'APLICAI CONSULTORIA E TREINAMENTO LTDA · CNPJ 53.054.196/0001-63',
-  ].join('\n\n');
-  return { assunto: c.assunto, html, texto };
 }
-
