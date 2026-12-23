@@ -2,8 +2,11 @@ import React, { useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, useWindowDimensions } from 'react-native';
 import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
+import PreciReacao from './preci/PreciReacao';
+import { reacaoDe } from './preci/reacoes';
 
-export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null }) {
+export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null, reacao = 'excluir' }) {
+  // Padrão único de confirmação (Erick, 23/12/2026): limpo e com a Precí.
   const shouldShow = visible && isFocused;
   // Audit UX: ao confirmar, a tela zera o estado (`setConfirmDelete(null)`) e
   // `titulo`/`nome` viram undefined ANTES do fade-out terminar — o modal
@@ -23,7 +26,8 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
     <Modal visible={shouldShow} transparent animationType="fade" onRequestClose={onCancel}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onCancel}>
         <TouchableOpacity activeOpacity={1} style={[styles.content, isMobile && styles.contentMobile, { padding: cardPadding }]} onPress={() => {}}>
-          <Text style={styles.title}>{shown.titulo || 'Confirmar Exclusão'}</Text>
+          {reacao ? <PreciReacao reacao={reacaoDe(reacao)} tamanho={88} style={styles.preci} /> : null}
+          <Text style={styles.title}>{shown.titulo || 'Excluir?'}</Text>
           {shown.nome ? (
             <Text style={styles.message}>
               Deseja realmente excluir{'\n'}
@@ -63,6 +67,7 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
 }
 
 const styles = StyleSheet.create({
+  preci: { alignSelf: 'center', marginBottom: 4 },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

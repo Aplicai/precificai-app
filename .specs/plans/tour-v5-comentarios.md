@@ -1,0 +1,164 @@
+# Comentários do Erick no Tour v5 (23/12/2026)
+
+Prints: /Users/erick/dev/precificai-builds/tour-v5/<n>-*.png.
+
+- **001** Logout › Abertura (splash → login) — `001-logout-abertura-splash-transicao.png`
+  - Diminuia um pouco os elementos nessa pagina de login e coloque a precí, senti falta dela aqui
+- **026** Onboarding › Seu negócio (perfil) — `026-onb-seu-negocio-vazio.png`
+  - Essa tela de onboarding (Seu negócio/perfil) ta com o layout diferente das próximas de 'vamos descobrir o preço certo do primeiro produto'. Deixar mais parecido com o processo posterior
+- **031** Onboarding › Entrada — o que você vende — `031-onb-o-que-voce-vende.png`
+  - Entrada — o que você vende: um pouco busy para ser o primeiro, deixar menos confusa
+- **037** Onboarding › Entrada — o que você vende — `037-onb-produto-exemplo-bolo-cenoura.png`
+  - Entrada o que você vende (após cancelar seletor): Precí dando dicas sobre como colocar essas porções etc
+- **041** Onboarding › Entrada — Ver a conta — `041-onb-receita-ver-a-conta.png`
+  - Entrada Ver a conta: durante todo o onboarding faz sentido ter a Precí dando dicas
+- **056** Onboarding › Entrada — preços dos ingredientes — `056-onb-precos-preco-confirmado.png`
+  - Entrada preços dos ingredientes: 'Esse fica certinho' ficou esquisito
+- **102** Onboarding › Entrada — comparação com preço atual — `102-onb-resultado-comparacao.png`
+  - Entrada comparação com preço atual: logo depois do primeiro preço pronto, tem que cair na trilha para o user entender os próximos passos
+- **110** Home › Início (primeira vez, após a Entrada) — `110-onb-proximo-produto-voltar.png`
+  - Início (primeira vez, após a Entrada): se clicar na trilha, abrir a trilha maior. Gamificação de verdade: revisar custos, cadastrar ingredientes (ex: 5 ingredientes), produtos, receitas base etc., passando pelo app todo para entender cada nuance; se não tem algo (ex delivery), pula
+- **112** Home › Início (rolado) — `112-home-rolado-1.png`
+  - Início (rolado): 'Subir uma nota fiscal'  E: A Precí tem que aparecer em destaque na home sempre dando dicas, pedindo para fazer coisas. Ela é a carinha do app
+- **117** Home › Trilha inteira (mapa) — `117-home-trilha-inteira.png`
+  - Trilha inteira (mapa): senti falta da Precí, tem que aparecer por todo o app
+- **124** Importar nota › Câmera negada — `124-nota-camera-negada.png`
+  - Câmera negada: Precí dando dicas do que fazer
+- **126** Home › Nova receita base (pela trilha) — `126-home-parada-criar-receita-base.png`
+  - Nova receita base (pela trilha): Precí explicar o que é uma receita base
+- **127** Receitas › Nova receita base — validação — `127-receita-base-erro-vazio.png`
+  - Nova receita base validação: Precí falando que é uma receita base
+- **132** Receitas › Nova receita base — ajuda 'Rende' — `132-receita-base-ajuda-rende.png`
+  - Nova receita base ajuda 'Rende': a dica deveria ser a Precí falando
+- **137** Produtos › Importar cardápio — `137-cardapio-importar.png`
+  - Importar cardápio: senti falta da Precí
+- **139** Produtos › Prefiro escrever o produto — `139-cardapio-prefiro-escrever.png`
+  - Prefiro escrever o produto: senti falta da Precí
+- **147** Ingredientes › Ingredientes — busca sem resultado — `147-ingredientes-busca-sem-resultado.png`
+  - Ingredientes busca sem resultado: Precí decepcionada quando nenhum resultado
+- **151** Ingredientes › Ingredientes — nova categoria — `151-ingredientes-nova-categoria.png`
+  - Ingredientes nova categoria: Precí
+- **153** Ingredientes › Ingredientes — opções da categoria — `153-ingredientes-categoria-pressionar.png`
+  - Ingredientes opções da categoria / remover: padronizar para o layout mais clean com a Precí
+- **154** Ingredientes › Editar ingrediente (Leite condensado) — `154-ingrediente-editar.png`
+  - Editar ingrediente: Precí
+- **159** Ingredientes › Novo ingrediente — validação — `159-ingrediente-novo-erro-vazio.png`
+  - Novo ingrediente validação: Precí com alguma reação no aviso
+- **166** Ingredientes › Ingredientes — mover para categoria — `166-ingredientes-selecao-mover.png`
+  - Ingredientes mover para categoria: Precí
+- **167** Ingredientes › Excluir ingrediente — confirmação (em uso) — `167-ingrediente-excluir-confirmar.png`
+  - Excluir ingrediente confirmação: trocar para o visual clean e colocar a Precí
+- **169** Receitas › Receitas — lista — `169-receitas-lista.png`
+  - Receitas lista: GOSTEI da Precí informando aqui (modelo a seguir)
+- **172** Receitas › Editar receita base — formulário completo (salvando…) — `172-receita-base-ficha-tecnica.png`
+  - Editar receita base formulário: a tabela ficou muito busy
+- **176** Produtos › Novo produto — `176-produto-novo.png`
+  - Novo produto: Precí falando da IA (Montar com a nossa IA)
+- **178** Produtos › Novo produto — descartar? — `178-produto-novo-descartar.png`
+  - Novo produto descartar?: Precí triste falando para descartar
+- **190** Produtos › Produto — Sugerir preço — `190-produto-sugerir-preco.png`
+  - Produto Sugerir preço: super busy, precisa explicação tão detalhada? Precí dando dicas e explicações
+- **191** Produtos › Simular impacto de preços — `191-produto-simular-impacto.png`
+  - Simular impacto de preços: Precí
+- **192** Mais › Simulador — resultado — `192-simulador-resultado.png`
+  - Simulador resultado: Precí; 'Variação do preço de quê?'
+- **194** Mais › Simulador — Meta de faturamento — `194-simulador-meta-faturamento.png`
+  - Simulador Meta de faturamento: tem que ser a Precí. Todas as dicas, avisos etc = Precí
+- **196** Mais › Simulador — meta (como chegamos) — `196-simulador-meta-3000-detalhe.png`
+  - Simulador meta (como chegamos): Precí com alguma reação
+- **198** Home › Celebração '3 produtos com preço certo!' (aparece sozinha) — `198-home-notificacoes-2.png`
+  - Celebração '3 produtos com preço certo!': Precí felicitando
+- **199** Home › Pendências (com prejuízo) — `199-home-notificacoes-2.png`
+  - Pendências (com prejuízo): Precí
+- **201** Produtos › Produtos — filtrados (preço abaixo) — `201-produtos-ver-quais-sao.png`
+  - Produtos filtrados (preço abaixo): Precí
+- **207** Produtos › Produtos — visualizar selecionado — `207-produtos-visualizar.png`
+  - Produtos visualizar selecionado: Precí
+- **210** Produtos › Excluir produto — confirmação — `210-produto-excluir-confirmar.png`
+  - Excluir produto confirmação: diferente do excluir das outras telas. Padronizar e colocar a Precí
+- **211** Mais › Mais — menu — `211-mais-menu.png`
+  - Mais menu: Precí
+- **213** Mais › Embalagens — lista — `213-embalagens-lista.png`
+  - Embalagens lista: ISSO — dicas da Precí aparecendo, mas MUITAS para nunca repetir
+- **215** Mais › Nova embalagem — botão Salvar desabilitado — `215-embalagem-nova-erro.png`
+  - Nova embalagem Salvar desabilitado: Precí
+- **216** Mais › Nova embalagem — preenchida — `216-embalagem-nova-preenchida.png`
+  - Nova embalagem: a Precí aparece UMA vez só por página, não pode ficar too much
+- **219** Mais › Financeiro — `219-financeiro.png`
+  - Financeiro: Precí
+- **220** Mais › Financeiro — Seu resumo aberto — `220-financeiro-resumo.png`
+  - Financeiro Seu resumo aberto: bem bagunçado, falta a mascote
+- **234** Mais › Financeiro — custos do mês — `234-financeiro-custos-mes.png`
+  - Financeiro custos do mês: Precí
+- **236** Mais › Financeiro — ajuda 'Custos do mês: quanto é bom?' — `236-financeiro-ajuda-custos.png`
+  - Financeiro ajuda 'Custos do mês: quanto é bom?': Precí dando a dica
+- **237** Mais › Financeiro — ajuda 'De onde vem esse número' — `237-financeiro-ajuda-vezes.png`
+  - Financeiro ajuda 'De onde vem esse número': Precí falando
+- **239** Relatórios › Relatórios — Geral — `239-home-seu-negocio-no-mes.png`
+  - Relatórios Geral: super confuso
+- **242** Relatórios › Relatórios — Ingredientes — `242-relatorios-ingredientes.png`
+  - Relatórios Ingredientes: Precí
+- **247** Mais › Atualizar preços — novo valor — `247-atualizar-precos-digitado.png`
+  - Atualizar preços novo valor: layout da variação esquisito, em relação ao preço de quando? fonte e cor esquisitas
+- **251** Mais › Atualizar preços — Combos (vazio) — `251-atualizar-precos-combos.png`
+  - Atualizar preços Combos vazio: amei a Precí falando, mas duas frases com ponto final entre elas é cara de ChatGPT
+- **252** Mais › Atualizar preços — Embalagens — `252-atualizar-precos-embalagens.png`
+  - Atualizar preços Embalagens: Precí
+- **254** Mais › Tabela de preços — `254-tabela-precos.png`
+  - Tabela de preços: Precí
+- **258** Mais › Lista de compras — quantidades — `258-lista-compras-quantidades.png`
+  - Lista de compras: ISSO — avisos/dicas da Precí pelo app onde ela não tem algo necessário a dizer; na home sempre dando essas dicas
+- **261** Mais › Novo combo — `261-combo-novo.png`
+  - Novo combo: Precí
+- **266** Mais › Fichas técnicas — `266-fichas-tecnicas.png`
+  - Fichas técnicas: Precí
+- **274** Mais › Delivery — `274-delivery.png`
+  - Delivery: Precí ensinando como usa, a parte mais difícil do app
+- **276** Mais › Delivery — taxas do iFood — `276-delivery-ifood-detalhes.png`
+  - Delivery taxas iFood: botão é a melhor forma de colocar preços na plataforma? avaliar
+- **277** Mais › Delivery — mais ajustes — `277-delivery-mais-ajustes.png`
+  - Delivery mais ajustes: mensalidade entra como no cálculo? (resposta: ÷ vendas/mês na plataforma, no preço)
+- **278** Mais › Delivery — meus preços na plataforma — `278-delivery-meus-precos.png`
+  - Delivery meus preços na plataforma: botão de rolagem em toda lista (nem todo mundo tem mouse com bolinha)
+- **280** Mais › Delivery — Visão geral — `280-delivery-visao-geral.png`
+  - Delivery Visão geral: Precí ensinando
+- **282** Relatórios › Ranking de produtos — `282-ranking.png`
+  - Ranking de produtos: lista com tamanho vertical MUITO grande; mais fácil preencher rapidamente e ver vários produtos; importar PDF/Excel do sistema e a IA preencher?
+- **285** Relatórios › Ranking — análise (rolada) — `285-ranking-analise-rolada.png`
+  - Ranking análise: ação sugerida boa mas design? talvez ao clicar aparecer a Precí com a ação sugerida (informar que é para clicar). Máx 1 Precí por tela
+- **292** Config › Perfil do negócio — `292-config-perfil.png`
+  - Perfil do negócio: Precí
+- **298** Config › Plano / Assinar (paywall) — `298-plano-paywall.png`
+  - Plano/Assinar (paywall): Precí explicando por que assinar traz vantagens
+- **299** Config › Excluir minha conta — confirmação — `299-config-excluir-conta.png`
+  - Excluir minha conta: Precí super triste
+- **300** Config › Sobre o app — `300-config-sobre.png`
+  - Sobre o app: Precí
+- **304** Ajuda › Ajuda — `304-ajuda.png`
+  - Ajuda: Precí como porta-voz, quem fala
+- **309** Ajuda › Ajuda — vídeo — `309-ajuda-video.png`
+  - Ajuda vídeo: (lembrete) gravar outro vídeo com a Precí — PÓS Play Store, não fazer agora
+- **310** Home › Avatar / perfil — `310-home-avatar.png`
+  - Avatar/perfil (Início após 'voltar ao painel', cartão margem baixa): Precí informando que tem que preencher tudo
+- **312** Home › Início — atalhos e produtos — `312-home-rolado-atalhos.png`
+  - Início atalhos: as 3 caixas de cores diferentes nesse formato ficaram meio esquisitas
+- **313** Home › Atalho 'Novo produto' — `313-home-atalho-novo-produto.png`
+  - Atalho Novo produto: Precí
+- **314** Home › Atalho 'Preços' — `314-home-atalho-precos.png`
+  - Atalho Preços (Atualizar preços): Precí dizendo que é mais fácil atualizar por aqui; opção de subir NF e atualizar automaticamente com a pessoa só confirmando
+- **315** Home › Atalho 'WhatsApp' — `315-home-atalho-whatsapp.png`
+  - Atalho WhatsApp: Precí; e na verdade poderia ser a Precí falando aquilo do jeitinho dela
+- **316** Home › Início — toque na Precí (trilha) — `316-home-toque-preci.png`
+  - Início toque na Precí (trilha): não entendi as etapas
+- **322** Mais › Atualizar preço — validação 'maior que zero' — `322-offline-salvar-preco.png`
+  - Atualizar preço validação 'maior que': Precí
+- **325** Config › Sair da conta — confirmação — `325-logout-confirmar.png`
+  - Sair da conta confirmação: Precí
+- **332** Vazios › Ingredientes vazio — `332-vazio-ingredientes.png`
+  - Ingredientes vazio: temos novas reações, identificar pelo app todo a melhor reação e trocar
+- **334** Vazios › Produtos vazio — `334-vazio-produtos.png`
+  - Produtos vazio: botões muito juntos
+- **337** Vazios › Financeiro vazio — `337-vazio-financeiro.png`
+  - Financeiro vazio: Precí
+- **338** Vazios › Tabela de preços vazio — `338-vazio-tabela-precos.png`
+  - Tabela de preços vazio: Precí

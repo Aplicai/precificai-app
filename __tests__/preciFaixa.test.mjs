@@ -203,7 +203,7 @@ test('sem empilhar: Ingredientes trocou o PrecosZeradosBanner pela faixa; Produt
   const prod = fs.readFileSync(TELA_ARQUIVO.produtos, 'utf8');
   assert.match(prod, /outroAviso: !!alertaFraco/);
   const c = fs.readFileSync('src/components/preci/PreciFaixa.js', 'utf8');
-  assert.match(c, /animar=\{false\}/, 'parada no topo das listas');
+  assert.match(c, /<PreciReacao/, 'parada no topo das listas (reação estática)');
   assert.match(c, /PreciRosto/, 'minimizada vira o rostinho');
   assert.ok(!/tom="alerta"/.test(c), 'vermelho só no "Opa, prejuízo!"');
 });

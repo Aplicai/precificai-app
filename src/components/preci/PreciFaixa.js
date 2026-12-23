@@ -16,7 +16,10 @@ import React, { useEffect, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import PreciSvg, { PreciRosto, PreciSegura } from './PreciSvg';
+import { PreciRosto, PreciSegura } from './PreciSvg';
+import PreciReacao from './PreciReacao';
+import { reacaoDe } from './reacoes';
+import useDicaDaVez from '../../hooks/useDicaDaVez';
 import PreciBalao from './PreciBalao';
 import { falaCom, fala } from '../../data/preciFalas';
 import { lerFaixaMinimizada, salvarFaixaMinimizada, ROTULO_ACAO } from './faixa';
@@ -55,9 +58,12 @@ function useMinimizada(tela) {
  * @param {boolean} props.visivel  faixaVisivel(...) da tela
  * @param {{ chave: string, valores?: object, acao?: string|null }|null} props.dica  dicaDaTela(...)
  * @param {Record<string, () => void>} [props.acoes]  handler de cada acao (sem handler: sem link)
+ * @param {string} [props.reacao]  reação fixa (senão: a da dica da vez, ou dica/lembrete)
  * @param {object} [props.style]
  */
-export default function PreciFaixa({ tela, visivel, dica, acoes = {}, style }) {
+export default function PreciFaixa({ tela, visivel, dica, acoes = {}, reacao, style }) {
+  // Sem nada urgente: a dica da vez do catálogo (src/data/preciDicas.js), sem repetir.
+  const daVez = useDicaDaVez(tela);
   const minimizada = useMinimizada(tela);
   const focada = useIsFocused();
   // A dica varia a cada volta à tela (as abas ficam montadas).
@@ -65,7 +71,9 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, style }) {
   useEffect(() => { if (focada) setSemente((x) => x + 1); }, [focada]);
 
   if (!visivel || !dica || minimizada == null) return null;
-  const texto = falaCom(dica.chave, semente, dica.valores || {}) || fala(`dica.${tela}`, semente);
+  const generica = dica.chave === `dica.${tela}`;
+  const texto = (generica && daVez?.texto)
+    || falaCom(dica.chave, semente, dica.valores || {}) || fala(`dica.${tela}`, semente);
   if (!texto) return null;
 
   if (minimizada) {
@@ -93,7 +101,11 @@ export default function PreciFaixa({ tela, visivel, dica, acoes = {}, style }) {
       <View style={s.linha}>
         <PreciSegura>
           {/* Espelhada: olha para o balão. Decorativa (o balão é o que se lê). */}
-          <PreciSvg tamanho={44} pose={dica.chave.startsWith('lembrete.') ? 'falando' : 'parada'} animar={false} style={s.espelho} />
+          <PreciReacao
+            tamanho={56}
+            espelhar
+            reacao={reacaoDe(reacao || (dica.chave.startsWith('lembrete.') ? 'lembrete' : (generica && daVez?.reacao) || 'dica'))}
+          />
         </PreciSegura>
         <PreciBalao texto={texto} compacto botao={botao} onMinimizar={() => definir(tela, true)} style={s.balao} />
       </View>
@@ -108,6 +120,5 @@ const s = StyleSheet.create({
   caixa: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },
   caixaRosto: { alignItems: 'flex-start' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 720 },
-  espelho: { transform: [{ scaleX: -1 }], marginLeft: -4 },
   balao: { flex: 1 },
 });
