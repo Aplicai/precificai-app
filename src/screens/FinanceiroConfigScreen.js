@@ -1841,6 +1841,16 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             <View style={[s.folha, isDesktop && s.folhaDesktop, { paddingBottom: Math.max(insets?.bottom || 0, spacing.md) }]}>
               <View style={s.folhaHeader}>
                 <Text style={s.folhaTitulo} numberOfLines={2}>{atual?.titulo}</Text>
+                {/* Tour v8: o toast da tela fica atrás da folha; aqui ele aparece
+                    para "Salvo" ser visto quando a conta é editada. Re-check v3
+                    (web 24): no cabeçalho, ao lado do título — flutuando sobre a
+                    lista ele cobria a linha "Manutenção de equipamentos". */}
+                {savedFeedback ? (
+                  <View style={s.toastFolha} accessibilityLiveRegion="polite">
+                    <Icon name="check-circle" size={14} color="#fff" style={{ marginRight: 6 }} />
+                    <Text style={s.toastText} numberOfLines={1}>{savedFeedback}</Text>
+                  </View>
+                ) : null}
                 <TouchableOpacity
                   style={s.folhaFechar}
                   onPress={fechar}
@@ -1859,14 +1869,6 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 ) : null}
                 {atual ? atual.corpo() : null}
               </ScrollView>
-              {/* Tour v8: o toast da tela fica atrás da folha; aqui ele aparece
-                  por cima, para "Salvo" ser visto quando a conta é editada. */}
-              {savedFeedback ? (
-                <View style={[s.toast, { bottom: 76 }]} accessibilityLiveRegion="polite">
-                  <Icon name="check-circle" size={14} color="#fff" style={{ marginRight: 6 }} />
-                  <Text style={s.toastText}>{savedFeedback}</Text>
-                </View>
-              ) : null}
               <TouchableOpacity style={s.folhaPronto} onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar e voltar para a lista">
                 <Text style={s.folhaProntoTexto} numberOfLines={1}>Fechar</Text>
               </TouchableOpacity>
@@ -3374,6 +3376,12 @@ const s = StyleSheet.create({
     shadowOpacity: 0.2, shadowRadius: 8, elevation: 6,
   },
   toastText: { color: colors.textLight, fontSize: fonts.small, fontFamily: fontFamily.semiBold },
+  // Re-check v3 (web 24): "Salvo" da folha no cabeçalho (não cobre linhas).
+  toastFolha: {
+    flexDirection: 'row', alignItems: 'center', flexShrink: 0,
+    backgroundColor: colors.success, borderRadius: borderRadius.full,
+    paddingVertical: 4, paddingHorizontal: spacing.sm + 2,
+  },
 
   // Edit Modal
   modalOverlay: {

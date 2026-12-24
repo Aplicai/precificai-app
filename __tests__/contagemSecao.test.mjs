@@ -31,3 +31,14 @@ test('Financeiro: o "Salvo" da página some enquanto a folha está aberta', () =
   assert.match(t, /\{savedFeedback && !aberta && \(/);
   assert.equal((t.match(/\{savedFeedback && \(/g) || []).length, 0);
 });
+
+// Re-check v3 (web 24): o "Salvo" da folha flutuava sobre a lista e cobria a
+// linha "Manutenção de equipamentos". Agora fica no cabeçalho da folha.
+test('Financeiro: o "Salvo" da folha fica no cabeçalho, sem flutuar sobre as linhas', () => {
+  const t = readFileSync(new URL('../src/screens/FinanceiroConfigScreen.js', import.meta.url), 'utf8');
+  const header = t.slice(t.indexOf('<View style={s.folhaHeader}>'), t.indexOf('<ScrollView style={s.folhaCorpo}'));
+  assert.match(header, /savedFeedback \? \(\s*<View style=\{s\.toastFolha\}/);
+  assert.doesNotMatch(t, /\[s\.toast, \{ bottom: 76 \}\]/);
+  const estilo = t.slice(t.indexOf('toastFolha: {'), t.indexOf('toastFolha: {') + 300);
+  assert.doesNotMatch(estilo, /position: 'absolute'/);
+});
