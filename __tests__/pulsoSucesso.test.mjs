@@ -22,10 +22,11 @@ test('pulso: sobe e volta em até 300 ms; reduzir movimento = sem etapas', () =>
   assert.deepEqual(etapasDoPulso(true), []);
 });
 
-test('espera antes de sair da tela: o pulso inteiro, ou nada com reduzir movimento', () => {
-  assert.equal(esperaAntesDeSair(false), DURACAO_PULSO_MS);
-  assert.equal(esperaAntesDeSair(true), 0);
-  assert.ok(esperaAntesDeSair(false) < 400);
+test('espera antes de sair da tela: o "✓ Salvo" fica ao menos 600 ms, com ou sem movimento (tour v8)', () => {
+  assert.ok(esperaAntesDeSair(false) >= 600);
+  assert.ok(esperaAntesDeSair(true) >= 600);
+  assert.ok(esperaAntesDeSair(false) >= DURACAO_PULSO_MS);
+  assert.ok(esperaAntesDeSair(false) < TEMPO_SALVO_MS, 'sai antes de o rótulo voltar a "Salvar"');
 });
 
 test('estado do botão: normal, gravando, salvo, desabilitado', () => {

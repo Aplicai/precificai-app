@@ -9,7 +9,8 @@
  *   await pulso.pulsar();   // resolve depois do pulso (já com reduzir movimento)
  *   navigation.goBack();
  *
- * `pulso.mostrando` fica true por 1,2 s (rótulo "✓ Salvo"). Se a tela desmontar
+ * `pulso.mostrando` fica true por 1,2 s (rótulo "✓ Salvo"); `pulsar()` resolve
+ * depois de o rótulo ser pintado + 600 ms (esperaAntesDeSair). Se a tela desmontar
  * durante a espera, a promessa de `pulsar()` não resolve (o que vem depois não
  * roda). Regras puras em
  * src/utils/pulsoSucesso.js.
@@ -18,6 +19,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable } from 'react-native';
 import { useReduzirMovimento } from './useReduzirMovimento';
 import { etapasDoPulso, esperaAntesDeSair, criarEspera, TEMPO_SALVO_MS } from '../utils/pulsoSucesso';
+
+/** Resolve depois do próximo quadro pintado (setState já na tela). */
+function esperarPintura() {
+  return new Promise((resolve) => {
+    let feito = false;
+    const fim = () => { if (!feito) { feito = true; resolve(); } };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(fim));
+    setTimeout(fim, 100);
+  });
+}
 
 /** Pressable que aceita estilo animado (array, não função). */
 export const PressableAnimado = Animated.createAnimatedComponent(Pressable);
@@ -71,9 +82,14 @@ export default function usePulsoSucesso() {
       animRef.current.start();
     }
     if (!montadoRef.current) return new Promise(() => {});
-    const espera = criarEspera(esperaAntesDeSair(reduzir));
-    esperasRef.current.add(espera);
-    return espera.promessa.then(() => { esperasRef.current.delete(espera); });
+    // Tour v8: o tempo do "✓ Salvo" só começa depois que ele foi pintado
+    // (dois quadros; com a aba em segundo plano, no máximo 100 ms).
+    return esperarPintura().then(() => {
+      if (!montadoRef.current) return new Promise(() => {});
+      const espera = criarEspera(esperaAntesDeSair(reduzir));
+      esperasRef.current.add(espera);
+      return espera.promessa.then(() => { esperasRef.current.delete(espera); });
+    });
   }, [reduzir, escala, opacidade]);
 
   // Opacidade sempre (não é movimento); escala só sem "reduzir movimento".

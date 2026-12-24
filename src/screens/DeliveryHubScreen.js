@@ -7,6 +7,7 @@ import {
 import { deliveryHubStyles as styles } from './styles/deliveryHub.styles';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
+import { clearQueryCache } from '../database/supabaseDb';
 import Icon from '../components/Icon';
 import { useSoltarAoFecharTeclado } from '../components/CampoNumero';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -208,8 +209,14 @@ function PrecosNaPlataforma({ plat, produtosComCusto, contexto, bloqueado, onErr
     <View style={styles.precosBloco}>
       <Text style={styles.precosTitulo}>Quanto você cobra no {plat.plataforma}</Text>
       {visiveis.map((p, i) => {
-        const balcao = safeNum(p.preco_venda);
         const prod = produtosComCusto.find((x) => x.id === p.id);
+        // Tour v8 (d-light-59 × 60): o preço do balcão vinha da lista desta
+        // janela (lida uma vez ao abrir o cartão) e o custo de produtosComCusto
+        // (relido a cada foco). Com o preço mudado no meio (outro aparelho, ou a
+        // leitura guardada), o Pudim saía "abaixo de R$ 11,21" (balcão R$ 8,50
+        // antigo) aqui e R$ 10,55 na Visão geral (R$ 8,00). Agora os dois vêm da
+        // MESMA linha do produto.
+        const balcao = safeNum(prod ? prod.preco_venda : p.preco_venda);
         const custoNoDelivery = prod ? (Number.isFinite(prod.custoDelivery) ? prod.custoDelivery : prod.custoUnit) : null;
         // "Mesmo lucro": mesma conta da Visão geral e de Preços do Delivery.
         // Tour v6 (item 10): em prejuízo no balcão não há lucro para igualar;
@@ -350,7 +357,9 @@ export default function DeliveryHubScreen({ navigation }) {
     return true;
   }
 
-  useFocusEffect(useCallback(() => { loadData(); }, []));
+  // Tour v8: igual à Visão geral (SimuladorLoteScreen), lê do servidor ao
+  // abrir — as duas abas comparam o mesmo preço do balcão e o mesmo custo.
+  useFocusEffect(useCallback(() => { clearQueryCache(); loadData(); }, []));
 
   async function loadData() {
     // Pedido no meio de outra carga: roda de novo no fim (senão a plataforma

@@ -896,7 +896,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
             onPressOut={pulso.aoSoltar}
             disabled={saving || pulso.mostrando}
             accessibilityRole="button"
-            accessibilityState={{ disabled: saving, busy: saving }}
+            accessibilityState={{ disabled: saving, busy: saving && isFormComplete(form) }}
             onPress={async () => {
             // Só leitura: o autosave não grava (e o toast "salva" mentiria).
             if (!exigirEscrita()) return;

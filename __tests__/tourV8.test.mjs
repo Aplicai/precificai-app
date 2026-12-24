@@ -63,3 +63,56 @@ test('MÉDIO 4: barra lateral abre a tela com a raiz da aba por baixo (initial: 
   const src = ler('src/components/web/Sidebar.js');
   assert.match(src, /initial: false/);
 });
+
+import { nadaMudouNoFormulario, nadaMudouNaFicha } from '../src/utils/salvarSemMudanca.js';
+
+test('MÉDIO 5: preço do balcão e custo do Plataformas vêm da mesma linha do produto; foco relê do servidor', () => {
+  const src = ler('src/screens/DeliveryHubScreen.js');
+  assert.match(src, /const balcao = safeNum\(prod \? prod\.preco_venda : p\.preco_venda\)/);
+  assert.match(src, /useFocusEffect\(useCallback\(\(\) => \{ clearQueryCache\(\); loadData\(\); \}, \[\]\)\)/);
+});
+
+test('MÉDIO 6: formulário igual ao aberto → nada a gravar', () => {
+  const snap = JSON.stringify({ nome: 'Pudim', itens: [] });
+  assert.equal(nadaMudouNoFormulario({ editando: true, snapshotPronto: true, snapshotInicial: snap, snapshotAtual: snap }), true);
+  assert.equal(nadaMudouNoFormulario({ editando: true, snapshotPronto: true, snapshotInicial: snap, snapshotAtual: snap, precoResolvido: 8, precoNoForm: 8 }), true);
+});
+
+test('MÉDIO 6: qualquer diferença, sem base ou criando → salva normal', () => {
+  const snap = JSON.stringify({ nome: 'Pudim' });
+  assert.equal(nadaMudouNoFormulario({ editando: false, snapshotPronto: true, snapshotInicial: snap, snapshotAtual: snap }), false);
+  assert.equal(nadaMudouNoFormulario({ editando: true, snapshotPronto: false, snapshotInicial: snap, snapshotAtual: snap }), false);
+  assert.equal(nadaMudouNoFormulario({ editando: true, snapshotPronto: true, snapshotInicial: null, snapshotAtual: snap }), false);
+  assert.equal(nadaMudouNoFormulario({ editando: true, snapshotPronto: true, snapshotInicial: snap, snapshotAtual: JSON.stringify({ nome: 'Pudim 2' }) }), false);
+  // Preço vazio vira o sugerido ao salvar: é mudança.
+  assert.equal(nadaMudouNoFormulario({ editando: true, snapshotPronto: true, snapshotInicial: snap, snapshotAtual: snap, precoResolvido: 7.77, precoNoForm: 0 }), false);
+});
+
+test('MÉDIO 6: ficha em tela cheia usa as pendências do autosave', () => {
+  assert.equal(nadaMudouNaFicha({ editando: true, pendentes: { registro: false, composicao: false } }), true);
+  assert.equal(nadaMudouNaFicha({ editando: true, pendentes: { registro: true, composicao: false } }), false);
+  assert.equal(nadaMudouNaFicha({ editando: true, pendentes: { registro: false, composicao: true } }), false);
+  assert.equal(nadaMudouNaFicha({ editando: true, pendentes: null }), false);
+  assert.equal(nadaMudouNaFicha({ editando: false, pendentes: { registro: false, composicao: false } }), false);
+  assert.equal(nadaMudouNaFicha({ editando: true, pendentes: { registro: false, composicao: false }, precoResolvido: 8, precoNoForm: 8.5 }), false);
+});
+
+test('MÉDIO 6 / Android A: salvar sem mudança pulsa e sai; "Salvando…" aparece no toque', () => {
+  const ficha = ler('src/screens/ProdutoFormScreen.js');
+  assert.match(ficha, /nadaMudouNaFicha\(\{/);
+  assert.match(ficha, /'Salvando…' : 'Salvar e voltar'/);
+  const modal = ler('src/components/EntityCreateModal.js');
+  assert.match(modal, /nadaMudouNoFormulario\(\{/);
+  const hook = ler('src/hooks/usePulsoSucesso.js');
+  assert.match(hook, /return esperarPintura\(\)\.then/);
+});
+
+test('Android H: "ocupado" só quando grava de verdade', () => {
+  assert.match(ler('src/screens/MateriaPrimaFormScreen.js'), /busy: voltando && isFormComplete\(form\)/);
+  assert.match(ler('src/screens/EmbalagemFormScreen.js'), /busy: saving && isFormComplete\(form\)/);
+  assert.match(ler('src/screens/ProdutoFormScreen.js'), /busy: saving && !!form\.nome\.trim\(\)/);
+});
+
+test('Android F: toast "Receita base salva" acima do "+"', () => {
+  assert.match(ler('src/components/EntityCreateModal.js'), /showToast\('Receita base salva', 'check-circle', undefined, \{ alto: true \}\)/);
+});

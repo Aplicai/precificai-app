@@ -1845,10 +1845,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             onPressOut={pulso.aoSoltar}
             disabled={voltando || pulso.mostrando}
             accessibilityRole="button"
-            accessibilityState={{ disabled: voltando, busy: voltando }}
+            // Tour v8 (Android 43): "ocupado" só gravando de verdade (com o nome
+            // vazio o toque só marca o campo, nada é gravado).
+            accessibilityState={{ disabled: voltando, busy: voltando && isFormComplete(form) }}
           >
             <Icon name="check" size={14} color="#fff" duotone={false} style={{ marginRight: 5 }} />
-            <Text style={styles.btnSaveEditText}>{pulso.mostrando ? 'Salvo' : 'Salvar e voltar'}</Text>
+            <Text style={styles.btnSaveEditText}>{pulso.mostrando ? 'Salvo' : (voltando && isFormComplete(form)) ? 'Salvando…' : 'Salvar e voltar'}</Text>
           </PressableAnimado>
           </View>
         )}

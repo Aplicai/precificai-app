@@ -30,9 +30,17 @@ export function etapasDoPulso(reduzir) {
   return [{ para: ESCALA_PULSO, ms: meio }, { para: 1, ms: meio }];
 }
 
-/** Quanto esperar antes de sair da tela depois do sucesso (o pulso precisa ser visto). */
-export function esperaAntesDeSair(reduzir) {
-  return reduzir ? 0 : DURACAO_PULSO_MS;
+/**
+ * Tour v8 (web d-light-44 / Android 37, 52, 79): com 300 ms (ou 0 com
+ * "reduzir movimento") o "✓ Salvo" não chegava a ser visto antes de a tela
+ * fechar. Agora o rótulo fica pelo menos 600 ms na tela, com ou sem movimento
+ * (sem movimento: sem escala, mas o rótulo fica).
+ */
+export const SALVO_VISIVEL_MIN_MS = 600;
+
+/** Quanto esperar antes de sair da tela depois do sucesso (o "✓ Salvo" precisa ser visto). */
+export function esperaAntesDeSair(_reduzir) {
+  return Math.max(SALVO_VISIVEL_MIN_MS, DURACAO_PULSO_MS);
 }
 
 /**

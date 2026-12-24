@@ -82,6 +82,7 @@ import { inserirVarios } from '../database/inserirVarios';
 import useSegmentoDaConta from '../hooks/useSegmentoDaConta';
 import { exemploDoCadastro } from '../utils/exemplosCadastro';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
+import { nadaMudouNoFormulario } from '../utils/salvarSemMudanca';
 
 // Qtd da embalagem de delivery (tour 16, rodada 17: estilo fixo para o ajuste sem quebra de linha).
 const ESTILO_QTD_DELIVERY = {
@@ -2043,6 +2044,24 @@ export default function EntityCreateModal({
     }
     const precoResolvido = isProduto ? resolverPrecoAoSalvar(precoVendaNum, precoSugerido, { texto: precoVenda, editando: !!editId }) : null;
     const precoParaSalvar = precoResolvido ? precoResolvido.preco : precoVendaNum;
+    // Tour v8 (d-light-44, Android 52): edição sem mudança nenhuma não regrava
+    // a ficha nem recalcula os combos — "✓ Salvo" na hora e fecha.
+    let semMudanca = false;
+    try {
+      semMudanca = nadaMudouNoFormulario({
+        editando: isEditing,
+        snapshotPronto: !!snapshotReadyRef.current,
+        snapshotInicial: initialSnapshotRef.current,
+        snapshotAtual: buildFormSnapshot(),
+        precoResolvido: precoResolvido ? precoResolvido.preco : null,
+        precoNoForm: precoResolvido ? precoVendaNum : null,
+      });
+    } catch (_) { semMudanca = false; }
+    if (semMudanca) {
+      setErro(null);
+      await pulso.pulsar().then(() => { if (onClose) onClose(); });
+      return;
+    }
     setSaving(true);
     setErro(null);
     try {
@@ -2326,7 +2345,8 @@ export default function EntityCreateModal({
       // quanto edição via EntityCreateModal mode='preparo'). Produto fica
       // a cargo da Área que cuida dele.
       if (!isProduto) {
-        try { showToast('Receita base salva', 'check-circle'); } catch (_) {}
+        // Tour v8 (Android 53): acima do "+" flutuante da lista.
+        try { showToast('Receita base salva', 'check-circle', undefined, { alto: true }); } catch (_) {}
       }
       if (isProduto && savedId && precoResolvido) {
         const aviso = avisoPrecoAoSalvar(precoResolvido, formatCurrency);

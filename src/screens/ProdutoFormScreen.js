@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch, useWindowDimensions } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -61,6 +61,7 @@ import { deveEmpilharItens, NOME_EMPILHADO } from '../utils/linhaItemReceita';
 import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
+import { nadaMudouNaFicha } from '../utils/salvarSemMudanca';
 
 const REMOVE_HIT_SLOP = hitSlopPara(32); // removeTouch 32×32 → 48×48
 
@@ -1362,6 +1363,30 @@ export default function ProdutoFormScreen({ route, navigation }) {
       return;
     }
     setErrors({});
+
+    // Tour v8: nada mudou desde a última gravação (autosave ou abertura) → não
+    // regrava nem recalcula os combos; "✓ Salvo" na hora e volta.
+    if (editId && baseAutosaveRef.current != null && baseComposicaoRef.current != null) {
+      let semMudanca = false;
+      try {
+        const pvForm = parseMoneyBR(form.preco_venda);
+        const pvNoForm = Number.isFinite(pvForm) ? pvForm : 0;
+        semMudanca = nadaMudouNaFicha({
+          editando: true,
+          pendentes: pendentesDoAutosave(),
+          precoResolvido: resolverPrecoAoSalvar(pvNoForm, precoSugerido, { texto: form.preco_venda, editando: true }).preco,
+          precoNoForm: pvNoForm,
+        });
+      } catch (_) { semMudanca = false; }
+      if (semMudanca) {
+        allowExit.current = true;
+        await pulso.pulsar();
+        const returnTo = route.params?.returnTo;
+        if (returnTo) navigation.navigate(returnTo);
+        else navigation.goBack();
+        return;
+      }
+    }
     allowExit.current = true;
 
     try {
@@ -2697,7 +2722,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <SaveStatus status={saveStatus} variant="badge" />
             </View>
           )}
-          <PressableAnimado style={[styles.saveBackBtn, pulso.estilo]} disabled={saving || pulso.mostrando} onPressIn={pulso.aoPressionar} onPressOut={pulso.aoSoltar} accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving }} onPress={async () => {
+          <PressableAnimado style={[styles.saveBackBtn, pulso.estilo]} disabled={saving || pulso.mostrando} onPressIn={pulso.aoPressionar} onPressOut={pulso.aoSoltar} accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving && !!form.nome.trim() }} onPress={async () => {
             // FK-fix (Sentry): NÃO grava mais em historico_precos. Aqui o INSERT usava
             // materia_prima_id = editId + 1000000 (id de PRODUTO deslocado), mas a
             // coluna tem FK NOT NULL → materias_primas(id). No Supabase isso SEMPRE
@@ -2706,8 +2731,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
             // Full save (product + ingredientes + preparos + embalagens)
             salvar();
           }}>
-            <Icon name="check" size={16} color="#fff" />
-            <Text style={styles.saveBackBtnText} numberOfLines={1}>{pulso.mostrando ? 'Salvo' : 'Salvar e voltar'}</Text>
+            {/* Tour v8 (m-light-83, Android 37): "Salvando…" no 1º quadro do toque. */}
+            {saving && !pulso.mostrando && form.nome.trim() ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="check" size={16} color="#fff" />}
+            <Text style={styles.saveBackBtnText} numberOfLines={1}>{pulso.mostrando ? 'Salvo' : (saving && form.nome.trim()) ? 'Salvando…' : 'Salvar e voltar'}</Text>
           </PressableAnimado>
         </View>
       ) : (
