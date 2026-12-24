@@ -80,6 +80,7 @@ import { composicaoMudou, itensDoSnapshot } from '../utils/composicaoMudou';
 import { inserirVarios } from '../database/inserirVarios';
 import useSegmentoDaConta from '../hooks/useSegmentoDaConta';
 import { exemploDoCadastro } from '../utils/exemplosCadastro';
+import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 
 // Qtd da embalagem de delivery (tour 16, rodada 17: estilo fixo para o ajuste sem quebra de linha).
 const ESTILO_QTD_DELIVERY = {
@@ -401,6 +402,8 @@ export default function EntityCreateModal({
   // toque duplo antes disso rodava duas regravações em paralelo (as duas liam
   // os mesmos ids antigos → composição dobrada na edição).
   const salvandoRef = useRef(false);
+  // Rodada UX 1.0.1: pulso "✓ Salvo" antes de fechar (salvandoRef segue true).
+  const pulso = usePulsoSucesso();
   // true enquanto a carga da edição não terminou bem (ver loadForEdit): itens
   // vazios por ERRO de leitura não podem virar "composição vazia" no salvar.
   const cargaEdicaoFalhouRef = useRef(false);
@@ -2334,6 +2337,7 @@ export default function EntityCreateModal({
         // uma vez na vida por reasonKey; no-op sem suporte).
         try { convidarDepois('primeiro_produto'); } catch (_) {}
       }
+      await pulso.pulsar();
       onSaved && onSaved(savedId);
       onClose && onClose();
     } catch (e) {
@@ -3087,18 +3091,20 @@ export default function EntityCreateModal({
             >
               <Text style={styles.btnSecondaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Cancelar</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.btnPrimary}
+            <PressableAnimado
+              style={[styles.btnPrimary, pulso.estilo]}
               onPress={salvar}
+              onPressIn={pulso.aoPressionar}
+              onPressOut={pulso.aoSoltar}
               accessibilityRole="button"
-              accessibilityLabel="Salvar"
-              disabled={saving || loading}
+              accessibilityLabel={pulso.mostrando ? 'Salvo' : 'Salvar'}
+              disabled={saving || loading || pulso.mostrando}
             >
               <Icon name="check" size={14} color="#fff" />
               <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                {saving ? 'Salvando...' : 'Salvar'}
+                {pulso.mostrando ? 'Salvo' : saving ? 'Salvando...' : 'Salvar'}
               </Text>
-            </TouchableOpacity>
+            </PressableAnimado>
           </View>
           )}
           <UndoToast

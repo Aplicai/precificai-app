@@ -1,0 +1,46 @@
+/**
+ * Pulso de sucesso (rodada UX 1.0.1): depois de uma gravação CONFIRMADA o
+ * botão cresce um pouco e volta (1 → 1,06 → 1 em 300 ms) e mostra "✓ Salvo"
+ * por 1,2 s. Com "reduzir movimento" só troca o rótulo. Puro (testado em
+ * __tests__/pulsoSucesso.test.mjs); o hook fica em src/hooks/usePulsoSucesso.js.
+ */
+export const ESCALA_PULSO = 1.06;
+export const DURACAO_PULSO_MS = 300;
+export const TEMPO_SALVO_MS = 1200;
+export const ROTULO_SALVO = 'Salvo';
+
+/** `sucesso` pode ser boolean ou um contador: dispara quando vira um valor verdadeiro novo. */
+export function deveDispararSucesso(antes, agora) {
+  return !!agora && agora !== antes;
+}
+
+/** Etapas da escala (vazio com reduzir movimento). */
+export function etapasDoPulso(reduzir) {
+  if (reduzir) return [];
+  const meio = DURACAO_PULSO_MS / 2;
+  return [{ para: ESCALA_PULSO, ms: meio }, { para: 1, ms: meio }];
+}
+
+/** Quanto esperar antes de sair da tela depois do sucesso (o pulso precisa ser visto). */
+export function esperaAntesDeSair(reduzir) {
+  return reduzir ? 0 : DURACAO_PULSO_MS;
+}
+
+/** Rótulo, ícone e se aceita toque. Durante o "Salvo" não aceita toque (sem gravação dupla). */
+export function estadoDoBotao({ texto, carregando = false, mostrandoSucesso = false, disabled = false, textoSucesso } = {}) {
+  if (mostrandoSucesso && !carregando) {
+    return { rotulo: textoSucesso || ROTULO_SALVO, icone: 'check', aceitaToque: false, esmaecido: false };
+  }
+  const inativo = !!(disabled || carregando);
+  return { rotulo: texto, icone: null, aceitaToque: !inativo, esmaecido: inativo };
+}
+
+/**
+ * O que cada nível de nivelDeAnimacao (src/utils/movimento.js) mostra numa
+ * comemoração. `null` = ainda lendo o contador/preferência: nada anima.
+ */
+export function nivelDaComemoracao(nivel) {
+  if (nivel === 'completa') return { confete: true, escala: true, gesto: 'completo' };
+  if (nivel === 'discreta') return { confete: false, escala: false, gesto: 'pequeno' };
+  return { confete: false, escala: false, gesto: 'nenhum' };
+}

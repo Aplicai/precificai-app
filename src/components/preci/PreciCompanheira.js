@@ -19,6 +19,8 @@ import PreciSvg, { PreciRosto, PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
 import PreciReacao from './PreciReacao';
 import usePreciVisivel, { ESCONDIDA } from './usePreciVisivel';
+import useNivelDeAnimacao from '../../hooks/useNivelDeAnimacao';
+import { nivelDaComemoracao } from '../../utils/pulsoSucesso';
 import { falaDaEntrada } from '../../data/preciFalas';
 import {
   formaDaCompanheira, lugarDaCompanheira, poseDaEntrada, deuPulinho, lerMinimizada, salvarMinimizada,
@@ -79,6 +81,10 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   const width = Number(larguraArea) > 0 ? Number(larguraArea) : larguraJanela;
   const lugar = lugarDaCompanheira(width, larguraColuna);
   const minimizada = useMinimizada();
+  // Rodada UX 1.0.1: nas 3 primeiras visitas à Entrada ela gesticula inteira;
+  // depois só o pulinho curto (só a instância que aparece conta a visita).
+  const nivel = useNivelDeAnimacao('preci:entrada', onde === lugar);
+  const gesto = nivel === null ? null : nivelDaComemoracao(nivel).gesto;
   // Uma variação de fala por visita à Entrada.
   const semente = useMemo(() => Math.floor(Math.random() * 1000), []);
   // Uma Precí por vez (./palco.js): com diálogo de Precí aberto, ela some.
@@ -113,7 +119,7 @@ export default function PreciCompanheira({ onde, fase, passo, preco = 0, teclado
   const reacaoComp = comp === 'ganha' ? 'festa' : comp === 'apertado' ? 'preocupa' : null;
   const figura = (tam, estilo) => (reacaoComp
     ? <PreciReacao reacao={reacaoComp} tamanho={tam} mostrar espelhar />
-    : <PreciSvg tamanho={tam} pose={pose} gatilho={`${passo}-${comp || ''}`} style={estilo} />);
+    : <PreciSvg tamanho={tam} pose={pose} gatilho={`${passo}-${comp || ''}`} gesto={gesto} style={estilo} />);
 
   if (aoLado) {
     if (!aparece) return null;

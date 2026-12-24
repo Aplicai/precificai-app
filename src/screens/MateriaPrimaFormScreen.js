@@ -74,6 +74,7 @@ import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal
 import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
 import { pedirAvisoMargem } from '../components/AvisoMargemHost';
 import { isDbErrorResult } from '../database/supabaseDb';
+import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 
 
@@ -921,6 +922,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       }
     })();
     allowExit.current = true;
+    // Rodada UX 1.0.1: "✓ Salvo" pulsa antes de voltar.
+    await pulso.pulsar();
     // Cascata de edição — se viemos de "editar" um insumo dentro do
     // EntityCreateModal (produto/preparo), o modal salvou a flag
     // reopenEntityModalAfterEdit e marcou returnToEntityModal. Igual ao
@@ -947,6 +950,16 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // (ou Enter + clique) cria o insumo duas vezes.
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const pulso = usePulsoSucesso();
+  // "Salvar e voltar" (edição) também não roda duas vezes com toque duplo.
+  const voltandoRef = useRef(false);
+  const [voltando, setVoltando] = useState(false);
+  async function salvarEVoltarUmaVez() {
+    if (voltandoRef.current) return;
+    voltandoRef.current = true;
+    setVoltando(true);
+    try { await salvarEVoltar(); } finally { voltandoRef.current = false; setVoltando(false); }
+  }
 
   async function salvarNovo({ precoConferido = false } = {}) {
     if (savingRef.current) return;
@@ -1109,6 +1122,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           }
         } catch (e) { console.warn('[MateriaPrimaForm.autoAddToDraft]', e); }
       }
+      // Rodada UX 1.0.1: "✓ Salvo" pulsa antes de sair (savingRef segue true).
+      await pulso.pulsar();
       // Sessão 28.54 — se viemos via cascata do EntityCreateModal, navegar
       // direto pra tab do reopenInfo.mode (produto/preparo) em vez de cair
       // na lista de Insumos. Antes o user precisava trocar a tab manualmente.
@@ -1814,10 +1829,18 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         {/* Salvar (edição) */}
         {editId && (
           <View style={isDesktop && Platform.OS === 'web' ? RODAPE_FIXO_WEB : null}>
-          <TouchableOpacity style={styles.btnSaveEdit} onPress={salvarEVoltar}>
+          <PressableAnimado
+            style={[styles.btnSaveEdit, pulso.estilo]}
+            onPress={salvarEVoltarUmaVez}
+            onPressIn={pulso.aoPressionar}
+            onPressOut={pulso.aoSoltar}
+            disabled={voltando || pulso.mostrando}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: voltando, busy: voltando }}
+          >
             <Icon name="check" size={14} color="#fff" duotone={false} style={{ marginRight: 5 }} />
-            <Text style={styles.btnSaveEditText}>Salvar e voltar</Text>
-          </TouchableOpacity>
+            <Text style={styles.btnSaveEditText}>{pulso.mostrando ? 'Salvo' : 'Salvar e voltar'}</Text>
+          </PressableAnimado>
           </View>
         )}
 
@@ -1861,19 +1884,22 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
             visível (sticky) e fica sempre à mão. */}
         {!editId && (
           <View style={isDesktop && Platform.OS === 'web' ? RODAPE_FIXO_WEB : null}>
-          <TouchableOpacity
+          <PressableAnimado
             style={[
               styles.btnSave,
               isDesktop && { maxWidth: 360, alignSelf: 'center', width: '100%' },
+              pulso.estilo,
             ]}
-            onPress={salvarNovo}
-            disabled={saving}
+            onPress={() => salvarNovo()}
+            onPressIn={pulso.aoPressionar}
+            onPressOut={pulso.aoSoltar}
+            disabled={saving || pulso.mostrando}
             accessibilityRole="button"
             accessibilityLabel="Salvar ingrediente"
             accessibilityState={{ disabled: saving, busy: saving }}
           >
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar ingrediente'}</Text>
-          </TouchableOpacity>
+            <Text style={styles.btnSaveText}>{pulso.mostrando ? '✓ Salvo' : saving ? 'Salvando…' : 'Salvar ingrediente'}</Text>
+          </PressableAnimado>
           </View>
         )}
 

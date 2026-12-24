@@ -23,6 +23,7 @@ import {
 import { rotaDepoisDoNegocio } from '../utils/initialRoute';
 import { estadoFormPerfil, faltasDoPerfil, falaPerfilIncompleto } from '../utils/perfilCarga';
 import PreciDica from '../components/preci/PreciDica';
+import SaveStatus from '../components/SaveStatus';
 import useDicaDaVez from '../hooks/useDicaDaVez';
 import { supabase } from '../config/supabase';
 import useAvatar, { salvarAvatar, removerAvatar } from '../hooks/useAvatar';
@@ -561,12 +562,20 @@ function PerfilNormal({ navigation, route }) {
           600ms) mas não tinha nem botão "Salvar" nem indicação disso pro
           usuário; ele achava que precisava de um botão. Legenda no mesmo
           estilo usado no Financeiro. */}
+      {/* Rodada UX 1.0.1: gravando/gravou aparece aqui (com pulso no "Salvo");
+          parado, a legenda de sempre. */}
       {!isSetup && estadoForm === 'pronto' && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm, paddingHorizontal: 4 }}>
-          <Icon name="check-circle" size={13} color={colors.success} />
-          <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary }}>
-            Salvo automaticamente.
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm, paddingHorizontal: 4, minHeight: 22 }} accessibilityLiveRegion="polite">
+          {saveStatus ? (
+            <SaveStatus status={saveStatus} variant="badge" />
+          ) : (
+            <>
+              <Icon name="check-circle" size={13} color={colors.success} />
+              <Text style={{ fontSize: fonts.tiny, fontFamily: fontFamily.regular, color: colors.textSecondary }}>
+                Salvo automaticamente.
+              </Text>
+            </>
+          )}
         </View>
       )}
 

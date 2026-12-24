@@ -270,8 +270,12 @@ function Sinais({ pose, fundoEscuro }) {
  * @param {boolean} [props.fundoEscuro] contorno #39948d na silhueta
  * @param {boolean} [props.animar=true] false = parada (ex.: listas, prints)
  * @param {boolean} [props.sombra=true]
+ * @param {'completo'|'pequeno'|'nenhum'|null} [props.gesto='completo'] rodada UX 1.0.1
+ *   (useNivelDeAnimacao de quem chama): 'pequeno' = só um pulinho curto, sem
+ *   inclinar, bater asas ou agitar (já viu muitas vezes); 'nenhum' = sem gesto;
+ *   null = ainda decidindo (espera, sem gastar o gesto).
  */
-export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundoEscuro = false, animar = true, sombra = true, style }) {
+export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundoEscuro = false, animar = true, sombra = true, gesto = 'completo', style }) {
   const reduzir = useReducedMotion();
   const mexe = animar && !reduzir;
   const k = tamanho / VB;
@@ -324,6 +328,7 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
 
   // Gesto da pose (na montagem e a cada gatilho).
   useEffect(() => {
+    if (gesto === null) return undefined; // quem chama ainda está lendo o contador
     const virou = !primeiraRef.current;
     primeiraRef.current = false;
     tudoY.value = 0;
@@ -332,7 +337,17 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
     asaD.value = 0;
     cristaGiro.value = 0;
     boca.value = falaParada;
-    if (!mexe) return undefined;
+    if (!mexe || gesto === 'nenhum') return undefined;
+    if (gesto === 'pequeno') {
+      // Repetido: um pulinho curto na comemoração; nas outras poses, nada.
+      if (pose === 'comemorando' || pose === 'pulando') {
+        tudoY.value = withSequence(
+          withTiming(-10, { duration: 140, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: 140, easing: Easing.in(Easing.quad) }),
+        );
+      }
+      return undefined;
+    }
 
     // Trocou o passo: inclina o corpo antes do gesto.
     if (virou) {
@@ -386,7 +401,7 @@ export default function PreciSvg({ tamanho = 72, pose = 'parada', gatilho, fundo
       ), 5, false));
     }
     return undefined;
-  }, [pose, gatilho, mexe]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pose, gatilho, mexe, gesto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sTudo = useAnimatedStyle(() => ({ transform: [{ translateY: tudoY.value * k }, { rotate: `${tudoGiro.value}deg` }, { scaleY: tudoEsc.value }] }));
   const sAsaE = useAnimatedStyle(() => ({ transform: [{ rotate: `${-asaE.value}deg` }] }));

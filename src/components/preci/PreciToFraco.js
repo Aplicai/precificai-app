@@ -14,6 +14,8 @@ import PreciSvg, { PreciSegura } from './PreciSvg';
 import PreciBalao from './PreciBalao';
 import { SomeComJanela } from './usePreciVisivel';
 import { falaCom, nomeCurto, TITULO_FRACO } from '../../data/preciFalas';
+import useNivelDeAnimacao from '../../hooks/useNivelDeAnimacao';
+import { nivelDaComemoracao } from '../../utils/pulsoSucesso';
 
 /**
  * @param {object} props
@@ -23,6 +25,9 @@ import { falaCom, nomeCurto, TITULO_FRACO } from '../../data/preciFalas';
  */
 export default function PreciToFraco({ produto, onAcertar, onFechar, style }) {
   const semente = useMemo(() => Math.floor(Math.random() * 1000), []);
+  // Rodada UX 1.0.1: agita as asinhas nas 3 primeiras vezes; depois fica só na pose.
+  const nivel = useNivelDeAnimacao('preci:fraco', !!produto);
+  const gesto = nivel === null ? null : nivelDaComemoracao(nivel).gesto;
   if (!produto) return null;
   const texto = falaCom('fraco.produto', semente, { produto: nomeCurto(produto.nome) });
   if (!texto) return null;
@@ -31,7 +36,7 @@ export default function PreciToFraco({ produto, onAcertar, onFechar, style }) {
       <SomeComJanela>
         <PreciSegura>
           {/* Espelhada: olha para o balão. */}
-          <PreciSvg tamanho={64} pose="fraco" gatilho={produto.id} style={s.espelho} />
+          <PreciSvg tamanho={64} pose="fraco" gatilho={produto.id} gesto={gesto} style={s.espelho} />
         </PreciSegura>
       </SomeComJanela>
       <PreciBalao

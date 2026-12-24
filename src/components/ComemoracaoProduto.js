@@ -32,7 +32,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from './Icon';
 import PreciSvg, { PreciSegura } from './preci/PreciSvg';
 import PreciBalao from './preci/PreciBalao';
-import { useReduzirMovimento, DURACAO_CONFETE } from './onboarding/Comemoracao';
+import { DURACAO_CONFETE } from './onboarding/Comemoracao';
+import useNivelDeAnimacao from '../hooks/useNivelDeAnimacao';
+import { nivelDaComemoracao } from '../utils/pulsoSucesso';
 import { textosComemoracaoProduto, pedidoNaTela, layoutCobreAJanela, PRAZO_LAYOUT_COMEMORACAO_MS, produtoComPrecoCerto } from '../utils/comemoracaoProduto';
 import { colors, spacing, fontFamily, borderRadius } from '../utils/theme';
 
@@ -92,9 +94,8 @@ export async function comemoracaoJaVista(numero) {
 }
 
 // Rodada 5 (B11/A56): confete leve, ~1,2 s, e nada com "reduzir movimento".
-function Confete({ ativo: ativoProp }) {
-  const reduzir = useReduzirMovimento();
-  const ativo = ativoProp && reduzir === false;
+// Rodada UX 1.0.1: quem chama decide (nivelDaComemoracao).
+function Confete({ ativo }) {
   const pecas = useMemo(() => Array.from({ length: 24 }, (_, i) => ({
     x: Math.random(),
     atraso: Math.random() * 150,
@@ -137,14 +138,21 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
   const t = textosComemoracaoProduto({ numero, produto });
   const entrada = useRef(new Animated.Value(0)).current;
   const { height: alturaJanela } = useWindowDimensions();
+  // Rodada UX 1.0.1: completa nas 3 primeiras vezes; depois sem confete nem
+  // escala (só o pulinho da Precí); "reduzir movimento": tudo parado.
+  const nivel = useNivelDeAnimacao('comemoracao:produto', !!visible);
+  const festa = nivelDaComemoracao(nivel);
   // Tour 18 (rodada 19): fundo opaco desde o 1º quadro e conteúdo invisível
   // até a medida cobrir a janela (ver layoutCobreAJanela).
   const [medido, setMedido] = useState(false);
   const prazoRef = useRef(null);
   useEffect(() => {
     if (!visible) { entrada.setValue(0); setMedido(false); return; }
+    if (nivel === null) return; // ainda lendo: espera para não dar um pulo à toa
+    if (!festa.escala) { entrada.setValue(1); return; }
+    entrada.setValue(0);
     Animated.spring(entrada, { toValue: 1, friction: 6, tension: 60, useNativeDriver: USA_DRIVER_NATIVO }).start();
-  }, [visible, entrada]);
+  }, [visible, entrada, nivel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (prazoRef.current) clearTimeout(prazoRef.current); }, []);
   const aoMedir = (ev) => {
     if (medido) return;
@@ -158,15 +166,15 @@ export default function ComemoracaoProduto({ visible, numero = 2, produto = null
   };
 
   return (
-    <Modal visible={!!visible} animationType={semFade ? 'none' : 'fade'} onRequestClose={onVoltar} statusBarTranslucent>
+    <Modal visible={!!visible} animationType={semFade || nivel === 'nenhuma' ? 'none' : 'fade'} onRequestClose={onVoltar} statusBarTranslucent>
       <View style={styles.fundo} onLayout={aoMedir}>
       <View style={[styles.tela, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg, opacity: medido ? 1 : 0 }]}>
-        <Confete ativo={!!visible} />
+        <Confete ativo={!!visible && festa.confete} />
         <View style={styles.meio}>
           <Animated.View style={[styles.icones, { transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }], opacity: entrada }]}>
             {/* A Precí comemora o preço (decorativa); sem o desenho, o selo de sempre. */}
             <PreciSegura reserva={<View style={[styles.circulo, styles.circuloAtual]}><Icon name="award" size={24} color="#fff" duotone={false} /></View>}>
-              <PreciSvg tamanho={120} pose={t.valores && t.valores.prejuizo ? 'parada' : 'comemorando'} gatilho={numero} />
+              <PreciSvg tamanho={120} pose={t.valores && t.valores.prejuizo ? 'parada' : 'comemorando'} gatilho={numero} gesto={nivel === null ? null : festa.gesto} />
             </PreciSegura>
           </Animated.View>
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>

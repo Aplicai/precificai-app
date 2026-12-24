@@ -59,6 +59,7 @@ import { ESCALA_MAX_QTD, propsNomeIngrediente } from '../utils/qtdSemQuebra';
 import { deveEmpilharItens, NOME_EMPILHADO } from '../utils/linhaItemReceita';
 import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
+import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 
 const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
 
@@ -1316,6 +1317,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // o produto (e seus itens) duas vezes.
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  // Rodada UX 1.0.1: pulso "✓ Salvo" no botão depois da gravação confirmada,
+  // antes de voltar (savingRef segue true até sair: sem gravação dupla).
+  const pulso = usePulsoSucesso();
 
   async function salvar() {
     if (savingRef.current) return;
@@ -1454,6 +1458,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         notifyDataChanged('delivery_combos');
       } catch (_) {}
 
+      await pulso.pulsar();
       const returnTo = route.params?.returnTo;
       if (returnTo) {
         navigation.navigate(returnTo);
@@ -2691,7 +2696,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <SaveStatus status={saveStatus} variant="badge" />
             </View>
           )}
-          <Pressable style={styles.saveBackBtn} disabled={saving} accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving }} onPress={async () => {
+          <PressableAnimado style={[styles.saveBackBtn, pulso.estilo]} disabled={saving || pulso.mostrando} onPressIn={pulso.aoPressionar} onPressOut={pulso.aoSoltar} accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving }} onPress={async () => {
             // FK-fix (Sentry): NÃO grava mais em historico_precos. Aqui o INSERT usava
             // materia_prima_id = editId + 1000000 (id de PRODUTO deslocado), mas a
             // coluna tem FK NOT NULL → materias_primas(id). No Supabase isso SEMPRE
@@ -2701,24 +2706,27 @@ export default function ProdutoFormScreen({ route, navigation }) {
             salvar();
           }}>
             <Icon name="check" size={16} color="#fff" />
-            <Text style={styles.saveBackBtnText} numberOfLines={1}>Salvar e voltar</Text>
-          </Pressable>
+            <Text style={styles.saveBackBtnText} numberOfLines={1}>{pulso.mostrando ? 'Salvo' : 'Salvar e voltar'}</Text>
+          </PressableAnimado>
         </View>
       ) : (
         <View style={styles.stickyFooter}>
-          <Pressable
+          <PressableAnimado
             style={[
               styles.btnSave,
               { minHeight: buttonHeight, paddingVertical: isCompact ? spacing.sm : spacing.md },
               isDesktop && { maxWidth: 360, alignSelf: 'center', width: '100%' },
+              pulso.estilo,
             ]}
             onPress={salvar}
-            disabled={saving}
+            onPressIn={pulso.aoPressionar}
+            onPressOut={pulso.aoSoltar}
+            disabled={saving || pulso.mostrando}
             accessibilityRole="button"
             accessibilityState={{ disabled: saving, busy: saving }}
           >
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar produto'}</Text>
-          </Pressable>
+            <Text style={styles.btnSaveText}>{pulso.mostrando ? '✓ Salvo' : saving ? 'Salvando…' : 'Salvar produto'}</Text>
+          </PressableAnimado>
         </View>
       )}
 

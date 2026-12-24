@@ -29,6 +29,7 @@ import { showToast } from '../utils/toastBus';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
+import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 
 const UNIDADES_EMBALAGEM = [
   { label: 'Unidades', value: 'Unidades' },
@@ -91,6 +92,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   // Auto-save state
   const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved'
   const [saving, setSaving] = useState(false); // guarda contra toque duplo no "Salvar Embalagem"
+  // Rodada UX 1.0.1: ref (síncrona) contra toque duplo + pulso "✓ Salvo" antes de sair.
+  const savingRef = useRef(false);
+  const pulso = usePulsoSucesso();
   const [loaded, setLoaded] = useState(false);
   // G08: editando, o formulário abria vazio (~2 s) até o banco responder.
   const [carregando, setCarregando] = useState(!!editId);
@@ -340,9 +344,11 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       } catch (_) {}
       formSalvoRef.current = chaveForm(f);
       setSaveStatus('saved');
+      return true;
     } catch (e) {
       console.error('[EmbalagemForm.autoSave]', e);
       setSaveStatus('error');
+      return false;
     }
   }
 
@@ -366,7 +372,8 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       return;
     }
     setErrors({});
-    if (saving) return; // toque duplo: evita INSERT duplicado
+    if (saving || savingRef.current) return; // toque duplo: evita INSERT duplicado
+    savingRef.current = true;
     setSaving(true);
     allowExit.current = true;
     try {
@@ -478,6 +485,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     // Sessão Mobile-29 — confirmação visual após salvar nova embalagem.
     // Tour v6 (240): mais alto, para não cobrir o + da lista.
     try { showToast('Embalagem salva', 'check-circle', undefined, { alto: true }); } catch (_) {}
+    await pulso.pulsar();
     // Sessão 28.54 — auto-retorno para a tab do reopenInfo (Produtos/Preparos)
     // ao invés de cair na lista de Embalagens. Necessário pra cascata 3 níveis.
     try {
@@ -501,6 +509,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       if (typeof console !== 'undefined' && console.error) console.error('[EmbalagemForm.salvarNovo]', e);
       try { showToast('Não foi possível salvar a embalagem. Tente de novo.', 'alert-circle', 4500); } catch (_) {}
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -879,19 +888,40 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               <SaveStatus status={saveStatus} variant="badge" />
             </View>
           )}
-          <TouchableOpacity style={styles.saveBackBtn} onPress={async () => {
+          <PressableAnimado
+            style={[styles.saveBackBtn, pulso.estilo]}
+            onPressIn={pulso.aoPressionar}
+            onPressOut={pulso.aoSoltar}
+            disabled={saving || pulso.mostrando}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: saving, busy: saving }}
+            onPress={async () => {
             // Só leitura: o autosave não grava (e o toast "salva" mentiria).
             if (!exigirEscrita()) return;
+            if (savingRef.current) return; // toque duplo
+            savingRef.current = true;
+            setSaving(true);
             allowExit.current = true;
             // FK-fix (Sentry): NÃO grava mais em historico_precos. Aqui o INSERT usava
             // materia_prima_id = id de EMBALAGEM, mas a coluna tem FK NOT NULL →
             // materias_primas(id). No Supabase isso SEMPRE violava a FK (no SQLite
             // nativo passava silencioso) → erro recorrente no Sentry. historico_precos
             // é exclusiva de matéria-prima.
-            autoSave();
+            // Rodada UX 1.0.1: espera a gravação; só confirma (toast + pulso) se deu certo.
+            const ok = await autoSave();
+            if (ok === false) {
+              allowExit.current = false;
+              savingRef.current = false;
+              setSaving(false);
+              try { showToast('Não foi possível salvar a embalagem. Tente de novo.', 'alert-circle', 4500); } catch (_) {}
+              return;
+            }
             // Sessão Mobile-29 — confirmação visual após salvar edição.
             try { showToast('Embalagem salva', 'check-circle'); } catch (_) {}
-            setTimeout(async () => {
+            await pulso.pulsar();
+            savingRef.current = false;
+            setSaving(false);
+            {
               // Cascata de edição — se viemos de "editar" uma embalagem dentro
               // do EntityCreateModal (produto/preparo), o modal salvou a flag
               // reopenEntityModalAfterEdit e marcou returnToEntityModal. Igual
@@ -914,26 +944,28 @@ export default function EmbalagemFormScreen({ route, navigation }) {
               } else {
                 navigation.goBack();
               }
-            }, 200);
+            }
           }}>
             <Icon name="check" size={14} color="#fff" duotone={false} />
-            <Text style={styles.saveBackBtnText}>Salvar e voltar</Text>
-          </TouchableOpacity>
+            <Text style={styles.saveBackBtnText}>{pulso.mostrando ? 'Salvo' : 'Salvar e voltar'}</Text>
+          </PressableAnimado>
         </View>
       ) : (
         <View style={styles.stickyFooter}>
           {/* Tour desktop v6 (048): desligado (cinza) não dizia o que faltava.
               Igual ao ingrediente: sempre ligado, e ao tocar sem nome/preço o
               campo fica vermelho e a Precí ('atencao') diz o que falta. */}
-          <TouchableOpacity
-            style={[styles.btnSave, saving && { opacity: 0.6 }]}
+          <PressableAnimado
+            style={[styles.btnSave, pulso.estilo, saving && !pulso.mostrando && { opacity: 0.6 }]}
             onPress={salvarNovo}
-            disabled={saving}
+            onPressIn={pulso.aoPressionar}
+            onPressOut={pulso.aoSoltar}
+            disabled={saving || pulso.mostrando}
             accessibilityRole="button"
             accessibilityState={{ disabled: saving, busy: saving }}
           >
-            <Text style={styles.btnSaveText}>{saving ? 'Salvando…' : 'Salvar embalagem'}</Text>
-          </TouchableOpacity>
+            <Text style={styles.btnSaveText}>{pulso.mostrando ? '✓ Salvo' : saving ? 'Salvando…' : 'Salvar embalagem'}</Text>
+          </PressableAnimado>
         </View>
       )}
 

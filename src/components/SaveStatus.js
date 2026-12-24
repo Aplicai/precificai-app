@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily } from '../utils/theme';
+import { useReduzirMovimento } from '../hooks/useReduzirMovimento';
+import { etapasDoPulso } from '../utils/pulsoSucesso';
 
 /**
  * SaveStatus — indicador reutilizável de auto-save (audit P1-17).
@@ -22,14 +24,31 @@ import { colors, spacing, fonts, fontFamily } from '../utils/theme';
  *   const [status, setStatus] = useState(null);
  *   ...
  *   <SaveStatus status={status} />
+ *
+ * Rodada UX 1.0.1: 'saved' dá um pulso (1 → 1,06 → 1, 300 ms) para a pessoa
+ * sentir que salvou. Com "reduzir movimento": sem fade nem pulso.
  */
 export default function SaveStatus({ status, variant = 'inline' }) {
   const opacity = useRef(new Animated.Value(0)).current;
+  const escala = useRef(new Animated.Value(1)).current;
+  const reduzir = useReduzirMovimento();
 
   useEffect(() => {
     if (!status) {
       opacity.setValue(0);
+      escala.setValue(1);
       return undefined;
+    }
+    if (reduzir) {
+      opacity.setValue(1);
+      escala.setValue(1);
+      return undefined;
+    }
+    if (status === 'saved') {
+      escala.setValue(1);
+      Animated.sequence(etapasDoPulso(false).map((e) => Animated.timing(escala, {
+        toValue: e.para, duration: e.ms, useNativeDriver: true,
+      }))).start();
     }
     Animated.timing(opacity, {
       toValue: 1,
@@ -49,7 +68,7 @@ export default function SaveStatus({ status, variant = 'inline' }) {
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [status, opacity]);
+  }, [status, opacity, escala, reduzir]);
 
   if (!status) return null;
 
@@ -71,7 +90,7 @@ export default function SaveStatus({ status, variant = 'inline' }) {
       style={[
         containerStyle,
         isBadge && { backgroundColor: config.color + '15' },
-        { opacity },
+        { opacity, transform: [{ scale: escala }] },
       ]}
     >
       <Icon name={config.icon} size={iconSize} color={config.color} />

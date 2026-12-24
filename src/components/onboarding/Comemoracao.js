@@ -4,28 +4,17 @@
  * Para disparar de novo, mude a `key` ou passe `ativo` de false para true.
  * Rodada 5 (A22/A56): leve e rápido (~1,2 s) e nada com "reduzir movimento"
  * ligado no aparelho (useReduzirMovimento).
+ * Rodada UX 1.0.1: `tipo` conta quantas vezes este confete já caiu no
+ * aparelho (useNivelDeAnimacao): completo nas 3 primeiras, depois some (a
+ * reação pequena de quem chama basta). Sem confete, `onFim` vem logo.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import useNivelDeAnimacao, { useReduzirMovimentoOuNull } from '../../hooks/useNivelDeAnimacao';
+import { nivelDaComemoracao } from '../../utils/pulsoSucesso';
 
 /** true quando o aparelho pede menos movimento (null enquanto não sabe). */
-export function useReduzirMovimento() {
-  const [reduzir, setReduzir] = useState(null);
-  useEffect(() => {
-    let vivo = true;
-    let sub = null;
-    try {
-      Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
-        .then((v) => { if (vivo) setReduzir(!!v); })
-        .catch(() => { if (vivo) setReduzir(false); });
-      sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => setReduzir(!!v));
-    } catch (_) {
-      setReduzir(false);
-    }
-    return () => { vivo = false; try { sub?.remove?.(); } catch (_) {} };
-  }, []);
-  return reduzir;
-}
+export { useReduzirMovimentoOuNull as useReduzirMovimento };
 
 /** Duração total do confete (atraso máximo + queda mais longa), em ms. */
 export const DURACAO_CONFETE = 1200;
@@ -36,11 +25,12 @@ const NATIVO = Platform.OS !== 'web';
 // Tour 7 (A51): `queda` = fração da altura da tela que o confete percorre.
 // Na tela do resultado ele parava em cima do campo "Quanto você cobra hoje";
 // lá a queda é curta (só sobre o topo) e o confete sai ao terminar.
-export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim, queda = 0.6 }) {
+export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim, queda = 0.6, tipo = 'confete' }) {
   const { width, height } = useWindowDimensions();
-  const reduzir = useReduzirMovimento();
-  // Só anima quando sabe que pode (evita um flash de confete para quem pediu menos movimento).
-  const ativo = ativoProp && reduzir === false;
+  const nivel = useNivelDeAnimacao(`comemoracao:${tipo}`, !!ativoProp);
+  // Só anima quando sabe que pode (evita um flash de confete para quem pediu
+  // menos movimento ou já viu este confete muitas vezes).
+  const ativo = !!ativoProp && nivelDaComemoracao(nivel).confete;
   const lista = useMemo(() => Array.from({ length: pecas }, (_, i) => ({
     id: i,
     x: Math.random() * width,
@@ -56,6 +46,11 @@ export default function Comemoracao({ ativo: ativoProp = true, pecas = 32, onFim
   })), [pecas, width]);
   const fimRef = useRef(onFim);
   fimRef.current = onFim;
+
+  // Sem confete (reduzir movimento ou repetido): termina na hora.
+  useEffect(() => {
+    if (ativoProp && nivel !== null && !nivelDaComemoracao(nivel).confete && fimRef.current) fimRef.current();
+  }, [ativoProp, nivel]);
 
   useEffect(() => {
     if (!ativo) return undefined;

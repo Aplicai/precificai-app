@@ -19,11 +19,22 @@
  *     <Botao texto="Sim" tipo="escolha" selecionado={x} style={{ flex: 1 }} />
  *     <Botao texto="Não" tipo="escolha" style={{ flex: 1 }} />
  *   </View>
+ *
+ * Rodada UX 1.0.1: `sucesso` (boolean ou contador) — ao virar verdadeiro
+ * (gravação CONFIRMADA) o botão pulsa 1 → 1,06 → 1 em 300 ms e mostra
+ * "✓ Salvo" (ou `textoSucesso`) por 1,2 s, sem aceitar toque (nada de gravação
+ * dupla). Com "reduzir movimento" só troca o rótulo. O toque dá retorno na hora
+ * (opacidade + escala 0,97 no onPressIn).
+ *   <Botao texto="Salvar" carregando={salvando} sucesso={salvouEm} onPress={salvar} />
  */
-import React from 'react';
-import { TouchableOpacity, Text, View, ActivityIndicator, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { TouchableOpacity, Text, View, ActivityIndicator, StyleSheet, Animated } from 'react-native';
 import Icon from './Icon';
 import { colors, fontFamily, compact } from '../utils/theme';
+import usePulsoSucesso from '../hooks/usePulsoSucesso';
+import { deveDispararSucesso, estadoDoBotao } from '../utils/pulsoSucesso';
+
+const ToqueAnimado = Animated.createAnimatedComponent(TouchableOpacity);
 
 const TIPOS = {
   primario: { h: compact.buttonHeight, font: compact.buttonFont, bg: colors.primary, fg: '#fff', borda: colors.primary },
@@ -46,19 +57,34 @@ export default function Botao({
   textStyle,
   accessibilityLabel,
   testID,
+  sucesso,
+  textoSucesso,
+  onPressIn,
+  onPressOut,
 }) {
   const t = TIPOS[tipo] || TIPOS.primario;
   const escolhido = tipo === 'escolha' && selecionado;
   const fg = escolhido ? colors.primary : t.fg;
-  const inativo = disabled || carregando;
+  const pulso = usePulsoSucesso();
+  const sucessoAntes = useRef(sucesso);
+  useEffect(() => {
+    if (deveDispararSucesso(sucessoAntes.current, sucesso)) pulso.pulsar();
+    sucessoAntes.current = sucesso;
+  }, [sucesso]); // eslint-disable-line react-hooks/exhaustive-deps
+  const estado = estadoDoBotao({ texto, carregando, disabled, mostrandoSucesso: pulso.mostrando, textoSucesso });
+  const inativo = !estado.aceitaToque;
+  const iconeEsq = estado.icone || icone;
   return (
-    <TouchableOpacity
+    <ToqueAnimado
       onPress={onPress}
+      onPressIn={(e) => { pulso.aoPressionar(); onPressIn?.(e); }}
+      onPressOut={(e) => { pulso.aoSoltar(); onPressOut?.(e); }}
       disabled={inativo}
       activeOpacity={0.75}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || texto}
-      accessibilityState={{ disabled: inativo, selected: tipo === 'escolha' ? !!selecionado : undefined }}
+      accessibilityLabel={pulso.mostrando ? estado.rotulo : (accessibilityLabel || texto)}
+      accessibilityState={{ disabled: inativo, busy: !!carregando, selected: tipo === 'escolha' ? !!selecionado : undefined }}
+      accessibilityLiveRegion={pulso.mostrando ? 'polite' : undefined}
       testID={testID}
       style={[
         styles.base,
@@ -69,27 +95,29 @@ export default function Botao({
           borderWidth: tipo === 'texto' ? 0 : (escolhido ? 1.5 : 1),
           paddingHorizontal: tipo === 'escolha' ? 12 : 16,
         },
-        inativo && styles.inativo,
+        estado.esmaecido && styles.inativo,
         style,
+        // Só a escala: a opacidade é do próprio TouchableOpacity (e do "inativo").
+        { transform: [{ scale: pulso.escala }] },
       ]}
     >
       {carregando ? (
         <ActivityIndicator size="small" color={fg} />
       ) : (
         <View style={styles.linha}>
-          {icone ? <Icon name={icone} size={t.font + 3} color={fg} /> : null}
+          {iconeEsq ? <Icon name={iconeEsq} size={t.font + 3} color={fg} /> : null}
           <Text
             style={[styles.texto, { fontSize: t.font, color: fg }, tipo === 'texto' && styles.sublinhado, textStyle]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.85}
           >
-            {texto}
+            {estado.rotulo}
           </Text>
-          {iconeDireita ? <Icon name={iconeDireita} size={t.font + 3} color={fg} /> : null}
+          {iconeDireita && !estado.icone ? <Icon name={iconeDireita} size={t.font + 3} color={fg} /> : null}
         </View>
       )}
-    </TouchableOpacity>
+    </ToqueAnimado>
   );
 }
 

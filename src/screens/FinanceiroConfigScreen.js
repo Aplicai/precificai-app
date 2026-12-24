@@ -50,6 +50,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { CHAVE_CACHE_FINANCEIRO, serializarCacheFinanceiro, lerCacheFinanceiro } from '../utils/cacheTelas';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { verboDoAparelho } from '../utils/verboToque';
+import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 // Só para PERCENTUAIS (margem, custos por venda).
@@ -586,6 +587,39 @@ export default function FinanceiroConfigScreen({ route } = {}) {
    * onboarding (gravarRespostasFinanceiro → planejarFinanceiro): casa a linha
    * pela categoria, não duplica, não apaga. As partes vão para ajustesPreco.
    */
+  // Rodada UX 1.0.1: "Salvar" das seções (pagamento, perdas) pulsa "✓ Salvo"
+  // depois da gravação confirmada e só então fecha; toque duplo não grava 2x.
+  const pulsoSecao = usePulsoSucesso();
+  const salvandoSecaoRef = useRef(false);
+  const [salvandoSecao, setSalvandoSecao] = useState(false);
+  async function salvarSecao(gravar, fechar) {
+    if (salvandoSecaoRef.current || pulsoSecao.mostrandoRef.current) return;
+    salvandoSecaoRef.current = true;
+    setSalvandoSecao(true);
+    try {
+      const ok = await gravar();
+      if (ok) { await pulsoSecao.pulsar(); fechar(); }
+    } finally {
+      salvandoSecaoRef.current = false;
+      setSalvandoSecao(false);
+    }
+  }
+  function BotaoSalvarSecao({ onPress }) {
+    return (
+      <PressableAnimado
+        style={[s.salvarSecaoBtn, pulsoSecao.estilo]}
+        onPress={onPress}
+        onPressIn={pulsoSecao.aoPressionar}
+        onPressOut={pulsoSecao.aoSoltar}
+        disabled={salvandoSecao || pulsoSecao.mostrando}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: salvandoSecao, busy: salvandoSecao }}
+      >
+        <Text style={s.salvarSecaoBtnText}>{pulsoSecao.mostrando ? '✓ Salvo' : salvandoSecao ? 'Salvando…' : 'Salvar'}</Text>
+      </PressableAnimado>
+    );
+  }
+
   async function salvarRespostas(estado, msg) {
     if (!exigirEscrita()) return false;
     try {
@@ -1926,13 +1960,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         {ajuste('Pix', 'taxaPix', 0.005, 0.05, p.cartao === 1)}
         <Text style={[s.fieldMicroCopy, { marginTop: spacing.sm }]}>Somando cartão e Pix, sai {fmtPercEditavel(taxaEfetiva(p), { sufixo: true })} de taxa em cada venda, e é isso que entra no preço.</Text>
         {mudou ? (
-          <TouchableOpacity
-            style={s.salvarSecaoBtn}
-            onPress={async () => { const ok = await salvarRespostas({ pagamento: p, taxaCartao: taxaEfetiva(p) }, 'Pagamento salvo'); if (ok) { setEdPag(null); setAberta(null); } }}
-            accessibilityRole="button"
-          >
-            <Text style={s.salvarSecaoBtnText}>Salvar</Text>
-          </TouchableOpacity>
+          BotaoSalvarSecao({ onPress: () => salvarSecao(
+            () => salvarRespostas({ pagamento: p, taxaCartao: taxaEfetiva(p) }, 'Pagamento salvo'),
+            () => { setEdPag(null); setAberta(null); },
+          ) })
         ) : null}
       </View>
     );
@@ -1987,13 +2018,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           {total > 0 ? `Juntas, as perdas somam ${formatPercentBR(total * 100, 1)} ao custo dos ingredientes.` : 'Sem perdas, o custo dos ingredientes fica como está.'}
         </Text>
         {mudou ? (
-          <TouchableOpacity
-            style={s.salvarSecaoBtn}
-            onPress={async () => { const ok = await salvarRespostas({ perdasProducao: v.producao, perdasDepois: v.depois, perdas: total }, 'Perdas salvas'); if (ok) { setEdPerdas(null); setAberta(null); } }}
-            accessibilityRole="button"
-          >
-            <Text style={s.salvarSecaoBtnText}>Salvar</Text>
-          </TouchableOpacity>
+          BotaoSalvarSecao({ onPress: () => salvarSecao(
+            () => salvarRespostas({ perdasProducao: v.producao, perdasDepois: v.depois, perdas: total }, 'Perdas salvas'),
+            () => { setEdPerdas(null); setAberta(null); },
+          ) })
         ) : null}
       </View>
     );
