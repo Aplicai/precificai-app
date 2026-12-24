@@ -451,6 +451,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     const deps = await getInsumoDependencies([id]);
     const aviso = buildCascadeAviso(deps);
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: 'Excluir ingrediente',
       nome,
       aviso,
@@ -477,6 +478,7 @@ export default function MateriasPrimasScreen({ navigation }) {
     const deps = await getInsumoDependencies(ids);
     const aviso = buildCascadeAviso(deps);
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: ids.length === 1 ? 'Excluir ingrediente' : `Excluir ${ids.length} ingredientes`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       aviso,
@@ -1256,6 +1258,7 @@ export default function MateriasPrimasScreen({ navigation }) {
 
       <ConfirmDeleteModal
         visible={!!confirmDelete}
+        comDesfazer={!!confirmDelete?.comDesfazer}
         isFocused={isFocused}
         titulo={confirmDelete?.titulo}
         nome={confirmDelete?.nome}

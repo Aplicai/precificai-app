@@ -1337,6 +1337,7 @@ export default function DeliveryCombosScreen() {
       {/* Delete confirmation */}
       <ConfirmDeleteModal
         visible={!!confirmRemove}
+        comDesfazer
         isFocused={isFocused}
         titulo="Excluir combo"
         nome={confirmRemove?.nome}

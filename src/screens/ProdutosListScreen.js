@@ -599,6 +599,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       console.error('[ProdutosListScreen.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: 'Excluir produto',
       nome,
       aviso: mensagemExtra,
@@ -649,6 +650,7 @@ export default function ProdutosListScreen({ navigation, route }) {
       console.error('[ProdutosListScreen.solicitarExclusaoEmMassa.deps]', e);
     }
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: ids.length === 1 ? 'Excluir produto' : `Excluir ${ids.length} produtos`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       aviso: mensagemExtra,
@@ -1852,6 +1854,7 @@ export default function ProdutosListScreen({ navigation, route }) {
 
       <ConfirmDeleteModal
         visible={!!confirmDelete}
+        comDesfazer={!!confirmDelete?.comDesfazer}
         isFocused={isFocused}
         titulo={confirmDelete?.titulo}
         nome={confirmDelete?.nome}

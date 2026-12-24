@@ -797,6 +797,7 @@ export default function FluxoCaixaDREScreen() {
       <ConfirmDeleteModal
         visible={!!confirmDelete}
         titulo="Excluir movimento?"
+        comDesfazer
         nome={confirmDelete?.descricao || confirmDelete?.categoria || 'este movimento'}
         onConfirm={() => excluirMovimento(confirmDelete)}
         onCancel={() => setConfirmDelete(null)}

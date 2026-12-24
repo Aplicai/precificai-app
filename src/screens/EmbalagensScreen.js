@@ -375,6 +375,7 @@ export default function EmbalagensScreen({ navigation }) {
       console.error('[EmbalagensScreen.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: 'Excluir embalagem',
       nome,
       mensagemExtra,
@@ -412,6 +413,7 @@ export default function EmbalagensScreen({ navigation }) {
       console.error('[EmbalagensScreen.solicitarExclusaoEmMassa.deps]', e);
     }
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: ids.length === 1 ? 'Excluir embalagem' : `Excluir ${ids.length} embalagens`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       mensagemExtra,
@@ -1132,6 +1134,7 @@ export default function EmbalagensScreen({ navigation }) {
 
       <ConfirmDeleteModal
         visible={!!confirmDelete}
+        comDesfazer={!!confirmDelete?.comDesfazer}
         isFocused={isFocused}
         titulo={confirmDelete?.titulo}
         nome={confirmDelete?.nome}

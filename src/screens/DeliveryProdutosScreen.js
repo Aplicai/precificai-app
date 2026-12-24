@@ -468,6 +468,7 @@ export default function DeliveryProdutosScreen() {
 
       <ConfirmDeleteModal
         visible={!!confirmRemove}
+        comDesfazer
         isFocused={isFocused}
         titulo="Excluir produto do delivery"
         nome={confirmRemove?.nome}

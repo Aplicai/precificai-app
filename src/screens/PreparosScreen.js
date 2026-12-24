@@ -490,6 +490,7 @@ export default function PreparosScreen({ navigation }) {
       console.error('[PreparosScreen.solicitarExclusao.deps]', e);
     }
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: 'Excluir receita base',
       nome,
       aviso: mensagemExtra,
@@ -526,6 +527,7 @@ export default function PreparosScreen({ navigation }) {
       console.error('[PreparosScreen.solicitarExclusaoEmMassa.deps]', e);
     }
     setConfirmDelete({
+      comDesfazer: true, // tem DESFAZER logo depois
       titulo: ids.length === 1 ? 'Excluir receita base' : `Excluir ${ids.length} receitas base`,
       nome: ids.length === 1 ? null : `${ids.length} itens selecionados`,
       aviso: mensagemExtra,
@@ -1293,6 +1295,7 @@ export default function PreparosScreen({ navigation }) {
 
       <ConfirmDeleteModal
         visible={!!confirmDelete}
+        comDesfazer={!!confirmDelete?.comDesfazer}
         isFocused={isFocused}
         titulo={confirmDelete?.titulo}
         nome={confirmDelete?.nome}

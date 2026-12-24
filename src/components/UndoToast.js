@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { DURACAO_DESFAZER_MS } from '../utils/desfazerExclusao';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Platform } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
@@ -18,7 +19,7 @@ import { hitSlopPara } from '../utils/alvoToque';
  *  - onUndo: () => void  — restaura a linha (re-exibe), o caller cancela o timer
  *  - onTimeout: () => void  — efetiva a deleção no banco
  *  - onDismiss?: () => void — chamado quando usuário fecha manualmente sem desfazer
- *  - durationMs?: number  (default: 5000)
+ *  - durationMs?: number  (default: DURACAO_DESFAZER_MS = 7000)
  *  - actionLabel?: string  (default: 'Desfazer')
  *  - icon?: string  (default: 'trash-2'; ex.: 'zap' para "Preço trocado")
  *  - style?: estilo extra do contêiner (ex.: `bottom` acima do rodapé de um modal)
@@ -39,7 +40,7 @@ export default function UndoToast({
   onUndo,
   onTimeout,
   onDismiss,
-  durationMs = 5000,
+  durationMs = DURACAO_DESFAZER_MS,
   actionLabel = 'Desfazer',
   icon = 'trash-2',
   style,

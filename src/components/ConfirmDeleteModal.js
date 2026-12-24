@@ -4,11 +4,12 @@ import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
 import PreciReacao from './preci/PreciReacao';
 import { reacaoDe } from './preci/reacoes';
+import { avisoDeExclusao } from '../utils/desfazerExclusao';
 
 // Despedidas pedem a Precí maior (o rosto triste se lê melhor).
 const TAMANHO_PRECI = { descartar: 112, excluirConta: 128 };
 
-export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null, reacao = 'excluir', mensagem = null, tom = 'perigo', semAviso = false }) {
+export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, nome, onConfirm, onCancel, confirmLabel = 'Excluir', aviso = null, reacao = 'excluir', mensagem = null, tom = 'perigo', semAviso = false, comDesfazer = false }) {
   // tom='primario': botão verde, para o que não apaga nada (sair da conta).
   // semAviso: esconde o "Esta ação não pode ser desfeita." (sair não perde nada).
   const corConfirmar = tom === 'primario' ? { backgroundColor: colors.primary } : null;
@@ -50,10 +51,14 @@ export default function ConfirmDeleteModal({ visible, isFocused = true, titulo, 
           ) : (
             <Text style={styles.message}>Deseja realmente excluir?</Text>
           )}
+          {/* comDesfazer: a exclusão tem DESFAZER logo depois — o aviso diz isso. */}
           {shown.aviso ? (
-            <Text style={styles.avisoCustom}>{shown.aviso}</Text>
+            <>
+              <Text style={styles.avisoCustom}>{shown.aviso}</Text>
+              {comDesfazer ? <Text style={styles.aviso}>{avisoDeExclusao({ comDesfazer })}</Text> : null}
+            </>
           ) : semAviso ? <View style={styles.semAviso} /> : (
-            <Text style={styles.aviso}>Esta ação não pode ser desfeita.</Text>
+            <Text style={styles.aviso}>{avisoDeExclusao({ comDesfazer })}</Text>
           )}
           {isMobile ? (
             <View style={styles.actionsStacked}>

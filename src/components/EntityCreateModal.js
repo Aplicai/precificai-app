@@ -62,6 +62,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { showToast } from '../utils/toastBus';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
 import { avaliarPrecoDaFicha, textoPrecoForaDoNormal } from '../utils/precoFichaPlausivel';
+import { DURACAO_DESFAZER_MS } from '../utils/desfazerExclusao';
 import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
 // Sessão 28.71: cascata empilhada — insumo/embalagem abrem como modal
 // empilhado (igual o nested preparo), reaproveitando os formulários completos
@@ -3194,7 +3195,7 @@ export default function EntityCreateModal({
             message={trocaPreco ? `Preço trocado para ${formatCurrency(trocaPreco.novo)}` : ''}
             onUndo={() => { if (trocaPreco) setPrecoVenda(trocaPreco.anterior); setTrocaPreco(null); }}
             onTimeout={fimTrocaPreco}
-            durationMs={5000}
+            durationMs={DURACAO_DESFAZER_MS}
             style={styles.trocaPrecoToast}
           />
         </TouchableOpacity>
