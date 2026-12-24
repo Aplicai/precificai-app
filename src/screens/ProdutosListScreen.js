@@ -718,6 +718,9 @@ export default function ProdutosListScreen({ navigation, route }) {
     const ids = Array.from(bulk.selectedIds);
     if (ids.length === 0) return;
     if (!exigirEscrita()) return;
+    // Toque duplo na barra não cria cópias em dobro.
+    if (duplicandoRef.current) return;
+    duplicandoRef.current = true;
     try {
       const db = await getDatabase();
       const placeholders = ids.map(() => '?').join(',');
@@ -747,6 +750,8 @@ export default function ProdutosListScreen({ navigation, route }) {
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[ProdutosListScreen.duplicarEmMassa]', e);
       setInfoToast({ message: e?.isDbReadError ? 'Não conseguimos ler os itens de um produto. A duplicação parou; confira a lista e tente de novo.' : mensagemErroSalvar(e, 'Não foi possível duplicar os produtos.'), icon: 'alert-triangle' });
+    } finally {
+      duplicandoRef.current = false;
     }
     loadData();
   }
@@ -875,8 +880,26 @@ export default function ProdutosListScreen({ navigation, route }) {
     loadData();
   }
 
-  async function duplicarProduto(produto) {
+  // Web re-check v3 (18, 19): cada clique no ícone criava uma cópia na hora
+  // (fechar com X não desfazia) e a lista só mostrava as cópias no reload.
+  // Agora: pergunta antes, uma cópia por confirmação, e a lista relê em seguida.
+  const duplicandoRef = useRef(false);
+  function duplicarProduto(produto) {
     if (!exigirEscrita()) return;
+    if (duplicandoRef.current) return;
+    Alert.alert(
+      'Duplicar produto?',
+      `Vamos criar "${produto.nome} (cópia)" com os mesmos itens e preço.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Duplicar', onPress: () => { criarCopiaDoProduto(produto); } },
+      ],
+    );
+  }
+
+  async function criarCopiaDoProduto(produto) {
+    if (duplicandoRef.current) return;
+    duplicandoRef.current = true;
     try {
       const db = await getDatabase();
       // Composição lida ANTES de criar a cópia (rowsOrThrow): erro de leitura
@@ -898,11 +921,15 @@ export default function ProdutosListScreen({ navigation, route }) {
         ...preps.map(pr => db.runAsync('INSERT INTO produto_preparos (produto_id, preparo_id, quantidade_utilizada) VALUES (?,?,?)', [newId, pr.preparo_id, pr.quantidade_utilizada])),
         ...embs.map(em => db.runAsync('INSERT INTO produto_embalagens (produto_id, embalagem_id, quantidade_utilizada) VALUES (?,?,?)', [newId, em.embalagem_id, em.quantidade_utilizada])),
       ]);
+      setInfoToast({ message: 'Cópia criada', icon: 'copy' });
+      await loadData();
       abrirEdicao(newId);
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[ProdutosListScreen.duplicarProduto]', e);
       setInfoToast({ message: e?.isDbReadError ? 'Não conseguimos ler os itens do produto, então nada foi duplicado. Tente de novo.' : mensagemErroSalvar(e, 'Não foi possível duplicar o produto.'), icon: 'alert-triangle' });
       loadData();
+    } finally {
+      duplicandoRef.current = false;
     }
   }
 

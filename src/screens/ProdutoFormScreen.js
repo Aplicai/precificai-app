@@ -450,6 +450,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // { tipo: 'sair', acao } | { tipo: 'salvar' } — pergunta antes de sair/salvar.
   const [precoPendenteSaida, setPrecoPendenteSaida] = useState(null);
   const liberarPrecoSaidaRef = useRef(false);
+  const duplicandoRef = useRef(false);
   const [salvarDepois, setSalvarDepois] = useState(false);
   function avaliarPrecoAtual() {
     const pv = parseMoneyBR(formRef.current.preco_venda);
@@ -2565,6 +2566,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
             {isFormComplete(form) && <TouchableOpacity style={[styles.deleteProductBtn, { borderColor: colors.primary + '30' }]} onPress={async () => {
               // Só leitura: abre a assinatura em vez de duplicar.
               if (!exigirEscrita()) return;
+              // Web re-check v3 (18): toque duplo criava duas cópias.
+              if (duplicandoRef.current) return;
+              duplicandoRef.current = true;
+              try {
               const f = formRef.current;
               try { await autoSave(); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.preDuplicate.autoSave]', e); }
               const db = await getDatabase();
@@ -2600,6 +2605,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   ? 'Não conseguimos ler os itens deste produto, então nada foi duplicado. Verifique a conexão e tente de novo.'
                   : mensagemErroSalvar(e, 'Tente novamente em instantes.'));
               }
+              } finally { duplicandoRef.current = false; }
             }}>
               <Icon name="copy" size={13} color={colors.primary} duotone={false} style={{ marginRight: 5 }} />
               <Text style={[styles.deleteProductText, { color: colors.primary }]}>Duplicar</Text>
