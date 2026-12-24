@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, StyleSheet, Easing, Platform } from 'react-native';
 import { colors, spacing, borderRadius } from '../utils/theme';
+import { useReduzirMovimento } from '../hooks/useReduzirMovimento';
 
 /**
  * Skeleton — placeholder animado para loading.
@@ -17,8 +18,11 @@ import { colors, spacing, borderRadius } from '../utils/theme';
  */
 function Skeleton({ width = '100%', height = 16, radius = borderRadius.sm, style }) {
   const opacity = useRef(new Animated.Value(0.4)).current;
+  // UX 1.0.1: "reduzir movimento" ligado → bloco parado (sem pulsar).
+  const reduzir = useReduzirMovimento();
 
   useEffect(() => {
+    if (reduzir) { opacity.setValue(0.6); return undefined; }
     // Pulse 0.4 → 0.85 → 0.4. Animated.loop com useNativeDriver: true.
     // Em web, useNativeDriver é ignorado mas Animated funciona via JS.
     const loop = Animated.loop(
@@ -39,7 +43,7 @@ function Skeleton({ width = '100%', height = 16, radius = borderRadius.sm, style
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, reduzir]);
 
   return (
     <Animated.View

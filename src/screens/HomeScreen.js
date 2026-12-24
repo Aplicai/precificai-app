@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, Image, Platform, TextInput, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, Image, Platform, TextInput, RefreshControl, Animated } from 'react-native';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
@@ -28,6 +28,8 @@ import { acaoDaConferenciaEntrada, podeRodarCargaDeFundo } from '../utils/perfil
 import { nomeNegocioSessao, guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
 import { dadoEhDaContaAtual } from '../utils/linkInicial';
 import { rowsOrThrow, countOrThrow, isErrorResult } from '../database/dbResult';
+import { SQL_RECEITA, juntarItensReceita } from '../database/leiturasReceita';
+import { clearQueryCache } from '../database/supabaseDb';
 import InfoTooltip from '../components/InfoTooltip';
 import TutorialHomeCard from '../components/TutorialHomeCard';
 import Jornada, { LinhaHome, anteciparJornada } from '../components/Jornada';
@@ -36,7 +38,8 @@ import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import PreciDica from '../components/preci/PreciDica';
 import PreciSemConexao from '../components/preci/PreciSemConexao';
 import { falaPendencias } from '../utils/preciHome';
-import { textoDoTopo } from '../utils/trilha';
+import { textoDoTopo, etapasConcluidas, deveFocarTrilha, chaveFocoDispensado } from '../utils/trilha';
+import { useReduzirMovimento } from '../hooks/useReduzirMovimento';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -266,7 +269,36 @@ export default function HomeScreen({ navigation, route }) {
   const [escolheuPainel, setEscolheuPainel] = useState(false);
   // Trilha da Home (22/12/2026): o topo diz "Sua trilha, etapa X de 6".
   const [topoTrilha, setTopoTrilha] = useState('');
-  const aoMudarTrilha = useCallback((t) => setTopoTrilha(textoDoTopo(t)), []);
+  // UX 1.0.1 (foco na trilha): etapas feitas, para escurecer o resto da Home.
+  const [etapasFeitas, setEtapasFeitas] = useState(null);
+  const aoMudarTrilha = useCallback((t) => { setTopoTrilha(textoDoTopo(t)); setEtapasFeitas(etapasConcluidas(t)); }, []);
+  // Quem está começando (< 3 etapas) vê só a trilha em destaque; o resto fica
+  // a 35%, sem toque, até "Ver tudo" (guardado por conta). Começa como
+  // dispensado até ler o AsyncStorage (sem escurecer e clarear à toa);
+  // leitura com erro = não dispensado.
+  const [focoDispensado, setFocoDispensado] = useState(true);
+  useEffect(() => {
+    let vivo = true;
+    setFocoDispensado(true);
+    AsyncStorage.getItem(chaveFocoDispensado(user?.id))
+      .then((v) => { if (vivo) setFocoDispensado(v === '1'); })
+      .catch(() => { if (vivo) setFocoDispensado(false); });
+    return () => { vivo = false; };
+  }, [user?.id]);
+  const dispensarFoco = useCallback(() => {
+    setFocoDispensado(true);
+    AsyncStorage.setItem(chaveFocoDispensado(userIdRef.current), '1').catch(() => {});
+  }, []);
+  const reduzirMovimento = useReduzirMovimento();
+  const focoAtivo = !loadError && deveFocarTrilha({ etapasConcluidas: etapasFeitas, focoDispensado });
+  const opacidadeForaDoFoco = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const alvo = focoAtivo ? OPACIDADE_FORA_DO_FOCO : 1;
+    if (reduzirMovimento) { opacidadeForaDoFoco.setValue(alvo); return undefined; }
+    const a = Animated.timing(opacidadeForaDoFoco, { toValue: alvo, duration: 200, useNativeDriver: Platform.OS !== 'web' });
+    a.start();
+    return () => a.stop();
+  }, [focoAtivo, reduzirMovimento, opacidadeForaDoFoco]);
   // "Ver mais números": painel completo (saúde da precificação e análises), fechado por padrão.
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
@@ -460,6 +492,9 @@ export default function HomeScreen({ navigation, route }) {
   }, [semConexao]);
 
   async function handleRefresh() {
+    // Puxar para atualizar = ler de novo do servidor (o cache de 45 s pode ter
+    // o que mudou em outro aparelho).
+    try { clearQueryCache(); } catch (_) {}
     setRefreshing(true);
     try { await loadAll(); } finally { setRefreshing(false); }
   }
@@ -483,7 +518,10 @@ export default function HomeScreen({ navigation, route }) {
       // Load ALL data in a single parallel batch.
       // Audit perf: contadores usam COUNT(*) (head request) em vez de baixar a
       // tabela inteira só p/ `.length` — com 2.400 insumos isso era MBs por load.
-      const [insumosN, embsN, prepsN, prodsR, delProdsN, combosN, fixas, variaveis, fat, allProdIngs, allProdEmbs, allProdPreps, configs, vendasRows] = await Promise.all([
+      // UX 1.0.1 (24/12/2026): itens de receita com o MESMO SQL de Produtos
+      // (SQL_RECEITA) — mesma chave do cache do supabaseDb, então ir do Início
+      // para Produtos (e voltar) reaproveita as 6 leituras. A junção é em memória.
+      const [insumosN, embsN, prepsN, prodsR, delProdsN, combosN, fixas, variaveis, fat, rIngs, rMps, rEmbsItens, rEmbs, rPrepsItens, rPreps, configs, vendasRows] = await Promise.all([
         countOrThrow(db, 'SELECT COUNT(*) as n FROM materias_primas'),
         countOrThrow(db, 'SELECT COUNT(*) as n FROM embalagens'),
         countOrThrow(db, 'SELECT COUNT(*) as n FROM preparos'),
@@ -493,16 +531,22 @@ export default function HomeScreen({ navigation, route }) {
         db.getAllAsync('SELECT * FROM despesas_fixas'),
         db.getAllAsync('SELECT * FROM despesas_variaveis'),
         db.getAllAsync('SELECT * FROM faturamento_mensal'),
-        db.getAllAsync('SELECT pi.produto_id, pi.quantidade_utilizada, mp.preco_por_kg, mp.unidade_medida FROM produto_ingredientes pi JOIN materias_primas mp ON mp.id = pi.materia_prima_id'),
-        db.getAllAsync('SELECT pe.produto_id, pe.quantidade_utilizada, em.preco_unitario FROM produto_embalagens pe JOIN embalagens em ON em.id = pe.embalagem_id'),
-        db.getAllAsync('SELECT pp.produto_id, pp.quantidade_utilizada, pr.custo_por_kg, pr.unidade_medida FROM produto_preparos pp JOIN preparos pr ON pr.id = pp.preparo_id'),
+        db.getAllAsync(SQL_RECEITA.ingredientes),
+        db.getAllAsync(SQL_RECEITA.materias),
+        db.getAllAsync(SQL_RECEITA.embalagensItens),
+        db.getAllAsync(SQL_RECEITA.embalagens),
+        db.getAllAsync(SQL_RECEITA.preparosItens),
+        db.getAllAsync(SQL_RECEITA.preparos),
         db.getAllAsync('SELECT * FROM configuracao'),
         // Tour v5b: pesa a média de custo pelo que cada produto vendeu (mixDeCusto).
         // Sem vendas ou erro de leitura: cai na conta do cardápio (nunca quebra a Home).
         Promise.resolve(db.getAllAsync('SELECT produto_id, quantidade FROM vendas')).catch(() => []),
       ]);
       // Falha de leitura vira erro (banner "Tentar de novo"), nunca "conta vazia".
-      [prodsR, fixas, variaveis, fat, allProdIngs, allProdEmbs, allProdPreps, configs].forEach(rowsOrThrow);
+      [prodsR, fixas, variaveis, fat, rIngs, rMps, rEmbsItens, rEmbs, rPrepsItens, rPreps, configs].forEach(rowsOrThrow);
+      const { ingredientes: allProdIngs, embalagens: allProdEmbs, preparos: allProdPreps } = juntarItensReceita({
+        ingredientes: rIngs, materias: rMps, embalagensItens: rEmbsItens, embalagens: rEmbs, preparosItens: rPrepsItens, preparos: rPreps,
+      });
       // Compute financeiro + setup status inline (avoid separate queries)
       const config = configs?.[0];
       const lucroOk = config != null && config.lucro_desejado > 0;
@@ -1180,8 +1224,16 @@ export default function HomeScreen({ navigation, route }) {
   // Sem internet, a Precí do aviso fala (uma Precí por tela): a trilha não carrega mesmo.
   const semConexaoHome = !!loadError && (loadError === MSG_SEM_CONEXAO || ehErroDeConexao(loadError));
   const trilhaEl = semConexaoHome ? null : (
-    <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} />
+    <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} foco={focoAtivo} />
   );
+  // UX 1.0.1: o que fica abaixo da trilha. Em foco: 35%, sem toque e fora do
+  // leitor de tela; "Ver tudo" logo abaixo da trilha devolve a Home inteira.
+  const verTudoEl = focoAtivo && trilhaEl ? (
+    <TouchableOpacity onPress={dispensarFoco} style={styles.verTudo} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Ver tudo: mostrar a Home inteira">
+      <Text style={styles.verTudoTexto}>Ver tudo</Text>
+    </TouchableOpacity>
+  ) : null;
+
 
   // Tour v6 (316): sem internet, a Precí esperando + "Tentar de novo" (o mesmo
   // aviso de Produtos e Atualizar preços); vermelho só para erro que não é de rede.
@@ -1268,6 +1320,8 @@ export default function HomeScreen({ navigation, route }) {
               atualizar sem internet sumia em silêncio com os números velhos. */}
           {loadError ? bannerErro : null}
           {trilhaEl}
+          {verTudoEl}
+          <ForaDoFoco focoAtivo={focoAtivo} opacidade={opacidadeForaDoFoco}>
           <Jornada linhas soFila />
           {resumo}
           {dadosOk ? atalhos : null}
@@ -1281,6 +1335,7 @@ export default function HomeScreen({ navigation, route }) {
               <Text style={inicioStyles.manualTexto}>Ver relatórios do negócio</Text>
             </TouchableOpacity>
           ) : null}
+          </ForaDoFoco>
         </View>
       ) : (<>
 
@@ -1291,7 +1346,9 @@ export default function HomeScreen({ navigation, route }) {
           dela (P1 da auditoria HomeScreen). */}
       {loadError ? bannerErro : null}
       {trilhaEl}
+      {verTudoEl}
 
+      <ForaDoFoco focoAtivo={focoAtivo} opacidade={opacidadeForaDoFoco}>
       {/* Sem produto ainda: o vídeo de primeiros passos ocupa o lugar do
           "Por onde começar?" (mesmo papel, agora mostrando em vez de listar). */}
       {/* Só decide depois de carregar, senão um pisca no lugar do outro. */}
@@ -1339,6 +1396,7 @@ export default function HomeScreen({ navigation, route }) {
       {/* Banner de instalação PWA — abaixo do conteúdo principal (não compete
           com saudação/status). Mobile e desktop compartilham este JSX. */}
       <HomeInstallBanner />
+      </ForaDoFoco>
 
       </>)}
 
@@ -1589,7 +1647,24 @@ const simplesStyles = StyleSheet.create({
   linhas: { borderTopWidth: 1, borderTopColor: colors.border, marginBottom: 12 },
 });
 
+// UX 1.0.1 (foco na trilha): o resto da Home enquanto a pessoa está começando.
+const OPACIDADE_FORA_DO_FOCO = 0.35;
+function ForaDoFoco({ focoAtivo, opacidade, children }) {
+  return (
+    <Animated.View
+      style={{ opacity: opacidade }}
+      pointerEvents={focoAtivo ? 'none' : 'auto'}
+      accessibilityElementsHidden={focoAtivo}
+      importantForAccessibility={focoAtivo ? 'no-hide-descendants' : 'auto'}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  verTudo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 4 },
+  verTudoTexto: { fontFamily: fontFamily.semiBold, fontSize: 14, color: colors.primary, textDecorationLine: 'underline' },
   doisNumeros: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   numeroCard: {
     flex: 1, backgroundColor: colors.surface, borderRadius: borderRadius.lg,

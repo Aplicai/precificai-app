@@ -11,6 +11,7 @@ import { erroSeSomenteLeitura } from '../utils/somenteLeitura';
 import { chaveDaConsulta } from './chaveConsulta';
 import { avisarEscrita, podeReaproveitarLeitura } from './frescorLeitura';
 import { criarAvisoLentidao, faixaDeTempo } from './consultaLenta';
+import { entradaValida, deveInvalidar } from './cacheLeitura';
 
 let currentUserId = null;
 
@@ -58,13 +59,12 @@ function isUserScopedTable(table) {
   return !!(table && USER_SCOPED_TABLES.has(String(table).toLowerCase()));
 }
 
-// In-memory cache for read queries (5 second TTL)
+// In-memory cache for read queries (TTL in ./cacheLeitura.js — 45 s since UX 1.0.1)
 const queryCache = new Map();
 // Audit A7-perf: dedupe de requests EM VOO — a mesma query disparada 2-3× no
 // mount (focus listener + useFocusEffect + banners) virava 2-3 HTTP idênticos.
 const inflight = new Map();
 const inflightFirst = new Map();
-const CACHE_TTL = 2000;
 
 // Marcação de resultado-por-erro: ver ./dbResult.js (puro, testado).
 
@@ -90,7 +90,7 @@ function getCacheKey(userId, sql, params) {
 
 function getCached(key) {
   const entry = queryCache.get(key);
-  if (entry && Date.now() - entry.time < CACHE_TTL) return entry.data;
+  if (entradaValida(entry)) return entry.data;
   queryCache.delete(key);
   return null;
 }
@@ -112,9 +112,8 @@ let writeVersion = 0;
 function invalidateCache(table) {
   writeVersion += 1;
   if (!table) { queryCache.clear(); return; }
-  const tbl = table.toLowerCase();
-  for (const key of queryCache.keys()) {
-    if (key.toLowerCase().includes(tbl)) queryCache.delete(key);
+  for (const key of [...queryCache.keys()]) {
+    if (deveInvalidar(key, table)) queryCache.delete(key);
   }
 }
 

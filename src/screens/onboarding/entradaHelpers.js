@@ -1571,3 +1571,17 @@ export function chaveDoSalvamento(estado) {
   const { _ui, ...dados } = estado;
   try { return JSON.stringify(ordenar(dados)); } catch (_) { return null; }
 }
+
+/**
+ * Rodada UX 1.0.1 (Doherty, 24/12/2026): "Ver meu preço" responde na hora com
+ * o esqueleto do resultado e "Calculando seu preço…"; passou de 4 s sem
+ * resposta, vira "Quase lá…" (com o porquê embaixo), sem travar a tela.
+ */
+export const PRAZO_QUASE_LA_MS = 4000;
+export function mensagemCalculando(ms) {
+  const t = Number(ms);
+  if (Number.isFinite(t) && t >= PRAZO_QUASE_LA_MS) {
+    return { titulo: 'Quase lá…', detalhe: 'Salvando suas respostas. A conexão está lenta, falta pouco.' };
+  }
+  return { titulo: 'Calculando seu preço…', detalhe: null };
+}

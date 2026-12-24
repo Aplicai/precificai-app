@@ -34,6 +34,8 @@ import PreciBalao from '../preci/PreciBalao';
 import { PRECI_DESKTOP } from '../../utils/layoutDesktop';
 import Comemoracao from '../onboarding/Comemoracao';
 import { TrilhaCartao, TrilhaEmDia, TrilhaFechamento } from './TrilhaCartao';
+import CresceNoLugar from './CresceNoLugar';
+import { useReduzirMovimento } from '../../hooks/useReduzirMovimento';
 
 // Uma variação de fala por sessão do app (a fala não troca a cada render).
 const SEMENTE = Math.floor(Math.random() * 1000);
@@ -58,8 +60,11 @@ let ultimoVisto = { u: null, trilha: null };
  * @param {boolean} [props.escuro=false]     tema escuro (o app ainda é só claro)
  * @param {any} [props.abrirAgora]  Tour v5 (102): muda → abre a trilha inteira com a
  *   Precí explicando os próximos passos (a Entrada manda depois do 1º preço)
+ * @param {boolean} [props.foco=false]  UX 1.0.1: a Home está em foco na trilha
+ *   (resto escurecido): o cartão da parada da vez ganha destaque
  */
-export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null }) {
+export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null, foco = false }) {
+  const reduzir = useReduzirMovimento();
   const { user } = useAuth() || {};
   const uidRef = useRef(user?.id || null);
   uidRef.current = user?.id || null;
@@ -194,9 +199,10 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           }
         }
       } catch (_) { /* sem DOM: fica onde está */ }
-    }, 150);
+      // UX 1.0.1: mede depois de a trilha terminar de crescer (CresceNoLugar, 250 ms).
+    }, reduzir ? 150 : 300);
     return () => clearTimeout(t);
-  }, [rolar, aberta]);
+  }, [rolar, aberta, reduzir]);
 
   // Tour v7 Android (036): com a trilha inteira aberta, o Voltar do Android
   // fechava o app. Agora recolhe a trilha (só com a Home em foco).
@@ -283,6 +289,8 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
       {lado && falaMapa && falaMapa.texto ? (
         <PreciBalao texto={falaMapa.texto} compacto grande style={s.balaoMapa} />
       ) : null}
+      {/* UX 1.0.1: abrir/fechar a trilha cresce no lugar (CresceNoLugar). */}
+      <CresceNoLugar chave={aberta ? 'mapa' : 'faixa'} reduzir={reduzir}>
       {aberta ? (
         <TrilhaMapa
           trilha={trilha}
@@ -300,6 +308,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
       ) : modo === 'faixa' ? (
         <TrilhaFaixa faixa={faixaDaTrilha(trilha)} cores={cores} pose={pose} gatilho={gatilho} onParada={tocarParada} onAbrir={abrirMapa} semPreci={lado} />
       ) : null}
+      </CresceNoLugar>
       {noFechamento ? (
         <TrilhaFechamento
           fechamento={trilha.fechamento}
@@ -335,6 +344,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           onAcao={() => abrir(paradaAtual.acao)}
           onPular={paradaAtual.podePular ? () => pularParada(paradaAtual.key) : null}
           dica={!aberta && !anim?.fechouEtapa && dica ? dica.texto : null}
+          destaque={!!foco}
         />
       ) : null}
       {modo !== 'em_dia' ? (
@@ -347,7 +357,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
           fechada: ela comemora). Nada com "reduzir movimento" (Comemoracao). */}
       {anim?.concluiu ? (
         <View pointerEvents="none" style={s.confete}>
-          <Comemoracao key={`trilha-${anim.seq}`} pecas={anim.fechouEtapa ? 32 : 20} queda={0.5} />
+          <Comemoracao key={`trilha-${anim.seq}`} tipo="trilha" pecas={anim.fechouEtapa ? 32 : 20} queda={0.5} />
         </View>
       ) : null}
     </>

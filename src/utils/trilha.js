@@ -740,3 +740,25 @@ export function alvoDaRolagemDaTrilha({ topoCaixa, topoAtual = null, baseAtual =
   if (topoCaixa < 64 || topoCaixa > alto - 120) return 'caixa';
   return null;
 }
+
+// ── Foco na trilha (Rodada UX 1.0.1, 24/12/2026) ─────────────────────────
+
+/** Quantas etapas estão feitas (estado 'done'). Trilha ausente → null. */
+export function etapasConcluidas(trilha) {
+  if (!trilha || !Array.isArray(trilha.etapas)) return null;
+  return trilha.etapas.filter((e) => e && e.estado === 'done').length;
+}
+
+/**
+ * Quem está começando (menos de 3 etapas feitas) vê a Home com o resto
+ * escurecido e o próximo passo destacado, até tocar em "Ver tudo".
+ */
+export function deveFocarTrilha({ etapasConcluidas: n, focoDispensado } = {}) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return false;
+  return n < 3 && !focoDispensado;
+}
+
+/** AsyncStorage: "Ver tudo" tocado nesta conta. */
+export function chaveFocoDispensado(uid) {
+  return `trilha:foco-dispensado:${uid || '-'}`;
+}

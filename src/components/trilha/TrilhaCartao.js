@@ -29,12 +29,14 @@ import { verboDoAparelho } from '../../utils/verboToque';
 // Tour v6 (098/145): com parada na trilha a Home ficava sem dica da Precí.
 // `dica` = a dica da vez (catálogo 'home'), numa linha embaixo do cartão,
 // falada pela mesma Precí da faixa (continua uma Precí só).
-export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, onPular, rabo = false, dica = null }) {
+// UX 1.0.1 (foco na trilha): `destaque` = a Home escureceu o resto; o cartão
+// da parada da vez ganha a borda amarela da parada atual (a mesma cor do disco).
+export function TrilhaCartao({ parada, fala, posicao, comemora, cores, onAcao, onPular, rabo = false, dica = null, destaque = false }) {
   if (!parada) return null;
   const texto = fala || parada.porque;
   return (
-    <View style={[s.cartao, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]}>
-      {rabo ? <View style={[s.rabo, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }]} /> : null}
+    <View style={[s.cartao, { backgroundColor: cores.cartao, borderColor: cores.cartaoBorda }, destaque && [s.cartaoDestaque, { borderColor: cores.atual }]]}>
+      {rabo ? <View style={[s.rabo, { backgroundColor: cores.cartao, borderColor: destaque ? cores.atual : cores.cartaoBorda }]} /> : null}
       {comemora ? <Text style={[s.comemora, { color: cores.link }]} accessibilityLiveRegion="polite">{comemora}</Text> : null}
       {posicao ? <Text style={[s.posicao, { color: cores.textoSecundario }]}>{posicao}</Text> : null}
       <Text style={[s.titulo, { color: cores.texto }]} accessibilityRole="header">{parada.titulo}</Text>
@@ -140,6 +142,7 @@ export function TrilhaFechamento({ fechamento, fala, cores, gatilho, onItem, sem
 
 const s = StyleSheet.create({
   cartao: { borderRadius: 18, borderWidth: 1.5, paddingVertical: 14, paddingHorizontal: 16, marginTop: 12 },
+  cartaoDestaque: { borderWidth: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   fala: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, marginTop: 4 },
   titulo: { fontFamily: fontFamily.extraBold, fontSize: 18, lineHeight: 23, marginTop: 2 },
   posicao: { fontFamily: fontFamily.semiBold, fontSize: 12.5, lineHeight: 16 },

@@ -114,7 +114,7 @@ import {
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
   rotasAoSairDaEntrada, regimeDoFinanceiro, subtituloProximoProduto, recuoDaFaixaDoTopo,
-  perguntaDoRende, chaveDoSalvamento,
+  perguntaDoRende, chaveDoSalvamento, mensagemCalculando, PRAZO_QUASE_LA_MS,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
@@ -641,7 +641,7 @@ export default function EntradaScreen({ navigation, route }) {
   const [salvandoLento, setSalvandoLento] = useState(false);
   useEffect(() => {
     if (!salvando) { setSalvandoLento(false); return undefined; }
-    const t = setTimeout(() => setSalvandoLento(true), 4000);
+    const t = setTimeout(() => setSalvandoLento(true), PRAZO_QUASE_LA_MS);
     return () => clearTimeout(t);
   }, [salvando]);
   const [erro, setErro] = useState(null);
@@ -3956,23 +3956,36 @@ export default function EntradaScreen({ navigation, route }) {
         </View>
       ) : null}
 
-      {salvando ? (
-        <View style={s.salvandoFundo} accessibilityLiveRegion="polite">
-          <View style={s.salvando}>
-            <ActivityIndicator color={VERDE} />
-            <View style={{ flexShrink: 1 }}>
-              <Text style={s.salvandoTexto}>Montando seu preço…</Text>
-              {salvandoLento ? <Text style={s.salvandoLento}>Salvando suas respostas. A conexão está lenta, falta pouco.</Text> : null}
+      {/* UX 1.0.1 (Doherty): no mesmo quadro do toque em "Ver meu preço", o
+          esqueleto do resultado (o preço e a faixa) com "Calculando seu
+          preço…"; passou de 4 s, "Quase lá…" com o porquê. */}
+      {salvando ? (() => {
+        const msg = mensagemCalculando(salvandoLento ? PRAZO_QUASE_LA_MS : 0);
+        return (
+          <View style={s.salvandoFundo} accessibilityLiveRegion="polite">
+            <View style={s.salvandoCartao}>
+              <View style={s.salvando}>
+                <ActivityIndicator color={VERDE} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={s.salvandoTexto}>{msg.titulo}</Text>
+                  {msg.detalhe ? <Text style={s.salvandoLento}>{msg.detalhe}</Text> : null}
+                </View>
+              </View>
+              <View style={s.salvandoEsqueleto} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Skeleton width={72} height={12} />
+                <Skeleton width={132} height={30} radius={8} />
+                <Skeleton width="100%" height={12} radius={6} style={{ marginTop: 4 }} />
+              </View>
             </View>
           </View>
-        </View>
-      ) : null}
+        );
+      })() : null}
 
       {/* Precí no computador largo: na sobra ao lado do formulário. */}
       {comPreci ? <PreciCompanheira onde="lado" {...propsPreci} topo={insets.top + 150} /> : null}
 
-      {ehResultado && !festaFechada ? <Comemoracao key={resultado?.produtoId || 'festa'} queda={0.28} onFim={() => setFestaFechada(true)} /> : null}
-      {passo === 'receitaPronta' ? <Comemoracao key="receita" pecas={30} /> : null}
+      {ehResultado && !festaFechada ? <Comemoracao key={resultado?.produtoId || 'festa'} tipo="resultado" queda={0.28} onFim={() => setFestaFechada(true)} /> : null}
+      {passo === 'receitaPronta' ? <Comemoracao key="receita" tipo="receita-pronta" pecas={30} /> : null}
 
       <Modal visible={sair} transparent animationType="fade" onRequestClose={() => setSair(false)}>
         <Pressable style={s.modalFundo} onPress={() => setSair(false)} accessibilityRole="button" accessibilityLabel="Fechar">
@@ -4225,7 +4238,9 @@ const s = StyleSheet.create({
   grade: { gap: 8 },
   gradeDupla: { flexDirection: 'row', flexWrap: 'wrap' },
   salvandoFundo: { ...StyleSheet.absoluteFillObject, backgroundColor: '#f4f6f5cc', alignItems: 'center', justifyContent: 'center' },
-  salvando: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: '#e2e8e6' },
+  salvandoCartao: { width: 280, maxWidth: '86%', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: '#e2e8e6', gap: 14 },
+  salvando: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  salvandoEsqueleto: { gap: 8 },
   salvandoTexto: { fontSize: 14, fontFamily: fontFamily.semiBold, color: VERDE },
   salvandoLento: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 2, maxWidth: 230 },
   // Resultado
