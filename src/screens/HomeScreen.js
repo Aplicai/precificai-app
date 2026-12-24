@@ -8,6 +8,7 @@ import { getDatabase } from '../database/database';
 import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
 import { hitSlopPara } from '../utils/alvoToque';
+import { aplicarForaDoFoco } from '../utils/foraDoFoco';
 import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { reaisDeCem } from '../utils/relatorios';
@@ -1656,8 +1657,17 @@ const simplesStyles = StyleSheet.create({
 // UX 1.0.1 (foco na trilha): o resto da Home enquanto a pessoa está começando.
 const OPACIDADE_FORA_DO_FOCO = 0.35;
 function ForaDoFoco({ focoAtivo, opacidade, children }) {
+  // Web: pointerEvents não tira do Tab — aria-hidden + inert no nó DOM.
+  const ref = useRef(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    const no = ref.current;
+    aplicarForaDoFoco(no, focoAtivo);
+    return () => aplicarForaDoFoco(no, false);
+  }, [focoAtivo]);
   return (
     <Animated.View
+      ref={ref}
       style={{ opacity: opacidade }}
       pointerEvents={focoAtivo ? 'none' : 'auto'}
       accessibilityElementsHidden={focoAtivo}
