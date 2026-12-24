@@ -18,6 +18,46 @@ test('deveFocarTrilha: só com menos de 3 etapas concluídas e sem dispensar', (
   assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: true }), false);
 });
 
+const DIA = 24 * 60 * 60 * 1000;
+const AGORA = Date.parse('2026-12-24T12:00:00Z');
+
+test('deveFocarTrilha: conta antiga com 30 produtos com preço não foca (revisão #1)', () => {
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 30 }), false);
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 1, focoDispensado: false, prodsComPreco: 30,
+    contaCriadaEm: new Date(AGORA - 400 * DIA).toISOString(), agora: AGORA }), false);
+});
+
+test('deveFocarTrilha: conta nova com 0 ou 1 produto com preço foca', () => {
+  const criada = new Date(AGORA - 2 * DIA).toISOString();
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 0, contaCriadaEm: criada, agora: AGORA }), true);
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 1, focoDispensado: false, prodsComPreco: 1, contaCriadaEm: criada, agora: AGORA }), true);
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 1, focoDispensado: false, prodsComPreco: 2, contaCriadaEm: criada, agora: AGORA }), false);
+});
+
+test('deveFocarTrilha: conta com mais de 14 dias não foca, mesmo sem produtos', () => {
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 0,
+    contaCriadaEm: new Date(AGORA - 15 * DIA).toISOString(), agora: AGORA }), false);
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 0,
+    contaCriadaEm: new Date(AGORA - 13 * DIA).toISOString(), agora: AGORA }), true);
+});
+
+test('deveFocarTrilha: dispensado não foca, mesmo conta nova', () => {
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: true, prodsComPreco: 0,
+    contaCriadaEm: new Date(AGORA - DIA).toISOString(), agora: AGORA }), false);
+});
+
+test('deveFocarTrilha: data de criação desconhecida decide só pelos produtos', () => {
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 0, contaCriadaEm: null }), true);
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 1, contaCriadaEm: 'lixo' }), true);
+  assert.equal(T.deveFocarTrilha({ etapasConcluidas: 0, focoDispensado: false, prodsComPreco: 5, contaCriadaEm: undefined }), false);
+});
+
+test('HomeScreen passa produtos com preço e criação da conta ao foco, só com dados carregados', () => {
+  const s = fonte('src/screens/HomeScreen.js');
+  assert.match(s, /deveFocarTrilha\(\{[^}]*prodsComPreco/);
+  assert.match(s, /contaCriadaEm: user\?\.created_at/);
+});
+
 test('deveFocarTrilha: entrada estranha não foca', () => {
   assert.equal(T.deveFocarTrilha({}), false);
   assert.equal(T.deveFocarTrilha(), false);

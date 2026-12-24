@@ -291,7 +291,12 @@ export default function HomeScreen({ navigation, route }) {
     AsyncStorage.setItem(chaveFocoDispensado(userIdRef.current), '1').catch(() => {});
   }, []);
   const reduzirMovimento = useReduzirMovimento();
-  const focoAtivo = !loadError && deveFocarTrilha({ etapasConcluidas: etapasFeitas, focoDispensado });
+  // Só depois dos números carregados (prodsComPreco começa em 0 e acenderia
+  // o foco numa conta antiga até a leitura terminar).
+  const focoAtivo = !loadError && dadosOkHome({ loading, carregouOk }) && deveFocarTrilha({
+    etapasConcluidas: etapasFeitas, focoDispensado, prodsComPreco: d.prodsComPreco,
+    contaCriadaEm: user?.created_at,
+  });
   const opacidadeForaDoFoco = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const alvo = focoAtivo ? OPACIDADE_FORA_DO_FOCO : 1;

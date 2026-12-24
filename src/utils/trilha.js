@@ -749,13 +749,28 @@ export function etapasConcluidas(trilha) {
   return trilha.etapas.filter((e) => e && e.estado === 'done').length;
 }
 
+/** Conta nova o bastante para o foco na trilha (dias desde a criação). */
+export const FOCO_DIAS_CONTA_NOVA = 14;
+
 /**
- * Quem está começando (menos de 3 etapas feitas) vê a Home com o resto
- * escurecido e o próximo passo destacado, até tocar em "Ver tudo".
+ * Quem está começando de verdade vê a Home com o resto escurecido e o
+ * próximo passo destacado, até tocar em "Ver tudo". "Começando" = menos de
+ * 3 etapas feitas E no máximo 1 produto com preço de venda E (se a data de
+ * criação da conta for conhecida) conta com menos de 14 dias. Etapa só fica
+ * 'done' com todas as paradas, então conta antiga com dezenas de produtos
+ * precificados ainda teria < 3 etapas: sem esses dois filtros, a Home de
+ * quem já usa o app ficava escurecida (revisão UX 1.0.1, #1).
  */
-export function deveFocarTrilha({ etapasConcluidas: n, focoDispensado } = {}) {
+export function deveFocarTrilha({ etapasConcluidas: n, focoDispensado, prodsComPreco, contaCriadaEm, agora } = {}) {
   if (typeof n !== 'number' || !Number.isFinite(n)) return false;
-  return n < 3 && !focoDispensado;
+  if (n >= 3 || focoDispensado) return false;
+  if ((Number(prodsComPreco) || 0) > 1) return false;
+  const criada = contaCriadaEm ? Date.parse(contaCriadaEm) : NaN;
+  if (Number.isFinite(criada)) {
+    const ref = Number.isFinite(agora) ? agora : Date.now();
+    if (ref - criada >= FOCO_DIAS_CONTA_NOVA * 24 * 60 * 60 * 1000) return false;
+  }
+  return true;
 }
 
 /** AsyncStorage: "Ver tudo" tocado nesta conta. */
