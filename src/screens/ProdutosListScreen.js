@@ -5,6 +5,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
+import { clearQueryCache } from '../database/supabaseDb';
 import { excluirPaiPrimeiro } from '../utils/gravacaoSegura';
 import FAB from '../components/FAB';
 import Icon from '../components/Icon';
@@ -254,6 +255,9 @@ export default function ProdutosListScreen({ navigation, route }) {
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
   async function handleRefresh() {
+    // Puxar para atualizar = ler de novo do servidor (o cache de 45 s pode ter
+    // o que mudou em outro aparelho).
+    try { clearQueryCache(); } catch (_) {}
     setRefreshing(true);
     try { await loadData(true); } finally { setRefreshing(false); }
   }

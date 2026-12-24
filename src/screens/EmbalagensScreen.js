@@ -4,6 +4,7 @@ import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
+import { clearQueryCache } from '../database/supabaseDb';
 import { rowsOrThrow } from '../database/dbResult';
 import FAB from '../components/FAB';
 import { exigirEscrita } from '../utils/somenteLeitura';
@@ -117,6 +118,9 @@ export default function EmbalagensScreen({ navigation }) {
   function toggleDesktopSection(key) { setCollapsedDesktop(prev => ({...prev, [key]: !prev[key]})); }
 
   async function handleRefresh() {
+    // Puxar para atualizar = ler de novo do servidor (o cache de 45 s pode ter
+    // o que mudou em outro aparelho).
+    try { clearQueryCache(); } catch (_) {}
     setRefreshing(true);
     try { await loadData(); } finally { setRefreshing(false); }
   }
