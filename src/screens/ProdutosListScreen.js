@@ -822,8 +822,15 @@ export default function ProdutosListScreen({ navigation, route }) {
   async function toggleFavoritoSingular(item) {
     if (!exigirEscrita()) return;
     const novo = Number(item.favorito) === 1 ? 0 : 1;
-    const db = await getDatabase();
-    await db.runAsync('UPDATE produtos SET favorito = ? WHERE id = ?', [novo, item.id]);
+    // Revisão UX (8): falha ao gravar avisa (antes era uma rejeição solta).
+    try {
+      const db = await getDatabase();
+      await db.runAsync('UPDATE produtos SET favorito = ? WHERE id = ?', [novo, item.id]);
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[ProdutosList.toggleFavoritoSingular]', e);
+      setInfoToast({ message: mensagemErroSalvar(e, 'Não foi possível atualizar o favorito.'), icon: 'alert-triangle' });
+      return;
+    }
     // Só atualiza a espiada se ela estiver aberta neste produto (o cartão
     // expandido da lista também favorita e não deve abrir a janela).
     setPreviewItem((prev) => (prev && prev.id === item.id ? { ...item, favorito: novo } : prev));
@@ -1649,9 +1656,14 @@ export default function ProdutosListScreen({ navigation, route }) {
             const item = visibleItems.find((i) => i.id === onlyId);
             if (!item) return;
             if (isGrid) { setPreviewItem(item); return; }
-            // Celular: mostra no próprio cartão (expandir no lugar).
+            // Celular: mostra no próprio cartão (expandir no lugar). Revisão UX
+            // (8): com a categoria recolhida o cartão não existia — abre ela antes.
             bulk.clear();
             animarProximoLayout(reduzirMovimento);
+            const secao = visibleSections.find((s) => s.data.some((d) => d.id === item.id));
+            if (secao && collapsedSections[secao.catId]) {
+              setCollapsedSections((prev) => ({ ...prev, [secao.catId]: false }));
+            }
             setExpandidoId(item.id);
           } }] : []),
           { icon: 'folder', label: 'Mover', onPress: () => { if (exigirEscrita()) setShowMoveModal(true); } },
