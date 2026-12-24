@@ -12,6 +12,7 @@ import { chaveDaConsulta } from './chaveConsulta';
 import { avisarEscrita, podeReaproveitarLeitura } from './frescorLeitura';
 import { criarAvisoLentidao, faixaDeTempo } from './consultaLenta';
 import { entradaValida, deveInvalidar } from './cacheLeitura';
+import { lerTodasAsPaginas, TAMANHO_PAGINA, MAX_PAGINAS } from './paginacao';
 
 let currentUserId = null;
 
@@ -158,6 +159,24 @@ async function medirConsulta(table, query) {
   }
   return resposta;
 }
+// Leitura que bateu no teto de páginas (MAX_PAGINAS × 1000 linhas): devolve o
+// que leu, mas deixa rastro no Sentry (breadcrumb + evento) — nada de perder
+// linhas em silêncio. Só a tabela e a contagem, sem SQL/params.
+function avisarLeituraTruncada(table, linhas) {
+  console.warn(`[SupabaseDb] leitura de ${table} parou no teto de ${MAX_PAGINAS} páginas (${linhas} linhas)`);
+  try {
+    const mod = require('../utils/errorReporter');
+    if (mod?.addBreadcrumb) {
+      mod.addBreadcrumb({ category: 'db', level: 'warning', message: 'Leitura truncada no teto de páginas', data: { db_table: String(table), linhas } });
+    }
+    if (mod?.captureException) {
+      mod.captureException(new Error('Leitura truncada (teto de páginas)'), { db_table: String(table || 'unknown'), linhas });
+    }
+  } catch {
+    // telemetria nunca quebra a consulta
+  }
+}
+
 function reportDbError(operation, sql, params, error) {
   // SQL completo NÃO vai pro Sentry (pode vazar dados de produção via WHERE
   // clauses). Mandamos só a operação + tabela + tipo de erro.
@@ -379,7 +398,6 @@ async function executeQuery(sql, params, mode) {
   const isSimpleColumns = columns === '*' ||
     /^([\w]+\s*(?:,\s*[\w]+\s*)*)$/.test(columns);
   const selectCols = isSimpleColumns ? columns : '*';
-  let query = supabase.from(table).select(selectCols);
 
   // Parse WHERE clause.
   // Audit C1: antes, uma condição não reconhecida (ex.: `id IN (?,?)`) era
@@ -392,36 +410,54 @@ async function executeQuery(sql, params, mode) {
     reportDbError('executeQuery', sql, params, new Error('WHERE não suportado: ' + unsupported.raw));
     return markErrorResult(mode === 'first' ? null : [], 'WHERE não suportado: ' + unsupported.raw);
   }
-  query = applyWhere(query, whereParts);
 
-  // Sessão 28.xx — defense-in-depth (security P2): força filtro user_id na
-  // LEITURA, espelhando UPDATE/DELETE. Só para tabelas da allowlist E quando há
-  // usuário logado. RLS já barra cross-user; isto é a 2ª camada. Custo ~zero.
-  if (isUserScopedTable(table) && currentUserId) {
-    query = query.eq('user_id', currentUserId);
-  }
-
-  // Parse ORDER BY
   // Audit A7: `ORDER BY nome COLLATE NOCASE DESC` — o COLLATE no meio fazia o
   // DESC ser ignorado (Z-A sempre A-Z).
   const orderMatch = parseOrderBy(rest);
-  if (orderMatch) {
-    query = query.order(orderMatch.col, { ascending: !orderMatch.desc });
-  }
-  // Tour 12 (F13/H19): itens de receita sempre na ordem em que entraram.
-  else if (ordemPadraoPorId(table, sql)) query = query.order('id', { ascending: true });
-
-  // Parse LIMIT
   const limitMatch = rest.match(/LIMIT\s+(\d+)/i);
-  if (limitMatch) {
-    query = query.limit(parseInt(limitMatch[1]));
-  }
 
-  const { data, error } = await medirConsulta(table, query);
+  // O builder do supabase-js é mutável: cada página precisa de um novo.
+  // `desempate`: ordena também por id, para as páginas não se sobreporem.
+  const montar = (desempate = false) => {
+    let query = applyWhere(supabase.from(table).select(selectCols), whereParts);
+    // Sessão 28.xx — defense-in-depth (security P2): força filtro user_id na
+    // LEITURA, espelhando UPDATE/DELETE. Só para tabelas da allowlist E quando há
+    // usuário logado. RLS já barra cross-user; isto é a 2ª camada. Custo ~zero.
+    if (isUserScopedTable(table) && currentUserId) {
+      query = query.eq('user_id', currentUserId);
+    }
+    if (orderMatch) {
+      query = query.order(orderMatch.col, { ascending: !orderMatch.desc });
+      if (desempate && orderMatch.col !== 'id') query = query.order('id', { ascending: true });
+    }
+    // Tour 12 (F13/H19): itens de receita sempre na ordem em que entraram.
+    else if (ordemPadraoPorId(table, sql) || desempate) query = query.order('id', { ascending: true });
+    if (limitMatch) query = query.limit(parseInt(limitMatch[1]));
+    return query;
+  };
+
+  let data;
+  let error;
+  if (limitMatch) {
+    ({ data, error } = await medirConsulta(table, montar()));
+  } else {
+    // Revisão UX 1.0.1 (#2): o PostgREST corta em 1000 linhas. A 1ª página sai
+    // como sempre (1 pedido); só se vier cheia lemos tudo de novo, paginado e
+    // com desempate por id (ordem estável entre as páginas).
+    const primeira = await medirConsulta(table, montar().range(0, TAMANHO_PAGINA - 1));
+    ({ data, error } = primeira);
+    // getFirstAsync só quer a 1ª linha: não pagina.
+    if (mode !== 'first' && !error && Array.isArray(data) && data.length >= TAMANHO_PAGINA) {
+      const tudo = await lerTodasAsPaginas((de, ate) => medirConsulta(table, montar(true).range(de, ate)));
+      ({ data, error } = tudo);
+      if (tudo.truncado) avisarLeituraTruncada(table, data.length);
+    }
+  }
   if (error) {
     console.warn('[SupabaseDb] Query error (não-cacheado):', error.message);
     // ERRO real → marca para não cachear e propagar. Vazio legítimo (sem erro,
     // 0 rows) cai no return abaixo SEM marca e segue cacheável normalmente.
+    // Erro em qualquer página = erro (nunca sucesso parcial em silêncio).
     return markErrorResult(mode === 'first' ? null : [], safeDbErrInfo(error));
   }
 
