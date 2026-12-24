@@ -27,7 +27,7 @@ import { refTituloWeb } from '../utils/tituloWeb';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
-import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
+import { entityCreateModalStyles as styles, COR_AVISO_PRECO } from './styles/entityCreateModal.styles';
 import { hitSlopPara } from '../utils/alvoToque';
 import { alternarExibicaoUnidade, unidadesDoChip } from '../utils/unidadeItemReceita';
 import Icon from './Icon';
@@ -61,6 +61,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 // Área 4 (Preparos) — toast de confirmação ao salvar preparo via modal
 import { showToast } from '../utils/toastBus';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
+import { avaliarPrecoDaFicha, textoPrecoForaDoNormal } from '../utils/precoFichaPlausivel';
 import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
 // Sessão 28.71: cascata empilhada — insumo/embalagem abrem como modal
 // empilhado (igual o nested preparo), reaproveitando os formulários completos
@@ -225,6 +226,11 @@ export default function EntityCreateModal({
   const [nome, setNome] = useState('');
   const [categoriaId, setCategoriaId] = useState(defaultCategoriaId);
   const [precoVenda, setPrecoVenda] = useState('');
+  // Web re-check v3 (01): preço fora do normal (10× acima/abaixo do certo)
+  // pede confirmação aqui também, como na ficha (utils/precoFichaPlausivel).
+  const [precoGravadoModal, setPrecoGravadoModal] = useState(null);
+  const [precoConfirmadoModal, setPrecoConfirmadoModal] = useState(null);
+  const precoModalRef = useRef(null);
   // Tour desktop v6 (015): "Usar sugerido" trocava o preço calado. Agora um
   // aviso curto "Preço trocado para R$ X" com Desfazer (volta o valor anterior).
   const [trocaPreco, setTrocaPreco] = useState(null);
@@ -496,6 +502,8 @@ export default function EntityCreateModal({
     setNome('');
     setCategoriaId(defaultCategoriaId);
     setPrecoVenda('');
+    setPrecoGravadoModal(null);
+    setPrecoConfirmadoModal(null);
     setMargemProdutoSalva(null);
     setTipoVenda('unidade');
     setRendimentoUnidades('1');
@@ -912,6 +920,8 @@ export default function EntityCreateModal({
         // Fix walkthrough #4 — carregava "25" em vez de "25,00" (String() cru
         // do número). Formata com 2 decimais PT-BR igual ao restante do app.
         setPrecoVenda(p.preco_venda != null ? Number(p.preco_venda).toFixed(2).replace('.', ',') : '');
+        setPrecoGravadoModal(p.preco_venda != null && Number(p.preco_venda) > 0 ? Number(p.preco_venda) : null);
+        setPrecoConfirmadoModal(null);
         setMargemProdutoSalva(p.margem_lucro_produto != null ? Number(p.margem_lucro_produto) : null);
         setTipoVenda(TIPO_VENDA_MAP_FROM_DB(p.unidade_rendimento));
         setRendimentoUnidades(p.rendimento_unidades != null ? String(p.rendimento_unidades).replace('.', ',') : '1');
@@ -1984,6 +1994,10 @@ export default function EntityCreateModal({
   // margem bruta (sem despesas) — usada no header do Resumo. Em %.
   const margem = isProduto && precoEfetivo > 0 ? calcMargem(precoEfetivo, cmvUnitario) * 100 : 0;
   const diffSugerido = precoVendaNum - precoSugerido;
+  const avaliacaoPrecoModal = isProduto && precoVendaNum > 0
+    ? avaliarPrecoDaFicha({ preco: precoVendaNum, sugerido: precoSugerido, gravado: precoGravadoModal, confirmado: precoConfirmadoModal })
+    : null;
+  const precoModalPendente = !!(avaliacaoPrecoModal && avaliacaoPrecoModal.precisaConfirmar);
 
   // Salvar
   async function salvar() {
@@ -2049,6 +2063,11 @@ export default function EntityCreateModal({
     if (!isProduto && !isEditing && itens.length === 0 && !confirmouSemItensRef.current) {
       confirmouSemItensRef.current = true;
       setErro('A receita base está sem ingredientes. Use a busca para adicionar, ou toque em Salvar de novo para salvar assim.');
+      return;
+    }
+    // Web re-check v3 (01): não grava um preço fora do normal sem confirmar.
+    if (precoModalPendente) {
+      setErro('Confira o preço de venda: toque em Corrigir ou em "É isso mesmo".');
       return;
     }
     const precoResolvido = isProduto ? resolverPrecoAoSalvar(precoVendaNum, precoSugerido, { texto: precoVenda, editando: !!editId }) : null;
@@ -2829,6 +2848,8 @@ export default function EntityCreateModal({
                           label="Preço de venda /un (R$)"
                           value={precoVenda}
                           onChangeText={setPrecoVenda}
+                          inputRef={precoModalRef}
+                          error={precoModalPendente}
                           keyboardType="decimal-pad"
                           placeholder={precoSugerido > 0 ? precoSugerido.toFixed(2).replace('.', ',') : '0,00'}
                         />
@@ -2850,9 +2871,27 @@ export default function EntityCreateModal({
                           label={`Preço por ${tipoVenda === 'kg' ? 'kg' : 'litro'} (R$)`}
                           value={precoVenda}
                           onChangeText={setPrecoVenda}
+                          inputRef={precoModalRef}
+                          error={precoModalPendente}
                           keyboardType="decimal-pad"
                           placeholder={precoSugerido > 0 ? precoSugerido.toFixed(2).replace('.', ',') : '0,00'}
                         />
+                      </View>
+                    </View>
+                  )}
+                  {precoModalPendente && (
+                    <View style={styles.precoConferir} accessibilityLiveRegion="polite">
+                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                        <Icon name="alert-triangle" size={18} color={COR_AVISO_PRECO} />
+                        <Text style={styles.precoConferirT}>{textoPrecoForaDoNormal({ preco: precoVendaNum, referencia: avaliacaoPrecoModal.referencia, referenciaEhSugerido: avaliacaoPrecoModal.referenciaEhSugerido })} Ainda não salvamos este preço.</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                        <TouchableOpacity onPress={() => { try { precoModalRef.current?.focus?.(); } catch (_) {} }} style={styles.precoConferirBtn} accessibilityRole="button" accessibilityLabel="Corrigir o preço">
+                          <Text style={styles.precoConferirBtnT}>Corrigir</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => { setPrecoConfirmadoModal(precoVendaNum); setErro(null); }} style={[styles.precoConferirBtn, styles.precoConferirBtnSec]} accessibilityRole="button" accessibilityLabel={`Sim, o preço é ${formatCurrency(precoVendaNum)}`}>
+                          <Text style={[styles.precoConferirBtnT, { color: COR_AVISO_PRECO }]}>É isso mesmo</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
                   )}

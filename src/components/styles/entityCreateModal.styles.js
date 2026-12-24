@@ -5,6 +5,9 @@
 import { StyleSheet, Platform } from 'react-native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../../utils/theme';
 
+// Mesmo amarelo do aviso de preço da ficha (ProdutoFormScreen).
+export const COR_AVISO_PRECO = '#6b5208';
+
 export const entityCreateModalStyles = StyleSheet.create({
   overlay: {
     flex: 1,
@@ -686,6 +689,12 @@ export const entityCreateModalStyles = StyleSheet.create({
     fontSize: 14,
     color: colors.text,
   },
+  // Web re-check v3 (01): "R$ X mesmo?" com Corrigir / É isso mesmo.
+  precoConferir: { backgroundColor: '#FFF6D6', borderRadius: borderRadius.sm, borderWidth: 1, borderColor: '#E9C46A', padding: spacing.sm, marginTop: 4, marginBottom: spacing.sm },
+  precoConferirT: { flex: 1, fontSize: fonts.small, lineHeight: 19, color: COR_AVISO_PRECO, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  precoConferirBtn: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: borderRadius.sm, backgroundColor: COR_AVISO_PRECO, alignItems: 'center', justifyContent: 'center' },
+  precoConferirBtnSec: { backgroundColor: '#fff', borderWidth: 1, borderColor: COR_AVISO_PRECO },
+  precoConferirBtnT: { color: '#fff', fontFamily: fontFamily.bold, fontWeight: '700', fontSize: fonts.small },
 });
 
 export default entityCreateModalStyles;
