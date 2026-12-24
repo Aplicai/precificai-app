@@ -17,11 +17,47 @@ export function entradaValida(entry, agora = Date.now()) {
 }
 
 /**
+ * Tabelas que o PRÓPRIO banco muda quando se apaga/grava na tabela da chave
+ * (FKs ON DELETE CASCADE / SET NULL em src/database/supabase-schema.sql e
+ * supabase/migrations). Sem isto, apagar uma embalagem deixava no cache o
+ * produto com embalagem_delivery_id antigo por até 45 s (revisão UX 1.0.1, #4).
+ * Um nível basta: SET NULL é UPDATE (não apaga mais nada adiante).
+ */
+export const CASCATAS = {
+  // produtos.embalagem_delivery_id SET NULL; produto/preparo_embalagens e
+  // embalagem_categoria_padrao CASCADE
+  embalagens: ['produtos', 'produto_embalagens', 'preparo_embalagens', 'embalagem_categoria_padrao'],
+  produtos: ['produto_preco_delivery', 'produto_ingredientes', 'produto_embalagens', 'produto_preparos', 'vendas'],
+  materias_primas: ['produto_ingredientes', 'preparo_ingredientes', 'historico_precos'],
+  // preparo_subpreparos: a FK foi criada fora do repo (seguranca_dono a trata
+  // como referência a preparos); invalidar a mais é inofensivo.
+  preparos: ['produto_preparos', 'preparo_ingredientes', 'preparo_embalagens', 'preparo_subpreparos'],
+  categorias_insumos: ['materias_primas'],
+  categorias_embalagens: ['embalagens'],
+  categorias_preparos: ['preparos'],
+  categorias_produtos: ['produtos', 'embalagem_categoria_padrao'],
+  delivery_config: ['produto_preco_delivery'],
+  delivery_produtos: ['delivery_produto_itens'],
+  delivery_combos: ['delivery_combo_itens', 'vendas_combos'],
+  // loja_id ON DELETE SET NULL (migration-multi-loja.sql)
+  lojas: ['produtos', 'materias_primas', 'preparos', 'embalagens', 'vendas', 'despesas_fixas',
+    'despesas_variaveis', 'faturamento_mensal', 'delivery_config', 'delivery_combos',
+    'produto_preco_delivery', 'configuracao'],
+};
+
+/** A tabela gravada + as que o banco muda junto. */
+export function tabelasAfetadas(tabela) {
+  const t = String(tabela || '').toLowerCase();
+  return [t, ...(CASCATAS[t] || [])];
+}
+
+/**
  * A gravação em `tabela` invalida a leitura com esta chave? Sem tabela (SQL
  * que não deu para entender): invalida tudo. A chave tem o SQL inteiro, então
- * a tabela juntada num JOIN também conta.
+ * a tabela juntada num JOIN também conta, e as cascatas do banco também.
  */
 export function deveInvalidar(chave, tabela) {
   if (!tabela) return true;
-  return String(chave || '').toLowerCase().includes(String(tabela).toLowerCase());
+  const k = String(chave || '').toLowerCase();
+  return tabelasAfetadas(tabela).some((t) => k.includes(t));
 }

@@ -41,6 +41,35 @@ test('gravação invalida só as leituras que citam a tabela', () => {
   assert.equal(C.deveInvalidar(k2, null), true);
 });
 
+test('gravação invalida também as tabelas que o banco muda em cascata (revisão #4)', () => {
+  const k = (sql) => chaveDaConsulta('u1', sql, []);
+  // embalagens → produtos (ON DELETE SET NULL embalagem_delivery_id) e ligações
+  assert.equal(C.deveInvalidar(k('SELECT * FROM produtos'), 'embalagens'), true);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM preparo_embalagens'), 'embalagens'), true);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM embalagem_categoria_padrao'), 'embalagens'), true);
+  // produtos → itens da receita, preço por plataforma e vendas
+  for (const t of ['produto_preco_delivery', 'produto_ingredientes', 'produto_embalagens', 'produto_preparos', 'vendas']) {
+    assert.equal(C.deveInvalidar(k(`SELECT * FROM ${t}`), 'produtos'), true, t);
+  }
+  // materias_primas → ingredientes de produto e de preparo
+  assert.equal(C.deveInvalidar(k('SELECT * FROM produto_ingredientes'), 'materias_primas'), true);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM preparo_ingredientes'), 'materias_primas'), true);
+  // preparos → ligações
+  for (const t of ['produto_preparos', 'preparo_ingredientes', 'preparo_embalagens', 'preparo_subpreparos']) {
+    assert.equal(C.deveInvalidar(k(`SELECT * FROM ${t}`), 'preparos'), true, t);
+  }
+  // categorias → a tabela da entidade (ON DELETE SET NULL categoria_id)
+  assert.equal(C.deveInvalidar(k('SELECT * FROM materias_primas'), 'categorias_insumos'), true);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM embalagens'), 'categorias_embalagens'), true);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM preparos'), 'categorias_preparos'), true);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM produtos'), 'categorias_produtos'), true);
+  // Sem cascata: continua seletivo.
+  assert.equal(C.deveInvalidar(k('SELECT * FROM despesas_fixas'), 'embalagens'), false);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM produtos'), 'despesas_fixas'), false);
+  assert.equal(C.deveInvalidar(k('SELECT * FROM materias_primas'), 'produtos'), false);
+  assert.deepEqual(C.tabelasAfetadas('despesas_fixas'), ['despesas_fixas']);
+});
+
 test('supabaseDb usa o TTL e a regra de invalidação do módulo puro (e mantém o alerta de lentidão)', () => {
   const src = fonte('src/database/supabaseDb.js');
   assert.match(src, /from '\.\/cacheLeitura'/);
