@@ -16,6 +16,7 @@ import { parseRateLimitSeconds } from '../utils/parseRateLimit';
 import { MIN_PASSWORD_LENGTH, validatePassword, passwordCriteria } from '../utils/passwordPolicy';
 import { askConsent } from '../utils/marketing';
 import { ehContaGoogle } from '../utils/emailGoogle';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // Política de senha: `utils/passwordPolicy.js` (compartilhada com
 // ResetPasswordScreen e ContaSegurancaScreen). 8+ caracteres, 1 letra, 1 número.
@@ -424,7 +425,7 @@ export default function RegisterScreen({ navigation }) {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Termos de uso</Text>
-              <TouchableOpacity onPress={() => setShowTerms(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={() => setShowTerms(false)}>
                 <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -460,7 +461,7 @@ export default function RegisterScreen({ navigation }) {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Política de privacidade</Text>
-              <TouchableOpacity onPress={() => setShowPrivacy(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={() => setShowPrivacy(false)}>
                 <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>

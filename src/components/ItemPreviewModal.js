@@ -3,6 +3,7 @@ import { View, Text, Modal, TouchableOpacity, StyleSheet, ScrollView } from 'rea
 import Icon from './Icon';
 import PreciDica from './preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * ItemPreviewModal — modal compacto de "espiada" (preview) de UM item.
@@ -60,8 +61,9 @@ export default function ItemPreviewModal({
             {onToggleFavorite ? (
               <TouchableOpacity
                 onPress={onToggleFavorite}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={{ marginRight: 4 }}
+                // UX 1.0.1 (Fitts): 40 + 4 de folga = 48, lado a lado com o ✕ sem sobrepor.
+                hitSlop={hitSlopPara(40)}
+                style={styles.iconeBtn}
                 accessibilityLabel={isFav ? 'Desfavoritar' : 'Favoritar'}
               >
                 <Icon
@@ -72,7 +74,7 @@ export default function ItemPreviewModal({
                 />
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity hitSlop={hitSlopPara(40)} onPress={onClose} style={styles.iconeBtn} accessibilityRole="button" accessibilityLabel="Fechar">
               <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -130,6 +132,7 @@ export default function ItemPreviewModal({
 }
 
 const styles = StyleSheet.create({
+  iconeBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

@@ -6,6 +6,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { recuoFlutuante } from '../utils/recuoFlutuante';
 import { dividirAcoesBulk } from '../utils/bulkBarLayout';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * BulkActionBar — barra flutuante de ações em massa (audit P1-21).
@@ -86,7 +87,7 @@ export default function BulkActionBar({
   ) : null;
   const topo = (
     <>
-      <TouchableOpacity onPress={onCancel} style={styles.cancelBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Cancelar seleção">
+      <TouchableOpacity hitSlop={hitSlopPara(24)} onPress={onCancel} style={styles.cancelBtn} accessibilityRole="button" accessibilityLabel="Cancelar seleção">
         <Icon name="x" size={isCompact ? 16 : 18} color={colors.textPrimary} />
       </TouchableOpacity>
       <Text style={styles.countText} numberOfLines={1}>

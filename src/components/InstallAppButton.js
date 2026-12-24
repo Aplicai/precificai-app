@@ -23,6 +23,7 @@ import { URL_APP_GOOGLE_PLAY } from '../utils/lojaRegras';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { canInstall, isInstalled, promptInstall, subscribe, detectPlatform } from '../utils/pwaInstall';
+import { hitSlopPara } from '../utils/alvoToque';
 
 export default function InstallAppButton() {
   const [installed, setInstalled] = useState(false);
@@ -147,9 +148,8 @@ export default function InstallAppButton() {
               <Text style={styles.modalTitle}>
                 {installed ? 'Como desinstalar' : 'Como instalar o Precificaí'}
               </Text>
-              <TouchableOpacity
+              <TouchableOpacity hitSlop={hitSlopPara(18)}
                 onPress={() => setShowHowTo(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
               >

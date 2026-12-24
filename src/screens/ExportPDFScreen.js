@@ -22,6 +22,7 @@ import { openPrintableHTML } from '../utils/openPrintableHTML';
 import usePlan from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import { corDaCategoria } from '../utils/corCategoria';
+import { hitSlopPara } from '../utils/alvoToque';
 
 
 function normalizeStr(str) {
@@ -632,7 +633,7 @@ export default function ExportPDFScreen({ navigation }) {
           onChangeText={setBusca}
         />
         {busca.length > 0 && (
-          <TouchableOpacity onPress={() => setBusca('')}>
+          <TouchableOpacity hitSlop={hitSlopPara(16)} onPress={() => setBusca('')}>
             <Icon name="x" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         )}

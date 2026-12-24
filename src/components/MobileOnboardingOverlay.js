@@ -11,6 +11,7 @@ import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // Sessão 29 — Onboarding leve para mobile.
 //
@@ -156,10 +157,9 @@ export default function MobileOnboardingOverlay({ navigation }) {
           <Text style={styles.bannerCtaText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Ver</Text>
           <Icon name="arrow-right" size={14} color="#fff" style={{ marginLeft: 4 }} />
         </TouchableOpacity>
-        <TouchableOpacity
+        <TouchableOpacity hitSlop={hitSlopPara(28)}
           onPress={() => close(false)}
           style={styles.bannerCloseBtn}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Fechar onboarding"
         >

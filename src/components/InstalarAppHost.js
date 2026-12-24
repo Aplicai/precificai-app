@@ -34,6 +34,7 @@ import { canInstall, isInstalled, promptInstall, subscribe } from '../utils/pwaI
 import { trackEvent } from '../utils/marketing';
 import { useAuth } from '../contexts/AuthContext';
 import { avisoInstalarPermitido, avisoInstalarLiberado, assinarAvisoInstalar, avisoTopoOculto, assinarAvisoTopo } from '../utils/avisoInstalar';
+import { hitSlopPara } from '../utils/alvoToque';
 
 const CHAVE_SESSAO_FECHOU = 'pcf_instalar_fechado';
 const CHAVE_SESSAO_PEDIU = 'pcf_instalar_pedido';
@@ -160,7 +161,7 @@ export default function InstalarAppHost() {
           <Text style={styles.botaoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Instalar</Text>
         </TouchableOpacity>
       ) : null}
-      <TouchableOpacity onPress={fechar} style={styles.fechar} accessibilityRole="button" accessibilityLabel="Fechar aviso" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+      <TouchableOpacity hitSlop={hitSlopPara(20)} onPress={fechar} style={styles.fechar} accessibilityRole="button" accessibilityLabel="Fechar aviso">
         <Icon name="x" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>

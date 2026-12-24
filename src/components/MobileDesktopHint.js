@@ -22,6 +22,7 @@ import Icon from './Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 
 const STORAGE_KEY = 'mobile_desktop_hint_counter';
 const SHOW_EVERY = 5; // 1 a cada 5 sessões
@@ -64,11 +65,10 @@ export default function MobileDesktopHint() {
       <Text style={styles.text}>
         Para uma experiência mais completa, use o Precificaí no computador.
       </Text>
-      <TouchableOpacity
+      <TouchableOpacity hitSlop={hitSlopPara(24)}
         onPress={() => setDismissed(true)}
         accessibilityRole="button"
         accessibilityLabel="Dispensar aviso"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={styles.closeBtn}
       >
         <Icon name="x" size={16} color={colors.textSecondary} />

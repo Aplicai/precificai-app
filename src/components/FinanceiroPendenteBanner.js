@@ -8,6 +8,7 @@ import { colors, spacing, fonts, borderRadius } from '../utils/theme';
 import { getFinanceiroStatusRecente, textoPendenciaFinanceiro, assinarStatusFinanceiro } from '../utils/financeiroStatus';
 import { getDatabase } from '../database/database';
 import { countOrThrow } from '../database/dbResult';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // Dispensa por 24 h (mesmo padrão do PrecosZeradosBanner). A faixa aparece em
 // várias pilhas ao mesmo tempo (uma por aba): o valor em memória faz as outras
@@ -128,7 +129,7 @@ export default function FinanceiroPendenteBanner({ ocultarNaTela = null }) {
         </View>
         <Icon name="chevron-right" size={18} color={colors.primary} />
       </TouchableOpacity>
-      <TouchableOpacity
+      <TouchableOpacity hitSlop={hitSlopPara(44)}
         onPress={dispensar}
         style={styles.dismissBtn}
         accessibilityRole="button"

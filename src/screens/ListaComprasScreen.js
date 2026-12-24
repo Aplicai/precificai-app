@@ -24,6 +24,7 @@ import { TelaComTeclado, TOQUES_COM_TECLADO } from '../components/TecladoNoModal
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import { corDaCategoria } from '../utils/corCategoria';
+import { hitSlopPara } from '../utils/alvoToque';
 
 
 // Tour 11 (H20b): valor em reais arredondado ao centavo (sem 1,005 → 1,00).
@@ -579,7 +580,7 @@ export default function ListaComprasScreen({ navigation }) {
                 onChangeText={setBusca}
               />
               {busca.length > 0 && (
-                <TouchableOpacity onPress={() => setBusca('')}>
+                <TouchableOpacity hitSlop={hitSlopPara(14)} onPress={() => setBusca('')}>
                   <Icon name="x" size={14} color={colors.textSecondary} />
                 </TouchableOpacity>
               )}

@@ -45,6 +45,7 @@ import { contarDependencias, formatarMensagemDeps } from '../services/dependenci
 import TecladoNoModal from '../components/TecladoNoModal';
 import { refTituloWeb } from '../utils/tituloWeb';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { hitSlopPara } from '../utils/alvoToque';
 
 
 
@@ -918,7 +919,7 @@ export default function PreparosScreen({ navigation }) {
       <View style={styles.painelLinha}>{menuOrdenar}</View>
       {filtrosCategoria}
       {filtroCategoria !== null ? (
-        <TouchableOpacity
+        <TouchableOpacity hitSlop={hitSlopPara(48, 36)}
           style={styles.painelLink}
           onPress={() => removerCategoria(filtroCategoria)}
           accessibilityRole="button"
@@ -940,7 +941,7 @@ export default function PreparosScreen({ navigation }) {
   const catFiltrada = filtroCategoria !== null ? categorias.find((c) => c.id === filtroCategoria) : null;
   const linhaFiltroAtivo = !filtrosAbertos && filtroCategoria !== null ? (
     <View style={styles.filtroAtivoLinha}>
-      <TouchableOpacity
+      <TouchableOpacity hitSlop={hitSlopPara(48, 32)}
         style={styles.filtroAtivoChip}
         onPress={() => setFiltroCategoria(null)}
         accessibilityRole="button"

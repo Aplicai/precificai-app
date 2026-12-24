@@ -31,6 +31,7 @@ import {
   canInstall, isInstalled, promptInstall, subscribe,
   isDismissed, dismissFor, detectPlatform, DEFAULT_DISMISS_DAYS,
 } from '../utils/pwaInstall';
+import { hitSlopPara } from '../utils/alvoToque';
 
 const FIRST_SEEN_KEY = 'home_install_banner_first_seen_at';
 // Janela em que ainda mostramos o eyebrow "Bem-vindo" para usuários novos.
@@ -179,9 +180,8 @@ export default function HomeInstallBanner() {
               <Text style={styles.modalTitle}>
                 {platform === 'ios' ? 'Instalar no iPhone' : 'Como instalar o Precificaí'}
               </Text>
-              <TouchableOpacity
+              <TouchableOpacity hitSlop={hitSlopPara(18)}
                 onPress={() => setShowHowTo(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel="Fechar"
               >

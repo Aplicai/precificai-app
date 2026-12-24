@@ -59,6 +59,7 @@ import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import useSegmentoDaConta from '../hooks/useSegmentoDaConta';
 import { exemploDoCadastro } from '../utils/exemplosCadastro';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -1670,9 +1671,8 @@ export default function DeliveryCombosScreen() {
                           placeholder="1"
                           placeholderTextColor={colors.placeholder}
                         />
-                        <TouchableOpacity
+                        <TouchableOpacity hitSlop={hitSlopPara(24)}
                           onPress={() => atualizarEmbsDelivery(lista => lista.filter(e => e.id !== l.id))}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           accessibilityRole="button"
                           accessibilityLabel={`Remover ${l.nome} do delivery`}
                           style={{ padding: 4 }}

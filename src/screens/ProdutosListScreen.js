@@ -63,6 +63,10 @@ import { toFracoAgora, toFracoJaMostrado, marcarToFracoMostrado, produtoNoPrejui
 import { estaSomenteLeitura } from '../utils/somenteLeitura';
 import { CHAVE_CACHE_PRODUTOS, TEXTO_PRODUTOS_OFFLINE, podeGuardarCacheProdutos, serializarCacheProdutos, lerCacheProdutos, secoesDoCacheProdutos } from '../utils/cacheProdutos';
 import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
+import useReduzirMovimento from '../hooks/useReduzirMovimento';
+import { alternarExpandido, linhasDoProdutoExpandido } from '../utils/produtoExpandido';
+import { animarProximoLayout } from '../utils/animarLayout';
+import { hitSlopPara, CHIP_TOCAVEL_MINIMO } from '../utils/alvoToque';
 
 const YELLOW = '#E6A800';
 
@@ -126,6 +130,10 @@ const PRODUTO_SORT_FNS = {
 function getProdutoSortFn(sortBy) {
   return PRODUTO_SORT_FNS[sortBy] || PRODUTO_SORT_FNS.nome_asc;
 }
+
+// Duplicar/Excluir da grade: cresce até 48 na vertical e 4 de cada lado
+// (os dois ficam a 8 um do outro, sem sobrepor a área de clique).
+const HIT_ACAO_GRADE = { ...hitSlopPara(48, 32), left: 4, right: 4 };
 
 /**
  * Tour v5 (207): a fala da Precí na espiada do produto, conforme o lucro dele.
@@ -197,6 +205,10 @@ export default function ProdutosListScreen({ navigation, route }) {
   const [showMoveModal, setShowMoveModal] = useState(false);
   const [showPriceModal, setShowPriceModal] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
+  // UX 1.0.1 ("expandir no lugar"): no celular, tocar num produto abre os
+  // números dele no próprio cartão (um por vez); "Abrir ficha" leva à ficha.
+  const [expandidoId, setExpandidoId] = useState(null);
+  const reduzirMovimento = useReduzirMovimento();
   const [infoToast, setInfoToast] = useState(null);
   // Sessão 28.9 — modal popup pra Novo / Editar Produto (substitui navegação à tela cheia)
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -656,14 +668,24 @@ export default function ProdutosListScreen({ navigation, route }) {
     });
   }
 
+  // Celular: abre a ficha simplificada (mesma tela da Home). A janela de
+  // edição rápida fica no computador, onde há espaço (revisão 16/12/2026).
+  function abrirFicha(id) {
+    if (!isDesktop) navigation.navigate('ProdutoForm', { id });
+    else abrirEdicao(id);
+  }
+  // Grade do computador: o toque segue abrindo a edição rápida.
   function handleRowPress(item) {
     if (bulk.active) bulk.toggle(item.id);
-    // Celular: abre a ficha simplificada (mesma tela da Home). A janela de
-    // edição rápida fica no computador, onde há espaço (revisão 16/12/2026).
-    else if (!isDesktop) navigation.navigate('ProdutoForm', { id: item.id });
-    else abrirEdicao(item.id);
+    else abrirFicha(item.id);
   }
-  function handleRowLongPress(item) { bulk.enter(item.id); }
+  // Lista do celular: o toque abre/fecha o cartão no lugar.
+  function handleRowPressLista(item) {
+    if (bulk.active) { bulk.toggle(item.id); return; }
+    animarProximoLayout(reduzirMovimento);
+    setExpandidoId((atual) => alternarExpandido(atual, item.id));
+  }
+  function handleRowLongPress(item) { setExpandidoId(null); bulk.enter(item.id); }
 
   async function moverEmMassa(catId) {
     const ids = Array.from(bulk.selectedIds);
@@ -798,7 +820,9 @@ export default function ProdutosListScreen({ navigation, route }) {
     const novo = Number(item.favorito) === 1 ? 0 : 1;
     const db = await getDatabase();
     await db.runAsync('UPDATE produtos SET favorito = ? WHERE id = ?', [novo, item.id]);
-    setPreviewItem({ ...item, favorito: novo });
+    // Só atualiza a espiada se ela estiver aberta neste produto (o cartão
+    // expandido da lista também favorita e não deve abrir a janela).
+    setPreviewItem((prev) => (prev && prev.id === item.id ? { ...item, favorito: novo } : prev));
     loadData();
   }
 
@@ -977,11 +1001,11 @@ export default function ProdutosListScreen({ navigation, route }) {
                       )}
                     </View>
                     {!bulk.active && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 6, gap: 2 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 6, gap: 8 }}>
                         <TouchableOpacity
                           onPress={(e) => { e.stopPropagation && e.stopPropagation(); duplicarProduto(item); }}
-                          style={{ padding: 4 }}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          style={styles.gridAcaoBtn}
+                          hitSlop={HIT_ACAO_GRADE}
                           accessibilityRole="button"
                           accessibilityLabel="Duplicar produto"
                           {...(isWeb ? { title: 'Duplicar produto' } : {})}
@@ -990,8 +1014,8 @@ export default function ProdutosListScreen({ navigation, route }) {
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={(e) => { e.stopPropagation && e.stopPropagation(); solicitarExclusao(item.id, item.nome); }}
-                          style={{ padding: 4 }}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          style={styles.gridAcaoBtn}
+                          hitSlop={HIT_ACAO_GRADE}
                           accessibilityRole="button"
                           accessibilityLabel="Excluir produto"
                           {...(isWeb ? { title: 'Excluir produto' } : {})}
@@ -1137,6 +1161,7 @@ export default function ProdutosListScreen({ navigation, route }) {
             key={String(item.id)}
             style={[styles.filtroChip, isActive && { backgroundColor: chipColor, borderColor: chipColor }]}
             onPress={() => setFiltroCategoria(item.id === filtroCategoria ? null : item.id)}
+            hitSlop={hitSlopPara(48, CHIP_TOCAVEL_MINIMO)}
             onLongPress={() => { if (item.id !== null) { setFiltroSheetVisible(false); removerCategoria(item.id); } }}
           >
             {item.id === null ? (
@@ -1150,7 +1175,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           </TouchableOpacity>
         );
       })}
-      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) { setFiltroSheetVisible(false); setModalVisible(true); } }} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }} accessibilityRole="button" accessibilityLabel="Nova categoria">
+      <TouchableOpacity style={styles.addCatBtn} onPress={() => { if (exigirEscrita()) { setFiltroSheetVisible(false); setModalVisible(true); } }} hitSlop={hitSlopPara(28)} accessibilityRole="button" accessibilityLabel="Nova categoria">
         <Icon name="plus" size={14} color={colors.primary} />
       </TouchableOpacity>
     </ScrollView>
@@ -1200,6 +1225,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         <TouchableOpacity
           key="todos"
           onPress={() => setFiltroLucro(null)}
+          hitSlop={hitSlopPara(48, CHIP_TOCAVEL_MINIMO)}
           accessibilityRole="button"
           accessibilityLabel="Mostrar todos os produtos"
           style={[
@@ -1220,6 +1246,7 @@ export default function ProdutosListScreen({ navigation, route }) {
             <TouchableOpacity
               key={it.key}
               onPress={() => setFiltroLucro(isActive ? null : it.key)}
+              hitSlop={hitSlopPara(48, CHIP_TOCAVEL_MINIMO)}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={`Filtrar por ${it.label}${isActive ? ' (ativo, toque para limpar)' : ''}`}
@@ -1278,7 +1305,7 @@ export default function ProdutosListScreen({ navigation, route }) {
     <TouchableOpacity
       style={[styles.filtrarBtn, filtrosAtivos.length > 0 && styles.filtrarBtnAtivo]}
       onPress={() => setFiltroSheetVisible(true)}
-      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+      hitSlop={hitSlopPara(40)}
       accessibilityRole="button"
       accessibilityLabel={filtrosAtivos.length > 0 ? `Filtrar (${filtrosAtivos.length} ${filtrosAtivos.length === 1 ? 'filtro ativo' : 'filtros ativos'})` : 'Filtrar por categoria ou lucro'}
     >
@@ -1330,6 +1357,7 @@ export default function ProdutosListScreen({ navigation, route }) {
           key={f.key}
           style={styles.filtroAtivoChip}
           onPress={f.onClear}
+          hitSlop={hitSlopPara(48, 32)}
           accessibilityRole="button"
           accessibilityLabel={`Tirar o filtro ${f.label}`}
         >
@@ -1497,21 +1525,24 @@ export default function ProdutosListScreen({ navigation, route }) {
                   ? `Prejuízo de ${formatCurrency(Math.abs(item.lucro))} ${porQue}`
                   : `Lucro ${formatCurrency(item.lucro)} ${porQue}`;
 
+            const expandido = !bulk.active && expandidoId === item.id;
             return (
+              <View>
               <TouchableOpacity
                 style={[
                   styles.row,
                   isFirst && styles.rowFirst,
-                  isLast && styles.rowLast,
-                  !isLast && styles.rowBorder,
+                  isLast && !expandido && styles.rowLast,
+                  !isLast && !expandido && styles.rowBorder,
                   selected && styles.rowSelected,
                   rowOverride,
                   { minHeight: rowMinHeight },
                 ]}
-                onPress={() => handleRowPress(item)}
+                onPress={() => handleRowPressLista(item)}
                 onLongPress={() => handleRowLongPress(item)}
                 activeOpacity={0.6}
-                accessibilityHint="Toque e segure para selecionar, duplicar ou excluir"
+                accessibilityState={bulk.active ? { selected } : { expanded: expandido }}
+                accessibilityHint={expandido ? 'Toque para fechar. Toque e segure para selecionar, duplicar ou excluir' : 'Toque para ver custo e lucro. Toque e segure para selecionar, duplicar ou excluir'}
               >
                 {bulk.active && (
                   <View style={[styles.checkbox, selected && styles.checkboxChecked, { marginRight: spacing.sm }]}>
@@ -1550,6 +1581,40 @@ export default function ProdutosListScreen({ navigation, route }) {
                   <Text style={styles.itemPreco}>{formatCurrency(item.precoVenda)}</Text>
                 ) : null}
               </TouchableOpacity>
+              {expandido ? (
+                <View style={[styles.expandido, isLast && styles.rowLast, !isLast && styles.rowBorder]}>
+                  <View style={styles.expandidoGrade}>
+                    {linhasDoProdutoExpandido(item).map((l) => (
+                      <View key={l.label} style={styles.expandidoCelula}>
+                        <Text style={styles.expandidoRotulo} numberOfLines={1}>{l.label}</Text>
+                        <Text style={[styles.expandidoValor, l.negativo && { color: colors.error }]} numberOfLines={1}>{l.valor}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  <View style={styles.expandidoAcoes}>
+                    <TouchableOpacity
+                      style={styles.expandidoFavorito}
+                      onPress={() => toggleFavoritoSingular(item)}
+                      activeOpacity={0.6}
+                      accessibilityRole="button"
+                      accessibilityLabel={Number(item.favorito) === 1 ? `Tirar ${item.nome} dos favoritos` : `Favoritar ${item.nome}`}
+                    >
+                      <Icon name="star" size={20} color={Number(item.favorito) === 1 ? (colors.yellow || '#FFC83A') : colors.disabled} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.expandidoAbrir}
+                      onPress={() => { setExpandidoId(null); abrirFicha(item.id); }}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Abrir a ficha de ${item.nome}`}
+                    >
+                      <Text style={styles.expandidoAbrirTexto}>Abrir ficha</Text>
+                      <Icon name="chevron-right" size={16} color="#fff" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
+              </View>
             );
           }}
           ListFooterComponent={
@@ -1578,7 +1643,12 @@ export default function ProdutosListScreen({ navigation, route }) {
           ...(bulk.count === 1 ? [{ icon: 'eye', label: 'Visualizar', onPress: () => {
             const onlyId = Array.from(bulk.selectedIds)[0];
             const item = visibleItems.find((i) => i.id === onlyId);
-            if (item) setPreviewItem(item);
+            if (!item) return;
+            if (isGrid) { setPreviewItem(item); return; }
+            // Celular: mostra no próprio cartão (expandir no lugar).
+            bulk.clear();
+            animarProximoLayout(reduzirMovimento);
+            setExpandidoId(item.id);
           } }] : []),
           { icon: 'folder', label: 'Mover', onPress: () => { if (exigirEscrita()) setShowMoveModal(true); } },
           { icon: 'copy', label: 'Duplicar', onPress: duplicarEmMassa },
@@ -1898,7 +1968,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.inputBg,
     paddingHorizontal: spacing.sm + 2, paddingVertical: 5,
-    borderRadius: 16, borderWidth: 1, borderColor: colors.border, marginRight: 2,
+    // UX 1.0.1 (Fitts): chip tocável com 40 de altura + hitSlop até 48.
+    minHeight: CHIP_TOCAVEL_MINIMO,
+    borderRadius: 20, borderWidth: 1, borderColor: colors.border, marginRight: 2,
   },
   chipDot: {
     width: 6, height: 6, borderRadius: 3, marginRight: 4,
@@ -1977,7 +2049,8 @@ const styles = StyleSheet.create({
   lucroChip: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 10, paddingVertical: 5,
-    borderRadius: 14, borderWidth: 1, borderColor: 'transparent',
+    minHeight: CHIP_TOCAVEL_MINIMO,
+    borderRadius: 20, borderWidth: 1, borderColor: 'transparent',
     backgroundColor: colors.surface || '#f5f5f5',
   },
   lucroChipText: {
@@ -2034,6 +2107,32 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginRight: 2,
   },
   calcularTexto: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+
+  // Duplicar/Excluir do cartão da grade (computador): 32 de alvo + folga
+  // vertical; o espaço de 8 entre os dois evita que um roube o clique do outro.
+  gridAcaoBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+
+  // UX 1.0.1: cartão do produto aberto no lugar (custo, preço, lucro + ficha).
+  expandido: {
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md, paddingBottom: spacing.md, paddingTop: 2,
+  },
+  expandidoGrade: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
+  expandidoCelula: { width: '50%', paddingRight: spacing.sm },
+  expandidoRotulo: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  expandidoValor: { fontSize: fonts.small, fontFamily: fontFamily.semiBold, fontWeight: '600', color: colors.text, marginTop: 1 },
+  expandidoAcoes: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
+  expandidoFavorito: {
+    width: 48, height: 48, borderRadius: 24,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.surfaceTint,
+  },
+  expandidoAbrir: {
+    flex: 1, minHeight: 48, borderRadius: 999,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: colors.primary,
+  },
+  expandidoAbrirTexto: { color: '#fff', fontSize: 15, fontFamily: fontFamily.semiBold, fontWeight: '600' },
 
   // Duplicar
   copyBtn: {

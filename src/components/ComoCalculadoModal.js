@@ -16,6 +16,7 @@ import { View, Text, ScrollView, Modal, TouchableOpacity, StyleSheet, Platform }
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import PreciDica from './preci/PreciDica';
+import { hitSlopPara } from '../utils/alvoToque';
 
 const fmt = (n) => {
   const x = Number(n);
@@ -51,7 +52,7 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
               {/* Tour v6 (209): cada parte aqui é do preço sugerido, não do preço de hoje. */}
               {resultado.preco > 0 ? <Text style={styles.subtitle}>{`Partes do preço sugerido de R$ ${fmt(resultado.preco)}`}</Text> : null}
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Fechar">
+            <TouchableOpacity hitSlop={hitSlopPara(34)} onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Fechar">
               <Icon name="x" size={22} color={colors.text} />
             </TouchableOpacity>
           </View>

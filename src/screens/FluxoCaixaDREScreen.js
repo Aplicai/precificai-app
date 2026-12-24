@@ -39,6 +39,7 @@ import { showToast } from '../utils/toastBus';
 import { isDbErrorResult } from '../database/supabaseDb';
 import useFeatureFlags from '../hooks/useFeatureFlags';
 import TecladoNoModal, { TOQUES_COM_TECLADO, TelaComTeclado } from '../components/TecladoNoModal';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // ---------- helpers ----------
 
@@ -667,7 +668,7 @@ export default function FluxoCaixaDREScreen() {
               <Text style={styles.modalTitle}>
                 {editing ? 'Editar movimento' : 'Novo movimento'}
               </Text>
-              <TouchableOpacity onPress={() => setModalOpen(false)} accessibilityLabel="Fechar">
+              <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={() => setModalOpen(false)} accessibilityLabel="Fechar">
                 <Icon name="x" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -909,9 +910,8 @@ function FluxoTab({ loading, movimentos, resumo, onAdd, onEdit, onDelete, isDesk
                 ]}>
                   {isEntrada ? '+ ' : '- '}{formatCurrency(safeNum(m.valor))}
                 </Text>
-                <TouchableOpacity
+                <TouchableOpacity hitSlop={hitSlopPara(28)}
                   onPress={(e) => { e?.stopPropagation?.(); onDelete(m); }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   style={styles.movDelete}
                   accessibilityRole="button"
                   accessibilityLabel="Excluir movimento"

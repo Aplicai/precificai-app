@@ -39,6 +39,7 @@ import {
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, formatPercentBR, safeNum } from '../utils/calculations';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * Calcula o preço delivery mínimo viável (lucro >= 0):
@@ -124,9 +125,8 @@ export default function InviabilidadeModal({ visible, onClose, info }) {
               <Icon name="alert-octagon" size={20} color={colors.error} />
               <Text style={styles.title}>{tituloDiagnostico}</Text>
             </View>
-            <TouchableOpacity
+            <TouchableOpacity hitSlop={hitSlopPara(22)}
               onPress={onClose}
-              hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Fechar diagnóstico"
             >

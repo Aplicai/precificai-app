@@ -34,6 +34,7 @@ import { falaSugestaoPreco } from './preci/formularios';
 import { formatPercentBR } from '../utils/calculations';
 import { mostrarBotaoPsicologico } from '../services/aiPricing';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 
 function formatBRL(v) {
   const n = Number(v) || 0;
@@ -68,7 +69,7 @@ export default function SuggestPriceModal({
               <Icon name="zap" size={20} color={colors.primary} />
               <Text style={styles.title}>Sugestão de preço</Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+            <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={onClose}>
               <Icon name="x" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>

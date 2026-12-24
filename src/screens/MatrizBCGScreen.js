@@ -30,6 +30,7 @@ import { isDbErrorResult } from '../database/supabaseDb';
 import { calcLucroVendaConfig } from '../utils/breakeven';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { corDaCategoria } from '../utils/corCategoria';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // Classification config (audit P1-07): nomes afetivos em vez de jargão BCG.
 // Chaves mantidas em português gastronômico para compatibilidade com dados
@@ -777,7 +778,7 @@ export default function MatrizBCGScreen({ navigation }) {
                 onChangeText={setSearchText}
               />
               {searchText.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchText('')} activeOpacity={0.7}>
+                <TouchableOpacity hitSlop={hitSlopPara(14)} onPress={() => setSearchText('')} activeOpacity={0.7}>
                   <Icon name="x" size={14} color={colors.textSecondary} />
                 </TouchableOpacity>
               )}

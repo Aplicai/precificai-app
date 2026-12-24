@@ -70,6 +70,7 @@ import useBulkSelection from '../hooks/useBulkSelection';
 import { t } from '../i18n/pt-BR';
 import TecladoNoModal from '../components/TecladoNoModal';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { hitSlopPara } from '../utils/alvoToque';
 
 
 
@@ -839,7 +840,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       <View style={styles.painelLinha}>{menuOrdenar}</View>
       {filtrosCategoria}
       {filtroCategoria !== null ? (
-        <TouchableOpacity
+        <TouchableOpacity hitSlop={hitSlopPara(48, 36)}
           style={styles.painelLink}
           onPress={() => removerCategoria(filtroCategoria)}
           accessibilityRole="button"
@@ -861,7 +862,7 @@ export default function MateriasPrimasScreen({ navigation }) {
   const linhaFiltroAtivo = !filtrosAbertos && chipsAtivos.length > 0 ? (
     <View style={styles.filtroAtivoLinha}>
       {chipsAtivos.map((f) => (
-        <TouchableOpacity
+        <TouchableOpacity hitSlop={hitSlopPara(48, 32)}
           key={f.key}
           style={styles.filtroAtivoChip}
           onPress={f.onClear}

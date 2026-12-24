@@ -19,6 +19,7 @@ import Loader from '../components/Loader';
 import MetaVsRealidadeChart from '../components/MetaVsRealidadeChart';
 import { resolverMargemMeta, classificarMargem, isMargemBaixa } from '../utils/margemMeta';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { hitSlopPara } from '../utils/alvoToque';
 
 const TABS = [
   { key: 'ese', label: 'Simulador de impacto', icon: 'trending-up' },
@@ -374,7 +375,7 @@ export default function SimuladorScreen({ navigation }) {
               <Text style={styles.selectedTagText}>
                 {insumos.find(i => i.id === insumoSelecionado)?.nome}
               </Text>
-              <TouchableOpacity onPress={() => setInsumoSelecionado(null)}>
+              <TouchableOpacity hitSlop={hitSlopPara(14)} onPress={() => setInsumoSelecionado(null)}>
                 <Icon name="x" size={14} color={colors.primary} />
               </TouchableOpacity>
             </View>

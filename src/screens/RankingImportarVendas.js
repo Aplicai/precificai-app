@@ -17,6 +17,7 @@ import { casarVendas, quantidadesParaPreencher, quantidadeBR } from '../utils/ve
 import PreciDica from '../components/preci/PreciDica';
 import { falaImportarRevisao, FALA_IMPORTAR_ESCOLHER, FALA_IMPORTAR_LENDO } from '../utils/rankingPreci';
 import { escolherArquivoVendas, tirarFotoVendas, lerVendas, mensagemErroVendas } from '../services/vendasImportarService';
+import { hitSlopPara } from '../utils/alvoToque';
 
 function fmtQtd(q) {
   const n = Number(q) || 0;
@@ -198,7 +199,7 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
                 <Text style={styles.titulo} numberOfLines={1}>Importar vendas do mês</Text>
                 {!!mesNome && <Text style={styles.subtitulo} numberOfLines={1}>{mesNome}</Text>}
               </View>
-              <TouchableOpacity onPress={fechar} style={styles.fecharBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Fechar">
+              <TouchableOpacity hitSlop={hitSlopPara(30)} onPress={fechar} style={styles.fecharBtn} accessibilityRole="button" accessibilityLabel="Fechar">
                 <Icon name="x" size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>

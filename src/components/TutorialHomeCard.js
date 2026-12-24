@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { abrirTutorial } from '../utils/tutorialBus';
 import { TUTORIAL_DURACAO } from '../config/tutorial';
+import { hitSlopPara } from '../utils/alvoToque';
 
 const PREF_FECHADO = 'tutorial01_home_card_fechado';
 
@@ -55,9 +56,8 @@ export default function TutorialHomeCard() {
           <Text style={styles.cta}>Assistir agora</Text>
         </View>
       </TouchableOpacity>
-      <TouchableOpacity
+      <TouchableOpacity hitSlop={hitSlopPara(24)}
         onPress={fechar}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="button"
         accessibilityLabel="Fechar aviso do vídeo"
         style={styles.close}

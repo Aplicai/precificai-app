@@ -10,6 +10,7 @@ import PreciDica from './preci/PreciDica';
 import { RodapeSeguro } from './TecladoNoModal';
 import { colors, fontFamily, compact, spacing } from '../utils/theme';
 import { falaAcaoRanking, fatosRanking } from '../utils/rankingPreci';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * @param {object} props
@@ -38,7 +39,7 @@ export default function RankingAcaoSheet({ item, cfg, medianaMargem, mesCurto, o
                     <Text style={[s.badgeTexto, { color: cfg.color }]} numberOfLines={1}>{cfg.label}</Text>
                   </View>
                 </View>
-                <TouchableOpacity onPress={onClose} style={s.fechar} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Fechar">
+                <TouchableOpacity hitSlop={hitSlopPara(30)} onPress={onClose} style={s.fechar} accessibilityRole="button" accessibilityLabel="Fechar">
                   <Icon name="x" size={16} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>

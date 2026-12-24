@@ -6,6 +6,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { COMPORTAMENTO_TECLADO } from './TecladoNoModal';
 import { useTopoSeguro } from './TelaSemCabecalho';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * Wraps a form screen to render as a modal popup on desktop web
@@ -73,7 +74,7 @@ export default function ModalFormWrapper({ children, title, onClose }) {
       <View style={[styles.card, { zIndex: 2 }]}>
         <View style={styles.desktopHeader}>
           <Text style={styles.desktopTitle} numberOfLines={1}>{title}</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Fechar">
+          <TouchableOpacity hitSlop={hitSlopPara(36)} onPress={onClose} style={styles.closeBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Fechar">
             <Icon name="x" size={20} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>

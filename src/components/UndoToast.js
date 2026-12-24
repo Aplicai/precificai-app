@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Platform } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * UndoToast — toast flutuante de "ação desfazível" (audit P1-11).
@@ -99,7 +100,7 @@ export default function UndoToast({
           <Text style={styles.undoText}>{actionLabel}</Text>
         </TouchableOpacity>
         {onDismiss && (
-          <TouchableOpacity onPress={onDismiss} style={styles.closeBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+          <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={onDismiss} style={styles.closeBtn}>
             <Icon name="x" size={14} color="rgba(255,255,255,0.7)" />
           </TouchableOpacity>
         )}

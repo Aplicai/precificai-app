@@ -26,6 +26,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import { custosDosCombos, combosComoLinhasRelatorio } from '../utils/combosCusto';
 import { openPrintableHTML } from '../utils/openPrintableHTML';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { hitSlopPara } from '../utils/alvoToque';
 
 
 // Meta (fração) → "15%" / "17,5%" pro texto compartilhado.
@@ -794,7 +795,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           onPress={categoriaAtivaNome ? undefined : () => navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openNovoProduto: true } })}
         />
         {categoriaAtivaNome && (
-          <TouchableOpacity
+          <TouchableOpacity hitSlop={hitSlopPara(48, 34)}
             style={styles.clearFilterBtnStandalone}
             activeOpacity={0.7}
             onPress={() => setFiltroCategoria('todas')}
@@ -883,7 +884,7 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
           <Text style={styles.filtroAtivoText} numberOfLines={1}>
             Filtrando: <Text style={styles.filtroAtivoNome}>{categoriaAtivaNome}</Text>
           </Text>
-          <TouchableOpacity
+          <TouchableOpacity hitSlop={hitSlopPara(48, 24)}
             onPress={() => setFiltroCategoria('todas')}
             style={styles.filtroLimparBtn}
             activeOpacity={0.7}

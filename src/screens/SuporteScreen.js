@@ -16,6 +16,7 @@ import BackToSettings from '../components/BackToSettings';
 import PreciDica from '../components/preci/PreciDica';
 import useDicaDaVez from '../hooks/useDicaDaVez';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
+import { hitSlopPara } from '../utils/alvoToque';
 
 // Auditoria 09/09 — "Voltar para Configurações" só faz sentido quando o
 // usuário realmente veio de Configurações (senão é um link "voltar" pra
@@ -432,7 +433,7 @@ export default function SuporteScreen({ navigation, route }) {
           accessibilityLabel="Buscar nas perguntas frequentes"
         />
         {searchText.length > 0 && (
-          <TouchableOpacity
+          <TouchableOpacity hitSlop={hitSlopPara(16)}
             onPress={() => setSearchText('')}
             activeOpacity={0.7}
             accessibilityRole="button"

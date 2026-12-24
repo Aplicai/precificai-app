@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
+import { alvoDoChip } from '../utils/alvoToque';
 
 /**
  * Chip — pílula compacta com truncamento semântico e tooltip nativo no web.
@@ -13,6 +14,8 @@ import useListDensity from '../hooks/useListDensity';
  *    ao passar o mouse — sem custo de bibliotecas extras.
  *
  * Variantes: default | success | warning | danger | info | neutral.
+ * Tocável (UX 1.0.1, Fitts): com `onPress`, vira botão com altura mínima 40 e
+ * hitSlop até 48; sem `onPress`, continua só de leitura na altura da densidade.
  * Tamanho: 'sm' (default) | 'md'.
  *
  * Uso:
@@ -38,11 +41,14 @@ export default function Chip({
   style,
   textStyle,
   icon,         // node opcional renderizado antes do texto
+  onPress,      // opcional: torna o chip tocável (alvo de 48)
+  accessibilityLabel,
 }) {
   const palette = color
     ? { bg: color + '15', fg: color }
     : (VARIANT_COLORS[variant] || VARIANT_COLORS.default);
   const { chipHeight } = useListDensity();
+  const alvo = alvoDoChip(chipHeight, !!onPress);
 
   const fullLabel = String(label ?? '');
   const tooltipText = tooltip || fullLabel;
@@ -50,16 +56,22 @@ export default function Chip({
   // No web, `title` produz tooltip nativo. RN ignora props desconhecidas.
   const webProps = Platform.OS === 'web' ? { title: tooltipText } : {};
 
+  const Caixa = onPress ? TouchableOpacity : View;
+  const tocavelProps = onPress
+    ? { onPress, hitSlop: alvo.hitSlop, activeOpacity: 0.7, accessibilityRole: 'button', accessibilityLabel: accessibilityLabel || tooltipText }
+    : {};
+
   return (
-    <View
+    <Caixa
       style={[
         styles.chip,
         size === 'md' && styles.chipMd,
-        { backgroundColor: palette.bg, minHeight: chipHeight },
+        { backgroundColor: palette.bg, minHeight: alvo.minHeight },
         maxWidth ? { maxWidth } : null,
         style,
       ]}
       {...webProps}
+      {...tocavelProps}
     >
       {icon ? <View style={styles.icon}>{icon}</View> : null}
       <Text
@@ -69,7 +81,7 @@ export default function Chip({
       >
         {fullLabel}
       </Text>
-    </View>
+    </Caixa>
   );
 }
 

@@ -3,6 +3,7 @@ import { View, TextInput, StyleSheet, TouchableOpacity, Platform, Text, Accessib
 import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius, fontFamily, radius, layout } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
+import { hitSlopPara } from '../utils/alvoToque';
 
 /**
  * SearchBar — caixa de busca padronizada (audit P1-19).
@@ -108,7 +109,7 @@ export default function SearchBar({
         onFocus={handleFocus}
       />
       {local ? (
-        <TouchableOpacity onPress={handleClear} style={styles.clearBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={handleClear} style={styles.clearBtn}>
           <Icon name="x" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
       ) : isWeb && enableShortcut ? (

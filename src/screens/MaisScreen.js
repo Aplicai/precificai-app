@@ -13,6 +13,9 @@ import { assinarStatusFinanceiro, financeiroPendenteAgora } from '../utils/finan
 import { NOTIFICACOES_PUSH_PRONTAS } from './NotificacoesScreen';
 import PreciDica from '../components/preci/PreciDica';
 import useDicaDaVez from '../hooks/useDicaDaVez';
+import useReduzirMovimento from '../hooks/useReduzirMovimento';
+import { separarMenuMais } from '../utils/menuMais';
+import { animarProximoLayout } from '../utils/animarLayout';
 
 /**
  * Menu "Mais" no padrão "Ajustes do iPhone" / "menu de ajustes" do Nubank
@@ -20,6 +23,10 @@ import useDicaDaVez from '../hooks/useDicaDaVez';
  * separadas por divisória fina. `hint` só quando o nome sozinho não explica,
  * em uma linha curta. Itens mais usados primeiro (Embalagens fica em 1º por
  * decisão do dono). Rotas/params (`tab`, `screen`) seguem os mesmos.
+ *
+ * UX 1.0.1 (Lei de Hick): só os 6 mais usados ficam à vista (ver
+ * `src/utils/menuMais.js`); os demais seguem nos grupos abaixo, dentro de
+ * "Mais opções" (recolhido; a escolha de abrir fica lembrada).
  *
  * Grupos (3):
  *  1. Dia a dia: Embalagens, Financeiro, Atualizar preços, Tabela de preços,
@@ -229,70 +236,113 @@ export default function MaisScreen({ navigation }) {
       return { ...g, items };
     })
     .filter((g) => g.items.length > 0);
+  const { principais, outros } = separarMenuMais(visibleGroups);
+  const reduzirMovimento = useReduzirMovimento();
+  const [maisOpcoesAbertas, setMaisOpcoesAbertas] = usePersistedState('mais_opcoes_abertas', false);
+  const alternarMaisOpcoes = () => {
+    animarProximoLayout(reduzirMovimento);
+    setMaisOpcoesAbertas(!maisOpcoesAbertas);
+  };
+
+  const abrirItem = (item) => {
+    // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
+    if (item.telaNoCelular && !isDesktop) {
+      navigation.navigate(item.telaNoCelular);
+    } else if (item.tab) {
+      navigation.navigate(item.tab, { screen: item.screen });
+    } else {
+      navigation.navigate(item.screen);
+    }
+  };
+
+  const renderItem = (item, idx, corDoGrupo) => {
+    // Sprint 4 S9 — 1 cor por grupo (o item principal leva a do grupo de origem).
+    const c = item.groupColor || corDoGrupo || colors.primary;
+    // Planos: feature paga fora do plano → tag "PRO" no item, mas a
+    // navegação segue livre (a tela trava só a ação final).
+    const isPro = !!item.feature && !hasFeature(item.feature);
+    const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;
+    const a11y = [item.title, item.hint, isPro ? `Recurso ${proLabel}` : null].filter(Boolean).join('. ');
+    return (
+      <TouchableOpacity
+        key={item.key}
+        style={[styles.row, { paddingVertical: 8 }, idx > 0 && styles.rowDivider]}
+        activeOpacity={0.6}
+        onPress={() => abrirItem(item)}
+        accessibilityRole="button"
+        accessibilityLabel={a11y}
+      >
+        <Icon name={item.icon} size={20} color={c} style={styles.rowIcon} />
+        <View style={styles.rowBody}>
+          <View style={styles.rowTitleLine}>
+            <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
+            {item.key === 'financeiro' && finPendente ? (
+              <View style={styles.pendenteTag} accessibilityLabel="Falta completar">
+                <View style={styles.pendentePonto} />
+                <Text style={styles.pendenteTexto}>Falta completar</Text>
+              </View>
+            ) : null}
+            {isPro && (
+              <View style={styles.proTag}>
+                <Text style={styles.proTagText}>{proLabel.toUpperCase()}</Text>
+              </View>
+            )}
+          </View>
+          {item.hint ? (
+            <Text style={styles.rowHint} numberOfLines={2}>{item.hint}</Text>
+          ) : null}
+        </View>
+        <Icon name="chevron-right" size={16} color={colors.textSecondary} />
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {dicaDaVez ? (
         <PreciDica texto={dicaDaVez.texto} reacao={dicaDaVez.reacao || 'mais'} style={styles.preci} />
       ) : null}
-      {visibleGroups.map((group, gIdx) => {
-        // Sprint 4 S9 — 1 cor por grupo.
-        const c = group.groupColor || colors.primary;
-        return (
-          <View key={group.key} style={gIdx > 0 && { marginTop: 16 }}>
-            <Text style={styles.sectionTitle} accessibilityRole="header">{group.title}</Text>
-            <View style={styles.groupBox}>
-              {group.items.map((item, idx) => {
-                // Planos: feature paga fora do plano → tag "PRO" no item, mas a
-                // navegação segue livre (a tela trava só a ação final).
-                const isPro = !!item.feature && !hasFeature(item.feature);
-                const proLabel = isPro ? PLAN_LABELS[FEATURE_MIN_PLAN[item.feature]] : null;
-                const a11y = [item.title, item.hint, isPro ? `Recurso ${proLabel}` : null].filter(Boolean).join('. ');
-                return (
-                  <TouchableOpacity
-                    key={item.key}
-                    style={[styles.row, { paddingVertical: 8 }, idx > 0 && styles.rowDivider]}
-                    activeOpacity={0.6}
-                    onPress={() => {
-                      // Sessão 28.8 — item.tab opcional pra cross-stack navigation (ex: Combos vive em Produtos)
-                      if (item.telaNoCelular && !isDesktop) {
-                        navigation.navigate(item.telaNoCelular);
-                      } else if (item.tab) {
-                        navigation.navigate(item.tab, { screen: item.screen });
-                      } else {
-                        navigation.navigate(item.screen);
-                      }
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={a11y}
-                  >
-                    <Icon name={item.icon} size={20} color={c} style={styles.rowIcon} />
-                    <View style={styles.rowBody}>
-                      <View style={styles.rowTitleLine}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
-                        {item.key === 'financeiro' && finPendente ? (
-                          <View style={styles.pendenteTag} accessibilityLabel="Falta completar">
-                            <View style={styles.pendentePonto} />
-                            <Text style={styles.pendenteTexto}>Falta completar</Text>
-                          </View>
-                        ) : null}
-                        {isPro && (
-                          <View style={styles.proTag}>
-                            <Text style={styles.proTagText}>{proLabel.toUpperCase()}</Text>
-                          </View>
-                        )}
-                      </View>
-                      {item.hint ? (
-                        <Text style={styles.rowHint} numberOfLines={2}>{item.hint}</Text>
-                      ) : null}
-                    </View>
-                    <Icon name="chevron-right" size={16} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+      {principais.length > 0 ? (
+        <View>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Mais usados</Text>
+          <View style={styles.groupBox}>
+            {principais.map((item, idx) => renderItem(item, idx))}
           </View>
-        );
-      })}
+        </View>
+      ) : null}
+
+      {outros.length > 0 ? (
+        <View style={principais.length > 0 && { marginTop: 16 }}>
+          <TouchableOpacity
+            style={[styles.groupBox, styles.row, styles.maisOpcoesBtn]}
+            activeOpacity={0.6}
+            onPress={alternarMaisOpcoes}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !!maisOpcoesAbertas }}
+            accessibilityLabel={maisOpcoesAbertas ? 'Mais opções, aberto. Toque para recolher' : 'Mais opções. Toque para ver todas'}
+          >
+            <Icon name="grid" size={20} color={colors.textSecondary} style={styles.rowIcon} />
+            <View style={styles.rowBody}>
+              <Text style={styles.rowTitle} numberOfLines={1}>Mais opções</Text>
+              {!maisOpcoesAbertas ? (
+                <Text style={styles.rowHint} numberOfLines={1}>
+                  {outros.flatMap((g) => g.items.map((it) => it.title)).slice(0, 3).join(', ')}…
+                </Text>
+              ) : null}
+            </View>
+            <Icon name={maisOpcoesAbertas ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+
+          {maisOpcoesAbertas ? outros.map((group) => (
+            <View key={group.key} style={{ marginTop: 16 }}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">{group.title}</Text>
+              <View style={styles.groupBox}>
+                {group.items.map((item, idx) => renderItem(item, idx, group.groupColor))}
+              </View>
+            </View>
+          )) : null}
+        </View>
+      ) : null}
 
       <View style={{ height: 40 }} />
     </ScrollView>
@@ -323,6 +373,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 12, minHeight: 48,
   },
+  maisOpcoesBtn: { paddingVertical: 8 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   rowIcon: { width: 22, textAlign: 'center', marginRight: 12 },
   rowBody: { flex: 1, marginRight: spacing.sm },

@@ -11,6 +11,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { colors, spacing, fontFamily, webLayout } from '../../utils/theme';
 import useListDensity from '../../hooks/useListDensity';
 import { mostrarVoltar } from '../../utils/layoutDesktop';
+import { ALVO_MINIMO, hitSlopPara } from '../../utils/alvoToque';
 
 // Exportado: AppNavigator usa o mesmo mapa no `documentTitle` do NavigationContainer
 // (senão a aba do browser mostrava o nome cru da rota, ex.: "HomeMain").
@@ -272,8 +273,9 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
             tabIndex={0}
             aria-label="Voltar"
             style={{
+              // UX 1.0.1 (Fitts): alvo de 48 (antes 44).
               cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 44, height: 44, borderRadius: 22,
+              width: ALVO_MINIMO, height: ALVO_MINIMO, borderRadius: ALVO_MINIMO / 2,
             }}
           >
             <Icon name="arrow-left" size={backIconSize} color="#fff" />
@@ -285,7 +287,7 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
       <View style={styles.actions}>
         {/* Notifications */}
         {notifCount > 0 && (
-          <TouchableOpacity style={styles.iconBtn} onPress={onNotifPress} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.iconBtn} onPress={onNotifPress} activeOpacity={0.7} hitSlop={hitSlopPara(44)} accessibilityRole="button" accessibilityLabel="Notificações">
             <Icon name="bell" size={20} color="#fff" />
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{notifCount > 9 ? '9+' : notifCount}</Text>
@@ -306,18 +308,22 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
             aria-haspopup="menu"
             aria-expanded={showMenu}
             aria-label="Menu da conta"
+            // UX 1.0.1 (Fitts): a área clicável tem 48×48; o círculo de 32 é só o desenho.
             style={{
-              width: 32, height: 32, borderRadius: 16,
-              backgroundColor: 'rgba(255,255,255,0.2)',
+              width: ALVO_MINIMO, height: ALVO_MINIMO, borderRadius: ALVO_MINIMO / 2,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', border: '1.5px solid rgba(255,255,255,0.4)',
-              userSelect: 'none', position: 'relative', zIndex: 10000,
+              cursor: 'pointer', userSelect: 'none', position: 'relative', zIndex: 10000,
             }}
           >
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', pointerEvents: 'none', fontFamily: WEB_FONT }}>{initials}</span>
+            <span style={{
+              width: 32, height: 32, borderRadius: 16, boxSizing: 'border-box',
+              backgroundColor: 'rgba(255,255,255,0.2)', border: '1.5px solid rgba(255,255,255,0.4)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
+              fontSize: 13, fontWeight: 700, color: '#fff', fontFamily: WEB_FONT,
+            }}>{initials}</span>
           </div>
         ) : (
-          <TouchableOpacity style={styles.avatar} onPress={() => setShowMenu(!showMenu)} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.avatar} onPress={() => setShowMenu(!showMenu)} activeOpacity={0.7} hitSlop={hitSlopPara(32)} accessibilityRole="button" accessibilityLabel="Menu da conta">
             <Text style={styles.avatarText}>{initials}</Text>
           </TouchableOpacity>
         )}
