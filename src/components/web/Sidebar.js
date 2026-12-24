@@ -12,6 +12,7 @@ import useListDensity from '../../hooks/useListDensity';
 import usePlan from '../../hooks/usePlan';
 import { mostrarSeloPro } from '../../utils/planoAssinatura';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../../config/plans';
+import { RAIZ_DAS_ABAS } from '../../utils/navegacaoPersistida';
 
 // Ordem segue o fluxo de composição (audit P1-08):
 // Insumos → Preparos (combina insumos) → Embalagens (wrapper) → Produtos (final).
@@ -295,9 +296,14 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
   const handlePress = (item) => {
     if (item.screen) {
       // Navigate to Ferramentas tab with target screen
+      // Tour v8 (m-light-77): `initial: false` — com a aba ainda não montada,
+      // a pilha nasce com a raiz por baixo (ex.: ProdutosList → CombosScreen),
+      // e não só com a tela pedida (sem voltar). Fora o Mais: no computador a
+      // raiz dele (MaisMain) se troca pelo Financeiro ao ganhar foco.
       navigation.navigate(item.tab, {
         screen: item.screen,
         params: { _t: Date.now() },
+        ...(item.tab !== 'Mais' && item.screen !== RAIZ_DAS_ABAS[item.tab] ? { initial: false } : {}),
       });
     } else {
       // Navigate to tab root

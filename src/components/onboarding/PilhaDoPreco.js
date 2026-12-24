@@ -44,6 +44,8 @@ const corClara = (chave) => (chave === 'lucro' ? '#004d47' : COR_CAMADA[chave] |
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
+const DURACAO_CONTANDO_MS = 700;
+
 /** Preço que sobe contando até o valor novo. */
 export function PrecoContando({ valor, style }) {
   const alvo = num(valor);
@@ -54,7 +56,14 @@ export function PrecoContando({ valor, style }) {
     return () => v.removeListener(id);
   }, [v]);
   useEffect(() => {
-    Animated.timing(v, { toValue: alvo, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    const anim = Animated.timing(v, { toValue: alvo, duration: DURACAO_CONTANDO_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    anim.start(({ finished }) => { if (finished) setMostra(alvo); });
+    // Tour v8 (d-light-21): no navegador a contagem anda por requestAnimationFrame,
+    // que para com a aba/janela em segundo plano; o número grande ficava parado
+    // no meio (R$ 2,05) enquanto o selo já dizia o valor certo (+R$ 0,94 → R$ 2,64).
+    // Passado o tempo da animação, o número vai direto para o valor certo.
+    const t = setTimeout(() => { anim.stop(); v.setValue(alvo); setMostra(alvo); }, DURACAO_CONTANDO_MS + 150);
+    return () => clearTimeout(t);
   }, [alvo, v]);
   return <Text style={style} accessibilityLabel={formatCurrency(alvo)}>{formatCurrency(mostra)}</Text>;
 }

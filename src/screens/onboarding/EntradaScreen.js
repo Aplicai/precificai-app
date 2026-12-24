@@ -4238,7 +4238,7 @@ const s = StyleSheet.create({
   // Opções
   grade: { gap: 8 },
   gradeDupla: { flexDirection: 'row', flexWrap: 'wrap' },
-  salvandoFundo: { ...StyleSheet.absoluteFillObject, backgroundColor: '#f4f6f5cc', alignItems: 'center', justifyContent: 'center' },
+  salvandoFundo: { ...StyleSheet.absoluteFillObject, backgroundColor: '#f4f6f5f5', alignItems: 'center', justifyContent: 'center' },
   salvandoCartao: { width: 280, maxWidth: '86%', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: '#e2e8e6', gap: 14 },
   salvando: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   salvandoEsqueleto: { gap: 8 },

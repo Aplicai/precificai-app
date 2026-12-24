@@ -30,7 +30,7 @@ test('ida e volta: mesma conta recebe o estado', () => {
   assert.ok(txt);
   const lido = lerNavegacao(txt, 'u1');
   assert.equal(lido.routes[0].name, 'MainTabs');
-  assert.equal(lido.routes[0].state.routes[0].state.routes[1].name, 'Relatorios');
+  assert.equal(lido.routes[0].state.routes[0].state.routes.at(-1).name, 'Relatorios');
 });
 
 test('outra conta, texto quebrado ou sem conta: nada volta', () => {

@@ -1859,6 +1859,14 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 ) : null}
                 {atual ? atual.corpo() : null}
               </ScrollView>
+              {/* Tour v8: o toast da tela fica atrás da folha; aqui ele aparece
+                  por cima, para "Salvo" ser visto quando a conta é editada. */}
+              {savedFeedback ? (
+                <View style={[s.toast, { bottom: 76 }]} accessibilityLiveRegion="polite">
+                  <Icon name="check-circle" size={14} color="#fff" style={{ marginRight: 6 }} />
+                  <Text style={s.toastText}>{savedFeedback}</Text>
+                </View>
+              ) : null}
               <TouchableOpacity style={s.folhaPronto} onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar e voltar para a lista">
                 <Text style={s.folhaProntoTexto} numberOfLines={1}>Fechar</Text>
               </TouchableOpacity>
@@ -2517,7 +2525,13 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         </View>
       )}
 
-      {/* Edit Despesa Modal */}
+      {/* Edit Despesa Modal.
+          Tour v8 (web): o Modal do RNW cria o portal (div no fim do <body>) ao
+          MONTAR, não ao abrir. Montados junto com a tela, estes diálogos ficavam
+          ANTES da folha "Custos do mês" (que só monta depois do carregamento) e
+          abriam escondidos atrás dela. Montar só quando abre põe o portal por
+          último, por cima de qualquer folha aberta. */}
+      {editModal ? (
       <Modal visible={!!editModal && isFocused} transparent animationType="fade" onRequestClose={() => setEditModal(null)}>
         <TecladoNoModal>
         <TouchableOpacity style={s.modalOverlay} activeOpacity={1} onPress={() => setEditModal(null)}>
@@ -2568,7 +2582,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         </TouchableOpacity>
         </TecladoNoModal>
       </Modal>
+      ) : null}
 
+      {currencyModal ? (
       <CurrencyInputModal
         visible={!!currencyModal && isFocused}
         title={currencyModal?.title}
@@ -2579,8 +2595,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         onConfirm={(val) => currencyModal?.onConfirm(val)}
         onCancel={() => setCurrencyModal(null)}
       />
+      ) : null}
 
-      <AjudaPreciModal ajuda={ajuda} onFechar={() => setAjuda(null)} />
+      {ajuda ? <AjudaPreciModal ajuda={ajuda} onFechar={() => setAjuda(null)} /> : null}
+      {confirmDelete ? (
       <ConfirmDeleteModal
         visible={!!confirmDelete}
         isFocused={isFocused}
@@ -2589,6 +2607,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         onConfirm={confirmDelete?.onConfirm}
         onCancel={() => setConfirmDelete(null)}
       />
+      ) : null}
     </View>
   );
 }

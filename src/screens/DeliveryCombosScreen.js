@@ -60,6 +60,7 @@ import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import useSegmentoDaConta from '../hooks/useSegmentoDaConta';
 import { exemploDoCadastro } from '../utils/exemplosCadastro';
 import { hitSlopPara } from '../utils/alvoToque';
+import Skeleton from '../components/Skeleton';
 
 // ─── Numeric helpers (audit P0 — defesa contra NaN/Infinity) ─────────────
 function parseInputNumber(raw) {
@@ -133,6 +134,10 @@ export default function DeliveryCombosScreen() {
   const [loadError, setLoadError] = useState(null);
   const [saveError, setSaveError] = useState(null);
   const isLoadingRef = useRef(false);
+  // Tour v8 (d-light-61): antes do 1º carregamento a lista ficava vazia e a
+  // tela dizia "Nenhum combo criado" enquanto a leitura não voltava (conexão
+  // lenta/caída levava até o prazo do fetch). Até a 1ª resposta: esqueleto.
+  const [listaCarregada, setListaCarregada] = useState(false);
   const saveErrorTimerRef = useRef(null);
 
   function showSaveError(msg) {
@@ -417,6 +422,7 @@ export default function DeliveryCombosScreen() {
       setLoadError('Não foi possível carregar os combos. Tente novamente.');
     } finally {
       isLoadingRef.current = false;
+      setListaCarregada(true);
     }
   }
 
@@ -1262,7 +1268,9 @@ export default function DeliveryCombosScreen() {
       {/* Combo list */}
       {isDesktop ? (
         <ScrollView ref={rolagem.ref} {...rolagem.props()} contentContainerStyle={[styles.list, { maxWidth: 1200, alignSelf: 'center', width: '100%', paddingHorizontal: spacing.md }]}>
-          {loadError ? null : combosFiltrados.length === 0 ? (
+          {loadError ? null : !listaCarregada ? (
+            <Skeleton.List count={4} />
+          ) : combosFiltrados.length === 0 ? (
             <EmptyState
               icon={busca.trim() ? 'search' : 'layers'}
               title={busca.trim() ? undefined : 'Nenhum combo criado'}
@@ -1295,7 +1303,7 @@ export default function DeliveryCombosScreen() {
           renderItem={renderComboCard}
           contentContainerStyle={styles.list}
           ListHeaderComponent={faixaPreci}
-          ListEmptyComponent={loadError ? null : (
+          ListEmptyComponent={loadError ? null : !listaCarregada ? <Skeleton.List count={4} /> : (
             <EmptyState
               icon={busca.trim() ? 'search' : 'layers'}
               title={busca.trim() ? undefined : 'Nenhum combo criado'}

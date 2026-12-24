@@ -46,6 +46,42 @@ export function podarRotas(estado, pular = ROTAS_NAO_RESTAURAVEIS) {
   return { ...estado, routes, index };
 }
 
+/**
+ * Tela raiz de cada aba (a 1ª do Stack.Navigator da aba em AppNavigator.js).
+ * Tour v8 (m-light-77): abrir "Combos / Kits" pela barra lateral com a aba
+ * Produtos ainda não montada criava a pilha só com CombosScreen; gravada e
+ * restaurada assim, a aba Produtos e o "Ver todos" caíam sempre em Combos,
+ * sem voltar. Ao restaurar, toda pilha de aba ganha a raiz por baixo.
+ */
+export const RAIZ_DAS_ABAS = Object.freeze({
+  'Início': 'HomeMain',
+  Insumos: 'MateriasPrimas',
+  Preparos: 'Preparos',
+  Embalagens: 'Embalagens',
+  Produtos: 'ProdutosList',
+  Mais: 'MaisMain',
+});
+
+/** Põe a raiz da aba no fundo de cada pilha de aba que não a tenha (puro). */
+export function garantirRaizDasAbas(estado) {
+  if (!estado || !Array.isArray(estado.routes)) return estado;
+  const routes = estado.routes.map((r) => {
+    if (!r || r.name !== RAIZ_RESTAURAVEL || !r.state || !Array.isArray(r.state.routes)) return r;
+    const abas = r.state.routes.map((aba) => {
+      const raiz = aba && RAIZ_DAS_ABAS[aba.name];
+      const pilha = aba && aba.state;
+      if (!raiz || !pilha || !Array.isArray(pilha.routes) || !pilha.routes.length) return aba;
+      if (pilha.routes[0]?.name === raiz) return aba;
+      const indice = Number.isInteger(pilha.index) ? pilha.index : pilha.routes.length - 1;
+      // Rota nova sem `key`: `stale: true` faz o React Navigation completar.
+      const { stale: _s, ...resto } = pilha;
+      return { ...aba, state: { ...resto, stale: true, index: indice + 1, routes: [{ name: raiz }, ...pilha.routes] } };
+    });
+    return { ...r, state: { ...r.state, routes: abas } };
+  });
+  return { ...estado, routes };
+}
+
 /** Estado de navegação bem formado (rotas com nome, índice dentro da lista). */
 export function estadoValido(estado, nivel = 0) {
   if (!estado || typeof estado !== 'object' || nivel > PROFUNDIDADE_MAX) return false;
@@ -88,7 +124,7 @@ export function lerNavegacao(texto, userId) {
   const estado = dado.s;
   if (!estadoValido(estado)) return undefined;
   if (rotaAtual(estado)?.name !== RAIZ_RESTAURAVEL) return undefined;
-  return estado;
+  return garantirRaizDasAbas(estado);
 }
 
 function sessao(win) {
