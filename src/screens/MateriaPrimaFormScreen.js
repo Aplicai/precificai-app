@@ -76,6 +76,7 @@ import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
 import { pedirAvisoMargem } from '../components/AvisoMargemHost';
 import { isDbErrorResult } from '../database/supabaseDb';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
+import { SALVAR_INVALIDO, desfechoDoSalvar } from '../utils/pulsoSucesso';
 import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
 
 
@@ -564,7 +565,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   async function autoSaveImpl({ soNome = false, lancarErro = false, segundoPlano = false } = {}) {
     if (estaSomenteLeitura()) return []; // só leitura: nada é gravado
     const f = formRef.current;
-    if (!f.nome.trim()) return []; // não salva sem nome
+    if (!f.nome.trim()) return SALVAR_INVALIDO; // não salva sem nome
     if (!formMudou(f)) { precoPendenteRef.current = false; return []; } // igual ao carregado/último salvo
     // Só nome/marca/categoria mudaram (ou o debounce, que nunca grava preço):
     // grava só eles (o preço gravado fica).
@@ -634,7 +635,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         console.warn('[MateriaPrimaForm.autoSave] BLOQUEADO anti-zeragem: vp=', vp, 'pb=', pb, 'ql=', ql, '— preço preservado. Item id:', editId);
       }
       setSaveStatus(null);
-      return [];
+      return SALVAR_INVALIDO;
     }
 
     setSaveStatus('saving');
@@ -1227,13 +1228,20 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
     // Tour 7: sobra maior que o comprado não grava (o campo mostra o erro).
     if (sobraInvalida) { try { showToast('A sobra não pode passar do que você comprou.', 'alert-circle', 3500); } catch (_) {} return; }
-    let avisos = [];
-    try { avisos = (await autoSave({ lancarErro: true, segundoPlano: true })) || []; } catch (e) {
+    let resultado;
+    try { resultado = await autoSave({ lancarErro: true, segundoPlano: true }); } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.saveBackBtn.autoSave]', e);
       setSaveStatus('error');
       try { showToast('Não foi possível salvar. Tente novamente.', 'alert-circle', 4000); } catch (_) {}
       return;
     }
+    // Revisão UX (5): sem nome/preço/quantidade não grava — fica na tela e
+    // marca o campo (a Precí do topo diz o que falta), sem "Salvo".
+    if (desfechoDoSalvar(resultado) === 'invalido') {
+      setErrors(validateForm(formRef.current));
+      return;
+    }
+    const avisos = Array.isArray(resultado) ? resultado : [];
     // Tour 7 (F05b): margem piorou → modal do app; "Entendi" segue a saída.
     if (avisos.length > 0) {
       setAvisoMargem({ itens: avisos, continuar: concluirSalvarEVoltar });

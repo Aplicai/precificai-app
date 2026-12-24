@@ -14,6 +14,20 @@ export function deveDispararSucesso(antes, agora) {
   return !!agora && agora !== antes;
 }
 
+/**
+ * Autosave de edição com entrada inválida (sem nome, quantidade/preço vazios):
+ * não grava e devolve este valor, para o "Salvar e voltar" ficar na tela e
+ * marcar o campo em vez de mostrar "Salvo".
+ */
+export const SALVAR_INVALIDO = 'invalido';
+
+/** Resultado do autosave → 'invalido' | 'erro' (false) | 'ok' (o resto). */
+export function desfechoDoSalvar(resultado) {
+  if (resultado === SALVAR_INVALIDO) return 'invalido';
+  if (resultado === false) return 'erro';
+  return 'ok';
+}
+
 /** Etapas da escala (vazio com reduzir movimento). */
 export function etapasDoPulso(reduzir) {
   if (reduzir) return [];

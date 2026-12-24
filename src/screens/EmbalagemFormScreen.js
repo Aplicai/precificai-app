@@ -31,6 +31,7 @@ import { showToast } from '../utils/toastBus';
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
+import { SALVAR_INVALIDO, desfechoDoSalvar } from '../utils/pulsoSucesso';
 
 const UNIDADES_EMBALAGEM = [
   { label: 'Unidades', value: 'Unidades' },
@@ -311,7 +312,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   async function autoSave() {
     if (estaSomenteLeitura()) return; // só leitura: nada é gravado
     const f = formRef.current;
-    if (!f.nome.trim()) return; // não salva sem nome
+    if (!f.nome.trim()) return SALVAR_INVALIDO; // não salva sem nome
 
     const q = parseNum(f.quantidade);
     const p = parseMoney(f.preco_embalagem);
@@ -322,7 +323,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     // preco_unitario=0 (calcPrecoUnitarioEmbalagem retorna 0 p/ qtd<=0),
     // zerando o custo da embalagem e propagando custo errado pro cascade.
     // Espelha a regra obrigatória do validateForm (qtd > 0).
-    if (q <= 0) { setSaveStatus(null); return; }
+    if (q <= 0) { setSaveStatus(null); return SALVAR_INVALIDO; }
 
     setSaveStatus('saving');
     try {
@@ -910,6 +911,15 @@ export default function EmbalagemFormScreen({ route, navigation }) {
             // é exclusiva de matéria-prima.
             // Rodada UX 1.0.1: espera a gravação; só confirma (toast + pulso) se deu certo.
             const ok = await autoSave();
+            // Revisão UX (5): sem nome/quantidade não grava — fica na tela e
+            // marca o campo (a Precí do topo diz o que falta), sem "Salvo".
+            if (desfechoDoSalvar(ok) === 'invalido') {
+              allowExit.current = false;
+              savingRef.current = false;
+              setSaving(false);
+              setErrors(validateForm(formRef.current));
+              return;
+            }
             if (ok === false) {
               allowExit.current = false;
               savingRef.current = false;
