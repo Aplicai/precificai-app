@@ -1398,7 +1398,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           <TouchableOpacity
             style={s.despDeleteBtn}
             onPress={onExcluir}
-            hitSlop={hitSlopPara(26)}
+            hitSlop={{ ...hitSlopPara(26), left: spacing.xs }}
             accessibilityRole="button"
             accessibilityLabel={`Excluir ${rotulo}`}
           >
@@ -1720,7 +1720,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 <TouchableOpacity
                   style={s.despDeleteBtn}
                   onPress={() => removerDespesaVariavel(d.id, d.descricao)}
-                  hitSlop={hitSlopPara(26)}
+                  hitSlop={{ ...hitSlopPara(26), left: spacing.xs }}
                   accessibilityRole="button"
                   accessibilityLabel={`Excluir ${d.descricao}`}
                 >
