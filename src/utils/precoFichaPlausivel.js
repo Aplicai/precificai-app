@@ -1,0 +1,34 @@
+/**
+ * Preço de venda fora do normal na ficha do produto.
+ *
+ * Tour v8 re-check (GRAVE 2): "8,11" + 3 backspaces + "10" virava R$ 810,00 e
+ * o autosave gravava em silêncio. Mesma regra da Entrada
+ * (precoHojeForaDoNormal: mais de 10× acima ou abaixo de 1/10): compara com o
+ * preço certo (sugerido) ou, sem ele, com o preço já salvo. Enquanto a pessoa
+ * não confirma, o autosave grava o preço salvo (os outros campos seguem).
+ */
+import { precoHojeForaDoNormal } from '../screens/onboarding/entradaHelpers';
+import { formatCurrency } from './calculations';
+
+const centavos = (n) => Math.round(Number(n) * 100);
+const mesmoPreco = (a, b) => Number.isFinite(Number(a)) && Number.isFinite(Number(b)) && a != null && b != null && centavos(a) === centavos(b);
+
+export function avaliarPrecoDaFicha({ preco, sugerido, gravado = null, confirmado = null } = {}) {
+  const p = Number(preco);
+  const temGravado = gravado != null && Number(gravado) > 0;
+  const referenciaEhSugerido = Number(sugerido) > 0;
+  const referencia = referenciaEhSugerido ? Number(sugerido) : (temGravado ? Number(gravado) : null);
+  const foraDoNormal = referencia != null && precoHojeForaDoNormal(p, referencia);
+  const precisaConfirmar = foraDoNormal && !mesmoPreco(p, gravado) && !mesmoPreco(p, confirmado);
+  return {
+    foraDoNormal,
+    precisaConfirmar,
+    referencia,
+    referenciaEhSugerido,
+    precoParaGravar: precisaConfirmar ? (temGravado ? Number(gravado) : 0) : (Number.isFinite(p) ? p : 0),
+  };
+}
+
+export function textoPrecoForaDoNormal({ preco, referencia, referenciaEhSugerido }) {
+  return `${formatCurrency(preco)} mesmo? ${referenciaEhSugerido ? 'O preço certo deu' : 'O preço salvo era'} ${formatCurrency(referencia)}.`;
+}

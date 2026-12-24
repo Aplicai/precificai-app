@@ -121,7 +121,7 @@ test('#1 regravar a composição: leitura com erro lança antes de qualquer INSE
 
 test('#1 ProdutoForm: a composição entra no autosave e sair antes do debounce grava', () => {
   const t = src('src/screens/ProdutoFormScreen.js');
-  assert.match(t, /\}, \[form, loaded, deliveryOn, embalagensDelivery, ingredientes, produtoPreparos, produtoEmbalagens, somenteLeitura\]\);/);
+  assert.match(t, /\}, \[form, loaded, deliveryOn, embalagensDelivery, ingredientes, produtoPreparos, produtoEmbalagens, somenteLeitura(, precoConfirmado)?\]\);/);
   assert.match(t, /await regravarComposicaoProduto\(db, editId, composicao\);/);
   // "Salvar e voltar" usa o mesmo caminho.
   assert.match(t, /await regravarComposicaoProduto\(db, editId, \{ ingredientes, preparos: produtoPreparos, embalagens: produtoEmbalagens \}\);/);

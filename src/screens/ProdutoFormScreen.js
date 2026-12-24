@@ -62,6 +62,7 @@ import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 import { nadaMudouNaFicha } from '../utils/salvarSemMudanca';
+import { avaliarPrecoDaFicha, textoPrecoForaDoNormal } from '../utils/precoFichaPlausivel';
 
 const REMOVE_HIT_SLOP = hitSlopPara(32); // removeTouch 32×32 → 48×48
 
@@ -436,6 +437,33 @@ export default function ProdutoFormScreen({ route, navigation }) {
     formRef.current = comCampo(formRef.current, campo, v);
     setForm(p => comCampo(p, campo, v));
   }
+  // Tour v8 re-check (GRAVE 2): preço fora do normal (>10× ou <1/10 do preço
+  // certo, ou do salvo sem preço certo) não é gravado pelo autosave até a
+  // pessoa confirmar. Ver utils/precoFichaPlausivel.
+  const precoGravadoRef = useRef(null);
+  const precoSugeridoRef = useRef(0);
+  const precoConfirmadoRef = useRef(null);
+  const [precoConfirmado, setPrecoConfirmado] = useState(null);
+  const [focoPreco, setFocoPreco] = useState(false);
+  const precoInputRef = useRef(null);
+  // { tipo: 'sair', acao } | { tipo: 'salvar' } — pergunta antes de sair/salvar.
+  const [precoPendenteSaida, setPrecoPendenteSaida] = useState(null);
+  const liberarPrecoSaidaRef = useRef(false);
+  const [salvarDepois, setSalvarDepois] = useState(false);
+  function avaliarPrecoAtual() {
+    const pv = parseMoneyBR(formRef.current.preco_venda);
+    return avaliarPrecoDaFicha({
+      preco: Number.isFinite(pv) ? pv : 0,
+      sugerido: precoSugeridoRef.current,
+      gravado: precoGravadoRef.current,
+      confirmado: precoConfirmadoRef.current,
+    });
+  }
+  function confirmarPrecoForaDoNormal() {
+    const pv = parseMoneyBR(formRef.current.preco_venda);
+    precoConfirmadoRef.current = pv;
+    setPrecoConfirmado(pv);
+  }
   // Rodada 19: o autosave também grava a composição (lê o estado mais recente).
   const composicaoRef = useRef({ ingredientes: [], preparos: [], embalagens: [] });
   composicaoRef.current = { ingredientes, preparos: produtoPreparos, embalagens: produtoEmbalagens };
@@ -545,11 +573,23 @@ export default function ProdutoFormScreen({ route, navigation }) {
   autoSaveRef.current = autoSave;
   const pendentesSaidaRef = useRef(null);
   pendentesSaidaRef.current = () => pendentesDoAutosave();
+  const avaliarPrecoAtualRef = useRef(null);
+  avaliarPrecoAtualRef.current = avaliarPrecoAtual;
 
   // Intercepta saída para validar campos
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
       if (allowExit.current) return;
+      // Tour v8 re-check (GRAVE 2): preço fora do normal sem confirmar → pergunta.
+      if (editId && !liberarPrecoSaidaRef.current) {
+        let pede = false;
+        try { pede = avaliarPrecoAtualRef.current().precisaConfirmar; } catch (_) { pede = false; }
+        if (pede) {
+          e.preventDefault();
+          setPrecoPendenteSaida({ tipo: 'sair', acao: e.data.action });
+          return;
+        }
+      }
       // In edit mode, auto-save handles persistence — always allow exit.
       // Rodada 19: sair antes do debounce (600 ms) perdia a última mudança;
       // grava agora (fila do produto, lê os refs) em vez de cancelar.
@@ -625,7 +665,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [form, loaded, deliveryOn, embalagensDelivery, ingredientes, produtoPreparos, produtoEmbalagens, somenteLeitura]);
+  }, [form, loaded, deliveryOn, embalagensDelivery, ingredientes, produtoPreparos, produtoEmbalagens, somenteLeitura, precoConfirmado]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -789,6 +829,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
         setLoaded(true);
         return;
       }
+      precoGravadoRef.current = p.preco_venda != null && p.preco_venda !== '' && Number.isFinite(Number(p.preco_venda)) ? Number(p.preco_venda) : null;
+      precoConfirmadoRef.current = null;
+      setPrecoConfirmado(null);
       setForm({
         nome: p.nome, categoria_id: p.categoria_id || null,
         rendimento_total: String(p.rendimento_total || '').replace('.', ','),
@@ -936,6 +979,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // Teto no centavo (arredondarPrecoSugerido): o mesmo preço da Entrada, e no
   // sugerido a régua da meta nunca acusa "abaixo da meta".
   const precoSugerido = configStatus === 'ok' && markupEfetivo > 0 ? arredondarPrecoSugerido(calcPrecoSugerido(custoUnitario, markupEfetivo, config.margemSeguranca || 0)) : 0;
+  precoSugeridoRef.current = precoSugerido;
+  // Avaliação do preço no render (aviso inline e "Salvo" do rodapé).
+  const avaliacaoPreco = (() => { try { return avaliarPrecoAtual(); } catch (_) { return null; } })();
+  const precoPendente = !!(avaliacaoPreco && avaliacaoPreco.precisaConfirmar);
   const precoVenda = parseMoney(form.preco_venda) || precoSugerido;
   // Sem preço digitado, lucro e margem saem do sugerido: o rótulo diz isso.
   const noSugerido = !(parseMoney(form.preco_venda) > 0) && precoSugerido > 0 ? ' no sugerido' : '';
@@ -1223,8 +1270,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
     // F2-J2-02: Number.isFinite guards para evitar NaN persistido no DB
     const margemRaw = parseDecimalBR(f.margem_lucro_produto);
     const margemSalvar = f.margem_lucro_produto.trim() !== '' && Number.isFinite(margemRaw) ? margemRaw / 100 : null;
-    const pvRaw = parseMoneyBR(f.preco_venda);
-    const pv = Number.isFinite(pvRaw) ? pvRaw : 0;
+    // Preço fora do normal sem confirmar: grava o preço salvo (GRAVE 2).
+    const pv = avaliarPrecoAtual().precoParaGravar;
     const { lista: embsDeliveryToSave, primeiroId: embDeliveryIdToSave, primeiraQtd: embDeliveryQtdToSave } = embalagensDeliveryParaSalvar();
     return [
       // F2-J2-02: parseNum agora pode retornar null — usar `?? 0` p/ campos numéricos do DB
@@ -1297,6 +1344,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         params
       );
       if (chave != null) baseAutosaveRef.current = chave;
+      precoGravadoRef.current = params[6];
       // Tour 20 (rodada 21): o preço/nome gravados também avisam a Home e as
       // listas (antes só a composição avisava; saída rápida com preço novo
       // deixava a Home no valor antigo).
@@ -1327,6 +1375,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
     if (savingRef.current) return;
     // Só leitura: abre a assinatura em vez de tentar gravar.
     if (!exigirEscrita()) return;
+    // Tour v8 re-check (GRAVE 2): preço fora do normal pergunta antes de gravar.
+    if (avaliarPrecoAtual().precisaConfirmar) {
+      setPrecoPendenteSaida({ tipo: 'salvar' });
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     // Autosave agendado (debounce) é coberto por este salvar.
@@ -1546,6 +1599,33 @@ export default function ProdutoFormScreen({ route, navigation }) {
     }
   }
 
+  function corrigirPreco() {
+    try { precoInputRef.current && precoInputRef.current.focus(); } catch (_) { /* segue */ }
+  }
+  function resolverPrecoPendente(escolha) {
+    const pendente = precoPendenteSaida;
+    setPrecoPendenteSaida(null);
+    if (!pendente) return;
+    if (escolha === 'corrigir') { setTimeout(corrigirPreco, 50); return; }
+    if (escolha === 'manter' && precoGravadoRef.current > 0) {
+      mudarCampo('preco_venda', Number(precoGravadoRef.current).toFixed(2).replace('.', ','));
+    } else if (escolha === 'confirmar') {
+      confirmarPrecoForaDoNormal();
+    }
+    if (pendente.tipo === 'sair') {
+      liberarPrecoSaidaRef.current = true;
+      // O próximo render já tem o preço escolhido no form/refs.
+      setTimeout(() => { try { navigation.dispatch(pendente.acao); } catch (_) { liberarPrecoSaidaRef.current = false; } }, 0);
+    } else {
+      setSalvarDepois(true);
+    }
+  }
+  useEffect(() => {
+    if (!salvarDepois) return;
+    setSalvarDepois(false);
+    salvar();
+  }, [salvarDepois]);
+
   function handleContinueEditing() {
     setShowIncompleteModal(false);
     pendingNavAction.current = null;
@@ -1615,7 +1695,27 @@ export default function ProdutoFormScreen({ route, navigation }) {
             error={errors.preco_venda}
             errorText="Informe o preço de venda"
             inputStyle={{ maxWidth: 160 }}
+            inputRef={precoInputRef}
+            onFocus={() => setFocoPreco(true)}
+            onBlur={() => setFocoPreco(false)}
           />
+          {/* Tour v8 re-check (GRAVE 2): preço fora do normal não grava até confirmar. */}
+          {precoPendente && !focoPreco && (
+            <View style={styles.precoConferir} accessibilityLiveRegion="polite">
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <Icon name="alert-triangle" size={18} color={COR_AVISO_PRECO} />
+                <Text style={styles.precoConferirT}>{textoPrecoForaDoNormal({ preco: parseMoneyBR(form.preco_venda), referencia: avaliacaoPreco.referencia, referenciaEhSugerido: avaliacaoPreco.referenciaEhSugerido })} Ainda não salvamos este preço.</Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <Pressable onPress={corrigirPreco} style={styles.precoConferirBtn} accessibilityRole="button" accessibilityLabel="Corrigir o preço">
+                  <Text style={styles.precoConferirBtnT}>Corrigir</Text>
+                </Pressable>
+                <Pressable onPress={confirmarPrecoForaDoNormal} style={[styles.precoConferirBtn, styles.precoConferirBtnSec]} accessibilityRole="button" accessibilityLabel={`Sim, o preço é ${formatCurrency(parseMoneyBR(form.preco_venda))}`}>
+                  <Text style={[styles.precoConferirBtnT, { color: COR_AVISO_PRECO }]}>É isso mesmo</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
           {configStatus === 'erro' && (
             <Text style={styles.precoHint} accessibilityRole="alert">
               Não conseguimos carregar seu Financeiro, então ainda não há preço sugerido. Digite o preço ou{' '}
@@ -2717,7 +2817,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       {/* Footer: save+back (edição) ou botão salvar (novo) */}
       {editId ? (
         <View style={styles.editFooter}>
-          {saveStatus && (
+          {saveStatus && !precoPendente && (
             <View style={styles.autoSaveBar}>
               <SaveStatus status={saveStatus} variant="badge" />
             </View>
@@ -2857,6 +2957,31 @@ export default function ProdutoFormScreen({ route, navigation }) {
         </View>
       </Modal>
 
+      {/* Tour v8 re-check (GRAVE 2): sair/salvar com preço fora do normal sem confirmar. */}
+      <Modal visible={!!precoPendenteSaida} transparent animationType="fade" onRequestClose={() => setPrecoPendenteSaida(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setPrecoPendenteSaida(null)} accessibilityRole="button" accessibilityLabel="Continuar editando">
+          <Pressable style={styles.incompleteModal} onPress={() => {}} accessible={false}>
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <Text style={styles.incompleteTitle}>Confira o preço</Text>
+            <Text style={styles.incompleteDesc}>
+              {avaliacaoPreco && avaliacaoPreco.referencia ? textoPrecoForaDoNormal({ preco: parseMoneyBR(form.preco_venda), referencia: avaliacaoPreco.referencia, referenciaEhSugerido: avaliacaoPreco.referenciaEhSugerido }) : ''}
+            </Text>
+            {precoGravadoRef.current > 0 ? (
+              <Pressable style={styles.incompleteBtnEdit} onPress={() => resolverPrecoPendente('manter')} accessibilityRole="button">
+                <Text style={styles.incompleteBtnEditText}>Manter {formatCurrency(precoGravadoRef.current)}</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.incompleteBtnEdit} onPress={() => resolverPrecoPendente('corrigir')} accessibilityRole="button">
+                <Text style={styles.incompleteBtnEditText}>Corrigir</Text>
+              </Pressable>
+            )}
+            <Pressable style={styles.precoModalBtnSec} onPress={() => resolverPrecoPendente('confirmar')} accessibilityRole="button">
+              <Text style={styles.precoModalBtnSecT}>É isso mesmo: {formatCurrency(parseMoneyBR(form.preco_venda))}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* IA Suggest Price Modal (M1-23) */}
       <SuggestPriceModal
         visible={aiVisible}
@@ -2994,6 +3119,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
     </View>
   );
 }
+
+// Texto âmbar do aviso de preço (o mesmo da Entrada: #6b5208 sobre amarelo claro).
+const COR_AVISO_PRECO = '#6b5208';
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
@@ -3141,6 +3269,13 @@ const styles = StyleSheet.create({
   detalhesBloco: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.xs },
 
   // Preço hint
+  precoConferir: { backgroundColor: '#FFF6D6', borderRadius: borderRadius.sm, borderWidth: 1, borderColor: '#E9C46A', padding: spacing.sm, marginTop: -spacing.xs, marginBottom: spacing.sm },
+  precoConferirT: { flex: 1, fontSize: fonts.small, lineHeight: 19, color: COR_AVISO_PRECO, fontFamily: fontFamily.semiBold, fontWeight: '600' },
+  precoConferirBtn: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: borderRadius.sm, backgroundColor: COR_AVISO_PRECO, alignItems: 'center', justifyContent: 'center' },
+  precoConferirBtnSec: { backgroundColor: '#fff', borderWidth: 1, borderColor: COR_AVISO_PRECO },
+  precoConferirBtnT: { color: '#fff', fontFamily: fontFamily.bold, fontWeight: '700', fontSize: fonts.small },
+  precoModalBtnSec: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.sm, paddingVertical: spacing.sm + 2, width: '100%' },
+  precoModalBtnSecT: { color: colors.text, fontFamily: fontFamily.semiBold, fontWeight: '600', fontSize: fonts.regular },
   precoHint: { fontSize: fonts.tiny, color: colors.textSecondary, fontStyle: 'italic', marginTop: -spacing.xs, marginBottom: spacing.xs },
 
   // Collapsible sections
