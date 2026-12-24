@@ -16,7 +16,7 @@ test('data em Brasília', () => {
 test('d5: avisa a data, o só leitura e o preço', () => {
   const e = montarEmailTeste('teste_d5', fim, sair);
   assert.match(e.assunto, /2 dias/);
-  for (const t of [e.html, e.texto]) {
+  for (const t of [e.html.replace(/&nbsp;/g, ' '), e.texto]) {
     assert.ok(t.includes('18/12'));
     assert.ok(t.includes('só para leitura'));
     assert.ok(t.includes('R$ 29,90'));
@@ -37,10 +37,28 @@ test('aviso da mudança para quem já tinha conta', () => {
   assert.ok(e.texto.includes('Nada do que você cadastrou é apagado'));
 });
 
+test('usa a moldura da marca: logo, Precí e descadastro', () => {
+  for (const etapa of ['teste_d5', 'teste_fim', 'aviso-teste-2026-12']) {
+    const e = montarEmailTeste(etapa, fim, sair);
+    assert.ok(e.html.includes('logo-email-halo.png'));
+    assert.ok(e.html.includes('/preci/'));
+    assert.ok(e.html.includes(sair));
+    assert.ok(e.html.includes(`utm_campaign=${etapa}`));
+  }
+});
+
 test('sem travessão e sem HTML cru no texto', () => {
   for (const etapa of ['teste_d5', 'teste_fim', 'aviso-teste-2026-12']) {
     const e = montarEmailTeste(etapa, fim, sair);
     assert.doesNotMatch(e.assunto + e.texto + e.html, /—/);
     assert.doesNotMatch(e.texto, /<[a-z]/i);
+  }
+});
+
+test('reinício: mesmos textos do teste, com campanha própria', () => {
+  for (const [r, t] of [['reinicio_d5', 'teste_d5'], ['reinicio_fim', 'teste_fim']]) {
+    const a = montarEmailTeste(r, fim, sair);
+    assert.equal(a.assunto, montarEmailTeste(t, fim, sair).assunto);
+    assert.ok(a.html.includes(`utm_campaign=${r}`));
   }
 });

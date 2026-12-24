@@ -1,7 +1,7 @@
 # E-mails do Precificaí — contexto para outro chat
 
 > Cole este arquivo no início de um chat novo (ou peça: "leia docs/marketing/emails-ciclo-vida.md").
-> Atualizado em 14/10/2026, 23h. Projeto Supabase `lwznqpxzmqptrpbifvka`.
+> Atualizado em 23/12/2026 (seção "E-mails com a Precí"). Projeto Supabase `lwznqpxzmqptrpbifvka`.
 
 ## Regras que não mudam
 
@@ -107,7 +107,7 @@ Desenho: `.specs/plans/email-regua.design.md`. Depois do d1/d3: dias 7-30 a cada
 | Teste da regra (SQL) | `supabase/tests/email_regua_motivo.sql` (vazio = ok; rodado inline em 14/10: 15/15) |
 | Temas × formatos e escolha | `supabase/functions/email-ciclo-vida/regua.ts` (14 temas de etapa + 2 mensais, 2 formatos cada) |
 | Moldura e 6 formatos | `layout.ts` (`moldura`, `htmlNumeros`, `htmlMito`, `htmlChecklist`, `htmlVideo`, `htmlTela`) |
-| d1/d3/campanhas (sem mudança de HTML) | `legado.ts` |
+| d1/d3 | `boasvindas.ts` |
 | Testes | `__tests__/emailRegua.test.mjs` |
 | Prévia (página) | `node scripts/email-previa.ts --saida X.html [--simulacao amanha.json --dia 16/10]`; publicada em https://claude.ai/artifact/AksERXs6xcxa3mwZM4KJPk |
 
@@ -122,9 +122,43 @@ Chamadas novas: `{"regua":true}` simula; `{"regua":true,"enviar":true}` envia. A
 
 Pendente na V1: prints de tela (formato `tela`, pasta `assets/email/telas/`) ainda não existem, então nenhum tema usa esse formato; custo/margem no e-mail; datas sazonais; e-mails assinados.
 
-## Teste A/B do d1/d3 (desde 19/10)
+## Teste A/B do d1/d3 (19/10 a 15/12, ENCERRADO: layout para todos)
+
+**Resultado (15/12):** simples 254 enviados, 7,5% abertura, 3 cliques, 3,1% voltaram ao app em 7 dias; layout 209, 5,7%, 4 cliques, 4,8%. Simples também caía em Promoções. `versaoAB` agora devolve sempre `design`. Na mesma data, os e-mails do teste grátis (`email-teste`) passaram a usar a `moldura` colorida de `email-ciclo-vida/layout.ts`. As duas funções foram publicadas em 15/12.
+
 
 Teste no Gmail (erickkfa): o layout da marca cai em **Promoções**. Metade das pessoas (último caractere do user_id ímpar, `versaoAB` em `simples.ts`) recebe o d1/d3 numa versão quase só texto, sem imagens, 1 link, assinada "Erick, do Precificaí <contato@precificaiapp.com>". A outra metade segue com o layout. `email_envios.formato` = `simples` | `design`; a página de resultados separa as duas linhas. Avaliar em ~26/10 por clique e "voltou ao app em 7 dias". Amostra: `{"teste":{...,"simples":true}}`.
+
+## Ícones do app nos e-mails (18/12/2026)
+
+Os e-mails usam os ícones do app (Streamline Freehand duotone + desenhos próprios, ver `src/components/icons/streamlineData.js` no branch `fix/cardapio-ux`) convertidos em PNG 96 px, servidos em `https://precificaiapp.com/assets/email/icones/<nome>.png` (repo precificai-site). Onde: selo no cabeçalho (`seloIcone`, por tema em `ICONE_TEMA` da régua, por passo no d1/d3, ampulheta/presente no teste grátis), passos da jornada (`ICONE_PASSO`), dica (estrela), "Você escreve" (lápis), vídeo (play), mito/verdade, checklist e listas. Crédito CC BY 4.0 no rodapé (`CREDITO_ICONES`). Ícone novo: gerar o PNG (traço #004d47 1.5, preenchimento #e3b842 a 35%, camadas `a` em amarelo opaco), subir no site e só então usar.
+
+## E-mails com a Precí (no ar desde 23/12/2026)
+
+**Estado:** imagens, migration, três funções e modelos do Auth publicados em 23/12. `regua_ativa` e `preci_ativa` estão `false`: o job `email-preci-inicio-2027-01-05` do pg_cron liga as duas em 05/01/2027 às 9h de Brasília e se apaga (OK do Erick em 23/12). Para cancelar: `select cron.unschedule('email-preci-inicio-2027-01-05');`
+
+Todos os e-mails usam a mascote: d1/d3, régua, teste grátis, link para o computador e os dois modelos do Supabase Auth. Uma Precí por e-mail (menos na apresentação), com uma fala curta. Nos e-mails de pagamento ela aparece, mas não fala de preço do plano.
+
+| Peça | Onde |
+|---|---|
+| Moldura única, Precí e balão | `layout.ts` (`montar`, `preci`, `balao`) e `poses.ts` |
+| Fala e pose de cada tema da régua | `VOZ` em `regua.ts` |
+| Apresentação da Precí, levas e freios | `preci.ts` (`montarApresentacao`, `LEVAS`, `motivoParaParar`) |
+| Fila e painel da apresentação | migration `20261223120000_email_preci.sql` |
+| Modelos do Supabase Auth | `node scripts/email-auth-modelos.ts` gera `supabase/templates/*.html`; colar em Auth > Email Templates |
+| Imagens | `scripts/email-preci-png.mjs` (30 poses) e `scripts/email-halo.py` (logo e ícones com contorno branco, para o modo escuro). Vão para `../precificai-site/assets/email/` |
+
+**Ordem para publicar:** 1) imagens no site; 2) juntar a branch ao `master`; 3) migration; 4) deploy de `email-ciclo-vida`, `email-teste` e `enviar-link-computador`; 5) modelos do Auth. Publicar a função antes das imagens deixa e-mail com imagem quebrada.
+
+**Apresentação da Precí:** campanha `apresenta-preci`, uma vez por pessoa, às 11h de dia útil: 15, 25, 40 e depois 50 por dia, começando por quem usou o app mais recentemente. Respeita a reserva diária (abaixo). Para sozinha com 1 marcação de spam, mais de 5% de devolução ou mais de 8% de saída. Com a chave ligada, a régua não envia para quem ainda está na fila da apresentação. Simular: `{"preci":true}`. Ligar só com "sim" do Erick: `update public.email_config set valor = 'true' where chave = 'preci_ativa';`
+
+**Conta só para leitura:** com o fim do plano Grátis, a régua avisa quando a conta não pode mais cadastrar (`pode_gravar`), em vez de pedir algo que o app bloqueia.
+
+**Reserva para a confirmação de cadastro (23/12/2026):** confirmação e troca de senha saem pela mesma conta do Resend. Régua, d1/d3, apresentação, avisos de teste e campanhas manuais consultam `email_cota_restante()`: `limite_diario` (100) menos `reserva_diaria` (10), menos os já enviados e os cadastros do dia (UTC, como a cota do Resend). O que não couber sai na próxima rodada. Se a conta do Resend for paga: `update public.email_config set valor = '1000' where chave = 'limite_diario';`
+
+**Reinício do teste (23/12/2026, migration `20261223150000_reinicio_teste.sql`):** toda conta que não pagava em 23/12 ganhou 7 dias novos, que começam na primeira vez que a pessoa abre ou entra no app (`meu_acesso()` marca `teste_reinicios.inicio`). Vitalícios, assinantes e pagamento vencido ficaram fora. Os e-mails leem `email_acesso(uid)`: `livre`, `pendente` (avisa dos 7 dias) ou `leitura`. Avisos de fim: `reinicio_d5` e `reinicio_fim`. Teste da regra: `supabase/tests/reinicio_teste.sql` (só dentro de begin/rollback).
+
+**Sempre publicar a partir do `master`:** em 21/12 um deploy feito do `master` desfez o layout de 15 e 18/12, que só existia em `feat/native-store-build`.
 
 ## Logo do remetente (BIMI)
 

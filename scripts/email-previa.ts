@@ -12,6 +12,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEMAS, escolher, montarRegua } from '../supabase/functions/email-ciclo-vida/regua.ts';
+import { montarBoasVindas } from '../supabase/functions/email-ciclo-vida/boasvindas.ts';
+import { montarApresentacao } from '../supabase/functions/email-ciclo-vida/preci.ts';
 import type { Candidato, Dados } from '../supabase/functions/email-ciclo-vida/regua.ts';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,6 +40,7 @@ const ETAPA_NOME: Record<string, string> = {
 };
 const FORMATO_NOME: Record<string, string> = {
   passo: 'Passo a passo', painel: 'Painel de números', tela: 'Tela anotada', carta: 'Carta', mito: 'Mito ou verdade', checklist: 'Checklist',
+  preci: 'Com a Precí',
   simples: 'Teste A/B: versão simples', design: 'Teste A/B: versão com layout',
 };
 
@@ -59,15 +62,13 @@ function render(temaId: string, formato: string, estagio: string) {
   return montarRegua({ tema, variante, campanha: `regua-${tema.id}` }, EXEMPLO, estagio as Candidato['estagio'], '#descadastro');
 }
 
-function cartao(temaId: string, formato: string, estagio: string, info: string): string {
-  const tema = TEMAS.find((t) => t.id === temaId)!;
-  const v = tema.variantes.find((x) => x.formato === formato)!;
-  const m = render(temaId, formato, estagio);
+type Email = { assunto: string; html: string };
+function cartaoEmail(m: Email, chips: string[], info: string): string {
   const doc = esc(embutirImagens(m.html));
   const previa = m.html.match(/mso-hide:all;">([^&]*)/)?.[1] || '';
   return `<article class="modelo">
     <header class="modelo-cab">
-      <div class="chips"><span class="chip forte">${esc(FORMATO_NOME[formato])}</span><span class="chip">${esc(tema.id)}</span><span class="chip">assunto: ${esc(v.padrao)}</span>${info ? `<span class="chip alerta">${esc(info)}</span>` : ''}</div>
+      <div class="chips">${chips.map((c, i) => `<span class="chip${i ? '' : ' forte'}">${esc(c)}</span>`).join('')}${info ? `<span class="chip alerta">${esc(info)}</span>` : ''}</div>
       <div class="caixa-entrada"><b>Precificaí</b><span class="assunto">${esc(m.assunto)}</span><span class="previa">${previa}</span></div>
     </header>
     <div class="telas">
@@ -76,12 +77,25 @@ function cartao(temaId: string, formato: string, estagio: string, info: string):
     </div>
   </article>`;
 }
+function cartao(temaId: string, formato: string, estagio: string, info: string): string {
+  const tema = TEMAS.find((t) => t.id === temaId)!;
+  const v = tema.variantes.find((x) => x.formato === formato)!;
+  return cartaoEmail(render(temaId, formato, estagio), [FORMATO_NOME[formato], tema.id, `assunto: ${v.padrao}`], info);
+}
 
 // ---------- seções ----------
 
 let resumo = '';
 let amanha = '';
-const doCatalogo: string[] = [];
+const doCatalogo: string[] = [
+  cartaoEmail(montarApresentacao({ negocio: EXEMPLO.negocio!, acesso: 'pendente', linkSair: '#descadastro' }), ['Apresentação da Precí'], ''),
+];
+for (const campanha of ['d1', 'd3'] as const) {
+  for (const estagio of Object.keys(ETAPA_NOME) as Candidato['estagio'][]) {
+    const m = montarBoasVindas({ campanha, estagio, plano: 'free', negocio: EXEMPLO.negocio!, linkSair: '#descadastro' });
+    if (m) doCatalogo.push(cartaoEmail(m, [campanha === 'd1' ? '1 dia após o cadastro' : '3 dias após o cadastro', ETAPA_NOME[estagio]], ''));
+  }
+}
 for (const t of TEMAS) {
   const etapa = t.para === 'mensal' ? 'ativo' : t.para[0];
   for (const v of t.variantes) doCatalogo.push(cartao(t.id, v.formato, etapa, ''));

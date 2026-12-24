@@ -1,13 +1,13 @@
 // Textos dos e-mails do teste grátis de 7 dias (10/12/2026). Puro: roda no
 // Node para testes e prévia (__tests__/emailTeste.test.mjs).
 
-export const APP = 'https://app.precificaiapp.com/';
-const FONTE = "'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const VERDE = '#004d47';
-const CORPO = '#3d4a48';
-const SUAVE = '#6b7d7b';
+import { APP, esc, htmlPreco, montar, par } from '../email-ciclo-vida/layout.ts';
 
-export type Etapa = 'teste_d5' | 'teste_fim' | 'aviso-teste-2026-12';
+export { APP, esc };
+
+/** reinicio_*: mesmos textos, para quem ganhou 7 dias novos em 23/12 (contados da volta ao app). */
+export type Etapa = 'teste_d5' | 'teste_fim' | 'reinicio_d5' | 'reinicio_fim' | 'aviso-teste-2026-12';
+const BASE: Partial<Record<Etapa, Etapa>> = { reinicio_d5: 'teste_d5', reinicio_fim: 'teste_fim' };
 
 /** Data por extenso curto em Brasília: "18/12". */
 export function diaMesBrasilia(iso: string): string {
@@ -51,28 +51,20 @@ function conteudo(etapa: Etapa, fim: string): { assunto: string; linhas: string[
   };
 }
 
-export function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-export function montarEmailTeste(etapa: Etapa, fim: string, linkSair: string): { assunto: string; html: string; texto: string } {
+export function montarEmailTeste(campanha: Etapa, fim: string, linkSair: string): { assunto: string; html: string; texto: string } {
+  const etapa = BASE[campanha] || campanha;
   const c = conteudo(etapa, fim);
-  const p = (t: string, cor = CORPO, tam = 16) =>
-    `<p style="margin:0 0 16px 0;font-family:${FONTE};font-size:${tam}px;line-height:${tam + 10}px;color:${cor};">${t}</p>`;
-  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(c.assunto)}</title></head>
-<body style="margin:0;padding:0;background-color:#f4f6f5;">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f5;"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border-radius:12px;">
-<tr><td style="padding:28px 28px 8px 28px;">
-${p('Oi!', VERDE, 20)}
-${c.linhas.map((l) => p(esc(l))).join('\n')}
-<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 24px 0;"><tr><td style="border-radius:8px;background-color:${VERDE};">
-<a href="${APP}" style="display:inline-block;padding:14px 28px;font-family:${FONTE};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">${esc(c.botao)}</a>
-</td></tr></table>
-${p('Ficou com dúvida? É só responder este e-mail.', SUAVE, 14)}
-</td></tr>
-<tr><td style="padding:0 28px 24px 28px;">${p(`<a href="${linkSair}" style="color:${SUAVE};">Não quero mais receber e-mails</a>`, SUAVE, 12)}</td></tr>
-</table></td></tr></table></body></html>`;
-  const texto = ['Oi!', '', ...c.linhas, '', `${c.botao}: ${APP}`, '', 'Ficou com dúvida? É só responder este e-mail.', '', `Não quero mais receber e-mails: ${linkSair}`].join('\n');
-  return { assunto: c.assunto, html, texto };
+  const data = diaMesBrasilia(fim);
+  // A Precí fala dos dados da pessoa, nunca do pagamento (.specs/plans/preci-interacoes.md).
+  const cab = etapa === 'teste_d5'
+    ? { selo: 'Teste grátis', titulo: data ? `Seu teste grátis vai até ${data}` : 'Seu teste grátis acaba em 2 dias', pose: 'lembrete' as const, fala: 'Passei para lembrar, para ninguém ser pego de surpresa.' }
+    : etapa === 'teste_fim'
+      ? { selo: 'Teste grátis', titulo: 'Seu teste grátis acabou', pose: 'certo' as const, fala: 'Tudo o que você cadastrou está bem guardado. Eu tomo conta.' }
+      : { selo: 'Novidade no Precificaí', titulo: '7 dias com tudo liberado', pose: 'presente' as const, fala: 'Tem novidade! Abri todas as portas do app para você.' };
+  return montar({
+    formato: 'passo', assunto: c.assunto, previa: c.linhas[0], ...cab,
+    corpo: [par('Olá!'), ...c.linhas.map((l) => par(esc(l))), etapa === 'aviso-teste-2026-12' ? '' : htmlPreco()].join(''),
+    link: `${APP}?utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(campanha)}`,
+    cta: c.botao, linkSair,
+  });
 }

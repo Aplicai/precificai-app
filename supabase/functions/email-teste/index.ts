@@ -6,7 +6,7 @@
 // (email_envios). Textos em ./textos.ts.
 //
 // Chamadas (POST, header x-cron-secret = EMAIL_CRON_SECRET):
-//   { automatico: true }                         → teste_d5 + teste_fim (pg_cron de hora em
+//   { automatico: true }                         → teste_* e reinicio_* (pg_cron de hora em
 //                                                   hora; só envia entre 9h e 20h de Brasília)
 //   { campanha: 'aviso-teste-2026-12' }          → simulação: só a contagem (não envia)
 //   { campanha: 'aviso-teste-2026-12', enviar: true, limite: 50 } → envia de verdade
@@ -17,6 +17,7 @@
 
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { cotaRestante } from '../_shared/cotaEmail.ts';
 import { segredoConfere } from '../_shared/segredo.ts';
 import { montarEmailTeste } from './textos.ts';
 import type { Etapa } from './textos.ts';
@@ -76,7 +77,8 @@ async function enviarEtapa(supabase: any, etapa: Etapa, limite: number) {
   const lista = (data || []) as Candidato[];
   let enviados = 0;
   const falhas: string[] = [];
-  for (const c of lista.slice(0, limite)) {
+  const cabem = Math.min(limite, await cotaRestante(supabase)); // o resto sai na próxima rodada
+  for (const c of lista.slice(0, cabem)) {
     // Reserva antes (unique user_id + campanha impede envio duplo); falhou → libera.
     const { error: errReserva } = await supabase.from('email_envios').insert({ user_id: c.user_id, campanha: etapa });
     if (errReserva) continue;
@@ -91,7 +93,7 @@ async function enviarEtapa(supabase: any, etapa: Etapa, limite: number) {
     }
     await espera(600); // Resend: no máximo ~2 por segundo
   }
-  return { etapa, candidatos: lista.length, enviados, falhas };
+  return { etapa, candidatos: lista.length, cabem, enviados, falhas };
 }
 
 serve(async (req) => {
@@ -108,7 +110,7 @@ serve(async (req) => {
     const h = horaBrasilia();
     if (h < 9 || h >= 20) return json({ ok: true, pulado: 'fora do horário', hora: h });
     const relatorio = [];
-    for (const etapa of ['teste_fim', 'teste_d5'] as Etapa[]) relatorio.push(await enviarEtapa(supabase, etapa, MAX_AUTOMATICO));
+    for (const etapa of ['teste_fim', 'reinicio_fim', 'teste_d5', 'reinicio_d5'] as Etapa[]) relatorio.push(await enviarEtapa(supabase, etapa, MAX_AUTOMATICO));
     return json({ ok: true, relatorio });
   }
 
