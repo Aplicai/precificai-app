@@ -75,6 +75,9 @@ import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal
 import TrocaUnidadeModal from '../components/TrocaUnidadeModal';
 import { pedirAvisoMargem } from '../components/AvisoMargemHost';
 import { isDbErrorResult } from '../database/supabaseDb';
+import { estadoCargaFicha, podeGravarRegistro } from '../utils/gravacaoSegura';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
+import Skeleton from '../components/Skeleton';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 import { SALVAR_INVALIDO, desfechoDoSalvar } from '../utils/pulsoSucesso';
 import { fatorTrocaUnidade, converterQuantidadeUso, converterUsosDoInsumo, contarReceitasDoInsumo, trocaPrecisaAviso, mensagemTrocaFamilia } from '../utils/conversaoUnidadeUso';
@@ -201,6 +204,17 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   // Auto-save state
   const [saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved'
   const [loaded, setLoaded] = useState(false);
+  // Tour v8 re-check (GRAVE 3): o ingrediente não carregou (sem internet).
+  // Antes abria o formulário VAZIO com "Salvar e voltar" ativo; agora a Precí
+  // com "Tentar de novo" e nada é gravado (mesma regra da ficha do produto).
+  const [erroCarga, setErroCarga] = useState(null);
+  const erroCargaRef = useRef(null);
+  function definirErroCarga(nivel) { erroCargaRef.current = nivel; setErroCarga(nivel); }
+  const [recarregando, setRecarregando] = useState(false);
+  async function recarregarItem() {
+    setRecarregando(true);
+    try { await loadItem(); } finally { setRecarregando(false); }
+  }
   const saveTimerRef = useRef(null);
   const formRef = useRef(form);
   formRef.current = form;
@@ -385,8 +399,23 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   }
 
   async function loadItem() {
+    let item = null;
+    try {
+      const db = await getDatabase();
+      item = await db.getFirstAsync('SELECT * FROM materias_primas WHERE id = ?', [editId]);
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.loadItem]', e);
+      item = null;
+    }
+    // getFirstAsync devolve null em erro e em "não existe": nos dois o form
+    // ficaria vazio e salvar sobrescreveria o ingrediente → bloqueia.
+    if (!item || isDbErrorResult(item)) {
+      definirErroCarga('registro');
+      setLoaded(true);
+      return;
+    }
+    definirErroCarga(null);
     const db = await getDatabase();
-    const item = await db.getFirstAsync('SELECT * FROM materias_primas WHERE id = ?', [editId]);
     if (item) {
       // APP-14: detecta se o valor foi pré-preenchido pelo Kit (marcador no campo marca).
       // Esconde o marcador da UI e ativa o badge "valor estimado".
@@ -564,6 +593,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
   }
   async function autoSaveImpl({ soNome = false, lancarErro = false, segundoPlano = false } = {}) {
     if (estaSomenteLeitura()) return []; // só leitura: nada é gravado
+    if (!podeGravarRegistro(erroCargaRef.current)) return []; // não carregou: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return SALVAR_INVALIDO; // não salva sem nome
     if (!formMudou(f)) { precoPendenteRef.current = false; return []; } // igual ao carregado/último salvo
@@ -1316,6 +1346,29 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         navigation.goBack();
       },
     });
+  }
+
+  // Abrindo um ingrediente: esqueleto até carregar (antes o form vazio aparecia).
+  const carga = estadoCargaFicha({ editando: !!editId, erroCarga });
+  if (editId && !loaded) {
+    return (
+      <ModalFormWrapper title={formTitle} onClose={fecharFormulario}>
+        <Skeleton.Form blocos={3} />
+      </ModalFormWrapper>
+    );
+  }
+  if (!carga.mostrarForm) {
+    return (
+      <ModalFormWrapper title={formTitle} onClose={fecharFormulario}>
+        <View style={{ padding: spacing.md }}>
+          <PreciSemConexao
+            onRetry={recarregarItem}
+            tentando={recarregando}
+            texto="Não consegui abrir este ingrediente agora. Quando a internet voltar, toque em Tentar de novo. Nada foi apagado."
+          />
+        </View>
+      </ModalFormWrapper>
+    );
   }
 
   return (

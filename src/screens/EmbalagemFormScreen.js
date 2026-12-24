@@ -7,6 +7,8 @@ import InputField from '../components/InputField';
 import PickerSelect from '../components/PickerSelect';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciDica from '../components/preci/PreciDica';
+import PreciSemConexao from '../components/preci/PreciSemConexao';
+import { estadoCargaFicha, podeGravarRegistro } from '../utils/gravacaoSegura';
 import { falaFormEmbalagem } from '../components/preci/formularios';
 import PreciReacao from '../components/preci/PreciReacao';
 import { reacaoDe } from '../components/preci/reacoes';
@@ -100,6 +102,17 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const [loaded, setLoaded] = useState(false);
   // G08: editando, o formulário abria vazio (~2 s) até o banco responder.
   const [carregando, setCarregando] = useState(!!editId);
+  // Tour v8 re-check (GRAVE 3): a embalagem não carregou (sem internet). Antes
+  // abria o formulário VAZIO com "Salvar e voltar" ativo; agora a Precí com
+  // "Tentar de novo" e nada é gravado (mesma regra da ficha do produto).
+  const [erroCarga, setErroCarga] = useState(null);
+  const erroCargaRef = useRef(null);
+  function definirErroCarga(nivel) { erroCargaRef.current = nivel; setErroCarga(nivel); }
+  const [recarregando, setRecarregando] = useState(false);
+  async function recarregarItem() {
+    setRecarregando(true);
+    try { await carregarItem(); } finally { setRecarregando(false); }
+  }
   const saveTimerRef = useRef(null);
   const formRef = useRef(form);
   formRef.current = form;
@@ -256,7 +269,17 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       getCategoriasPadraoDaEmbalagem(db, editId, 'delivery'),
     ]);
     padroesP.catch(() => {});
-    const item = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [editId]);
+    let item = null;
+    try {
+      item = await db.getFirstAsync('SELECT * FROM embalagens WHERE id = ?', [editId]);
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[EmbalagemForm.loadItem]', e);
+      item = null;
+    }
+    // getFirstAsync devolve null em erro e em "não existe": nos dois o form
+    // ficaria vazio e salvar sobrescreveria a embalagem → bloqueia.
+    if (!item) { definirErroCarga('registro'); setLoaded(true); return; }
+    definirErroCarga(null);
     if (item) {
       const carregado = {
         nome: item.nome, marca: item.marca || '',
@@ -311,6 +334,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   // Auto-save para modo edição
   async function autoSave() {
     if (estaSomenteLeitura()) return; // só leitura: nada é gravado
+    if (!podeGravarRegistro(erroCargaRef.current)) return; // não carregou: nada é gravado
     const f = formRef.current;
     if (!f.nome.trim()) return SALVAR_INVALIDO; // não salva sem nome
 
@@ -564,12 +588,21 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     });
   }
 
+  const semCarga = !estadoCargaFicha({ editando: !!editId, erroCarga }).mostrarForm;
   return (
     <ModalFormWrapper title={formTitle} onClose={goBack}>
       {carregando ? (
         <View style={styles.carregando} accessibilityLiveRegion="polite">
           <ActivityIndicator color={colors.primary} />
           <Text style={styles.carregandoTexto}>Abrindo a embalagem…</Text>
+        </View>
+      ) : semCarga ? (
+        <View style={{ padding: spacing.md }}>
+          <PreciSemConexao
+            onRetry={recarregarItem}
+            tentando={recarregando}
+            texto="Não consegui abrir esta embalagem agora. Quando a internet voltar, toque em Tentar de novo. Nada foi apagado."
+          />
         </View>
       ) : (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -883,7 +916,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
       )}
 
       {/* Footer: save+back (edição) ou botão salvar (novo). Carregando: nada para salvar ainda. */}
-      {carregando ? null : editId ? (
+      {carregando || semCarga ? null : editId ? (
         <View style={styles.editFooter}>
           {saveStatus && (
             <View style={styles.autoSaveBar}>

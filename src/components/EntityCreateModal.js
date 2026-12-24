@@ -35,6 +35,7 @@ import { paraOndeVaiPreco } from '../utils/paraOndeVaiPreco';
 import UndoToast from './UndoToast';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import PreciDica from './preci/PreciDica';
+import PreciSemConexao from './preci/PreciSemConexao';
 import { falaFormProduto, falaFormReceitaBase } from './preci/formularios';
 import Skeleton from './Skeleton';
 import { useNavigation } from '@react-navigation/native';
@@ -430,6 +431,10 @@ export default function EntityCreateModal({
     if (itens.length > 0) setErro((e) => (e && /sem ingredientes|pelo menos um item/i.test(e) ? null : e));
   }, [itens.length]);
   const [loading, setLoading] = useState(false);
+  // Tour v8 re-check (GRAVE 3): o registro (produto/receita base) não veio
+  // (sem internet). Antes ficava o formulário vazio com o erro no rodapé;
+  // agora a Precí com "Tentar de novo" no lugar do form e o Salvar desligado.
+  const [cargaRegistroFalhou, setCargaRegistroFalhou] = useState(false);
   // Tour 10 (B04b): "Criar como receita base" abre com os ingredientes da IA,
   // que chegam depois de uma leitura; até lá a folha mostrava rende 0 e
   // "Sem ingredientes" como se tivesse vindo vazia.
@@ -794,6 +799,7 @@ export default function EntityCreateModal({
     const seq = loadSeqRef.current;
     const isStale = () => seq !== loadSeqRef.current;
     setLoading(true);
+    setCargaRegistroFalhou(false);
     cargaEdicaoFalhouRef.current = true; // liberado só quando a carga termina bem
     try {
       // Sessão 28.20: ANTES de carregar do DB, checa se tem draft em memória
@@ -897,6 +903,7 @@ export default function EntityCreateModal({
         const p = rows && rows[0];
         if (!p) {
           setErro('Produto não encontrado');
+          setCargaRegistroFalhou(true);
           setLoading(false);
           return;
         }
@@ -971,6 +978,7 @@ export default function EntityCreateModal({
         const p = rows && rows[0];
         if (!p) {
           setErro('Receita base não encontrada');
+          setCargaRegistroFalhou(true);
           setLoading(false);
           return;
         }
@@ -1054,6 +1062,7 @@ export default function EntityCreateModal({
     } catch (e) {
       if (isStale()) return;
       setErro('Erro ao carregar');
+      setCargaRegistroFalhou(true);
       if (typeof console !== 'undefined' && console.error) console.error('[EntityCreateModal.loadForEdit]', e);
     }
     if (isStale()) return;
@@ -2705,6 +2714,15 @@ export default function EntityCreateModal({
                 <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={[styles.itensHint, { marginLeft: 8 }]}>Colocando os ingredientes da receita...</Text>
               </View>
+            ) : (cargaRegistroFalhou && isEditing && !loading) ? (
+              <View style={{ paddingVertical: spacing.md }}>
+                <PreciSemConexao
+                  onRetry={loadForEdit}
+                  texto={isProduto
+                    ? 'Não consegui abrir este produto agora. Quando a internet voltar, toque em Tentar de novo. Nada foi apagado.'
+                    : 'Não consegui abrir esta receita base agora. Quando a internet voltar, toque em Tentar de novo. Nada foi apagado.'}
+                />
+              </View>
             ) : (loading && isEditing) ? (
               // Tour 20 (rodada 21): editando, o formulário vazio ("Ex: Massa de
               // pizza", "Nenhum item disponível") aparecia ~1,5 s antes dos dados.
@@ -3063,7 +3081,7 @@ export default function EntityCreateModal({
           )}
 
           {/* Footer */}
-          {erro && (
+          {erro && !(cargaRegistroFalhou && isEditing) && (
             <View style={styles.errorBanner}>
               <Icon name="alert-circle" size={14} color={colors.error} />
               <Text style={styles.errorText}>{erro}</Text>
@@ -3121,7 +3139,7 @@ export default function EntityCreateModal({
               onPressOut={pulso.aoSoltar}
               accessibilityRole="button"
               accessibilityLabel={pulso.mostrando ? 'Salvo' : 'Salvar'}
-              disabled={saving || loading || pulso.mostrando}
+              disabled={saving || loading || pulso.mostrando || (cargaRegistroFalhou && isEditing)}
             >
               <Icon name="check" size={14} color="#fff" />
               <Text style={styles.btnPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
