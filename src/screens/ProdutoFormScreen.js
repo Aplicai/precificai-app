@@ -63,6 +63,7 @@ import UndoToast from '../components/UndoToast';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 import { nadaMudouNaFicha } from '../utils/salvarSemMudanca';
 import { avaliarPrecoDaFicha, textoPrecoForaDoNormal } from '../utils/precoFichaPlausivel';
+import { registrarGuardaDeSaida } from '../utils/guardaDeSaida';
 
 const REMOVE_HIT_SLOP = hitSlopPara(32); // removeTouch 32×32 → 48×48
 
@@ -562,6 +563,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // Reload aux data when a modal form (transparentModal) is closed and we return
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
+      // Saiu por navigate (a ficha seguiu montada) e voltou: pergunta de novo.
+      liberarPrecoSaidaRef.current = false;
       loadAuxData();
     });
     return unsubscribe;
@@ -575,6 +578,17 @@ export default function ProdutoFormScreen({ route, navigation }) {
   pendentesSaidaRef.current = () => pendentesDoAutosave();
   const avaliarPrecoAtualRef = useRef(null);
   avaliarPrecoAtualRef.current = avaliarPrecoAtual;
+
+  // Web re-check v3 (04): a seta do WebHeader navega sem beforeRemove; a
+  // mesma pergunta do preço fora do normal vale para ela (utils/guardaDeSaida).
+  useEffect(() => registrarGuardaDeSaida(route.key, (prosseguir) => {
+    if (allowExit.current || !editId || liberarPrecoSaidaRef.current) return false;
+    let pede = false;
+    try { pede = avaliarPrecoAtualRef.current().precisaConfirmar; } catch (_) { pede = false; }
+    if (!pede) return false;
+    setPrecoPendenteSaida({ tipo: 'sair', prosseguir });
+    return true;
+  }), [route.key, editId]);
 
   // Intercepta saída para validar campos
   useEffect(() => {
@@ -1615,7 +1629,12 @@ export default function ProdutoFormScreen({ route, navigation }) {
     if (pendente.tipo === 'sair') {
       liberarPrecoSaidaRef.current = true;
       // O próximo render já tem o preço escolhido no form/refs.
-      setTimeout(() => { try { navigation.dispatch(pendente.acao); } catch (_) { liberarPrecoSaidaRef.current = false; } }, 0);
+      setTimeout(() => {
+        try {
+          if (typeof pendente.prosseguir === 'function') pendente.prosseguir();
+          else navigation.dispatch(pendente.acao);
+        } catch (_) { liberarPrecoSaidaRef.current = false; }
+      }, 0);
     } else {
       setSalvarDepois(true);
     }

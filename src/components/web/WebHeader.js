@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { pedirSaida } from '../../utils/guardaDeSaida';
 import ConfirmDeleteModal from '../ConfirmDeleteModal';
 import { inicialDaConta } from '../../utils/iniciaisConta';
 import { getDatabase } from '../../database/database';
@@ -238,6 +239,13 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
 
   function handleGoBack() {
     if (tituloFixo) { if (aoVoltar) aoVoltar(); return; }
+    // Web re-check v3 (04): navigate não dispara o beforeRemove da tela; quem
+    // tem guarda (ex.: preço da ficha sem confirmar) decide antes de sair.
+    if (pedirSaida(currentStackRoute?.key, voltarDeFato)) return;
+    voltarDeFato();
+  }
+
+  function voltarDeFato() {
     // 1. Check returnTo param (passed when navigating from another context)
     if (returnTo) {
       const returnParent = PARENT_SCREENS[returnTo];
