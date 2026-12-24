@@ -9,13 +9,15 @@
  *   await pulso.pulsar();   // resolve depois do pulso (já com reduzir movimento)
  *   navigation.goBack();
  *
- * `pulso.mostrando` fica true por 1,2 s (rótulo "✓ Salvo"). Regras puras em
+ * `pulso.mostrando` fica true por 1,2 s (rótulo "✓ Salvo"). Se a tela desmontar
+ * durante a espera, a promessa de `pulsar()` não resolve (o que vem depois não
+ * roda). Regras puras em
  * src/utils/pulsoSucesso.js.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable } from 'react-native';
 import { useReduzirMovimento } from './useReduzirMovimento';
-import { etapasDoPulso, esperaAntesDeSair, TEMPO_SALVO_MS } from '../utils/pulsoSucesso';
+import { etapasDoPulso, esperaAntesDeSair, criarEspera, TEMPO_SALVO_MS } from '../utils/pulsoSucesso';
 
 /** Pressable que aceita estilo animado (array, não função). */
 export const PressableAnimado = Animated.createAnimatedComponent(Pressable);
@@ -32,10 +34,20 @@ export default function usePulsoSucesso() {
   const mostrandoRef = useRef(false);
   const timer = useRef(null);
   const animRef = useRef(null);
+  // Revisão UX (7): a tela sumiu no meio do pulso → cancela a espera; o
+  // `await pulsar()` não continua (nada de navegar/fechar desmontado).
+  const montadoRef = useRef(true);
+  const esperasRef = useRef(new Set());
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-    animRef.current?.stop?.();
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+      if (timer.current) clearTimeout(timer.current);
+      animRef.current?.stop?.();
+      esperasRef.current.forEach((e) => e.cancelar());
+      esperasRef.current.clear();
+    };
   }, []);
 
   const pulsar = useCallback(() => {
@@ -58,8 +70,10 @@ export default function usePulsoSucesso() {
       })));
       animRef.current.start();
     }
-    const espera = esperaAntesDeSair(reduzir);
-    return new Promise((r) => (espera ? setTimeout(r, espera) : r()));
+    if (!montadoRef.current) return new Promise(() => {});
+    const espera = criarEspera(esperaAntesDeSair(reduzir));
+    esperasRef.current.add(espera);
+    return espera.promessa.then(() => { esperasRef.current.delete(espera); });
   }, [reduzir, escala, opacidade]);
 
   // Opacidade sempre (não é movimento); escala só sem "reduzir movimento".

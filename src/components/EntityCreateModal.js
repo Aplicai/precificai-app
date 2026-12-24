@@ -2283,7 +2283,8 @@ export default function EntityCreateModal({
         } catch (_) {}
       }
 
-      setSaving(false);
+      // Revisão UX (7): o "Salvar" só volta a aceitar toque depois do pulso
+      // (antes piscava ligado durante as esperas abaixo).
       // Sessão 28.36: se o preparo recém-criado veio de "+ Preparo" dentro de
       // um produto pai, anexa o preparo ao draft do produto. Só roda quando
       // estamos no MODO PREPARO e tem um produto pai esperando.
@@ -2339,6 +2340,7 @@ export default function EntityCreateModal({
         try { convidarDepois('primeiro_produto'); } catch (_) {}
       }
       await pulso.pulsar();
+      setSaving(false);
       onSaved && onSaved(savedId);
       onClose && onClose();
     } catch (e) {

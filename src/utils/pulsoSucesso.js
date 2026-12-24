@@ -40,6 +40,27 @@ export function esperaAntesDeSair(reduzir) {
   return reduzir ? 0 : DURACAO_PULSO_MS;
 }
 
+/**
+ * Espera cancelável (o tempo do pulso antes de sair da tela). `cancelar()`
+ * deixa a promessa pendente para sempre: quem faz `await` (navegar, fechar)
+ * não roda numa tela que já sumiu. ms 0 → resolve na hora.
+ */
+export function criarEspera(ms, { agendar = setTimeout, cancelar = clearTimeout } = {}) {
+  let id = null;
+  let cancelada = false;
+  const promessa = new Promise((resolve) => {
+    if (!ms) { resolve(); return; }
+    id = agendar(() => { id = null; if (!cancelada) resolve(); }, ms);
+  });
+  return {
+    promessa,
+    cancelar() {
+      cancelada = true;
+      if (id != null) { cancelar(id); id = null; }
+    },
+  };
+}
+
 /** Rótulo, ícone e se aceita toque. Durante o "Salvo" não aceita toque (sem gravação dupla). */
 export function estadoDoBotao({ texto, carregando = false, mostrandoSucesso = false, disabled = false, textoSucesso } = {}) {
   if (mostrandoSucesso && !carregando) {
