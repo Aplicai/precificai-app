@@ -171,3 +171,24 @@ export function hrefSemRotaDeEntrada(href) {
   if (!CAMINHOS_DE_ENTRADA.includes(caminho)) return null;
   return `${u.origin}/${u.search}${u.hash}`;
 }
+
+/**
+ * Tour v8 re-check (web m-18): no computador a raiz do Mais (MaisMain) é
+ * trocada pelo Financeiro, e a barra lateral abre as ferramentas sem a raiz
+ * por baixo. Encolhendo a janela para o celular, a aba Mais ficava presa na
+ * ferramenta, sem voltar. Devolve a pilha com o MaisMain no fundo (o
+ * Financeiro de base do computador vira o MaisMain), ou null se já está certa.
+ */
+export function pilhaDoMaisParaCelular(pilha) {
+  const raiz = RAIZ_DAS_ABAS.Mais;
+  if (!pilha || !Array.isArray(pilha.routes) || !pilha.routes.length) return null;
+  if (pilha.routes[0]?.name === raiz) return null;
+  const indice = Number.isInteger(pilha.index) ? pilha.index : pilha.routes.length - 1;
+  const atual = pilha.routes[Math.min(Math.max(indice, 0), pilha.routes.length - 1)];
+  let resto = pilha.routes;
+  // Base "Financeiro" posta pelo computador, com outra tela por cima: sai.
+  if (resto.length > 1 && resto[0]?.name === 'FinanceiroMain') resto = resto.slice(1);
+  const routes = [{ name: raiz }, ...resto];
+  const novoIndice = routes.indexOf(atual);
+  return { index: novoIndice >= 0 ? novoIndice : routes.length - 1, routes };
+}

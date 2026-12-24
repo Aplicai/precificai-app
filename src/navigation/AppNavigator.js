@@ -28,7 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import TelaAbertura from '../components/TelaAbertura';
 import { liberarSplash } from '../utils/splashApp';
-import { lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador, hrefSemRotaDeEntrada } from '../utils/navegacaoPersistida';
+import { lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador, hrefSemRotaDeEntrada, pilhaDoMaisParaCelular } from '../utils/navegacaoPersistida';
 
 import LoginScreen from '../screens/LoginScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
@@ -604,7 +604,23 @@ function telasDasFerramentas(pular = []) {
   );
 }
 
-function MaisStack() {
+function MaisStack({ navigation }) {
+  // Tour v8 re-check (web m-18): ferramenta aberta pela barra lateral do
+  // computador e a janela encolhida para o celular → a pilha do Mais ficava sem
+  // o MaisMain por baixo (sem voltar). No layout de celular, recoloca a raiz.
+  const { isDesktop } = useResponsiveLayout();
+  React.useEffect(() => {
+    if (isDesktop || !navigation || typeof navigation.getState !== 'function') return undefined;
+    const t = setTimeout(() => {
+      try {
+        const mais = navigation.getState()?.routes?.find((r) => r.name === 'Mais')?.state;
+        const nova = pilhaDoMaisParaCelular(mais);
+        if (!nova || !mais.key) return;
+        navigation.dispatch({ ...CommonActions.reset(nova), target: mais.key });
+      } catch (_) { /* segue */ }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [isDesktop, navigation]);
   return (
     <StackWithBanner>
     <Stack.Navigator

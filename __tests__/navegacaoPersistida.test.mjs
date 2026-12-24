@@ -9,6 +9,8 @@ import {
   lerNavegacaoDoNavegador, gravarNavegacaoNoNavegador, esquecerNavegacao,
   hrefSemRotaDeEntrada,
 } from '../src/utils/navegacaoPersistida.js';
+import { pilhaDoMaisParaCelular } from '../src/utils/navegacaoPersistida.js';
+import { readFileSync } from 'node:fs';
 import { LOCAL_KEYS_CLEARED_ON_SIGNOUT } from '../src/utils/logoutCleanup.js';
 
 const abas = (aba, pilha) => ({
@@ -100,4 +102,36 @@ test('tour v7 (003): fora das rotas de entrada não troca nada', () => {
   assert.equal(hrefSemRotaDeEntrada('https://precificaiapp.com/loginx'), null);
   assert.equal(hrefSemRotaDeEntrada(''), null);
   assert.equal(hrefSemRotaDeEntrada('não é url'), null);
+});
+
+// Tour v8 re-check (web m-18): Delivery aberto pelo menu lateral do computador
+// e a janela encolhida para celular: a aba Mais ficava só com [Delivery] (ou
+// [Financeiro, Delivery]) — sem seta de voltar e sem o menu por baixo.
+
+test('pilhaDoMaisParaCelular: [Delivery] ganha o MaisMain por baixo', () => {
+  const r = pilhaDoMaisParaCelular({ index: 0, routes: [{ name: 'DeliveryHub', key: 'd1', params: { _t: 1 } }] });
+  assert.deepEqual(r, { index: 1, routes: [{ name: 'MaisMain' }, { name: 'DeliveryHub', key: 'd1', params: { _t: 1 } }] });
+});
+
+test('pilhaDoMaisParaCelular: o Financeiro de base do computador vira o MaisMain', () => {
+  const r = pilhaDoMaisParaCelular({ index: 1, routes: [{ name: 'FinanceiroMain', key: 'f' }, { name: 'DeliveryHub', key: 'd' }] });
+  assert.deepEqual(r, { index: 1, routes: [{ name: 'MaisMain' }, { name: 'DeliveryHub', key: 'd' }] });
+});
+
+test('pilhaDoMaisParaCelular: só o Financeiro → [MaisMain, Financeiro]', () => {
+  const r = pilhaDoMaisParaCelular({ index: 0, routes: [{ name: 'FinanceiroMain', key: 'f' }] });
+  assert.deepEqual(r, { index: 1, routes: [{ name: 'MaisMain' }, { name: 'FinanceiroMain', key: 'f' }] });
+});
+
+test('pilhaDoMaisParaCelular: pilha já certa ou vazia → null', () => {
+  assert.equal(pilhaDoMaisParaCelular({ index: 1, routes: [{ name: 'MaisMain' }, { name: 'DeliveryHub' }] }), null);
+  assert.equal(pilhaDoMaisParaCelular(null), null);
+  assert.equal(pilhaDoMaisParaCelular({ routes: [] }), null);
+});
+
+test('AppNavigator: a aba Mais corrige a pilha ao passar para o layout de celular', () => {
+  const t = readFileSync(new URL('../src/navigation/AppNavigator.js', import.meta.url), 'utf8');
+  const mais = t.slice(t.indexOf('function MaisStack('), t.indexOf('const LAST_TAB_KEY'));
+  assert.match(mais, /pilhaDoMaisParaCelular\(/);
+  assert.match(mais, /CommonActions\.reset\(/);
 });
