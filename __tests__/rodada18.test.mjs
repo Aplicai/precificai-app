@@ -165,8 +165,8 @@ test('#7 maquininha duas vezes: o último selo é o que a conta mostra', () => {
 
 test('#8 campos do delivery com borda de foco', () => {
   const f = src('src/components/InputField.js');
-  assert.match(f, /foco && editable && styles\.inputFoco,/);
-  assert.match(f, /onFocus=\{\(e\) => \{ setFoco\(true\); if \(onFocus\) onFocus\(e\); \}\}/);
+  assert.match(f, /borda && editable && styles\.inputFoco,/);
+  assert.match(f, /onFocus=\{\(e\) => \{ enviar\('focus'\); if \(onFocus\) onFocus\(e\); \}\}/);
   assert.match(f, /inputFoco: \{ borderColor: colors\.primary \}/);
   const h = src('src/screens/DeliveryHubScreen.js');
   assert.match(h, /style=\{\[styles\.platInput, foco && \{ borderColor: colors\.primary \}/);

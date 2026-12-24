@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import { View, Text, TextInput, StyleSheet, Keyboard, Platform } from 'react-native';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
-import { selecaoDoCampo } from '../utils/cursorDoCampo';
+import { selecaoDoCampo, proximoEstadoDoCampo, ESTADO_INICIAL_DO_CAMPO } from '../utils/cursorDoCampo';
 
 /**
  * Sessão 28 — InputField agora aceita props extra para web mobile:
@@ -49,27 +49,26 @@ export default function InputField({
   const { isCompact } = useListDensity();
   // Tour 17 (rodada 18): o campo em foco ganha a borda verde (como os campos
   // da Entrada); antes nenhum campo daqui mostrava onde estava o cursor.
-  const [foco, setFoco] = useState(false);
+  // Re-check v3: `foco` é o foco real (onFocus → onBlur); `borda` some quando o
+  // teclado fecha; `tocado` solta o cursor já no toque (utils/cursorDoCampo).
+  const [campo, enviar] = useReducer(proximoEstadoDoCampo, ESTADO_INICIAL_DO_CAMPO);
+  const { foco, borda, tocado } = campo;
   const campoRef = useRef(null);
   const juntarRef = useCallback((el) => {
     campoRef.current = el;
     if (typeof inputRef === 'function') inputRef(el);
     else if (inputRef) inputRef.current = el;
   }, [inputRef]);
-  // Android: o voltar fecha o teclado sem tirar o foco; a borda sai junto com o teclado.
-  // Tour v8 re-check (GRAVE 1): tira o foco de verdade (blur), senão o próximo
-  // toque não dispara onFocus e o cursor fica preso no início ("91,305").
+  // Android: o voltar fecha o teclado sem tirar o foco; só a borda sai junto.
+  // Re-check v3 (android 27, 30, 31): NÃO chamar blur() aqui — o Android passava
+  // o foco para um campo de uma tela escondida atrás (o "Buscar" da lista).
   useEffect(() => {
-    if (!foco || Platform.OS === 'web') return undefined;
-    const sub = Keyboard.addListener('keyboardDidHide', () => {
-      const el = campoRef.current;
-      try {
-        if (el && typeof el.blur === 'function' && (typeof el.isFocused !== 'function' || el.isFocused())) el.blur();
-      } catch (_) { /* segue */ }
-      setFoco(false);
-    });
+    if (!borda || Platform.OS === 'web') return undefined;
+    const sub = Keyboard.addListener('keyboardDidHide', () => enviar('keyboardHide'));
     return () => { try { sub.remove(); } catch (_) {} };
-  }, [foco]);
+  }, [borda]);
+  let focadoNoNativo = false;
+  try { focadoNoNativo = !!campoRef.current?.isFocused?.(); } catch (_) { /* segue */ }
   const labelMarginBottom = isCompact ? 4 : 6;
   // Rodada 5 (18/12 tarde): campo com 40 de altura e fonte 14 em qualquer densidade.
   const inputHeight = compact.inputHeight;
@@ -92,7 +91,7 @@ export default function InputField({
             !editable && styles.inputDisabled,
             multiline && { height: numberOfLines * 36, textAlignVertical: 'top' },
             prefix && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeftWidth: 0 },
-            foco && editable && styles.inputFoco,
+            borda && editable && styles.inputFoco,
             error && { borderColor: colors.error, borderWidth: 1.5 },
             inputStyle,
           ]}
@@ -117,16 +116,14 @@ export default function InputField({
           // Tour v6 (198, 200, 264): no Android o campo de uma linha mostrava o
           // FIM do texto longo ("alda de caramelo…"). Fora do foco, cursor no início.
           // Tour v8 re-check (GRAVE 1): nunca preso enquanto o campo está focado (utils/cursorDoCampo).
-          selection={selecaoDoCampo({ os: Platform.OS, foco, multiline })}
-          // Se o campo ainda está focado no nativo (blur não aconteceu), o toque solta o cursor.
+          selection={selecaoDoCampo({ os: Platform.OS, foco, multiline, focadoNoNativo, tocado })}
+          // O toque solta o cursor antes do onFocus (e reacende a borda se o campo seguia focado).
           onPressIn={(e) => {
-            if (!foco && editable) {
-              try { if (campoRef.current?.isFocused?.()) setFoco(true); } catch (_) { /* segue */ }
-            }
+            if (editable) enviar('pressIn');
             if (onPressIn) onPressIn(e);
           }}
           onBlur={(e) => {
-            setFoco(false);
+            enviar('blur');
             // Tour v6 (198, 200, 264): no navegador o campo também ficava rolado
             // no fim do texto longo depois de sair dele; volta para o início.
             if (Platform.OS === 'web' && !multiline) {
@@ -134,7 +131,7 @@ export default function InputField({
             }
             if (onBlur) onBlur(e);
           }}
-          onFocus={(e) => { setFoco(true); if (onFocus) onFocus(e); }}
+          onFocus={(e) => { enviar('focus'); if (onFocus) onFocus(e); }}
           testID={testID}
         />
         {suffix && <Text style={styles.suffix} numberOfLines={1}>{suffix}</Text>}

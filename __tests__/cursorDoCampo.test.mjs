@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { selecaoDoCampo, INICIO_DO_TEXTO } from '../src/utils/cursorDoCampo.js';
+import { selecaoDoCampo, INICIO_DO_TEXTO, proximoEstadoDoCampo, ESTADO_INICIAL_DO_CAMPO } from '../src/utils/cursorDoCampo.js';
 
 // Tour v8 re-check (GRAVE 1): no Android o campo de preço punha o dígito no
 // INÍCIO ("1,305" + 9 → "91,305") depois de fechar o teclado pelo voltar e
@@ -25,11 +25,43 @@ test('várias linhas, web e iOS: nunca prende', () => {
   assert.equal(selecaoDoCampo({ os: 'ios', foco: false, multiline: false }), undefined);
 });
 
-test('InputField: teclado fechou → tira o foco do campo e solta o cursor ao tocar', () => {
+test('toque já solta o cursor, antes do onFocus', () => {
+  assert.equal(selecaoDoCampo({ os: 'android', foco: false, multiline: false, tocado: true }), undefined);
+});
+
+function rodar(eventos) {
+  return eventos.reduce((s, ev) => proximoEstadoDoCampo(s, ev), ESTADO_INICIAL_DO_CAMPO);
+}
+function sel(s) { return selecaoDoCampo({ os: 'android', foco: s.foco, multiline: false, tocado: s.tocado }); }
+
+test('bug original: toca no fim → digita → voltar (teclado fecha) → toca de novo → cursor solto', () => {
+  let s = rodar(['pressIn', 'focus']);
+  assert.equal(sel(s), undefined);
+  s = proximoEstadoDoCampo(s, 'keyboardHide');
+  assert.equal(s.foco, true, 'teclado fechar NÃO tira o foco lógico');
+  assert.equal(s.borda, false, 'a borda verde sai com o teclado');
+  assert.equal(sel(s), undefined, 'cursor nunca preso em 0 enquanto o campo segue focado');
+  s = proximoEstadoDoCampo(s, 'pressIn');
+  assert.equal(s.borda, true, 'tocar de novo reacende a borda');
+  assert.equal(sel(s), undefined);
+});
+
+test('saiu do campo de verdade (onBlur): cursor volta ao início e tudo zera', () => {
+  const s = rodar(['pressIn', 'focus', 'keyboardHide', 'blur']);
+  assert.deepEqual(s, ESTADO_INICIAL_DO_CAMPO);
+  assert.deepEqual(sel(s), INICIO_DO_TEXTO);
+});
+
+test('InputField: teclado fechar não chama blur() (foco ia para campo de tela escondida)', () => {
   const src = readFileSync(new URL('../src/components/InputField.js', import.meta.url), 'utf8');
-  const hide = src.slice(src.indexOf("'keyboardDidHide'"), src.indexOf("'keyboardDidHide'") + 400);
-  assert.match(hide, /\.blur\(\)/, 'keyboardDidHide precisa chamar blur() para o próximo toque disparar onFocus');
-  assert.match(src, /selecaoDoCampo\(/);
-  assert.match(src, /onPressIn=/, 'toque no campo ainda focado precisa soltar o cursor');
-  assert.doesNotMatch(src, /selection=\{!foco && !multiline/);
+  const i = src.indexOf("'keyboardDidHide'");
+  assert.ok(i > 0);
+  const hide = src.slice(i, i + 200);
+  assert.doesNotMatch(hide, /\.blur\(\)/, 'keyboardDidHide não pode chamar blur()');
+  assert.match(hide, /keyboardHide/);
+  assert.match(src, /selecaoDoCampo\(\{[^}]*focadoNoNativo[^}]*tocado/);
+  assert.match(src, /isFocused\?\.\(\)/, 'decisão do render consulta o foco nativo');
+  assert.match(src, /onPressIn=\{[\s\S]{0,80}enviar\('pressIn'\)/, 'toque solta o cursor');
+  assert.match(src, /onBlur=\{[\s\S]{0,40}enviar\('blur'\)/);
+  assert.match(src, /borda && editable && styles\.inputFoco/);
 });
