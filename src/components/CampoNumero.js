@@ -13,8 +13,9 @@
  *  - vazio: valor quando o campo fica vazio (padrão 0)
  *  - mostrarZero: false deixa o campo vazio quando o valor é 0
  *  - selecionarTudo: seleciona o texto ao focar (padrão true)
- *  - soltarAoFecharTeclado: tira o foco quando o teclado fecha (voltar do
- *    Android), para o campo não ficar destacado/selecionado (padrão false)
+ *  - soltarAoFecharTeclado: quando o teclado fecha (voltar do Android) grava o
+ *    digitado, esconde o cursor e recolhe a seleção — SEM blur(), que mandava
+ *    o foco para o próximo campo (padrão false)
  *  - demais props vão para o TextInput (style, keyboardType, ref...)
  *
  * Para usar com outro componente de campo (ex.: InputField), use o hook
@@ -27,6 +28,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import {
   formatarNumeroCampo, valorDoTextoCampo, textoDesatualizadoCampo,
 } from '../utils/campoNumero';
+import { aoFecharTecladoCampoNumero, aoTocarCampoNumero } from '../utils/cursorDoCampo';
 
 /**
  * Tour 19 (rodada 20): o `soltarAoFecharTeclado` para qualquer TextInput
@@ -76,33 +78,44 @@ export function useCampoNumero({
     if (onChange) onChange(n);
   }, [tipo, vazio, onChange]);
 
-  const handleBlur = useCallback((e) => {
+  // Grava o texto digitado sem sair do foco (teclado fechou pelo voltar).
+  const confirmar = useCallback(() => {
     const atual = textoRef.current;
+    if (!onConfirmar || atual === null) return;
+    const n = valorDoTextoCampo(atual, tipo, vazio);
+    if (!(typeof n === 'number' && Number.isNaN(n))) onConfirmar(n);
+  }, [tipo, vazio, onConfirmar]);
+
+  const handleBlur = useCallback((e) => {
+    confirmar();
     setTexto(null);
-    if (onConfirmar && atual !== null) {
-      const n = valorDoTextoCampo(atual, tipo, vazio);
-      if (!(typeof n === 'number' && Number.isNaN(n))) onConfirmar(n);
-    }
     if (onBlur) onBlur(e);
-  }, [tipo, vazio, onConfirmar, onBlur]);
+  }, [confirmar, onBlur]);
 
   return {
     value: texto !== null ? texto : formatarNumeroCampo(valor, tipo, { mostrarZero }),
     onChangeText: handleChange,
     onFocus: handleFocus,
     onBlur: handleBlur,
+    confirmarAgora: confirmar,
   };
 }
 
 function CampoNumero({
   valor, tipo = 'quantidade', onChange, onConfirmar, vazio = 0, mostrarZero = true,
-  selecionarTudo = true, soltarAoFecharTeclado = false, onFocus, onBlur, keyboardType = 'decimal-pad', ...rest
+  selecionarTudo = true, soltarAoFecharTeclado = false, onFocus, onBlur, onPressIn, onPressOut,
+  keyboardType = 'decimal-pad', ...rest
 }, ref) {
   // Tour 17 (rodada 18): no Android o voltar fecha o teclado mas o campo
   // continua em foco (o Qtd do produto ficava destacado, com o texto
-  // selecionado). Com soltarAoFecharTeclado, o teclado fechou: sai do foco.
+  // selecionado). Re-check v4 (android 11): o blur() daqui mandava o foco para
+  // o próximo campo; agora o teclado fechar grava, esconde o cursor e recolhe
+  // a seleção, e o campo segue focado (utils/cursorDoCampo).
   const inputRef = useRef(null);
   const focadoRef = useRef(false);
+  const campoRef = useRef(null);
+  const [cursorEscondido, setCursorEscondido] = useState(false);
+  const tocouEscondidoRef = useRef(false);
   const juntarRef = useCallback((el) => {
     inputRef.current = el;
     if (typeof ref === 'function') ref(el);
@@ -111,26 +124,48 @@ function CampoNumero({
   useEffect(() => {
     if (!soltarAoFecharTeclado || Platform.OS === 'web') return undefined;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (!focadoRef.current) return;
-      try { inputRef.current && inputRef.current.blur(); } catch (_) { /* segue */ }
+      const acao = aoFecharTecladoCampoNumero({ os: Platform.OS, ativo: true, focado: focadoRef.current });
+      if (acao.confirmar && campoRef.current) campoRef.current.confirmarAgora();
+      if (acao.recolherSelecao) {
+        try { inputRef.current && inputRef.current.setSelection && inputRef.current.setSelection(1000000, 1000000); } catch (_) { /* segue */ }
+      }
+      if (acao.esconderCursor) setCursorEscondido(true);
     });
     return () => { try { sub.remove(); } catch (_) {} };
   }, [soltarAoFecharTeclado]);
   const onBlurComposto = useCallback((e) => {
     focadoRef.current = false;
+    setCursorEscondido(false);
     if (onBlur) onBlur(e);
   }, [onBlur]);
+  // Toque no campo que seguiu focado: não vem onFocus, então devolve o cursor
+  // e, depois que o toque nativo posicionou o cursor, seleciona tudo de novo.
+  const onPressInComposto = useCallback((e) => {
+    const acao = aoTocarCampoNumero({ cursorEscondido, selecionarTudo });
+    tocouEscondidoRef.current = acao.selecionarTudo;
+    if (acao.mostrarCursor) setCursorEscondido(false);
+    if (onPressIn) onPressIn(e);
+  }, [cursorEscondido, selecionarTudo, onPressIn]);
+  const onPressOutComposto = useCallback((e) => {
+    if (tocouEscondidoRef.current) {
+      tocouEscondidoRef.current = false;
+      try { inputRef.current && inputRef.current.setSelection && inputRef.current.setSelection(0, 1000000); } catch (_) { /* segue */ }
+    }
+    if (onPressOut) onPressOut(e);
+  }, [onPressOut]);
   // No web o "selecionar tudo" é um onFocus; compõe com o nosso.
   // No nativo vem a prop de selecionar ao focar; repassada no spread abaixo.
   const { onFocus: selOnFocus, ...selResto } = selecionarTudo ? selecionarTudoAoFocarProps(Platform.OS) : {};
   const onFocusComposto = useCallback((e) => {
     focadoRef.current = true;
+    setCursorEscondido(false);
     if (selOnFocus) selOnFocus(e);
     if (onFocus) onFocus(e);
   }, [selOnFocus, onFocus]);
   const campo = useCampoNumero({
     valor, tipo, onChange, onConfirmar, vazio, mostrarZero, onFocus: onFocusComposto, onBlur: onBlurComposto,
   });
+  campoRef.current = campo;
   // Tour 16 (rodada 17): campo de várias linhas (arraste rola a página) nunca quebra o número.
   const ajuste = rest.multiline && rest.numberOfLines === 1 ? estiloQtdSemQuebra(campo.value, rest.style) : null;
   return (
@@ -144,6 +179,9 @@ function CampoNumero({
       onChangeText={campo.onChangeText}
       onFocus={campo.onFocus}
       onBlur={campo.onBlur}
+      onPressIn={onPressInComposto}
+      onPressOut={onPressOutComposto}
+      caretHidden={cursorEscondido}
     />
   );
 }

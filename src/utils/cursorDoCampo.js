@@ -41,3 +41,24 @@ export function proximoEstadoDoCampo(estado = ESTADO_INICIAL_DO_CAMPO, evento) {
     default: return s;
   }
 }
+
+/**
+ * CampoNumero (Qtd da ficha do produto) quando o teclado fecha.
+ *
+ * Re-check v4 (android 11): o blur() do teclado fechar fazia o Android passar
+ * o foco para o próximo campo ("A receita rende (unidades)" ganhava borda e
+ * cursor). Agora o campo nunca sai do foco aqui: grava o que foi digitado,
+ * esconde o cursor e recolhe a seleção (o campo não fica "destacado").
+ */
+export function aoFecharTecladoCampoNumero({ os, ativo, focado } = {}) {
+  const agir = os !== 'web' && !!ativo && !!focado;
+  return { blur: false, confirmar: agir, esconderCursor: agir, recolherSelecao: agir };
+}
+
+/**
+ * Toque no CampoNumero que seguiu focado com o teclado fechado: não há novo
+ * onFocus, então o toque devolve o cursor e o "selecionar tudo" do foco.
+ */
+export function aoTocarCampoNumero({ cursorEscondido, selecionarTudo } = {}) {
+  return { mostrarCursor: !!cursorEscondido, selecionarTudo: !!cursorEscondido && !!selecionarTudo };
+}

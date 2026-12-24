@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch, useWindowDimensions, ActivityIndicator, Keyboard } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
@@ -62,7 +62,7 @@ import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 import { nadaMudouNaFicha } from '../utils/salvarSemMudanca';
-import { avaliarPrecoDaFicha, textoPrecoForaDoNormal } from '../utils/precoFichaPlausivel';
+import { avaliarPrecoDaFicha, textoPrecoForaDoNormal, avisoPrecoVisivel } from '../utils/precoFichaPlausivel';
 import { registrarGuardaDeSaida } from '../utils/guardaDeSaida';
 
 const REMOVE_HIT_SLOP = hitSlopPara(32); // removeTouch 32×32 → 48×48
@@ -446,6 +446,15 @@ export default function ProdutoFormScreen({ route, navigation }) {
   const precoConfirmadoRef = useRef(null);
   const [precoConfirmado, setPrecoConfirmado] = useState(null);
   const [focoPreco, setFocoPreco] = useState(false);
+  // Re-check v4 (android 13, 16): o voltar fecha o teclado com o preço ainda
+  // focado; teclado fechado conta como "terminou" para o aviso amarelo.
+  const [tecladoFechouPreco, setTecladoFechouPreco] = useState(false);
+  useEffect(() => {
+    if (!focoPreco || Platform.OS === 'web') return undefined;
+    const a = Keyboard.addListener('keyboardDidHide', () => setTecladoFechouPreco(true));
+    const b = Keyboard.addListener('keyboardDidShow', () => setTecladoFechouPreco(false));
+    return () => { try { a.remove(); b.remove(); } catch (_) {} };
+  }, [focoPreco]);
   const precoInputRef = useRef(null);
   // { tipo: 'sair', acao } | { tipo: 'salvar' } — pergunta antes de sair/salvar.
   const [precoPendenteSaida, setPrecoPendenteSaida] = useState(null);
@@ -1716,11 +1725,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
             errorText="Informe o preço de venda"
             inputStyle={{ maxWidth: 160 }}
             inputRef={precoInputRef}
-            onFocus={() => setFocoPreco(true)}
-            onBlur={() => setFocoPreco(false)}
+            onFocus={() => { setFocoPreco(true); setTecladoFechouPreco(false); }}
+            onBlur={() => { setFocoPreco(false); setTecladoFechouPreco(false); }}
           />
           {/* Tour v8 re-check (GRAVE 2): preço fora do normal não grava até confirmar. */}
-          {precoPendente && !focoPreco && (
+          {avisoPrecoVisivel({ pendente: precoPendente, foco: focoPreco, tecladoFechou: tecladoFechouPreco }) && (
             <View style={styles.precoConferir} accessibilityLiveRegion="polite">
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                 <Icon name="alert-triangle" size={18} color={COR_AVISO_PRECO} />

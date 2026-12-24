@@ -172,9 +172,9 @@ test('#8 campos do delivery com borda de foco', () => {
   assert.match(h, /style=\{\[styles\.platInput, foco && \{ borderColor: colors\.primary \}/);
 });
 
-test('#9 Qtd do produto sai do foco quando o teclado fecha', () => {
+test('#9 Qtd do produto: teclado fechou → grava e recolhe, sem blur (re-check v4: tecladoFechouCampo.test)', () => {
   const c = src('src/components/CampoNumero.js');
-  assert.match(c, /Keyboard\.addListener\('keyboardDidHide', \(\) => \{\n\s+if \(!focadoRef\.current\) return;\n\s+try \{ inputRef\.current && inputRef\.current\.blur\(\); \}/);
+  assert.match(c, /Keyboard\.addListener\('keyboardDidHide', \(\) => \{\n\s+const acao = aoFecharTecladoCampoNumero\(/);
   assert.match(c, /ref=\{juntarRef\}/);
   const p = src('src/screens/ProdutoFormScreen.js');
   assert.equal((p.match(/\{\.\.\.PROPS_ARRASTE_ROLA_PAGINA\}\n\s+soltarAoFecharTeclado/g) || []).length, 3);

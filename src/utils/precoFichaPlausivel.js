@@ -32,3 +32,13 @@ export function avaliarPrecoDaFicha({ preco, sugerido, gravado = null, confirmad
 export function textoPrecoForaDoNormal({ preco, referencia, referenciaEhSugerido }) {
   return `${formatCurrency(preco)} mesmo? ${referenciaEhSugerido ? 'O preço certo deu' : 'O preço salvo era'} ${formatCurrency(referencia)}.`;
 }
+
+/**
+ * Re-check v4 (android 13, 16): o aviso amarelo só aparecia ao sair do campo;
+ * no Android o voltar fecha o teclado com o campo ainda focado. Teclado
+ * fechado conta como "terminou de digitar" para o aviso (o autosave segue
+ * bloqueado pela avaliação acima, com ou sem aviso na tela).
+ */
+export function avisoPrecoVisivel({ pendente, foco, tecladoFechou } = {}) {
+  return !!pendente && (!foco || !!tecladoFechou);
+}
