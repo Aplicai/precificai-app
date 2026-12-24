@@ -29,6 +29,7 @@ import BulkPriceAdjustModal from '../components/BulkPriceAdjustModal';
 import { exportToCSV, isCsvExportSupported } from '../utils/exportCsv';
 import ItemPreviewModal from '../components/ItemPreviewModal';
 import EntityCreateModal from '../components/EntityCreateModal';
+import { tipoDeVazio } from '../utils/vazioDaLista';
 import { embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
 import { rowsOrThrow } from '../database/dbResult';
 import { formatTimeAgo } from '../utils/timeAgo';
@@ -1096,9 +1097,11 @@ export default function ProdutosListScreen({ navigation, route }) {
 
   // UX audit 09/09: estado vazio com exemplo real quando não há NADA; variante de
   // busca/filtro quando a lista está vazia só por causa de busca ou faixa de lucro.
-  const emptyProps = busca.trim()
+  // Re-check v3 (web 16): sem filtro ligado (ou sem produto restante) é o vazio normal.
+  const vazioTipo = tipoDeVazio({ busca, filtroLucro, filtroCategoria, totalProdutos, ocultos: undoDelete.hiddenIds.size });
+  const emptyProps = vazioTipo === 'busca'
     ? { icon: 'search', semResultado: busca.trim() } // Tour v5 (147): Precí decepcionada
-    : totalProdutos === 0
+    : vazioTipo === 'primeiro'
       ? {
           icon: 'box',
           title: 'Seu primeiro produto',
@@ -1117,7 +1120,7 @@ export default function ProdutosListScreen({ navigation, route }) {
         };
 
   // Conta sem produto nenhum: "Importar cardápio" logo abaixo do "Criar produto".
-  const vazioDeVerdade = !busca.trim() && totalProdutos === 0;
+  const vazioDeVerdade = vazioTipo === 'primeiro';
   const botaoImportarVazio = (
     <View style={styles.atalhosVazio}>
       <TouchableOpacity style={styles.importarVazio} onPress={() => montarComIA()} accessibilityRole="button" accessibilityLabel="Montar com a nossa IA">
