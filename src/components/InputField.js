@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, Keyboard, Platform } from 'react-native';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
+import { selecaoDoCampo } from '../utils/cursorDoCampo';
 
 /**
  * Sessão 28 — InputField agora aceita props extra para web mobile:
@@ -41,6 +42,7 @@ export default function InputField({
   blurOnSubmit,
   onBlur,
   onFocus,
+  onPressIn,
   testID,
   inputRef, // Tour 13 (G02d): quem chama pode focar o campo (erro de validação)
 }) {
@@ -48,10 +50,24 @@ export default function InputField({
   // Tour 17 (rodada 18): o campo em foco ganha a borda verde (como os campos
   // da Entrada); antes nenhum campo daqui mostrava onde estava o cursor.
   const [foco, setFoco] = useState(false);
+  const campoRef = useRef(null);
+  const juntarRef = useCallback((el) => {
+    campoRef.current = el;
+    if (typeof inputRef === 'function') inputRef(el);
+    else if (inputRef) inputRef.current = el;
+  }, [inputRef]);
   // Android: o voltar fecha o teclado sem tirar o foco; a borda sai junto com o teclado.
+  // Tour v8 re-check (GRAVE 1): tira o foco de verdade (blur), senão o próximo
+  // toque não dispara onFocus e o cursor fica preso no início ("91,305").
   useEffect(() => {
     if (!foco || Platform.OS === 'web') return undefined;
-    const sub = Keyboard.addListener('keyboardDidHide', () => setFoco(false));
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      const el = campoRef.current;
+      try {
+        if (el && typeof el.blur === 'function' && (typeof el.isFocused !== 'function' || el.isFocused())) el.blur();
+      } catch (_) { /* segue */ }
+      setFoco(false);
+    });
     return () => { try { sub.remove(); } catch (_) {} };
   }, [foco]);
   const labelMarginBottom = isCompact ? 4 : 6;
@@ -69,7 +85,7 @@ export default function InputField({
       <View style={styles.inputContainer}>
         {prefix && <Text style={styles.prefix}>{prefix}</Text>}
         <TextInput
-          ref={inputRef}
+          ref={juntarRef}
           style={[
             styles.input,
             { minHeight: inputHeight, paddingVertical: inputPaddingVertical },
@@ -100,7 +116,15 @@ export default function InputField({
           blurOnSubmit={blurOnSubmit}
           // Tour v6 (198, 200, 264): no Android o campo de uma linha mostrava o
           // FIM do texto longo ("alda de caramelo…"). Fora do foco, cursor no início.
-          selection={!foco && !multiline && Platform.OS === 'android' ? INICIO_DO_TEXTO : undefined}
+          // Tour v8 re-check (GRAVE 1): nunca preso enquanto o campo está focado (utils/cursorDoCampo).
+          selection={selecaoDoCampo({ os: Platform.OS, foco, multiline })}
+          // Se o campo ainda está focado no nativo (blur não aconteceu), o toque solta o cursor.
+          onPressIn={(e) => {
+            if (!foco && editable) {
+              try { if (campoRef.current?.isFocused?.()) setFoco(true); } catch (_) { /* segue */ }
+            }
+            if (onPressIn) onPressIn(e);
+          }}
           onBlur={(e) => {
             setFoco(false);
             // Tour v6 (198, 200, 264): no navegador o campo também ficava rolado
@@ -120,7 +144,6 @@ export default function InputField({
   );
 }
 
-const INICIO_DO_TEXTO = { start: 0, end: 0 };
 
 const styles = StyleSheet.create({
   container: {
