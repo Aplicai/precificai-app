@@ -795,11 +795,13 @@ function MainTabs({ route, navigation: rootNavigation }) {
     </>
   );
 
-  if (isDesktop) {
+  if (Platform.OS === 'web') {
     // UX audit 09/09: até o Tab.Navigator publicar seu estado no pai, WebHeader e
     // Sidebar não sabem qual aba está focada (fallback "Painel geral" com conteúdo
     // de outra aba após restaurar LAST_TAB_KEY). A aba inicial resolve o 1º frame.
-    return <WebLayout initialTab={initialTabName}>{tabNavigator}{popupPagamento}</WebLayout>;
+    // Web re-check v3 (14, 15): no navegador a moldura fica SEMPRE montada (só
+    // some no celular) para o Tab.Navigator não remontar ao cruzar 1024 px.
+    return <WebLayout initialTab={initialTabName} moldura={isDesktop}>{tabNavigator}{popupPagamento}</WebLayout>;
   }
 
   return <>{tabNavigator}{popupPagamento}</>;
