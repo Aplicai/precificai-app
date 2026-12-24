@@ -15,6 +15,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isErrorResult } from '../database/dbResult';
+import { SQL_TRILHA, montarRetrato } from '../database/leiturasTrilha';
 import { lerJornada, atualizarDadosDaLinha, concluirMissao } from './jornada';
 import {
   montarTrilha, juntarRetrato, retratoUtil, chaveMes, chaveMesAnterior, comPulo, comItemFechamento,
@@ -84,64 +85,32 @@ async function linhas(db, sql, params) {
 
 /**
  * Lê o que a trilha precisa (tudo em paralelo). → retrato com `null` nos
- * campos que não deu para ler. As consultas iguais às da Home/Jornada saem
- * juntas pelo cache de consultas do wrapper.
+ * campos que não deu para ler. Mesmo SQL do Início/Produtos (SQL_TRILHA):
+ * cai no cache de leitura do wrapper.
  */
 export async function lerRetrato(db, hoje = new Date()) {
   if (!db) return {};
   const mesFechado = chaveMesAnterior(hoje);
+  const Q = SQL_TRILHA;
   const [prods, ings, preps, embsProd, fixas, variaveis, fat, configs, insumos, preparos, embalagens, combos, plataformas, perfil, vendas, vendasCombos] = await Promise.all([
-    linhas(db, 'SELECT id, nome, preco_venda FROM produtos'),
-    linhas(db, 'SELECT produto_id, materia_prima_id FROM produto_ingredientes'),
-    linhas(db, 'SELECT produto_id FROM produto_preparos'),
-    linhas(db, 'SELECT produto_id FROM produto_embalagens'),
-    linhas(db, 'SELECT descricao, valor FROM despesas_fixas'),
-    linhas(db, 'SELECT descricao, percentual FROM despesas_variaveis'),
-    linhas(db, 'SELECT mes, valor FROM faturamento_mensal'),
-    linhas(db, 'SELECT lucro_desejado FROM configuracao'),
-    linhas(db, 'SELECT id, valor_pago, preco_por_kg, marca, updated_at FROM materias_primas'),
-    linhas(db, 'SELECT id FROM preparos'),
-    linhas(db, 'SELECT id FROM embalagens'),
-    linhas(db, 'SELECT id FROM delivery_combos'),
-    linhas(db, 'SELECT id, taxa_plataforma, ativo FROM delivery_config'),
-    linhas(db, 'SELECT nome_negocio, telefone FROM perfil LIMIT 1'),
-    linhas(db, 'SELECT quantidade FROM vendas WHERE data = ?', [mesFechado]),
-    linhas(db, 'SELECT quantidade FROM vendas_combos WHERE data = ?', [mesFechado]),
+    linhas(db, Q.produtos),
+    linhas(db, Q.ingredientes),
+    linhas(db, Q.preparosItens),
+    linhas(db, Q.embalagensItens),
+    linhas(db, Q.fixas),
+    linhas(db, Q.variaveis),
+    linhas(db, Q.faturamento),
+    linhas(db, Q.configuracao),
+    linhas(db, Q.materias),
+    linhas(db, Q.preparos),
+    linhas(db, Q.embalagens),
+    linhas(db, Q.combos),
+    linhas(db, Q.plataformas),
+    linhas(db, Q.perfil),
+    linhas(db, Q.vendas, [mesFechado]),
+    linhas(db, Q.vendasCombos, [mesFechado]),
   ]);
-
-  // Produto "com receita" = tem ingrediente, receita base ou embalagem (mesma
-  // regra de missoesDerivadas: o cardápio importado entra sem receita).
-  let produtos = null;
-  if (prods && ings && preps && embsProd) {
-    const comReceita = new Set([...ings, ...preps, ...embsProd].map((r) => String(r?.produto_id)));
-    produtos = prods.map((p) => ({ id: p.id, nome: p.nome, preco_venda: p.preco_venda, temReceita: comReceita.has(String(p.id)) }));
-  }
-  let insumosDoPrimeiro = null;
-  if (produtos && ings) {
-    const primeiro = produtos.filter((p) => Number(p.preco_venda) > 0 && p.temReceita).sort((a, b) => Number(a.id) - Number(b.id))[0];
-    insumosDoPrimeiro = primeiro ? ings.filter((i) => String(i?.produto_id) === String(primeiro.id)).map((i) => i.materia_prima_id) : [];
-  }
-  const soma = (rows) => rows.reduce((s, r) => s + (Number(r?.quantidade) || 0), 0);
-
-  return {
-    produtos,
-    fixas,
-    variaveis,
-    faturamento: fat,
-    // Sem linha de configuração = sem lucro definido (não é erro).
-    config: configs ? (configs[0] || { lucro_desejado: 0 }) : null,
-    insumos,
-    insumosDoPrimeiro,
-    preparos: preparos ? preparos.length : null,
-    embalagens: embalagens ? embalagens.length : null,
-    combos: combos ? combos.length : null,
-    // App de entrega configurado: ativo e com a comissão preenchida (a
-    // plataforma desconhecida nasce com a comissão em branco).
-    plataformas: plataformas ? plataformas.filter((p) => Number(p?.ativo ?? 1) !== 0 && p?.taxa_plataforma != null).length : null,
-    perfil: perfil ? (perfil[0] || {}) : null,
-    // vendas_combos pode não existir em conta antiga: só as vendas bastam.
-    vendasMesFechado: vendas ? soma(vendas) + soma(vendasCombos || []) : null,
-  };
+  return montarRetrato({ prods, ings, preps, embsProd, fixas, variaveis, fat, configs, insumos, preparos, embalagens, combos, plataformas, perfil, vendas, vendasCombos });
 }
 
 // ── Carga ────────────────────────────────────────────────────────────────
