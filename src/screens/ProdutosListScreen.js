@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { contagemSemOcultos } from '../utils/secoesOtimistas';
 import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Alert, TextInput, Modal, Platform, RefreshControl } from 'react-native';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -1050,6 +1051,7 @@ export default function ProdutosListScreen({ navigation, route }) {
   const visibleSections = sections
     .map((s) => ({
       ...s,
+      totalCount: contagemSemOcultos(s, undoDelete.hiddenIds),
       data: s.data.filter((it) => {
         if (undoDelete.hiddenIds.has(it.id)) return false;
         if (filtroLucro && getMargemClass(it.margemParaMeta ?? it.margem, config.margemMeta) !== filtroLucro) return false;

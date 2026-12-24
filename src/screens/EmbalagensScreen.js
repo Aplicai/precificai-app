@@ -14,7 +14,7 @@ import { corDaCategoria, COR_SEM_CATEGORIA } from '../utils/corCategoria';
 import { formatCurrency, formatCurrencyUnit, normalizeSearch } from '../utils/calculations';
 import { refTituloWeb } from '../utils/tituloWeb';
 import { subscribeDataChanged } from '../utils/dataSync';
-import { inserirLinhaNaSecao } from '../utils/secoesOtimistas';
+import { inserirLinhaNaSecao, contagemSemOcultos } from '../utils/secoesOtimistas';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import PreciFaixa from '../components/preci/PreciFaixa';
@@ -621,7 +621,7 @@ export default function EmbalagensScreen({ navigation }) {
   const termoBusca = normalizeSearch(busca);
   const casaBusca = (it) => !termoBusca || normalizeSearch(it.nome).includes(termoBusca) || normalizeSearch(it.marca || '').includes(termoBusca);
   const visibleSections = sections
-    .map((s) => ({ ...s, data: s.data.filter((it) => !undoDelete.hiddenIds.has(it.id) && casaBusca(it)) }))
+    .map((s) => ({ ...s, totalCount: contagemSemOcultos(s, undoDelete.hiddenIds), data: s.data.filter((it) => !undoDelete.hiddenIds.has(it.id) && casaBusca(it)) }))
     .filter((s) => s.data.length > 0 || (filtroCategoria !== null && filtroCategoria === s.catId));
 
   const soSemCategoria = visibleSections.length === 1 && (visibleSections[0].catId === null || visibleSections[0].catId === 'null');

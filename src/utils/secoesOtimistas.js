@@ -22,3 +22,17 @@ export function inserirLinhaNaSecao(secoes, linha) {
     ? { ...s, data: [...(s.data || []), linha], totalCount: (Number(s.totalCount) || (s.data || []).length) + 1 }
     : s));
 }
+
+/**
+ * Tour v8 re-check (web d-25): a contagem da categoria ("DOCES (2)") vinha da
+ * leitura e não descontava o item excluído (escondido na janela do desfazer).
+ * @param {{ totalCount?: number, data?: object[] }} secao
+ * @param {Set<any>} ocultos ids escondidos (undoDelete.hiddenIds)
+ */
+export function contagemSemOcultos(secao, ocultos) {
+  if (!secao) return 0;
+  const data = Array.isArray(secao.data) ? secao.data : [];
+  const total = Number.isFinite(Number(secao.totalCount)) && secao.totalCount != null ? Number(secao.totalCount) : data.length;
+  const fora = ocultos && typeof ocultos.has === 'function' ? data.filter((it) => it && ocultos.has(it.id)).length : 0;
+  return Math.max(0, total - fora);
+}

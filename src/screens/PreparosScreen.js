@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { contagemSemOcultos } from '../utils/secoesOtimistas';
 import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Pressable, Alert, TextInput, Modal, Platform, RefreshControl } from 'react-native';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -819,7 +820,7 @@ export default function PreparosScreen({ navigation }) {
   // Walkthrough 10/09 (P0): filtro de busca também na renderização (ver ProdutosListScreen).
   const termoBusca = normalizeSearch(busca);
   const visibleSections = useMemo(() => sections
-    .map((s) => ({ ...s, data: s.data.filter((it) => !undoDelete.hiddenIds.has(it.id) && (!termoBusca || normalizeSearch(it.nome).includes(termoBusca))) }))
+    .map((s) => ({ ...s, totalCount: contagemSemOcultos(s, undoDelete.hiddenIds), data: s.data.filter((it) => !undoDelete.hiddenIds.has(it.id) && (!termoBusca || normalizeSearch(it.nome).includes(termoBusca))) }))
     .filter((s) => s.data.length > 0 || (filtroCategoria !== null && filtroCategoria === s.catId)),
     [sections, undoDelete.hiddenIds, filtroCategoria, termoBusca]);
 
