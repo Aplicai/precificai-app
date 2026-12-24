@@ -1,0 +1,211 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<div class="pu" data-read lang="pt-BR">
+<style>
+.pu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--cds-gap-md);margin:var(--cds-gap-lg) 0}
+.pu-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);position:relative}
+.pu-k{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.pu-v{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;margin:var(--cds-gap-xs) 0}
+.pu-s{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.pu-lead{font-size:var(--cds-font-size-heading);max-width:60ch}
+.pu h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-sm)}
+.pu-sec{margin-top:var(--cds-gap-xl)}
+.pu-chart{min-height:220px;position:relative}
+.pu-funil{min-height:180px}
+.pu-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:6px 8px;font-size:var(--cds-font-size-caption);white-space:nowrap;display:none}
+.pu-tab{overflow-x:auto}
+.pu table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.pu th,.pu td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--color-border-line)}
+.pu th:first-child,.pu td:first-child{text-align:left}
+.pu th{color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium);font-size:var(--cds-font-size-caption)}
+.pu svg text{fill:var(--cds-text-secondary);font-size:11px}
+.pu-leg{display:flex;gap:var(--cds-gap-md);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-bottom:var(--cds-gap-xs)}
+.pu-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.pu-bad{color:var(--color-bad)}
+</style>
+
+<h1 id="titulo">Precificaí: quem usa o app</h1>
+<p class="pu-lead" id="resumo-frase">De <b data-draw="f-total" data-source="resumo" data-field="cadastros_total" data-row="0" class="dash-skeleton">—</b> pessoas cadastradas, <b data-draw="f-calc" data-source="resumo" data-field="calcularam_pct" data-row="0" class="dash-skeleton">—</b> calcularam pelo menos um preço e <b data-draw="f-volta" data-source="resumo" data-field="voltaram_semana1_pct" data-row="0" class="dash-skeleton">—</b> voltaram ao app na primeira semana.</p>
+<p class="pu-s">Contas internas e de teste ficam de fora. Os números são de <span data-draw="gerado" data-source="resumo">—</span>.</p>
+
+<div class="pu-grid">
+  <div class="pu-card" id="card-cadastros" data-embeddable>
+    <div class="pu-k">Cadastros</div>
+    <div class="pu-v" data-draw="v-total" data-source="resumo" data-field="cadastros_total" data-row="0">—</div>
+    <div class="pu-s"><span data-draw="v-30d" data-source="resumo" data-field="cadastros_30d" data-row="0">—</span> nos últimos 30 dias · <span data-draw="v-7d" data-source="resumo" data-field="cadastros_7d" data-row="0">—</span> nos últimos 7</div>
+  </div>
+  <div class="pu-card" id="card-preco" data-embeddable>
+    <div class="pu-k">Calcularam o 1º preço</div>
+    <div class="pu-v" data-draw="v-calcpct" data-source="resumo" data-field="calcularam_pct" data-row="0">—</div>
+    <div class="pu-s"><span data-draw="v-calc" data-source="resumo" data-field="calcularam_preco" data-row="0">—</span> pessoas · metade levou até <span data-draw="v-min" data-source="resumo" data-field="minutos_ate_preco_mediana" data-row="0">—</span> min</div>
+  </div>
+  <div class="pu-card" id="card-d1" data-embeddable>
+    <div class="pu-k">Voltaram no dia seguinte</div>
+    <div class="pu-v" data-draw="v-d1pct" data-source="resumo" data-field="voltaram_d1_pct" data-row="0">—</div>
+    <div class="pu-s"><span data-draw="v-d1" data-source="resumo" data-field="voltaram_d1" data-row="0">—</span> pessoas abriram o app no dia depois do cadastro</div>
+  </div>
+  <div class="pu-card" id="card-semana" data-embeddable>
+    <div class="pu-k">Voltaram na 1ª semana</div>
+    <div class="pu-v" data-draw="v-w1pct" data-source="resumo" data-field="voltaram_semana1_pct" data-row="0">—</div>
+    <div class="pu-s"><span data-draw="v-w1" data-source="resumo" data-field="voltaram_semana1" data-row="0">—</span> pessoas · na 2ª semana: <span data-draw="v-w2pct" data-source="resumo" data-field="voltaram_semana2_pct" data-row="0">—</span></div>
+  </div>
+  <div class="pu-card" id="card-pagando" data-embeddable>
+    <div class="pu-k">Pagando</div>
+    <div class="pu-v" data-draw="v-pag" data-source="resumo" data-field="pagando" data-row="0">—</div>
+    <div class="pu-s">pela loja ou cartão · <span data-draw="v-lib" data-source="resumo" data-field="planos_liberados" data-row="0">—</span> com plano liberado por nós</div>
+  </div>
+</div>
+
+<section class="pu-sec" id="funil" data-embeddable>
+  <h2>Do cadastro ao pagamento</h2>
+  <div class="pu-funil" data-draw="funil" data-source="resumo"></div>
+</section>
+
+<section class="pu-sec" id="diario" data-embeddable>
+  <h2>Últimos 30 dias, por dia</h2>
+  <div class="pu-leg"><span><i class="pu-c0"></i>Pessoas que abriram o app</span><span><i class="pu-c1"></i>Cadastros</span></div>
+  <div class="pu-chart" data-draw="diario" data-source="serie"></div>
+</section>
+
+<section class="pu-sec" id="semanas-sec" data-embeddable>
+  <h2>Por semana de cadastro (últimas 12 semanas)</h2>
+  <div class="pu-tab">
+    <table data-source="semanas" data-row-key="semana">
+      <thead><tr><th data-field="semana">Semana</th><th data-field="cadastros">Cadastros</th><th data-field="ativados">Calcularam preço</th><th data-field="voltaram_d1">Voltaram no dia seguinte</th><th data-field="voltaram_semana">Voltaram na semana</th></tr></thead>
+      <tbody data-draw="semanas"></tbody>
+    </table>
+  </div>
+  <p class="pu-s">A medição de quem abre o app começou em 18/10. Na semana de 12/10, quem voltou antes disso não aparece.</p>
+</section>
+
+<section class="pu-sec" id="plataformas-sec" data-embeddable>
+  <h2>Onde abriram o app (últimos 30 dias)</h2>
+  <div class="pu-chart" data-draw="plataformas" data-source="plataformas" style="min-height:120px"></div>
+</section>
+
+<details class="pu-sec"><summary>Como cada número é contado</summary>
+<p><b>Calcularam o 1º preço:</b> a conta tem pelo menos um produto com preço de venda acima de zero.</p>
+<p><b>Voltaram no dia seguinte:</b> abriram o app no dia do calendário seguinte ao cadastro (horário de Brasília). Só conta quem se cadastrou há 2 dias ou mais.</p>
+<p><b>Voltaram na 1ª semana:</b> abriram o app em algum dos 7 dias depois do cadastro. Na 2ª semana: entre o 7º e o 13º dia.</p>
+<p><b>Pagando:</b> assinatura ativa vinda do Google Play, App Store ou cobrança por cartão. Planos que nós liberamos à mão contam à parte.</p>
+</details>
+</div>
+
+<script>
+document.querySelectorAll('.pu-c0').forEach((e) => { e.style.background = dash.colors[0]; });
+document.querySelectorAll('.pu-c1').forEach((e) => { e.style.background = dash.colors[1]; });
+window.puFmt = {
+  n: (v) => v == null ? '—' : d3.format(',')(v).replace(/,/g, '.'),
+  p: (v) => v == null ? '—' : String(v).replace('.', ',') + '%'
+};
+window.puRow = () => { const r = dash.data('resumo'); return r.status === 'ok' && r.data[0] ? r.data[0] : null; };
+const campos = {
+  'f-total': ['cadastros_total', 'n'], 'f-calc': ['calcularam_pct', 'p'], 'f-volta': ['voltaram_semana1_pct', 'p'],
+  'v-total': ['cadastros_total', 'n'], 'v-30d': ['cadastros_30d', 'n'], 'v-7d': ['cadastros_7d', 'n'],
+  'v-calcpct': ['calcularam_pct', 'p'], 'v-calc': ['calcularam_preco', 'n'], 'v-min': ['minutos_ate_preco_mediana', 'n'],
+  'v-d1pct': ['voltaram_d1_pct', 'p'], 'v-d1': ['voltaram_d1', 'n'],
+  'v-w1pct': ['voltaram_semana1_pct', 'p'], 'v-w1': ['voltaram_semana1', 'n'], 'v-w2pct': ['voltaram_semana2_pct', 'p'],
+  'v-pag': ['pagando', 'n'], 'v-lib': ['planos_liberados', 'n']
+};
+Object.entries(campos).forEach(([nome, [campo, f]]) => dash.draw(nome, (el) => {
+  const st = dash.data('resumo').status;
+  if (st !== 'loading') el.classList.remove('dash-skeleton');
+  const r = puRow();
+  el.textContent = r ? puFmt[f](r[campo]) : '—';
+}));
+dash.draw('gerado', (el) => {
+  const r = dash.data('resumo');
+  const m = r.status === 'ok' && (r.meta || []).find((x) => x.label === 'Gerado em');
+  el.textContent = m ? d3.timeFormat('%d/%m/%Y às %H:%M')(new Date(m.value)) : '—';
+});
+</script>
+
+<script>
+dash.draw('funil', (el) => {
+  const r = puRow();
+  if (!r) { el.textContent = dash.data('resumo').status === 'error' ? 'Não foi possível ler estes números.' : '—'; return; }
+  const etapas = [
+    ['Cadastraram', r.cadastros_total], ['Calcularam o 1º preço', r.calcularam_preco],
+    ['Voltaram na 1ª semana', r.voltaram_semana1], ['Pagando', r.pagando]
+  ];
+  const w = el.clientWidth, rowH = 38, lab = Math.min(170, w * 0.38), max = etapas[0][1] || 1;
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', w).attr('height', etapas.length * rowH)
+    .attr('role', 'img').attr('aria-label', 'Funil: ' + etapas.map((e) => e[0] + ' ' + e[1]).join(', '));
+  const x = d3.scaleLinear([0, max], [0, Math.max(10, w - lab - 90)]);
+  const g = svg.selectAll('g').data(etapas).join('g').attr('transform', (d, i) => `translate(0,${i * rowH})`);
+  g.append('text').attr('x', 0).attr('y', rowH / 2).attr('dy', '0.35em').style('font-size', '12px').text((d) => d[0]);
+  g.append('rect').attr('x', lab).attr('y', 6).attr('height', rowH - 12).attr('rx', 4)
+    .attr('width', (d) => Math.max(2, x(d[1]))).style('fill', (d, i) => i === 3 && d[1] === 0 ? 'var(--cds-chart-status-critical)' : dash.colors[0]);
+  g.append('text').attr('x', (d) => lab + Math.max(2, x(d[1])) + 6).attr('y', rowH / 2).attr('dy', '0.35em')
+    .style('font-size', '12px').text((d) => puFmt.n(d[1]) + (d[1] && max ? ' (' + puFmt.p(Math.round(1000 * d[1] / max) / 10) + ')' : ''));
+});
+</script>
+
+<script>
+dash.draw('diario', (el) => {
+  const s = dash.data('serie');
+  if (s.status !== 'ok') { el.textContent = s.status === 'error' ? 'Não foi possível ler a série diária.' : '—'; return; }
+  const rows = s.data.map((d) => ({dia: d3.utcParse('%Y-%m-%d')(d.dia), ativos: +d.ativos, cadastros: +d.cadastros}));
+  const w = el.clientWidth, h = 220, m = {t: 10, r: 10, b: 24, l: 28};
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', w).attr('height', h).attr('role', 'img')
+    .attr('aria-label', 'Pessoas que abriram o app e cadastros por dia nos últimos 30 dias');
+  const x = d3.scaleBand(rows.map((d) => d.dia), [m.l, w - m.r]).padding(0.25);
+  const y = d3.scaleLinear([0, Math.max(4, d3.max(rows, (d) => Math.max(d.ativos, d.cadastros)))], [h - m.b, m.t]).nice();
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('d')).tickSize(-(w - m.l - m.r)))
+    .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'var(--cds-chart-grid)'); });
+  const step = Math.ceil(rows.length / Math.max(2, Math.floor(w / 70)));
+  svg.append('g').attr('transform', `translate(0,${h - m.b})`)
+    .call(d3.axisBottom(x).tickValues(rows.filter((d, i) => i % step === 0).map((d) => d.dia)).tickFormat(d3.utcFormat('%d/%m')).tickSize(0))
+    .call((g) => g.select('.domain').style('stroke', 'var(--cds-chart-axis)'));
+  const bw = x.bandwidth() / 2;
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (d) => x(d.dia)).attr('width', bw)
+    .attr('y', (d) => y(d.ativos)).attr('height', (d) => y(0) - y(d.ativos)).attr('rx', 2).style('fill', dash.colors[0]);
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (d) => x(d.dia) + bw).attr('width', bw)
+    .attr('y', (d) => y(d.cadastros)).attr('height', (d) => y(0) - y(d.cadastros)).attr('rx', 2).style('fill', dash.colors[1]);
+  const tip = d3.select(el).append('div').attr('class', 'pu-tip');
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (d) => x(d.dia) - x.step() * x.paddingInner() / 2)
+    .attr('width', x.step()).attr('y', m.t).attr('height', h - m.t - m.b).style('fill', 'transparent')
+    .on('pointermove', (ev, d) => {
+      const [px] = d3.pointer(ev, el);
+      tip.style('display', 'block').style('left', Math.min(px + 10, w - 170) + 'px').style('top', '8px')
+        .text(`${d3.utcFormat('%d/%m')(d.dia)}: ${d.ativos} abriram · ${d.cadastros} cadastros`);
+    }).on('pointerleave', () => tip.style('display', 'none'));
+});
+</script>
+
+<script>
+dash.draw('semanas', (tb) => {
+  const s = dash.data('semanas');
+  tb.replaceChildren();
+  if (s.status !== 'ok') return;
+  const fmt = d3.utcFormat('%d/%m/%Y'), parse = d3.utcParse('%Y-%m-%d');
+  [...s.data].reverse().forEach((r) => {
+    const tr = document.createElement('tr');
+    tr.dataset.key = r.semana;
+    const pct = (v) => r.cadastros ? ` (${Math.round(100 * v / r.cadastros)}%)` : '';
+    [fmt(parse(r.semana)), puFmt.n(r.cadastros), puFmt.n(r.ativados) + pct(r.ativados), puFmt.n(r.voltaram_d1) + pct(r.voltaram_d1), puFmt.n(r.voltaram_semana) + pct(r.voltaram_semana)]
+      .forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+});
+</script>
+
+<script>
+dash.draw('plataformas', (el) => {
+  const s = dash.data('plataformas');
+  if (s.status !== 'ok') { el.textContent = s.status === 'error' ? 'Não foi possível ler as plataformas.' : '—'; return; }
+  const nomes = {web: 'Computador / navegador', android: 'Android', ios: 'iPhone', '?': 'Sem informação'};
+  const rows = s.data.map((d) => ({k: nomes[d.plataforma] || d.plataforma, v: +d.pessoas}));
+  const w = el.clientWidth, rowH = 30, lab = Math.min(180, w * 0.4);
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', w).attr('height', rows.length * rowH).attr('role', 'img')
+    .attr('aria-label', 'Pessoas por plataforma: ' + rows.map((r) => r.k + ' ' + r.v).join(', '));
+  const x = d3.scaleLinear([0, d3.max(rows, (d) => d.v) || 1], [0, Math.max(10, w - lab - 40)]);
+  const g = svg.selectAll('g').data(rows).join('g').attr('transform', (d, i) => `translate(0,${i * rowH})`);
+  g.append('text').attr('y', rowH / 2).attr('dy', '0.35em').style('font-size', '12px').text((d) => d.k);
+  g.append('rect').attr('x', lab).attr('y', 5).attr('height', rowH - 10).attr('rx', 4).attr('width', (d) => Math.max(2, x(d.v))).style('fill', dash.colors[0]);
+  g.append('text').attr('x', (d) => lab + Math.max(2, x(d.v)) + 6).attr('y', rowH / 2).attr('dy', '0.35em').style('font-size', '12px').text((d) => d.v);
+});
+</script>
