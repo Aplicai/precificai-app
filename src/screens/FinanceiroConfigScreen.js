@@ -2517,8 +2517,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       </TelaComTeclado>
       <BotoesRolagem rolagem={rolagem} />
 
-      {/* Save feedback toast */}
-      {savedFeedback && (
+      {/* Save feedback toast. Tour v8 re-check (web): com a folha aberta o
+          "Salvo" aparece só dentro dela (antes um 2º ficava atrás do overlay). */}
+      {savedFeedback && !aberta && (
         <View style={s.toast}>
           <Icon name="check-circle" size={14} color="#fff" style={{ marginRight: 6 }} />
           <Text style={s.toastText}>{savedFeedback}</Text>

@@ -24,3 +24,10 @@ for (const arq of ['ProdutosListScreen', 'PreparosScreen', 'EmbalagensScreen']) 
     assert.match(t, /totalCount: contagemSemOcultos\(s, undoDelete\.hiddenIds\)/);
   });
 }
+
+// Tour v8 re-check (web-prints-v2 d-02): um 2º "Salvo" atrás da folha do Financeiro.
+test('Financeiro: o "Salvo" da página some enquanto a folha está aberta', () => {
+  const t = readFileSync(new URL('../src/screens/FinanceiroConfigScreen.js', import.meta.url), 'utf8');
+  assert.match(t, /\{savedFeedback && !aberta && \(/);
+  assert.equal((t.match(/\{savedFeedback && \(/g) || []).length, 0);
+});
