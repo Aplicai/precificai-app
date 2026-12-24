@@ -202,9 +202,13 @@ export function TelaDaConta({ visivel, onFechar, camadas, preco, produto, somou,
             </>
           ) : null}
         </ScrollView>
-        <Pressable onPress={onFechar} style={({ pressed }) => [styles.contaBotao, pressed && { opacity: 0.9 }]} accessibilityRole="button">
-          <Text style={styles.contaBotaoTexto}>Voltar</Text>
-        </Pressable>
+        {/* Tour v8 (d-light-25): no computador o Voltar ficava no canto esquerdo;
+            agora alinhado à coluna do conteúdo (até 520 px, no meio). */}
+        <View style={styles.contaRodape}>
+          <Pressable onPress={onFechar} style={({ pressed }) => [styles.contaBotao, pressed && { opacity: 0.9 }]} accessibilityRole="button">
+            <Text style={styles.contaBotaoTexto}>Voltar</Text>
+          </Pressable>
+        </View>
       </View>
     </Modal>
   );
@@ -326,6 +330,7 @@ const styles = StyleSheet.create({
   contaAviso: { marginTop: 12, backgroundColor: '#fbf4dc', borderRadius: 10, padding: 12 },
   contaAvisoTexto: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: fontFamily.regular, color: '#5e4806' },
   contaAvisoLink: { fontSize: 13, fontFamily: fontFamily.bold, color: '#004d47', textDecorationLine: 'underline' },
-  contaBotao: { marginHorizontal: 24, minHeight: 40, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', maxWidth: 520, alignSelf: 'stretch' },
+  contaRodape: { paddingHorizontal: 24, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  contaBotao: { minHeight: 40, borderRadius: 12, backgroundColor: '#004d47', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   contaBotaoTexto: { color: '#fff', fontSize: 14, fontFamily: fontFamily.semiBold },
 });

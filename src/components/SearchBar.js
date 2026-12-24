@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { View, TextInput, StyleSheet, TouchableOpacity, Platform, Text, AccessibilityInfo } from 'react-native';
+import { View, TextInput, StyleSheet, TouchableOpacity, Platform, Text, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius, fontFamily, radius, layout } from '../utils/theme';
 import useListDensity from '../hooks/useListDensity';
@@ -76,6 +76,10 @@ export default function SearchBar({
   const containerHeight = 40; // rodada 5: 40 em qualquer densidade
   const inputInnerHeight = 38;
 
+  // Tour v8 (m-light-76, -90): no celular não há teclado físico; o selo
+  // "Ctrl K" só aparece em tela larga sem toque.
+  const { width: larguraTela } = useWindowDimensions();
+  const mostrarDicaAtalho = larguraTela >= 768 && !(typeof navigator !== 'undefined' && Number(navigator.maxTouchPoints) > 0 && larguraTela < 1024);
   // P3-F: Atalho Cmd+K / Ctrl+K para focar a busca (apenas Web)
   useEffect(() => {
     if (!isWeb || !enableShortcut) return;
@@ -112,7 +116,7 @@ export default function SearchBar({
         <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={handleClear} style={styles.clearBtn}>
           <Icon name="x" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
-      ) : isWeb && enableShortcut ? (
+      ) : isWeb && enableShortcut && mostrarDicaAtalho ? (
         <View style={styles.kbdHint} pointerEvents="none">
           <Text style={styles.kbdHintText}>Ctrl K</Text>
         </View>

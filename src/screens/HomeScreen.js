@@ -152,6 +152,7 @@ export default function HomeScreen({ navigation, route }) {
   // Tour 15 (rodada 16): sem internet a conferência fica "desconhecida" e é
   // refeita depois de cada carga boa (ver loadAll): a conta nova aberta
   // offline vai para "Seu negócio" quando a conexão volta.
+  const homeScrollRef = useRef(null); // Tour v8: a trilha rola até a parada da vez no app
   const vivoRef = useRef(true);
   useEffect(() => () => { vivoRef.current = false; }, []);
   // Tour 17 (rodada 18): a 1ª conferência fica guardada; as cargas de fundo
@@ -1231,7 +1232,17 @@ export default function HomeScreen({ navigation, route }) {
   // Sem internet, a Precí do aviso fala (uma Precí por tela): a trilha não carrega mesmo.
   const semConexaoHome = !!loadError && (loadError === MSG_SEM_CONEXAO || ehErroDeConexao(loadError));
   const trilhaEl = semConexaoHome ? null : (
-    <Trilha navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} foco={focoAtivo} />
+    <Trilha
+      navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} foco={focoAtivo}
+      rolagemRef={homeScrollRef}
+      // Tour v8 (Android 20/22): o "Ver tudo" de baixo ficava ~3 telas abaixo.
+      // Um atalho logo no topo da trilha, na 1ª tela; o de baixo continua.
+      topo={focoAtivo ? (
+        <TouchableOpacity onPress={dispensarFoco} style={styles.verTudoTopo} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Mostrar o app inteiro">
+          <Text style={styles.verTudoTexto}>Mostrar o app inteiro</Text>
+        </TouchableOpacity>
+      ) : null}
+    />
   );
   // UX 1.0.1: o que fica abaixo da trilha. Em foco: 35%, sem toque e fora do
   // leitor de tela; "Ver tudo" logo abaixo da trilha devolve a Home inteira.
@@ -1303,6 +1314,7 @@ export default function HomeScreen({ navigation, route }) {
     {topo}
 
     <ScrollView
+      ref={homeScrollRef}
       style={{ flex: 1 }}
       contentContainerStyle={[styles.content, isMobile && styles.contentMobile, isDesktop && styles.contentDesktop]}
       refreshControl={Platform.OS !== 'web' ? (
@@ -1679,7 +1691,9 @@ function ForaDoFoco({ focoAtivo, opacidade, children }) {
 }
 
 const styles = StyleSheet.create({
-  verTudo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 4 },
+  // Tour v8 (d-light-31): longe do "Fechar a trilha inteira" (eram colados).
+  verTudo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: spacing.md, marginBottom: 4 },
+  verTudoTopo: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginBottom: 4 },
   verTudoTexto: { fontFamily: fontFamily.semiBold, fontSize: 14, color: colors.primary, textDecorationLine: 'underline' },
   doisNumeros: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   numeroCard: {

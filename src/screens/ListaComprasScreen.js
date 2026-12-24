@@ -512,7 +512,7 @@ export default function ListaComprasScreen({ navigation }) {
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: isMobile ? 200 : 100 }]}
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop, { paddingBottom: isMobile ? 200 : 160 }]}
         keyboardShouldPersistTaps={TOQUES_COM_TECLADO}
         {...rolagem.props()}
       >

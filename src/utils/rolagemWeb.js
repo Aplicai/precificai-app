@@ -46,3 +46,18 @@ export function proximoOffset({ altura, conteudo, offset, direcao, fracao = FRAC
   const alvo = num(offset) + (direcao === 'subir' ? -passo : passo);
   return Math.min(maximo, Math.max(0, alvo));
 }
+
+/**
+ * Tour v8 (m-light-79, -81, -90, -96): no celular (tela estreita com toque) as
+ * setas cobriam preços e o "Abrir ficha"/"Ajustar" — e o dedo já rola a lista.
+ * Elas ficam só onde ajudam: computador, ou tela estreita com mouse.
+ * @param {{ largura:number, toque:boolean }} p
+ */
+export const LARGURA_SETAS_SEMPRE = 1024;
+export function mostrarSetasDeRolagem({ largura, toque } = {}) {
+  if (num(largura) >= LARGURA_SETAS_SEMPRE) return true;
+  return !toque;
+}
+
+/** Altura das duas setas no celular (2 × 40 + espaço + distância do rodapé) — recuo no fim da lista. */
+export const RECUO_SETAS_CELULAR = 40 * 2 + 8 + 24;

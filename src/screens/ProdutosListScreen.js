@@ -2085,8 +2085,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
+  // Tour v8 (Android 32): cor translúcida + sombra (elevation) do cartão
+  // mostrava dois tons de verde no Android. Mesma cor, opaca.
   rowSelected: {
-    backgroundColor: colors.primary + '0E',
+    backgroundColor: '#F1F5F5',
   },
 
   // Ponto de cor da categoria (substitui o avatar-letra — UX audit 09/09, item 13)

@@ -63,7 +63,7 @@ let ultimoVisto = { u: null, trilha: null };
  * @param {boolean} [props.foco=false]  UX 1.0.1: a Home está em foco na trilha
  *   (resto escurecido): o cartão da parada da vez ganha destaque
  */
-export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null, foco = false }) {
+export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null, foco = false, rolagemRef = null, topo = null }) {
   const reduzir = useReduzirMovimento();
   const { user } = useAuth() || {};
   const uidRef = useRef(user?.id || null);
@@ -136,6 +136,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     if (!abrirAgora) return;
     setAberta(true);
     setChegou(true);
+    setRolar((n) => n + 1);
   }, [abrirAgora]);
 
   useFocusEffect(useCallback(() => {
@@ -172,7 +173,8 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
   // o começo da trilha depois que ela abre (no celular, igual a antes).
   const caixaRef = useRef(null);
   const [rolar, setRolar] = useState(0);
-  const pedirRolagem = () => { if (Platform.OS === 'web') setRolar((n) => n + 1); };
+  // Tour v8 (Android 27): no app também (com o ScrollView da Home em rolagemRef).
+  const pedirRolagem = () => { setRolar((n) => n + 1); };
   // Tour v7 desktop (006): a trilha abria no topo e a parada da vez (amarela,
   // a que a Precí manda tocar) ficava 2 telas abaixo. Agora mira nela.
   const paradaAtualRef = useRef(null);
@@ -181,6 +183,20 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     const t = setTimeout(() => {
       const no = caixaRef.current;
       const atual = paradaAtualRef.current;
+      // App (Android/iOS): sem DOM. Rola o ScrollView da Home até a parada da
+      // vez, com folga em cima (a trilha abria na etapa 0, tour v8 Android 27).
+      if (Platform.OS !== 'web') {
+        const lista = rolagemRef && rolagemRef.current;
+        if (atual && lista && typeof atual.measureLayout === 'function') {
+          try {
+            const base = typeof lista.getInnerViewRef === 'function' ? lista.getInnerViewRef() : lista;
+            atual.measureLayout(base, (_x, y) => {
+              try { lista.scrollTo({ y: Math.max(0, y - 140), animated: !reduzir }); } catch (_) { /* desmontou */ }
+            }, () => {});
+          } catch (_) { /* sem medida: fica onde está */ }
+        }
+        return;
+      }
       try {
         if (no && typeof no.getBoundingClientRect === 'function') {
           const r = no.getBoundingClientRect();
@@ -286,6 +302,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
 
   const conteudo = (
     <>
+      {topo}
       {lado && falaMapa && falaMapa.texto ? (
         <PreciBalao texto={falaMapa.texto} compacto grande style={s.balaoMapa} />
       ) : null}

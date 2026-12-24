@@ -147,6 +147,12 @@ const ROTULO_ESTADO = { done: 'feita', pulada: 'você não usa', cur: 'parada da
  * @param {{ texto, reacao }} [props.fala] Tour v5 (117, 316): a Precí no topo
  *   explicando a trilha. Com ela, a Precí de pé ao lado da parada some (uma só).
  */
+/** O resumo da parada diz algo além do título? */
+export function resumoDiferente(p) {
+  const n = (t) => String(t || '').trim().toLowerCase();
+  return !!p && n(p.resumo) !== '' && n(p.resumo) !== n(p.titulo);
+}
+
 export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, anim, comPreci: comPreciProp = true, fala = null, onParada, paradaAtualRef = null }) {
   const comPreci = comPreciProp && !fala;
   const reduzir = useReducedMotion();
@@ -321,14 +327,15 @@ export default function TrilhaMapa({ trilha, aberta = false, cores, visita = 0, 
               style={({ pressed }) => [s.linha, atual ? s.linhaAtual : s.linhaParada, pressed && { opacity: 0.7 }]}
               accessibilityRole={toca ? 'button' : 'text'}
               accessibilityState={{ disabled: !toca }}
-              accessibilityLabel={`${p.titulo}, ${ROTULO_ESTADO[p.estado]}${p.resumo ? `. ${p.resumo}` : ''}`}
+              accessibilityLabel={`${p.titulo}, ${ROTULO_ESTADO[p.estado]}${p.resumo && resumoDiferente(p) ? `. ${p.resumo}` : ''}`}
             >
               <View style={{ width: faixa }}>
                 <View style={{ marginLeft: x - largDisco / 2 }}><Disco parada={p} cores={cores} /></View>
               </View>
               <View style={[s.texto, atual && comPreci ? { paddingRight: preciTam + 6 } : null]}>
                 <Text style={[atual ? s.paradaTituloAtual : s.paradaTitulo, { color: p.estado === 'lock' ? cores.textoFuturo : cores.texto }]}>{p.titulo}</Text>
-                {p.resumo && !atual ? <Text style={[s.paradaResumo, { color: cores.textoSecundario }]}>{p.resumo}</Text> : null}
+                {/* Tour v8 (d-light-41): resumo igual ao título ("3 produtos com preço") não repete. */}
+                {p.resumo && !atual && resumoDiferente(p) ? <Text style={[s.paradaResumo, { color: cores.textoSecundario }]}>{p.resumo}</Text> : null}
                 {/* Tour v5 (110): o que dá para pular fica claro antes de chegar lá. */}
                 {p.podePular && (p.estado === 'lock' || atual) ? <Text style={[s.paradaResumo, { color: cores.textoSecundario }]}>Se não usar, dá para pular</Text> : null}
               </View>

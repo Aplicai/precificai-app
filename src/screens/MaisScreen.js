@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
@@ -239,9 +239,19 @@ export default function MaisScreen({ navigation }) {
   const { principais, outros } = separarMenuMais(visibleGroups);
   const reduzirMovimento = useReduzirMovimento();
   const [maisOpcoesAbertas, setMaisOpcoesAbertas] = usePersistedState('mais_opcoes_abertas', false);
+  // Tour v8 (Android 45): o que abre fica abaixo da dobra; ao abrir, rola até
+  // "Mais opções" (o começo do bloco fica no topo da tela).
+  const rolagemMaisRef = useRef(null);
+  const yMaisOpcoesRef = useRef(0);
   const alternarMaisOpcoes = () => {
     animarProximoLayout(reduzirMovimento);
-    setMaisOpcoesAbertas(!maisOpcoesAbertas);
+    const abrindo = !maisOpcoesAbertas;
+    setMaisOpcoesAbertas(abrindo);
+    if (abrindo) {
+      setTimeout(() => {
+        try { rolagemMaisRef.current?.scrollTo({ y: Math.max(0, yMaisOpcoesRef.current - 8), animated: !reduzirMovimento }); } catch (_) { /* desmontou */ }
+      }, reduzirMovimento ? 50 : 300);
+    }
   };
 
   const abrirItem = (item) => {
@@ -298,7 +308,7 @@ export default function MaisScreen({ navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView ref={rolagemMaisRef} style={styles.container} contentContainerStyle={styles.content}>
       {dicaDaVez ? (
         <PreciDica texto={dicaDaVez.texto} reacao={dicaDaVez.reacao || 'mais'} style={styles.preci} />
       ) : null}
@@ -312,7 +322,7 @@ export default function MaisScreen({ navigation }) {
       ) : null}
 
       {outros.length > 0 ? (
-        <View style={principais.length > 0 && { marginTop: 16 }}>
+        <View style={principais.length > 0 && { marginTop: 16 }} onLayout={(e) => { yMaisOpcoesRef.current = e?.nativeEvent?.layout?.y || 0; }}>
           <TouchableOpacity
             style={[styles.groupBox, styles.row, styles.maisOpcoesBtn]}
             activeOpacity={0.6}

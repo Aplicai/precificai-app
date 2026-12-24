@@ -116,3 +116,63 @@ test('Android H: "ocupado" só quando grava de verdade', () => {
 test('Android F: toast "Receita base salva" acima do "+"', () => {
   assert.match(ler('src/components/EntityCreateModal.js'), /showToast\('Receita base salva', 'check-circle', undefined, \{ alto: true \}\)/);
 });
+
+import { tomDoCobrando, precoHojeForaDoNormal } from '../src/screens/onboarding/entradaHelpers.js';
+import { mostrarSetasDeRolagem, RECUO_SETAS_CELULAR } from '../src/utils/rolagemWeb.js';
+
+test('MÉDIO 8: preço de hoje 10× acima/abaixo do calculado pede confirmação', () => {
+  assert.equal(precoHojeForaDoNormal(250, 2.64), true);
+  assert.equal(precoHojeForaDoNormal(0.2, 2.64), true);
+  assert.equal(precoHojeForaDoNormal(2.5, 2.64), false);
+  assert.equal(precoHojeForaDoNormal(26.4, 2.64), false, 'exatamente 10× ainda é normal');
+  assert.equal(precoHojeForaDoNormal('250,00', 2.64), true, 'texto PT-BR via parseDecimalBR');
+  assert.equal(precoHojeForaDoNormal(0, 2.64), false);
+  assert.equal(precoHojeForaDoNormal(250, 0), false);
+  const src = ler('src/screens/onboarding/EntradaScreen.js');
+  assert.match(src, /const podeEntrar = !pedeCobra \|\| \(Number\(precoHoje\) > 0 && !conferirPrecoHoje\)/);
+  assert.match(src, /É isso mesmo/);
+});
+
+test('Android E: com lucro mas abaixo do preço certo o cartão é aviso', () => {
+  assert.equal(tomDoCobrando({ cobrado: 2, certo: 2.36, ganha: true }), 'abaixo');
+  assert.equal(tomDoCobrando({ cobrado: 2.36, certo: 2.36, ganha: true }), 'ganha');
+  assert.equal(tomDoCobrando({ cobrado: 3, certo: 2.36, ganha: true }), 'ganha');
+  assert.equal(tomDoCobrando({ cobrado: 1, certo: 2.36, ganha: false }), 'perde');
+  assert.equal(tomDoCobrando({ cobrado: 1.7, certo: 2.36, empata: true }), 'abaixo');
+});
+
+test('MÉDIO 7: setas de rolagem só no computador ou em tela estreita com mouse', () => {
+  assert.equal(mostrarSetasDeRolagem({ largura: 1280, toque: false }), true);
+  assert.equal(mostrarSetasDeRolagem({ largura: 1280, toque: true }), true);
+  assert.equal(mostrarSetasDeRolagem({ largura: 390, toque: true }), false);
+  assert.equal(mostrarSetasDeRolagem({ largura: 800, toque: false }), true);
+  assert.ok(RECUO_SETAS_CELULAR >= 100);
+  assert.match(ler('src/components/web/BotoesRolagem.js'), /if \(!mostrarSetasDeRolagem\(\{ largura: width, toque: temToque\(\) \}\)\) return null;/);
+});
+
+test('Android C/D: atalho "Mostrar o app inteiro" no topo da trilha; trilha rola até a parada no app', () => {
+  const home = ler('src/screens/HomeScreen.js');
+  assert.match(home, /topo=\{focoAtivo \? \(/);
+  assert.match(home, /rolagemRef=\{homeScrollRef\}/);
+  assert.match(home, /ref=\{homeScrollRef\}/);
+  const trilha = ler('src/components/trilha/Trilha.js');
+  assert.match(trilha, /const pedirRolagem = \(\) => \{ setRolar\(\(n\) => n \+ 1\); \};/);
+  assert.match(trilha, /atual\.measureLayout\(base/);
+});
+
+test('LEVES: subtítulo da faixa em 2 linhas, resumo igual ao título some, links separados, versão 1.0.1 (6)', () => {
+  assert.match(ler('src/components/trilha/TrilhaFaixa.js'), /s\.sub, \{ color: cores\.textoSecundario \}\]\} numberOfLines=\{2\}/);
+  assert.match(ler('src/components/trilha/TrilhaMapa.js'), /p\.resumo && !atual && resumoDiferente\(p\)/);
+  assert.match(ler('src/screens/HomeScreen.js'), /verTudo: \{[^}]*marginTop: spacing\.md/);
+  const app = JSON.parse(ler('app.json'));
+  assert.equal(app.expo.version, '1.0.1');
+  assert.equal(app.expo.android.versionCode, 6);
+  assert.match(ler('src/components/SearchBar.js'), /isWeb && enableShortcut && mostrarDicaAtalho/);
+});
+
+test('Android G/I: Mais opções rola ao abrir; linha selecionada com cor opaca', () => {
+  assert.match(ler('src/screens/MaisScreen.js'), /rolagemMaisRef\.current\?\.scrollTo/);
+  for (const f of ['ProdutosListScreen', 'MateriasPrimasScreen', 'PreparosScreen', 'EmbalagensScreen']) {
+    assert.ok(!/rowSelected: \{\s*backgroundColor: colors\.primary \+ '0E'/.test(ler(`src/screens/${f}.js`)), f);
+  }
+});

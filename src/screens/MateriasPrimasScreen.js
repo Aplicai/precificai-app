@@ -1558,8 +1558,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
+  // Tour v8 (Android 32): opaca (translúcida + elevation = dois tons no Android).
   rowSelected: {
-    backgroundColor: colors.primary + '0E',
+    backgroundColor: '#F1F5F5',
   },
 
   // Info

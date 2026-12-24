@@ -11,7 +11,7 @@
 
 import { SALARIO_MINIMO_VIGENTE } from '../../config/financeiro';
 import { calcLucroPorVenda } from '../../utils/breakeven';
-import { parseMoneyBR } from '../../utils/calculations';
+import { parseMoneyBR, parseDecimalBR } from '../../utils/calculations';
 import { normTexto } from '../../utils/montarReceita';
 import { combinarPerdas, taxaEfetiva } from '../../utils/onboardingV2';
 
@@ -1584,4 +1584,31 @@ export function mensagemCalculando(ms) {
     return { titulo: 'Quase lá…', detalhe: 'Salvando suas respostas. A conexão está lenta, falta pouco.' };
   }
   return { titulo: 'Calculando seu preço…', detalhe: null };
+}
+
+/**
+ * Tour v8 (Android 18): cobrando R$ 2,00 com o preço certo em R$ 2,36, o
+ * cartão ficava VERDE ("você ganha R$ 0,20") enquanto a Precí dizia que estava
+ * abaixo do certo. Abaixo do preço certo é aviso, mesmo com lucro.
+ * → 'ganha' (no preço certo ou acima) | 'abaixo' (lucro, mas abaixo do certo) | 'perde'.
+ */
+export function tomDoCobrando({ cobrado, certo, ganha = false, empata = false } = {}) {
+  if (!ganha && !empata) return 'perde';
+  const c = Number(cobrado);
+  const p = Number(certo);
+  if (Number.isFinite(c) && Number.isFinite(p) && p > 0 && c < p - 0.005) return 'abaixo';
+  return 'ganha';
+}
+
+/**
+ * Tour v8 (d-light-27): "250" num brigadeiro de R$ 2,64 virava R$ 250,00 e o
+ * app comemorava. Preço de hoje mais de 10× acima (ou abaixo de 1/10) do
+ * calculado pede confirmação antes de comemorar. → true quando fora do normal.
+ */
+export const VEZES_PRECO_HOJE = 10;
+export function precoHojeForaDoNormal(cobrado, certo) {
+  const c = typeof cobrado === 'number' ? cobrado : parseDecimalBR(cobrado);
+  const p = Number(certo);
+  if (!(c > 0) || !Number.isFinite(c) || !(p > 0) || !Number.isFinite(p)) return false;
+  return c > p * VEZES_PRECO_HOJE || c < p / VEZES_PRECO_HOJE;
 }

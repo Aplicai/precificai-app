@@ -115,7 +115,7 @@ import {
   somarPasso, somarNoPasso, precoAntesDoPasso, linhasQuantoSomou, avisoDaConta, avisoUnicoDoLucro, impostoPodeSeguir, respostaDoImposto, deveMostrarDicaRolagem, exemploPrecoPago, nomeComTamanho, CONTAS_SUGERIDAS, extrasPreenchidos, totalExtras,
   perguntarComoVende, aplicarComoVende, porcoesConhecidas, podeSairDoResultado, confirmarPrecoAlto, precoParaExemplo, esperaAssinaturaAoAbrir, perguntaAntesDeDescartarCardapio,
   rotasAoSairDaEntrada, regimeDoFinanceiro, subtituloProximoProduto, recuoDaFaixaDoTopo,
-  perguntaDoRende, chaveDoSalvamento, mensagemCalculando, PRAZO_QUASE_LA_MS,
+  perguntaDoRende, chaveDoSalvamento, mensagemCalculando, PRAZO_QUASE_LA_MS, tomDoCobrando, precoHojeForaDoNormal,
 } from './entradaHelpers';
 import { rendeDaReceita, rendeSeguro, receitaParaSeguir, anteriorSemRende, edicaoDoPrecoMostrado } from './receitaComRende';
 import { selecionarTudoAoFocarProps } from '../../utils/selecionarAoFocar';
@@ -557,6 +557,8 @@ export default function EntradaScreen({ navigation, route }) {
   };
   // Resultado: "quanto você cobra hoje?" (quem não veio do cardápio) e vendas no mês.
   const [precoHoje, setPrecoHoje] = useState(null);
+  // Tour v8: preço de hoje fora do normal que a pessoa confirmou ("É isso mesmo").
+  const [precoHojeConferido, setPrecoHojeConferido] = useState(null);
   const [qtdMes, setQtdMes] = useState(100);
   // Tour desktop final (109–111): largura da área da tela (no computador,
   // dentro da sidebar). A Precí decide por ela se cabe ao lado da coluna.
@@ -3557,9 +3559,15 @@ export default function EntradaScreen({ navigation, route }) {
     // obrigatório (rodada 3) e mostra na hora o lucro/prejuízo por unidade e no mês.
     const pedeCobra = !comparacao && !(r.produtoId && Number(r.precoManter) > 0 && Math.abs(Number(r.precoManter) - r.preco) >= 0.01);
     const contaR = r.conta || contaDaPilha(pilha);
-    const cobrando = pedeCobra && Number(precoHoje) > 0 ? lucroCobrando(precoHoje, contaR) : null;
+    // Tour v8 (d-light-27): "250" para um brigadeiro de R$ 2,64 → pergunta
+    // "R$ 250,00 mesmo?" antes de comemorar (e antes de deixar entrar).
+    const conferirPrecoHoje = pedeCobra && Number(precoHoje) > 0 && precoHojeForaDoNormal(Number(precoHoje), r.preco) && precoHojeConferido !== Number(precoHoje);
+    const cobrando = pedeCobra && Number(precoHoje) > 0 && !conferirPrecoHoje ? lucroCobrando(precoHoje, contaR) : null;
     const textoCobra = cobrando ? textoCobrando(precoHoje, cobrando, { porcao, produto: r.nome || estado.produto, faturamento: contaR.faturamento }) : null;
-    const podeEntrar = !pedeCobra || Number(precoHoje) > 0;
+    // Tour v8 (Android 18): com lucro mas abaixo do preço certo, o cartão é aviso (amarelo), não verde.
+    const tomCobra = cobrando ? tomDoCobrando({ cobrado: Number(precoHoje), certo: r.preco, ganha: cobrando.ganha, empata: cobrando.empata }) : null;
+    const corCobra = tomCobra === 'ganha' ? COR_GANHA : tomCobra === 'abaixo' ? '#6b5208' : COR_PERDE;
+    const podeEntrar = !pedeCobra || (Number(precoHoje) > 0 && !conferirPrecoHoje);
     // A49: só sai para o app com o resultado de verdade na tela (ver podeSairDoResultado).
     const podeSair = () => podeSairDoResultado({ passo: passoRef.current, contaAberta: verContaRef.current, fechouContaEm: contaFechadaEmRef.current, mudando: mudandoRef.current });
     const entrar = async (acao) => {
@@ -3631,13 +3639,30 @@ export default function EntradaScreen({ navigation, route }) {
               {/* Tour v7 Android (030): era máscara de centavos (15 → R$ 0,15); agora é
                   o mesmo campo de R$ das contas do mês (15 → R$ 15,00). */}
               <CampoDinheiro valor={precoHoje} onValor={setPrecoHoje} label={`Quanto você cobra hoje por cada ${porcao}`} sufixo={`cada ${porcao}`} />
-              {textoCobra ? (
-                <View style={[s.cobraRes, cobrando.ganha || cobrando.empata ? s.cobraResGanha : s.cobraResPerde]} accessibilityLiveRegion="polite">
+              {conferirPrecoHoje ? (
+                <View style={[s.cobraRes, s.cobraResAbaixo]} accessibilityLiveRegion="polite">
                   <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-                    <Icon name={cobrando.ganha || cobrando.empata ? 'trending-up' : 'trending-down'} size={20} color={cobrando.ganha || cobrando.empata ? COR_GANHA : COR_PERDE} />
-                    <Text style={[s.cobraResT, { color: cobrando.ganha || cobrando.empata ? COR_GANHA : COR_PERDE }]}>{textoCobra.titulo}</Text>
+                    <Icon name="alert-triangle" size={20} color="#6b5208" />
+                    <Text style={[s.cobraResT, { color: '#6b5208' }]}>{`${formatCurrency(Number(precoHoje))} mesmo? O preço certo deu ${formatCurrency(r.preco)} por ${nomeDaUnidade(porcao, r.nome || estado.produto)}.`}</Text>
                   </View>
-                  {textoCobra.mes ? <Text style={[s.cobraResMes, { color: cobrando.ganha ? COR_GANHA : COR_PERDE }]}>{textoCobra.mes}</Text> : null}
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                    <Pressable onPress={() => setPrecoHoje(null)} style={s.cobraConferirBtn} accessibilityRole="button" accessibilityLabel="Corrigir o preço de hoje">
+                      <Text style={s.cobraConferirBtnT}>Corrigir</Text>
+                    </Pressable>
+                    <Pressable onPress={() => setPrecoHojeConferido(Number(precoHoje))} style={[s.cobraConferirBtn, s.cobraConferirBtnSec]} accessibilityRole="button" accessibilityLabel={`Sim, cobro ${formatCurrency(Number(precoHoje))}`}>
+                      <Text style={[s.cobraConferirBtnT, { color: '#6b5208' }]}>É isso mesmo</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+              {textoCobra ? (
+                <View style={[s.cobraRes, tomCobra === 'ganha' ? s.cobraResGanha : tomCobra === 'abaixo' ? s.cobraResAbaixo : s.cobraResPerde]} accessibilityLiveRegion="polite">
+                  <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                    <Icon name={tomCobra === 'ganha' ? 'trending-up' : tomCobra === 'abaixo' ? 'alert-triangle' : 'trending-down'} size={20} color={corCobra} />
+                    <Text style={[s.cobraResT, { color: corCobra }]}>{textoCobra.titulo}</Text>
+                  </View>
+                  {tomCobra === 'abaixo' ? <Text style={[s.cobraResMes, { color: corCobra }]}>{`Ainda abaixo do preço certo (${formatCurrency(r.preco)}).`}</Text> : null}
+                  {textoCobra.mes ? <Text style={[s.cobraResMes, { color: corCobra }]}>{textoCobra.mes}</Text> : null}
                 </View>
               ) : null}
             </View>
@@ -4168,6 +4193,10 @@ const s = StyleSheet.create({
   cobraRes: { borderRadius: 10, padding: 12, marginTop: 4, borderWidth: 1 },
   cobraResGanha: { backgroundColor: '#e7f6ec', borderColor: '#b7e2c4' },
   cobraResPerde: { backgroundColor: '#fdecec', borderColor: '#f3c2c2' },
+  cobraResAbaixo: { backgroundColor: AMARELO_CL, borderColor: '#ecd9a0' },
+  cobraConferirBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#6b5208', alignItems: 'center', justifyContent: 'center' },
+  cobraConferirBtnSec: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#6b5208' },
+  cobraConferirBtnT: { fontSize: 14, fontFamily: fontFamily.semiBold, color: '#fff' },
   cobraResT: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fontFamily.bold },
   cobraResMes: { fontSize: 13, lineHeight: 19, fontFamily: fontFamily.medium, marginTop: 6, paddingLeft: 30 },
   perdaMes: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#6b520826', gap: 8 },

@@ -19,7 +19,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Pressable, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import Icon from '../Icon';
 import { colors } from '../../utils/theme';
-import { estadoRolagem, proximoOffset } from '../../utils/rolagemWeb';
+import { estadoRolagem, proximoOffset, mostrarSetasDeRolagem, RECUO_SETAS_CELULAR } from '../../utils/rolagemWeb';
+
+/** Aparelho de toque (dedo rola a lista sozinho). */
+function temToque() {
+  if (!NO_WEB || typeof window === 'undefined') return false;
+  try {
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    return typeof navigator !== 'undefined' && Number(navigator.maxTouchPoints) > 0;
+  } catch (_) { return false; }
+}
 
 const NO_WEB = Platform.OS === 'web';
 
@@ -90,6 +99,8 @@ export function useRolagemWeb(refExterno) {
   // aplicada também no onLayout da lista (idempotente).
   const desktopRef = useRef(desktop);
   desktopRef.current = desktop;
+  const larguraRef = useRef(width);
+  larguraRef.current = width;
   const aplicarCalha = useCallback(() => {
     if (!NO_WEB) return null;
     const no = noScrollavel(ref.current);
@@ -97,6 +108,9 @@ export function useRolagemWeb(refExterno) {
     const d = desktopRef.current;
     const pr = d ? `${CALHA_DESKTOP}px` : '';
     if (no.style.paddingRight !== pr) no.style.paddingRight = pr;
+    // Tour v8: tela estreita com mouse — o fim da lista sobe acima das setas.
+    const pb = !d && mostrarSetasDeRolagem({ largura: larguraRef.current, toque: temToque() }) ? `${RECUO_SETAS_CELULAR}px` : '';
+    if (no.style.paddingBottom !== pb) no.style.paddingBottom = pb;
     if (no.style.boxSizing !== (d ? 'border-box' : '')) no.style.boxSizing = d ? 'border-box' : '';
     if (no.style.scrollbarGutter !== (d ? 'stable' : '')) no.style.scrollbarGutter = d ? 'stable' : '';
     return no;
@@ -104,7 +118,7 @@ export function useRolagemWeb(refExterno) {
   useEffect(() => {
     const no = aplicarCalha();
     if (!no) return undefined;
-    return () => { try { no.style.paddingRight = ''; no.style.scrollbarGutter = ''; } catch (_) { /* desmontou */ } };
+    return () => { try { no.style.paddingRight = ''; no.style.paddingBottom = ''; no.style.scrollbarGutter = ''; } catch (_) { /* desmontou */ } };
     // transborda: reaplica quando a lista aparece depois (carregando → lista).
   }, [aplicarCalha, desktop, estado.transborda]);
 
@@ -161,6 +175,8 @@ export function useRolagemWeb(refExterno) {
 export default function BotoesRolagem({ rolagem, baixo = 24, style }) {
   const { width } = useWindowDimensions();
   if (Platform.OS !== 'web' || !rolagem?.estado?.transborda) return null;
+  // Tour v8: no celular com toque as setas cobriam preços e botões.
+  if (!mostrarSetasDeRolagem({ largura: width, toque: temToque() })) return null;
   const desktop = width >= DESKTOP_MIN;
   const { podeSubir, podeDescer } = rolagem.estado;
   return (
