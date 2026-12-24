@@ -367,7 +367,12 @@ export function avaliarParadas(r, jornada, hoje, { ciclo = false } = {}) {
   const precoCerto = primeiro && num(ent.preco_certo) > 0 && String(ent.produto_id) === String(primeiro.id) ? num(ent.preco_certo) : null;
   out.primeiro_preco = {
     feita: comPreco.length >= 1 || j.concluidas.has('entrada'),
-    resumo: primeiro ? `${primeiro.nome} a ${reais(precoCerto || primeiro.preco_venda)}` : null,
+    // Tour v8 re-check (Android 46): o preço certo diferente do salvo vem
+    // rotulado ("a R$ 1,40" parecia o preço gravado, que era R$ 1,30).
+    resumo: !primeiro ? null
+      : precoCerto && Math.round(precoCerto * 100) !== Math.round(num(primeiro.preco_venda) * 100)
+        ? `${primeiro.nome}, preço certo ${reais(precoCerto)}`
+        : `${primeiro.nome} a ${reais(primeiro.preco_venda)}`,
   };
 
   const fat = faturamentoMedio(r);

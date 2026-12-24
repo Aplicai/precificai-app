@@ -118,3 +118,16 @@ test('215 simulador: com baixa, quem já estava no prejuízo "continua" (não "p
     assert.ok(f.texto.length <= 96, f.texto);
   }
 });
+
+// Tour v8 re-check (Android 46): "Brigadeiro 25 g a R$ 1,40" com o produto
+// salvo a R$ 1,30 — o preço certo agora vem rotulado como tal.
+test('parada 0: preço certo diferente do salvo vem rotulado "preço certo"', async () => {
+  const T = await import('../src/utils/trilha.js');
+  const nb = (s) => s.replace(/\u00a0/g, ' ');
+  const r = { produtos: [{ id: 7, nome: 'Brigadeiro 25 g', preco_venda: 1.3, temReceita: true }] };
+  const j = { concluidas: new Set(['entrada']), dados: { entrada: { preco_certo: 1.4, produto_id: 7 } }, erro: false };
+  assert.equal(nb(T.avaliarParadas(r, j, new Date('2026-12-23T12:00:00')).primeiro_preco.resumo), 'Brigadeiro 25 g, preço certo R$ 1,40');
+  // Igual ao salvo: frase curta de sempre.
+  const j2 = { concluidas: new Set(['entrada']), dados: { entrada: { preco_certo: 1.3, produto_id: 7 } }, erro: false };
+  assert.equal(nb(T.avaliarParadas(r, j2, new Date('2026-12-23T12:00:00')).primeiro_preco.resumo), 'Brigadeiro 25 g a R$ 1,30');
+});
