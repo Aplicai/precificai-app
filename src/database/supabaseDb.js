@@ -10,6 +10,7 @@ import { isPlanRejection, planRejectionError } from '../utils/planGate';
 import { erroSeSomenteLeitura } from '../utils/somenteLeitura';
 import { chaveDaConsulta } from './chaveConsulta';
 import { avisarEscrita, podeReaproveitarLeitura } from './frescorLeitura';
+import { criarAvisoLentidao, faixaDeTempo } from './consultaLenta';
 
 let currentUserId = null;
 
@@ -131,6 +132,33 @@ export function clearQueryCache() {
 // Sessão 28.27: telemetria opcional via Sentry. Carregamento defensivo —
 // se errorReporter ainda não foi inicializado ou DSN ausente, vira no-op.
 let _captureException = null;
+
+// Alerta de lentidão (24/12/2026): consulta > 1 s vira evento "Consulta lenta
+// (>1s)" no Sentry, com tabela + faixa como tags (sem SQL/params). No máximo 1
+// aviso por tabela a cada 10 min por aparelho. Regra pura em ./consultaLenta.js.
+const _deveAvisarLentidao = criarAvisoLentidao();
+async function medirConsulta(table, query) {
+  const inicio = Date.now();
+  const resposta = await query;
+  try {
+    const ms = Date.now() - inicio;
+    if (_deveAvisarLentidao(table, ms)) {
+      if (!_captureException) {
+        const mod = require('../utils/errorReporter');
+        _captureException = mod?.captureException || null;
+      }
+      if (_captureException) {
+        _captureException(new Error('Consulta lenta (>1s)'), {
+          db_table: String(table || 'unknown'),
+          db_tempo: faixaDeTempo(ms),
+        });
+      }
+    }
+  } catch {
+    // telemetria nunca quebra a consulta
+  }
+  return resposta;
+}
 function reportDbError(operation, sql, params, error) {
   // SQL completo NÃO vai pro Sentry (pode vazar dados de produção via WHERE
   // clauses). Mandamos só a operação + tabela + tipo de erro.
@@ -390,7 +418,7 @@ async function executeQuery(sql, params, mode) {
     query = query.limit(parseInt(limitMatch[1]));
   }
 
-  const { data, error } = await query;
+  const { data, error } = await medirConsulta(table, query);
   if (error) {
     console.warn('[SupabaseDb] Query error (não-cacheado):', error.message);
     // ERRO real → marca para não cachear e propagar. Vazio legítimo (sem erro,
@@ -598,7 +626,7 @@ async function executeJoinQuery(sql, params, mode) {
   // Tour 12 (F13/H19): sem ORDER BY, itens de receita na ordem em que entraram.
   if (ordemPadraoPorId(mainTable, sql)) mainQuery = mainQuery.order('id', { ascending: true });
 
-  const { data: mainRows, error: mainErr } = await mainQuery;
+  const { data: mainRows, error: mainErr } = await medirConsulta(mainTable, mainQuery);
   if (mainErr) {
     // ERRO real do Supabase no mainTable → não cachear, propagar.
     console.warn('[SupabaseDb] JOIN main error (não-cacheado):', mainErr.message);
