@@ -44,3 +44,25 @@ export function nivelDaComemoracao(nivel) {
   if (nivel === 'discreta') return { confete: false, escala: false, gesto: 'pequeno' };
   return { confete: false, escala: false, gesto: 'nenhum' };
 }
+
+/**
+ * Gravação com pulso (botões feitos à mão, ex.: Financeiro): só pulsa se
+ * `gravar()` devolver `true` (gravação confirmada); erro/exceção → sem pulso
+ * (o erro já aparece como hoje). `trava` (ref) e o "Salvo" na tela barram o
+ * toque duplo. `depois` (fechar, voltar) roda só depois do pulso.
+ * → true se gravou.
+ */
+export async function salvarComPulso({ trava, pulso, gravar, depois } = {}) {
+  if (trava?.current || pulso?.mostrandoRef?.current) return false;
+  if (trava) trava.current = true;
+  try {
+    let ok = false;
+    try { ok = (await gravar()) === true; } catch (_) { ok = false; }
+    if (!ok) return false;
+    await pulso?.pulsar?.();
+    depois?.();
+    return true;
+  } finally {
+    if (trava) trava.current = false;
+  }
+}

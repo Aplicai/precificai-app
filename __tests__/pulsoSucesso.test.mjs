@@ -63,3 +63,46 @@ test('comemoração: o que mostrar em cada nível', () => {
   // Ainda sem saber (null): não anima (evita um flash para quem pediu menos movimento).
   assert.deepEqual(nivelDaComemoracao(null), { confete: false, escala: false, gesto: 'nenhum' });
 });
+
+// ── salvarComPulso (Financeiro, UX 1.0.1) ──────────────────────────────
+import { salvarComPulso } from '../src/utils/pulsoSucesso.js';
+
+function fakePulso() {
+  const p = { mostrandoRef: { current: false }, chamadas: 0 };
+  p.pulsar = async () => { p.chamadas += 1; };
+  return p;
+}
+
+test('salvarComPulso: gravou → pulsa e só então chama depois', async () => {
+  const pulso = fakePulso(); const trava = { current: false }; const ordem = [];
+  pulso.pulsar = async () => { ordem.push('pulso'); };
+  const ok = await salvarComPulso({ trava, pulso, gravar: async () => { ordem.push('grava'); return true; }, depois: () => ordem.push('depois') });
+  assert.equal(ok, true);
+  assert.deepEqual(ordem, ['grava', 'pulso', 'depois']);
+  assert.equal(trava.current, false);
+});
+
+test('salvarComPulso: erro (false ou exceção) → sem pulso, sem depois', async () => {
+  for (const gravar of [async () => false, async () => undefined, async () => { throw new Error('offline'); }]) {
+    const pulso = fakePulso(); const trava = { current: false }; let depois = 0;
+    const ok = await salvarComPulso({ trava, pulso, gravar, depois: () => { depois += 1; } });
+    assert.equal(ok, false);
+    assert.equal(pulso.chamadas, 0);
+    assert.equal(depois, 0);
+    assert.equal(trava.current, false, 'trava solta depois do erro');
+  }
+});
+
+test('salvarComPulso: toque duplo durante a gravação ou o pulso não grava duas vezes', async () => {
+  const pulso = fakePulso(); const trava = { current: false }; let gravacoes = 0;
+  let soltar; const espera = new Promise((r) => { soltar = r; });
+  const gravar = async () => { gravacoes += 1; await espera; return true; };
+  const a = salvarComPulso({ trava, pulso, gravar });
+  const b = await salvarComPulso({ trava, pulso, gravar });
+  assert.equal(b, false);
+  soltar(); await a;
+  assert.equal(gravacoes, 1);
+  pulso.mostrandoRef.current = true;
+  assert.equal(await salvarComPulso({ trava, pulso, gravar }), false);
+  assert.equal(gravacoes, 1);
+});

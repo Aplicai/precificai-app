@@ -52,6 +52,7 @@ import { CHAVE_CACHE_FINANCEIRO, serializarCacheFinanceiro, lerCacheFinanceiro }
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { verboDoAparelho } from '../utils/verboToque';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
+import { salvarComPulso } from '../utils/pulsoSucesso';
 
 // Parsing seguro: aceita "12,5" e "12.5", retorna NaN para entrada inválida (não 0 silencioso).
 // Só para PERCENTUAIS (margem, custos por venda).
@@ -605,6 +606,25 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       setSalvandoSecao(false);
     }
   }
+  // Rodada UX 1.0.1: editar conta (Salvar), ✓/+ de conta e custo novos e
+  // "Pronto, voltar" também pulsam — só depois da gravação confirmada.
+  const pulsoEdicao = usePulsoSucesso();
+  const travaEdicao = useRef(false);
+  const pulsoNovaFixa = usePulsoSucesso();
+  const travaNovaFixa = useRef(false);
+  const pulsoNovaVariavel = usePulsoSucesso();
+  const travaNovaVariavel = useRef(false);
+  const pulsoVoltar = usePulsoSucesso();
+  const travaVoltar = useRef(false);
+  function salvarNovaFixa() {
+    return salvarComPulso({ trava: travaNovaFixa, pulso: pulsoNovaFixa, gravar: adicionarDespesaFixa, depois: () => setMostrarNovaFixa(false) });
+  }
+  function salvarNovaVariavel(fecharLinha) {
+    return salvarComPulso({ trava: travaNovaVariavel, pulso: pulsoNovaVariavel, gravar: adicionarDespesaVariavel, depois: fecharLinha ? () => setMostrarNovaVariavel(false) : undefined });
+  }
+  function salvarEdicaoComPulso() {
+    return salvarComPulso({ trava: travaEdicao, pulso: pulsoEdicao, gravar: salvarEdicao, depois: () => setEditModal(null) });
+  }
   function BotaoSalvarSecao({ onPress }) {
     return (
       <PressableAnimado
@@ -644,8 +664,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     return salvarRespostas({ mei: false, das: null, impostoPerc: 0, regime: 'nenhum' }, 'Imposto salvo');
   }
 
+  /** → true só se gravou (o pulso de sucesso depende disso). */
   async function adicionarDespesaFixa() {
-    if (!novaFixa.descricao.trim()) return Alert.alert('Erro', 'Informe a descrição');
+    if (!novaFixa.descricao.trim()) { Alert.alert('Erro', 'Informe a descrição'); return false; }
     try {
       const db = await getDatabase();
       const valor = parseMoney(novaFixa.valor);
@@ -654,9 +675,11 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       setNovaFixa({ descricao: '', valor: '' });
       showSaved('Despesa adicionada');
       loadData();
+      return true;
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.adicionarDespesaFixa]', e);
       showError('Não foi possível salvar. Tente de novo.');
+      return false;
     }
   }
 
@@ -677,18 +700,21 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     });
   }
 
+  /** → true só se gravou (o pulso de sucesso depende disso). */
   async function adicionarDespesaVariavel() {
-    if (!novaVariavel.descricao.trim()) return Alert.alert('Erro', 'Informe a descrição');
+    if (!novaVariavel.descricao.trim()) { Alert.alert('Erro', 'Informe a descrição'); return false; }
     // Anti-duplicata: taxas variáveis SOMAM no markup. Adicionar a mesma (ex.: duas
     // "Taxa maquininha") acumula e sai preço errado. Bloqueia igual ao quick-add.
     const desc = novaVariavel.descricao.trim();
     if (despesasVariaveis.some(d => (d.descricao || '').trim().toLowerCase() === desc.toLowerCase())) {
-      return Alert.alert('Já está na lista', `“${desc}” já está na lista; mude o valor dela, porque duas iguais somam as taxas e o preço sai errado.`);
+      Alert.alert('Já está na lista', `“${desc}” já está na lista; mude o valor dela, porque duas iguais somam as taxas e o preço sai errado.`);
+      return false;
     }
     // Trava: SÓ UMA taxa de cartão. Crédito + débito separados (ou "maquininha" +
     // "cartão") somariam no markup e o preço sairia errado. Detecta por nome.
     if (ehTaxaCartao(desc) && despesasVariaveis.some(d => ehTaxaCartao(d.descricao))) {
-      return Alert.alert('Só uma taxa de cartão', 'Você já tem uma taxa de cartão/maquininha. Use SÓ UMA, com a MAIOR taxa que você cobra (crédito parcelado). Duas taxas de cartão somam e o preço sai errado.');
+      Alert.alert('Só uma taxa de cartão', 'Você já tem uma taxa de cartão/maquininha. Use SÓ UMA, com a MAIOR taxa que você cobra (crédito parcelado). Duas taxas de cartão somam e o preço sai errado.');
+      return false;
     }
     try {
       const db = await getDatabase();
@@ -699,9 +725,11 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       setNovaVariavel({ descricao: '', percentual: '' });
       showSaved('Despesa adicionada');
       loadData();
+      return true;
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.adicionarDespesaVariavel]', e);
       showError('Não foi possível salvar. Tente de novo.');
+      return false;
     }
   }
 
@@ -730,14 +758,15 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     setEditModal({ tipo: 'variavel', id: d.id, descricao: d.descricao, valor: d.percentual > 0 ? String((d.percentual * 100).toFixed(2)).replace('.', ',') : '' });
   }
 
+  /** → true só se gravou; quem fecha o modal é salvarEdicaoComPulso (depois do pulso). */
   async function salvarEdicao() {
-    if (!editModal) return;
+    if (!editModal) return false;
     // Auditoria Play 12/2026: campo apagado gravava R$ 0 / 0% sem avisar.
     const lido = editModal.tipo === 'fixa' ? parseMoney(editModal.valor) : parseNum(editModal.valor);
     const v = validarValorCusto(lido, editModal.tipo);
     if (!v.ok) {
       Alert.alert('Valor inválido', v.erro);
-      return;
+      return false;
     }
     try {
       const db = await getDatabase();
@@ -748,12 +777,13 @@ export default function FinanceiroConfigScreen({ route } = {}) {
         await db.runAsync('UPDATE despesas_variaveis SET descricao = ?, percentual = ? WHERE id = ?',
           [editModal.descricao, v.valor / 100, editModal.id]);
       }
-      setEditModal(null);
       showSaved('Atualizado');
       loadData();
+      return true;
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.salvarEdicao]', e);
       showError('Não foi possível salvar. Tente de novo.');
+      return false;
     }
   }
 
@@ -1456,14 +1486,17 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 {novaFixa.valor ? `R$ ${novaFixa.valor}` : 'R$ 0,00'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={s.addCircleBtn}
-              onPress={async () => { const ok = !!novaFixa.descricao.trim(); await adicionarDespesaFixa(); if (ok) setMostrarNovaFixa(false); }}
+            <PressableAnimado
+              style={[s.addCircleBtn, pulsoNovaFixa.estilo]}
+              onPress={salvarNovaFixa}
+              onPressIn={pulsoNovaFixa.aoPressionar}
+              onPressOut={pulsoNovaFixa.aoSoltar}
+              disabled={pulsoNovaFixa.mostrando}
               accessibilityRole="button"
-              accessibilityLabel="Salvar a nova conta"
+              accessibilityLabel={pulsoNovaFixa.mostrando ? 'Conta salva' : 'Salvar a nova conta'}
             >
               <Icon name="check" size={18} color="#fff" />
-            </TouchableOpacity>
+            </PressableAnimado>
           </View>
         ) : (
           <TouchableOpacity
@@ -1573,14 +1606,17 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 {novaVariavel.percentual ? `${novaVariavel.percentual}%` : '0%'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={s.addCircleBtn}
-              onPress={async () => { const ok = !!novaVariavel.descricao.trim(); await adicionarDespesaVariavel(); if (ok) setMostrarNovaVariavel(false); }}
+            <PressableAnimado
+              style={[s.addCircleBtn, pulsoNovaVariavel.estilo]}
+              onPress={() => salvarNovaVariavel(true)}
+              onPressIn={pulsoNovaVariavel.aoPressionar}
+              onPressOut={pulsoNovaVariavel.aoSoltar}
+              disabled={pulsoNovaVariavel.mostrando}
               accessibilityRole="button"
-              accessibilityLabel="Salvar o novo custo"
+              accessibilityLabel={pulsoNovaVariavel.mostrando ? 'Custo salvo' : 'Salvar o novo custo'}
             >
               <Icon name="check" size={18} color="#fff" />
-            </TouchableOpacity>
+            </PressableAnimado>
           </View>
         ) : (
           <TouchableOpacity
@@ -1721,9 +1757,17 @@ export default function FinanceiroConfigScreen({ route } = {}) {
               {novaVariavel.percentual ? `${novaVariavel.percentual}%` : '0%'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.addCircleBtn} onPress={adicionarDespesaVariavel} accessibilityRole="button" accessibilityLabel="Adicionar custo por venda">
-            <Icon name="plus" size={18} color="#fff" />
-          </TouchableOpacity>
+          <PressableAnimado
+            style={[s.addCircleBtn, pulsoNovaVariavel.estilo]}
+            onPress={() => salvarNovaVariavel(false)}
+            onPressIn={pulsoNovaVariavel.aoPressionar}
+            onPressOut={pulsoNovaVariavel.aoSoltar}
+            disabled={pulsoNovaVariavel.mostrando}
+            accessibilityRole="button"
+            accessibilityLabel={pulsoNovaVariavel.mostrando ? 'Custo salvo' : 'Adicionar custo por venda'}
+          >
+            <Icon name={pulsoNovaVariavel.mostrando ? 'check' : 'plus'} size={18} color="#fff" />
+          </PressableAnimado>
         </View>
 
         {/* Total */}
@@ -2414,12 +2458,18 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 da tela e pulava para baixo quando os dados chegavam). */}
             {(finStatus && carregado) ? (
             <View style={s.inlineFooter}>
-              <TouchableOpacity
-                style={s.stickyFooterBtn}
-                activeOpacity={0.8}
-                onPress={() => {
-                  showSaved('Tudo salvo!');
-                  setTimeout(() => {
+              <PressableAnimado
+                style={[s.stickyFooterBtn, pulsoVoltar.estilo]}
+                onPressIn={pulsoVoltar.aoPressionar}
+                onPressOut={pulsoVoltar.aoSoltar}
+                disabled={pulsoVoltar.mostrando}
+                // Tudo já foi gravado campo a campo: confirma com o pulso e só
+                // então volta (antes: toast + 600 ms parado).
+                onPress={() => salvarComPulso({
+                  trava: travaVoltar,
+                  pulso: pulsoVoltar,
+                  gravar: async () => { showSaved('Tudo salvo!'); return true; },
+                  depois: () => {
                     try {
                       // Tab raiz se chama 'Início' (não 'Home'). Como esta tela
                       // pode estar dentro de stack aninhado (Mais > Configuração),
@@ -2440,14 +2490,14 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                     } catch (e) {
                       console.warn('[FinanceiroConfigScreen.salvarVoltar]', e);
                     }
-                  }, 600);
-                }}
+                  },
+                })}
                 accessibilityRole="button"
                 accessibilityLabel="Tudo já está salvo. Voltar para o painel"
               >
                 <Icon name="check" size={18} color="#fff" style={{ marginRight: 8 }} />
-                <Text style={s.stickyFooterBtnText}>Pronto, voltar ao painel</Text>
-              </TouchableOpacity>
+                <Text style={s.stickyFooterBtnText}>{pulsoVoltar.mostrando ? 'Salvo' : 'Pronto, voltar ao painel'}</Text>
+              </PressableAnimado>
             </View>
             ) : null}
           </View>
@@ -2499,10 +2549,18 @@ export default function FinanceiroConfigScreen({ route } = {}) {
               <TouchableOpacity style={s.modalCancelBtn} onPress={() => setEditModal(null)}>
                 <Text style={s.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={s.modalSaveBtn} onPress={salvarEdicao}>
+              <PressableAnimado
+                style={[s.modalSaveBtn, pulsoEdicao.estilo]}
+                onPress={salvarEdicaoComPulso}
+                onPressIn={pulsoEdicao.aoPressionar}
+                onPressOut={pulsoEdicao.aoSoltar}
+                disabled={pulsoEdicao.mostrando}
+                accessibilityRole="button"
+                accessibilityLabel={pulsoEdicao.mostrando ? 'Salvo' : 'Salvar'}
+              >
                 <Icon name="check" size={16} color="#fff" style={{ marginRight: 4 }} />
-                <Text style={s.modalSaveText}>Salvar</Text>
-              </TouchableOpacity>
+                <Text style={s.modalSaveText}>{pulsoEdicao.mostrando ? 'Salvo' : 'Salvar'}</Text>
+              </PressableAnimado>
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
