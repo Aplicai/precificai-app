@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ESCALA_PULSO, DURACAO_PULSO_MS, TEMPO_SALVO_MS, ROTULO_SALVO,
-  deveDispararSucesso, etapasDoPulso, esperaAntesDeSair, estadoDoBotao, nivelDaComemoracao,
+  etapasDoPulso, esperaAntesDeSair, estadoDoBotao, nivelDaComemoracao,
 } from '../src/utils/pulsoSucesso.js';
 
 test('regras do plano: pulso até 1,06 em 300 ms, "Salvo" por 1,2 s', () => {
@@ -11,16 +11,6 @@ test('regras do plano: pulso até 1,06 em 300 ms, "Salvo" por 1,2 s', () => {
   assert.equal(TEMPO_SALVO_MS, 1200);
   assert.ok(DURACAO_PULSO_MS + TEMPO_SALVO_MS > DURACAO_PULSO_MS);
   assert.equal(ROTULO_SALVO, 'Salvo');
-});
-
-test('sucesso só dispara ao virar verdadeiro (ou trocar de valor)', () => {
-  assert.equal(deveDispararSucesso(false, true), true);
-  assert.equal(deveDispararSucesso(undefined, true), true);
-  assert.equal(deveDispararSucesso(true, true), false);
-  assert.equal(deveDispararSucesso(true, false), false);
-  assert.equal(deveDispararSucesso(1, 2), true);
-  assert.equal(deveDispararSucesso(2, 2), false);
-  assert.equal(deveDispararSucesso(0, 0), false);
 });
 
 test('pulso: sobe e volta em até 300 ms; reduzir movimento = sem etapas', () => {
@@ -52,8 +42,6 @@ test('estado do botão: normal, gravando, salvo, desabilitado', () => {
   const off = estadoDoBotao({ texto: 'Salvar', disabled: true });
   assert.equal(off.aceitaToque, false);
   assert.equal(off.esmaecido, true);
-  // Rótulo próprio do sucesso (ex.: "Produto salvo").
-  assert.equal(estadoDoBotao({ texto: 'Salvar', mostrandoSucesso: true, textoSucesso: 'Pronto' }).rotulo, 'Pronto');
 });
 
 test('comemoração: o que mostrar em cada nível', () => {

@@ -1,6 +1,6 @@
 /**
  * usePulsoSucesso (rodada UX 1.0.1): o "pulso" de sucesso para botões Salvar
- * feitos à mão nas telas (o Botao do app já tem a prop `sucesso`).
+ * feitos à mão nas telas.
  *
  *   const pulso = usePulsoSucesso();
  *   <PressableAnimado style={[styles.btn, pulso.estilo]} onPressIn={pulso.aoPressionar}

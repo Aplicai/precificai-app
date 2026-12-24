@@ -9,11 +9,6 @@ export const DURACAO_PULSO_MS = 300;
 export const TEMPO_SALVO_MS = 1200;
 export const ROTULO_SALVO = 'Salvo';
 
-/** `sucesso` pode ser boolean ou um contador: dispara quando vira um valor verdadeiro novo. */
-export function deveDispararSucesso(antes, agora) {
-  return !!agora && agora !== antes;
-}
-
 /**
  * Autosave de edição com entrada inválida (sem nome, quantidade/preço vazios):
  * não grava e devolve este valor, para o "Salvar e voltar" ficar na tela e
@@ -62,9 +57,9 @@ export function criarEspera(ms, { agendar = setTimeout, cancelar = clearTimeout 
 }
 
 /** Rótulo, ícone e se aceita toque. Durante o "Salvo" não aceita toque (sem gravação dupla). */
-export function estadoDoBotao({ texto, carregando = false, mostrandoSucesso = false, disabled = false, textoSucesso } = {}) {
+export function estadoDoBotao({ texto, carregando = false, mostrandoSucesso = false, disabled = false } = {}) {
   if (mostrandoSucesso && !carregando) {
-    return { rotulo: textoSucesso || ROTULO_SALVO, icone: 'check', aceitaToque: false, esmaecido: false };
+    return { rotulo: ROTULO_SALVO, icone: 'check', aceitaToque: false, esmaecido: false };
   }
   const inativo = !!(disabled || carregando);
   return { rotulo: texto, icone: null, aceitaToque: !inativo, esmaecido: inativo };

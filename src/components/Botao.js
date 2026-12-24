@@ -20,19 +20,16 @@
  *     <Botao texto="Não" tipo="escolha" style={{ flex: 1 }} />
  *   </View>
  *
- * Rodada UX 1.0.1: `sucesso` (boolean ou contador) — ao virar verdadeiro
- * (gravação CONFIRMADA) o botão pulsa 1 → 1,06 → 1 em 300 ms e mostra
- * "✓ Salvo" (ou `textoSucesso`) por 1,2 s, sem aceitar toque (nada de gravação
- * dupla). Com "reduzir movimento" só troca o rótulo. O toque dá retorno na hora
- * (opacidade + escala 0,97 no onPressIn).
- *   <Botao texto="Salvar" carregando={salvando} sucesso={salvouEm} onPress={salvar} />
+ * Rodada UX 1.0.1: o toque dá retorno na hora (opacidade + escala 0,97 no
+ * onPressIn). O pulso de sucesso ("✓ Salvo") fica nas telas, com
+ * usePulsoSucesso (nenhuma tela usava a antiga prop `sucesso`).
  */
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { TouchableOpacity, Text, View, ActivityIndicator, StyleSheet, Animated } from 'react-native';
 import Icon from './Icon';
 import { colors, fontFamily, compact } from '../utils/theme';
 import usePulsoSucesso from '../hooks/usePulsoSucesso';
-import { deveDispararSucesso, estadoDoBotao } from '../utils/pulsoSucesso';
+import { estadoDoBotao } from '../utils/pulsoSucesso';
 
 const ToqueAnimado = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -57,8 +54,6 @@ export default function Botao({
   textStyle,
   accessibilityLabel,
   testID,
-  sucesso,
-  textoSucesso,
   onPressIn,
   onPressOut,
 }) {
@@ -66,12 +61,7 @@ export default function Botao({
   const escolhido = tipo === 'escolha' && selecionado;
   const fg = escolhido ? colors.primary : t.fg;
   const pulso = usePulsoSucesso();
-  const sucessoAntes = useRef(sucesso);
-  useEffect(() => {
-    if (deveDispararSucesso(sucessoAntes.current, sucesso)) pulso.pulsar();
-    sucessoAntes.current = sucesso;
-  }, [sucesso]); // eslint-disable-line react-hooks/exhaustive-deps
-  const estado = estadoDoBotao({ texto, carregando, disabled, mostrandoSucesso: pulso.mostrando, textoSucesso });
+  const estado = estadoDoBotao({ texto, carregando, disabled });
   const inativo = !estado.aceitaToque;
   const iconeEsq = estado.icone || icone;
   return (
@@ -82,9 +72,8 @@ export default function Botao({
       disabled={inativo}
       activeOpacity={0.75}
       accessibilityRole="button"
-      accessibilityLabel={pulso.mostrando ? estado.rotulo : (accessibilityLabel || texto)}
+      accessibilityLabel={accessibilityLabel || texto}
       accessibilityState={{ disabled: inativo, busy: !!carregando, selected: tipo === 'escolha' ? !!selecionado : undefined }}
-      accessibilityLiveRegion={pulso.mostrando ? 'polite' : undefined}
       testID={testID}
       style={[
         styles.base,
