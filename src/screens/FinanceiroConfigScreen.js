@@ -8,7 +8,7 @@ import CurrencyInputModal from '../components/CurrencyInputModal';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase } from '../database/database';
-import { isDbErrorResult } from '../database/supabaseDb';
+import { isDbErrorResult, clearQueryCache } from '../database/supabaseDb';
 import { inserirVarios } from '../database/inserirVarios';
 import PreciDica from '../components/preci/PreciDica';
 import useDicaDaVez from '../hooks/useDicaDaVez';
@@ -357,6 +357,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
 
   async function handleRefresh() {
     setRefreshing(true);
+    // Puxar = ler de novo do servidor (o cache de leitura dura 45 s).
+    clearQueryCache();
     try { await loadData(); } finally { setRefreshing(false); }
   }
 

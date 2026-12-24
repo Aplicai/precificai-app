@@ -4,6 +4,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import Skeleton from '../components/Skeleton';
 import { getDatabase } from '../database/database';
+import { clearQueryCache } from '../database/supabaseDb';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatCurrency, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, formatPercentBR, buildPricingConfig, formatMargem } from '../utils/calculations';
 import { calcLucroVendaConfig, calcPrecoParaMargem, arredondarPrecoSugerido } from '../utils/breakeven';
@@ -37,6 +38,8 @@ export default function MargemBaixaScreen({ navigation }) {
 
   async function handleRefresh() {
     setRefreshing(true);
+    // Puxar = ler de novo do servidor (o cache de leitura dura 45 s).
+    clearQueryCache();
     try { await loadData(); } finally { setRefreshing(false); }
   }
 

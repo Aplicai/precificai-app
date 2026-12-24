@@ -26,6 +26,17 @@ if (Platform.OS !== 'web') {
   try { require('./src/services/push').iniciarNotificacoes().catch(() => {}); } catch (_) {}
 }
 
+// Web: ao voltar para a aba, limpa o cache de leitura (não há "puxar para
+// atualizar"); mudanças feitas em outro aparelho aparecem na hora.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  try {
+    const { instalarLimpezaAoVoltar } = require('./src/database/limparAoVoltar');
+    // supabaseDb só é carregado na hora (como no AuthContext), sem mexer na
+    // ordem de carga dos módulos na abertura.
+    instalarLimpezaAoVoltar({ doc: document, limpar: () => require('./src/database/supabaseDb').clearQueryCache() });
+  } catch (_) {}
+}
+
 // Remove browser default outline on all inputs (web only)
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
