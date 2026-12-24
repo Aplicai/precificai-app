@@ -16,6 +16,7 @@ import PreciReacao from '../components/preci/PreciReacao';
 import { reacaoDe } from '../components/preci/reacoes';
 import SaveStatus from '../components/SaveStatus';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 import { corDaCategoria } from '../utils/corCategoria';
 import InfoTooltip from '../components/InfoTooltip';
 import PreciDica from '../components/preci/PreciDica';
@@ -1796,7 +1797,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                                   setConfirmDelete(null);
                                 },
                               })}
-                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                              hitSlop={hitSlopPara(16)}
                               accessibilityRole="button"
                               accessibilityLabel="Excluir este registro de preço"
                               {...(Platform.OS === 'web' ? { title: 'Excluir este registro de preço' } : {})}

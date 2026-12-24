@@ -28,6 +28,7 @@ import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import usePushPermissions from '../hooks/usePushPermissions';
 // Sessão 28.29: styles extraídos pra arquivo dedicado (eram 611 linhas inline)
 import { entityCreateModalStyles as styles } from './styles/entityCreateModal.styles';
+import { hitSlopPara } from '../utils/alvoToque';
 import { alternarExibicaoUnidade, unidadesDoChip } from '../utils/unidadeItemReceita';
 import Icon from './Icon';
 import { paraOndeVaiPreco } from '../utils/paraOndeVaiPreco';
@@ -1560,7 +1561,7 @@ export default function EntityCreateModal({
                 <TouchableOpacity
                   onPress={() => removerItem(index)}
                   style={styles.itemDeleteBtn}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  hitSlop={hitSlopPara(23)}
                   accessibilityRole="button"
                   accessibilityLabel={`Remover ${it.nome}`}
                 >
@@ -1847,7 +1848,7 @@ export default function EntityCreateModal({
                       />
                       <TouchableOpacity
                         onPress={() => removerDelivery(l.id)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        hitSlop={hitSlopPara(24)}
                         accessibilityRole="button"
                         accessibilityLabel={`Remover ${l.nome} do delivery`}
                         style={{ padding: 4 }}
@@ -2654,7 +2655,7 @@ export default function EntityCreateModal({
             <TouchableOpacity
               style={styles.closeBtn}
               onPress={handleBackdropPress}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={hitSlopPara(32)}
               accessibilityRole="button"
               accessibilityLabel="Fechar"
             >
@@ -3160,14 +3161,14 @@ export default function EntityCreateModal({
                           />
                           <TouchableOpacity
                             onPress={() => renomearCategoria(c.id, editingCatNome)}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            hitSlop={hitSlopPara(16)}
                             accessibilityLabel="Salvar nome"
                           >
                             <Icon name="check" size={16} color={colors.primary} />
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => { setEditingCat(null); setEditingCatNome(''); }}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            hitSlop={hitSlopPara(16)}
                             accessibilityLabel="Cancelar"
                           >
                             <Icon name="x" size={16} color={colors.textSecondary} />
@@ -3193,7 +3194,7 @@ export default function EntityCreateModal({
                             editáveis). */}
                         <TouchableOpacity
                           onPress={() => { setEditingCat({ id: c.id, nome: c.nome }); setEditingCatNome(c.nome); }}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          hitSlop={hitSlopPara(21)}
                           style={{ padding: 4, marginLeft: 4 }}
                           accessibilityRole="button"
                           accessibilityLabel={`Renomear ${c.nome}`}
@@ -3202,7 +3203,7 @@ export default function EntityCreateModal({
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => solicitarExclusaoCategoria(c.id, c.nome)}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          hitSlop={hitSlopPara(21)}
                           style={{ padding: 4 }}
                           accessibilityRole="button"
                           accessibilityLabel={`Excluir ${c.nome}`}

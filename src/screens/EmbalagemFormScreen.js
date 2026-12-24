@@ -16,6 +16,7 @@ import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import usePlan from '../hooks/usePlan';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
@@ -827,7 +828,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
                                 setConfirmDelete(null);
                               },
                             })}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            hitSlop={hitSlopPara(16)}
                             {...(Platform.OS === 'web' ? { title: 'Excluir este registro de preço' } : {})}
                           >
                             <Icon name="x" size={9} color={colors.error + '80'} />

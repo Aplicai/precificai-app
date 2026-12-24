@@ -9,6 +9,7 @@ import { getDatabase } from '../database/database';
 import { firstOrThrow } from '../database/dbResult';
 import { notifyDataChanged } from '../utils/dataSync';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 import { useAuth } from '../contexts/AuthContext';
 import { guardarNomeNegocioSessao } from '../utils/nomeNegocioSessao';
 import BackToSettings from '../components/BackToSettings';
@@ -1075,10 +1076,10 @@ function LojasSection({ userId }) {
                     <TouchableOpacity onPress={async () => {
                       if (renameVal.trim()) await renomear(loja.id, renameVal.trim());
                       setRenameId(null); setRenameVal('');
-                    }}>
+                    }} hitSlop={hitSlopPara(18)} accessibilityRole="button" accessibilityLabel="Salvar nome">
                       <Icon name="check" size={18} color={colors.success} />
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => { setRenameId(null); setRenameVal(''); }}>
+                    <TouchableOpacity onPress={() => { setRenameId(null); setRenameVal(''); }} hitSlop={hitSlopPara(18)} accessibilityRole="button" accessibilityLabel="Cancelar">
                       <Icon name="x" size={18} color={colors.textSecondary} />
                     </TouchableOpacity>
                   </>

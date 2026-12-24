@@ -28,6 +28,7 @@ import SuggestPriceModal from '../components/SuggestPriceModal';
 import { suggestPrice, gatherFinancialContext, getCategoriaMedia, getHistoricoVendas } from '../services/aiPricing';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 import { corDaCategoria } from '../utils/corCategoria';
 import { resolverPrecoAoSalvar, avisoPrecoAoSalvar } from '../utils/precoAoSalvar';
 import { showToast } from '../utils/toastBus';
@@ -61,7 +62,7 @@ import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 
-const REMOVE_HIT_SLOP = { top: 8, bottom: 8, left: 6, right: 6 };
+const REMOVE_HIT_SLOP = hitSlopPara(32); // removeTouch 32×32 → 48×48
 
 /**
  * Tour 17 (rodada 18): leituras da abertura de um produto, todas de uma vez.
@@ -2244,7 +2245,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     />
                     <TouchableOpacity
                       onPress={() => { setEmbalagensDelivery(prev => prev.filter(e => e.id !== l.id)); setEmbalagemDeliveryOrigem('manual'); }}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      hitSlop={hitSlopPara(16)}
                       accessibilityRole="button"
                       accessibilityLabel={`Remover ${l.nome} do delivery`}
                     >
@@ -2666,7 +2667,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                                     setConfirmDelete(null);
                                   },
                                 })}
-                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                hitSlop={hitSlopPara(16)}
                                 ref={refTituloWeb('Excluir este registro de preço')}
                               >
                                 <Icon name="x" size={9} color={colors.error + '80'} />

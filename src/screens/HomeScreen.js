@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from '../database/database';
 import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { reaisDeCem } from '../utils/relatorios';
@@ -1420,7 +1421,7 @@ export default function HomeScreen({ navigation, route }) {
                 </View>
               ) : null}
             </View>
-            <TouchableOpacity onPress={() => setShowNotif(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity onPress={() => setShowNotif(false)} hitSlop={hitSlopPara(20)} accessibilityRole="button" accessibilityLabel="Fechar pendências">
               <Icon name="x" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>

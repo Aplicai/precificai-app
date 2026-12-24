@@ -53,6 +53,7 @@ import { CommonActions, StackActions, useFocusEffect } from '@react-navigation/n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
+import { hitSlopPara } from '../../utils/alvoToque';
 import { formatCurrency, parseDecimalBR, parseMoneyBR, parseQuantidadeBR } from '../../utils/calculations';
 import { avisoValorSemVirgula } from '../../utils/insumoFormHelpers';
 import { COMPORTAMENTO_TECLADO } from '../../components/TecladoNoModal';
@@ -2440,7 +2441,7 @@ export default function EntradaScreen({ navigation, route }) {
                     <Text style={s.stepSinal}>+</Text>
                   </Pressable>
                 </View>
-                <Pressable onPress={() => tirarIngrediente(i)} style={s.tirar} accessibilityRole="button" accessibilityLabel={`Tirar ${it.nome}`}>
+                <Pressable onPress={() => tirarIngrediente(i)} style={s.tirar} hitSlop={hitSlopPara(32, 34)} accessibilityRole="button" accessibilityLabel={`Tirar ${it.nome}`}>
                   <Icon name="x" size={18} color="#8a929c" />
                 </Pressable>
               </View>
@@ -2451,7 +2452,7 @@ export default function EntradaScreen({ navigation, route }) {
                   <Text style={s.itemNome}>{estado.receita.embalagem.nome}</Text>
                   <Text style={s.itemSub}>Embalagem, 1 por {porcao}</Text>
                 </View>
-                <Pressable onPress={() => setEstado((e) => ({ ...e, receita: { ...e.receita, embalagem: null } }))} style={s.tirar} accessibilityRole="button" accessibilityLabel="Tirar a embalagem">
+                <Pressable onPress={() => setEstado((e) => ({ ...e, receita: { ...e.receita, embalagem: null } }))} style={s.tirar} hitSlop={hitSlopPara(32, 34)} accessibilityRole="button" accessibilityLabel="Tirar a embalagem">
                   <Icon name="x" size={18} color="#8a929c" />
                 </Pressable>
               </View>
@@ -2460,7 +2461,7 @@ export default function EntradaScreen({ navigation, route }) {
               <View style={s.outro}>
                 <CampoOutro value={outroIng} onChangeText={setOutroIng} onSubmitEditing={porOutroIngrediente} autoFocus autoCapitalize="none" placeholder="Ex.: 100 g de coco ralado" placeholderTextColor={colors.placeholder} accessibilityLabel="Outro ingrediente com a quantidade" />
                 <Pressable style={s.outroBtn} onPress={porOutroIngrediente} accessibilityRole="button"><Text style={s.outroBtnTexto} numberOfLines={1}>Adicionar</Text></Pressable>
-                <Pressable style={s.outroFechar} onPress={() => setOutroIng(null)} accessibilityRole="button" accessibilityLabel="Fechar sem adicionar"><Icon name="x" size={16} color="#8a929c" /></Pressable>
+                <Pressable style={s.outroFechar} hitSlop={hitSlopPara(32, 40)} onPress={() => setOutroIng(null)} accessibilityRole="button" accessibilityLabel="Fechar sem adicionar"><Icon name="x" size={16} color="#8a929c" /></Pressable>
               </View>
             ) : (
               <Pressable onPress={() => setOutroIng('')} style={s.mais} accessibilityRole="button">
@@ -2748,7 +2749,7 @@ export default function EntradaScreen({ navigation, route }) {
                     <Text style={s.itemNome}>{o.nome}</Text>
                     <Text style={s.itemSub}>{fmtReais2((Number(o.preco) || 0) / Math.max(1, Number(o.quantidade) || 1))} cada · {Math.max(1, Number(o.porUnidade) || 1)} por {porcao}</Text>
                   </View>
-                  <Pressable onPress={() => setEstado((e) => ({ ...e, receita: { ...e.receita, outrasEmbalagens: outras.filter((_, j) => j !== i) } }))} style={s.tirar} accessibilityRole="button" accessibilityLabel={`Tirar ${o.nome}`}>
+                  <Pressable onPress={() => setEstado((e) => ({ ...e, receita: { ...e.receita, outrasEmbalagens: outras.filter((_, j) => j !== i) } }))} style={s.tirar} hitSlop={hitSlopPara(32, 34)} accessibilityRole="button" accessibilityLabel={`Tirar ${o.nome}`}>
                     <Icon name="x" size={18} color="#8a929c" />
                   </Pressable>
                 </View>
@@ -3046,7 +3047,7 @@ export default function EntradaScreen({ navigation, route }) {
           </Pressable>
           <CampoConta valor={valor} onValor={onValor} titulo={titulo} />
           {onTirar ? (
-            <Pressable onPress={onTirar} style={s.contaTirar} accessibilityRole="button" accessibilityLabel={`Tirar ${titulo}`}><Icon name="x" size={14} color="#8a929c" /></Pressable>
+            <Pressable onPress={onTirar} style={s.contaTirar} hitSlop={hitSlopPara(28, 40)} accessibilityRole="button" accessibilityLabel={`Tirar ${titulo}`}><Icon name="x" size={14} color="#8a929c" /></Pressable>
           ) : null}
         </View>
       </View>
@@ -3914,7 +3915,7 @@ export default function EntradaScreen({ navigation, route }) {
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                   <Icon name="alert-circle" size={18} color={colors.error} />
                   <Text style={s.erroTopoTexto}>{erroLeitura.texto}</Text>
-                  <Pressable onPress={() => setErroLeitura(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar aviso">
+                  <Pressable onPress={() => setErroLeitura(null)} hitSlop={hitSlopPara(16)} accessibilityRole="button" accessibilityLabel="Fechar aviso">
                     <Icon name="x" size={16} color="#6b7280" />
                   </Pressable>
                 </View>

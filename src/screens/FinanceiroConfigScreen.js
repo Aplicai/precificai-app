@@ -17,6 +17,7 @@ import { falaFinanceiro, AJUDA_FINANCEIRO, FALA_FOLHA_CUSTOS, FALA_FOLHA } from 
 import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact } from '../utils/theme';
+import { hitSlopPara } from '../utils/alvoToque';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
 import { encontrarValoresSuspeitos, textoValorSuspeito, CHAVE_SUSPEITOS_DISPENSADOS } from '../utils/valoresSuspeitos';
@@ -1365,7 +1366,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           <TouchableOpacity
             style={s.despDeleteBtn}
             onPress={onExcluir}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={hitSlopPara(26)}
             accessibilityRole="button"
             accessibilityLabel={`Excluir ${rotulo}`}
           >
@@ -1681,7 +1682,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 <TouchableOpacity
                   style={s.despDeleteBtn}
                   onPress={() => removerDespesaVariavel(d.id, d.descricao)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={hitSlopPara(26)}
                   accessibilityRole="button"
                   accessibilityLabel={`Excluir ${d.descricao}`}
                 >
@@ -1797,7 +1798,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 <TouchableOpacity
                   style={s.folhaFechar}
                   onPress={fechar}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={hitSlopPara(36)}
                   accessibilityRole="button"
                   accessibilityLabel="Fechar"
                 >
