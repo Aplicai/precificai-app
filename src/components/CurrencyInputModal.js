@@ -64,8 +64,6 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
               ref={inputRef}
               style={[
                 styles.input,
-                prefix && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeftWidth: 0 },
-                suffix && { borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 },
               ]}
               value={inputValue}
               onChangeText={handleChange}
@@ -123,15 +121,19 @@ const styles = StyleSheet.create({
     fontSize: 14, fontWeight: '700', fontFamily: fontFamily.bold,
     color: colors.text, marginBottom: spacing.md, textAlign: 'center',
   },
+  // Erick 26/12: uma moldura só envolvendo R$ + campo (+ sufixo). Antes cada
+  // peça tinha a própria borda e, no Android, as linhas não se encontravam.
   inputRow: {
-    flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md,
+    flexDirection: 'row', alignItems: 'stretch', marginBottom: spacing.md,
+    height: 48,
+    borderWidth: 1.5, borderColor: colors.primary + '40',
+    borderRadius: borderRadius.sm, overflow: 'hidden',
+    backgroundColor: colors.inputBg,
   },
   prefixBox: {
     backgroundColor: colors.primary + '12',
-    borderWidth: 1.5, borderColor: colors.primary + '40',
-    borderTopLeftRadius: borderRadius.sm, borderBottomLeftRadius: borderRadius.sm,
-    borderRightWidth: 0,
-    height: 44, paddingHorizontal: spacing.sm + 2,
+    borderRightWidth: 1, borderRightColor: colors.primary + '30',
+    paddingHorizontal: spacing.sm + 2,
     justifyContent: 'center', alignItems: 'center',
   },
   prefixText: {
@@ -139,10 +141,8 @@ const styles = StyleSheet.create({
   },
   suffixBox: {
     backgroundColor: colors.primary + '12',
-    borderWidth: 1.5, borderColor: colors.primary + '40',
-    borderTopRightRadius: borderRadius.sm, borderBottomRightRadius: borderRadius.sm,
-    borderLeftWidth: 0,
-    height: 44, paddingHorizontal: spacing.sm + 2,
+    borderLeftWidth: 1, borderLeftColor: colors.primary + '30',
+    paddingHorizontal: spacing.sm + 2,
     justifyContent: 'center', alignItems: 'center',
   },
   suffixText: {
@@ -150,11 +150,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 44,
-    backgroundColor: colors.inputBg,
-    borderWidth: 1.5, borderColor: colors.primary + '40',
-    borderRadius: borderRadius.sm,
     paddingHorizontal: spacing.md,
+    paddingVertical: 0,
     fontSize: 17,
     fontWeight: '600',
     color: colors.text,

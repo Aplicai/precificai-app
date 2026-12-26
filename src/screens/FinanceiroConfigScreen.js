@@ -2190,7 +2190,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 accessibilityLabel="Informar faturamento médio mensal"
                 accessibilityState={{ selected: faturamentoMode === 'media' }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="dollar-sign" size={14} color={faturamentoMode === 'media' ? colors.primary : colors.textSecondary} />
                   <Text style={[s.modeBtnCardTitle, faturamentoMode === 'media' && s.modeBtnCardTitleActive]}>
                     Um valor médio
@@ -2204,7 +2204,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                 accessibilityLabel="Informar faturamento mês a mês"
                 accessibilityState={{ selected: faturamentoMode === 'mensal' }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="calendar" size={14} color={faturamentoMode === 'mensal' ? colors.primary : colors.textSecondary} />
                   <Text style={[s.modeBtnCardTitle, faturamentoMode === 'mensal' && s.modeBtnCardTitleActive]}>
                     Mês a mês
@@ -2687,14 +2687,17 @@ const s = StyleSheet.create({
     fontSize: fonts.small, fontFamily: fontFamily.semiBold,
     color: colors.text, marginBottom: spacing.sm,
   },
+  // Erick 26/12: conteúdo centralizado e as duas opções com a mesma altura
+  // (a borda de 2px da ativa é compensada no padding, sem "pular").
   modeBtnCard: {
-    flex: 1, padding: spacing.sm + 2,
+    flex: 1, padding: spacing.sm + 3, minHeight: 48,
+    alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: colors.border,
     borderRadius: radius.md, marginHorizontal: 4,
     backgroundColor: colors.surface,
   },
   modeBtnCardActive: {
-    borderColor: colors.primary, borderWidth: 2,
+    borderColor: colors.primary, borderWidth: 2, padding: spacing.sm + 2,
     backgroundColor: colors.primary + '0A',
   },
   modeBtnCardTitle: {

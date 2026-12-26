@@ -118,7 +118,7 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
 // Tour v5 (274): os 3 passos que a Precí ensina na aba Plataformas.
 // Uma linha por passo (até 96 caracteres, sem duas frases com ponto).
 export const PASSOS_DELIVERY = [
-  '1) Ligue os apps em que você vende e confira as taxas (são de dez/2026) com o seu contrato',
+  '1) Ligue os apps em que você vende e confira se as taxas de dez/2026 batem com o seu contrato',
   '2) Toque no app aqui embaixo e veja quanto cobrar lá para ganhar o mesmo que no balcão',
   '3) Digite quanto você cobra lá e compare tudo junto em Visão geral',
 ].join('\n');

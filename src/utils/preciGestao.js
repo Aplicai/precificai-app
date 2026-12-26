@@ -29,7 +29,7 @@ export function falaAtualizarPrecos(aba) {
       };
     case 'combos':
       return {
-        texto: 'Mudou o preço do kit, é só tocar nele e digitar o novo que eu refaço a conta do combo',
+        texto: 'Se o preço do kit mudou, é só tocar nele e digitar o novo que eu refaço a conta do combo',
         reacao: 'combos',
         nota: false,
       };
@@ -49,7 +49,7 @@ export function falaAtualizarPrecos(aba) {
 export const ROTULO_VARIACAO = 'Diferença para o preço cadastrado';
 
 /** Aviso de variação grande (30% ou mais), na voz da Precí. */
-export const AVISO_VARIACAO_GRANDE = 'Mudou bastante, confira se digitou certinho antes de salvar';
+export const AVISO_VARIACAO_GRANDE = 'O valor mudou bastante, então confira se digitou certinho antes de salvar';
 
 /**
  * Tabela de preços (comentários 254, 315 e 338): a explicação é a Precí

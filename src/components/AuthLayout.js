@@ -1,9 +1,11 @@
 /**
  * AuthLayout — moldura das telas de entrar / criar conta / esqueci a senha.
  *
- * Opção A do login (18/12/2026): topo verde-escuro com o P, a marca e a frase
- * (ou, no Login, a Precí e a frase), e uma onda suave que desce para o fundo
- * creme. Sem desenhos de fundo desde 23/12/2026. O quadro branco sobrepõe a onda.
+ * Opção A do login (18/12/2026), com as cores trocadas a pedido do Erick
+ * (26/12/2026: a Precí verde no fundo verde sumia): topo CREME com o P, a marca
+ * e a frase (ou, no Login, a Precí e a frase), e uma onda suave que desce para
+ * o fundo VERDE. Sem desenhos de fundo desde 23/12/2026. O quadro branco
+ * sobrepõe a onda.
  *
  * A marca tem ALTURA FIXA e o quadro vem logo abaixo, sempre a partir do topo:
  * o quadro fica na mesma posição nas telas e não sobe/desce quando o conteúdo
@@ -15,6 +17,7 @@
  *   </AuthTela>
  */
 import React, { useEffect, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import { View, Text, Image, ScrollView, KeyboardAvoidingView, StyleSheet, TouchableOpacity, Keyboard, Platform, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { COMPORTAMENTO_TECLADO } from './TecladoNoModal';
@@ -25,8 +28,10 @@ import { colors, spacing, fontFamily } from '../utils/theme';
 
 export const FRASE_MARCA = 'Precificação inteligente\npara o seu negócio de alimentação';
 
-/** Fundo creme abaixo do topo verde (não há token creme no tema). */
+/** Creme do topo (não há token creme no tema). Embaixo da onda o fundo é verde. */
 export const CREME_AUTH = '#fbf6ee';
+const FUNDO_TOPO = CREME_AUTH;
+const FUNDO_BAIXO = colors.primary;
 
 const ALTURA_MARCA = 176;
 const ALTURA_MARCA_TECLADO = 44;
@@ -34,9 +39,9 @@ const ALTURA_MARCA_TECLADO = 44;
 const VERDE_ATRAS_DO_QUADRO = 96;
 const ALTURA_ONDA = 34;
 const ALTURA_ONDA_TECLADO = 22;
-// A onda é desenhada em VERDE (a parte de cima da curva) sobre o fundo creme do
-// container, e não em creme sobre o verde: assim o pé da onda não tem nenhuma
-// borda verde por baixo. Antes, o creme por cima do verde deixava uma linha
+// A onda é desenhada na cor do TOPO (a parte de cima da curva) sobre o fundo do
+// container (cor de baixo), e não o contrário: assim o pé da onda não tem
+// nenhuma borda por baixo. Antes, o creme por cima do verde deixava uma linha
 // cinza de 1px atravessando a tela (antialiasing/arredondamento da borda do
 // verde, mais visível no web). O verde reto sobrepõe o topo da onda em
 // SOBREPOR_ONDA px para a emenda de cima ficar verde sobre verde.
@@ -69,8 +74,8 @@ export function AuthMarca({ compacta = false, preci = null, preciCompacta = null
     }
     return (
       <View style={styles.marcaCompacta} accessibilityRole="header" accessibilityLabel={rotulo}>
-        <Image source={require('../../assets/images/logo-p-white.png')} style={styles.simboloPequeno} resizeMode="contain" />
-        <Image source={require('../../assets/images/logo-header-white.png')} style={styles.logotipoPequeno} resizeMode="contain" />
+        <Image source={require('../../assets/images/logo-p-green.png')} style={styles.simboloPequeno} resizeMode="contain" />
+        <Image source={require('../../assets/images/logo-header-green.png')} style={styles.logotipoPequeno} resizeMode="contain" />
       </View>
     );
   }
@@ -84,8 +89,8 @@ export function AuthMarca({ compacta = false, preci = null, preciCompacta = null
   }
   return (
     <View style={styles.marca} accessibilityRole="header" accessibilityLabel={rotulo}>
-      <Image source={require('../../assets/images/logo-p-white.png')} style={styles.simbolo} resizeMode="contain" />
-      <Image source={require('../../assets/images/logo-header-white.png')} style={styles.logotipo} resizeMode="contain" />
+      <Image source={require('../../assets/images/logo-p-green.png')} style={styles.simbolo} resizeMode="contain" />
+      <Image source={require('../../assets/images/logo-header-green.png')} style={styles.logotipo} resizeMode="contain" />
       <Text style={styles.frase}>{FRASE_MARCA}</Text>
     </View>
   );
@@ -101,7 +106,7 @@ export function AuthLogo({ style }) {
   );
 }
 
-/** Link abaixo do quadro, sobre o fundo creme ("Já tem conta? Entrar"). */
+/** Link abaixo do quadro, sobre o fundo verde ("Já tem conta? Entrar"). */
 export function LinkAbaixo({ texto, link, onPress }) {
   return (
     <View style={styles.abaixo}>
@@ -135,14 +140,16 @@ export function AuthTela({ children, rodape, preci = null, preciCompacta = null 
     // (paddingBottom no container, fundo creme); se não couber, a tela rola e
     // o rodapé nunca fica embaixo da barra.
     <KeyboardAvoidingView style={[styles.container, !teclado && baixo > 0 && { paddingBottom: baixo }]} behavior={COMPORTAMENTO_TECLADO}>
+      {/* Topo creme: ícones da barra de status escuros. */}
+      {Platform.OS !== 'web' ? <StatusBar style="dark" /> : null}
       <ScrollView contentContainerStyle={styles.rolagem} keyboardShouldPersistTaps="handled">
-        {/* Topo verde de ponta a ponta (também no computador), com a onda no pé. */}
+        {/* Topo creme de ponta a ponta (também no computador), com a onda no pé. */}
         <View style={[styles.topoVerde, { height: alturaVerde - alturaOnda + SOBREPOR_ONDA }]} pointerEvents="none" />
         <Svg
           width="100%" height={alturaOnda} viewBox="0 0 1440 48" preserveAspectRatio="none"
           style={[styles.onda, { top: alturaVerde - alturaOnda }]} pointerEvents="none"
         >
-          <Path d={ONDA} fill={colors.primary} />
+          <Path d={ONDA} fill={FUNDO_TOPO} />
         </Svg>
         <View style={[styles.inner, { paddingTop: topo + recuo, paddingBottom: teclado ? 16 : (fonteGrande ? 16 : 40) }]}>
           <AuthMarca compacta={teclado} preci={preci} preciCompacta={preciCompacta} />
@@ -171,9 +178,9 @@ export const authStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: CREME_AUTH },
+  container: { flex: 1, backgroundColor: FUNDO_BAIXO },
   rolagem: { flexGrow: 1 },
-  topoVerde: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.primary },
+  topoVerde: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: FUNDO_TOPO },
   onda: { position: 'absolute', left: 0, right: 0 },
   inner: {
     flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: spacing.lg,
@@ -189,7 +196,7 @@ const styles = StyleSheet.create({
   simboloPequeno: { width: 24, height: 32, marginRight: 8 },
   logotipoPequeno: { width: 104, height: 26, marginTop: 4 },
   frase: {
-    color: 'rgba(255,255,255,0.86)', fontSize: 15, lineHeight: 21,
+    color: colors.textSecondary, fontSize: 15, lineHeight: 21,
     fontFamily: fontFamily.regular, textAlign: 'center', marginTop: 12,
   },
   preciTopo: { alignItems: 'center', justifyContent: 'flex-end', height: 108 },
@@ -197,7 +204,7 @@ const styles = StyleSheet.create({
   logoQuadroP: { width: 24, height: 32, marginRight: 8 },
   logoQuadroNome: { width: 112, height: 27, marginTop: 4 },
   abaixo: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.lg },
-  abaixoTexto: { color: colors.text, fontSize: 15, fontFamily: fontFamily.regular },
+  abaixoTexto: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontFamily: fontFamily.regular },
   abaixoBtn: { minHeight: 44, justifyContent: 'center' },
-  abaixoLink: { color: colors.primary, fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', textDecorationLine: 'underline' },
+  abaixoLink: { color: '#fff', fontSize: 15, fontFamily: fontFamily.bold, fontWeight: '700', textDecorationLine: 'underline' },
 });

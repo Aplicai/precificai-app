@@ -428,7 +428,10 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // em cima; Qtd, Un, Custo e ✕ embaixo, à direita). Ver utils/linhaItemReceita.
   const empilharItens = deveEmpilharItens({ larguraTela, fontScale: escalaFonte, isDesktop });
   const propsNomeItem = empilharItens ? { ...propsNome, ...NOME_EMPILHADO } : propsNome;
-  const valoresDoItem = (filhos) => (empilharItens ? <View style={styles.valoresEmpilhados}>{filhos}</View> : filhos);
+  // Erick 26/12 (A4-011): no celular o nome ficava numa linha e a Qtd em outra,
+  // parecendo itens diferentes — e o custo sumia (a célula de largura fixa
+  // encolhia o texto a zero no Android). Agora é uma linha só: nome com o custo
+  // embaixo dele, Qtd/Un/✕ à direita.
   const formRef = useRef(form);
   formRef.current = form;
   // Tour 20 (rodada 21): o texto digitado entra no ref na hora (antes só no
@@ -1973,8 +1976,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.tableBlock}>
               {empilharItens ? (
                 <View style={styles.tableHeader}>
-                  <Text style={[styles.tableHeaderText, { flex: 1 }]} {...CABECALHO_UMA_LINHA}>Ingrediente</Text>
-                  <Text style={[styles.tableHeaderText, { textAlign: 'right' }]} {...CABECALHO_UMA_LINHA}>Qtd · Un · Custo</Text>
+                  <Text style={[styles.tableHeaderText, { flex: 1 }]} {...CABECALHO_UMA_LINHA}>Ingrediente · Custo</Text>
+                  <Text style={[styles.tableHeaderText, { textAlign: 'right', marginRight: 32 }]} {...CABECALHO_UMA_LINHA}>Qtd · Un</Text>
                 </View>
               ) : (
               <View style={styles.tableHeader}>
@@ -1986,17 +1989,30 @@ export default function ProdutoFormScreen({ route, navigation }) {
               </View>
               )}
               {ingredientes.map((ing, idx) => (
-                <View key={idx} style={[styles.tableRow, empilharItens && styles.tableRowEmpilhada, idx % 2 === 0 && styles.tableRowEven]}>
+                <View key={idx} style={[styles.tableRow, empilharItens && styles.tableRowCompacta, idx % 2 === 0 && styles.tableRowEven]}>
                   {/* D-16: nome em cima, marca em destaque embaixo (quando houver), pra distinguir produtos parecidos */}
-                  <View style={empilharItens ? styles.nomeEmpilhado : styles.colNome}>
+                  <View style={styles.colNome}>
                     <Text style={styles.tableCell} {...propsNomeItem}>{ing.mp_nome}</Text>
                     {ing.mp_marca ? (
                       <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: 'italic' }} numberOfLines={1}>
                         {ing.mp_marca}
                       </Text>
                     ) : null}
+                    {empilharItens ? (
+                      <TouchableOpacity
+                        style={styles.custoSobNome}
+                        onPress={() => setEditPrecoModal({ tipo: 'insumo', ing, idx })}
+                        activeOpacity={0.6}
+                        hitSlop={{ top: 8, bottom: 8, left: 4, right: 12 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Editar preço de ${ing.mp_nome}`}
+                      >
+                        <Text style={styles.tableCellCusto} numberOfLines={1}>{formatCurrency(custoIng(ing))}</Text>
+                        <Icon name="edit-2" size={11} color={colors.primary} />
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
-                  {valoresDoItem(<>
+                  <>
                   <CampoNumero
                     ref={(el) => { qtyInputRefs.current[`ingrediente-${ing.materia_prima_id}`] = el; }}
                     style={[styles.inlineQtyInput, styles.colQtd]}
@@ -2010,6 +2026,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>{ing.unidade}</Text>
                   {/* D-17: tap no custo abre prompt rápido pra atualizar preço do insumo */}
                   {/* Rodada 5 (E05): lápis centralizado com o preço, com respiro até o ✕. */}
+                  {!empilharItens ? (
                   <TouchableOpacity
                     style={[styles.custoCelula, styles.colCusto]}
                     onPress={() => setEditPrecoModal({ tipo: 'insumo', ing, idx })}
@@ -2022,10 +2039,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CUSTO_UMA_LINHA}>{formatCurrency(custoIng(ing))}</Text>
                     <Icon name="edit-2" size={11} color={colors.primary} />
                   </TouchableOpacity>
+                  ) : null}
                   <TouchableOpacity onPress={() => removerItemReceita('ingrediente', idx, ing.mp_nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${ing.mp_nome || 'ingrediente'} da receita`}>
                     <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                   </TouchableOpacity>
-                  </>)}
+                  </>
                 </View>
               ))}
               <View style={styles.tableFooter}>
@@ -2101,8 +2119,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.tableBlock}>
               {empilharItens ? (
                 <View style={styles.tableHeader}>
-                  <Text style={[styles.tableHeaderText, { flex: 1 }]} {...CABECALHO_UMA_LINHA}>Receita base</Text>
-                  <Text style={[styles.tableHeaderText, { textAlign: 'right' }]} {...CABECALHO_UMA_LINHA}>Qtd · Un · Custo</Text>
+                  <Text style={[styles.tableHeaderText, { flex: 1 }]} {...CABECALHO_UMA_LINHA}>Receita base · Custo</Text>
+                  <Text style={[styles.tableHeaderText, { textAlign: 'right', marginRight: 32 }]} {...CABECALHO_UMA_LINHA}>Qtd · Un</Text>
                 </View>
               ) : (
               <View style={styles.tableHeader}>
@@ -2117,9 +2135,24 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const pr = preparosList.find(p => p.id === pp.preparo_id);
                 const unidade = pp.unidade || pr?.unidade_medida || 'g';
                 return (
-                  <View key={idx} style={[styles.tableRow, empilharItens && styles.tableRowEmpilhada, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, empilharItens ? styles.nomeEmpilhado : styles.colNome]} {...propsNomeItem}>{pp.pr_nome || pr?.nome}</Text>
-                    {valoresDoItem(<>
+                  <View key={idx} style={[styles.tableRow, empilharItens && styles.tableRowCompacta, idx % 2 === 0 && styles.tableRowEven]}>
+                    <View style={styles.colNome}>
+                      <Text style={styles.tableCell} {...propsNomeItem}>{pp.pr_nome || pr?.nome}</Text>
+                      {empilharItens ? (
+                        <TouchableOpacity
+                          style={styles.custoSobNome}
+                          onPress={() => setEditPrecoModal({ tipo: 'preparo', pp, idx })}
+                          activeOpacity={0.6}
+                          hitSlop={{ top: 8, bottom: 8, left: 4, right: 12 }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Editar custo da receita base"
+                        >
+                          <Text style={styles.tableCellCusto} numberOfLines={1}>{formatCurrency(custoPreparo(pp))}</Text>
+                          <Icon name="edit-2" size={11} color={colors.primary} />
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                    <>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`preparo-${pp.preparo_id}`] = el; }}
                       style={[styles.inlineQtyInput, styles.colQtd]}
@@ -2132,6 +2165,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     />
                     <Text style={[styles.tableCell, styles.colUn, { textAlign: 'center' }]} {...CELULA_UMA_LINHA}>{unidade}</Text>
                     {/* D-18: tap no custo abre modal pra editar custo do preparo (cascade) */}
+                    {!empilharItens ? (
                     <TouchableOpacity
                       style={[styles.custoCelula, styles.colCusto]}
                       onPress={() => setEditPrecoModal({ tipo: 'preparo', pp, idx })}
@@ -2143,10 +2177,11 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       <Text style={[styles.tableCellCusto, styles.custoTexto]} {...CUSTO_UMA_LINHA}>{formatCurrency(custoPreparo(pp))}</Text>
                       <Icon name="edit-2" size={11} color={colors.primary} />
                     </TouchableOpacity>
+                    ) : null}
                     <TouchableOpacity onPress={() => removerItemReceita('preparo', idx, pp.pr_nome || pr?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pp.pr_nome || pr?.nome || 'receita base'} da receita`}>
                       <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
-                    </>)}
+                    </>
                   </View>
                 );
               })}
@@ -2209,8 +2244,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.tableBlock}>
               {empilharItens ? (
                 <View style={styles.tableHeader}>
-                  <Text style={[styles.tableHeaderText, { flex: 1 }]} {...CABECALHO_UMA_LINHA}>Embalagem</Text>
-                  <Text style={[styles.tableHeaderText, { textAlign: 'right' }]} {...CABECALHO_UMA_LINHA}>Qtd · Custo</Text>
+                  <Text style={[styles.tableHeaderText, { flex: 1 }]} {...CABECALHO_UMA_LINHA}>Embalagem · Custo</Text>
+                  <Text style={[styles.tableHeaderText, { textAlign: 'right', marginRight: 32 }]} {...CABECALHO_UMA_LINHA}>Qtd</Text>
                 </View>
               ) : (
               <View style={styles.tableHeader}>
@@ -2225,9 +2260,16 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 const pu = em?.preco_unitario || pe.preco_unitario || 0;
                 const custo = pu * pe.quantidade_utilizada;
                 return (
-                  <View key={idx} style={[styles.tableRow, empilharItens && styles.tableRowEmpilhada, idx % 2 === 0 && styles.tableRowEven]}>
-                    <Text style={[styles.tableCell, empilharItens ? styles.nomeEmpilhado : { flex: 2.5 }]} {...propsNomeItem}>{pe.em_nome || em?.nome}</Text>
-                    {valoresDoItem(<>
+                  <View key={idx} style={[styles.tableRow, empilharItens && styles.tableRowCompacta, idx % 2 === 0 && styles.tableRowEven]}>
+                    {empilharItens ? (
+                      <View style={styles.colNome}>
+                        <Text style={styles.tableCell} {...propsNomeItem}>{pe.em_nome || em?.nome}</Text>
+                        <Text style={[styles.tableCellCusto, styles.custoSobNomeTexto]} numberOfLines={1}>{formatCurrency(custo)}</Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.tableCell, { flex: 2.5 }]} {...propsNomeItem}>{pe.em_nome || em?.nome}</Text>
+                    )}
+                    <>
                     <CampoNumero
                       ref={(el) => { qtyInputRefs.current[`embalagem-${pe.embalagem_id}`] = el; }}
                       style={[styles.inlineQtyInput, empilharItens ? styles.colQtd : { flex: 1 }]}
@@ -2238,11 +2280,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
                       onChange={(n) => updateQuantidade('embalagem', idx, n)}
                       accessibilityLabel="Quantidade"
                     />
-                    <Text style={[styles.tableCellCusto, empilharItens ? styles.colCusto : { flex: 1.2 }, { textAlign: 'right' }]} {...CUSTO_UMA_LINHA}>{formatCurrency(custo)}</Text>
+                    {!empilharItens ? (
+                      <Text style={[styles.tableCellCusto, { flex: 1.2 }, { textAlign: 'right' }]} {...CUSTO_UMA_LINHA}>{formatCurrency(custo)}</Text>
+                    ) : null}
                     <TouchableOpacity onPress={() => removerItemReceita('embalagem', idx, pe.em_nome || em?.nome)} style={styles.removeTouch} hitSlop={REMOVE_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`Tirar ${pe.em_nome || em?.nome || 'embalagem'} da receita`}>
                       <Icon name="x" size={16} color={colors.textSecondary} duotone={false} />
                     </TouchableOpacity>
-                    </>)}
+                    </>
                   </View>
                 );
               })}
@@ -3191,9 +3235,9 @@ const styles = StyleSheet.create({
   },
   tableRowEven: { backgroundColor: colors.inputBg },
   // Celular estreito / fonte grande: nome inteiro em cima, valores embaixo à direita.
-  tableRowEmpilhada: { flexDirection: 'column', alignItems: 'stretch', gap: 4, paddingVertical: 6 },
-  nomeEmpilhado: { alignSelf: 'stretch' },
-  valoresEmpilhados: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  tableRowCompacta: { paddingVertical: 8 },
+  custoSobNome: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 2, minHeight: 22 },
+  custoSobNomeTexto: { marginTop: 2 },
   tableCell: { fontSize: 13, color: colors.text, fontFamily: fontFamily.regular },
   tableCellCusto: { fontSize: 13, fontWeight: '600', color: colors.primary },
   // Tour 8 (E05): Qtd/Un/Custo com largura fixa e o nome com o resto — com

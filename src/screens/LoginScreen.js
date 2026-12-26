@@ -174,8 +174,8 @@ export default function LoginScreen({ navigation }) {
   return (
     <AuthTela
       rodape={<LinkAbaixo texto="Ainda não tem conta?" link="Criar conta grátis" onPress={() => navigation.navigate('Register')} />}
-      preci={<PreciReacao reacao={reacaoDe('login')} tamanho={tamanhoPreciLogin} fundoEscuro />}
-      preciCompacta={<PreciReacao reacao={reacaoDe('login')} tamanho={40} fundoEscuro />}
+      preci={<PreciReacao reacao={reacaoDe('login')} tamanho={tamanhoPreciLogin} />}
+      preciCompacta={<PreciReacao reacao={reacaoDe('login')} tamanho={40} />}
     >
         {/* Tour v5 (#001): quadro mais enxuto; a logo em cima do título. */}
         <View style={[authStyles.card, styles.cardEnxuto]}>

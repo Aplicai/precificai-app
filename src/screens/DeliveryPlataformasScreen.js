@@ -401,7 +401,7 @@ export default function DeliveryPlataformasScreen() {
           {/* Tour v5: o "i" do cartão e a nota cinza viraram a Precí. */}
           <PreciDica
             reacao="ensina"
-            texto={'Ligue os apps em que você vende e confira as taxas (são de dez/2026) com o seu contrato\nOs apps desligados ficam fora da conta dos preços'}
+            texto={'Ligue os apps em que você vende e confira se as taxas de dez/2026 batem com o seu contrato\nOs apps desligados ficam fora da conta dos preços'}
           />
           {plataformas.map((plat, index) => {
             const isExpanded = expandedId === plat.id;

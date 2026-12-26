@@ -25,7 +25,7 @@ export function falaFormReceitaBase({ editando = false, erros = {} } = {}) {
   const e = erros || {};
   const a = aviso([e.nome && 'o nome', e.rendimento_total && 'quanto a receita rende'], 'que sem isso eu não consigo dividir o custo.');
   if (a) return a;
-  if (editando) return { texto: 'Mudou algo aqui, todos os produtos que usam essa receita base se ajustam sozinhos.', reacao: 'cozinha' };
+  if (editando) return { texto: 'Se mudar algo aqui, todos os produtos que usam essa receita base se ajustam sozinhos.', reacao: 'cozinha' };
   return { texto: 'Receita base é a que entra em vários produtos, tipo a massa, o recheio ou a calda.', reacao: 'cozinha' };
 }
 
@@ -33,7 +33,7 @@ export function falaFormReceitaBase({ editando = false, erros = {} } = {}) {
 export function falaFormIngrediente({ editando = false, faltas = [] } = {}) {
   const a = aviso(faltas, 'que sem isso eu não sei quanto custa cada grama.');
   if (a) return a;
-  if (editando) return { texto: 'Mudou o preço, salve que eu atualizo todas as receitas e produtos que usam ele.', reacao: 'feira' };
+  if (editando) return { texto: 'Se mudar o preço, é só salvar que eu atualizo as receitas e os produtos que usam ele.', reacao: 'feira' };
   return { texto: 'Coloque o que você comprou e quanto pagou que eu calculo o custo de cada grama.', reacao: 'feira' };
 }
 
@@ -41,7 +41,7 @@ export function falaFormIngrediente({ editando = false, faltas = [] } = {}) {
 export function falaFormEmbalagem({ editando = false, faltas = [] } = {}) {
   const a = aviso(faltas, 'que sem isso eu não sei quanto custa cada uma.');
   if (a) return a;
-  if (editando) return { texto: 'Mudou o preço do pacote, salve que eu atualizo os produtos que usam essa embalagem.', reacao: 'caixa' };
+  if (editando) return { texto: 'Se mudar o preço do pacote, é só salvar que eu atualizo os produtos com essa embalagem.', reacao: 'caixa' };
   return { texto: 'Coloque o preço do pacote inteiro, como está na nota, que eu calculo cada embalagem.', reacao: 'caixa' };
 }
 
@@ -49,7 +49,7 @@ export function falaFormEmbalagem({ editando = false, faltas = [] } = {}) {
 export function falaFormCombo({ editando = false, faltas = [] } = {}) {
   const a = aviso(faltas, 'que sem isso o combo não fecha a conta.');
   if (a) return a;
-  if (editando) return { texto: 'Mudou algum item, eu refaço a conta do kit na hora.', reacao: 'presente' };
+  if (editando) return { texto: 'Se mudar algum item, eu refaço a conta do kit na hora.', reacao: 'presente' };
   return { texto: 'Junte os produtos do kit e coloque o preço que eu mostro se ainda dá lucro.', reacao: 'presente' };
 }
 
@@ -62,10 +62,10 @@ export function falaFormProduto({ editando = false, faltas = [], comIA = false, 
   const a = aviso(faltas, 'que sem isso eu não consigo fazer a conta do preço.');
   if (a) return a;
   if (prejuizo) {
-    return { titulo: 'Opa, prejuízo!', tom: 'alerta', texto: 'Do jeito que está, cada venda desse produto tira dinheiro do seu bolso, vamos subir o preço', reacao: 'prejuizo' };
+    return { titulo: 'Opa, prejuízo!', tom: 'alerta', texto: 'Do jeito que está, cada venda desse produto tira dinheiro do seu bolso e o preço precisa subir', reacao: 'prejuizo' };
   }
-  if (editando) return { texto: 'Mudou a receita ou o preço, eu refaço a conta do lucro na hora.', reacao: 'calcula' };
-  if (comIA) return { texto: 'Não sabe a receita de cabeça, toque em Montar com a nossa IA que eu faço uma base para você.', reacao: 'calcula' };
+  if (editando) return { texto: 'Se mudar a receita ou o preço, eu refaço a conta do lucro na hora.', reacao: 'calcula' };
+  if (comIA) return { texto: 'Se não sabe a receita de cabeça, toque em Montar com a nossa IA que eu faço uma base para você.', reacao: 'calcula' };
   return { texto: 'Coloque o nome e o que vai na receita que eu calculo o preço certo para você.', reacao: 'calcula' };
 }
 
