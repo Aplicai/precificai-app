@@ -135,8 +135,14 @@ export default function MatrizBCGScreen({ navigation }) {
   // fim e a pessoa não via a seção que abriu. No navegador, leva a seção para
   // o topo da área visível logo depois de abrir.
   const vendasSecaoRef = useRef(null);
+  // Passada final web 1.0.1 (prints 065/104): sem vendas no mês a seção já
+  // abre sozinha e a rolagem escondia o mês e a Precí. Só rola quando a
+  // pessoa toca para abrir.
+  const abriuVendasNoToque = useRef(false);
+  const abrirVendasNoToque = () => { abriuVendasNoToque.current = true; setShowVendas(true); };
   useEffect(() => {
-    if (!showVendas || Platform.OS !== 'web') return undefined;
+    if (!showVendas || Platform.OS !== 'web' || !abriuVendasNoToque.current) return undefined;
+    abriuVendasNoToque.current = false;
     const t = setTimeout(() => {
       try { vendasSecaoRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); } catch (_) { /* sem DOM */ }
     }, 120);
@@ -628,7 +634,7 @@ export default function MatrizBCGScreen({ navigation }) {
         <TouchableOpacity
           style={[styles.vendasCta, needsUpdate && styles.vendasCtaAviso]}
           activeOpacity={0.7}
-          onPress={() => setShowVendas(true)}
+          onPress={abrirVendasNoToque}
           accessibilityRole="button"
         >
           <Icon name={needsUpdate ? 'alert-circle' : 'edit-2'} size={18} color={needsUpdate ? colors.warning : colors.primary} />

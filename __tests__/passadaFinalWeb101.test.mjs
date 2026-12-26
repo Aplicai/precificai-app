@@ -79,3 +79,12 @@ test('MÉDIO 2: Home passa ocultarValores para a trilha e o mapa usa a trilha ma
   assert.match(t, /ocultarValores \? trilhaSemValores\(trilha\) : trilha/);
   assert.match(t, /<TrilhaMapa\s+trilha=\{trilhaDoMapa\}/);
 });
+
+test('MÉDIO 3: Ranking só rola até as vendas quando a pessoa toca para abrir', () => {
+  const src = ler('src/screens/MatrizBCGScreen.js');
+  assert.match(src, /if \(!showVendas \|\| Platform\.OS !== 'web' \|\| !abriuVendasNoToque\.current\) return undefined;/);
+  assert.match(src, /onPress=\{abrirVendasNoToque\}/);
+  // A abertura automática (mês sem vendas) não marca o toque.
+  assert.match(src, /setShowVendas\(!hasCurrentMonth && !carriedMonth\)/);
+  assert.equal((src.match(/abriuVendasNoToque\.current = true/g) || []).length, 1);
+});
