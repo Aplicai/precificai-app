@@ -570,20 +570,20 @@ export default function SimuladorScreen({ navigation }) {
               <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.text, marginBottom: 2 }}>Como chegamos nesse valor:</Text>
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary }}>Quanto vender no mês</Text>
+                <Text style={{ flex: 1, flexShrink: 1, marginRight: 8, fontSize: 11, fontFamily: fontFamily.regular, color: colors.textSecondary }}>Quanto vender no mês</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.bold, color: colors.text }}>{formatCurrency(metaResultado.faturamentoMensal)}</Text>
               </View>
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Custo dos ingredientes, com perdas (em média {formatPercent(metaResultado.cmvPercComPerdas ?? metaCmvPercent)})</Text>
+                <Text style={{ flex: 1, flexShrink: 1, marginRight: 8, fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Custo dos ingredientes, com perdas (em média {formatPercent(metaResultado.cmvPercComPerdas ?? metaCmvPercent)})</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(metaResultado.cmvValor)}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Imposto e taxas da venda ({formatPercent(totalVarDecimal)})</Text>
+                <Text style={{ flex: 1, flexShrink: 1, marginRight: 8, fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Imposto e taxas da venda ({formatPercent(totalVarDecimal)})</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(metaResultado.varValor)}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Contas do mês e seu salário</Text>
+                <Text style={{ flex: 1, flexShrink: 1, marginRight: 8, fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Contas do mês e seu salário</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(custoFixoMensal)}</Text>
               </View>
 
