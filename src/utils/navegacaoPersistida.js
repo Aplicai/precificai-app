@@ -225,3 +225,22 @@ export function telaAtualDaAba(abas, aba) {
   const i = typeof pilha.index === 'number' ? pilha.index : pilha.routes.length - 1;
   return pilha.routes[i]?.name || null;
 }
+
+/**
+ * 2ª rodada web 26/12 (print 013): o ingrediente aberto pelo Relatório (com
+ * returnTo) voltava para a outra aba e deixava o form na pilha de Insumos; a
+ * aba Ingredientes do celular abria sempre "Editar ingrediente". Devolve a
+ * pilha sem a rota `chave` (a raiz entra se a pilha ficaria vazia), ou null
+ * se a rota não está nela. Puro.
+ */
+export function pilhaSemARota(pilha, chave) {
+  if (!pilha || !Array.isArray(pilha.routes) || !chave) return null;
+  if (!pilha.routes.some((r) => r && r.key === chave)) return null;
+  let routes = pilha.routes.filter((r) => r && r.key !== chave);
+  if (!routes.length) {
+    const raiz = Array.isArray(pilha.routeNames) ? pilha.routeNames[0] : null;
+    if (!raiz) return null;
+    routes = [{ name: raiz }];
+  }
+  return { index: routes.length - 1, routes };
+}

@@ -25,11 +25,12 @@ import ModalFormWrapper from '../components/ModalFormWrapper';
 import SomenteLeituraFaixa from '../components/SomenteLeituraFaixa';
 import usePlan from '../hooks/usePlan';
 import { exigirEscrita, estaSomenteLeitura } from '../utils/somenteLeitura';
-import { useIsFocused, useFocusEffect } from '@react-navigation/native';
+import { useIsFocused, useFocusEffect, CommonActions } from '@react-navigation/native';
+import { pilhaSemARota } from '../utils/navegacaoPersistida';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
-import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, buildPricingConfig, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
+import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, buildPricingConfig, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR, aceitarDigitacaoDinheiro, aceitarDigitacaoQuantidade } from '../utils/calculations';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { calcLucroVendaConfig } from '../utils/breakeven';
 import { produtosComMargemPior, tituloAvisoMargem } from '../utils/avisoMargemIngrediente';
@@ -120,6 +121,22 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
     'RelatorioInsumos': 'Mais', // legado — fallback
   };
 
+  // 2ª rodada web 26/12 (print 013): volta para outra aba com returnTo deixava
+  // o form na pilha de origem (a aba Ingredientes abria sempre "Editar
+  // ingrediente"). Tira só esta rota da pilha; allowExit evita a guarda
+  // perguntar de novo por uma saída que já foi decidida.
+  function tirarFormDaPilha() {
+    try {
+      const estado = navigation.getState ? navigation.getState() : null;
+      const nova = pilhaSemARota(estado, route.key);
+      if (!nova || !estado?.key) return;
+      allowExit.current = true;
+      navigation.dispatch({ ...CommonActions.reset(nova), target: estado.key });
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('[MateriaPrimaForm.tirarFormDaPilha]', e);
+    }
+  }
+
   function goBackSafe() {
     // Sessão 28.71: modo modal empilhado — fecha o modal em vez de navegar.
     if (asModal) { onCloseModal && onCloseModal(); return; }
@@ -130,8 +147,12 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         try {
           const parent = navigation.getParent();
           if (parent) {
+            // Saída já decidida (salvou/descartou, ou editando sem preço pendente)?
+            // Guarda de saída: com algo pendente o form fica, como antes.
+            const podeTirar = allowExit.current || (!!editId && !precoPendenteAgora());
             // Sessão 28.40: propaga returnToParams (ex.: aba do RelatoriosHub)
             parent.navigate(parentTab, { screen: returnTo, params: returnToParams });
+            if (podeTirar) tirarFormDaPilha();
             return;
           }
         } catch (e) {
@@ -1584,7 +1605,9 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <Text style={sentenceWordStyle}>Comprei</Text>
           <InputField
             value={form.quantidade_bruta}
-            onChangeText={(v) => {
+            onChangeText={(bruto) => {
+              // 2ª rodada web 26/12: dígitos, ponto de milhar e uma vírgula só.
+              const v = aceitarDigitacaoQuantidade(formRef.current?.quantidade_bruta, bruto);
               // Pra 'un' não existe bruta/líquida (Sessão 28.21) — líquida segue a bruta.
               setForm(p => (p.unidade_medida === 'un'
                 ? { ...p, quantidade_bruta: v, quantidade_liquida: v }
@@ -1695,7 +1718,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
                 <InputField
                   label="Quanto sobra depois de limpar"
                   value={form.quantidade_liquida}
-                  onChangeText={(v) => { setForm(p => ({ ...p, quantidade_liquida: v })); setErrors(p => ({ ...p, quantidade_liquida: undefined })); }}
+                  onChangeText={(v) => { setForm(p => ({ ...p, quantidade_liquida: aceitarDigitacaoQuantidade(p.quantidade_liquida, v) })); setErrors(p => ({ ...p, quantidade_liquida: undefined })); }}
                   keyboardType="decimal-pad"
                   inputMode="decimal"
                   placeholder={form.quantidade_bruta ? `Menos que ${form.quantidade_bruta}` : 'Ex.: 0,8'}
