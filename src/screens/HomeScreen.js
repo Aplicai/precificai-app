@@ -40,7 +40,7 @@ import { LARGURA_DESKTOP } from '../utils/layoutDesktop';
 import PreciDica from '../components/preci/PreciDica';
 import PreciSemConexao from '../components/preci/PreciSemConexao';
 import { falaPendencias } from '../utils/preciHome';
-import { textoDoTopo, etapasConcluidas, deveFocarTrilha, chaveFocoDispensado } from '../utils/trilha';
+import { textoDoTopo, etapasConcluidas, deveFocarTrilha, chaveFocoDispensado, mascararReais } from '../utils/trilha';
 import { useReduzirMovimento } from '../hooks/useReduzirMovimento';
 import HomeInstallBanner from '../components/HomeInstallBanner';
 import PlanoVencendoBanner from '../components/PlanoVencendoBanner';
@@ -1123,7 +1123,8 @@ export default function HomeScreen({ navigation, route }) {
       <View style={simplesStyles.produtosCartao}>
       {d.listaProdutos.map((p, idx) => (
         <TouchableOpacity key={p.id} style={[simplesStyles.produto, idx > 0 && simplesStyles.produtoDivisor]} onPress={() => navToProduto(p.id)} activeOpacity={0.6} accessibilityRole="button"
-          accessibilityLabel={`${p.nome}: preço ${formatCurrency(p.preco)}, ${p.lucro >= 0 ? 'lucro de' : 'prejuízo de'} ${formatCurrency(Math.abs(p.lucro))} por venda`}>
+          // Rodada 2 Android: com o olho fechado o leitor de tela também não lê os valores.
+          accessibilityLabel={(() => { const rotulo = `${p.nome}: preço ${formatCurrency(p.preco)}, ${p.lucro >= 0 ? 'lucro de' : 'prejuízo de'} ${formatCurrency(Math.abs(p.lucro))} por venda`; return ocultarValores ? mascararReais(rotulo) : rotulo; })()}>
           {/* Rodada 5: linha de ~48 px. Nome à esquerda; preço e lucro de cada
               unidade (verde) à direita. */}
           <View style={[simplesStyles.produtoInicial, p.lucro < 0 && simplesStyles.produtoInicialRuim]}>
