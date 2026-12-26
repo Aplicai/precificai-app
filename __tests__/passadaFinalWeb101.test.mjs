@@ -53,3 +53,29 @@ test('MÉDIO 1: Sidebar reseta o navegador das ABAS (target), não a pilha raiz'
   assert.match(src, /target: abas\.key/);
   assert.doesNotMatch(src, /routes: \(navState\?\.routes \|\| \[\]\)\.map/);
 });
+
+import { mascararReais, trilhaSemValores } from '../src/utils/trilha.js';
+
+test('MÉDIO 2: olho fechado esconde os R$ da trilha aberta', () => {
+  assert.equal(mascararReais('Brigadeiro 25 g, preço certo R$ 2,64'), 'Brigadeiro 25 g, preço certo R$ ••');
+  assert.equal(mascararReais('R$ 2.000 por mês'), 'R$ •• por mês');
+  assert.equal(mascararReais('5 de 5 paradas'), '5 de 5 paradas');
+  assert.equal(mascararReais(null), null);
+  const t = { etapas: [
+    { n: 0, resumo: 'Bolo, preço certo R$ 12,50', paradas: [{ key: 'a', resumo: 'R$ 4.000' }] },
+    { n: 1, resumo: '2 de 5 paradas', paradas: [{ key: 'b', resumo: null }] },
+  ] };
+  const m = trilhaSemValores(t);
+  assert.equal(m.etapas[0].resumo, 'Bolo, preço certo R$ ••');
+  assert.equal(m.etapas[0].paradas[0].resumo, 'R$ ••');
+  assert.equal(m.etapas[1].paradas[0].resumo, null);
+  assert.equal(t.etapas[0].resumo, 'Bolo, preço certo R$ 12,50');
+  assert.equal(trilhaSemValores(null), null);
+});
+
+test('MÉDIO 2: Home passa ocultarValores para a trilha e o mapa usa a trilha mascarada', () => {
+  assert.match(ler('src/screens/HomeScreen.js'), /<Trilha[\s\S]{0,300}ocultarValores=\{ocultarValores\}/);
+  const t = ler('src/components/trilha/Trilha.js');
+  assert.match(t, /ocultarValores \? trilhaSemValores\(trilha\) : trilha/);
+  assert.match(t, /<TrilhaMapa\s+trilha=\{trilhaDoMapa\}/);
+});

@@ -11,7 +11,7 @@
  * Financeiro, gravações da trilha). Leitura com erro mostra o último estado
  * guardado desta conta (services/trilha.js): nunca a trilha vazia.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, BackHandler } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../../database/database';
@@ -19,7 +19,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { trilhaCores, fontFamily } from '../../utils/theme';
 import { subscribeDataChanged } from '../../utils/dataSync';
 import { assinarStatusFinanceiro } from '../../utils/financeiroStatus';
-import { mudancaDaTrilha, modoNaHome, faixaDaTrilha, falaDoMapa, posicaoDaParada, alvoDaRolagemDaTrilha } from '../../utils/trilha';
+import { mudancaDaTrilha, modoNaHome, faixaDaTrilha, falaDoMapa, posicaoDaParada, alvoDaRolagemDaTrilha, trilhaSemValores } from '../../utils/trilha';
 import useDicaDaVez from '../../hooks/useDicaDaVez';
 import {
   carregarTrilha, lerTrilhaGuardada, tomarTrilhaAntecipada, assinarTrilha, pularParada, marcarRankingVisto, marcarItemFechamento, concluirMissaoDaTrilha,
@@ -60,10 +60,11 @@ let ultimoVisto = { u: null, trilha: null };
  * @param {boolean} [props.escuro=false]     tema escuro (o app ainda é só claro)
  * @param {any} [props.abrirAgora]  Tour v5 (102): muda → abre a trilha inteira com a
  *   Precí explicando os próximos passos (a Entrada manda depois do 1º preço)
+ * @param {boolean} [props.ocultarValores=false]  olho fechado na Home: R$ do mapa viram "R$ ••"
  * @param {boolean} [props.foco=false]  UX 1.0.1: a Home está em foco na trilha
  *   (resto escurecido): o cartão da parada da vez ganha destaque
  */
-export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null, foco = false, rolagemRef = null, topo = null }) {
+export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstado, escuro = false, abrirAgora = null, foco = false, rolagemRef = null, topo = null, ocultarValores = false }) {
   const reduzir = useReduzirMovimento();
   const { user } = useAuth() || {};
   const uidRef = useRef(user?.id || null);
@@ -249,6 +250,9 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
     if (acao.missao) concluirMissaoDaTrilha(acao.missao);
   }
 
+  // Passada final web 1.0.1 (print 007): olho fechado na Home esconde os R$ do mapa.
+  const trilhaDoMapa = useMemo(() => (ocultarValores ? trilhaSemValores(trilha) : trilha), [trilha, ocultarValores]);
+
   if (!trilha) {
     // Lugar guardado enquanto lê (a Home não pula quando a trilha chega).
     return (
@@ -310,7 +314,7 @@ export default function Trilha({ navigation, abrirFerramenta, isDesktop, onEstad
       <CresceNoLugar chave={aberta ? 'mapa' : 'faixa'} reduzir={reduzir}>
       {aberta ? (
         <TrilhaMapa
-          trilha={trilha}
+          trilha={trilhaDoMapa}
           aberta
           cores={cores}
           visita={visita}

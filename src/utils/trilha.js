@@ -59,6 +59,28 @@ export function reais(v) {
   return `R$ ${Math.abs(n).toFixed(2).replace('.', ',')}`;
 }
 
+/**
+ * Passada final web 1.0.1 (print 007): com o olho fechado na Home, os R$ da
+ * trilha aberta também somem ("R$ ••", o mesmo do resumo do mês).
+ */
+export function mascararReais(texto) {
+  if (typeof texto !== 'string') return texto;
+  return texto.replace(/R\$\s?-?[\d.,]*\d/g, 'R$ ••');
+}
+
+/** Cópia da trilha com os R$ dos resumos (etapas e paradas) escondidos. Pura. */
+export function trilhaSemValores(trilha) {
+  if (!trilha || !Array.isArray(trilha.etapas)) return trilha;
+  return {
+    ...trilha,
+    etapas: trilha.etapas.map((e) => ({
+      ...e,
+      resumo: mascararReais(e.resumo),
+      paradas: Array.isArray(e.paradas) ? e.paradas.map((p) => ({ ...p, resumo: mascararReais(p.resumo) })) : e.paradas,
+    })),
+  };
+}
+
 /** 0.15 → '15%'; 0.175 → '17,5%'. */
 export function pct(frac) {
   const v = Math.round((Number(frac) || 0) * 1000) / 10;

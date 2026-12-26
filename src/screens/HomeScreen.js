@@ -1234,6 +1234,7 @@ export default function HomeScreen({ navigation, route }) {
   const trilhaEl = semConexaoHome ? null : (
     <Trilha
       navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} foco={focoAtivo}
+      ocultarValores={ocultarValores}
       rolagemRef={homeScrollRef}
       // Tour v8 (Android 20/22): o atalho fica no topo da trilha, na 1ª tela.
       // Erick 26/12 (A4-001): havia dois links (topo e embaixo) e
