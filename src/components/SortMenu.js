@@ -86,6 +86,9 @@ export default function SortMenu({ value, options = [], onChange, label = 'Orden
         style={[styles.btn, compact && styles.btnCompact]}
         onPress={abrir}
         activeOpacity={0.7}
+        // Rodada 2 Android: no modo compacto (só ícone) o leitor de tela não dizia nada.
+        accessibilityRole="button"
+        accessibilityLabel={current?.label ? `${label}: ${current.label}` : label}
       >
         <Icon name="bar-chart-2" size={13} color={colors.textPrimary} style={{ transform: [{ rotate: '90deg' }] }} />
         {!compact && (
