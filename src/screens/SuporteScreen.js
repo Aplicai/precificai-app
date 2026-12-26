@@ -17,6 +17,7 @@ import PreciDica from '../components/preci/PreciDica';
 import useDicaDaVez from '../hooks/useDicaDaVez';
 import BotoesRolagem, { useRolagemWeb } from '../components/web/BotoesRolagem';
 import { hitSlopPara } from '../utils/alvoToque';
+import { normalizeSearch } from '../utils/calculations';
 
 // Auditoria 09/09 — "Voltar para Configurações" só faz sentido quando o
 // usuário realmente veio de Configurações (senão é um link "voltar" pra
@@ -320,9 +321,10 @@ export default function SuporteScreen({ navigation, route }) {
 
   const filteredFaqItems = useMemo(() => {
     if (!searchText.trim()) return FAQ_ITEMS;
-    const term = searchText.toLowerCase().trim();
+    // 2ª rodada web 26/12: ignora acento e ç ("preco" acha "preço").
+    const term = normalizeSearch(searchText);
     return FAQ_ITEMS.filter(
-      item => item.question.toLowerCase().includes(term) || textoResposta(item.answer).toLowerCase().includes(term)
+      item => normalizeSearch(item.question).includes(term) || normalizeSearch(textoResposta(item.answer)).includes(term)
     );
   }, [searchText]);
 
