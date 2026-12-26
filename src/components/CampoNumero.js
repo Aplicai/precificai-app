@@ -29,7 +29,7 @@ import {
   formatarNumeroCampo, valorDoTextoCampo, textoDesatualizadoCampo,
 } from '../utils/campoNumero';
 import { aoFecharTecladoCampoNumero, aoTocarCampoNumero } from '../utils/cursorDoCampo';
-import { aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual } from '../utils/calculations';
+import { aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual, aceitarDigitacaoQuantidade } from '../utils/calculations';
 
 /**
  * Tour 19 (rodada 20): o `soltarAoFecharTeclado` para qualquer TextInput
@@ -83,6 +83,9 @@ export function useCampoNumero({
     if (apagando) t = bruto;
     else if (tipo === 'dinheiro') t = aceitarDigitacaoDinheiro(anterior, bruto);
     else if (tipo === 'percentual') t = aceitarDigitacaoPercentual(anterior, bruto);
+    // Rodada 2 Android: a Qtd aceitava "0,2,5-" e "1,2,3". Quantidade: dígitos
+    // e uma vírgula; letra, sinal ou segunda vírgula mantém o anterior.
+    else t = aceitarDigitacaoQuantidade(anterior, bruto);
     if (t === anterior && t !== bruto) { setTexto(t); return; }
     setTexto(t);
     const n = valorDoTextoCampo(t, tipo, vazio);

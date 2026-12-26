@@ -53,7 +53,7 @@ import {
   calcMarkup, calcPrecoSugerido, buildPricingConfig,
   calcCustoIngrediente, calcCustoPreparo, calcCustoEmbalagem,
   calcCMVPercentual, calcMargem,
-  safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero, aceitarDigitacaoDinheiro, aceitarDigitacaoInteiro,
+  safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero, aceitarDigitacaoDinheiro, aceitarDigitacaoInteiro, aceitarDigitacaoQuantidade,
   calcCustoPorKgPreparo, calcCustoListaPreparo,
 } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
@@ -1145,8 +1145,10 @@ export default function EntityCreateModal({
     // só é chamado pra cálculos (custo total).
     setItens(prev => {
       const next = [...prev];
-      // Limpa caracteres inválidos mas preserva vírgula/ponto:
-      const cleaned = String(val).replace(/[^0-9.,]/g, '');
+      // Rodada 2 Android: "0,1,5" e letras entravam. Uma vírgula só; o que
+      // quebra o formato mantém o anterior.
+      const q = next[idx]?.quantidade;
+      const cleaned = aceitarDigitacaoQuantidade(typeof q === 'number' ? formatQtdBR(q) : String(q ?? ''), val);
       next[idx] = { ...next[idx], quantidade: cleaned };
       return next;
     });
@@ -1156,7 +1158,10 @@ export default function EntityCreateModal({
   function alterarQuantidadeSub(idx, val) {
     setItens(prev => {
       const next = [...prev];
-      const cleaned = String(val).replace(/[^0-9.,]/g, '');
+      // Rodada 2 Android: "1,2,3" entrava na receita base. Uma vírgula só.
+      const it = next[idx] || {};
+      const anterior = it.qtdExib != null ? String(it.qtdExib) : formatQtdBR(Math.round(safeNum(it.quantidade) * 1000 * 1000) / 1000);
+      const cleaned = aceitarDigitacaoQuantidade(anterior, val);
       const n = parseQuantidadeBROrZero(cleaned) || 0;
       next[idx] = { ...next[idx], qtdExib: cleaned, quantidade: Math.round((n / 1000) * 1e6) / 1e6 };
       return next;
@@ -1799,7 +1804,7 @@ export default function EntityCreateModal({
             embalagemDeliveryPreco: custoEmbsDelivery,
             embalagemDeliveryQtd: 1,
           });
-          const mudarQtdDelivery = (id, v) => setEmbalagensDelivery(prev => prev.map(e => (e.id === id ? { ...e, quantidade: v } : e)));
+          const mudarQtdDelivery = (id, v) => setEmbalagensDelivery(prev => prev.map(e => (e.id === id ? { ...e, quantidade: aceitarDigitacaoQuantidade(e.quantidade, v) } : e)));
           const removerDelivery = (id) => {
             setEmbalagensDelivery(prev => prev.filter(e => e.id !== id));
             setEmbalagemDeliveryOrigem('manual');
@@ -2839,7 +2844,7 @@ export default function EntityCreateModal({
                         <InputField
                           label="Unidades por receita"
                           value={rendimentoUnidades}
-                          onChangeText={setRendimentoUnidades}
+                          onChangeText={(v) => setRendimentoUnidades((ant) => aceitarDigitacaoQuantidade(ant, v))}
                           keyboardType="decimal-pad"
                           placeholder="Ex: 10"
                         />
@@ -2862,7 +2867,7 @@ export default function EntityCreateModal({
                         <InputField
                           label={`Rendimento total (${tipoVenda === 'kg' ? 'kg' : 'L'})`}
                           value={rendimentoTotalProd}
-                          onChangeText={setRendimentoTotalProd}
+                          onChangeText={(v) => setRendimentoTotalProd((ant) => aceitarDigitacaoQuantidade(ant, v))}
                           keyboardType="decimal-pad"
                           placeholder={tipoVenda === 'kg' ? 'Ex: 1,2' : 'Ex: 5'}
                         />
@@ -2933,7 +2938,7 @@ export default function EntityCreateModal({
                     <View style={{ width: 84 }}>
                       <InputField
                         value={rendimentoTotalPrep}
-                        onChangeText={(v) => { setRendimentoTotalPrep(v); if (erroRendimentoPrep) setErroRendimentoPrep(false); }}
+                        onChangeText={(v) => { setRendimentoTotalPrep((ant) => aceitarDigitacaoQuantidade(ant, v)); if (erroRendimentoPrep) setErroRendimentoPrep(false); }}
                         keyboardType="decimal-pad"
                         // Tour v6 (item 8): começa vazio; "0" parecia um valor já preenchido.
                         placeholder=""
