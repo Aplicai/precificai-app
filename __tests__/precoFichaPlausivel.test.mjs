@@ -47,8 +47,9 @@ test('o preço já salvo (mesmo fora do normal) não pede nada: nada a gravar', 
   assert.equal(r.precoParaGravar, 810);
 });
 
-test('campo vazio ou sem referência: nunca pede', () => {
-  assert.equal(avaliarPrecoDaFicha({ preco: 0, sugerido: 8.2, gravado: 8.11 }).precisaConfirmar, false);
+test('campo vazio sem preço salvo ou sem referência: nunca pede', () => {
+  // Rodada 2 Android: com preço salvo, apagar o preço passou a pedir (ver rodada2Android101).
+  assert.equal(avaliarPrecoDaFicha({ preco: 0, sugerido: 8.2, gravado: null }).precisaConfirmar, false);
   assert.equal(avaliarPrecoDaFicha({ preco: 810, sugerido: 0, gravado: null }).precisaConfirmar, false);
 });
 

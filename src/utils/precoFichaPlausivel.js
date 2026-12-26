@@ -17,11 +17,26 @@ export function avaliarPrecoDaFicha({ preco, sugerido, gravado = null, confirmad
   const p = Number(preco);
   const temGravado = gravado != null && Number(gravado) > 0;
   const referenciaEhSugerido = Number(sugerido) > 0;
+  // Rodada 2 Android: apagar o preço (ou digitar 0) de quem JÁ tinha preço
+  // salvo gravava "Sem preço de venda" na hora. Agora também pede confirmação
+  // (comparando com o preço salvo). Produto sem preço salvo segue livre.
+  if (!(p > 0) && temGravado) {
+    const confirmouSemPreco = confirmado != null && !(Number(confirmado) > 0);
+    return {
+      foraDoNormal: true,
+      semPreco: true,
+      precisaConfirmar: !confirmouSemPreco,
+      referencia: Number(gravado),
+      referenciaEhSugerido: false,
+      precoParaGravar: confirmouSemPreco ? 0 : Number(gravado),
+    };
+  }
   const referencia = referenciaEhSugerido ? Number(sugerido) : (temGravado ? Number(gravado) : null);
   const foraDoNormal = referencia != null && precoHojeForaDoNormal(p, referencia);
   const precisaConfirmar = foraDoNormal && !mesmoPreco(p, gravado) && !mesmoPreco(p, confirmado);
   return {
     foraDoNormal,
+    semPreco: false,
     precisaConfirmar,
     referencia,
     referenciaEhSugerido,
@@ -30,6 +45,7 @@ export function avaliarPrecoDaFicha({ preco, sugerido, gravado = null, confirmad
 }
 
 export function textoPrecoForaDoNormal({ preco, referencia, referenciaEhSugerido }) {
+  if (!(Number(preco) > 0)) return `Ficar sem preço de venda? O preço salvo era ${formatCurrency(referencia)}.`;
   return `${formatCurrency(preco)} mesmo? ${referenciaEhSugerido ? 'O preço certo deu' : 'O preço salvo era'} ${formatCurrency(referencia)}.`;
 }
 
@@ -41,4 +57,9 @@ export function textoPrecoForaDoNormal({ preco, referencia, referenciaEhSugerido
  */
 export function avisoPrecoVisivel({ pendente, foco, tecladoFechou } = {}) {
   return !!pendente && (!foco || !!tecladoFechou);
+}
+
+/** Texto do botão que confirma o preço digitado (ou a falta dele). */
+export function rotuloConfirmarPreco(preco) {
+  return Number(preco) > 0 ? `É isso mesmo: ${formatCurrency(Number(preco))}` : 'Sim, ficar sem preço';
 }

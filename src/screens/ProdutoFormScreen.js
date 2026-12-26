@@ -62,7 +62,7 @@ import { refTituloWeb } from '../utils/tituloWeb';
 import UndoToast from '../components/UndoToast';
 import usePulsoSucesso, { PressableAnimado } from '../hooks/usePulsoSucesso';
 import { nadaMudouNaFicha } from '../utils/salvarSemMudanca';
-import { avaliarPrecoDaFicha, textoPrecoForaDoNormal, avisoPrecoVisivel } from '../utils/precoFichaPlausivel';
+import { avaliarPrecoDaFicha, textoPrecoForaDoNormal, avisoPrecoVisivel, rotuloConfirmarPreco } from '../utils/precoFichaPlausivel';
 import { registrarGuardaDeSaida } from '../utils/guardaDeSaida';
 
 const REMOVE_HIT_SLOP = hitSlopPara(32); // removeTouch 32×32 → 48×48
@@ -474,7 +474,9 @@ export default function ProdutoFormScreen({ route, navigation }) {
     });
   }
   function confirmarPrecoForaDoNormal() {
-    const pv = parseMoneyBR(formRef.current.preco_venda);
+    // Campo vazio confirma "sem preço" (0); ver avaliarPrecoDaFicha.
+    const lido = parseMoneyBR(formRef.current.preco_venda);
+    const pv = Number.isFinite(lido) ? lido : 0;
     precoConfirmadoRef.current = pv;
     setPrecoConfirmado(pv);
   }
@@ -1736,13 +1738,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
             <View style={styles.precoConferir} accessibilityLiveRegion="polite">
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                 <Icon name="alert-triangle" size={18} color={COR_AVISO_PRECO} />
-                <Text style={styles.precoConferirT}>{textoPrecoForaDoNormal({ preco: parseMoneyBR(form.preco_venda), referencia: avaliacaoPreco.referencia, referenciaEhSugerido: avaliacaoPreco.referenciaEhSugerido })} Ainda não salvamos este preço.</Text>
+                <Text style={styles.precoConferirT}>{textoPrecoForaDoNormal({ preco: parseMoneyBR(form.preco_venda), referencia: avaliacaoPreco.referencia, referenciaEhSugerido: avaliacaoPreco.referenciaEhSugerido })} {avaliacaoPreco.semPreco ? 'Ainda não apagamos o preço.' : 'Ainda não salvamos este preço.'}</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                 <Pressable onPress={corrigirPreco} style={styles.precoConferirBtn} accessibilityRole="button" accessibilityLabel="Corrigir o preço">
                   <Text style={styles.precoConferirBtnT}>Corrigir</Text>
                 </Pressable>
-                <Pressable onPress={confirmarPrecoForaDoNormal} style={[styles.precoConferirBtn, styles.precoConferirBtnSec]} accessibilityRole="button" accessibilityLabel={`Sim, o preço é ${formatCurrency(parseMoneyBR(form.preco_venda))}`}>
+                <Pressable onPress={confirmarPrecoForaDoNormal} style={[styles.precoConferirBtn, styles.precoConferirBtnSec]} accessibilityRole="button" accessibilityLabel={rotuloConfirmarPreco(parseMoneyBR(form.preco_venda))}>
                   <Text style={[styles.precoConferirBtnT, { color: COR_AVISO_PRECO }]}>É isso mesmo</Text>
                 </Pressable>
               </View>
@@ -3054,7 +3056,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               </Pressable>
             )}
             <Pressable style={styles.precoModalBtnSec} onPress={() => resolverPrecoPendente('confirmar')} accessibilityRole="button">
-              <Text style={styles.precoModalBtnSecT}>É isso mesmo: {formatCurrency(parseMoneyBR(form.preco_venda))}</Text>
+              <Text style={styles.precoModalBtnSecT}>{rotuloConfirmarPreco(parseMoneyBR(form.preco_venda))}</Text>
             </Pressable>
           </Pressable>
         </Pressable>
