@@ -533,9 +533,12 @@ export default function SimuladorScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel={`Meta de ${formatCurrency(v)} por mês`}
               >
-                {/* Tour v5 (print 194): "R$ 3.000,00" quebrava em duas linhas em 360 dp. */}
-                <Text style={[styles.quickBtnText, metaLucro === String(v) && styles.quickBtnTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                  {formatReaisCompacto(v)}
+                {/* Tour v5 (print 194): "R$ 3.000,00" quebrava em duas linhas em 360 dp.
+                    Passada final web 1.0.1 (print 077): no navegador o
+                    adjustsFontSizeToFit não encolhe e "R$ 3 mil" virava "R$ 3 ...".
+                    O campo logo acima já mostra o "R$": o chip diz só "3 mil". */}
+                <Text style={[styles.quickBtnText, metaLucro === String(v) && styles.quickBtnTextActive]} numberOfLines={2}>
+                  {formatReaisCompacto(v).replace(/^R\$\s/, '')}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -933,6 +936,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.medium,
     fontSize: fonts.small,
     color: colors.text,
+    textAlign: 'center',
   },
   quickBtnTextActive: {
     color: '#fff',

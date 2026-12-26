@@ -2575,7 +2575,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     accessibilityLabel={opt.label}
                   >
                     <Icon name={ativo ? 'check' : opt.icon} size={14} color={ativo ? colors.primary : colors.textSecondary} duotone={false} />
-                    <Text style={[styles.conservLabel, ativo && styles.conservLabelAtivo]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{opt.label}</Text>
+                    <Text style={[styles.conservLabel, ativo && styles.conservLabelAtivo]} numberOfLines={1}>{opt.label}</Text>
                   </Pressable>
                 );
               })}
@@ -3371,9 +3371,12 @@ const styles = StyleSheet.create({
 
   // Conservação
   conservBlock: { marginTop: spacing.sm },
-  conservChips: { flexDirection: 'row', gap: 6 },
+  // Passada final web 1.0.1 (print 024): no navegador o adjustsFontSizeToFit
+  // não encolhe e os chips cortavam ("Congela..."). Cada chip tem a largura do
+  // texto e o que não cabe desce para a linha de baixo.
+  conservChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   conservChip: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
+    flexGrow: 1, flexShrink: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
     height: 34, paddingHorizontal: 6, backgroundColor: colors.inputBg, borderRadius: borderRadius.sm,
     borderWidth: 1, borderColor: colors.border,
   },

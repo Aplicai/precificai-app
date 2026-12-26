@@ -88,3 +88,14 @@ test('MÉDIO 3: Ranking só rola até as vendas quando a pessoa toca para abrir'
   assert.match(src, /setShowVendas\(!hasCurrentMonth && !carriedMonth\)/);
   assert.equal((src.match(/abriuVendasNoToque\.current = true/g) || []).length, 1);
 });
+
+test('MÉDIO 4: chips da meta e de conservação cabem no celular web (sem depender do adjustsFontSizeToFit)', () => {
+  const sim = ler('src/screens/SimuladorScreen.js');
+  assert.match(sim, /\{formatReaisCompacto\(v\)\.replace\(\/\^R\\\$\\s\/, ''\)\}/);
+  assert.doesNotMatch(sim, /quickBtnText[^>]*adjustsFontSizeToFit/);
+  assert.match(sim, /quickBtnText: \{[^}]*textAlign: 'center'/);
+  const ficha = ler('src/screens/ProdutoFormScreen.js');
+  assert.doesNotMatch(ficha, /conservLabel[^>]*adjustsFontSizeToFit/);
+  assert.match(ficha, /conservChips: \{[^}]*flexWrap: 'wrap'/);
+  assert.match(ficha, /conservChip: \{\s*flexGrow: 1, flexShrink: 0, flexBasis: 'auto'/);
+});
