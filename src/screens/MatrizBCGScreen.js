@@ -470,7 +470,10 @@ export default function MatrizBCGScreen({ navigation }) {
       // por RelatorioInsumos, etc). Antes navegava pra BCGProdutoForm — tela
       // antiga full-screen. Padrão `openProductEdit` é detectado pelo
       // ProdutosListScreen.useFocusEffect e reabre o modal de edição.
-      navigation.navigate('Produtos', { screen: 'ProdutosList', params: { openProductEdit: item.id } });
+      // Rodada 2 Android: ir para a aba Produtos fazia o voltar cair na lista
+      // de produtos. Agora a ficha abre por cima do Ranking (BCGProdutoForm
+      // existe nas duas pilhas que têm o Ranking) e o voltar retorna a ele.
+      navigation.navigate('BCGProdutoForm', { id: item.id, returnTo: 'MatrizBCG' });
     }
   }
 
