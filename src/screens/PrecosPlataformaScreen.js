@@ -17,7 +17,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, normalizeSearch } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, aceitarDigitacaoDinheiro } from '../utils/calculations';
 // Sessão 28.26: service unificado de upsert
 import { upsertPrecoDelivery } from '../services/precoDeliveryService';
 
@@ -139,9 +139,9 @@ export default function PrecosPlataformaScreen({ route, navigation }) {
                     style={styles.input}
                     placeholder="0,00"
                     placeholderTextColor={colors.placeholder}
-                    keyboardType="numeric"
+                    keyboardType="decimal-pad"
                     value={precos[p.id] || ''}
-                    onChangeText={(v) => handleChange(p.id, v)}
+                    onChangeText={(v) => handleChange(p.id, aceitarDigitacaoDinheiro(precos[p.id] || '', v))}
                   />
                   {savingId === p.id && (
                     <ActivityIndicator size="small" color={colors.success} />

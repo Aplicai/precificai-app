@@ -29,6 +29,7 @@ import {
   formatarNumeroCampo, valorDoTextoCampo, textoDesatualizadoCampo,
 } from '../utils/campoNumero';
 import { aoFecharTecladoCampoNumero, aoTocarCampoNumero } from '../utils/cursorDoCampo';
+import { aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual } from '../utils/calculations';
 
 /**
  * Tour 19 (rodada 20): o `soltarAoFecharTeclado` para qualquer TextInput
@@ -71,12 +72,23 @@ export function useCampoNumero({
     if (onFocus) onFocus(e);
   }, [valor, tipo, mostrarZero, onFocus]);
 
-  const handleChange = useCallback((t) => {
+  const handleChange = useCallback((bruto) => {
+    // 2ª rodada web 26/12: R$ e % aceitam uma vírgula só e 2 casas; o que
+    // quebra o formato mantém o texto anterior (o cursor fica no fim e
+    // digitar por cima de "18,98" virava "18,9818,98").
+    const anterior = textoRef.current !== null ? textoRef.current : formatarNumeroCampo(valor, tipo, { mostrarZero });
+    let t = bruto;
+    // Apagar sempre funciona (um valor antigo com 4 casas não trava o campo).
+    const apagando = String(bruto ?? '').length < String(anterior ?? '').length;
+    if (apagando) t = bruto;
+    else if (tipo === 'dinheiro') t = aceitarDigitacaoDinheiro(anterior, bruto);
+    else if (tipo === 'percentual') t = aceitarDigitacaoPercentual(anterior, bruto);
+    if (t === anterior && t !== bruto) { setTexto(t); return; }
     setTexto(t);
     const n = valorDoTextoCampo(t, tipo, vazio);
     if (typeof n === 'number' && Number.isNaN(n)) return;
     if (onChange) onChange(n);
-  }, [tipo, vazio, onChange]);
+  }, [tipo, vazio, onChange, valor, mostrarZero]);
 
   // Grava o texto digitado sem sair do foco (teclado fechou pelo voltar).
   const confirmar = useCallback(() => {

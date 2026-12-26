@@ -20,6 +20,7 @@ import { PROPS_ARRASTE_ROLA_PAGINA, useSoltarAoFecharTeclado } from './CampoNume
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import { fmtPercEditavel, lerPercDigitado, valorParaAvisarAoDigitar } from '../utils/percentualEditavel';
 import { colors } from '../utils/theme';
+import { aceitarDigitacaoPercentual } from '../utils/calculations';
 
 export default function ValorPercentualEditavel({
   valor, onValor, rotulo, min = 0, max = 1, desligado = false, style, estiloCaixa,
@@ -45,7 +46,10 @@ export default function ValorPercentualEditavel({
   };
   // Tour v5: "0" no meio da digitação (1ª tecla de "0,99") não vai para o
   // pai; só vale ao sair do campo (senão o Pix zerava e o campo sumia).
-  const mudarTexto = (t) => {
+  const mudarTexto = (bruto) => {
+    // 2ª rodada web 26/12: só dígitos e uma vírgula, no máximo 2 casas.
+    const anterior = textoRef.current !== null ? textoRef.current : fmtPercEditavel(valor);
+    const t = aceitarDigitacaoPercentual(anterior, bruto);
     setTexto(t);
     avisar(valorParaAvisarAoDigitar(t, { min, max }));
   };

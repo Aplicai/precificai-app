@@ -12,7 +12,7 @@ import EmptyState from '../components/EmptyState';
 import InviabilidadeModal from '../components/InviabilidadeModal';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { corDaCategoria, COR_SEM_CATEGORIA, COR_COMBOS } from '../utils/corCategoria';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 // Sprint 2 S3 — fórmula canônica única em src/utils/deliveryPricing.js
 import { calcLucroDeliveryLiquido, calcTaxaMaximaPlataforma, calcSugestaoDeliveryCompleta, calcPrecoMesmoLucroReais, calcPrecoMesmoLucroDoBalcao, isItemComboDelivery } from '../utils/deliveryPricing';
 // Auditoria 2026-09-09 [B2]: custo de 1 unidade NATIVA (kg/L/un/g) de item de
@@ -571,7 +571,7 @@ export default function DeliveryPrecosScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <InputField
           value={valorCampo}
-          onChangeText={(val) => handleCustomPrice(item.id, plat.id, val)}
+          onChangeText={(val) => handleCustomPrice(item.id, plat.id, aceitarDigitacaoDinheiro(valorCampo, val))}
           keyboardType="decimal-pad"
           placeholder="0,00"
           style={[styles.deliveryInput, { flex: 1 }]}

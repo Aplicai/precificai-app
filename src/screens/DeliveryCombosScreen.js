@@ -22,7 +22,7 @@ import Icon from '../components/Icon';
 import { showToast } from '../utils/toastBus';
 import { ordenarPorNome } from '../utils/ordenarPorNome';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
 import { buildContextoFinanceiro, embalagemDeliveryDoProduto, parseEmbalagensDelivery, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
 import ScreenInModal from '../components/ScreenInModal';
@@ -1449,11 +1449,14 @@ export default function DeliveryCombosScreen() {
                 onChangeText={(val) => setNovoCombo(prev => {
                   // A partir daqui o campo é "da usuária": nunca mais
                   // sobrescrever com o preço sugerido automaticamente.
-                  const updated = { ...prev, preco_venda: val, precoAuto: false };
+                  // 2ª rodada web 26/12: uma vírgula e 2 casas, senão mantém o anterior.
+                  const preco = aceitarDigitacaoDinheiro(prev.preco_venda, val);
+                  if (preco === String(prev.preco_venda ?? '') && preco !== val) return prev;
+                  const updated = { ...prev, preco_venda: preco, precoAuto: false };
                   persistDraftCombo(updated);
                   return updated;
                 })}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 placeholder={precoSugeridoInput || '0,00'}
               />
               {!isEditing && novoCombo.precoAuto && !!novoCombo.preco_venda && (

@@ -54,7 +54,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, fontFamily } from '../../utils/theme';
 import { hitSlopPara } from '../../utils/alvoToque';
-import { formatCurrency, parseDecimalBR, parseMoneyBR, parseQuantidadeBR } from '../../utils/calculations';
+import { formatCurrency, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, aceitarDigitacaoDinheiro } from '../../utils/calculations';
 import { avisoValorSemVirgula } from '../../utils/insumoFormHelpers';
 import { COMPORTAMENTO_TECLADO } from '../../components/TecladoNoModal';
 import { lerOutro, precoMedio, normTexto, nichoDoSegmento, nichoDoProduto } from '../../utils/montarReceita';
@@ -252,7 +252,9 @@ function CampoNumero({ valor, onValor, fmt = fmtNum, ler = lerNum, style, onFoco
       inputMode="decimal"
       placeholderTextColor={colors.placeholder}
       onFocus={(ev) => { foco.current = true; if (onFoco) onFoco(true); if (props.onFocus) props.onFocus(ev); }}
-      onChangeText={(t) => {
+      onChangeText={(bruto) => {
+        // 2ª rodada web 26/12: campo de R$ aceita uma vírgula e 2 casas.
+        const t = ler === lerDin ? aceitarDigitacaoDinheiro(texto, bruto) : bruto;
         setTexto(t);
         if (onTexto) onTexto(t);
         if (!t.trim()) { onValor(null); return; }

@@ -15,7 +15,7 @@ import Icon from '../components/Icon';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcMargem, safeNum, parseMoneyBR, formatPercentBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { useCampoNumero } from '../components/CampoNumero';
 import TecladoNoModal, { TOQUES_COM_TECLADO } from '../components/TecladoNoModal';
 // Auditoria 2026-09-09 [B2]: custo de 1 unidade NATIVA do item (kg/L/un/g) —
@@ -500,7 +500,7 @@ export default function DeliveryProdutosScreen() {
                 <InputField
                   label="Preço de venda (R$)"
                   value={novoProdutoDelivery.preco_venda}
-                  onChangeText={(val) => setNovoProdutoDelivery(prev => ({ ...prev, preco_venda: val }))}
+                  onChangeText={(val) => setNovoProdutoDelivery(prev => ({ ...prev, preco_venda: aceitarDigitacaoDinheiro(prev.preco_venda, val) }))}
                   keyboardType="decimal-pad"
                   placeholder="0,00"
                   style={{ marginBottom: 0 }}

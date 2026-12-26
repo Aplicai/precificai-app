@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { parseDecimalBROrZero, parseMoneyBROrZero } from '../utils/calculations';
+import { parseDecimalBROrZero, parseMoneyBROrZero, aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual } from '../utils/calculations';
 import TecladoNoModal from './TecladoNoModal';
 import PreciDica from './preci/PreciDica';
 
@@ -116,7 +116,7 @@ export default function BulkPriceAdjustModal({
             <TextInput
               style={styles.input}
               value={valueStr}
-              onChangeText={setValueStr}
+              onChangeText={(t) => setValueStr((ant) => (mode === 'percent' ? aceitarDigitacaoPercentual(ant, t) : aceitarDigitacaoDinheiro(ant, t)))}
               keyboardType="decimal-pad"
               placeholder={mode === 'percent' ? 'ex: 10' : 'ex: 2,50'}
               placeholderTextColor={colors.textSecondary}

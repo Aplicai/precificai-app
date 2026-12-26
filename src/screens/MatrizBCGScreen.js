@@ -11,7 +11,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import usePersistedState from '../hooks/usePersistedState';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
-import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, buildPricingConfig, parseDecimalBROrZero } from '../utils/calculations';
+import { formatCurrency, formatPercent, converterParaBase, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, buildPricingConfig, parseDecimalBROrZero, aceitarDigitacaoQuantidade } from '../utils/calculations';
 import { classificarMatrizBCG, medianaMargemBCG, nivelMargemBCG, classeExibidaBCG, contarClassesBCG, suavizarRankingBCG, SEM_VENDAS, ACOMPANHAR, rotuloA11yRanking, lucroPercExibidoBCG } from '../utils/bcgClassify';
 // Auditoria 2026-09-09 [B3]: custo unitário de item de combo por TIPO (unidade
 // nativa) — mesma função das telas de Delivery/Combos.
@@ -701,7 +701,7 @@ export default function MatrizBCGScreen({ navigation }) {
                       ref={(r) => { if (r) camposVenda.current[p.id] = r; else delete camposVenda.current[p.id]; }}
                       style={[styles.vendaInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
                       value={textoDaVenda(p.id)}
-                      onChangeText={(v) => handleVendaChange(p.id, v)}
+                      onChangeText={(v) => handleVendaChange(p.id, aceitarDigitacaoQuantidade(textoDaVenda(p.id), v))}
                       // iOS: o teclado numérico não tem tecla "próximo".
                       keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric'}
                       returnKeyType={proximo != null ? 'next' : 'done'}

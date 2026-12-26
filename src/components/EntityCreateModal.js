@@ -53,7 +53,7 @@ import {
   calcMarkup, calcPrecoSugerido, buildPricingConfig,
   calcCustoIngrediente, calcCustoPreparo, calcCustoEmbalagem,
   calcCMVPercentual, calcMargem,
-  safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero,
+  safeNum, getTipoUnidade, parseDecimalBROrZero, parseQuantidadeBROrZero, parseMoneyBROrZero, aceitarDigitacaoDinheiro, aceitarDigitacaoInteiro,
   calcCustoPorKgPreparo, calcCustoListaPreparo,
 } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
@@ -1306,7 +1306,7 @@ export default function EntityCreateModal({
             <InputField label="Observações" value={fichaPrep.observacoes} onChangeText={setFicha('observacoes')}
               placeholder="Dicas, variações, alérgenos" multiline numberOfLines={3} style={{ minHeight: 60, textAlignVertical: 'top' }} />
             <View style={{ width: isMobile ? '100%' : 160 }}>
-              <InputField label="Validade (dias)" value={fichaPrep.validade_dias} onChangeText={setFicha('validade_dias')} keyboardType="numeric" placeholder="Ex: 7" />
+              <InputField label="Validade (dias)" value={fichaPrep.validade_dias} onChangeText={(v) => setFicha('validade_dias')(aceitarDigitacaoInteiro(v))} keyboardType="numeric" placeholder="Ex: 7" />
             </View>
             <Text style={{ fontSize: 13, fontFamily: fontFamily.semiBold, color: colors.text, marginTop: spacing.xs, marginBottom: 4 }}>Como guardar</Text>
             {[
@@ -2848,7 +2848,7 @@ export default function EntityCreateModal({
                         <InputField
                           label="Preço de venda /un (R$)"
                           value={precoVenda}
-                          onChangeText={setPrecoVenda}
+                          onChangeText={(v) => setPrecoVenda((ant) => aceitarDigitacaoDinheiro(ant, v))}
                           inputRef={precoModalRef}
                           error={precoModalPendente}
                           keyboardType="decimal-pad"
@@ -2871,7 +2871,7 @@ export default function EntityCreateModal({
                         <InputField
                           label={`Preço por ${tipoVenda === 'kg' ? 'kg' : 'litro'} (R$)`}
                           value={precoVenda}
-                          onChangeText={setPrecoVenda}
+                          onChangeText={(v) => setPrecoVenda((ant) => aceitarDigitacaoDinheiro(ant, v))}
                           inputRef={precoModalRef}
                           error={precoModalPendente}
                           keyboardType="decimal-pad"

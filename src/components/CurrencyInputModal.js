@@ -3,12 +3,12 @@ import { View, Text, TextInput, StyleSheet, Modal, TouchableOpacity, KeyboardAvo
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import Icon from './Icon';
 import { colors, spacing, fonts, borderRadius, fontFamily } from '../utils/theme';
-import { sanitizeMoneyTyping } from '../utils/calculations';
+import { aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual } from '../utils/calculations';
 
 // Bug-fix (Agent 4): default era 'numeric', que no Android só mostra dígitos
 // (sem vírgula/ponto). Para campos de moeda/percentual usamos 'decimal-pad'
 // — Android exibe vírgula, iOS exibe ponto decimal. Caller pode sobrescrever.
-export default function CurrencyInputModal({ visible, title, value, prefix, suffix, placeholder, onConfirm, onCancel, keyboardType = 'decimal-pad' }) {
+export default function CurrencyInputModal({ visible, title, value, prefix, suffix, placeholder, onConfirm, onCancel, keyboardType = 'decimal-pad', percentual }) {
   const [inputValue, setInputValue] = useState('');
   const [saving, setSaving] = useState(false);
   const inputRef = useRef(null);
@@ -24,11 +24,17 @@ export default function CurrencyInputModal({ visible, title, value, prefix, suff
     }
   }, [visible, value]);
 
-  // Normaliza o que o usuário digita: só dígitos, pontos e vírgula. NÃO troca
-  // ponto por vírgula — "1.200" virava "1,200" (= R$ 1,20) enquanto digitava.
+  // Normaliza o que o usuário digita. R$: dígitos, ponto de milhar e UMA
+  // vírgula com até 2 casas. NÃO troca ponto por vírgula — "1.200" virava
+  // "1,200" (= R$ 1,20). 2ª rodada web 26/12: antes as vírgulas anteriores
+  // eram apagadas (4000 + ",555,9" virava 4000555,9) e o % aceitava 3 casas
+  // (15,0999%). Agora o que quebra o formato mantém o valor anterior.
   // Quem chama lê com parseMoneyBR (R$) ou parseDecimalBR (%).
+  const ehPercentual = percentual ?? String(suffix || '').includes('%');
   function handleChange(raw) {
-    setInputValue(sanitizeMoneyTyping(raw));
+    setInputValue((anterior) => (ehPercentual
+      ? aceitarDigitacaoPercentual(anterior, raw)
+      : aceitarDigitacaoDinheiro(anterior, raw)));
   }
 
   async function handleConfirm() {

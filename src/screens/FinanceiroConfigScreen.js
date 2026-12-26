@@ -19,7 +19,7 @@ import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import { colors, spacing, fonts, fontFamily, borderRadius, radius, layout, compact } from '../utils/theme';
 import { hitSlopPara } from '../utils/alvoToque';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, formatPercent, calcDespesasFixasPercentual, calcMarkup, parseDecimalBR, parseMoneyBR, formatNumberBR, formatPercentBR, aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual } from '../utils/calculations';
 import { encontrarValoresSuspeitos, textoValorSuspeito, CHAVE_SUSPEITOS_DISPENSADOS } from '../utils/valoresSuspeitos';
 import { exigirEscrita } from '../utils/somenteLeitura';
 import { getFinanceiroStatus, montarStatusFinanceiro, publicarStatusFinanceiro, textoPendenciaFinanceiro, pendenciasCustosPorVenda, rotuloChipPendencia } from '../utils/financeiroStatus';
@@ -1250,7 +1250,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                     <TextInput
                       style={s.wizardInput}
                       value={wizardLucroInput}
-                      onChangeText={(t) => { setWizardLucroInput(t); setWizardTentativa(null); setWizardErro(''); }}
+                      onChangeText={(t) => { setWizardLucroInput((ant) => aceitarDigitacaoPercentual(ant, t)); setWizardTentativa(null); setWizardErro(''); }}
                       keyboardType="decimal-pad"
                       placeholder="ex.: 15"
                       placeholderTextColor={colors.disabled}
@@ -1285,7 +1285,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                     <TextInput
                       style={s.wizardInput}
                       value={wizardFatInput}
-                      onChangeText={(t) => { setWizardFatInput(t); setWizardTentativa(null); setWizardErro(''); }}
+                      onChangeText={(t) => { setWizardFatInput((ant) => aceitarDigitacaoDinheiro(ant, t)); setWizardTentativa(null); setWizardErro(''); }}
                       keyboardType="decimal-pad"
                       placeholder="ex.: 15.000"
                       placeholderTextColor={colors.disabled}
@@ -1829,6 +1829,8 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       const pend = pendenteDaFolha(aberta);
       const secaoAberta = aberta;
       setAberta(null); setEdPag(null); setEdPerdas(null);
+      // 2ª rodada web 26/12: a linha "Adicionar outro custo" não fica aberta ao reabrir.
+      setMostrarNovaVariavel(false);
       if (pend) salvarRespostas(pend, secaoAberta === 'perdas' ? 'Perdas salvas' : 'Pagamento salvo');
     };
     return (
@@ -2557,7 +2559,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
               <TextInput
                 style={s.modalInput}
                 value={editModal?.valor || ''}
-                onChangeText={(v) => setEditModal(prev => prev ? { ...prev, valor: v } : null)}
+                onChangeText={(v) => setEditModal(prev => prev ? { ...prev, valor: prev.tipo === 'fixa' ? aceitarDigitacaoDinheiro(prev.valor, v) : aceitarDigitacaoPercentual(prev.valor, v) } : null)}
                 keyboardType="decimal-pad"
                 placeholder="0,00"
                 placeholderTextColor={colors.placeholder}

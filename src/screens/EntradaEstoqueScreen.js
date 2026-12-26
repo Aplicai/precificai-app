@@ -15,7 +15,7 @@ import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { getDatabase } from '../database/database';
 import { registrarEntrada } from '../services/estoque';
-import { formatCurrency, parseMoneyBR, parseQuantidadeBR } from '../utils/calculations';
+import { formatCurrency, parseMoneyBR, parseQuantidadeBR, aceitarDigitacaoDinheiro, aceitarDigitacaoQuantidade } from '../utils/calculations';
 import PickerSelect from '../components/PickerSelect';
 import EmptyState from '../components/EmptyState';
 import ModalFormWrapper from '../components/ModalFormWrapper';
@@ -219,7 +219,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
         <TextInput
           style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }, qtdInvalida && styles.inputError]}
           value={quantidade}
-          onChangeText={setQuantidade}
+          onChangeText={(t) => setQuantidade((ant) => aceitarDigitacaoQuantidade(ant, t))}
           keyboardType="decimal-pad"
           placeholder="0,00"
           placeholderTextColor={colors.placeholder}
@@ -232,7 +232,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
         <TextInput
           style={[styles.input, { minHeight: inputHeight, paddingVertical: isCompact ? 8 : 12 }, custoInvalido && styles.inputError]}
           value={valorPago}
-          onChangeText={setValorPago}
+          onChangeText={(t) => setValorPago((ant) => aceitarDigitacaoDinheiro(ant, t))}
           keyboardType="decimal-pad"
           placeholder="0,00"
           placeholderTextColor={colors.placeholder}

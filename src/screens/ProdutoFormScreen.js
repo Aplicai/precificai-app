@@ -37,7 +37,7 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido, formatMargem, aceitarDigitacaoDinheiro } from '../utils/calculations';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido, formatMargem, aceitarDigitacaoDinheiro, aceitarDigitacaoPercentual, aceitarDigitacaoInteiro } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
@@ -1861,7 +1861,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
               <InputField
                 label="% de lucro só deste produto"
                 value={form.margem_lucro_produto}
-                onChangeText={(v) => mudarCampo('margem_lucro_produto', v)}
+                onChangeText={(v) => mudarCampo('margem_lucro_produto', aceitarDigitacaoPercentual(formRef.current?.margem_lucro_produto, v))}
                 keyboardType="numeric"
                 placeholder={`${formatNumberBR(config.lucroDesejado * 100, 1)} (padrão)`}
                 rightLabel={
@@ -2556,7 +2556,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 simples e o campo de dias na mesma linha do rótulo. */}
             <View style={styles.validadeLinha}>
               <Text style={styles.validadeRotulo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Validade em dias</Text>
-              <InputField value={form.validade_dias} onChangeText={(v) => mudarCampo('validade_dias', v)} keyboardType="numeric" placeholder="Ex: 5" style={{ width: 96, marginBottom: 0 }} />
+              <InputField value={form.validade_dias} onChangeText={(v) => mudarCampo('validade_dias', aceitarDigitacaoInteiro(v))} keyboardType="numeric" placeholder="Ex: 5" style={{ width: 96, marginBottom: 0 }} />
             </View>
 
             <Text style={[styles.subSectionTitle, { marginTop: spacing.sm }]}>Como conservar</Text>
@@ -3105,7 +3105,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <TextInput
                   style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 12 }}
                   value={editPrecoValor}
-                  onChangeText={setEditPrecoValor}
+                  onChangeText={(t) => setEditPrecoValor((ant) => aceitarDigitacaoDinheiro(ant, t))}
                   keyboardType="decimal-pad"
                   placeholder={String(editPrecoModal?.pp?.custo_por_kg || 0)}
                   autoFocus
@@ -3142,7 +3142,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                 <TextInput
                   style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 16 }}
                   value={editPrecoValor}
-                  onChangeText={setEditPrecoValor}
+                  onChangeText={(t) => setEditPrecoValor((ant) => aceitarDigitacaoDinheiro(ant, t))}
                   keyboardType="decimal-pad"
                   placeholder={String(editPrecoModal?.ing?.preco_por_kg || 0)}
                   autoFocus

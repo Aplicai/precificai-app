@@ -130,6 +130,51 @@ export function aceitarDigitacaoDinheiro(anterior, novo) {
 }
 
 /**
+ * 2ª rodada web 26/12: mesma trava do dinheiro para campos de %. O lucro do
+ * Financeiro gravou 15,0999% porque o texto novo entrou no fim do valor.
+ * Só dígitos e UMA vírgula (ponto vira vírgula), no máximo 2 casas.
+ */
+export function aceitarDigitacaoPercentual(anterior, novo) {
+  const limpo = String(novo == null ? '' : novo).replace(/\./g, ',').replace(/[^0-9,]/g, '');
+  const partes = limpo.split(',');
+  // Apagar sempre funciona: um valor antigo com 4 casas não trava o campo.
+  const apagando = limpo.length < String(anterior == null ? '' : anterior).length;
+  if (partes.length > 2 || (!apagando && partes.length === 2 && partes[1].length > 2)) {
+    return anterior == null ? '' : String(anterior);
+  }
+  return limpo;
+}
+
+/**
+ * Quantidades (unidades vendidas, "Comprei", "Quantas no pacote"): dígitos,
+ * ponto de milhar e UMA vírgula. Letra ou segunda vírgula mantém o anterior.
+ */
+export function aceitarDigitacaoQuantidade(anterior, novo) {
+  const texto = String(novo == null ? '' : novo).replace(/\s+/g, '');
+  if (!/^[0-9.]*(,[0-9]*)?$/.test(texto)) return anterior == null ? '' : String(anterior);
+  return texto;
+}
+
+/** Só número inteiro (validade em dias): tira tudo que não é dígito. */
+export function aceitarDigitacaoInteiro(novo) {
+  return String(novo == null ? '' : novo).replace(/[^0-9]/g, '');
+}
+
+/**
+ * Simulador de impacto, "Outro valor": aceita "-" na frente, dígitos e uma
+ * vírgula, de -100% a 1000%. Fora disso mantém o anterior.
+ */
+export function aceitarAjustePercentual(anterior, novo) {
+  const ant = anterior == null ? '' : String(anterior);
+  const texto = String(novo == null ? '' : novo).replace(/\s+/g, '').replace(/\./g, ',');
+  if (!/^-?[0-9]*(,[0-9]{0,2})?$/.test(texto)) return ant;
+  if (texto === '' || texto === '-') return texto;
+  const n = parseDecimalBR(texto.endsWith(',') ? texto.slice(0, -1) : texto);
+  if (!Number.isFinite(n) || n < -100 || n > 1000) return ant;
+  return texto;
+}
+
+/**
  * Margem de lucro gravada → fração. 0 é uma escolha válida (vende sem lucro);
  * só vazio/inválido cai no padrão de 15%. Antes `|| 0.15` trocava 0 por 15%
  * no cadastro de produto, mas não no Financeiro nem no delivery.

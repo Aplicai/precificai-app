@@ -22,7 +22,7 @@ import PreciDica from '../components/preci/PreciDica';
 import { Alert } from 'react-native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius, compact } from '../utils/theme';
-import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, parseMoneyBR, formatPercentBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { simularPrecoNaPlataforma, fraseDoBalcao } from '../utils/deliveryPricing';
 import { comissaoPendente } from '../utils/deliveryPlataformasPadrao';
 import { buildContextoFinanceiro, custoDelivery, embalagemDeliveryDoProduto } from '../utils/deliveryAdapter';
@@ -344,9 +344,9 @@ export function SimulacaoProdutoContent({ produtoId: pidProp, plataformaId: plat
           <TextInput
             style={styles.priceInput}
             value={precoEscolhido}
-            onChangeText={setPrecoEscolhido}
+            onChangeText={(t) => setPrecoEscolhido((ant) => aceitarDigitacaoDinheiro(ant, t))}
             placeholder="0,00"
-            keyboardType="numeric"
+            keyboardType="decimal-pad"
             accessibilityLabel={`Preço no ${nomePlat}`}
             {...selecionarTudoAoFocarProps(Platform.OS)}
           />

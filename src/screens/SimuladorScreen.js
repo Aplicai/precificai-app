@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import { formatReaisCompacto } from '../utils/valorCompacto';
-import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum, formatMargem } from '../utils/calculations';
+import { formatCurrency, formatPercent, formatPercentBR, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, buildPricingConfig, safeNum, formatMargem, aceitarDigitacaoDinheiro, aceitarAjustePercentual, parseMoneyBROrZero } from '../utils/calculations';
 import { mixDeCusto, vendasPorProduto } from '../utils/mixDeCusto';
 import { calcLucroVendaConfig, calcFaturamentoParaLucro } from '../utils/breakeven';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
@@ -261,7 +261,8 @@ export default function SimuladorScreen({ navigation }) {
   // ── "Meta de Vendas" logic ──
   // Fórmula simplificada: Faturamento = (Fixos + Lucro) / (1 - CMV% - Var%)
   function calcularMeta(valor) {
-    const lucro = safeNum(valor);
+    // "3.000" e "1.000,50" são reais: parseMoneyBR lê o ponto como milhar.
+    const lucro = parseMoneyBROrZero(valor);
     if (lucro <= 0) {
       setMetaResultado(null);
       return;
@@ -287,10 +288,11 @@ export default function SimuladorScreen({ navigation }) {
     });
   }
 
+  // 2ª rodada web 26/12: antes tirava a vírgula ("1.000,50" virava 100050).
   function onChangeMeta(text) {
-    const numericOnly = text.replace(/[^0-9]/g, '');
-    setMetaLucro(numericOnly);
-    calcularMeta(numericOnly);
+    const valor = aceitarDigitacaoDinheiro(metaLucro, text);
+    setMetaLucro(valor);
+    calcularMeta(valor);
   }
 
   function onQuickValue(valor) {
@@ -332,7 +334,7 @@ export default function SimuladorScreen({ navigation }) {
             <TextInput
               style={styles.customInput}
               value={ajuste}
-              onChangeText={setAjuste}
+              onChangeText={(t) => setAjuste((ant) => aceitarAjustePercentual(ant, t))}
               keyboardType="numeric"
               placeholder="10"
             />
@@ -486,7 +488,7 @@ export default function SimuladorScreen({ navigation }) {
     // para registrar as vendas vai na fala da Precí (uma só por tela).
     const falaDaMeta = metaProdutos.length === 0
       ? { onde: 'nenhum' } // EmptyState com a Precí já fala por ela
-      : falaMeta({ resultado: metaResultado, lucro: safeNum(metaLucro), foraDaMedia: metaForaDaMedia, realizado: faturamentoRealizado });
+      : falaMeta({ resultado: metaResultado, lucro: parseMoneyBROrZero(metaLucro), foraDaMedia: metaForaDaMedia, realizado: faturamentoRealizado });
     return (
       <>
         {/* Tour v5 (prints 194/196): toda dica e aviso da aba é a Precí, uma
@@ -519,7 +521,7 @@ export default function SimuladorScreen({ navigation }) {
               style={styles.metaInput}
               value={metaLucro}
               onChangeText={onChangeMeta}
-              keyboardType="numeric"
+              keyboardType="decimal-pad"
               placeholder="0"
               placeholderTextColor={colors.placeholder}
             />
@@ -587,7 +589,7 @@ export default function SimuladorScreen({ navigation }) {
 
               <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 4, marginTop: 2, flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.success }}>= Lucro limpo</Text>
-                <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.success }}>{formatCurrency(safeNum(metaLucro))}/mês</Text>
+                <Text style={{ fontSize: 12, fontFamily: fontFamily.bold, color: colors.success }}>{formatCurrency(parseMoneyBROrZero(metaLucro))}/mês</Text>
               </View>
             </View>
           </View>

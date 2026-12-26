@@ -12,7 +12,7 @@ import { View, Text, Modal, ScrollView, StyleSheet, TouchableOpacity, TextInput,
 import Icon from '../components/Icon';
 import TecladoNoModal, { TOQUES_COM_TECLADO, RodapeSeguro } from '../components/TecladoNoModal';
 import { colors, fontFamily, compact } from '../utils/theme';
-import { normalizeSearch, formatNumberBR } from '../utils/calculations';
+import { normalizeSearch, formatNumberBR, aceitarDigitacaoQuantidade } from '../utils/calculations';
 import { casarVendas, quantidadesParaPreencher, quantidadeBR } from '../utils/vendasImportar';
 import PreciDica from '../components/preci/PreciDica';
 import { falaImportarRevisao, FALA_IMPORTAR_ESCOLHER, FALA_IMPORTAR_LENDO } from '../utils/rankingPreci';
@@ -169,7 +169,8 @@ export default function RankingImportarVendas({ visible, onClose, itens, onPreen
             <TextInput
               style={[styles.qtdInput, Platform.OS === 'web' && { outlineStyle: 'none' }]}
               value={l.qtdTexto != null ? l.qtdTexto : fmtQtd(l.quantidade)}
-              onChangeText={(t) => {
+              onChangeText={(bruto) => {
+                const t = aceitarDigitacaoQuantidade(l.qtdTexto != null ? l.qtdTexto : fmtQtd(l.quantidade), bruto);
                 const q = quantidadeBR(t);
                 atualizarLinha(l.id, { qtdTexto: t, quantidade: q === null ? 0 : q });
               }}

@@ -14,7 +14,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import Loader from '../components/Loader';
 import PreciDica from '../components/preci/PreciDica';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR } from '../utils/calculations';
+import { formatCurrency, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseMoneyBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 // Conta única do "mesmo lucro do balcão" (mesma da Visão geral e de Preços do Delivery).
 import { dicaPrecoNaPlataforma } from '../utils/deliveryPricing';
 import { lerTaxaDigitada, textoDaTaxa } from '../utils/deliveryTaxasPlataforma';
@@ -192,7 +192,9 @@ function PrecosNaPlataforma({ plat, produtosComCusto, contexto, bloqueado, onErr
     Array.from(pendentes.current).forEach((id) => { gravar(id); });
   }, [platId]);
 
-  function mudar(produtoId, texto) {
+  function mudar(produtoId, digitado) {
+    // 2ª rodada web 26/12: uma vírgula e 2 casas, senão mantém o anterior.
+    const texto = aceitarDigitacaoDinheiro(valoresRef.current[produtoId] || '', digitado);
     valoresRef.current = { ...valoresRef.current, [produtoId]: texto };
     setValores(valoresRef.current);
     pendentes.current.add(produtoId);

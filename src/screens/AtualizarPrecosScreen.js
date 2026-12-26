@@ -6,7 +6,7 @@ import { comPrazo, PRAZO_CARGA_MS } from '../utils/cargaSegura';
 import { getDatabase } from '../database/database';
 import Icon from '../components/Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout } from '../utils/theme';
-import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR } from '../utils/calculations';
+import { formatCurrency, normalizeSearch, calcPrecoBase, safeNum, parseMoneyBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { firstOrThrow, rowsOrThrow } from '../database/dbResult';
 import { formatInsumoNome } from '../utils/insumoDisplay';
 import { formatDecimalBR } from '../utils/insumoFormHelpers';
@@ -695,10 +695,10 @@ export default function AtualizarPrecosScreen({ navigation }) {
                 style={styles.modalInput}
                 value={editModal?.value || ''}
                 onChangeText={(text) => {
-                  const clean = text.replace(/[^0-9.,]/g, '');
                   // Limpa erro ao usuário corrigir entrada.
                   if (editError) setEditError(null);
-                  setEditModal(prev => prev ? { ...prev, value: clean } : null);
+                  // 2ª rodada web 26/12: uma vírgula e 2 casas, senão mantém o anterior.
+                  setEditModal(prev => prev ? { ...prev, value: aceitarDigitacaoDinheiro(prev.value, text) } : null);
                 }}
                 keyboardType="decimal-pad"
                 {...selecionarTudoAoFocarProps(Platform.OS)}

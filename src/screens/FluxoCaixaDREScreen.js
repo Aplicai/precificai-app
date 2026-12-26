@@ -27,7 +27,7 @@ import Icon from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { getDatabase } from '../database/database';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
-import { formatCurrency, parseMoneyBROrZero, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { formatCurrency, parseMoneyBROrZero, formatNumberBR, formatPercentBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import InputField from '../components/InputField';
 import PickerSelect from '../components/PickerSelect';
 import EmptyState from '../components/EmptyState';
@@ -518,8 +518,9 @@ export default function FluxoCaixaDREScreen() {
   }
 
   function setDreField(field, raw) {
-    const s = sanitizeCurrencyInput(raw);
-    setDre(prev => ({ ...prev, [field]: s }));
+    // 2ª rodada web 26/12: segunda vírgula ou 3ª casa mantém o valor anterior
+    // (antes cortava e "4000" + ",555" virava 4000,55 sem aviso).
+    setDre(prev => ({ ...prev, [field]: aceitarDigitacaoDinheiro(prev[field], raw) }));
     // Se o user editou despesas fixas manualmente, desliga o toggle automático.
     if (field === 'despesasFixas' && useFixasFromFinanceiro) {
       setUseFixasFromFinanceiro(false);
@@ -757,7 +758,7 @@ export default function FluxoCaixaDREScreen() {
                 label="Valor (R$)"
                 value={formValor}
                 onChangeText={(v) => {
-                  const sanitized = sanitizeCurrencyInput(v);
+                  const sanitized = aceitarDigitacaoDinheiro(formValor, v);
                   setFormValor(sanitized);
                   if (formErrors.valor && parseMoneyBROrZero(sanitized) > 0) {
                     setFormErrors(prev => ({ ...prev, valor: undefined }));
