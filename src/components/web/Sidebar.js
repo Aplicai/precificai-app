@@ -12,7 +12,7 @@ import useListDensity from '../../hooks/useListDensity';
 import usePlan from '../../hooks/usePlan';
 import { mostrarSeloPro } from '../../utils/planoAssinatura';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../../config/plans';
-import { RAIZ_DAS_ABAS, abasComPilhaLimpa } from '../../utils/navegacaoPersistida';
+import { RAIZ_DAS_ABAS, abasComPilhaLimpa, telaAtualDaAba } from '../../utils/navegacaoPersistida';
 
 // Ordem segue o fluxo de composição (audit P1-08):
 // Insumos → Preparos (combina insumos) → Embalagens (wrapper) → Produtos (final).
@@ -310,11 +310,27 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
     // a pilha nasce com a raiz por baixo (ex.: ProdutosList → CombosScreen),
     // e não só com a tela pedida (sem voltar). Fora o Mais: no computador a
     // raiz dele (MaisMain) se troca pelo Financeiro ao ganhar foco.
-    navigation.navigate(item.tab, {
+    const irPara = () => navigation.navigate(item.tab, {
       screen: item.screen,
       params,
       ...(item.tab !== 'Mais' && item.screen !== RAIZ_DAS_ABAS[item.tab] ? { initial: false } : {}),
     });
+    irPara();
+    // Passada final 26/12: depois de recarregar a página, a aba de destino
+    // ainda não está montada; ao montar, o Mais nascia com a raiz (MaisMain),
+    // que no computador se troca pelo Financeiro — e o 1º clique em
+    // Configurações caía no Financeiro. Confere logo depois e, se não chegou
+    // na tela pedida, refaz (agora com a aba montada, o reset vale).
+    setTimeout(() => {
+      try {
+        const raiz = navigation.getState?.();
+        const abasAgora = raiz?.routes?.find?.((r) => r.name === 'MainTabs')?.state || raiz;
+        if (telaAtualDaAba(abasAgora, item.tab) === item.screen) return;
+        const limpo2 = abasAgora?.key ? abasComPilhaLimpa(abasAgora, item.tab, item.screen, params) : null;
+        if (limpo2) navigation.dispatch({ ...CommonActions.reset(limpo2), target: abasAgora.key });
+        irPara();
+      } catch (e) { console.error('[Sidebar.navegacao2]', e); }
+    }, 250);
   };
 
   const sidebarWidth = collapsed ? webLayout.sidebarCollapsed : webLayout.sidebarExpanded;

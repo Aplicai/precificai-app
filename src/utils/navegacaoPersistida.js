@@ -213,3 +213,15 @@ export function abasComPilhaLimpa(abas, aba, tela, params) {
     : r));
   return { ...abas, index: indice, routes };
 }
+
+/**
+ * Nome da tela no topo da pilha da aba `aba` (estado do navegador das abas).
+ * null quando a aba não existe ou ainda não tem pilha.
+ */
+export function telaAtualDaAba(abas, aba) {
+  const r = abas?.routes?.find?.((x) => x && x.name === aba);
+  const pilha = r?.state;
+  if (!pilha || !Array.isArray(pilha.routes) || pilha.routes.length === 0) return null;
+  const i = typeof pilha.index === 'number' ? pilha.index : pilha.routes.length - 1;
+  return pilha.routes[i]?.name || null;
+}

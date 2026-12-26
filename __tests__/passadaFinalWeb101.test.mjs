@@ -142,3 +142,18 @@ test('LEVE 7: títulos e rótulos curtos cabem; Perdas com %; passo 2 do deliver
     assert.doesNotMatch(p, /[.?!]\s+\S/);
   }
 });
+
+test('telaAtualDaAba lê o topo da pilha da aba (refaz o clique do menu se a aba não estava montada)', async () => {
+  const { telaAtualDaAba } = await import('../src/utils/navegacaoPersistida.js');
+  const abas = { routes: [
+    { name: 'Produtos', state: { index: 1, routes: [{ name: 'ProdutosList' }, { name: 'ProdutoForm' }] } },
+    { name: 'Mais', state: { index: 1, routes: [{ name: 'MaisMain' }, { name: 'FinanceiroMain' }] } },
+    { name: 'Insumos' },
+  ] };
+  assert.equal(telaAtualDaAba(abas, 'Mais'), 'FinanceiroMain');
+  assert.equal(telaAtualDaAba(abas, 'Produtos'), 'ProdutoForm');
+  assert.equal(telaAtualDaAba(abas, 'Insumos'), null);
+  assert.equal(telaAtualDaAba(null, 'Mais'), null);
+  const sidebar = (await import('node:fs')).readFileSync(new URL('../src/components/web/Sidebar.js', import.meta.url), 'utf8');
+  assert.match(sidebar, /telaAtualDaAba\(abasAgora, item\.tab\) === item\.screen/);
+});
