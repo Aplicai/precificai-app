@@ -350,8 +350,12 @@ export const entityCreateModalStyles = StyleSheet.create({
     paddingRight: 4,
     marginBottom: 6,
   },
+  // Verificação final web: em 360 px o stepper + unidade + lixeira tomavam a
+  // linha toda e o nome do item ficava com largura 0. Com wrap, quando o nome
+  // não cabe em 120 px os controles descem para a linha de baixo.
   itemRowHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
   },

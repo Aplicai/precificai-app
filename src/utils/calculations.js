@@ -165,7 +165,10 @@ export function aceitarDigitacaoInteiro(novo) {
  * vírgula, de -100% a 1000%. Fora disso mantém o anterior.
  */
 export function aceitarAjustePercentual(anterior, novo) {
-  const ant = anterior == null ? '' : String(anterior);
+  let ant = anterior == null ? '' : String(anterior);
+  // Valor anterior inválido (ex.: lixo salvo por uma versão antiga) não pode
+  // travar o campo: nesse caso o "anterior" vira vazio e qualquer edição válida passa.
+  if (ant !== '' && aceitarAjustePercentual('', ant) !== ant) ant = '';
   const texto = String(novo == null ? '' : novo).replace(/\s+/g, '').replace(/\./g, ',');
   if (!/^-?[0-9]*(,[0-9]{0,2})?$/.test(texto)) return ant;
   if (texto === '' || texto === '-') return texto;

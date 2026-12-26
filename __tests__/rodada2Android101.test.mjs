@@ -170,3 +170,14 @@ test('Financeiro: erro de rede ao salvar o faturamento fala da internet', () => 
   assert.match(t, /'Sem internet agora\. O valor não foi salvo, tente de novo\.'/);
   assert.equal((t.match(/showError\(erroAoSalvarFaturamento\(e\)\)/g) || []).length, 2);
 });
+
+test('verificação final web: modal pergunta antes de tirar o preço salvo; ajuste % com lixo antigo destrava', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { aceitarAjustePercentual } = await import('../src/utils/calculations.js');
+  const src = readFileSync(new URL('../src/components/EntityCreateModal.js', import.meta.url), 'utf8');
+  assert.match(src, /precoResolvido\.origem === 'zerado' && Number\(precoGravadoModal\) > 0 && !confirmouSemPrecoRef\.current/);
+  assert.match(src, /Ficar sem preço de venda\?/);
+  assert.equal(aceitarAjustePercentual('-99999999,5,5abc', '-99999999,5,5ab'), '');
+  assert.equal(aceitarAjustePercentual('-99999999,5,5abc', '1'), '1');
+  assert.equal(aceitarAjustePercentual('10', '10a'), '10');
+});

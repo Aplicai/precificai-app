@@ -432,6 +432,10 @@ export default function EntityCreateModal({
     return () => { a.remove(); b.remove(); };
   }, [visible]);
   useEffect(() => { confirmouSemItensRef.current = false; }, [visible, itens.length]);
+  // Verificação final web: apagar o preço (ou digitar 0) de um produto que já
+  // tinha preço gravava "sem preço" sem perguntar. Agora o 1º Salvar pergunta.
+  const confirmouSemPrecoRef = useRef(false);
+  useEffect(() => { confirmouSemPrecoRef.current = false; }, [visible, precoVenda]);
   // Tour 8 (G09): o aviso "está sem ingredientes" ficava na tela depois de
   // adicionar o ingrediente. Com itens, o aviso de lista vazia some.
   useEffect(() => {
@@ -1426,7 +1430,7 @@ export default function EntityCreateModal({
                   caso comum e repetia em toda linha). */}
               <View style={styles.itemRowHeader}>
                 <TouchableOpacity
-                  style={{ flex: 1, minWidth: 0 }}
+                  style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 0 }}
                   onPress={() => {
                     if (!navigation) return;
                     try {
@@ -2077,6 +2081,11 @@ export default function EntityCreateModal({
       return;
     }
     const precoResolvido = isProduto ? resolverPrecoAoSalvar(precoVendaNum, precoSugerido, { texto: precoVenda, editando: !!editId }) : null;
+    if (precoResolvido && precoResolvido.origem === 'zerado' && Number(precoGravadoModal) > 0 && !confirmouSemPrecoRef.current) {
+      confirmouSemPrecoRef.current = true;
+      setErro(`Ficar sem preço de venda? O preço salvo era ${formatCurrency(Number(precoGravadoModal))}. Toque em Salvar de novo para ficar sem preço, ou digite o preço.`);
+      return;
+    }
     const precoParaSalvar = precoResolvido ? precoResolvido.preco : precoVendaNum;
     // Tour v8 (d-light-44, Android 52): edição sem mudança nenhuma não regrava
     // a ficha nem recalcula os combos — "✓ Salvo" na hora e fecha.
@@ -2923,7 +2932,9 @@ export default function EntityCreateModal({
                   )}
                   {!(precoVendaNum > 0) && (
                     <Text style={{ fontSize: fonts.tiny, color: colors.textSecondary, marginTop: 2 }}>
-                      {precoSugerido > 0
+                      {editId && Number(precoGravadoModal) > 0
+                        ? 'Sem preço, o produto vai para a lista "Sem preço".'
+                        : precoSugerido > 0
                         ? 'Deixou em branco? Salvamos com o preço sugerido.'
                         : 'Pode salvar sem preço e completar depois.'}
                     </Text>
