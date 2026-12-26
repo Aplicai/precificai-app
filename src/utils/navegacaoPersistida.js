@@ -192,3 +192,24 @@ export function pilhaDoMaisParaCelular(pilha) {
   const novoIndice = routes.indexOf(atual);
   return { index: novoIndice >= 0 ? novoIndice : routes.length - 1, routes };
 }
+
+/**
+ * Passada final web 1.0.1 (prints 094/099): o 1º clique no menu lateral
+ * reaproveitava a pilha velha da aba (Financeiro abria a Privacidade, Produtos
+ * abria o Simulador). Devolve o estado do navegador das ABAS com a aba pedida
+ * focada e a pilha dela limpa até a tela: só a tela no Mais (no computador a
+ * raiz dele vira o Financeiro) e a raiz por baixo nas outras abas. Puro; null
+ * se o estado não tem a aba (aí quem chama só navega).
+ */
+export function abasComPilhaLimpa(abas, aba, tela, params) {
+  if (!abas || !Array.isArray(abas.routes) || !tela) return null;
+  const indice = abas.routes.findIndex((r) => r && r.name === aba);
+  if (indice < 0) return null;
+  const raiz = RAIZ_DAS_ABAS[aba];
+  const destino = params ? { name: tela, params } : { name: tela };
+  const pilha = aba === 'Mais' || !raiz || tela === raiz ? [destino] : [{ name: raiz }, destino];
+  const routes = abas.routes.map((r, i) => (i === indice
+    ? { ...r, state: { index: pilha.length - 1, routes: pilha } }
+    : r));
+  return { ...abas, index: indice, routes };
+}

@@ -12,7 +12,7 @@ import useListDensity from '../../hooks/useListDensity';
 import usePlan from '../../hooks/usePlan';
 import { mostrarSeloPro } from '../../utils/planoAssinatura';
 import { FEATURE_MIN_PLAN, PLAN_LABELS } from '../../config/plans';
-import { RAIZ_DAS_ABAS } from '../../utils/navegacaoPersistida';
+import { RAIZ_DAS_ABAS, abasComPilhaLimpa } from '../../utils/navegacaoPersistida';
 
 // Ordem segue o fluxo de composição (audit P1-08):
 // Insumos → Preparos (combina insumos) → Embalagens (wrapper) → Produtos (final).
@@ -294,34 +294,27 @@ export default function Sidebar({ navigation, collapsed, onToggleCollapse, initi
     .filter((sec) => sec.items.length > 0);
 
   const handlePress = (item) => {
-    if (item.screen) {
-      // Navigate to Ferramentas tab with target screen
-      // Tour v8 (m-light-77): `initial: false` — com a aba ainda não montada,
-      // a pilha nasce com a raiz por baixo (ex.: ProdutosList → CombosScreen),
-      // e não só com a tela pedida (sem voltar). Fora o Mais: no computador a
-      // raiz dele (MaisMain) se troca pelo Financeiro ao ganhar foco.
-      navigation.navigate(item.tab, {
-        screen: item.screen,
-        params: { _t: Date.now() },
-        ...(item.tab !== 'Mais' && item.screen !== RAIZ_DAS_ABAS[item.tab] ? { initial: false } : {}),
-      });
-    } else {
-      // Navigate to tab root
+    const params = { _t: Date.now() };
+    // Passada final web 1.0.1 (prints 094/099): a pilha velha da aba
+    // (ex.: Mais com Configurações → Privacidade) era reaproveitada e o 1º
+    // clique abria a tela errada. Antes de navegar, o navegador das ABAS
+    // (`rawTabState`, não a pilha raiz) recebe a aba já limpa até a tela.
+    const abas = rawTabState;
+    const limpo = abas?.key ? abasComPilhaLimpa(abas, item.tab, item.screen, params) : null;
+    if (limpo) {
       try {
-        navigation.dispatch(
-          CommonActions.reset({
-            index: navState?.index || 0,
-            routes: (navState?.routes || []).map(route => {
-              if (route.name === item.tab) {
-                return { ...route, state: undefined };
-              }
-              return route;
-            }),
-          })
-        );
-      } catch(e) { console.error('[Sidebar.navegacao]', e); }
-      navigation.navigate(item.tab);
+        navigation.dispatch({ ...CommonActions.reset(limpo), target: abas.key });
+      } catch (e) { console.error('[Sidebar.navegacao]', e); }
     }
+    // Tour v8 (m-light-77): `initial: false` — com a aba ainda não montada,
+    // a pilha nasce com a raiz por baixo (ex.: ProdutosList → CombosScreen),
+    // e não só com a tela pedida (sem voltar). Fora o Mais: no computador a
+    // raiz dele (MaisMain) se troca pelo Financeiro ao ganhar foco.
+    navigation.navigate(item.tab, {
+      screen: item.screen,
+      params,
+      ...(item.tab !== 'Mais' && item.screen !== RAIZ_DAS_ABAS[item.tab] ? { initial: false } : {}),
+    });
   };
 
   const sidebarWidth = collapsed ? webLayout.sidebarCollapsed : webLayout.sidebarExpanded;
