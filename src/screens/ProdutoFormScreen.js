@@ -42,7 +42,7 @@ import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeve
 import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
 import { calcularPrecoBalcao, precoBalcaoNoCentavo } from '../utils/precificacao';
-import { margemDoProduto, classificarMargem } from '../utils/margemMeta';
+import { margemDoProduto, classificarMargem, margemProdutoParaGravar, margemAcimaDoLimite } from '../utils/margemMeta';
 
 import ComoCalculadoModal from '../components/ComoCalculadoModal';
 // Design embalagem-delivery-no-produto (2026-09-09)
@@ -445,6 +445,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
   // certo, ou do salvo sem preço certo) não é gravado pelo autosave até a
   // pessoa confirmar. Ver utils/precoFichaPlausivel.
   const precoGravadoRef = useRef(null);
+  // Margem própria salva (fração ou null): acima de 100% grava esta.
+  const margemGravadaRef = useRef(null);
   const precoSugeridoRef = useRef(0);
   const precoConfirmadoRef = useRef(null);
   const [precoConfirmado, setPrecoConfirmado] = useState(null);
@@ -859,6 +861,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
         return;
       }
       precoGravadoRef.current = p.preco_venda != null && p.preco_venda !== '' && Number.isFinite(Number(p.preco_venda)) ? Number(p.preco_venda) : null;
+      margemGravadaRef.current = Number(p.margem_lucro_produto) > 0 ? Number(p.margem_lucro_produto) : null;
       precoConfirmadoRef.current = null;
       setPrecoConfirmado(null);
       setForm({
@@ -1297,8 +1300,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
   function paramsDoAutosave() {
     const f = formRef.current;
     // F2-J2-02: Number.isFinite guards para evitar NaN persistido no DB
-    const margemRaw = parseDecimalBR(f.margem_lucro_produto);
-    const margemSalvar = f.margem_lucro_produto.trim() !== '' && Number.isFinite(margemRaw) ? margemRaw / 100 : null;
+    // Rodada 2 Android: acima de 100% grava a margem que já estava salva.
+    const margemSalvar = margemProdutoParaGravar(f.margem_lucro_produto, margemGravadaRef.current);
     // Preço fora do normal sem confirmar: grava o preço salvo (GRAVE 2).
     const pv = avaliarPrecoAtual().precoParaGravar;
     const { lista: embsDeliveryToSave, primeiroId: embDeliveryIdToSave, primeiraQtd: embDeliveryQtdToSave } = embalagensDeliveryParaSalvar();
@@ -1374,6 +1377,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       );
       if (chave != null) baseAutosaveRef.current = chave;
       precoGravadoRef.current = params[6];
+      margemGravadaRef.current = params[7];
       // Tour 20 (rodada 21): o preço/nome gravados também avisam a Home e as
       // listas (antes só a composição avisava; saída rápida com preço novo
       // deixava a Home no valor antigo).
@@ -1474,8 +1478,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     try {
       const db = await getDatabase();
       // F2-J2-02: Number.isFinite guards + fallback `?? 0` para campos numéricos
-      const margemRaw = parseNum(form.margem_lucro_produto);
-      const margemSalvar = form.margem_lucro_produto.trim() !== '' && Number.isFinite(margemRaw) ? margemRaw / 100 : null;
+      const margemSalvar = margemProdutoParaGravar(form.margem_lucro_produto, margemGravadaRef.current);
       const pvRaw = parseMoneyBR(form.preco_venda);
       const precoResolvido = resolverPrecoAoSalvar(Number.isFinite(pvRaw) ? pvRaw : 0, precoSugerido, { texto: form.preco_venda, editando: !!editId });
       const pv = precoResolvido.preco;
@@ -1876,7 +1879,13 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     ]}
                   />
                 }
+                error={margemAcimaDoLimite(form.margem_lucro_produto)}
               />
+              {margemAcimaDoLimite(form.margem_lucro_produto) && (
+                <Text style={styles.precoHint} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                  O lucro vai até 100%. Acima disso não salvamos, fica o que já estava.
+                </Text>
+              )}
               {/* Sugestão de preço (M1-23, local, sem IA). Desativado sem custo. */}
               <TouchableOpacity
                 style={[styles.aiSuggestBtn, custoUnitario <= 0 && { opacity: 0.5 }]}

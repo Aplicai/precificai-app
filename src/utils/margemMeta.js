@@ -79,3 +79,24 @@ export function textoStatusMargemBaixa(produtos) {
   if (baixo > 0) return `${baixo} ${plural(baixo)} com lucro baixo`;
   return '';
 }
+
+/**
+ * Rodada 2 Android: "% de lucro só deste produto" aceitava 150 e 99999999 e o
+ * autosave gravava. Acima de 100% o lucro não cabe no preço: mostra um aviso
+ * e grava a margem que já estava salva. Vazio = usar a do Financeiro (null).
+ * `percentual` vem em pontos (15 = 15%); devolve a fração (0.15).
+ */
+export const MARGEM_PRODUTO_MAX = 100;
+const numBR = (v) => (typeof v === 'number' ? num(v) : num(String(v ?? '').trim().replace(/\./g, '').replace(',', '.')));
+export function margemAcimaDoLimite(percentual) {
+  const n = numBR(percentual);
+  return Number.isFinite(n) && n > MARGEM_PRODUTO_MAX;
+}
+export function margemProdutoParaGravar(texto, gravada = null) {
+  const t = String(texto ?? '').trim();
+  if (t === '') return null;
+  const n = numBR(t);
+  if (!Number.isFinite(n) || n < 0) return gravada ?? null;
+  if (n > MARGEM_PRODUTO_MAX) return gravada ?? null;
+  return n / 100;
+}
