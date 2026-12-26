@@ -99,3 +99,17 @@ test('MÉDIO 4: chips da meta e de conservação cabem no celular web (sem depen
   assert.match(ficha, /conservChips: \{[^}]*flexWrap: 'wrap'/);
   assert.match(ficha, /conservChip: \{\s*flexGrow: 1, flexShrink: 0, flexBasis: 'auto'/);
 });
+
+test('MÉDIO 5: lista de compras soma sem arredondar e some quando tudo volta a 0', () => {
+  const src = ler('src/screens/ListaComprasScreen.js');
+  assert.match(src, /const custoTotal = centavos\(items\.reduce\(\(a, i\) => a \+ safeNum\(i\.custoEstimado\), 0\)\);/);
+  assert.doesNotMatch(src, /Math\.round\(safeNum\(i\.custoEstimado\) \* 100\)/);
+  assert.match(src, /useEffect\(\(\) => \{\s*if \(!temProdutosSelecionados\) setLista\(null\);\s*\}, \[temProdutosSelecionados\]\);/);
+  // Exportar só aparece com lista.
+  assert.match(src, /\{lista \? \(\s*<TouchableOpacity\s+style=\{\[styles\.exportBtn/);
+  // Somar sem arredondar: 3 × 0,226 = 0,678 → 0,68 (linhas arredondadas: 3 × 0,23 = 0,69).
+  const linhas = [0.226, 0.226, 0.226];
+  const arred = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+  assert.equal(arred(linhas.reduce((a, v) => a + v, 0)), 0.68);
+  assert.equal(arred(linhas.reduce((a, v) => a + arred(v), 0)), 0.69);
+});

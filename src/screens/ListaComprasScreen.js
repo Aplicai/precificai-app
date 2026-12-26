@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
@@ -366,9 +366,10 @@ export default function ListaComprasScreen({ navigation }) {
       });
       Object.keys(grouped).forEach(cat => grouped[cat].sort((a, b) => (a.nome || '').localeCompare(b.nome || '')));
 
-      // Tour 11 (H20b): total = soma das linhas como aparecem (em centavos).
-      // Antes somava os valores sem arredondar: linhas 1,25 e total 1,24.
-      const custoTotal = centavos(items.reduce((a, i) => a + Math.round(safeNum(i.custoEstimado) * 100), 0) / 100);
+      // Passada final web 1.0.1 (print 047): somar as linhas já arredondadas
+      // dava R$ 0,69 para 1 brigadeiro que a ficha diz custar R$ 0,68. Soma os
+      // valores sem arredondar e arredonda só o total (o mesmo da ficha).
+      const custoTotal = centavos(items.reduce((a, i) => a + safeNum(i.custoEstimado), 0));
       const categorias = Object.keys(grouped).sort((a, b) => {
         // Embalagens por último; "Sem categoria" logo antes delas.
         if (a === 'Embalagens') return 1;
@@ -501,6 +502,11 @@ export default function ListaComprasScreen({ navigation }) {
   }
 
   const temProdutosSelecionados = Object.values(quantidades).some(v => parseInt(v) > 0);
+  // Passada final web 1.0.1 (print 048): voltou tudo para 0 → a lista gerada
+  // sai da tela (e o "Exportar PDF" com ela); não sobra lista velha.
+  useEffect(() => {
+    if (!temProdutosSelecionados) setLista(null);
+  }, [temProdutosSelecionados]);
 
   const faixaPreciVisivel = faixaVisivel({
     carregando: loading, erro: !!loadError || !!gerarError, buscando: !!String(busca || '').trim(), vazio: produtos.length === 0,
