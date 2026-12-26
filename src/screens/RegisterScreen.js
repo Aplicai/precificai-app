@@ -355,7 +355,7 @@ export default function RegisterScreen({ navigation }) {
               style={[styles.passwordInput, { paddingVertical: isCompact ? 8 : 12 }]}
               value={password}
               onChangeText={onChangePassword}
-              placeholder={`${MIN_PASSWORD_LENGTH} ou mais, com letra e número`}
+              placeholder="Crie uma senha"
               secureTextEntry={!showPassword}
               autoComplete="new-password"
               textContentType="newPassword"
@@ -376,6 +376,14 @@ export default function RegisterScreen({ navigation }) {
 
           {/* Checklist em tempo real — exatamente as regras que `validatePassword`
               exige, vindas da mesma fonte (passwordCriteria). */}
+          {/* Passada final web 1.0.1 (print 082): a dica ficava no placeholder e
+              cortava no celular ("8 ou mais, com letra e núm..."). Agora fica
+              embaixo do campo, onde pode quebrar a linha. */}
+          {!password ? (
+            <Text style={[styles.criteriaText, styles.criteriaWrap, { color: colors.textSecondary }]}>
+              {`Use ${MIN_PASSWORD_LENGTH} ou mais caracteres, com letra e número`}
+            </Text>
+          ) : null}
           {password ? (
             <View style={styles.criteriaWrap}>
               {passwordCriteria(password).map((c, i) => (

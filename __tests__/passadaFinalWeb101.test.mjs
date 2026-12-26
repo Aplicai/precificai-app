@@ -113,3 +113,14 @@ test('MÉDIO 5: lista de compras soma sem arredondar e some quando tudo volta a 
   assert.equal(arred(linhas.reduce((a, v) => a + v, 0)), 0.68);
   assert.equal(arred(linhas.reduce((a, v) => a + arred(v), 0)), 0.69);
 });
+
+test('MÉDIO 6: textos úteis quebram a linha no celular em vez de cortar', () => {
+  const ap = ler('src/screens/AtualizarPrecosScreen.js');
+  assert.match(ap, /<Text style=\{styles\.rowSub\} numberOfLines=\{2\}>\{getPriceLabel\(item\)\}<\/Text>/);
+  const reg = ler('src/screens/RegisterScreen.js');
+  assert.doesNotMatch(reg, /placeholder=\{`\$\{MIN_PASSWORD_LENGTH\} ou mais, com letra e número`\}/);
+  assert.match(reg, /\{!password \? \(\s*<Text[^>]*>\s*\{`Use \$\{MIN_PASSWORD_LENGTH\} ou mais caracteres, com letra e número`\}/);
+  const vazio = ler('src/components/EmptyState.js');
+  assert.match(vazio, /<Text style=\{styles\.ctaText\} numberOfLines=\{2\}>\{ctaLabel\}<\/Text>/);
+  assert.match(vazio, /ctaText: \{[^}]*textAlign: 'center'/);
+});

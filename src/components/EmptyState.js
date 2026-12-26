@@ -66,7 +66,10 @@ export default function EmptyState({ icon = 'inbox', title, description, ctaLabe
       {ctaLabel && onPress && (
         <TouchableOpacity style={styles.cta} activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={ctaLabel}>
           {ctaIcon ? <Icon name={ctaIcon} size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} /> : null}
-          <Text style={styles.ctaText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{ctaLabel}</Text>
+          {/* Passada final web 1.0.1 (print 015): no navegador o
+              adjustsFontSizeToFit não encolhe e o texto cortava ("Cadastre sua
+              primeira recei..."). Quebra em até 2 linhas, centralizado. */}
+          <Text style={styles.ctaText} numberOfLines={2}>{ctaLabel}</Text>
         </TouchableOpacity>
       )}
       {children ? <View style={styles.extras}>{children}</View> : null}
@@ -126,6 +129,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     flexShrink: 1,
+    textAlign: 'center',
     color: '#fff',
     fontFamily: fontFamily.semiBold,
     fontWeight: '600',

@@ -363,7 +363,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
       ? `prejuízo de ${formatCurrency(Math.abs(r.lucro))} por venda`
       : `lucro ${Math.round(r.margem * 100)}% · ${formatCurrency(r.lucro)} por venda`;
     return (
-      <Text style={[styles.rowSub, { color: cor, fontFamily: fontFamily.semiBold }]} numberOfLines={1}>{texto}</Text>
+      <Text style={[styles.rowSub, { color: cor, fontFamily: fontFamily.semiBold }]} numberOfLines={2}>{texto}</Text>
     );
   }
 
@@ -390,7 +390,7 @@ export default function AtualizarPrecosScreen({ navigation }) {
               {item.displayName || item.nome}
             </Text>
             {(item.aba === 'insumos' || item.aba === 'embalagens') ? (
-              <Text style={styles.rowSub} numberOfLines={1}>{getPriceLabel(item)}</Text>
+              <Text style={styles.rowSub} numberOfLines={2}>{getPriceLabel(item)}</Text>
             ) : renderLucroProduto(item)}
           </View>
           <View style={styles.rowRight}>
