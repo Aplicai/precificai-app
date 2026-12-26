@@ -181,3 +181,11 @@ test('verificação final web: modal pergunta antes de tirar o preço salvo; aju
   assert.equal(aceitarAjustePercentual('-99999999,5,5abc', '1'), '1');
   assert.equal(aceitarAjustePercentual('10', '10a'), '10');
 });
+
+test('verificação final Android: preço do combo só grava por pedido explícito; fechar com preço novo pergunta', () => {
+  const src = readFileSync(new URL('../src/screens/DeliveryCombosScreen.js', import.meta.url), 'utf8');
+  assert.match(src, /const explicito = origem === 'explicito';/);
+  assert.match(src, /autoSaveImmediate\(undefined, 'explicito'\)/);
+  assert.match(src, /'Salvar o preço novo\?'/);
+  assert.match(src, /\}, \[novoCombo\.nome, loaded\]\);/);
+});

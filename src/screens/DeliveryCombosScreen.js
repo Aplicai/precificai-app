@@ -262,7 +262,7 @@ export default function DeliveryCombosScreen() {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [novoCombo.nome, novoCombo.preco_venda, loaded]);
+  }, [novoCombo.nome, loaded]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -638,11 +638,18 @@ export default function DeliveryCombosScreen() {
     // Só leitura: autosave/flush não gravam (o banco recusaria).
     if (estaSomenteLeitura()) return Promise.resolve();
     // Preço vazio ou fora do normal sem confirmar: grava o preço salvo.
-    const precoParaGravar = avaliarPrecoCombo(data).precoParaGravar;
+    // Verificação final Android: o autosave (nome/itens) e o fechar gravavam o
+    // preço DIGITADO — um "9" de passagem ao apagar 99999999 virava R$ 9,00.
+    // O preço novo agora só é gravado por um pedido explícito ("Salvar e
+    // voltar" ou o "Salvar R$ X" da pergunta ao fechar); o resto regrava o salvo.
+    const explicito = origem === 'explicito';
+    const precoParaGravar = explicito
+      ? avaliarPrecoCombo(data).precoParaGravar
+      : (precoGravadoComboRef.current > 0 ? precoGravadoComboRef.current : avaliarPrecoCombo(data).precoParaGravar);
     // Base do autosave = o que foi mandado gravar (no pedido, não no fim:
     // desfazer a edição durante a gravação também precisa ser gravado).
     if (editingComboRef.current?.id === combo.id) {
-      baseSalvaRef.current = { nome: data.nome, preco_venda: data.preco_venda };
+      baseSalvaRef.current = { nome: data.nome, preco_venda: explicito ? data.preco_venda : (baseSalvaRef.current?.preco_venda ?? data.preco_venda) };
     }
     return serializarSalvamento(`combo:${combo.id}`, async () => {
       setSaveStatus('saving');
@@ -708,14 +715,14 @@ export default function DeliveryCombosScreen() {
 
   // Immediate save for item add/remove/quantity changes (edit mode)
   // Accepts optional override data to avoid race conditions with state updates
-  async function autoSaveImmediate(overrideData) {
+  async function autoSaveImmediate(overrideData, origem = 'autoSaveImmediate') {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
 
     const combo = editingComboRef.current;
     const data = overrideData || novoComboRef.current;
     if (!combo || !loaded) return;
     if (!data.nome.trim()) return;
-    return salvarComboEditado(combo, data, 'autoSaveImmediate');
+    return salvarComboEditado(combo, data, origem);
   }
 
   // Save for NEW combos only
@@ -801,8 +808,29 @@ export default function DeliveryCombosScreen() {
         setShowIncompleteModal(true);
         return;
       }
-      // All good, just close and reload
-      const comboId = editingCombo.id;
+      // Preço novo digitado e ainda não salvo: pergunta (antes gravava sozinho).
+      const pvNovo = parsePrecoInput(novoCombo.preco_venda);
+      const pvSalvo = Number(precoGravadoComboRef.current) || 0;
+      if (!precoComboPendente && pvNovo > 0 && Math.abs(pvNovo - pvSalvo) >= 0.005 && !estaSomenteLeitura()) {
+        Alert.alert(
+          'Salvar o preço novo?',
+          pvSalvo > 0 ? `O preço salvo é ${formatCurrency(pvSalvo)}.` : 'Este combo ainda não tem preço salvo.',
+          [
+            { text: pvSalvo > 0 ? `Manter ${formatCurrency(pvSalvo)}` : 'Sair sem salvar', style: 'cancel', onPress: () => fecharComboEditado() },
+            { text: `Salvar ${formatCurrency(pvNovo)}`, onPress: () => { salvarComboEditado(editingComboRef.current, novoComboRef.current, 'explicito'); fecharComboEditado(); } },
+          ]
+        );
+        return;
+      }
+      fecharComboEditado();
+    } else {
+      fecharComboNovoOuPerguntar();
+    }
+  }
+
+  function fecharComboEditado() {
+    {
+      const comboId = editingComboRef.current?.id;
       descarregarAutoSavePendente();
       setShowComboModal(false);
       setEditingCombo(null);
@@ -812,7 +840,11 @@ export default function DeliveryCombosScreen() {
       // regravação os itens novos e antigos coexistem e a lista mostraria o
       // custo dobrado até o próximo reload.
       aguardarSalvamento(`combo:${comboId}`).then(() => loadData());
-    } else {
+    }
+  }
+
+  function fecharComboNovoOuPerguntar() {
+    {
       // Sessão 28.51: proteção contra perda — se tem nome/itens preenchidos,
       // pergunta confirmação. Antes fechava direto.
       const hasContent = novoCombo.nome.trim() || novoCombo.itens.length > 0 || String(novoCombo.preco_venda || '').trim();
@@ -2023,7 +2055,7 @@ export default function DeliveryCombosScreen() {
                         // Só leitura: o autosave não grava, então abre a assinatura.
                         if (!exigirEscrita()) return;
                         const salvarEVoltar = async () => {
-                          try { await autoSaveImmediate(); } catch(e) { console.error('[DeliveryCombosScreen.saveBackBtn]', e); }
+                          try { await autoSaveImmediate(undefined, 'explicito'); } catch(e) { console.error('[DeliveryCombosScreen.saveBackBtn]', e); }
                           handleCloseModal();
                         };
                         // Preço vazio ou fora do normal: pergunta antes de gravar.
