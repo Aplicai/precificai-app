@@ -9,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { colors, spacing, fonts, fontFamily, borderRadius, typography, numeric, radius, compact } from '../utils/theme';
 import { hitSlopPara } from '../utils/alvoToque';
 import { aplicarForaDoFoco } from '../utils/foraDoFoco';
-import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem } from '../utils/calculations';
+import { formatCurrency, formatPercent, converterParaBase, calcDespesasFixasPercentual, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, calcCMVPercentual, parseDecimalBR, formatNumberBR, formatMargem, aceitarDigitacaoPercentual } from '../utils/calculations';
 import { calcSobraMes, calcLucroPorVenda, calcMinimoPorDia } from '../utils/breakeven';
 import { reaisDeCem } from '../utils/relatorios';
 import { CHAVE_CACHE_HOME, serializarCacheHome, lerCacheHome, usarCacheNaAbertura } from '../utils/cacheHome';
@@ -1427,7 +1427,7 @@ export default function HomeScreen({ navigation, route }) {
     {/* Notification Panel Modal — Sessão 28.16: layout responsivo (centered modal no desktop, bottom sheet no mobile) */}
     <Modal visible={showNotif} transparent animationType="fade" onRequestClose={() => setShowNotif(false)}>
       <View style={Platform.OS === 'web' ? styles.notifOverlayWeb : styles.notifOverlay}>
-        <TouchableOpacity style={styles.notifBackdrop} activeOpacity={1} onPress={() => setShowNotif(false)} />
+        <TouchableOpacity style={Platform.OS === 'web' ? styles.notifBackdropWeb : styles.notifBackdrop} activeOpacity={1} onPress={() => setShowNotif(false)} accessibilityLabel="Fechar pendências" />
         <View style={Platform.OS === 'web' ? styles.notifPanelWeb : styles.notifPanel}>
           <View style={styles.notifHandle} />
           <View style={styles.notifHeader}>
@@ -1509,7 +1509,7 @@ export default function HomeScreen({ navigation, route }) {
               <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>Meta: </Text>
               <TextInput
                 value={cmvMetaValue}
-                onChangeText={setCmvMetaValue}
+                onChangeText={(t) => setCmvMetaValue((ant) => aceitarDigitacaoPercentual(ant, t))}
                 keyboardType="numeric"
                 style={{ flex: 1, fontSize: 18, fontFamily: fontFamily.bold, color: colors.primary, textAlign: 'center', paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' }}
                 maxLength={4}
@@ -1559,7 +1559,7 @@ export default function HomeScreen({ navigation, route }) {
             <Text style={{ fontSize: 15, fontFamily: fontFamily.bold, color: colors.text }}>Meta: </Text>
             <TextInput
               value={margemMetaValue}
-              onChangeText={setMargemMetaValue}
+              onChangeText={(t) => setMargemMetaValue((ant) => aceitarDigitacaoPercentual(ant, t))}
               keyboardType="numeric"
               style={{ flex: 1, fontSize: 18, fontFamily: fontFamily.bold, color: colors.success, textAlign: 'center', paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' }}
               maxLength={4}
@@ -1984,6 +1984,11 @@ const styles = StyleSheet.create({
   },
   notifBackdrop: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  // 2ª rodada web 26/12: no web o fundo ficava com largura 0 (o overlay
+  // centraliza os filhos): não escurecia e tocar fora não fechava.
+  notifBackdropWeb: {
+    ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)',
   },
   notifPanel: {
     backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20,
