@@ -124,3 +124,21 @@ test('MÉDIO 6: textos úteis quebram a linha no celular em vez de cortar', () =
   assert.match(vazio, /<Text style=\{styles\.ctaText\} numberOfLines=\{2\}>\{ctaLabel\}<\/Text>/);
   assert.match(vazio, /ctaText: \{[^}]*textAlign: 'center'/);
 });
+
+test('LEVE 7: títulos e rótulos curtos cabem; Perdas com %; passo 2 do delivery serve sem app', () => {
+  assert.match(ler('src/components/trilha/TrilhaFaixa.js'), /numberOfLines=\{2\} maxFontSizeMultiplier=\{1\.3\}>\{faixa\.etapa\.titulo\}/);
+  assert.match(ler('src/screens/HomeScreen.js'), /atalhoTexto: \{ fontSize: 11,[^}]*paddingHorizontal: 0 \}/);
+  assert.doesNotMatch(ler('src/screens/RelatorioInsumosScreen.js'), />Cadastrados</);
+  assert.match(ler('src/screens/TabelaPrecosScreen.js'), /botaoMetade: \{ flex: 1, minWidth: 160 \}/);
+  assert.match(ler('src/components/ComoCalculadoModal.js'), /label="\+ Perdas \(desperdício, quebra\)"[^>]*pct=\{pct\(resultado\.preco > 0 \? c\.perdasR \/ resultado\.preco : 0\)\}/);
+  const hub = ler('src/screens/DeliveryHubScreen.js');
+  const bloco = hub.match(/export const PASSOS_DELIVERY = \[([\s\S]*?)\]/)[1];
+  const passos = [...bloco.matchAll(/'([^']*)'/g)].map((x) => x[1]);
+  assert.equal(passos.length, 3);
+  assert.doesNotMatch(passos[1], /aqui embaixo/);
+  for (const p of passos) {
+    assert.ok(p.length <= 96, p);
+    assert.doesNotMatch(p, /—/);
+    assert.doesNotMatch(p, /[.?!]\s+\S/);
+  }
+});

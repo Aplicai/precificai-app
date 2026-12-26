@@ -1651,7 +1651,8 @@ const simplesStyles = StyleSheet.create({
   atalho: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
   atalhoCirculo: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   atalhoCirculoDesktop: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primaryPale + '33' },
-  atalhoTexto: { fontSize: 12, lineHeight: 15, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 2 },
+  // Passada final web 1.0.1 (print 003): em 360 px "WhatsApp" partia em "WhatsAp / p"; 11 px sem recuo cabe.
+  atalhoTexto: { fontSize: 11, lineHeight: 14, fontFamily: fontFamily.medium, color: colors.text, textAlign: 'center', paddingHorizontal: 0 },
   secao: { marginBottom: 12 },
   secaoTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, paddingBottom: 6 },
   secaoTitulo: { fontSize: compact.sectionTitle, fontFamily: fontFamily.bold, color: colors.text },

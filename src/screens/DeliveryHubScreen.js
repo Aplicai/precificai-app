@@ -119,7 +119,8 @@ function CampoTaxaPlataforma({ valor, campo, onSalvar, placeholder = '0', erro =
 // Uma linha por passo (até 96 caracteres, sem duas frases com ponto).
 export const PASSOS_DELIVERY = [
   '1) Ligue os apps em que você vende e confira se as taxas de dez/2026 batem com o seu contrato',
-  '2) Toque no app aqui embaixo e veja quanto cobrar lá para ganhar o mesmo que no balcão',
+  // Passada final web 1.0.1 (print 044): sem app ligado não havia app "aqui embaixo".
+  '2) Toque num app que você ligou e veja quanto cobrar lá para ganhar o mesmo que no balcão',
   '3) Digite quanto você cobra lá e compare tudo junto em Visão geral',
 ].join('\n');
 

@@ -106,7 +106,8 @@ export default function TrilhaFaixa({ faixa, cores, pose = 'acenando', gatilho, 
         accessibilityLabel={`${faixa.rotulo}, ${faixa.etapa.titulo}${faixa.progresso ? `. ${faixa.progresso}` : ''}${onAbrir ? '. Ver a trilha inteira' : ''}`}>
         <Marco n={faixa.etapa.n} cores={cores} />
         <View style={s.topoTexto}>
-          <Text style={[s.titulo, { color: cores.texto }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{faixa.etapa.titulo}</Text>
+          {/* Passada final web 1.0.1 (print 002): "Seus ingredie..." cortava; até 2 linhas. */}
+          <Text style={[s.titulo, { color: cores.texto }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{faixa.etapa.titulo}</Text>
           <Text style={[s.sub, { color: cores.textoSecundario }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{faixa.progresso ? `${faixa.rotulo} · ${faixa.progresso}` : faixa.rotulo}</Text>
         </View>
         {onAbrir ? <Icon name="chevron-right" size={18} color={cores.textoSecundario} duotone={false} /> : null}

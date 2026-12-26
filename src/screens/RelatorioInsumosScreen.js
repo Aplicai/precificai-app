@@ -369,7 +369,8 @@ export default function RelatorioInsumosScreen({ embedded = false } = {}) {
             <View style={sectionBlockStyles.card}>
               <View style={styles.miniRow}>
                 <View style={[styles.miniBox, { backgroundColor: colors.success + '14' }]}>
-                  <Text style={styles.miniLabel} numberOfLines={1}>Cadastrados</Text>
+                  {/* Passada final web 1.0.1 (print 051): "Cadastrados" cortava no celular. */}
+                  <Text style={styles.miniLabel} numberOfLines={1}>No total</Text>
                   <Text style={styles.miniValue}>{insights.totalCadastrados}</Text>
                 </View>
                 <View style={[styles.miniBox, { backgroundColor: colors.yellow + '1F' }]}>

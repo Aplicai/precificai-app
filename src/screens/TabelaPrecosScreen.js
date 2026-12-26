@@ -361,7 +361,9 @@ const styles = StyleSheet.create({
   botaoTexto: { color: '#fff', fontSize: fonts.medium, fontFamily: fontFamily.bold },
   botaoSecundario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.md, minHeight: 46, paddingHorizontal: spacing.sm, marginTop: spacing.sm },
   botaoSecundarioTexto: { color: colors.primary, fontSize: fonts.small + 1, fontFamily: fontFamily.semiBold, textAlign: 'center' },
-  botaoMetade: { flex: 1, minWidth: 130 },
+  // Passada final web 1.0.1 (print 060): com 130 px "Link por e-mail" cortava no
+  // celular; com 160 px os dois botões descem um embaixo do outro quando não cabem.
+  botaoMetade: { flex: 1, minWidth: 160 },
   aviso: { flexDirection: 'row', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: borderRadius.lg, padding: spacing.md, marginTop: spacing.md },
   avisoTexto: { fontSize: fonts.small + 1, lineHeight: 21, fontFamily: fontFamily.medium, color: colors.text },
   avisoAjuda: { fontSize: fonts.small, lineHeight: 20, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: 6 },

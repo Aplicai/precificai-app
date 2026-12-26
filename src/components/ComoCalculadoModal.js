@@ -79,7 +79,7 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
                 <View style={styles.table}>
                   <Row label="Ingredientes, receitas base e embalagem" value={`R$ ${fmt(c.cmv)}`} pct={pct(c.cmvPercDoPreco)} bold />
                   {c.perdasR > 0 && (
-                    <Row label="+ Perdas (desperdício, quebra)" value={`R$ ${fmt(c.perdasR)}`} />
+                    <Row label="+ Perdas (desperdício, quebra)" value={`R$ ${fmt(c.perdasR)}`} pct={pct(resultado.preco > 0 ? c.perdasR / resultado.preco : 0)} />
                   )}
                   {c.custosAbsolutos > 0 && (
                     <Row label="+ Custos absolutos (cupons, frete subsidiado)" value={`R$ ${fmt(c.custosAbsolutos)}`} />
