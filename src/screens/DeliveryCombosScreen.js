@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform, TextInput, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import PreciReacao from '../components/preci/PreciReacao';
@@ -24,6 +24,7 @@ import { ordenarPorNome } from '../utils/ordenarPorNome';
 import { colors, spacing, fonts, fontFamily, borderRadius, layout, compact } from '../utils/theme';
 import { formatCurrency, normalizeSearch, getDivisorRendimento, calcCustoIngrediente, calcCustoPreparo, safeNum, parseDecimalBR, parseMoneyBR, formatPercentBR, formatNumberBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { classificarMargem } from '../utils/margemMeta';
+import { avaliarPrecoDaFicha, textoPrecoForaDoNormal, rotuloConfirmarPreco } from '../utils/precoFichaPlausivel';
 import { buildContextoFinanceiro, embalagemDeliveryDoProduto, parseEmbalagensDelivery, normalizarEmbalagensDelivery } from '../utils/deliveryAdapter';
 import ScreenInModal from '../components/ScreenInModal';
 import EmbalagemFormScreen from './EmbalagemFormScreen';
@@ -212,6 +213,15 @@ export default function DeliveryCombosScreen() {
   // autosave por debounce só roda quando o formulário difere disso: abrir um
   // combo sem mexer em nada não pode disparar "Salvando...".
   const baseSalvaRef = useRef(null);
+  // Rodada 2 Android (GRAVE): "99999999" no preço do combo era gravado pelo
+  // autosave (R$ 100.000.000,00), mesmo tocando em "Fechar". Mesma regra da
+  // ficha do produto (utils/precoFichaPlausivel): preço vazio/0 ou fora do
+  // normal (>10× ou <1/10 do sugerido, ou do salvo) não é gravado até a pessoa
+  // confirmar; enquanto isso o combo segue com o preço salvo.
+  const precoGravadoComboRef = useRef(null);
+  const precoSugeridoComboRef = useRef(0);
+  const precoConfirmadoComboRef = useRef(null);
+  const [, setPrecoComboConfirmado] = useState(null);
   // Aponta pra versão mais recente de descarregarAutoSavePendente (usada no
   // cleanup do foco, que é criado uma vez só).
   const descarregarAutoSaveRef = useRef(null);
@@ -552,6 +562,9 @@ export default function DeliveryCombosScreen() {
       precoAuto: false,
     };
     baseSalvaRef.current = { nome: formAberto.nome, preco_venda: formAberto.preco_venda };
+    precoGravadoComboRef.current = safeNum(combo.preco_venda) || null;
+    precoConfirmadoComboRef.current = null;
+    setPrecoComboConfirmado(null);
     setNovoCombo(formAberto);
     setEmbDeliveryAberto(false);
     setBuscaEmbDelivery('');
@@ -606,9 +619,26 @@ export default function DeliveryCombosScreen() {
   // conjuntos novos. Agora todas passam pela fila do combo: nunca duas ao mesmo
   // tempo, e um pedido feito durante uma gravação roda UMA vez depois, com o
   // estado mais recente (ver utils/gravacaoSegura).
+  function avaliarPrecoCombo(data) {
+    const texto = String(data?.preco_venda ?? '').trim();
+    return avaliarPrecoDaFicha({
+      preco: texto === '' ? 0 : parsePrecoInput(texto),
+      sugerido: precoSugeridoComboRef.current,
+      gravado: precoGravadoComboRef.current,
+      confirmado: precoConfirmadoComboRef.current,
+    });
+  }
+  function confirmarPrecoCombo() {
+    const v = parsePrecoInput(novoComboRef.current.preco_venda);
+    precoConfirmadoComboRef.current = v;
+    setPrecoComboConfirmado(v);
+  }
+
   function salvarComboEditado(combo, data, origem) {
     // Só leitura: autosave/flush não gravam (o banco recusaria).
     if (estaSomenteLeitura()) return Promise.resolve();
+    // Preço vazio ou fora do normal sem confirmar: grava o preço salvo.
+    const precoParaGravar = avaliarPrecoCombo(data).precoParaGravar;
     // Base do autosave = o que foi mandado gravar (no pedido, não no fim:
     // desfazer a edição durante a gravação também precisa ser gravado).
     if (editingComboRef.current?.id === combo.id) {
@@ -620,8 +650,9 @@ export default function DeliveryCombosScreen() {
         const db = await getDatabase();
         await db.runAsync(
           'UPDATE delivery_combos SET nome = ?, preco_venda = ?, embalagens_delivery = ? WHERE id = ?',
-          [data.nome.trim(), parsePrecoInput(data.preco_venda), embsDeliveryParaSalvar(data), combo.id]
+          [data.nome.trim(), precoParaGravar, embsDeliveryParaSalvar(data), combo.id]
         );
+        if (editingComboRef.current?.id === combo.id) precoGravadoComboRef.current = precoParaGravar > 0 ? precoParaGravar : null;
         // P1 — perda de dados no WEB: sem transação, DELETE-then-INSERT podia esvaziar o
         // combo se um INSERT falhasse. Padrão "insere primeiro, apaga depois, com rollback".
         const ok = await reinsertComboItens(db, combo.id, data.itens);
@@ -989,6 +1020,8 @@ export default function DeliveryCombosScreen() {
   const lucroCombo = calcLucroLiquidoCombo(precoVendaModal, custoTotal, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc);
   const margemModal = calcMargemLiquidaCombo(precoVendaModal, custoTotal, contextoFin.fixoPerc, contextoFin.variavelPerc, contextoFin.margemSegurancaPerc) * 100;
   const isEditing = editingCombo !== null;
+  const avaliacaoPrecoCombo = isEditing ? avaliarPrecoCombo(novoCombo) : null;
+  const precoComboPendente = !!(avaliacaoPrecoCombo && avaliacaoPrecoCombo.precisaConfirmar);
 
   // Breakdown by type
   // Mesma regra do total (soma das linhas já arredondadas em centavos): o
@@ -1010,6 +1043,7 @@ export default function DeliveryCombosScreen() {
     margemSegurancaPerc: contextoFin.margemSegurancaPerc || 0,
   });
   const precoSugerido = sugCombo?.preco || 0;
+  precoSugeridoComboRef.current = precoSugerido;
 
   // Auditoria 2026-09-09 — "Cliente economiza": soma do preço de venda avulso
   // dos produtos do combo (precoVendaAvulso, preenchido em adicionarItemAoCombo/
@@ -1459,6 +1493,21 @@ export default function DeliveryCombosScreen() {
                 keyboardType="decimal-pad"
                 placeholder={precoSugeridoInput || '0,00'}
               />
+              {precoComboPendente && (
+                <View style={styles.precoComboConferir} accessibilityLiveRegion="polite">
+                  <Text style={styles.precoComboConferirT}>
+                    {textoPrecoForaDoNormal({ preco: parsePrecoInput(novoCombo.preco_venda), referencia: avaliacaoPrecoCombo.referencia, referenciaEhSugerido: avaliacaoPrecoCombo.referenciaEhSugerido })} {avaliacaoPrecoCombo.semPreco ? 'Ainda não apagamos o preço.' : 'Ainda não salvamos este preço.'}
+                  </Text>
+                  <Pressable
+                    onPress={() => { confirmarPrecoCombo(); autoSaveImmediate(); }}
+                    style={styles.precoComboConferirBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={rotuloConfirmarPreco(parsePrecoInput(novoCombo.preco_venda))}
+                  >
+                    <Text style={styles.precoComboConferirBtnT}>{rotuloConfirmarPreco(parsePrecoInput(novoCombo.preco_venda))}</Text>
+                  </Pressable>
+                </View>
+              )}
               {!isEditing && novoCombo.precoAuto && !!novoCombo.preco_venda && (
                 <Text style={styles.comboPrecoAutoHint}>
                   Já veio com o preço sugerido, que acompanha os itens até você digitar outro valor.
@@ -1964,7 +2013,7 @@ export default function DeliveryCombosScreen() {
                       style={styles.modalCloseBtnFull}
                       onPress={handleCloseModal}
                       accessibilityRole="button"
-                      accessibilityLabel="Fechar sem salvar"
+                      accessibilityLabel={precoComboPendente ? 'Fechar sem salvar o preço novo' : 'Fechar'}
                     >
                       <Text style={styles.modalCloseText}>Fechar</Text>
                     </TouchableOpacity>
@@ -1973,8 +2022,24 @@ export default function DeliveryCombosScreen() {
                       onPress={async () => {
                         // Só leitura: o autosave não grava, então abre a assinatura.
                         if (!exigirEscrita()) return;
-                        try { await autoSaveImmediate(); } catch(e) { console.error('[DeliveryCombosScreen.saveBackBtn]', e); }
-                        handleCloseModal();
+                        const salvarEVoltar = async () => {
+                          try { await autoSaveImmediate(); } catch(e) { console.error('[DeliveryCombosScreen.saveBackBtn]', e); }
+                          handleCloseModal();
+                        };
+                        // Preço vazio ou fora do normal: pergunta antes de gravar.
+                        if (precoComboPendente) {
+                          const pv = parsePrecoInput(novoCombo.preco_venda);
+                          Alert.alert(
+                            'Confira o preço',
+                            textoPrecoForaDoNormal({ preco: pv, referencia: avaliacaoPrecoCombo.referencia, referenciaEhSugerido: avaliacaoPrecoCombo.referenciaEhSugerido }),
+                            [
+                              { text: 'Corrigir', style: 'cancel' },
+                              { text: rotuloConfirmarPreco(pv), onPress: () => { confirmarPrecoCombo(); salvarEVoltar(); } },
+                            ]
+                          );
+                          return;
+                        }
+                        await salvarEVoltar();
                       }}
                       accessibilityRole="button"
                       accessibilityLabel="Salvar e voltar"
@@ -3004,6 +3069,36 @@ const styles = StyleSheet.create({
     color: colors.primary,
     textDecorationLine: 'underline',
     marginTop: 2,
+  },
+  precoComboConferir: {
+    backgroundColor: colors.surfaceTint,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.warningDark,
+    padding: spacing.sm,
+    marginTop: -spacing.xs,
+    marginBottom: 10,
+    gap: 8,
+  },
+  precoComboConferirT: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text,
+  },
+  precoComboConferirBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.warningDark,
+    minHeight: 40,
+    justifyContent: 'center',
+  },
+  precoComboConferirBtnT: {
+    fontSize: 13,
+    fontFamily: fontFamily.semiBold,
+    color: colors.warningDark,
   },
   comboPrecoAutoHint: {
     fontSize: 12,
