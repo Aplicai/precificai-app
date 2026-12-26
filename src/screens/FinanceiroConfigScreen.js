@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { ehErroDeConexao, aparelhoOnline } from '../utils/cargaSegura';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Modal, TextInput, Switch, RefreshControl, Platform } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
 import ValorPercentualEditavel from '../components/ValorPercentualEditavel';
@@ -117,6 +118,14 @@ function CampoAdicionar({ style, onFocus, onBlur, ...rest }) {
       onBlur={(e) => { setFoco(false); if (onBlur) onBlur(e); }}
     />
   );
+}
+
+// Rodada 2 Android: offline, o erro genérico não dizia que era a internet.
+const MSG_FATURAMENTO_SEM_INTERNET = 'Sem internet agora. O valor não foi salvo, tente de novo.';
+function erroAoSalvarFaturamento(e) {
+  let rede = false;
+  try { rede = ehErroDeConexao(e, { online: aparelhoOnline() }); } catch (_) { rede = false; }
+  return rede ? MSG_FATURAMENTO_SEM_INTERNET : 'Não foi possível salvar o faturamento.';
 }
 
 export default function FinanceiroConfigScreen({ route } = {}) {
@@ -800,7 +809,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       if (seq === statusSeqRef.current) setFinStatus(status);
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.salvarFaturamento]', e);
-      showError('Não foi possível salvar o faturamento.');
+      showError(erroAoSalvarFaturamento(e));
     }
   }
 
@@ -822,7 +831,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       return await loadData();
     } catch (e) {
       if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.salvarFaturamentoMedio]', e);
-      showError('Não foi possível salvar o faturamento.');
+      showError(erroAoSalvarFaturamento(e));
       return null;
     }
   }
