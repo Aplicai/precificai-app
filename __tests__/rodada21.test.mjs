@@ -48,7 +48,8 @@ test('#1 saída grava pelo pendente mesmo sem timer agendado (efeito do último 
 test('#1 ProdutoForm: campos escrevem no ref na hora, saída decide pelo ref e o preço gravado avisa a Home', () => {
   const t = src('src/screens/ProdutoFormScreen.js');
   assert.match(t, /function mudarCampo\(campo, v\) \{\n\s+formRef\.current = comCampo\(formRef\.current, campo, v\);/);
-  assert.match(t, /onChangeText=\{\(v\) => \{ mudarCampo\('preco_venda', v\);/);
+  // 26/12: a digitação passa pela trava de R$ (aceitarDigitacaoDinheiro) antes do ref.
+  assert.match(t, /aceitarDigitacaoDinheiro\(formRef\.current\?\.preco_venda, texto\); mudarCampo\('preco_venda', v\);/);
   assert.ok(!/setForm\(p => \(\{ \.\.\.p, preco_venda: v \}\)\)/.test(t), 'preço não usa mais só o setState');
   assert.match(t, /decidirGravacaoNaSaida\(\{\n\s+pendentes, timerAgendado, emVoo: ocupadoSalvamento\(`produto:\$\{editId\}`\),/);
   const iUpdate = t.indexOf('embalagem_delivery_id=?, embalagem_delivery_quantidade=?, embalagens_delivery=? WHERE id=?`,\n        params');

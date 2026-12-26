@@ -65,14 +65,15 @@ export function linhaDeCompraIngrediente({ tipo, totalBase, quantidadeLiquidaBas
   const volume = tipo === 'volume';
   if (total >= 1000) {
     return {
-      displayQty: Math.ceil(total / 10) / 100,
+      // 1e-9: 375,00000000006 g (conta com frações) não vira 376 g.
+      displayQty: Math.ceil(total / 10 - 1e-9) / 100,
       displayUnit: volume ? 'L' : 'kg',
       custoEstimado: centavosLista(total * precoBase),
       arredondou: false,
     };
   }
   return {
-    displayQty: Math.ceil(total),
+    displayQty: Math.ceil(total - 1e-9),
     displayUnit: volume ? 'mL' : 'g',
     custoEstimado: centavosLista(total * precoBase),
     arredondou: false,

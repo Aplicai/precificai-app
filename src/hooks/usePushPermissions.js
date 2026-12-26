@@ -19,7 +19,7 @@ import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import { requestAndRegisterPush, isPushSupported, lerPermissaoPush } from '../services/push';
-import { decidirConvitePush, CONVITE_NOTIFICACOES, ATRASO_CONVITE_PUSH_MS } from '../utils/pushConvite';
+import { decidirConvitePush, CONVITE_NOTIFICACOES, ATRASO_CONVITE_PUSH_MS, NOTIFICACOES_PUSH_PRONTAS } from '../utils/pushConvite';
 import { comemoracaoEmAndamento } from '../components/ComemoracaoProduto';
 
 const STORAGE_KEY_PREFIX = 'push_perm_asked_';
@@ -64,7 +64,7 @@ export default function usePushPermissions() {
    * "Agora não" também conta como perguntado (não insiste).
    */
   const convidarDepois = useCallback((reasonKey) => {
-    if (!isPushSupported() || !user?.id) return;
+    if (!NOTIFICACOES_PUSH_PRONTAS || !isPushSupported() || !user?.id) return;
     const userId = user.id;
     const storageKey = buildStorageKey(userId);
     setTimeout(async () => {

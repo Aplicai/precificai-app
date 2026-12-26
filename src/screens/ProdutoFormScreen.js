@@ -37,7 +37,7 @@ import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
 // Sprint 2 S5 — checagem central de dependências antes de delete (audit P0-05).
 import { contarDependencias, formatarMensagemDeps } from '../services/dependenciesService';
-import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido, formatMargem } from '../utils/calculations';
+import { UNIDADES_MEDIDA, formatCurrency, formatPercent, calcMarkup, calcDespesasFixasPercentual, converterParaBase, getTipoUnidade, calcCustoIngrediente, calcCustoPreparo, getLabelPrecoBase, normalizeSearch, getTipoVenda, calcCMVPercentual, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, buildPricingConfig, safeNum, formatCustoListaPreparo, calcCustoTotalPreparo, formatNumberBR, formatPercentBR, calcPrecoSugerido, formatMargem, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { calcLucroVendaConfig, arredondarPrecoSugerido } from '../utils/breakeven';
 import { aplicarCustosPreparos, sincronizarCustosPreparos } from '../services/cascadeRecalc';
 // APP-19/24b: engine unificada + modal de transparência do cálculo
@@ -1721,7 +1721,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
           <InputField
             label={tipoVenda === 'kg' ? 'Preço do kg (R$)' : tipoVenda === 'litro' ? 'Preço do litro (R$)' : 'Preço de cada unidade (R$)'}
             value={form.preco_venda}
-            onChangeText={(v) => { mudarCampo('preco_venda', v); setErrors(p => ({ ...p, preco_venda: undefined })); }}
+            onChangeText={(texto) => { const v = aceitarDigitacaoDinheiro(formRef.current?.preco_venda, texto); mudarCampo('preco_venda', v); setErrors(p => ({ ...p, preco_venda: undefined })); }}
             keyboardType="decimal-pad"
             placeholder={precoSugerido > 0 ? formatNumberBR(precoSugerido, 2) : '0,00'}
             error={errors.preco_venda}

@@ -22,7 +22,7 @@ import { hitSlopPara } from '../utils/alvoToque';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
-import { calcPrecoUnitarioEmbalagem, formatCurrency, formatCurrencyUnit, formatPercentBR, parseDecimalBR, parseMoneyBR } from '../utils/calculations';
+import { calcPrecoUnitarioEmbalagem, formatCurrency, formatCurrencyUnit, formatPercentBR, parseDecimalBR, parseMoneyBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { resolveCategoriaId } from '../utils/categoriaValida';
 // Walkthrough 2026-09: mesmo bug do MateriaPrimaForm ("5.9" em vez de "5,90"
 // ao editar) — helper compartilhado (ver docstring de insumoFormHelpers.js).
@@ -641,7 +641,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         <InputField
           label="Preço do pacote (R$)"
           value={form.preco_embalagem}
-          onChangeText={(v) => { setForm(p => ({ ...p, preco_embalagem: v })); setErrors(p => ({ ...p, preco_embalagem: undefined })); }}
+          onChangeText={(v) => { setForm(p => ({ ...p, preco_embalagem: aceitarDigitacaoDinheiro(p.preco_embalagem, v) })); setErrors(p => ({ ...p, preco_embalagem: undefined })); }}
           keyboardType="decimal-pad"
           placeholder="Ex: 25,00"
           error={errors.preco_embalagem}

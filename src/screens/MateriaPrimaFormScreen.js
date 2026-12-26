@@ -29,7 +29,7 @@ import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import useResponsiveLayout from '../hooks/useResponsiveLayout';
 import useListDensity from '../hooks/useListDensity';
 import { t } from '../i18n/pt-BR';
-import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, buildPricingConfig, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR } from '../utils/calculations';
+import { UNIDADES_MEDIDA, calcPrecoBase, calcFatorCorrecao, formatCurrency, converterParaBase, calcCustoIngrediente, calcCustoPreparo, getDivisorRendimento, buildPricingConfig, parseDecimalBR, parseMoneyBR, parseQuantidadeBR, calcCustoPorKgPreparo, formatNumberBR, formatPercentBR, aceitarDigitacaoDinheiro } from '../utils/calculations';
 import { resolverMargemMeta, isMargemBaixa } from '../utils/margemMeta';
 import { calcLucroVendaConfig } from '../utils/breakeven';
 import { produtosComMargemPior, tituloAvisoMargem } from '../utils/avisoMargemIngrediente';
@@ -1627,7 +1627,7 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
           <InputField
             inputRef={valorPagoInputRef}
             value={form.valor_pago}
-            onChangeText={(v) => { setForm(p => ({ ...p, valor_pago: v })); setErrors(p => ({ ...p, valor_pago: undefined })); setEhValorEstimado(false); }}
+            onChangeText={(v) => { setForm(p => ({ ...p, valor_pago: aceitarDigitacaoDinheiro(p.valor_pago, v) })); setErrors(p => ({ ...p, valor_pago: undefined })); setEhValorEstimado(false); }}
             keyboardType="decimal-pad"
             inputMode="decimal"
             placeholder="25,00"

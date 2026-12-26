@@ -10,9 +10,17 @@
 
 export const ATRASO_CONVITE_PUSH_MS = 1500;
 
+/**
+ * Os lembretes por notificação ainda não saem do servidor (a tela Notificações
+ * mostra "O que vem por aí" e fica escondida no Mais). Enquanto for false, o
+ * app NÃO convida para notificações (passada final Android 26/12: o convite
+ * prometia avisos que não chegam e mandava para uma tela escondida).
+ */
+export const NOTIFICACOES_PUSH_PRONTAS = false;
+
 export const CONVITE_NOTIFICACOES = {
   titulo: 'Quer receber lembretes?',
-  mensagem: 'O Precificaí pode avisar quando um produto ficar com o lucro muito baixo e quando um ingrediente ou embalagem estiver acabando. Você pode desligar quando quiser em Configurações › Notificações.',
+  mensagem: 'O Precificaí pode avisar quando um produto ficar com o lucro muito baixo e quando um ingrediente ou embalagem estiver acabando. Você pode desligar quando quiser nas configurações do celular.',
   sim: 'Quero receber',
   nao: 'Agora não',
 };

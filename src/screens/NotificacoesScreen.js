@@ -23,7 +23,8 @@ import BackToSettings from '../components/BackToSettings';
  * antes, no Android, os interruptores prometiam avisos que não chegavam e
  * "Ativar notificações" terminava em erro.
  */
-export const NOTIFICACOES_PUSH_PRONTAS = false;
+export { NOTIFICACOES_PUSH_PRONTAS } from '../utils/pushConvite';
+import { NOTIFICACOES_PUSH_PRONTAS } from '../utils/pushConvite';
 
 export default function NotificacoesScreen() {
   const { user } = useAuth();

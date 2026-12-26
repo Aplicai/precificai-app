@@ -281,6 +281,8 @@ export default function SimuladorScreen({ navigation }) {
       faturamentoMensal,
       faturamentoDiario,
       cmvValor: safeNum(faturamentoMensal * metaCmvPercent * (1 + perdasPerc)),
+      // Passada final 26/12: o rótulo mostra o % que o valor usa (com perdas).
+      cmvPercComPerdas: safeNum(metaCmvPercent * (1 + perdasPerc)),
       varValor: safeNum(faturamentoMensal * totalVarDecimal),
     });
   }
@@ -571,7 +573,7 @@ export default function SimuladorScreen({ navigation }) {
               </View>
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Custo dos ingredientes (em média {formatPercent(metaCmvPercent)})</Text>
+                <Text style={{ fontSize: 11, fontFamily: fontFamily.regular, color: colors.error }}>− Custo dos ingredientes, com perdas (em média {formatPercent(metaResultado.cmvPercComPerdas ?? metaCmvPercent)})</Text>
                 <Text style={{ fontSize: 11, fontFamily: fontFamily.semiBold, color: colors.error }}>-{formatCurrency(metaResultado.cmvValor)}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

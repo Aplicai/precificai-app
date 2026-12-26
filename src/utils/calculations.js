@@ -115,6 +115,21 @@ export function sanitizeMoneyTyping(raw) {
 }
 
 /**
+ * Passada final Android 26/12: no campo de R$ o cursor fica no fim, então
+ * digitar um preço novo por cima de "18,98" virava "18,9818,98" e o
+ * salvamento automático gravava 18,9818. Aceita a digitação só se o texto
+ * continua sendo um valor em reais (no máximo UMA vírgula e 2 casas depois
+ * dela); senão mantém o que estava. Letras e espaços saem.
+ */
+export function aceitarDigitacaoDinheiro(anterior, novo) {
+  const limpo = String(novo == null ? '' : novo).replace(/[^0-9.,]/g, '');
+  const virgulas = (limpo.match(/,/g) || []).length;
+  if (virgulas > 1) return anterior == null ? '' : String(anterior);
+  if (virgulas === 1 && limpo.split(',')[1].length > 2) return anterior == null ? '' : String(anterior);
+  return limpo;
+}
+
+/**
  * Margem de lucro gravada → fração. 0 é uma escolha válida (vende sem lucro);
  * só vazio/inválido cai no padrão de 15%. Antes `|| 0.15` trocava 0 por 15%
  * no cadastro de produto, mas não no Financeiro nem no delivery.
