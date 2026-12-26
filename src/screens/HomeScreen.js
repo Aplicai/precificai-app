@@ -1155,7 +1155,11 @@ export default function HomeScreen({ navigation, route }) {
   const atalhos = (
     <View style={simplesStyles.atalhos}>
       {(d.totalProdutos === 0 ? atalhosSemProduto : [
-        { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => navigation.navigate('Entrada', { modo: 'proximo', k: Date.now() }) },
+        // Rodada 2 Android: com 1+ produto a Entrada (sem o Financeiro completo)
+        // reabria "Vamos descobrir o preço certo do seu primeiro produto". A
+        // partir do 1º produto o atalho abre o cadastro normal (o mesmo "Novo
+        // produto" da lista de Produtos e das ações da Home).
+        { label: 'Novo produto', a11y: 'Novo produto', icon: 'plus-circle', onPress: () => nav('ProdutoFormHome') },
         // Tour v5 (112): "Subir uma nota fiscal" também direto da Home.
         { label: 'Subir nota', a11y: 'Subir uma nota fiscal e atualizar os preços', icon: 'file-text', onPress: () => navigation.navigate('ImportarNota') },
         { label: 'Preços', a11y: 'Atualizar preços das compras', icon: 'refresh-cw', onPress: () => nav('AtualizarPrecos') },
