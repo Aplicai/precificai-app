@@ -86,7 +86,9 @@ export default function RelatorioSimplesScreen({ navigation, embedded = false })
   // ProdutoForm, registrada na pilha do Início e na das ferramentas), empilhado
   // sobre o relatório: voltar/cancelar/salvar retorna ao relatório. Antes ia para
   // a aba Produtos e abria o modal "Editar produto" de lá.
-  const abrirProduto = (id) => navigation.navigate('ProdutoForm', { id });
+  // 2ª rodada web 26/12: com returnTo o voltar do computador (WebHeader) volta
+  // ao Relatório, como já faz o caminho do ingrediente; antes caía em Produtos.
+  const abrirProduto = (id) => navigation.navigate('ProdutoForm', { id, returnTo: 'Relatorios' });
   // Computador (>= 1024): resumo e "para onde vai o dinheiro" lado a lado.
   const { isDesktop } = useResponsiveLayout();
   const [loading, setLoading] = useState(true);

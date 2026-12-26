@@ -47,9 +47,10 @@ export const ROUTE_TITLES = {
   'CombosScreen': 'Combos',
   'DeliveryCombosScreen': 'Combos',
   'MargemBaixa': 'Produtos com margem baixa',
-  // Sprint 1 Q3 — display "Ferramentas" (route name "Mais" preservado para persistência).
-  'Mais': 'Ferramentas',
-  'MaisMain': 'Ferramentas',
+  // 2ª rodada web 26/12: a aba do navegador dizia "Ferramentas" na tela
+  // Mais; agora o título é o mesmo da aba de baixo ("Mais").
+  'Mais': 'Mais',
+  'MaisMain': 'Mais',
   'FinanceiroMain': 'Financeiro',
   'DeliveryHub': 'Delivery',
   'DeliveryPlataformas': 'Plataformas',
@@ -248,6 +249,14 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
   function voltarDeFato() {
     // 1. Check returnTo param (passed when navigating from another context)
     if (returnTo) {
+      // 2ª rodada web 26/12: a tela de volta já está nesta pilha (ex.: ficha
+      // aberta pelo Relatório) → volta para ela na mesma aba. Antes o mapa
+      // mandava o Relatório para o Início.
+      const naPilha = (stackState?.routes || []).some((r) => r?.name === returnTo);
+      if (naPilha && tabRoute?.name) {
+        navigation.navigate(tabRoute.name, { screen: returnTo });
+        return;
+      }
       const returnParent = PARENT_SCREENS[returnTo];
       if (returnParent) {
         navigation.navigate(returnParent.tab, { screen: returnTo });
@@ -334,6 +343,19 @@ export default function WebHeader({ navigation, notifCount, onNotifPress, initia
           <TouchableOpacity style={styles.avatar} onPress={() => setShowMenu(!showMenu)} activeOpacity={0.7} hitSlop={hitSlopPara(32)} accessibilityRole="button" accessibilityLabel="Menu da conta">
             <Text style={styles.avatarText}>{initials}</Text>
           </TouchableOpacity>
+        )}
+
+        {/* 2ª rodada web 26/12: clique fora fecha o menu e não atravessa (antes
+            abria Relatórios por baixo com o menu ainda aberto). Fundo
+            transparente de tela inteira, logo abaixo do menu. */}
+        {showMenu && Platform.OS === 'web' && (
+          <div
+            data-testid="menu-conta-fundo"
+            aria-hidden="true"
+            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowMenu(false); }}
+            style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99998, backgroundColor: 'transparent', cursor: 'default' }}
+          />
         )}
 
         {/* Dropdown menu */}
