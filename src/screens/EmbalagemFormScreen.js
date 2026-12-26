@@ -88,6 +88,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   const [errors, setErrors] = useState({});
   const [historicoPrecos, setHistoricoPrecos] = useState([]);
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
+  // Rodada 2 Android: sair da edição com preço ou quantidade vazio/0 avisa que
+  // nada disso foi salvo (a embalagem fica como estava).
+  const [showSairInvalido, setShowSairInvalido] = useState(false);
   // Simplificação 12/2026: marca, categoria, padrão e histórico ficam em
   // "Mais opções" (recolhido). Visíveis só nome, preço, quantidade e unidade.
   const [maisOpcoes, setMaisOpcoes] = useState(false);
@@ -130,6 +133,13 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     if (!f.quantidade || parseDecimalBR(f.quantidade) <= 0) errs.quantidade = true;
     if (!f.preco_embalagem || parseMoneyBR(f.preco_embalagem) <= 0) errs.preco_embalagem = true;
     return errs;
+  }
+
+  // Preço ou quantidade vazio/0: não grava (zeraria o custo nos produtos).
+  function valorInvalidoParaSalvar(f) {
+    const q = parseDecimalBR(f.quantidade || '');
+    const p = parseMoneyBR(f.preco_embalagem || '');
+    return !(q > 0) || !(p > 0);
   }
 
   const podeSalvarNovo = !!String(form.nome || '').trim() && parseMoneyBR(form.preco_embalagem || '') > 0;
@@ -200,7 +210,17 @@ export default function EmbalagemFormScreen({ route, navigation }) {
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
       if (allowExit.current) return;
-      if (editId) return; // Auto-save handles edit mode
+      if (editId) {
+        // Edição: o autosave grava o resto. Preço ou quantidade vazio/0 não
+        // é gravado; avisa antes de sair em vez de sair calado.
+        const fe = formRef.current;
+        if (formSalvoRef.current != null && chaveForm(fe) === formSalvoRef.current) return;
+        if (!valorInvalidoParaSalvar(fe)) return;
+        e.preventDefault();
+        pendingNavAction.current = e.data.action;
+        setShowSairInvalido(true);
+        return;
+      }
 
       const f = formRef.current;
       if (!f.nome.trim() && !f.quantidade && !f.preco_embalagem) return;
@@ -348,6 +368,9 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     // zerando o custo da embalagem e propagando custo errado pro cascade.
     // Espelha a regra obrigatória do validateForm (qtd > 0).
     if (q <= 0) { setSaveStatus(null); return SALVAR_INVALIDO; }
+    // Rodada 2 Android (GRAVE): limpar o preço gravava R$ 0,00 e zerava o
+    // custo da embalagem nos produtos. Mesma regra da quantidade.
+    if (p <= 0) { setSaveStatus(null); return SALVAR_INVALIDO; }
 
     setSaveStatus('saving');
     try {
@@ -555,6 +578,13 @@ export default function EmbalagemFormScreen({ route, navigation }) {
     }
   }
 
+  function sairSemSalvarInvalido() {
+    setShowSairInvalido(false);
+    allowExit.current = true;
+    if (pendingNavAction.current) navigation.dispatch(pendingNavAction.current);
+    else navigation.goBack();
+  }
+
   function handleContinueEditing() {
     setShowIncompleteModal(false);
     pendingNavAction.current = null;
@@ -647,6 +677,11 @@ export default function EmbalagemFormScreen({ route, navigation }) {
           error={errors.preco_embalagem}
           style={[styles.fieldCompact, { maxWidth: 160 }]}
         />
+        {editId && loaded && !(parseMoneyBR(form.preco_embalagem || '') > 0) && (
+          <Text style={styles.avisoPrecoVazio} accessibilityLiveRegion="polite">
+            Digite o preço do pacote. Até lá, fica o preço que já estava salvo.
+          </Text>
+        )}
 
         {/* Quantidade + Unidade */}
         <View style={rowStyle}>
@@ -1102,6 +1137,27 @@ export default function EmbalagemFormScreen({ route, navigation }) {
         onCancel={() => setConfirmDelete(null)}
       />
 
+      {/* Rodada 2 Android: sair da edição com preço/quantidade vazio ou 0. */}
+      <Modal visible={showSairInvalido} transparent animationType="fade" onRequestClose={() => setShowSairInvalido(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.incompleteModal}>
+            <PreciReacao naJanela reacao="ops" tamanho={80} style={{ alignSelf: 'center', marginBottom: spacing.xs }} />
+            <Text style={styles.incompleteTitle}>Faltou o preço ou a quantidade</Text>
+            <Text style={styles.incompleteDesc}>
+              Sem eles não dá para salvar. Se sair agora, a embalagem fica como estava.
+            </Text>
+            <TouchableOpacity style={styles.incompleteBtnEdit} onPress={() => { setShowSairInvalido(false); pendingNavAction.current = null; }} activeOpacity={0.7} accessibilityRole="button">
+              <Icon name="edit-2" size={15} color="#fff" duotone={false} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnEditText}>Continuar editando</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.incompleteBtnDelete} onPress={sairSemSalvarInvalido} activeOpacity={0.7} accessibilityRole="button">
+              <Icon name="x" size={15} color={colors.error} style={{ marginRight: 6 }} />
+              <Text style={styles.incompleteBtnDeleteText}>Sair sem salvar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Modal de campos incompletos */}
       <Modal visible={showIncompleteModal} transparent animationType="fade" onRequestClose={handleContinueEditing}>
         <View style={styles.modalOverlay}>
@@ -1131,6 +1187,7 @@ export default function EmbalagemFormScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  avisoPrecoVazio: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, color: colors.textSecondary, marginTop: -4, marginBottom: 8 },
   carregando: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: spacing.lg },
   carregandoTexto: { fontSize: fonts.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
   wrapper: { flex: 1, backgroundColor: colors.background },
