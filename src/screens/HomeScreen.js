@@ -1235,22 +1235,25 @@ export default function HomeScreen({ navigation, route }) {
     <Trilha
       navigation={navigation} abrirFerramenta={abrirFerramenta} isDesktop={isDesktop} onEstado={aoMudarTrilha} abrirAgora={abrirTrilhaK} foco={focoAtivo}
       rolagemRef={homeScrollRef}
-      // Tour v8 (Android 20/22): o "Ver tudo" de baixo ficava ~3 telas abaixo.
-      // Um atalho logo no topo da trilha, na 1ª tela; o de baixo continua.
+      // Tour v8 (Android 20/22): o atalho fica no topo da trilha, na 1ª tela.
+      // Erick 26/12 (A4-001): havia dois links (topo e embaixo) e
+      // ninguém entendia o que faziam. Agora é um aviso só, que explica por
+      // que o resto está apagado e como mostrar.
       topo={focoAtivo ? (
-        <TouchableOpacity onPress={dispensarFoco} style={styles.verTudoTopo} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Mostrar o app inteiro">
-          <Text style={styles.verTudoTexto}>Mostrar o app inteiro</Text>
-        </TouchableOpacity>
+        <View style={styles.focoAviso}>
+          <Text style={styles.focoAvisoTexto}>
+            Para você começar sem distração, deixei o resto da tela apagado.
+          </Text>
+          <TouchableOpacity onPress={dispensarFoco} style={styles.verTudoTopo} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Mostrar a tela inteira">
+            <Text style={styles.verTudoTexto}>Mostrar a tela inteira</Text>
+          </TouchableOpacity>
+        </View>
       ) : null}
     />
   );
   // UX 1.0.1: o que fica abaixo da trilha. Em foco: 35%, sem toque e fora do
-  // leitor de tela; "Ver tudo" logo abaixo da trilha devolve a Home inteira.
-  const verTudoEl = focoAtivo && trilhaEl ? (
-    <TouchableOpacity onPress={dispensarFoco} style={styles.verTudo} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Ver tudo: mostrar a Home inteira">
-      <Text style={styles.verTudoTexto}>Ver tudo</Text>
-    </TouchableOpacity>
-  ) : null;
+  // leitor de tela; o aviso no topo da trilha ("Mostrar a tela inteira")
+  // devolve a Home inteira. Erick 26/12: o "Ver tudo" de baixo saiu (repetia).
 
 
   // Tour v6 (316): sem internet, a Precí esperando + "Tentar de novo" (o mesmo
@@ -1339,7 +1342,6 @@ export default function HomeScreen({ navigation, route }) {
               atualizar sem internet sumia em silêncio com os números velhos. */}
           {loadError ? bannerErro : null}
           {trilhaEl}
-          {verTudoEl}
           <ForaDoFoco focoAtivo={focoAtivo} opacidade={opacidadeForaDoFoco}>
           <Jornada linhas soFila />
           {resumo}
@@ -1365,7 +1367,6 @@ export default function HomeScreen({ navigation, route }) {
           dela (P1 da auditoria HomeScreen). */}
       {loadError ? bannerErro : null}
       {trilhaEl}
-      {verTudoEl}
 
       <ForaDoFoco focoAtivo={focoAtivo} opacidade={opacidadeForaDoFoco}>
       {/* Sem produto ainda: o vídeo de primeiros passos ocupa o lugar do
@@ -1692,8 +1693,14 @@ function ForaDoFoco({ focoAtivo, opacidade, children }) {
 
 const styles = StyleSheet.create({
   // Tour v8 (d-light-31): longe do "Fechar a trilha inteira" (eram colados).
-  verTudo: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: spacing.md, marginBottom: 4 },
-  verTudoTopo: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginBottom: 4 },
+  focoAviso: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm,
+    paddingVertical: 6, paddingLeft: 12, paddingRight: 8,
+    backgroundColor: colors.surface, borderRadius: borderRadius.md,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  focoAvisoTexto: { flex: 1, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
+  verTudoTopo: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   verTudoTexto: { fontFamily: fontFamily.semiBold, fontSize: 14, color: colors.primary, textDecorationLine: 'underline' },
   doisNumeros: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   numeroCard: {

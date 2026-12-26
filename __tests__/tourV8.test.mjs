@@ -150,7 +150,7 @@ test('MÉDIO 7: setas de rolagem só no computador ou em tela estreita com mouse
   assert.match(ler('src/components/web/BotoesRolagem.js'), /if \(!mostrarSetasDeRolagem\(\{ largura: width, toque: temToque\(\) \}\)\) return null;/);
 });
 
-test('Android C/D: atalho "Mostrar o app inteiro" no topo da trilha; trilha rola até a parada no app', () => {
+test('Android C/D: atalho para mostrar a tela inteira no topo da trilha; trilha rola até a parada no app', () => {
   const home = ler('src/screens/HomeScreen.js');
   assert.match(home, /topo=\{focoAtivo \? \(/);
   assert.match(home, /rolagemRef=\{homeScrollRef\}/);
@@ -163,7 +163,6 @@ test('Android C/D: atalho "Mostrar o app inteiro" no topo da trilha; trilha rola
 test('LEVES: subtítulo da faixa em 2 linhas, resumo igual ao título some, links separados, versão 1.0.1 (6)', () => {
   assert.match(ler('src/components/trilha/TrilhaFaixa.js'), /s\.sub, \{ color: cores\.textoSecundario \}\]\} numberOfLines=\{2\}/);
   assert.match(ler('src/components/trilha/TrilhaMapa.js'), /p\.resumo && !atual && resumoDiferente\(p\)/);
-  assert.match(ler('src/screens/HomeScreen.js'), /verTudo: \{[^}]*marginTop: spacing\.md/);
   const app = JSON.parse(ler('app.json'));
   assert.equal(app.expo.version, '1.0.1');
   assert.equal(app.expo.android.versionCode, 6);

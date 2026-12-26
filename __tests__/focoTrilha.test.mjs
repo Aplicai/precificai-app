@@ -105,11 +105,15 @@ test('Trilha abre/fecha crescendo no lugar e respeita reduzir movimento', () => 
   assert.match(src, /useReduzirMovimento/);
 });
 
-test('Home: foco escurece o resto (0,35, sem toque) e tem "Ver tudo"', () => {
+test('Home: foco escurece o resto (0,35, sem toque) e explica como mostrar a tela inteira', () => {
   const src = fonte('src/screens/HomeScreen.js');
   assert.match(src, /deveFocarTrilha\(/);
   assert.match(src, /OPACIDADE_FORA_DO_FOCO\s*=\s*0\.35/);
-  assert.match(src, /Ver tudo/);
+  assert.match(src, /deixei o resto da tela apagado/);
+  assert.match(src, /Mostrar a tela inteira/);
+  // Erick 26/12: um link só (o "Ver tudo" de baixo e "Mostrar o app inteiro" saíram)
+  assert.doesNotMatch(src, />Ver tudo</);
+  assert.doesNotMatch(src, /Mostrar o app inteiro/);
   assert.match(src, /pointerEvents=\{focoAtivo \? 'none'/);
 });
 
