@@ -12,7 +12,7 @@
  * Precificaí (markup divisor) — addresses APP-24b "tela educativa".
  */
 import React from 'react';
-import { View, Text, ScrollView, Modal, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, ScrollView, Modal, TouchableOpacity, StyleSheet, Platform, Pressable } from 'react-native';
 import Icon from './Icon';
 import { colors, spacing, fonts, fontFamily, borderRadius } from '../utils/theme';
 import PreciDica from './preci/PreciDica';
@@ -44,6 +44,8 @@ export default function ComoCalculadoModal({ visible, onClose, resultado, modo =
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
+        {/* Rodada 2 Android: tocar fora da folha fecha. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" />
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>

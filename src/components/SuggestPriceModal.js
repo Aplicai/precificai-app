@@ -26,6 +26,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
+  Pressable,
 } from 'react-native';
 import Icon from './Icon';
 import PreciDica from './preci/PreciDica';
@@ -63,13 +64,15 @@ export default function SuggestPriceModal({
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
+        {/* Rodada 2 Android: tocar fora do cartão fecha. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" />
         <View style={styles.card}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <Icon name="zap" size={20} color={colors.primary} />
               <Text style={styles.title}>Sugestão de preço</Text>
             </View>
-            <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={onClose}>
+            <TouchableOpacity hitSlop={hitSlopPara(22)} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar">
               <Icon name="x" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
