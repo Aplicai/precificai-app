@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { marcaReal } from '../utils/insumoDisplay';
 import { partesQueSomamOTotal } from '../utils/partesSomamPreco';
 import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Pressable, Alert, Modal, TextInput, Platform, Switch, useWindowDimensions, ActivityIndicator, Keyboard } from 'react-native';
 import { selecionarTudoAoFocarProps } from '../utils/selecionarAoFocar';
@@ -898,7 +899,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // bloqueia regravar a composição (senão o salvar apagaria a verdadeira).
       try {
         const ings = rowsOrThrow(await juntas.ingredientes);
-        setIngredientes((ings || []).map(i => ({ materia_prima_id: i.materia_prima_id, mp_nome: i.mp_nome || i.nome, mp_marca: i.mp_marca || '', preco_por_kg: i.preco_por_kg, quantidade_utilizada: i.quantidade_utilizada, unidade: i.mp_unidade || i.unidade_medida || 'g' })));
+        setIngredientes((ings || []).map(i => ({ materia_prima_id: i.materia_prima_id, mp_nome: i.mp_nome || i.nome, mp_marca: marcaReal(i.mp_marca), preco_por_kg: i.preco_por_kg, quantidade_utilizada: i.quantidade_utilizada, unidade: i.mp_unidade || i.unidade_medida || 'g' })));
       } catch (e) {
         if (typeof console !== 'undefined' && console.error) console.error('[ProdutoForm.loadIngredientes]', e);
         setIngredientes([]);
@@ -1148,7 +1149,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
     if (existingIdx >= 0) {
       setIngredientes(prev => prev.map((item, i) => i === existingIdx ? { ...item, quantidade_utilizada: somarQtd(item.quantidade_utilizada, qtd), unidade } : item));
     } else {
-      setIngredientes(prev => [...prev, { materia_prima_id: id, mp_nome: mp.nome, mp_marca: mp.marca || '', preco_por_kg: mp.preco_por_kg, quantidade_utilizada: qtd, unidade }]);
+      setIngredientes(prev => [...prev, { materia_prima_id: id, mp_nome: mp.nome, mp_marca: marcaReal(mp.marca), preco_por_kg: mp.preco_por_kg, quantidade_utilizada: qtd, unidade }]);
     }
     setLastAddedQtyKey(`ingrediente-${id}`);
     showFeedback(setIngAdicionado);
@@ -3122,7 +3123,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   autoFocus
                 />
                 <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 12, fontStyle: 'italic' }}>
-                  O custo da receita base normalmente é recalculado pelos ingredientes. Editar aqui sobrescreve o valor e propaga em TODOS os produtos/combos que usam.
+                  Esse custo normalmente vem dos ingredientes. Mudar aqui vale para todos os produtos e combos que usam esta receita base.
                 </Text>
                 <TouchableOpacity onPress={abrirPreparoCompleto} style={{ paddingVertical: 8, marginBottom: 12 }}>
                   <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13, textAlign: 'center' }}>
@@ -3134,7 +3135,7 @@ export default function ProdutoFormScreen({ route, navigation }) {
                     <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Cancelar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={{ flex: 1, padding: 12, alignItems: 'center', borderRadius: 8, backgroundColor: colors.primary }} onPress={salvarNovoPrecoPreparo}>
-                    <Text style={{ color: '#fff', fontWeight: '700' }}>Salvar e propagar</Text>
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>Salvar</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -3159,14 +3160,14 @@ export default function ProdutoFormScreen({ route, navigation }) {
                   autoFocus
                 />
                 <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 12, fontStyle: 'italic' }}>
-                  Atualizar aqui muda o preço do insumo em TODA a aplicação (insumos, preparos, produtos, combos).
+                  O preço novo vale para todos os produtos, receitas base e combos que usam este ingrediente.
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TouchableOpacity style={{ flex: 1, padding: 12, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: colors.border }} onPress={() => setEditPrecoModal(null)}>
                     <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Cancelar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={{ flex: 1, padding: 12, alignItems: 'center', borderRadius: 8, backgroundColor: colors.primary }} onPress={salvarNovoPrecoInsumo}>
-                    <Text style={{ color: '#fff', fontWeight: '700' }}>Salvar e propagar</Text>
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>Salvar</Text>
                   </TouchableOpacity>
                 </View>
               </>

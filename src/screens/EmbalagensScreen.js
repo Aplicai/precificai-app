@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { marcaReal } from '../utils/insumoDisplay';
 import { View, Text, SectionList, ScrollView, StyleSheet, TouchableOpacity, Pressable, Alert, TextInput, Modal, Platform, RefreshControl } from 'react-native';
 import { aoVoltarAoApp } from '../utils/aoVoltarAoApp';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -1072,7 +1073,7 @@ export default function EmbalagensScreen({ navigation }) {
       <ItemPreviewModal
         visible={!!previewItem}
         title={previewItem?.nome}
-        subtitle={previewItem?.marca || (previewItem?.categoria_nome || 'Sem categoria')}
+        subtitle={marcaReal(previewItem?.marca) || (previewItem?.categoria_nome || 'Sem categoria')}
         meta={previewItem?.updated_at ? `Editado ${formatTimeAgo(previewItem.updated_at)}` : null}
         favorito={previewItem ? Number(previewItem.favorito) : 0}
         onToggleFavorite={previewItem ? () => toggleFavoritoSingular(previewItem) : undefined}
@@ -1080,7 +1081,7 @@ export default function EmbalagensScreen({ navigation }) {
         iconColor={colors.primary}
         fields={previewItem ? [
           { label: 'Categoria', value: previewItem.categoria_nome || 'Sem categoria' },
-          { label: 'Marca', value: previewItem.marca },
+          { label: 'Marca', value: marcaReal(previewItem.marca) },
           { label: 'Unidade', value: previewItem.unidade_medida },
           { label: 'Quantidade', value: previewItem.quantidade },
           { label: 'Preço da embalagem', value: formatCurrency(previewItem.preco_embalagem) },

@@ -13,6 +13,11 @@ export function isMarcaEstimada(marca) {
   return marca === MARCA_VALOR_ESTIMADO;
 }
 
+/** A marca para mostrar: '' quando é o sentinel do kit. */
+export function marcaReal(marca) {
+  return marca && !isMarcaEstimada(marca) ? marca : '';
+}
+
 /**
  * Retorna o nome formatado pra exibição. Se a marca é real, formata
  * "Nome (Marca)". Se for o sentinel ou vazia, retorna só o nome.

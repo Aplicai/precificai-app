@@ -1328,7 +1328,7 @@ export default function MateriasPrimasScreen({ navigation }) {
       <ItemPreviewModal
         visible={!!previewItem}
         title={previewItem?.nome}
-        subtitle={previewItem?.marca || (previewItem?.categoria_nome || 'Sem categoria')}
+        subtitle={marcaVisivel(previewItem?.marca) || (previewItem?.categoria_nome || 'Sem categoria')}
         meta={previewItem?.updated_at ? `Editado ${formatTimeAgo(previewItem.updated_at)}` : null}
         favorito={previewItem ? Number(previewItem.favorito) : 0}
         onToggleFavorite={previewItem ? () => toggleFavoritoSingular(previewItem) : undefined}
@@ -1336,7 +1336,7 @@ export default function MateriasPrimasScreen({ navigation }) {
         iconColor={colors.primary}
         fields={previewItem ? [
           { label: 'Categoria', value: previewItem.categoria_nome || 'Sem categoria' },
-          { label: 'Marca', value: previewItem.marca },
+          { label: 'Marca', value: marcaVisivel(previewItem.marca) },
           { label: 'Unidade', value: previewItem.unidade_medida },
           { label: 'Quantidade líquida', value: previewItem.quantidade_liquida },
           { label: 'Valor pago', value: formatCurrency(previewItem.valor_pago) },

@@ -6,6 +6,7 @@
  * atomicamente via RPC `registrar_entrada_estoque`.
  */
 import React, { useEffect, useState, useCallback } from 'react';
+import { marcaReal } from '../utils/insumoDisplay';
 import {
   View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
   ActivityIndicator, Alert, Platform,
@@ -93,7 +94,7 @@ export default function EntradaEstoqueScreen({ navigation, route }) {
     value: i.id,
     // Sessão 25: marca incluída no label do picker para diferenciar SKUs
     // (ex.: dois "Açúcar Refinado" de marcas distintas).
-    label: i.marca ? `${i.nome} — ${i.marca}` : i.nome,
+    label: marcaReal(i.marca) ? `${i.nome} — ${i.marca}` : i.nome,
   }));
   const itemSelecionado = (tipo === 'materia_prima' ? insumos : embalagens).find((i) => i.id === itemId);
   const unidade = tipo === 'embalagem' ? 'un' : (itemSelecionado?.unidade_medida || 'un');

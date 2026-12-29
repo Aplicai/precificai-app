@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
+import { marcaReal } from '../utils/insumoDisplay';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Icon from '../components/Icon';
@@ -96,14 +97,14 @@ export default function FornecedoresScreen({ navigation }) {
           items: sorted.map(item => ({
             id: item.id,
             nome: item.nome,
-            marca: item.marca || 'Sem marca',
+            marca: marcaReal(item.marca) || 'Sem marca',
             preco_por_kg: safeNum(item.preco_por_kg),
             unidade_medida: item.unidade_medida || 'kg',
             isCheapest: item.id === cheapest.id,
           })),
           savingPerKg,
           monthlySaving: savingPerKg,
-          cheapestMarca: cheapest.marca || 'Sem marca',
+          cheapestMarca: marcaReal(cheapest.marca) || 'Sem marca',
           unidadeLabel: (cheapest.unidade_medida || 'kg') === 'un' ? 'un' : 'kg',
         });
       }
