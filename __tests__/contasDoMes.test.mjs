@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { montarContasDoMes, CONTAS_COMUNS, montarOutrosCustosPorVenda, pareceTaxaDelivery } from '../src/utils/contasDoMes.js';
+import { montarContasDoMes, CONTAS_COMUNS, montarOutrosCustosPorVenda, pareceTaxaDelivery, ehEstimativaDoComeco, estimativasParaZerar } from '../src/utils/contasDoMes.js';
 
 test('contas comuns aparecem zeradas quando não há nada gravado', () => {
   const { comuns, outras } = montarContasDoMes([]);
@@ -52,4 +52,19 @@ test('outros custos por venda: taxa de app de delivery já gravada continua vis�
   assert.ok(pareceTaxaDelivery(outras[0].descricao));
   assert.ok(pareceTaxaDelivery('iFood'));
   assert.ok(!pareceTaxaDelivery('Royalties'));
+});
+
+test('estimativa do Preço rápido: reconhece e zera só quando entra conta real', () => {
+  const est = { id: 7, descricao: 'Gastos do mês (estimativa)', valor: 2000 };
+  const aluguel = { id: 8, descricao: 'Aluguel', valor: 1500 };
+  assert.equal(ehEstimativaDoComeco(est), true);
+  assert.equal(ehEstimativaDoComeco(aluguel), false);
+  assert.deepEqual(estimativasParaZerar([est, aluguel], aluguel), [7]);
+  // Editar a própria estimativa não a zera.
+  assert.deepEqual(estimativasParaZerar([est, aluguel], est), []);
+  // Já zerada: nada a fazer.
+  assert.deepEqual(estimativasParaZerar([{ ...est, valor: 0 }, aluguel], aluguel), []);
+  // A estimativa fica em "outras" (não casa com conta comum).
+  const { outras } = montarContasDoMes([est]);
+  assert.deepEqual(outras, [est]);
 });

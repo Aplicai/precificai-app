@@ -74,3 +74,23 @@ export function montarOutrosCustosPorVenda(despesas) {
   });
   return { comuns, outras: (despesas || []).filter((d) => !usadas.has(d)) };
 }
+
+// 1.0.2: "Gastos do mês (estimativa)" é o valor único que a pessoa deu no
+// Preço rápido. Enquanto é a única conta, ele vale (sem ele o preço sairia sem
+// custo fixo). Quando ela grava uma conta de verdade, ele vai a 0 (não apaga),
+// senão o mesmo gasto conta duas vezes; zerado, some da lista.
+const RE_ESTIMATIVA = /^gastos do mes estimativa/;
+export const ROTULO_ESTIMATIVA = 'Gastos que você estimou no começo';
+export const DETALHE_ESTIMATIVA = 'Some quando você colocar suas contas de verdade';
+
+export function ehEstimativaDoComeco(despesa) {
+  return RE_ESTIMATIVA.test(normTexto(despesa?.descricao));
+}
+
+/** Ids das estimativas com valor > 0 a zerar quando entra uma conta real (não a própria estimativa). */
+export function estimativasParaZerar(despesas, contaGravada) {
+  if (contaGravada && ehEstimativaDoComeco(contaGravada)) return [];
+  return (despesas || [])
+    .filter((d) => ehEstimativaDoComeco(d) && Number(d?.valor) > 0 && d?.id != null)
+    .map((d) => d.id);
+}

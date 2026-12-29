@@ -45,7 +45,7 @@ import { saudeCustosDoMes } from '../utils/saudeCustos';
 import { arredondarSomando } from '../utils/relatorios';
 import { DAS_MEI, TAXA_CARTAO_PADRAO } from '../data/contasPadrao';
 import { normTexto } from '../utils/montarReceita';
-import { montarContasDoMes, montarOutrosCustosPorVenda, pareceTaxaDelivery } from '../utils/contasDoMes';
+import { montarContasDoMes, montarOutrosCustosPorVenda, pareceTaxaDelivery, ehEstimativaDoComeco, estimativasParaZerar, ROTULO_ESTIMATIVA, DETALHE_ESTIMATIVA } from '../utils/contasDoMes';
 import TecladoNoModal, { TelaComTeclado } from '../components/TecladoNoModal';
 import { validarValorCusto } from '../utils/validarCusto';
 import { useAuth } from '../contexts/AuthContext';
@@ -675,6 +675,17 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     return salvarRespostas({ mei: false, das: null, impostoPerc: 0, regime: 'nenhum' }, 'Imposto salvo');
   }
 
+  /**
+   * 1.0.2: conta real gravada (> 0) zera a estimativa do Preço rápido, senão
+   * o mesmo gasto conta duas vezes. → texto do aviso (ou o padrão).
+   */
+  async function tirarEstimativaSeConta(db, contaGravada, valor, msgPadrao = 'Salvo') {
+    if (!(valor > 0)) return msgPadrao;
+    const ids = estimativasParaZerar(despesasFixas, contaGravada);
+    for (const id of ids) await db.runAsync('UPDATE despesas_fixas SET valor = 0 WHERE id = ?', [id]);
+    return ids.length ? 'Salvo. A estimativa do começo saiu da conta' : msgPadrao;
+  }
+
   /** → true só se gravou (o pulso de sucesso depende disso). */
   async function adicionarDespesaFixa() {
     if (!novaFixa.descricao.trim()) { Alert.alert('Erro', 'Informe a descrição'); return false; }
@@ -683,8 +694,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
       const valor = parseMoney(novaFixa.valor);
       await db.runAsync('INSERT INTO despesas_fixas (descricao, valor) VALUES (?, ?)',
         [novaFixa.descricao, Number.isFinite(valor) ? valor : 0]);
+      const msg = await tirarEstimativaSeConta(db, { descricao: novaFixa.descricao }, valor, 'Despesa adicionada');
       setNovaFixa({ descricao: '', valor: '' });
-      showSaved('Despesa adicionada');
+      showSaved(msg);
       loadData();
       return true;
     } catch (e) {
@@ -874,8 +886,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                     { text: 'Salvar zerado mesmo assim', onPress: async () => {
                       const dbx = await getDatabase();
                       await dbx.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?', [v, newId]);
+                      const msg = await tirarEstimativaSeConta(dbx, { descricao }, v);
                       setCurrencyModal(null);
-                      showSaved();
+                      showSaved(msg);
                       loadData();
                     } },
                   ]
@@ -891,8 +904,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
                     { text: 'Salvar mesmo assim', onPress: async () => {
                       const dbx = await getDatabase();
                       await dbx.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?', [v, newId]);
+                      const msg = await tirarEstimativaSeConta(dbx, { descricao }, v);
                       setCurrencyModal(null);
-                      showSaved();
+                      showSaved(msg);
                       loadData();
                     } },
                   ]
@@ -902,8 +916,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             }
             const dbx = await getDatabase();
             await dbx.runAsync('UPDATE despesas_fixas SET valor = ? WHERE id = ?', [v, newId]);
+            const msg = await tirarEstimativaSeConta(dbx, { descricao }, v);
             setCurrencyModal(null);
-            showSaved();
+            showSaved(msg);
             loadData();
           },
         });
@@ -1377,8 +1392,9 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           } else if (v > 0) {
             await db.runAsync('INSERT INTO despesas_fixas (descricao, valor) VALUES (?, ?)', [conta.rotulo, v]);
           }
+          const msg = await tirarEstimativaSeConta(db, conta.despesa || { descricao: conta.rotulo }, v);
           setCurrencyModal(null);
-          showSaved('Salvo');
+          showSaved(msg);
           loadData();
         } catch (e) {
           if (typeof console !== 'undefined' && console.error) console.error('[FinanceiroConfigScreen.editarContaComum]', e);
@@ -1388,7 +1404,7 @@ export default function FinanceiroConfigScreen({ route } = {}) {
     });
   }
 
-  function linhaConta({ key, rotulo, valorTexto, preenchido, onEditar, onExcluir }) {
+  function linhaConta({ key, rotulo, valorTexto, preenchido, onEditar, onExcluir, detalhe }) {
     return (
       <View key={key} style={s.contaRow}>
         <TouchableOpacity
@@ -1396,9 +1412,16 @@ export default function FinanceiroConfigScreen({ route } = {}) {
           onPress={onEditar}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`${rotulo}: ${valorTexto}. Tocar para mudar`}
+          accessibilityLabel={`${rotulo}: ${valorTexto}.${detalhe ? ` ${detalhe}.` : ''} Tocar para mudar`}
         >
-          <Text style={s.contaNome} numberOfLines={2}>{rotulo}</Text>
+          {detalhe ? (
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[s.contaNome, { flex: 0 }]} numberOfLines={2}>{rotulo}</Text>
+              <Text style={s.contaDetalhe} numberOfLines={2}>{detalhe}</Text>
+            </View>
+          ) : (
+            <Text style={s.contaNome} numberOfLines={2}>{rotulo}</Text>
+          )}
           <Text style={[s.contaValor, preenchido && s.contaValorPreenchido]}>{valorTexto}</Text>
           {/* Tour v6 (B3): lápis visível (era 13 px bege, sumia ao lado do valor). */}
           <Icon name="edit-2" size={16} color={colors.primary} />
@@ -1433,9 +1456,10 @@ export default function FinanceiroConfigScreen({ route } = {}) {
             preenchido: c.valor > 0,
             onEditar: () => editarContaComum(c),
           }))}
-          {outras.filter((d) => categoriaFixa(d.descricao) !== 'das').map((d) => linhaConta({
+          {outras.filter((d) => categoriaFixa(d.descricao) !== 'das' && !(ehEstimativaDoComeco(d) && !(Number(d.valor) > 0))).map((d) => linhaConta({
             key: `d${d.id}`,
-            rotulo: d.descricao,
+            rotulo: ehEstimativaDoComeco(d) ? ROTULO_ESTIMATIVA : d.descricao,
+            detalhe: ehEstimativaDoComeco(d) ? DETALHE_ESTIMATIVA : null,
             valorTexto: formatCurrency(Number.isFinite(d.valor) ? d.valor : 0),
             preenchido: d.valor > 0,
             onEditar: () => editarContaComum({ chave: `d${d.id}`, rotulo: d.descricao, despesa: d, valor: Number.isFinite(d.valor) ? d.valor : 0 }),
@@ -3486,6 +3510,7 @@ const s = StyleSheet.create({
   contaRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border },
   contaRowToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 8 },
   contaNome: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text, fontFamily: fontFamily.regular },
+  contaDetalhe: { fontSize: 12, color: colors.textSecondary, fontFamily: fontFamily.regular, marginTop: 2 },
   contaValor: { fontSize: 14, color: colors.textSecondary, fontFamily: fontFamily.regular },
   contaNomeSub: { fontSize: 12, lineHeight: 16, color: colors.textSecondary, fontFamily: fontFamily.regular },
   notaDelivery: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surfaceTint, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: spacing.sm },
