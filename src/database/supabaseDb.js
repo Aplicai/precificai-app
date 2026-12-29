@@ -3,6 +3,7 @@
  * Exposes the same interface as expo-sqlite (getAllAsync, runAsync, getFirstAsync)
  * so that existing screens work without any changes.
  */
+import { tabelaPorId, acharLinhaNasListas } from './linhaDoCache';
 import { supabase } from '../config/supabase';
 import { parseWhereSimple, parseValue, applyWhere, matchesConditions, parseOrderBy, parseSelectColumns, ordemPadraoPorId } from './sqlParse';
 import { markErrorResult, isErrorResult, getErrorInfo, unwrapErrorResult } from './dbResult';
@@ -237,6 +238,13 @@ export function createSupabaseDb(userId) {
       // abertura (COUNT de custos, configuração) virava 2-3 idas ao servidor.
       // Junta só com a que está EM VOO e começou depois da última gravação
       // (sem cache: quem grava logo em seguida continua lendo o valor novo).
+      // 1.0.2: abrir um item da lista para editar não espera o servidor —
+      // a linha sai da lista inteira já lida (válida; gravar na tabela a apaga).
+      const tabelaId = (params || []).length === 1 ? tabelaPorId(sql) : null;
+      if (tabelaId) {
+        const linha = acharLinhaNasListas(queryCache, { userId, tabela: tabelaId, id: params[0], valida: entradaValida });
+        if (linha) return Promise.resolve({ ...linha });
+      }
       const key = 'first|' + getCacheKey(userId, sql, params);
       const emVoo = inflightFirst.get(key);
       if (emVoo && emVoo.version === writeVersion) return emVoo.promise;

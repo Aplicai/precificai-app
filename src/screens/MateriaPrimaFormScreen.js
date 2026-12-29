@@ -436,7 +436,6 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       return;
     }
     definirErroCarga(null);
-    const db = await getDatabase();
     if (item) {
       // APP-14: detecta se o valor foi pré-preenchido pelo Kit (marcador no campo marca).
       // Esconde o marcador da UI e ativa o badge "valor estimado".
@@ -484,19 +483,10 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       carregarAntes();
       // Frase de compra 2026-10: líquida ≠ bruta → abre o toggle "Tem perda?"
       setTemPerda(deveAbrirPerda(item.quantidade_bruta, item.quantidade_liquida));
-      // Carregar histórico de preços
-      try {
-        const hist = await db.getAllAsync(
-          'SELECT * FROM historico_precos WHERE materia_prima_id = ? ORDER BY data DESC LIMIT 10',
-          [editId]
-        );
-        // Filtrar apenas mudanças de preço (remover duplicatas consecutivas)
-        const reversed = hist.reverse(); // cronológico (oldest first for chart)
-        const filtered = reversed.filter((h, i) => i === 0 || h.valor_pago !== reversed[i - 1].valor_pago);
-        setHistoricoPrecos(filtered);
-      } catch (e) { /* tabela pode não existir */ }
-      // Marca como carregado após setar o form para evitar auto-save imediato
-      setTimeout(() => setLoaded(true), 100);
+      // 1.0.2: o histórico vem do efeito próprio (abaixo), sem segurar a
+      // abertura; e o form aparece já (o autosave compara com formSalvoRef,
+      // então mostrar logo não grava nada).
+      setLoaded(true);
     } else {
       setLoaded(true);
     }
@@ -633,8 +623,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
         );
         formSalvoRef.current = snapshot;
         try {
-          const { clearQueryCache } = await import('../database/supabaseDb');
-          clearQueryCache();
+          // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+          // pelo wrapper já apaga só as leituras das tabelas mudadas.
         } catch (e) { /* defensivo */ }
         try {
           const { notifyDataChanged } = await import('../utils/dataSync');
@@ -758,8 +748,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // Tour 8 (F14): a lista de ingredientes mostrava o preço velho por ~3 s
       // (só era avisada DEPOIS da cascata de receitas e combos). Avisa já.
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
         const { notifyDataChanged } = await import('../utils/dataSync');
         // Tour 12 (F06): a linha gravada vai junto; a lista troca o item na hora.
         notifyDataChanged('materias_primas', {
@@ -796,8 +786,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       // Sessão 28.9 — APP-09/10: limpa cache do wrapper pra outras telas
       // (Produtos, Preparos, Home) lerem custos atualizados imediatamente.
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
       } catch (e) { /* defensivo */ }
 
       // Sessão 28.43: notifica list screens pra recarregarem
@@ -1087,8 +1077,8 @@ export default function MateriaPrimaFormScreen({ route, navigation }) {
       }
       // Limpa cache do wrapper pra outras telas verem o insumo recém-criado
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
       } catch (_) {}
       // Sessão 28.43: notifica list screens pra recarregarem após criar novo
       try {

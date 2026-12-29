@@ -16,14 +16,14 @@ const fonte = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 // ── Cache ────────────────────────────────────────────────────────────────
 
-test('CACHE_TTL de leitura é 45 s', () => {
-  assert.equal(C.CACHE_TTL, 45000);
+test('CACHE_TTL de leitura é 2 min', () => {
+  assert.equal(C.CACHE_TTL, 120000);
 });
 
 test('entrada do cache vale até o TTL e expira depois', () => {
   const t0 = 1_000_000;
-  assert.equal(C.entradaValida({ data: [1], time: t0 }, t0 + 44_999), true);
-  assert.equal(C.entradaValida({ data: [1], time: t0 }, t0 + 45_000), false);
+  assert.equal(C.entradaValida({ data: [1], time: t0 }, t0 + 119_999), true);
+  assert.equal(C.entradaValida({ data: [1], time: t0 }, t0 + 120_000), false);
   assert.equal(C.entradaValida(null, t0), false);
   assert.equal(C.entradaValida(undefined, t0), false);
 });

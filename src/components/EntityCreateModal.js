@@ -744,8 +744,8 @@ export default function EntityCreateModal({
       // edições recentes em insumos/preparos/embalagens (ex: usuário editou unidade
       // do leite) sejam vistas pelo modal ao reabrir, não o cache stale de 2s.
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
       } catch (_) {}
       const db = await getDatabase();
       // Tour 19 (rodada 20): as listas do seletor numa leva só (antes em fila,
@@ -788,8 +788,8 @@ export default function EntityCreateModal({
     setPricingConfigErro(false);
     try {
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
       } catch (_) {}
       const db = await getDatabase();
       const [cfgs, fixas, vars, fat] = (await Promise.all([
@@ -2337,8 +2337,8 @@ export default function EntityCreateModal({
         }
         // Outras telas (Produtos, Home, Combos) releem o custo.
         try {
-          const { clearQueryCache } = await import('../database/supabaseDb');
-          clearQueryCache?.();
+          // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+          // pelo wrapper já apaga só as leituras das tabelas mudadas.
           const { notifyDataChanged } = await import('../utils/dataSync');
           notifyDataChanged('preparos');
           notifyDataChanged('produtos');

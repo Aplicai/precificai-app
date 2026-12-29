@@ -307,8 +307,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
       } catch (e) { console.warn('[ProdutoForm.cascade]', e); }
       // Sessão 28.44 — bug #17: invalida cache + notifica list screens
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache?.();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
       } catch (_) {}
       try {
         const { notifyDataChanged } = await import('../utils/dataSync');
@@ -1360,8 +1360,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
           await recalcularTodosCombos(db);
         } catch (e) { if (typeof console !== 'undefined') console.warn('[ProdutoForm.autoSave.cascade]', e); }
         try {
-          const { clearQueryCache } = await import('../database/supabaseDb');
-          clearQueryCache?.();
+          // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+          // pelo wrapper já apaga só as leituras das tabelas mudadas.
           const { notifyDataChanged } = await import('../utils/dataSync');
           notifyDataChanged('produtos');
           notifyDataChanged('delivery_combos');
@@ -1383,8 +1383,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // listas (antes só a composição avisava; saída rápida com preço novo
       // deixava a Home no valor antigo).
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache?.();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
         const { notifyDataChanged } = await import('../utils/dataSync');
         notifyDataChanged('produtos');
       } catch (_) {}
@@ -1561,8 +1561,8 @@ export default function ProdutoFormScreen({ route, navigation }) {
       // pra que ProdutosList e DeliveryCombos vejam mudanças sem precisar
       // reabrir o produto manualmente.
       try {
-        const { clearQueryCache } = await import('../database/supabaseDb');
-        clearQueryCache?.();
+        // 1.0.2: sem limpar o cache inteiro (deixava o app lento); a gravação
+        // pelo wrapper já apaga só as leituras das tabelas mudadas.
       } catch (_) {}
       try {
         const { notifyDataChanged } = await import('../utils/dataSync');

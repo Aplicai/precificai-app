@@ -9,7 +9,7 @@
  * feita em OUTRO aparelho aparece em até 45 s, ou na hora ao puxar para
  * atualizar (que limpa o cache).
  */
-export const CACHE_TTL = 45000;
+export const CACHE_TTL = 120000; // 1.0.2: 2 min (era 45 s; app lento ao voltar para as telas)
 
 /** A entrada guardada ainda vale agora? */
 export function entradaValida(entry, agora = Date.now()) {
